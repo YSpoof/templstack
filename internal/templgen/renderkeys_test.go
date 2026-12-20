@@ -48,8 +48,9 @@ func TestRenderKeys(t *testing.T) {
 // function literal called during the render, given to a helper (also by
 // name) or called by another literal are render keys; a signal given to a
 // component that shows it in a text or to a shard placement, a Derived
-// read in a text and a handler's literal, also given to a component, are
-// not. A page's view
+// read in a text and a handler's literal, also given to a component or by
+// name in a block that stops, are not; a handler's literal also called in
+// a statement is. A page's view
 // marks the same keys as its server. A field bound to a render key warns
 // (renderkeys.golden).
 func TestRenderKeyUses(t *testing.T) {
@@ -59,7 +60,7 @@ func TestRenderKeyUses(t *testing.T) {
 	for _, m := range regexp.MustCompile(`templstackref\.RenderKey\(Query\(ctx, "(\w+)"`).FindAllStringSubmatch(src, -1) {
 		got = append(got, m[1])
 	}
-	if want := []string{"pager", "outer", "off", "m", "d", "e", "s", "v", "bq", "c1", "c2", "c4", "c5", "c6", "sq"}; !slices.Equal(got, want) {
+	if want := []string{"pager", "outer", "off", "m", "d", "e", "s", "v", "bq", "c1", "c2", "c4", "c5", "c6", "c9", "sq"}; !slices.Equal(got, want) {
 		t.Errorf("render keys on the server: %v, want %v", got, want)
 	}
 	// docs/migrationrecipes.md 3.3: both keys, and no warning of the file.

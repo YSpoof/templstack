@@ -2,7 +2,7 @@
 // and DOMParser are stand-ins, so the tests that use it check the runtime's
 // own bookkeeping, not what a browser does. The browser test covers the real
 // thing.
-import { setImmediate as immediate } from "node:timers/promises";
+import { settle as aTurn } from "./taskEnd.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { install } from "../navigate.js";
 import { runtimeUrl } from "../bind.js";
@@ -12,7 +12,7 @@ export const origin = "https://site.test";
 
 /** settle lets what a navigation started run: a fetch, its parse, the swap. */
 export const settle = async () => {
-  for (let i = 0; i < 5; i++) await immediate();
+  for (let i = 0; i < 5; i++) await aTurn();
 };
 
 /** quiet silences console.error and console.warn for the test t. */
@@ -231,7 +231,7 @@ export const setup = async (t, path = "/a", { answer = (r) => [200, "text/html",
     },
     Promise.resolve(patterns),
   );
-  await immediate();
+  await aTurn();
   const click = (id, fields = {}) => {
     const event = { type: "click", target: doc.getElementById(id), button: 0, defaultPrevented: false, ...fields };
     event.preventDefault = () => (event.defaultPrevented = true);

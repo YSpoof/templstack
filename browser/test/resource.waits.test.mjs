@@ -4,8 +4,9 @@
 // the value, an Effect counts a wait after its own write as a change, and
 // an Effect's first value is its start value whether it came from the page
 // or from an answer.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
+import { clock } from "./taskEnd.mjs";
 import { guardMessage } from "../guard.js";
 import { comment, h } from "./fakeDom.mjs";
 import { flush } from "./frameworkEventsFake.mjs";
@@ -65,19 +66,19 @@ test("a handler that reads a derived value still waiting is stopped with one war
 });
 
 test("a ui.After function that reads a derived value still waiting warns, not fails, and asks for it", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  clock(t, { apis: ["setTimeout"] });
   const warnings = captureWarnings(t);
   const derived = [1, "=", "c.8", [posts, page0()]];
   const p = resourcePage(t, () => [button("c.17", [derived])]);
   click(p);
-  t.mock.timers.tick(100);
+  mock.timers.tick(100);
   await flush();
   assert.deepEqual([p.errors, warnings.length, p.resources().length], [[], 1, 1]);
   assert.match(warnings[0][0], /the function of ui\.After stopped/);
 });
 
 test("an Effect whose own write makes its value wait counts it as its own change, and is slowed", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  clock(t, { apis: ["setTimeout", "Date"] });
   const p0 = page0();
   const p = resourcePage(t, () => [comment(`ts! c.0 c.13 ${JSON.stringify([[posts, p0], [p0]])}`), button("c.13", [p0])], { r: [[posts, ["1"], "t", "v1"]] });
   click(p);

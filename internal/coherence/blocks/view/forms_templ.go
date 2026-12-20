@@ -9,12 +9,12 @@ package view
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 import (
 	. "github.com/yspoof/templstack/rx"
 	"github.com/yspoof/templstack/ui"
 )
-
-import templstackref "github.com/yspoof/templstack/rx/ref"
 
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
@@ -626,7 +626,7 @@ func signupField(f ui.Form[Signup]) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "textarea", templstackref.FormField(ctx, f, "Email", "", ""))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "textarea", templstackref.FormField(ctx, f, "Email", "textarea", ""))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -640,7 +640,20 @@ func signupField(f ui.Form[Signup]) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "></textarea>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, ">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var9 string
+		templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(templstackref.BoundTextRef(ctx))
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/forms.templ`, Line: 51, Col: 1}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "</textarea>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -652,6 +665,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of forms.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("c30b4141", "[[(Signups) => Signups.error(\"Email\"), [\"F\"]], [(Signups) => Signups.pending(), [\"F\"]], [(rf) => rf.error(\"Tags\"), [\"F\"]], [() => (b, v_f) => {\nlet o = \"\";\no += \"<textarea\";\no += b.formField(v_f, (\"Email\"), \"\", \"\");\no += \"></textarea>\";\nreturn o;\n}, []], [() => (b, ch) => {\nlet o = \"\";\no += \"<section class=\\\"box\\\">\";\nb.enter(\"c0\");\no += ch(b);\nb.leave();\no += \"</section>\";\nreturn o;\n}, []], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() >= 0n))(c0)) {\n  b.enter(\"i0b0\");\n  o += \"<form\";\n  o += b.formAttrs(c1);\n  o += \"><input type=\\\"email\\\"\";\n  o += b.formField(c1, (\"Email\"), \"value\", \"\");\n  o += \"><p\";\n  o += b.errorFor(c1, (\"Email\"), false);\n  o += \">\";\n  o += b.text(\"c30b4141.0\", [c1]);\n  o += \"</p><input type=\\\"checkbox\\\" value=\\\"true\\\"\";\n  o += b.formField(c1, (\"Agree\"), \"checked\", \"true\");\n  o += \"> <input type=\\\"hidden\\\"\";\n  o += b.formField(c1, (\"Agree\"), \"name\", \"\");\n  o += \"> <input type=\\\"text\\\"\";\n  o += b.formField(c1, (\"Tags\"), \"\", \"\");\n  o += \"> <input type=\\\"checkbox\\\" value=\\\"\";\n  o += b.esc(((key) => key)(c2));\n  o += \"\\\"\";\n  o += b.formField(c1, (\"Tags\"), \"checked\", ((key) => key)(c2));\n  o += \"> \";\n  b.enter(\"l1\");\n  {\n    const s2 = ((n) => n.get())(c0);\n    for (let i2 = 0n; i2 < s2; i2++) {\n      const v_i = i2;\n      b.enter(\"r\" + ((i) => (\"Items\" + \".\" + $.itoa(i) + \".\" + \"Title\"))(v_i));\n      o += \"<input type=\\\"text\\\" data-templstack-key=\\\"\";\n      o += b.esc(((i) => (\"Items\" + \".\" + $.itoa(i) + \".\" + \"Title\"))(v_i));\n      o += \"\\\"\";\n      o += b.formField(c1, ((i) => (\"Items\" + \".\" + $.itoa(i) + \".\" + \"Title\"))(v_i), \"value\", \"\");\n      o += \">\";\n      b.leave();\n    }\n  }\n  b.leave();\n  b.enter(\"c2\");\n  o += b.component(\"c30b4141.3\", c1);\n  b.leave();\n  o += \"<button\";\n  o += b.attr(\"disabled\", false, \"c30b4141.1\", [c1]);\n  o += \">Go</button></form>\";\n  const v_rf = ((Signups, key) => $.formAt(Signups, key))(c1, c2);\n  o += \"<form\";\n  o += b.formAttrs(v_rf);\n  o += \"><input type=\\\"text\\\"\";\n  o += b.formField(v_rf, (\"Tags\"), \"\", \"\");\n  o += \"> <b role=\\\"status\\\"\";\n  o += b.errorFor(v_rf, (\"Tags\"), true);\n  o += \">\";\n  o += b.text(\"c30b4141.2\", [v_rf]);\n  o += \"</b></form>\";\n  b.enter(\"c3\");\n  o += b.component(\"c30b4141.4\", (b) => {\n    let o = \"\";\n    o += \"<form\";\n    o += b.formAttrs(c1);\n    o += \"><input\";\n    o += b.cls([[(\"f\"), true], [(\"on\"), ((n) => (n.get() > 0n))(c0)]]);\n    o += ((a0, a1) => \" data-k=\\\"\" + b.esc(a0) + \"\\\"\" + \" title=\\\"\" + b.esc(a1) + \"\\\"\")(((key) => key)(c2), ((key) => key)(c2));\n    o += \" type=\\\"text\\\"\";\n    o += b.formField(c1, (\"Email\"), \"value\", \"\");\n    o += \" placeholder=\\\"e\\\"></form><form\";\n    o += b.formAttrs(v_rf);\n    o += \"><input type=\\\"text\\\"\";\n    o += b.formField(v_rf, (\"Tags\"), \"\", \"\");\n    o += \"></form>\";\n    return o;\n  });\n  b.leave();\n  b.leave();\n}\nreturn o;\n}, [\"si\", \"F\", \"t\"]]]")
+	templstackui.RegisterScript("c30b4141", "[[(Signups) => Signups.error(\"Email\"), [\"F\"]], [(Signups) => Signups.pending(), [\"F\"]], [(rf) => rf.error(\"Tags\"), [\"F\"]], [() => (b, v_f) => {\nlet o = \"\";\no += \"<textarea\";\no += b.formField(v_f, (\"Email\"), \"textarea\", \"\");\nb.formBound(v_f, (\"Email\"), true);\no += \">\";\no += b.esc(b.boundText());\no += \"</textarea>\";\nreturn o;\n}, []], [() => (b, ch) => {\nlet o = \"\";\no += \"<section class=\\\"box\\\">\";\nb.enter(\"c0\");\no += ch(b);\nb.leave();\no += \"</section>\";\nreturn o;\n}, []], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() >= 0n))(c0)) {\n  b.enter(\"i0b0\");\n  o += \"<form\";\n  o += b.formAttrs(c1);\n  o += \"><input type=\\\"email\\\"\";\n  o += b.formField(c1, (\"Email\"), \"value\", \"\");\n  o += \"><p\";\n  o += b.errorFor(c1, (\"Email\"), false);\n  o += \">\";\n  o += b.text(\"c30b4141.0\", [c1]);\n  o += \"</p><input type=\\\"checkbox\\\" value=\\\"true\\\"\";\n  o += b.formField(c1, (\"Agree\"), \"checked\", \"true\");\n  o += \"> <input type=\\\"hidden\\\"\";\n  o += b.formField(c1, (\"Agree\"), \"name\", \"\");\n  o += \"> <input type=\\\"text\\\"\";\n  o += b.formField(c1, (\"Tags\"), \"\", \"\");\n  o += \"> <input type=\\\"checkbox\\\" value=\\\"\";\n  o += b.esc(((key) => key)(c2));\n  o += \"\\\"\";\n  o += b.formField(c1, (\"Tags\"), \"checked\", ((key) => key)(c2));\n  o += \"> \";\n  b.enter(\"l1\");\n  {\n    const s2 = ((n) => n.get())(c0);\n    for (let i2 = 0n; i2 < s2; i2++) {\n      const v_i = i2;\n      b.enter(\"r\" + ((i) => (\"Items\" + \".\" + $.itoa(i) + \".\" + \"Title\"))(v_i));\n      o += \"<input type=\\\"text\\\" data-templstack-key=\\\"\";\n      o += b.esc(((i) => (\"Items\" + \".\" + $.itoa(i) + \".\" + \"Title\"))(v_i));\n      o += \"\\\"\";\n      o += b.formField(c1, ((i) => (\"Items\" + \".\" + $.itoa(i) + \".\" + \"Title\"))(v_i), \"value\", \"\");\n      o += \">\";\n      b.leave();\n    }\n  }\n  b.leave();\n  b.enter(\"c2\");\n  o += b.component(\"c30b4141.3\", c1);\n  b.leave();\n  o += \"<button\";\n  o += b.attr(\"disabled\", false, \"c30b4141.1\", [c1]);\n  o += \">Go</button></form>\";\n  const v_rf = ((Signups, key) => $.formAt(Signups, key))(c1, c2);\n  o += \"<form\";\n  o += b.formAttrs(v_rf);\n  o += \"><input type=\\\"text\\\"\";\n  o += b.formField(v_rf, (\"Tags\"), \"\", \"\");\n  o += \"> <b role=\\\"status\\\"\";\n  o += b.errorFor(v_rf, (\"Tags\"), true);\n  o += \">\";\n  o += b.text(\"c30b4141.2\", [v_rf]);\n  o += \"</b></form>\";\n  b.enter(\"c3\");\n  o += b.component(\"c30b4141.4\", (b) => {\n    let o = \"\";\n    o += \"<form\";\n    o += b.formAttrs(c1);\n    o += \"><input\";\n    o += b.cls([[(\"f\"), true], [(\"on\"), ((n) => (n.get() > 0n))(c0)]]);\n    o += ((a0, a1) => \" data-k=\\\"\" + b.esc(a0) + \"\\\"\" + \" title=\\\"\" + b.esc(a1) + \"\\\"\")(((key) => key)(c2), ((key) => key)(c2));\n    o += \" type=\\\"text\\\"\";\n    o += b.formField(c1, (\"Email\"), \"value\", \"\");\n    o += \" placeholder=\\\"e\\\"></form><form\";\n    o += b.formAttrs(v_rf);\n    o += \"><input type=\\\"text\\\"\";\n    o += b.formField(v_rf, (\"Tags\"), \"\", \"\");\n    o += \"></form>\";\n    return o;\n  });\n  b.leave();\n  b.leave();\n}\nreturn o;\n}, [\"si\", \"F\", \"t\"]]]")
 	templstackref.RegisterCaptures("c30b4141", [][]string{{"F"}, {"F"}, {"F"}, {}, {}, {"si", "F", "t"}})
 }

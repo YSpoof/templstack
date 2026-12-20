@@ -150,11 +150,17 @@ On start the runtime SHALL set the live state of every field bound with
 `Bind` from its signal (`value`, `checked`, or the selected option, for
 inputs, `textarea` and `select` alike), without rewriting the server's
 attributes, so a field the browser restored from an earlier visit shows the
-signal's value.
+signal's value. A `select` whose options hold none of the signal's value SHALL
+be left alone at the start, keeping the option the server marked (its first),
+and the signal SHALL stay as it is.
 
 #### Scenario: Restored field
 - **WHEN** the browser restores a bound text input with the text `old` and the signal holds `new`
 - **THEN** after start the field shows `new`
+
+#### Scenario: A select that holds no option of the value
+- **WHEN** a select is bound to a signal holding `z` and its options hold `a` and `b`, and the runtime starts
+- **THEN** the select's value is not written and the signal still holds `z`; an option without a `value` counts by its text, stripped and collapsed (`browser` `boundSelect.test.mjs`, "as the page starts, a select whose options hold none of the value is left alone")
 
 ### Requirement: Procedure state per page
 Each procedure SHALL have one pending and one failure state per page. A page
@@ -1133,7 +1139,12 @@ stopped at any call) and every shard request of the document that is
 pending once the run's last writes are applied has ended (answered, failed,
 refused, not sent, or superseded). Pending SHALL mean what a shard's
 `Pending()` means. A request queued after that moment SHALL NOT be waited
-for, and the wait SHALL last at most 30 seconds.
+for, and the wait SHALL last at most 30 seconds. A layer that waited for a
+request whose wait ends without one (the change undone, or covered by the
+request under way or by the content shown) SHALL end with the request under
+way, or at once when there is none, and not after the limit. A ride that
+takes over a wait SHALL take over its waiters: the layer ends when the ride's
+entry lands.
 
 #### Scenario: Result written by the handler
 - **WHEN** a handler runs `done.SetOptimistic(true); done.Set(toggle.Call(id))` and the call answers `true`
@@ -1178,6 +1189,26 @@ for, and the wait SHALL last at most 30 seconds.
 #### Scenario: Lazy shard not loaded
 - **WHEN** the run's last write changes an argument of a lazy shard instance that has not loaded
 - **THEN** the layer does not wait for that instance
+
+#### Scenario: A change undone by the next listener
+- **WHEN** a handler layers `shown` and changes a shard's argument, and the next listener of the same event changes it back to the value of the request last sent
+- **THEN** nothing is sent and the layer ends with the event (`browser/test/optimistic.waitEnded.test.mjs`: `a layer over a change the next listener of the event undoes ends with the event`)
+
+#### Scenario: Debounced change undone
+- **WHEN** a handler layers `shown` and changes an argument of a shard with a debounce of 300 ms, and the argument changes back inside the delay
+- **THEN** nothing is sent and the layer ends when the change is undone, not after the limit (`browser/test/optimistic.waitEnded.test.mjs`: `a layer over a debounced change undone inside the debounce ends when it is undone`)
+
+#### Scenario: Change undone while a request is in flight
+- **WHEN** a request for `a` is under way, a handler layers `shown` and changes the argument to `go`, and the next listener changes it back to `a`
+- **THEN** nothing is sent and the layer ends when the answer of `a` lands (`browser/test/optimistic.waitEnded.test.mjs`: `a layer over a change undone to the values of the request in flight ends when its answer lands`)
+
+#### Scenario: A change the run caused
+- **WHEN** a handler layers `shown` and changes an argument of a shard, which sends once the task is over
+- **THEN** the layer shows until that request's answer is shown (`browser/test/shard.oneTaskKeeps.test.mjs`: `an optimistic layer ends after the request its run's change caused`)
+
+#### Scenario: A ride takes the wait
+- **WHEN** a handler layers `shown`, changes an argument of a debounced shard, and a call that declares the shard takes the change as its ride
+- **THEN** the layer ends when the ride's entry lands, and no shard request leaves (`browser/test/optimistic.waitEnded.test.mjs`: `a layer over a debounced change a call takes as its ride ends when the ride's entry lands`)
 
 ### Requirement: Overlapping optimistic values
 A signal's layers SHALL be ordered by their last `SetOptimistic`; a run that

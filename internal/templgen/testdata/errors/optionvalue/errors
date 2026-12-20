@@ -1,0 +1,3 @@
+bad.templ:7:9: OptionValue is spread directly on an option: <option { OptionValue(v)... }>
+bad.templ:8:22: the option takes its value from OptionValue: remove the value attribute
+bad.templ:9:21: the option takes its selected from OptionValue: remove the selected attribute

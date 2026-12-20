@@ -33,7 +33,8 @@ for (const driver of ["history", "api"]) {
     assert.deepEqual([saved, heading(d), d.address()], [["x"], "/b", "/b"]);
     await d.answer();
     await d.wait(3000);
-    assert.deepEqual([d.sent(), pagesSent(d), saved], [[["x", "1", true]], ["/b", "/a", "/b"], ["x"]]);
+    // x 1 no longer leaves: the page is released in the same task.
+    assert.deepEqual([d.sent(), pagesSent(d), saved], [[], ["/b", "/a", "/b"], ["x"]]);
     assert.deepEqual([d.address(), d.urls(), kept(d, before)], ["/b", ["/a", "/b"], true]);
     if (driver === "api") assert.deepEqual(d.s.window.replaced, []);
   });
@@ -69,7 +70,8 @@ for (const driver of ["history", "api"]) {
     assert.deepEqual([saved, d.s.doc.getElementById("flash")], [["x"], null]);
     await d.answer();
     await d.wait(3000);
-    assert.deepEqual([d.sent(), pagesSent(d)], [[["x", "1", true]], ["/a", "/a"]]);
+    // x 1 no longer leaves: the page is released in the same task.
+    assert.deepEqual([d.sent(), pagesSent(d)], [[], ["/a", "/a"]]);
     assert.deepEqual([d.address(), d.state(), saved, kept(d, before)], ["/a", empty, ["x"], true]);
     if (driver === "api") assert.deepEqual(d.s.window.replaced, []);
   });

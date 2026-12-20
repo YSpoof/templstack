@@ -1,0 +1,23 @@
+package boundselect
+
+import . "github.com/yspoof/templstack/rx"
+
+// Bad writes selected on options of bound selects, in each form, values
+// the generator cannot follow, and texts that are no value.
+templ Bad(on bool, price float64, next func() string, xs []string, i int) {
+	{{ color := State(ctx, "red") }}
+	<select { Bind(color)... }>
+		<option value="a" selected>a</option>
+		<option value="b" selected?={ on }>b</option>
+		<option value="c" selected="selected">c</option>
+		<option value="d" if on { selected }>d</option>
+		<option value?={ on }>e</option>
+		<option if on { value="f" }>f</option>
+		<option value={ price }>g</option>
+		<option>h <b>bold</b></option>
+		<option>{ price }</option>
+		<option>{ next() }</option>
+		<option>{ xs[len(xs)-1] }</option>
+		<option>{ xs[i] }</option>
+	</select>
+}

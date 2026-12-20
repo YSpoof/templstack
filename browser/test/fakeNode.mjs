@@ -257,7 +257,38 @@ export class Node {
     for (const { listener } of list) listener(event);
     return event;
   }
+
+  /**
+   * dispatchAsUser fires an event of type at this node as a user agent
+   * fires its own (a change, a click): it bubbles through the ancestors, and
+   * the microtasks one listener queued run before the next listener does
+   * (the microtask checkpoint after each callback); timers do not. It
+   * resolves with the event once every listener ran.
+   */
+  async dispatchAsUser(type, fields = {}) {
+    let stopped = false;
+    const event = { type, target: this, bubbles: true, ...fields, stopPropagation: () => (stopped = true), preventDefault: () => {} };
+    for (let node = this; node !== null && !stopped; node = node.#parent) {
+      const list = node.#listeners.get(type) ?? [];
+      node.#listeners.set(type, list.filter((l) => !l.once));
+      event.currentTarget = node;
+      for (const { listener } of list) {
+        listener(event);
+        await checkpoint();
+      }
+    }
+    return event;
+  }
 }
+
+/**
+ * checkpoint resolves once the microtasks queued before it, and those they
+ * queue, have run, as a user agent's microtask checkpoint; no timer runs
+ * meanwhile.
+ */
+const checkpoint = async () => {
+  for (let i = 0; i < 100; i++) await null;
+};
 
 /**
  * useMoveBefore(false) makes the fake a browser without moveBefore; true, the

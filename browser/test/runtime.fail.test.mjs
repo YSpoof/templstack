@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import { captureErrors, reactive, start } from "./testStart.mjs";
 import { serverUrl } from "../procedure.js";
 import { comment, fakeFetch, h, makeDocument, on } from "./fakeDom.mjs";

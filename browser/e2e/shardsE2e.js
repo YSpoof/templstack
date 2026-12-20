@@ -173,6 +173,8 @@ const pages = {
     seen.shown = text("#query");
     seen.searchRequests = shardRequests();
   },
+  // Driven over the DevTools Protocol (TestShardsInTheBrowser, oneTask).
+  "/oneTask": async () => {},
   "/poll": async (seen) => {
     const ticks = () => Number(text("#ticks"));
     await until(() => ticks() >= 3, "two polls");

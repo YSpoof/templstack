@@ -9,12 +9,12 @@ package main
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 import (
 	. "github.com/yspoof/templstack/rx"
 	"github.com/yspoof/templstack/ui"
 )
-
-import templstackref "github.com/yspoof/templstack/rx/ref"
 
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
@@ -143,7 +143,20 @@ func Home() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "></textarea> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, ">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var3 string
+		templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(templstackref.BoundTextRef(ctx))
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/leave_guard/app.templ`, Line: 37, Col: 2}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</textarea> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -151,7 +164,7 @@ func Home() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<button type=\"button\" class=\"save\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<button type=\"button\" class=\"save\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -169,7 +182,7 @@ func Home() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, ">Save</button> <span class=\"state\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, ">Save</button> <span class=\"state\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -177,7 +190,7 @@ func Home() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "</span></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</span></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -191,5 +204,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("d9deedd2", "[[(text, saved) => (text.get() !== saved.get()), [\"st\", \"st\"]], [(saved, text) => () => { saved.set(text.get()); }, [\"st\", \"st\"]], [(text, saved) => $.cond((text.get() === saved.get()), \"Saved\", \"Not saved\"), [\"st\", \"st\"]]]")
 	templstackref.RegisterCaptures("d9deedd2", [][]string{{"st", "st"}, {"st", "st"}, {"st", "st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/leave_guard.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_text = b.state(\"t\", (\"\"));\nconst v_saved = b.state(\"t\", (\"\"));\no += \"<h1>Note</h1><form class=\\\"note\\\"\";\no += b.guard(\"d9deedd2.0\", [v_text, v_saved], (\"Discard your unsaved note?\"));\no += \"><textarea class=\\\"text\\\"\";\no += b.bind(\"content\", ((text) => text)(v_text), null, \"\");\no += \"></textarea> <button type=\\\"button\\\" class=\\\"save\\\"\";\no += b.on(\"e\", \"click\", \"d9deedd2.1\", [v_saved, v_text]);\no += \">Save</button> <span class=\\\"state\\\">\";\no += b.text(\"d9deedd2.2\", [v_text, v_saved]);\no += \"</span></form>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/leave_guard.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_text = b.state(\"t\", (\"\"));\nconst v_saved = b.state(\"t\", (\"\"));\no += \"<h1>Note</h1><form class=\\\"note\\\"\";\no += b.guard(\"d9deedd2.0\", [v_text, v_saved], (\"Discard your unsaved note?\"));\no += \"><textarea class=\\\"text\\\"\";\no += b.bind(\"content\", ((text) => text)(v_text), null, \"\");\no += \">\";\no += b.esc(b.boundText());\no += \"</textarea> <button type=\\\"button\\\" class=\\\"save\\\"\";\no += b.on(\"e\", \"click\", \"d9deedd2.1\", [v_saved, v_text]);\no += \">Save</button> <span class=\\\"state\\\">\";\no += b.text(\"d9deedd2.2\", [v_text, v_saved]);\no += \"</span></form>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

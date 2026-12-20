@@ -3,7 +3,7 @@
 // a circle stays an SVG circle and is kept across the update.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import { reactive, start } from "./testStart.mjs";
 import { Element, bound, comment, fakeFetch, h, makeDocument, svg, svgNamespace } from "./fakeDom.mjs";
 import { madeIn } from "./fakeForeign.mjs";

@@ -2,8 +2,9 @@
 // (handler-runs-to-its-end, handler-run-page-bounds): leaving the page stops
 // it at any await, a call's or a browser call's; its refs act on nothing of
 // a page left; its ui.After timers are per element and call site.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
+import { clock } from "./taskEnd.mjs";
 import { readdirSync, readFileSync } from "node:fs";
 import * as $ from "../expr.js";
 import { captureErrors, start } from "./testStart.mjs";
@@ -143,7 +144,7 @@ const page = (t, content, outside = []) => {
 // Point 3: Save, the shard renders and keeps the button, Save again within
 // the delay: the second timer replaces the first, as within one render.
 test("the same ui.After site on a kept element restarts its timer across renders", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  clock(t, { apis: ["setTimeout"] });
   const saved = ["1:0", "t", ""];
   const p = page(t, () => [h("button", on("click", "c7.2", [saved, "app.save"]))]);
   const signal = () => p.owner.signals.get('"1:0"');
@@ -152,16 +153,16 @@ test("the same ui.After site on a kept element restarts its timer across renders
   await flush();
   p.calls()[0].respond(200, "application/json", json("t", "saved"));
   await flush();
-  t.mock.timers.tick(500);
+  mock.timers.tick(500);
   await p.render();
   assert.equal(p.doc.querySelector("button"), button, "the render kept the button");
   button.dispatch("click");
   await flush();
   p.calls()[1].respond(200, "application/json", json("t", "saved"));
   await flush();
-  t.mock.timers.tick(500);
+  mock.timers.tick(500);
   assert.equal(signal().get(), "saved", "the first timer was replaced");
-  t.mock.timers.tick(500);
+  mock.timers.tick(500);
   assert.equal(signal().get(), "");
   assert.deepEqual(p.errors, []);
 });

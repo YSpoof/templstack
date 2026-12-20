@@ -46,9 +46,9 @@ func checkbox(call string, v reflect.Value, options []rx.BindOption) bool {
 
 // BindContentRef is the generated form of Bind on a textarea, a select, an
 // input that writes its own value attribute and a checkbox that writes its
-// own checked: the marker alone. The template writes the initial state,
-// the content between the textarea's tags, selected on the matching
-// option, the input's value or checked, from the same value.
+// own checked: the marker alone. The generator marks the option that holds
+// the value (OptionValueRef) and fills an empty textarea (BoundTextRef);
+// the input writes its value or checked, from the same value.
 func BindContentRef[T ~string | ~bool | ~int | ~float64](ctx context.Context, s rx.Signal[T], options ...rx.BindOption) templ.Attributer {
 	return fieldContent(ctx, bind, reflect.ValueOf(s.Get()), options, s)
 }

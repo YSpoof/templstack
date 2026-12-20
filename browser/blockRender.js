@@ -144,6 +144,29 @@ export const renderContext = (ctx, slots, flat = false) => {
     const model = push({ ref: "model", model: payload });
     return ` data-ts-model="${esc(marker(option === "" ? model : `${model} ${option}`))}"`;
   };
+  /**
+   * choice is what the render knows of the select or textarea it binds, as
+   * the server's render (render.Context.Bound): the value of the last
+   * binding that writes the marker alone, known unless a form's field shows
+   * no failed submission, and while a bound select's options are written,
+   * open, with matched once one of them was marked and blocks, the blocks
+   * under way around the select.
+   */
+  let choice = { value: "", known: false, open: false, matched: false, blocks: 0 };
+  const bound = (value, known) => {
+    choice = { value, known, open: false, matched: false, blocks: 0 };
+  };
+  /**
+   * chosen reports whether the option of value v is the one the open bound
+   * select marks; none of a block inside the select, which renders again
+   * alone.
+   */
+  const marking = () => choice.open && choice.known && blocks === choice.blocks;
+  const chosen = (v) => {
+    if (!marking() || choice.matched || v !== choice.value) return false;
+    choice.matched = true;
+    return true;
+  };
   const placed = new Set(); // the refs this render put on an element
   let blocks = 0; // the blocks under way
   /**
@@ -218,6 +241,9 @@ export const renderContext = (ctx, slots, flat = false) => {
       const now = untracked(() => s.get());
       let attrs = "";
       switch (form) {
+        case "content":
+          bound(text(now), true);
+          break;
         case "value":
           attrs = attribute("value", false, text(now));
           break;
@@ -230,6 +256,53 @@ export const renderContext = (ctx, slots, flat = false) => {
           break;
       }
       return attrs + modelAttr(form === "group" ? [s, radio] : [s], option);
+    },
+    /**
+     * openSelect and closeSelect are OpenSelectRef and CloseSelectRef around
+     * the options of a bound select.
+     */
+    openSelect() {
+      choice.open = true;
+      choice.matched = false;
+      choice.blocks = blocks;
+    },
+    closeSelect() {
+      choice.open = false;
+    },
+    /**
+     * option writes OptionValueRef: value, then selected on the first option
+     * of the open bound select that holds its value.
+     */
+    option(v) {
+      const value = text(v);
+      return attribute("value", false, value) + (chosen(value) ? " selected" : "");
+    },
+    /**
+     * optionSelected writes OptionSelectedRef: selected alone, for an option
+     * whose constant value attribute is v, compared as written.
+     */
+    optionSelected: (v) => (chosen(v) ? " selected" : ""),
+    /**
+     * optionText writes OptionTextRef: selected alone, for an option whose
+     * value is its text v, stripped and collapsed as HTML does.
+     */
+    optionText: (v) => (chosen(text(v).split(/[\t\n\f\r ]+/).filter((part) => part !== "").join(" ")) ? " selected" : ""),
+    /**
+     * optionInitial writes OptionInitialRef: selected, the author's on an
+     * option of a form's select, when on and the select marks nothing.
+     */
+    optionInitial: (on) => (on && !marking() ? " selected" : ""),
+    /** boundText is BoundTextRef: the value of a bound textarea's binding. */
+    boundText: () => choice.value,
+    /**
+     * formBound records, for the select or textarea of f.Field(path), the
+     * first text the failed submission the page shows sent for path, as
+     * FormField of kind select or textarea does: with sent false, a field
+     * of a bool or a slice, "".
+     */
+    formBound(form, path, sent) {
+      const outcome = form.outcome();
+      bound(outcome == null || !sent ? "" : (outcome.texts[path]?.[0] ?? ""), outcome != null);
     },
     /** effect writes EffectRef's comment. */
     effect(computeRef, applyRef, computeCaptures, applyCaptures) {
@@ -331,7 +404,7 @@ export const renderContext = (ctx, slots, flat = false) => {
   // writes them loaded formRender.js (expr.js formMethods).
   Object.assign(b, formMethods(ctx, esc));
   // b.bindField, b.bindAt and b.guard, once blockMarkers.js loaded.
-  if (markerMethods !== null) Object.assign(b, markerMethods(b, { marker, push, fn, modelAttr }));
+  if (markerMethods !== null) Object.assign(b, markerMethods(b, { marker, push, fn, modelAttr, bound }));
   return b;
 };
 

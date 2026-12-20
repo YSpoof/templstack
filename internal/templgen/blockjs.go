@@ -396,7 +396,7 @@ func (bb *blockBuilder) node(n, next parser.Node) {
 			}
 		}()
 	}
-	if bb.inHead && bb.headNode(n) {
+	if bb.inHead && bb.headNode(n) || bb.boundNode(n) {
 		return
 	}
 	switch n := n.(type) {

@@ -2,8 +2,9 @@
 // a render of the shard it is in while it waits for a call does not stop
 // it. An Effect function and the restarting triggers, which the new content
 // runs again, stop at the call; leaving the page stops everything.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
+import { clock } from "./taskEnd.mjs";
 import { captureErrors, reactive, start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument, on, withWindow } from "./fakeDom.mjs";
 import "./fakeDomExtra.mjs";
@@ -139,7 +140,7 @@ test("a call that fails after the render is told, and the handler stops there as
 // Test 4, scenario "Page left during a call": nothing written, sent or
 // fired for the left page.
 test("a handler whose page was left stops at the call: nothing written, sent or fired", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  clock(t, { apis: ["setTimeout"] });
   const flag = ["1:0", "t", ""];
   const p = page(t, () => [h("button", on("click", "c9.5", [flag, "app.save"])), h("i", on("click", "c9.11", ["app.a", "app.b"]))]);
   p.doc.querySelector("button").dispatch("click");
@@ -150,7 +151,7 @@ test("a handler whose page was left stops at the call: nothing written, sent or 
   p.owner.dispose(); // a navigation in place released the page
   for (const call of p.calls()) call.respond(200, "application/json", json("t", "yes"));
   await flush();
-  t.mock.timers.tick(5000);
+  mock.timers.tick(5000);
   assert.equal(p.owner.signals.get('"1:0"').get(), "");
   assert.equal(p.requests.length, sent);
   assert.deepEqual(seen, []);
@@ -182,11 +183,11 @@ test("an effect awaiting a call stops when its shard renders again; the new effe
 // Test 6: the restarting triggers stop, mount and flash go on.
 test("visible and interval runs stop at the call when their shard renders again", async (t) => {
   install(t);
-  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  clock(t, { apis: ["setTimeout", "Date"] });
   const msg = ["1:0", "t", ""];
   const p = page(t, () => [h("div", trigger("visible", "c9.10", [msg, "app.save"])), h("p", trigger("interval/every:100", "c9.10", [msg, "app.save"]))]);
   intersect(p.doc.querySelector("div"), true);
-  t.mock.timers.tick(100);
+  mock.timers.tick(100);
   await flush();
   assert.equal(p.calls().length, 2);
   await p.render();
@@ -220,7 +221,7 @@ test("mount and flash runs go on after their shard rendered again", async (t) =>
 
 // Test 7, requirement "Timers of ui.After belong to their part of the page".
 test("a handler's ui.After survives a render of its shard, after the await or before it", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  clock(t, { apis: ["setTimeout"] });
   const flag = ["1:0", "t", ""];
   const early = ["1:1", "t", ""];
   const p = page(t, () => [h("button", on("click", "c9.5", [flag, "app.save"])), h("i", on("click", "c9.6", [early]))]);
@@ -231,14 +232,14 @@ test("a handler's ui.After survives a render of its shard, after the await or be
   p.calls()[0].respond(200, "application/json", json("t", "saved"));
   await flush();
   assert.equal(p.owner.signals.get('"1:0"').get(), "saved");
-  t.mock.timers.tick(1000);
+  mock.timers.tick(1000);
   assert.equal(p.owner.signals.get('"1:1"').get(), "fired", "the timer started before the render fired");
   assert.equal(p.owner.signals.get('"1:0"').get(), "", "the timer started after the await fired");
   assert.deepEqual(p.errors, []);
 });
 
 test("an effect's ui.After dies with its shard's content, a handler's with the page", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  clock(t, { apis: ["setTimeout"] });
   const n = [5, "i", "0"];
   const fromEffect = ["1:0", "t", ""];
   const fromHandler = ["1:1", "t", ""];
@@ -247,11 +248,11 @@ test("an effect's ui.After dies with its shard's content, a handler's with the p
   p.owner.signals.get("5").set(1n);
   await flush();
   await p.render();
-  t.mock.timers.tick(1000);
+  mock.timers.tick(1000);
   assert.equal(p.owner.signals.get('"1:0"').get(), "", "the effect's timer was cancelled");
   p.doc.querySelector("i").dispatch("click");
   p.owner.dispose();
-  t.mock.timers.tick(1000);
+  mock.timers.tick(1000);
   assert.equal(p.owner.signals.get('"1:1"').get(), "", "leaving the page cancelled the handler's timer");
   assert.deepEqual(p.errors, []);
 });

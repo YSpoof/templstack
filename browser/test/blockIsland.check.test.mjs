@@ -7,7 +7,7 @@
 // Component's body; Defer's and Lazy's fallbacks are compared as written.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import { islandsAside } from "../blockIsland.js";
 import { captureErrors, start } from "./testStart.mjs";
 import { comment, h, makeDocument, withWindow } from "./fakeDom.mjs";

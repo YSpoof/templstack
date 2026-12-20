@@ -112,7 +112,9 @@ templ Bound() {
 // one through a variable, c4 and c5 in literals given to a helper, which
 // may call them there, one through a variable, and c6 in a literal that
 // another calls: render keys; c3's literal is a handler, which the render
-// does not call, and so is c7's, given to a component: not ones.
+// does not call, and so is c7's, given to a component, and c8's, given to
+// on.Click by name in a block that stops: not ones. c9's literal is given
+// to on.Click there too, but also called in a statement: a render key.
 //
 //templstack:page
 templ Called() {
@@ -135,6 +137,17 @@ templ Called() {
 	<p>{ strconv.Itoa(n) } { strconv.Itoa(m) } { strconv.Itoa(n4) } { strconv.Itoa(n5) } { strconv.Itoa(n6) } { strconv.Itoa(c3.Get()) } { strconv.Itoa(c7.Get()) }</p>
 	<button { on.Click(func() { c3.Set(c3.Get() + 1) })... }>next</button>
 	@Clicker(on.Click(func() { c7.Set(c7.Get() + 1) }))
+	{{ c8 := Query(ctx, "c8", 1) }}
+	{{ c9 := Query(ctx, "c9", 1) }}
+	{{ shown := State(ctx, true) }}
+	{{ h8 := func() { c8.Set(c8.Get() + 1) } }}
+	{{ h9 := func() { c9.Set(c9.Get() + 1) } }}
+	{{ h9() }}
+	if shown.Get() {
+		<button { on.Click(h8)... }>c8</button>
+		<button { on.Click(h9)... }>c9</button>
+		<script>console.log(1)</script>
+	}
 }
 
 // Clicker is a button with the handler attrs.

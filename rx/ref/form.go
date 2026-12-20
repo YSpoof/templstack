@@ -91,8 +91,11 @@ func FormError(ctx context.Context, form any, field string) string {
 // its error element (ui.Form.ErrorFor); and the marker
 // data-ts-field="TOKEN [CAPTURE, PATH, ID]", CAPTURE the form as an
 // expression's payload captures it, by which the runtime makes the two
-// follow the errors in place. kind "" writes no value: a select, a
-// textarea, a file input, or an element with its own value or checked;
+// follow the errors in place. kind "" writes no value: a file input, or an
+// element with its own value or checked, a binding among them; kind
+// "select" and "textarea" write none either, and record the text sent for
+// the path, which marks the option sent and fills an empty textarea
+// (OptionValueRef, BoundTextRef);
 // kind "password", for a password input, writes none either, and keeps
 // what was sent for the field out of the outcome the page's table carries
 // (render.FormOutcome.NotePassword). A hidden input gets neither aria attributes nor the marker: kind
@@ -106,6 +109,9 @@ func FormField(ctx context.Context, form any, path, kind string, own any) templ.
 	}
 	id := render.FormErrorID(name, key, path)
 	attrs := templ.OrderedAttributes{{Key: "name", Value: path}}
+	if kind == "select" || kind == "textarea" {
+		formBound(ctx, render.FormOutcomeOf(ctx, name, key), path)
+	}
 	if o := render.FormOutcomeOf(ctx, name, key); o != nil {
 		switch kind {
 		case "value", "hidden":
@@ -137,6 +143,20 @@ func FormField(ctx context.Context, form any, path, kind string, own any) templ.
 	tail, _ := json.Marshal([]string{path, id}) // strings: cannot fail
 	marker := captured[:len(captured)-1] + "," + string(tail[1:])
 	return append(attrs, templ.KeyValue[string, any]{Key: "data-ts-field", Value: render.Marker(ctx, marker)})
+}
+
+// formBound records, for the options of a select and the content of a
+// textarea (render.Context.Bound), the text the failed submission o sent
+// for path, or that the render knows none without one.
+func formBound(ctx context.Context, o *render.FormOutcome, path string) {
+	rc := render.From(ctx)
+	switch {
+	case rc == nil:
+	case o == nil:
+		rc.Bound("", false)
+	default:
+		rc.Bound(o.FieldText(path), true)
+	}
 }
 
 // FormValues returns the input of the failed submission of form, an

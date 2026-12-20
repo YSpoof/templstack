@@ -3,7 +3,7 @@
 // on the element of an id.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import { captureErrors, start } from "./testStart.mjs";
 import { start as startRuntime } from "../runtime.js";
 import { Element, comment, fakeFetch, h, makeDocument, testToken } from "./fakeDom.mjs";

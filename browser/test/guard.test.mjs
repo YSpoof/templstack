@@ -4,7 +4,7 @@
 // owner and a forged marker.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import { guardMessage, mayLeave, resumeGuard, suspendGuard } from "../guard.js";
 import { h, makeDocument, withWindow } from "./fakeDom.mjs";
 import { start } from "./testStart.mjs";

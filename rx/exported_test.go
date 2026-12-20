@@ -49,6 +49,7 @@ var exported = []string{
 	"NewLocalState",
 	"NewMemoryState",
 	"NewSessionState",
+	"OptionValue",
 	"ParseDecimal",
 	"ParseInt",
 	"ParsedInt",

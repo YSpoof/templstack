@@ -438,18 +438,30 @@ export const start = (root, table, options = {}) => {
   // marking.later holds the walk's marks back while the page is bound.
   const marking = { later: true };
   const ctx = { marking, table, signals, owner, page: owner, fetch, loadFetch, document, procedures: new Map(), shards: new Map(), forms: new Map(), resources: resourceCache(owner, root, loadFetch), token, dev, view: windowOf(root), root, signalTable, live, viewCheck };
-  fillResources(ctx, signalTable);
-  bindTableKeys(ctx); // render keys no marker reads outside the region (urlState.js)
-  if (nodeType(root) === elementNode) bindElement(root, ctx);
-  walk(firstChild(root), null, ctx);
-  // The shards' state no marker referred to is held, and sent back: also
-  // the render keys of a region the walk skipped (region.js), as the page's.
-  holdScoped(ctx, "");
-  // The links are marked once every key of the page is bound, in one pass:
-  // one before the element or the region that binds its key (a layout's
-  // header before the page's pager) is marked as a region swap marks it.
-  marking.later = false;
-  if (token !== null) markLinks(root);
+  try {
+    fillResources(ctx, signalTable);
+    bindTableKeys(ctx); // render keys no marker reads outside the region (urlState.js)
+    if (nodeType(root) === elementNode) bindElement(root, ctx);
+    walk(firstChild(root), null, ctx);
+    // The shards' state no marker referred to is held, and sent back: also
+    // the render keys of a region the walk skipped (region.js), as the page's.
+    holdScoped(ctx, "");
+  } finally {
+    // The links are marked once every key of the page is bound, in one pass:
+    // one before the element or the region that binds its key (a layout's
+    // header before the page's pager) is marked as a region swap marks it.
+    // Also when the start failed half way: the links of what is bound are
+    // marked, and the contexts copied from ctx (shard answers, rows, blocks,
+    // regions) mark theirs again.
+    marking.later = false;
+    // A marking that fails on a half-bound page is logged: thrown here, it
+    // would replace the error of the start.
+    try {
+      if (token !== null) markLinks(root);
+    } catch (error) {
+      console.error("templstack: the links of the page were not marked", error);
+    }
+  }
   releaseTable(signalTable);
   if (viewCheck !== undefined && regionOf(documentOf(root))?.start === viewCheck.start) checkView(ctx, viewCheck, importView);
   return owner;

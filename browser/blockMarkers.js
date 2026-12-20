@@ -20,13 +20,16 @@ import { signalInfo } from "./wire.js";
  * markerMethods returns these methods of the builder b: marker puts the
  * page's token before a marker's fields, push adds an entry to the live list
  * and returns its @N, fn returns the function of an expression, modelAttr
- * writes data-ts-model for a payload and an option.
+ * writes data-ts-model for a payload and an option, bound records the value
+ * of a binding that writes the marker alone, for a select's options and a
+ * textarea's content (blockRender.js).
  */
-export const markerMethods = (b, { marker, push, fn, modelAttr }) => {
+export const markerMethods = (b, { marker, push, fn, modelAttr, bound }) => {
   /**
    * field writes a field binding of value now with payload: in the form
    * field, value, or checked for a bool (fieldAttrs); open, checked written
-   * open (OpenRef); content, the marker alone (fieldContent). option is
+   * open (OpenRef); content, the marker alone, its value recorded
+   * (fieldContent). option is
    * Lazy's or Debounce's text, or "". It throws where the server panics.
    */
   const field = (form, now, payload, option) => {
@@ -40,6 +43,9 @@ export const markerMethods = (b, { marker, push, fn, modelAttr }) => {
       case "open":
         if (!bool) throw new Error("ref.OpenRef: a binding on <details> takes a bool: its open state");
         attrs = b.attrValue("open", false, now);
+        break;
+      case "content":
+        bound(text(now), true);
         break;
     }
     return attrs + modelAttr(payload, option);

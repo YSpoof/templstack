@@ -162,7 +162,8 @@ var formControls = []string{"input", "select", "textarea"}
 // a constant path that names a field; it returns what the element takes,
 // FormField's arguments after the path: kind "value" for a text-like
 // input, "checked" for a checkbox or radio, "password" for a password
-// input, "" for the others (a file input among them) and for an element
+// input, "select" and "textarea" for those elements but where a binding
+// gives the value, "" for the others (a file input among them) and for an element
 // whose value or checked is written by itself, a binding or a reactive
 // attribute, which on an input it refuses inside a condition; own, the
 // option's value.
@@ -187,7 +188,14 @@ func (r *rewriter) formControl(call *ast.CallExpr, sel *ast.SelectorExpr, recv t
 		return fieldSpread{}, false
 	}
 	if el.name != "input" {
-		return fieldSpread{el: el}, true
+		// A select or textarea shows the text sent through its options and
+		// content (boundselect.go), unless a binding gives its value.
+		for _, p := range el.spreads {
+			if _, binding := r.spreadWrites(p); binding {
+				return fieldSpread{el: el}, true
+			}
+		}
+		return fieldSpread{el.name, "", el}, true
 	}
 	// The type and an option's value decide what Field writes, so they
 	// are written once, outside a condition, and not as reactive

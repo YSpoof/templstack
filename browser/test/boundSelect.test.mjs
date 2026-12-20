@@ -1,0 +1,137 @@
+// A bound select shows its value (docs/bindings.md, "A bound select or
+// textarea"): the builder's methods mark the first option that holds the
+// value, as rx/ref OptionValueRef and OptionSelectedRef do on the server
+// (TestOptionValueRefMarksTheFirstMatch and its kin), and a bound textarea
+// without content gets the value; as the page starts, the binding leaves a
+// select whose options hold none of the value as the server shows it.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { renderContext } from "../blockRender.js";
+import { start } from "./testStart.mjs";
+import { h, makeDocument } from "./fakeDom.mjs";
+
+/** builder returns a render's builder and a signal that holds v. */
+const builder = (v) => {
+  const b = renderContext({ table: {}, token: "T", signals: new Map() }, null);
+  return { b, s: { get: () => v } };
+};
+
+/** options writes the options of values in the select b has open. */
+const options = (b, ...values) => values.map((v) => b.option(v));
+
+test("the first option that holds the bound value is selected, a duplicate is not", () => {
+  for (const [value, want] of [
+    ["b", [` value="a"`, ` value="b" selected`, ` value="c"`, ` value="b"`]],
+    ["z", [` value="a"`, ` value="b"`, ` value="c"`, ` value="b"`]],
+    ["a", [` value="a" selected`, ` value="b"`, ` value="c"`, ` value="b"`]],
+  ]) {
+    const { b, s } = builder(value);
+    b.bind("content", s, null, "");
+    b.openSelect();
+    assert.deepEqual(options(b, "a", "b", "c", "b"), want, value);
+    b.closeSelect();
+  }
+});
+
+test("an option outside a bound select writes its value alone; an int compares by its text", () => {
+  const { b, s } = builder("2");
+  assert.deepEqual(options(b, "a"), [` value="a"`]);
+  b.bind("content", s, null, "");
+  b.openSelect();
+  assert.deepEqual(options(b, 1n, 2n), [` value="1"`, ` value="2" selected`]);
+  b.closeSelect();
+  assert.deepEqual(options(b, "2"), [` value="2"`]);
+});
+
+test("an option whose value is its text gets selected alone, its text stripped and collapsed", () => {
+  const { b, s } = builder("sky blue");
+  b.bind("content", s, null, "");
+  b.openSelect();
+  assert.deepEqual(["red", " sky\n\t blue ", "sky blue"].map((v) => b.optionText(v)), ["", " selected", ""]);
+});
+
+test("an option with a constant value compares it as written", () => {
+  for (const [bound, want] of [
+    ["", ["", " selected", "", ""]],
+    ["a", ["", "", "", ""]],
+    [" a ", ["", "", "", " selected"]],
+  ]) {
+    const { b, s } = builder(bound);
+    b.bind("content", s, null, "");
+    b.openSelect();
+    assert.deepEqual([" ", "", "a b", " a "].map((v) => b.optionSelected(v)), want, JSON.stringify(bound));
+  }
+});
+
+test("a bound textarea's content is the value of its binding", () => {
+  const { b, s } = builder("a < b");
+  b.bind("content", s, null, "");
+  assert.equal(b.boundText(), "a < b");
+});
+
+test("a form's select shows the first text a failed submission sent, none without one", () => {
+  const { b } = builder("");
+  const form = (outcome) => ({ outcome: () => outcome });
+  b.formBound(form({ texts: { Plan: ["pro", "x"] } }), "Plan", true);
+  b.openSelect();
+  assert.deepEqual(options(b, "free", "pro"), [` value="free"`, ` value="pro" selected`]);
+  b.formBound(form(null), "Plan", true);
+  b.openSelect();
+  assert.deepEqual(options(b, "free", "pro"), [` value="free"`, ` value="pro"`]);
+  assert.equal(b.boundText(), "");
+});
+
+/** page binds a select with options to a signal that holds value. */
+const page = (value, ...children) => {
+  const el = h("select", { "data-ts-model": JSON.stringify([[0, "t", value]]) }, ...children);
+  const { signals } = start(makeDocument(el), {});
+  return { el, s: signals.get("0") };
+};
+
+test("as the page starts, a select whose options hold none of the value is left alone", () => {
+  const { el, s } = page("z", h("option", { value: "a" }, "a"), h("option", { value: "b" }, "b"));
+  assert.equal(el.valueWrites, 0);
+  assert.equal(s.get(), "z", "the signal stays");
+  const other = page("sky blue", h("option", { value: "a" }, "a"), h("option", {}, " sky\n blue "));
+  assert.equal(other.el.valueWrites, 1, "an option without a value holds its text");
+});
+
+test("after the start a value no option holds is written", async () => {
+  const { el, s } = page("a", h("option", { value: "a" }, "a"));
+  s.set("z");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(el.valueWrites, 1);
+});
+
+test("an option of a block inside a bound select is not marked; a select inside a block marks its own", () => {
+  const s = { get: () => "a" };
+  // c.0 is a block's function: an option, then a select of its own.
+  const body = () => (inner) => {
+    let o = inner.option("a");
+    inner.bind("content", s, null, "");
+    inner.openSelect();
+    o += "|" + inner.option("a");
+    inner.closeSelect();
+    return o;
+  };
+  const b = renderContext({ table: { c: [[body, ""]] }, token: "T", signals: new Map() }, { ids: () => [] });
+  b.bind("content", s, null, "");
+  b.openSelect();
+  const html = b.block("c.0", []);
+  assert.match(html, / value="a"\| value="a" selected<!--/);
+});
+
+test("a form's select keeps the author's selected while nothing was sent, the sent option after a failure", () => {
+  const form = (outcome) => ({ outcome: () => outcome });
+  for (const [outcome, want] of [
+    [null, ["", " selected", ""]],
+    [{ texts: { Plan: ["pro"] } }, [" selected", "", ""]],
+    [{ texts: { Plan: ["gold"] } }, ["", "", ""]],
+  ]) {
+    const { b } = builder("");
+    b.formBound(form(outcome), "Plan", true);
+    b.openSelect();
+    const got = [["pro", false], ["free", true], ["team", false]].map(([v, initial]) => b.optionInitial(initial) + b.optionSelected(v));
+    assert.deepEqual(got, want, JSON.stringify(outcome));
+  }
+});

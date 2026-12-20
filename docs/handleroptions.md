@@ -98,12 +98,14 @@ signal once the visitor stopped typing for 300 ms, and at once on `change`;
 field shows the typing at once; only the signal waits. A pending write is
 made before a handler of the same element runs (an Enter handler reads what
 was typed), before any handler while the field has the focus (a ctrl+s
-shortcut on the window) and before the form's `submit` reaches any handler. Each
-listener of an event is a turn of its own: on one `change` the binding writes its
-signal and the page updates, then a handler on the same element runs and the page
-updates again, so two signals that feed one shard's arguments send two requests.
-Set them in one place: bind the field to a signal of its own and set the others
-in one `Effect`. When the
+shortcut on the window) and before the form's `submit` reaches any handler. A
+changed argument of a shard or a resource sends once the task is over: on one
+`change` the binding writes its signal and a handler on the same element, or
+on an ancestor, sets another, and the shard they feed sends ONE request with
+both values; the page and its effects still update after each listener. Two
+timers are two tasks: a field with `Bind(q, Debounce(d))` beside a handler with
+`on.Debounce(d)` may send twice. Put the wait on the shard (`ui.Debounce`) and
+leave the binding and the handler undelayed. When the
 element's part of the page is released (a shard or block rendered again), a
 field the update keeps and binds to the same signal (and row, field) keeps
 its pending write: it is made when its wait ends, so the new content's

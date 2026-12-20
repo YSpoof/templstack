@@ -92,6 +92,16 @@ export const open = async (t, driver, { options = "debounce:300", query = false,
   const text = (id) => doc.getElementById(id)?.textContent ?? null;
   const shards = () => s.requests.filter((r) => new URL(String(r.url)).pathname === shardPath);
   const answered = new Set();
+  /**
+   * turn runs the 0 ms timers (a changed argument's request leaves in one)
+   * and settles, three times: an answer may cause another.
+   */
+  const turn = async () => {
+    for (let i = 0; i < 3; i++) {
+      t.mock.timers.tick(0);
+      await settle();
+    }
+  };
   return {
     s,
     entries,
@@ -113,7 +123,7 @@ export const open = async (t, driver, { options = "debounce:300", query = false,
         doc.fragments.set(html, () => [withToken(h("span", { id: "list" }, html), shardToken)]);
         r.respond(200, "text/html", html, "", { "X-Templstack-Token": shardToken });
       }
-      await settle();
+      await turn();
     },
     /** pending lists the shard requests neither answered nor aborted. */
     pending: () => shards().filter((r) => !answered.has(r) && !r.aborted).length,
@@ -123,14 +133,14 @@ export const open = async (t, driver, { options = "debounce:300", query = false,
         const link = doc.getElementById(id);
         await window.go({ url: link.getAttribute("href"), sourceElement: link });
       }
-      await settle();
+      await turn();
     },
     /** type focuses the field and types text after what it shows. */
     type: async (more) => {
       const field = doc.getElementById("field");
       field.focus();
       field.typeInto(field.value + more, field.value.length + more.length);
-      await settle();
+      await turn();
     },
     /** go traverses by step; cancelable is the API driver's event's. */
     go: async (step, cancelable = false) => {
@@ -139,11 +149,11 @@ export const open = async (t, driver, { options = "debounce:300", query = false,
         const entry = window.entries[window.navigation.currentEntry.index + step];
         await window.go({ url: entry.url, navigationType: "traverse", key: entry.key, cancelable });
       }
-      await settle();
+      await turn();
     },
     wait: async (ms) => {
       t.mock.timers.tick(ms);
-      await settle();
+      await turn();
     },
   };
 };

@@ -5,7 +5,7 @@
 // (no key) is as before.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import * as $ from "../expr.js";
 import { bindForm, form } from "../form.js";
 import { createOwner } from "../reactive.js";

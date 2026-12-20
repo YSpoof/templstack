@@ -1,7 +1,7 @@
 // The fake of the handover tests (model.handover*.test.mjs): a page with the
 // shard "part" (instance 1, argument signal 5) whose content the test renders
 // again, an effect marker, and typing into a field.
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import { start } from "./testStart.mjs";
 import { comment, fakeFetch, makeDocument } from "./fakeDom.mjs";
 import "./fakeDomExtra.mjs"; // isConnected

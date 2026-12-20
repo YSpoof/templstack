@@ -9,12 +9,12 @@ package main
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 import (
 	. "github.com/yspoof/templstack/rx"
 	"github.com/yspoof/templstack/ui"
 )
-
-import templstackref "github.com/yspoof/templstack/rx/ref"
 
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
@@ -150,7 +150,20 @@ func Home() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "></textarea> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, ">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var3 string
+		templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(templstackref.BoundTextRef(ctx))
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/leave/app.templ`, Line: 44, Col: 2}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</textarea> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -158,7 +171,7 @@ func Home() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<button type=\"button\" class=\"publish\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<button type=\"button\" class=\"publish\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -179,7 +192,7 @@ func Home() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, ">Publish</button></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, ">Publish</button></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -193,5 +206,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("93c6dcf2", "[[(publishing, saveDraft, text) => async () => { if ((!publishing.get())) { (await saveDraft.call(text.get())); } }, [\"sb\", \"p\", \"st\"]], [(publishing, publish, text) => async (e$, run$) => { publishing.optimistic(true, run$); (await publish.call(text.get())); }, [\"sb\", \"p\", \"st\"]]]")
 	templstackref.RegisterCaptures("93c6dcf2", [][]string{{"sb", "p", "st"}, {"sb", "p", "st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/leave.Home", "(() => {\nreturn [(c0, c1, c2) => (b) => {\nlet o = \"\";\nconst v_text = b.state(\"t\", ((lastDraft) => lastDraft.get())(c0));\nconst v_publishing = b.state(\"b\", (false));\no += \"<h1>Note</h1><form class=\\\"note\\\"\";\no += b.on(\"t\", \"leave\", \"93c6dcf2.0\", [v_publishing, c1, v_text]);\no += \"><textarea class=\\\"text\\\"\";\no += b.bind(\"content\", ((text) => text)(v_text), null, \"\");\no += \"></textarea> <button type=\\\"button\\\" class=\\\"publish\\\"\";\no += b.on(\"e\", \"click\", \"93c6dcf2.1\", [v_publishing, c2, v_text]);\no += \">Publish</button></form>\";\nreturn o;\n}, [\"q\", \"p\", \"p\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"lastDraft", "saveDraft", "publish"}, func() []any { return []any{lastDraft, saveDraft, publish} })
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/leave.Home", "(() => {\nreturn [(c0, c1, c2) => (b) => {\nlet o = \"\";\nconst v_text = b.state(\"t\", ((lastDraft) => lastDraft.get())(c0));\nconst v_publishing = b.state(\"b\", (false));\no += \"<h1>Note</h1><form class=\\\"note\\\"\";\no += b.on(\"t\", \"leave\", \"93c6dcf2.0\", [v_publishing, c1, v_text]);\no += \"><textarea class=\\\"text\\\"\";\no += b.bind(\"content\", ((text) => text)(v_text), null, \"\");\no += \">\";\no += b.esc(b.boundText());\no += \"</textarea> <button type=\\\"button\\\" class=\\\"publish\\\"\";\no += b.on(\"e\", \"click\", \"93c6dcf2.1\", [v_publishing, c2, v_text]);\no += \">Publish</button></form>\";\nreturn o;\n}, [\"q\", \"p\", \"p\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"lastDraft", "saveDraft", "publish"}, func() []any { return []any{lastDraft, saveDraft, publish} })
 }

@@ -1,0 +1,10 @@
+package optionvalue
+
+import . "github.com/yspoof/templstack/rx"
+
+// Bad spreads OptionValue where it does not stand alone on an option.
+templ Bad(c string) {
+	<div { OptionValue(c)... }></div>
+	<option value="x" { OptionValue(c)... }>x</option>
+	<option selected { OptionValue(c)... }>x</option>
+}

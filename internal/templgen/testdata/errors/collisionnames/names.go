@@ -36,6 +36,7 @@ func LocalStorage()    {}
 func NewLocalState()   {}
 func NewMemoryState()  {}
 func NewSessionState() {}
+func OptionValue()     {}
 func ScrollOption()    {}
 
 var (

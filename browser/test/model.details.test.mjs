@@ -1,8 +1,9 @@
 // Details bindings (add-details-binding): data-ts-model on a details element
 // with a bool signal binds its open state in both directions.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle, setTimeout as waitFor } from "node:timers/promises";
+import { clock, settle } from "./taskEnd.mjs";
+import { setTimeout as waitFor } from "node:timers/promises";
 import { effect } from "../reactive.js";
 import { captureErrors, start } from "./testStart.mjs";
 import { Element, comment, fakeFetch, h, makeDocument, on } from "./fakeDom.mjs";
@@ -312,7 +313,7 @@ test("a click on a checkbox of the signal is kept when its shard is rendered aga
   const state = signals.get('"1:0"');
   signals.get("0").set("round 1"); // a request leaves with the details closed
   await settle();
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  clock(t, { apis: ["setTimeout"] });
   click(box, true); // the click's task waits for the tick
   assert.equal(state.get(), true);
   doc.fragments.set("again", () => bound(false));
@@ -321,8 +322,8 @@ test("a click on a checkbox of the signal is kept when its shard is rendered aga
   await settle();
   assert.equal(main.childNodes[1], el);
   assert.equal(state.get(), true, "the click stays");
-  t.mock.timers.tick(5);
-  t.mock.timers.reset();
+  mock.timers.tick(5);
+  mock.timers.reset();
   await settle();
   await tasks();
   assert.deepEqual([state.get(), el.open, box.checked], [true, true, true]);

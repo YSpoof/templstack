@@ -51,6 +51,7 @@ const (
 	triggerKind             // on.Visible, on.SizeChange, on.Interval, on.Leave, on.Mount
 	leaveKind               // ConfirmLeave(condition, message)
 	keepKind                // Keep(names...)
+	optionKind              // OptionValue(v)
 )
 
 var markers = map[string]marker{
@@ -71,6 +72,9 @@ var markers = map[string]marker{
 
 	// The visitor's version of an element (keep.go).
 	"Keep": {kind: keepKind},
+
+	// An option of a bound select (boundselect.go).
+	"OptionValue": {kind: optionKind, form: "OptionValueRef"},
 }
 
 // contentForms are the forms of Bind, BindAt and BindField that write the
@@ -520,6 +524,8 @@ func (r *rewriter) call(typeArgs string, m marker, call *ast.CallExpr) (string, 
 		return r.leave(call)
 	case keepKind:
 		return r.keep(call)
+	case optionKind:
+		return r.optionValue(call, typeArgs)
 	}
 	return "", false
 }

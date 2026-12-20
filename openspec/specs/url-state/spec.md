@@ -163,7 +163,13 @@ field's waiting write, the traversal SHALL win: a navigation the effects of the
 state left start (`ui.Go`, to another page or to a state-only address) SHALL do
 nothing and return false (no flush, no address write, no navigation), so that
 the entry reached is shown, not rewritten, and the effect ran once with the
-typed text; under the Navigation API driver the handlers of the traversal SHALL
+typed text; this window is the flush of the waiting write alone, a microtask
+after the traversal begins: an effect that awaits anything first and then calls
+`ui.Go` is past it, its navigation SHALL take over and the back or forward SHALL
+be dropped, so that the page shown and the address agree on the Go's
+destination, and the waiting write of the state left is not written to the
+entry the back reached; and the traversal SHALL show its entry reached
+whatever dropping the write does (`then` runs in a `finally`); under the Navigation API driver the handlers of the traversal SHALL
 return without showing the entry when a newer navigation took over while they
 awaited the write, and a second back by the visitor meanwhile SHALL end on the
 entry it reaches. Limits: a procedure an effect calls with
@@ -180,11 +186,11 @@ handler would abort the traversal).
 
 #### Scenario: A link with typed text waiting
 - **WHEN** a visitor follows a link to `/a?q=an&page=2`, types `x` into a field bound with a waiting write, and follows a link to `/b`
-- **THEN** the effects of the page left see `an` and `anx`, `/b` is shown and no address is written, under both drivers (`browser/test/navigate.waitingWritePages.test.mjs`: `history: a link with typed text waiting: the effects see it before the page leaves; nothing is written`, and `api: ...`)
+- **THEN** the effects of the page left see `an` and `anx`, `/b` is shown, no address is written and no shard request leaves for the typed text, under both drivers (`browser/test/navigate.waitingWritePages.test.mjs`: `history: a link with typed text waiting: the effects see it before the page leaves; nothing is written`, and `api: ...`)
 
 #### Scenario: Back with typed text waiting
 - **WHEN** a visitor follows a link to `/a?q=an&page=2`, types `x` into the focused field bound with `Debounce(300)` or `Lazy`, whose effect on the text saves it and sets `q` and `page`, and goes back before the wait ends
-- **THEN** the effect saw `an`, `anx` and `` once each in that order, the address is `/a`, the field shows nothing, the request made for the typed text was aborted, neither entry was written and nothing is saved late, under both drivers (`browser/test/navigate.waitingWrite.test.mjs`: `history, debounce:300: back with typed text waiting shows the entry reached as it was; the typed text reaches the effects first`, `history, lazy: ...`, `api, debounce:300: ...`, `api, lazy: ...`)
+- **THEN** the effect saw `an`, `anx` and `` once each in that order, the address is `/a`, the field shows nothing, no shard request is made for the typed text (the requests are those of the entries: `an` and then the one reached), neither entry was written and nothing is saved late, under both drivers (`browser/test/navigate.waitingWrite.test.mjs`: `history, debounce:300: back with typed text waiting shows the entry reached as it was; the typed text reaches the effects first`, `history, lazy: ...`, `api, debounce:300: ...`, `api, lazy: ...`)
 
 #### Scenario: Forward with typed text waiting
 - **WHEN** the visitor goes back to `/a`, types `x` and goes forward to `/a?q=an&page=2`
@@ -213,6 +219,10 @@ handler would abort the traversal).
 #### Scenario: A navigation the effects of the state left start
 - **WHEN** a visitor follows a link to `/a?q=an&page=2`, types `x` into the focused field, whose effect on text ending in `x` calls `ui.Go` to `/b` (in another run to `/a?q=zz`), and goes back before the wait ends
 - **THEN** the `Go` returned false once, the effect saw `an` and `anx` and `` once each, the address is `/a`, the field shows nothing and `/a` is shown, no entry was written and no entry was added, and under the Navigation API driver no `replaceState` ran, under both drivers (`browser/test/navigate.waitingWriteGo.test.mjs`: `history: back while an effect of the typed text calls ui.Go to /b: the Go is not started; the entry reached is shown`, `history: ... to /a?q=zz: ...`, and `api: ...`)
+
+#### Scenario: An effect that awaits and then navigates
+- **WHEN** a visitor follows a link to `/a`, types `x` into the focused field, whose effect on text ending in `x` awaits something settled and then calls `ui.Go` to `/b`, and goes back before the wait ends
+- **THEN** the `Go` is started, `/b` is shown at the address `/b`, the entry the back reached keeps its address (`/a`) and no `replaceState` ran under the Navigation API driver, under both drivers (`browser/test/navigate.waitingWriteLateGo.test.mjs`: `history: back while an effect of the typed text awaits, then calls ui.Go: the Go's page is shown at its address, the entry reached is not written`, and `api: ...`)
 
 #### Scenario: A second back while the first makes the write
 - **WHEN** a visitor follows a link to `/a?q=an&page=2`, then to `/a?q=b&page=3`, types `x` and goes back twice at once (a second back while the first makes the write)
@@ -384,7 +394,10 @@ return c.Get() }) }}`, `{{ n := twice(f) }}`), and a literal another literal's
 body names, each followed once; only the calls that keep a literal for later do
 not count, those of package `on` (a handler) and a component's, whose literal
 is treated as a handler, and `ui.OncePerRequest`'s function runs during the
-render and counts; a use of a value `Derived` from the key that is one
+render and counts. A literal such a call keeps for later is kept the same
+written inline or given by the name of a local variable: the call does not
+read it during the render and it makes no render key, unless a statement
+calls the variable too (`{{ h() }}`), which runs it; a use of a value `Derived` from the key that is one
 of these, also through a second `Derived`; a read inside a block that stops (a block the browser does
 not render again, which only the server renders); and a title computed from
 such a value, which is one more use of it. The generator SHALL write a render
@@ -482,6 +495,10 @@ handler).
 #### Scenario: A function literal called during the render
 - **WHEN** a page reads `c1` in `{{ m := func() int { return c1.Get() }() }}` and `c2` in a literal `f` called as `{{ n := f() }}`, `c4` in a literal given to a helper `twice(func() int { return c4.Get() })`, `c5` in a literal `f5` given to it by name, `c6` in a literal `f6` that another literal `g6` calls, and a handler's literal `func() { c3.Set(c3.Get() + 1) }` reads `c3`, and a literal `func() { c7.Set(c7.Get() + 1) }` given to a component through `on.Click` reads `c7`
 - **THEN** the server's generated code writes `RenderKey` for `c1`, `c2`, `c4`, `c5` and `c6` and not for `c3` and `c7` (`internal/templgen` `TestRenderKeyUses`, `testdata/renderkeys/uses.templ`: `Called`, the rows `c1` to `c7`, and `renderkeys.golden`)
+
+#### Scenario: A literal kept for later, written or named
+- **WHEN** a page declares `c8` and `c9`, a local literal `h8` that sets `c8` from `c8.Get()` and one `h9` that does so for `c9`, gives each to `on.Click` by name inside an `if` whose block stops (it holds a `<script>`), and calls `h9()` in a statement
+- **THEN** the server's generated code writes `RenderKey` for `c9` and not for `c8`, so that a named literal given to `on.*` is kept for later as an inline one is, and a statement that calls it makes the read (`internal/templgen` `TestRenderKeyUses`, `testdata/renderkeys/uses.templ`: `Called`, rows `c8` and `c9`, and `renderkeys.golden`)
 
 #### Scenario: A key of the region the runtime skips
 - **WHEN** a page the server rendered carries the entry `["0:1","i","1",["q","page","1","render"]]` in its signal table, its page region's comments stand in a table, so that the runtime skips the region, and the layout's header holds a link to `/a?page=1` before it

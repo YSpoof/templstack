@@ -1,7 +1,7 @@
 // What the tests of leaving a page in place (add-leave-hook) share: the
 // expression table of leave handlers, a page that holds one, and both
 // drivers' fakes behind one surface.
-import { setImmediate } from "node:timers/promises";
+import { settle as aTurn } from "./taskEnd.mjs";
 import * as $ from "../expr.js";
 import { fakeFetch, h } from "./fakeDom.mjs";
 import { forgetPages } from "../prefetch.js";
@@ -10,7 +10,7 @@ import { setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { back, link, setup as setupApi } from "./navigateApiFake.mjs";
 
 export const settle = async () => {
-  for (let i = 0; i < 8; i++) await setImmediate();
+  for (let i = 0; i < 8; i++) await aTurn();
 };
 
 /**

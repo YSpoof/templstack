@@ -1,6 +1,6 @@
 // When a shard instance asks the server (design of add-shard-options): the
-// load of a deferred or lazy shard, the delay of a debounced one, the timer
-// of a polled one. The request itself is shardSend.js's; this module only
+// load of a deferred or lazy shard, the wait of a change (the end of its
+// task, or a debounced one's delay), the timer of a polled one. The request itself is shardSend.js's; this module only
 // decides when to queue it. Every timer, listener and observer
 // it creates is released with the instance's owner.
 
@@ -83,7 +83,7 @@ const firstElement = (start, end) => {
  * shardTiming returns the schedule of one instance. words are its marker's
  * (readShardMarker); queue() asks for a request through the ordinary fetch,
  * quiet() for one that leaves navigation's prefetched pages (a load, a poll);
- * wait(on) marks the instance pending while a debounced change waits; idle()
+ * wait(on) marks the instance pending while a change waits; idle()
  * reports whether no request is queued or under way. It gives back:
  * changed(), a signal argument changed; now(), a refresh; bound(), at the end
  * of binding; ended(ok, status, poll), the instance's latest request ended,
@@ -93,9 +93,10 @@ const firstElement = (start, end) => {
  * instance in reports; underWay() reports a request under way and none
  * queued; resting() reports that the request under way waits to be sent
  * again (reread); covered() reports a request queued, or the latest sent,
- * that carries the arguments' current values.
+ * that carries the arguments' current values; dropped() reports a change's
+ * wait ended for a request that covers it, with no request of its own.
  */
-export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait, idle, underWay, resting = () => false, covered }) => {
+export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait, dropped = () => {}, idle, underWay, resting = () => false, covered }) => {
   const debounce = words.get("debounce");
   const every = words.get("every");
   const doc = ownerDocument(start);
@@ -286,20 +287,22 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
       // sends the waiting request after all.
       if (covered()) {
         if (owed) stopWaiting();
-        else endWait();
+        else {
+          endWait();
+          dropped();
+        }
         return;
       }
       refused = false;
-      if (debounce === undefined) {
-        queue();
-        return;
-      }
+      // A change waits for the end of its task (0 ms), or for its debounce:
+      // every listener of the event has run by then, so their changes make
+      // one request. The instance is pending from the change.
       clearTimeout(debounceTimer);
       if (debounceTimer === null) {
         owed = false;
         wait(true);
       }
-      debounceTimer = setTimeout(sendWaiting, debounce);
+      debounceTimer = setTimeout(sendWaiting, debounce ?? 0);
     },
     now: () => {
       if (unseen()) return;

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as $ from "../expr.js";
 import { captureErrors, start } from "./testStart.mjs";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import { comment, fakeFetch, h, makeDocument, withWindow } from "./fakeDom.mjs";
 import { listenerOptions } from "./fakeDomExtra.mjs";
 

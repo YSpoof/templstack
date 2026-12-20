@@ -7,7 +7,9 @@ import (
 
 // FormsPage writes forms with a control of every kind, the rows of one, an
 // instance in a block, a form passed to a component, the input a failed
-// submission gives back and a form shown again with its input.
+// submission gives back and a form shown again with its input; selects
+// whose options write the form's initial value, which the option sent
+// replaces after a failed submission.
 //
 //templstack:page
 templ FormsPage() {
@@ -29,6 +31,12 @@ templ FormsPage() {
 			<input type="radio" value={ role } { Profiles.Field("Role")... }/>
 		}
 		<select { Profiles.Field("Role")... }><option>user</option></select>
+		<select { Profiles.Field("Role")... }>
+			for _, role := range []string{"user", "boss", "team"} {
+				<option value={ role } selected?={ role == "team" }>{ role }</option>
+			}
+		</select>
+		<select { Profiles.Field("Role")... }><option value="x" selected>x</option><option if in.Name == "" { selected }>boss</option></select>
 		<textarea { Profiles.Field("Name")... }>{ in.Name }</textarea>
 		<input type="password" { Profiles.Field("Secret")... }/>
 		for i, item := range in.Items {

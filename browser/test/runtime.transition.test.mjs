@@ -1,9 +1,9 @@
 // A shard's update inside a view transition (add-view-transitions): opted in
 // around the shard, not by html; unchanged answers not animated; a first
 // load animated; re-checks inside the update; focus restored inside.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { clock, settle } from "./taskEnd.mjs";
 import { start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
 import { withTransitions } from "./transitionFake.mjs";
@@ -177,15 +177,15 @@ test("the content of an update that never ran does not count as shown", async ()
 // A browser that renders no frame never calls the update: the shard's
 // answer goes in without the transition after 500 ms, once.
 test("a shard update whose transition the browser never runs goes in without it", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  clock(t, { apis: ["setTimeout"] });
   const { doc, owner, calls } = page({ stall: "never" });
   owner.signals.get("0").set(1n);
   await flush();
   assert.equal(calls.length, 1);
   assert.equal(doc.textContent, "old");
-  t.mock.timers.tick(500);
+  mock.timers.tick(500);
   await flush();
-  t.mock.timers.tick(100);
+  mock.timers.tick(100);
   await flush();
   assert.equal(doc.textContent, "new");
   calls[0].release(); // the browser's call, late: nothing more

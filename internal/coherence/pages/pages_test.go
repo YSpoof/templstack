@@ -65,6 +65,7 @@ var paths = []string{
 	// texts sent, of the form, of an instance, and after ui.Again.
 	"POST /forms?_form=pages.profile Name=&Age=x&Agree=true&Tags=a&Tags=b%26c&Role=boss&Secret=hunter2&Items.0.Title=%3Cb%3E&Items.1.Title=two",
 	"POST /forms?q=1&_form=pages.profile&_key=x+y Name=&Role=user",
+	"POST /forms?_form=pages.profile Name=&Role=gold",
 	"POST /forms?_form=pages.again Count=7&Agree=true&Picks=1&Note=%22n%22",
 	// A form a component reads as a handle of its package, shown again.
 	"POST /formhandles?_form=pages.profile Name=&Role=user",

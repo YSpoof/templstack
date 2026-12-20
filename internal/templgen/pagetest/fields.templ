@@ -15,7 +15,7 @@ templ Fields() {
 	{{ custom := false }}
 	<select { Bind(status)... }>
 		<option value="draft">draft</option>
-		<option value="active" selected>active</option>
+		<option value="active">active</option>
 	</select>
 	<input type="search" value="" { Bind(q)... }/>
 	<input type="text" { Bind(q)... }/>

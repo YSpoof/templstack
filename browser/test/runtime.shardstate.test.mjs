@@ -3,7 +3,7 @@
 // instances.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import { start } from "./testStart.mjs";
 import { parseCaptureType } from "../wire.js";
 import { bound, comment, fakeFetch, h, makeDocument, on } from "./fakeDom.mjs";

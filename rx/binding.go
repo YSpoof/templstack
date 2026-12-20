@@ -20,12 +20,11 @@ import (
 // text is not a number. A details element writes the signal each time it
 // opens or closes, whoever opened or closed it. The server writes the
 // field's state: value with the text form of the signal's value, checked for
-// a true bool signal, or open on a details element. On a textarea and a
-// select the value attribute has no effect: write the initial content there
-// yourself, the text between the textarea's tags or the selected option,
-// from the same value the signal starts with. `templstack generate` rewrites
-// Bind to ref.BindRef, which takes the template's ctx; unrewritten it fails
-// the render.
+// a true bool signal, or open on a details element. On a select it marks
+// the first option that holds the value selected (write no selected there;
+// OptionValue), and an empty textarea gets the value as its content.
+// `templstack generate` rewrites Bind to ref.BindRef, which takes the
+// template's ctx; unrewritten it fails the render.
 //
 // On a text input, a textarea, a number or a range input, one option makes
 // the write to the signal wait: Bind(q, Debounce(300*time.Millisecond)) or
@@ -45,9 +44,8 @@ func Bind[T ~string | ~bool | ~int | ~float64](s Signal[T], options ...BindOptio
 // write replaces that one row in a new slice and sets the signal. A key that
 // no row has shows the field's zero value, and what is written to it is
 // dropped. The server writes the field's state from the row, as Bind does:
-// value or checked; on a textarea and a select nothing, so write the content
-// between the textarea's tags or selected on the matching option yourself,
-// from the row's value. The field name is a constant in a template; code
+// value or checked, the option that holds the value selected, an empty
+// textarea's content. The field name is a constant in a template; code
 // that passes a variable must not take it from the visitor. `templstack
 // generate` rewrites BindAt to ref.BindAtRef and checks a constant field
 // name against the row type; unrewritten it fails the render.
@@ -62,8 +60,7 @@ func BindAt[R any, K ~int | ~string](rows Signal[[]R], key K, field string, opti
 // float64. Elements, options and parse rules are Bind's for a signal of the
 // field's type. A write sets the signal to a copy of the struct with that
 // one field changed. The server writes the field's state from the struct,
-// as Bind does: on a textarea and a select nothing, so write their initial
-// state yourself, from the struct's field. The field name is a constant in
+// as Bind does, on a select and a textarea too. The field name is a constant in
 // a template; code that passes a variable must not take it from the
 // visitor. `templstack generate` rewrites BindField to ref.BindFieldRef and
 // checks a constant field name against the struct type; unrewritten it
@@ -77,6 +74,15 @@ func BindField[T any](s Signal[T], field string, options ...BindOption) templ.At
 // <input type="radio" name="size" { BindGroup(size, "small")... }/>
 // `templstack generate` rewrites it to ref.BindGroupRef.
 func BindGroup(s Signal[string], value string) templ.Attributer { return unrewritten("rx.BindGroup") }
+
+// OptionValue writes an option's value v, spread into the option, plus
+// selected when the nearest bound select around it holds v and no option
+// before had it: <option { OptionValue(c)... }>{ c }</option>. Outside a
+// bound select it writes the value alone. The generator writes it itself on
+// every option of a bound select that the template shows; a component that
+// makes options for a bound select writes it. `templstack generate`
+// rewrites it to ref.OptionValueRef; unrewritten it fails the render.
+func OptionValue[T ~string | ~int](v T) templ.Attributer { return unrewritten("rx.OptionValue") }
 
 // BindOption makes the write of a two-way binding to its signal wait. A
 // pending write is made before a handler of the same element runs and

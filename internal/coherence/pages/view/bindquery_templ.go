@@ -9,13 +9,13 @@ package view
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 import (
 	"time"
 
 	. "github.com/yspoof/templstack/rx"
 )
-
-import templstackref "github.com/yspoof/templstack/rx/ref"
 
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
@@ -192,7 +192,34 @@ func PageBindQuery() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "><option value=\"small\">small</option><option value=\"big\">big</option></select> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, ">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templstackref.OpenSelectRef(ctx)
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<option value=\"small\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "option", templstackref.OptionSelectedRef(ctx, "small"))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, ">small</option>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -200,7 +227,38 @@ func PageBindQuery() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<input type=\"checkbox\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<option value=\"big\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "option", templstackref.OptionSelectedRef(ctx, "big"))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, ">big</option>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templstackref.CloseSelectRef(ctx)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</select> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<input type=\"checkbox\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -218,7 +276,7 @@ func PageBindQuery() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -226,7 +284,7 @@ func PageBindQuery() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<input type=\"checkbox\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<input type=\"checkbox\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -244,7 +302,7 @@ func PageBindQuery() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -252,7 +310,7 @@ func PageBindQuery() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<input type=\"number\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<input type=\"number\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -270,7 +328,7 @@ func PageBindQuery() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -278,7 +336,7 @@ func PageBindQuery() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<input type=\"number\" step=\"any\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<input type=\"number\" step=\"any\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -296,7 +354,7 @@ func PageBindQuery() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -304,7 +362,7 @@ func PageBindQuery() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<input type=\"radio\" name=\"size\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<input type=\"radio\" name=\"size\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -322,7 +380,7 @@ func PageBindQuery() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -330,7 +388,7 @@ func PageBindQuery() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<input type=\"radio\" name=\"size\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<input type=\"radio\" name=\"size\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -348,7 +406,7 @@ func PageBindQuery() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -356,7 +414,7 @@ func PageBindQuery() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<details")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "<details")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -374,7 +432,7 @@ func PageBindQuery() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "><summary>more</summary></details><p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "><summary>more</summary></details><p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -382,7 +440,7 @@ func PageBindQuery() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -396,5 +454,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("a01d15cc", "[[(q) => q.get(), [\"st\"]]]")
 	templstackref.RegisterCaptures("a01d15cc", [][]string{{"st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageBindQuery", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_q = $.query(b, (\"q\"), \"t\", (\"\"));\nconst v_t = $.query(b, (\"t\"), \"t\", (\"start\"));\nconst v_n = $.query(b, (\"n\"), \"i\", (3n));\nconst v_f = $.query(b, (\"f\"), \"f\", (0.5));\nconst v_yes = $.query(b, (\"on\"), \"b\", (false));\nconst v_all = $.queryFlag(b, (\"all\"));\nconst v_size = $.query(b, (\"size\"), \"t\", (\"small\"));\no += \"<input\";\no += b.bind(\"value\", ((q) => q)(v_q), null, \"\");\no += \"> <input type=\\\"search\\\"\";\no += b.bind(\"value\", ((q) => q)(v_q), null, \"debounce:300\");\no += \"> <input type=\\\"text\\\"\";\no += b.bind(\"value\", ((t) => t)(v_t), null, \"lazy\");\no += \"> <textarea\";\no += b.bind(\"content\", ((t) => t)(v_t), null, \"\");\no += \">\";\no += b.esc(((t) => t.get())(v_t));\no += \"</textarea> <select\";\no += b.bind(\"content\", ((size) => size)(v_size), null, \"\");\no += \"><option value=\\\"small\\\">small</option><option value=\\\"big\\\">big</option></select> <input type=\\\"checkbox\\\"\";\no += b.bind(\"checked\", ((yes) => yes)(v_yes), null, \"\");\no += \"> <input type=\\\"checkbox\\\"\";\no += b.bind(\"checked\", ((all) => all)(v_all), null, \"\");\no += \"> <input type=\\\"number\\\"\";\no += b.bind(\"value\", ((n) => n)(v_n), null, \"\");\no += \"> <input type=\\\"number\\\" step=\\\"any\\\"\";\no += b.bind(\"value\", ((f) => f)(v_f), null, \"\");\no += \"> <input type=\\\"radio\\\" name=\\\"size\\\"\";\no += b.bind(\"group\", ((size) => size)(v_size), (\"small\"), \"\");\no += \"> <input type=\\\"radio\\\" name=\\\"size\\\"\";\no += b.bind(\"group\", ((size) => size)(v_size), (\"big\"), \"\");\no += \"> <details\";\no += b.bind(\"open\", ((yes) => yes)(v_yes), null, \"\");\no += \"><summary>more</summary></details><p>\";\no += b.text(\"a01d15cc.0\", [v_q]);\no += \"</p>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageBindQuery", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_q = $.query(b, (\"q\"), \"t\", (\"\"));\nconst v_t = $.query(b, (\"t\"), \"t\", (\"start\"));\nconst v_n = $.query(b, (\"n\"), \"i\", (3n));\nconst v_f = $.query(b, (\"f\"), \"f\", (0.5));\nconst v_yes = $.query(b, (\"on\"), \"b\", (false));\nconst v_all = $.queryFlag(b, (\"all\"));\nconst v_size = $.query(b, (\"size\"), \"t\", (\"small\"));\no += \"<input\";\no += b.bind(\"value\", ((q) => q)(v_q), null, \"\");\no += \"> <input type=\\\"search\\\"\";\no += b.bind(\"value\", ((q) => q)(v_q), null, \"debounce:300\");\no += \"> <input type=\\\"text\\\"\";\no += b.bind(\"value\", ((t) => t)(v_t), null, \"lazy\");\no += \"> <textarea\";\no += b.bind(\"content\", ((t) => t)(v_t), null, \"\");\no += \">\";\no += b.esc(((t) => t.get())(v_t));\no += \"</textarea> <select\";\no += b.bind(\"content\", ((size) => size)(v_size), null, \"\");\no += \">\";\nb.openSelect();\no += \"<option value=\\\"small\\\"\";\no += b.optionSelected((\"small\"));\no += \">small</option><option value=\\\"big\\\"\";\no += b.optionSelected((\"big\"));\no += \">big</option>\";\nb.closeSelect();\no += \"</select> <input type=\\\"checkbox\\\"\";\no += b.bind(\"checked\", ((yes) => yes)(v_yes), null, \"\");\no += \"> <input type=\\\"checkbox\\\"\";\no += b.bind(\"checked\", ((all) => all)(v_all), null, \"\");\no += \"> <input type=\\\"number\\\"\";\no += b.bind(\"value\", ((n) => n)(v_n), null, \"\");\no += \"> <input type=\\\"number\\\" step=\\\"any\\\"\";\no += b.bind(\"value\", ((f) => f)(v_f), null, \"\");\no += \"> <input type=\\\"radio\\\" name=\\\"size\\\"\";\no += b.bind(\"group\", ((size) => size)(v_size), (\"small\"), \"\");\no += \"> <input type=\\\"radio\\\" name=\\\"size\\\"\";\no += b.bind(\"group\", ((size) => size)(v_size), (\"big\"), \"\");\no += \"> <details\";\no += b.bind(\"open\", ((yes) => yes)(v_yes), null, \"\");\no += \"><summary>more</summary></details><p>\";\no += b.text(\"a01d15cc.0\", [v_q]);\no += \"</p>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

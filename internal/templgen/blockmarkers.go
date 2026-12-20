@@ -182,6 +182,9 @@ func (bb *blockBuilder) spread(element string, a *parser.SpreadAttributes) {
 		bb.marker(element, m, call, a.Expression.Range.From)
 		return
 	}
+	if bb.selectedMarkSpread(call) {
+		return
+	}
 	if v, key, ok := bb.attributesValue(expr); ok {
 		bb.allow(key)
 		bb.write(v)
@@ -250,6 +253,10 @@ func (bb *blockBuilder) marker(element string, m *nestedMarker, call *ast.CallEx
 		bb.fail(at, stopDerived)
 	case leaveKind:
 		bb.guard(m, call, at)
+	case optionKind:
+		bb.allow("boundSelect")
+		v, _ := bb.js(args[0], true)
+		bb.write("b.option(" + v + ")")
 	}
 }
 

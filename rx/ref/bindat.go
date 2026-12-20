@@ -49,10 +49,16 @@ func fieldAttrs(ctx context.Context, call string, v reflect.Value, options []rx.
 	return attrs
 }
 
-// fieldContent returns the marker alone, as fieldAttrs writes it.
+// fieldContent returns the marker alone, as fieldAttrs writes it, and
+// records v's text form for the options of a select and the content of a
+// textarea (render.Context.Bound).
 func fieldContent(ctx context.Context, call string, v reflect.Value, options []rx.BindOption, captures ...any) templ.Attributer {
 	checkbox(call, v, options) // panics on options for a checkbox
-	return templ.OrderedAttributes{model(ctx, call, options, captures...)}
+	attrs := templ.OrderedAttributes{model(ctx, call, options, captures...)}
+	if rc := render.From(ctx); rc != nil {
+		rc.Bound(render.FormatValue(v), true)
+	}
+	return attrs
 }
 
 // bindAt is the name of the binding in the messages.

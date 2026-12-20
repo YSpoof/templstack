@@ -11,11 +11,12 @@ templ BoundTextArea(f ui.Form[Signup], name, initial string, value Signal[string
 	<textarea name={ name } { Bind(value)... } aria-invalid={ If(f.Error(name) != "", "true", "false") }>{ initial }</textarea>
 }
 
-// BoundSelect binds a select; each option writes selected from initial.
+// BoundSelect binds a select; the binding marks the option that holds the
+// value.
 templ BoundSelect(f ui.Form[Signup], name, initial string, value Signal[string], choices []string) {
 	<select name={ name } { Bind(value)... } aria-invalid={ If(f.Error(name) != "", "true", "false") }>
 		for _, c := range choices {
-			<option value={ c } selected?={ c == initial }>{ c }</option>
+			<option value={ c }>{ c }</option>
 		}
 	</select>
 }

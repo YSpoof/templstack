@@ -13,7 +13,7 @@ func init() {
 		"github.com/yspoof/templstack/browser/e2e/freshload.Edit":   "9d79455b",
 		"github.com/yspoof/templstack/browser/e2e/freshload.Filter": "55af6515",
 		"github.com/yspoof/templstack/browser/e2e/freshload.Home":   "9c2f85b7",
-		"github.com/yspoof/templstack/browser/e2e/freshload.List":   "8626d91c",
+		"github.com/yspoof/templstack/browser/e2e/freshload.List":   "ba98a17f",
 		"github.com/yspoof/templstack/browser/e2e/freshload.Mixed":  "6e1204dc",
 		"github.com/yspoof/templstack/browser/e2e/freshload.Wizard": "00dcfb3d",
 	})

@@ -3,7 +3,7 @@
 // document and belongs to the element's part of the page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import * as $ from "../expr.js";
 import { captureErrors, start } from "./testStart.mjs";
 import { start as startRuntime } from "../runtime.js";

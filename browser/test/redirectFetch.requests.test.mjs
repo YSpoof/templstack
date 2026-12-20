@@ -5,7 +5,7 @@
 // fetch of the destination, and the page shown from it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import * as $ from "../expr.js";
 import { bound, comment, fakeFetch, h } from "./fakeDom.mjs";
 import { start } from "./testStart.mjs";

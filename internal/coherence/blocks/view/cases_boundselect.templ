@@ -1,0 +1,84 @@
+package view
+
+import . "github.com/yspoof/templstack/rx"
+
+// Cases of bound selects and textareas (boundselect.go): the options a
+// select shows mark the first that holds its value, through if, for,
+// optgroup and a component's own options; a value no option holds marks
+// none; an empty bound textarea shows the value.
+
+// BoundSelects binds selects and a textarea to a signal that holds v, a
+// field of a struct and keyed rows, with options of every form, a
+// duplicate value and v itself among them.
+templ BoundSelects(v string, choices []string, xs []Line) {
+	{{ shown := State(ctx, true) }}
+	{{ pick := State(ctx, v) }}
+	{{ profile := State(ctx, Profile{Color: v}) }}
+	{{ lines := State(ctx, xs) }}
+	if shown.Get() {
+		<select { Bind(pick)... }>
+			<option value=" ">blank</option>
+			<option value="">none</option>
+			<option value=" a ">spaced</option>
+			<option value="a  b">double</option>
+			<option value="?a=1&copy=2&amp;b">legacy</option>
+			<option>a  b</option>
+			<option> a </option>
+			<option value="a" class="x">a</option>
+			<option>b</option>
+			<option>
+				sky  blue
+			</option>
+			<option value={ v }>{ v }</option>
+			<option>{ v }</option>
+			<option value="a">a again</option>
+			for _, c := range choices {
+				<option value={ c }>{ c }</option>
+			}
+			<optgroup label="g">
+				if len(choices) > 1 {
+					<option>{ choices[1] }</option>
+				}
+			</optgroup>
+			@MadeOptions(choices)
+		</select>
+		<select { BindField(profile, "Color")... }><option>red</option><option>blue</option></select>
+		<textarea { Bind(pick)... }></textarea>
+		<textarea { BindField(profile, "Color")... }>
+		</textarea>
+		<ul>
+			for _, l := range lines.Get() {
+				<li data-templstack-key={ l.Key }>
+					<select { BindAt(lines, l.Key, "Note")... }>
+						@MadeOptions(choices)
+						<option>b</option>
+					</select>
+				</li>
+			}
+		</ul>
+	}
+}
+
+// BoundSelectBlocks binds a select whose options a block inside it renders,
+// over state: the block renders again alone in the browser, so its options
+// are not marked, on either side; the select's own option is.
+templ BoundSelectBlocks(v string, choices []string) {
+	{{ pick := State(ctx, v) }}
+	{{ opts := State(ctx, choices) }}
+	<select { Bind(pick)... }>
+		<option>{ v }</option>
+		for _, c := range opts.Get() {
+			<option value={ c }>{ c }</option>
+		}
+		if len(opts.Get()) > 0 {
+			@MadeOptions(opts.Get())
+		}
+	</select>
+}
+
+// MadeOptions makes options for the select it stands in, with OptionValue.
+templ MadeOptions(choices []string) {
+	for _, c := range choices {
+		<option { OptionValue(c)... }>{ c }</option>
+	}
+}

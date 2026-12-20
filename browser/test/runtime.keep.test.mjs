@@ -2,7 +2,7 @@
 // inside it is bound, in the first binding and after a shard's update.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import { captureErrors, reactive, start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument, on } from "./fakeDom.mjs";
 

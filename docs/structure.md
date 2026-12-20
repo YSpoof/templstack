@@ -302,6 +302,7 @@ made is not sent to the server, kept in a snapshot or carried by
 | `on.Leave` (with `on.BeforeFetch`), `on.Flash`, `on.Failure` | `Triggers` |
 | `Class`, `Style` | `Toggles` |
 | `Bind`, `BindGroup`, on any field, on `details` and a contenteditable element | `Binds` |
+| the options of a bound select (`Bind`, `BindField`, `BindAt` in a keyed row), marked by the generator or by `OptionValue` in a component, a value no option holds, a duplicate; the content of an empty bound textarea | `BoundSelects` |
 | handlers and triggers of package `on`, a ref's `Attr` and `Join` of attributes (nil parts, duplicate keys), passed to a component as `templ.Attributer` or `templ.Attributes`, `nil` for a map, spread by it | `AttrArgs` |
 | a component reading a procedure, a stream, a form, a resource or a shard its own package declares (unexported too), or another package exports (`kit.Rename`), called from its package or another; a shard by the name its declaration gives it | `FormHandles`, `ShardHandles` |
 | a function of the module, a function literal or a function parameter passed on, given to a component's parameter of a function type (`link func(page int) string`); never a capture of a block, a view's payload or a marker | `FuncArgs` |

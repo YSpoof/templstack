@@ -61,7 +61,7 @@ a page that reads it is not universal and carries `//templstack:server`
 may read it.
 The dot import brings these names: `State`, `LiveState`, `Signal`, `Derived`, `Computed`,
 `Query`, `QueryFlag`, `Snapshot`, `LocalStorage`, `SessionStorage`, `Memory`, `StoredHandle`, `NewMemoryState`, `NewLocalState`, `NewSessionState`, `Effect`, `If`, `Format`, `Text`, `Attr`,
-`Attrs`, `Join`, `Bind`, `BindGroup`, `BindAt`, `BindField`, `BindOption`,
+`Attrs`, `Join`, `Bind`, `BindGroup`, `BindAt`, `BindField`, `BindOption`, `OptionValue`,
 `Lazy`, `Debounce`, `Class`, `Style`, `Append`, `With`, `Without`, `Event`,
 `Ref`, `ElementRef`, `ElementByID`, `ScrollOption`, `AlignNearest`,
 `AlignCenter`, `AlignStart`, `AlignEnd`, `Smooth`, `Keep`, `ConfirmLeave`,

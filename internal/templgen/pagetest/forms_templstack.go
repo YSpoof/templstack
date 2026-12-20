@@ -11,7 +11,7 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 func init() {
 	templstackui.RegisterForms(map[string]string{
 		"github.com/yspoof/templstack/internal/templgen/pagetest.Counter":       "181c452b",
-		"github.com/yspoof/templstack/internal/templgen/pagetest.Fields":        "880b0890",
+		"github.com/yspoof/templstack/internal/templgen/pagetest.Fields":        "68e7f40f",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.Forwarded":     "653cf937",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.FwdBoth":       "590bf741",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.FwdBusy":       "8e3bf88a",
@@ -27,6 +27,7 @@ func init() {
 		"github.com/yspoof/templstack/internal/templgen/pagetest.List":          "fc50b534",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.Page":          "cd082d37",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.Pairs":         "8873dca9",
+		"github.com/yspoof/templstack/internal/templgen/pagetest.PlanForm":      "5b801838",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.SignInForm":    "53559ad6",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.Spaces":        "facf71b6",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.TextInner":     "a849e973",
@@ -36,6 +37,7 @@ func init() {
 		"github.com/yspoof/templstack/internal/templgen/pagetest.Watch":         "d977bf0d",
 	})
 	templstackui.RegisterHandles(map[string]any{
-		"github.com/yspoof/templstack/internal/templgen/pagetest.signIn": &signIn,
+		"github.com/yspoof/templstack/internal/templgen/pagetest.planForm": &planForm,
+		"github.com/yspoof/templstack/internal/templgen/pagetest.signIn":   &signIn,
 	})
 }

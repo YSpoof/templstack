@@ -364,9 +364,9 @@ range input to a signal, `BindGroup` a radio button, `BindAt(rows, key,
 `BindField(s, "Field")` a field of the struct a signal holds. A component
 generic over the row, `RowField[R any](rows Signal[[]R], key int, field
 string)`, binds rows of any type, checked at each call. See "Form
-fields" in `docs/bindings.md`; on a select or a textarea the binding writes
-no initial state: write `selected?=` or the content yourself ("A bound select
-or textarea" there).
+fields" in `docs/bindings.md`; on a select the binding marks the option that
+holds the value, and an empty textarea gets the value as its content ("A
+bound select or textarea" there).
 
 ## Procedure state
 

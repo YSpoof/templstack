@@ -16,7 +16,7 @@
 // (browser/e2e/lazyhidden_e2e_test.go) checks the engine's half.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import { start } from "./testStart.mjs";
 import { bound, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
 import "./fakeDomExtra.mjs"; // checkVisibility, isConnected

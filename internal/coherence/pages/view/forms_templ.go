@@ -9,18 +9,20 @@ package view
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 import (
 	. "github.com/yspoof/templstack/rx"
 	"github.com/yspoof/templstack/ui"
 )
 
-import templstackref "github.com/yspoof/templstack/rx/ref"
-
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
 // FormsPage writes forms with a control of every kind, the rows of one, an
 // instance in a block, a form passed to a component, the input a failed
-// submission gives back and a form shown again with its input.
+// submission gives back and a form shown again with its input; selects
+// whose options write the form's initial value, which the option sent
+// replaces after a failed submission.
 //
 //templstack:page
 func FormsPage() templ.Component {
@@ -362,7 +364,7 @@ func FormsPage() templ.Component {
 				var templ_7745c5c3_Var2 string
 				templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(role).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/forms.templ`, Line: 29, Col: 35}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/forms.templ`, Line: 31, Col: 35}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var2)
 				if templ_7745c5c3_Err != nil {
@@ -399,7 +401,7 @@ func FormsPage() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "select", templstackref.FormField(ctx, Profiles, "Role", "", ""))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "select", templstackref.FormField(ctx, Profiles, "Role", "select", ""))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -413,19 +415,20 @@ func FormsPage() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "><option>user</option></select> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, ">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.OpenSelectRef(ctx)
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<textarea")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<option")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "textarea", templstackref.FormField(ctx, Profiles, "Name", "", ""))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "option", templstackref.OptionTextRef(ctx, "user"))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -439,20 +442,12 @@ func FormsPage() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, ">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, ">user</option>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var3 string
-		templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(in.Name)
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/forms.templ`, Line: 32, Col: 51}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "</textarea> ")
+		templstackref.CloseSelectRef(ctx)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "</select> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -460,7 +455,217 @@ func FormsPage() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<input type=\"password\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<select")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "select", templstackref.FormField(ctx, Profiles, "Role", "select", ""))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, ">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templstackref.OpenSelectRef(ctx)
+		for _, role := range []string{"user", "boss", "team"} {
+			{
+				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+				templ_7745c5c3_Buffer := templ.GetBuffer()
+				var templ_7745c5c3_ElementScripts []templ.ComponentScript
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "<option")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "option", templstackref.OptionValueRef(ctx, role))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "option", templstackref.OptionInitialRef(ctx, role == "team"))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, ">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var3 string
+			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(role)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/forms.templ`, Line: 36, Col: 62}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "</option>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templstackref.CloseSelectRef(ctx)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "</select> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<select")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "select", templstackref.FormField(ctx, Profiles, "Role", "select", ""))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, ">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templstackref.OpenSelectRef(ctx)
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "<option value=\"x\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "option", templstackref.OptionSelectedRef(ctx, "x"))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "option", templstackref.OptionInitialRef(ctx, true))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, ">x</option>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "<option")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			if in.Name == "" {
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "option", templstackref.OptionInitialRef(ctx, true))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "option", templstackref.OptionTextRef(ctx, "boss"))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, ">boss</option>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templstackref.CloseSelectRef(ctx)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "</select> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "<textarea")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "textarea", templstackref.FormField(ctx, Profiles, "Name", "textarea", ""))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, ">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var4 string
+		templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(in.Name)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/forms.templ`, Line: 40, Col: 51}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "</textarea> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "<input type=\"password\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -478,7 +683,7 @@ func FormsPage() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -487,7 +692,7 @@ func FormsPage() templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "<input type=\"text\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "<input type=\"text\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -505,20 +710,20 @@ func FormsPage() templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "> <i>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "> <i>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var4 string
-			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(item.Title)
+			var templ_7745c5c3_Var5 string
+			templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(item.Title)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/forms.templ`, Line: 36, Col: 18}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/forms.templ`, Line: 44, Col: 18}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "</i>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "</i>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -527,46 +732,46 @@ func FormsPage() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "<p>")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		var templ_7745c5c3_Var5 string
-		templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(in.Name)
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/forms.templ`, Line: 39, Col: 14}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "/")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "<p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var6 string
-		templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(in.Secret)
+		templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(in.Name)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/forms.templ`, Line: 39, Col: 28}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/forms.templ`, Line: 47, Col: 14}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "/")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "/")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var7 string
-		templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(in.Role)
+		templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(in.Secret)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/forms.templ`, Line: 39, Col: 40}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/forms.templ`, Line: 47, Col: 28}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "/")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var8 string
+		templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(in.Role)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/forms.templ`, Line: 47, Col: 40}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -574,7 +779,7 @@ func FormsPage() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "<button")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "<button")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -592,7 +797,7 @@ func FormsPage() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, ">Save</button></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, ">Save</button></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -605,7 +810,7 @@ func FormsPage() templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "<form")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "<form")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -623,7 +828,7 @@ func FormsPage() templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, ">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, ">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -631,7 +836,7 @@ func FormsPage() templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "<input type=\"text\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "<input type=\"text\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -649,7 +854,7 @@ func FormsPage() templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, ">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 63, ">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -657,7 +862,7 @@ func FormsPage() templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "<p")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "<p")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -675,7 +880,7 @@ func FormsPage() templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, ">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, ">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -683,7 +888,7 @@ func FormsPage() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "</p></form>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 66, "</p></form>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -695,7 +900,7 @@ func FormsPage() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "<form")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 67, "<form")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -713,7 +918,7 @@ func FormsPage() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, ">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 68, ">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -721,7 +926,7 @@ func FormsPage() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "<input type=\"number\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, "<input type=\"number\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -739,7 +944,7 @@ func FormsPage() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 70, "> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -747,7 +952,7 @@ func FormsPage() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "<input type=\"checkbox\" value=\"true\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 71, "<input type=\"checkbox\" value=\"true\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -765,7 +970,7 @@ func FormsPage() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 72, "> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -774,20 +979,20 @@ func FormsPage() templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "<input type=\"checkbox\" value=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 73, "<input type=\"checkbox\" value=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var8 string
-				templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(n).Resolve(ctx)
+				var templ_7745c5c3_Var9 string
+				templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewAttributeExpression(n).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/forms.templ`, Line: 52, Col: 35}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/forms.templ`, Line: 60, Col: 35}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var9)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 74, "\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -805,7 +1010,7 @@ func FormsPage() templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 75, "> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -814,7 +1019,7 @@ func FormsPage() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "<input type=\"text\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 76, "<input type=\"text\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -832,7 +1037,7 @@ func FormsPage() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 77, "></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -861,7 +1066,7 @@ func formField(f ui.Form[Profile]) templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "<input type=\"email\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 78, "<input type=\"email\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -879,7 +1084,7 @@ func formField(f ui.Form[Profile]) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 63, "> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 79, "> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -887,7 +1092,7 @@ func formField(f ui.Form[Profile]) templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "<b")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 80, "<b")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -905,7 +1110,7 @@ func formField(f ui.Form[Profile]) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, ">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 81, ">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -913,7 +1118,7 @@ func formField(f ui.Form[Profile]) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 66, "</b>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "</b>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -927,7 +1132,7 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("088f23d0", "[[(Profiles) => Profiles.error(\"\"), [\"F\"]], [(Profiles) => Profiles.error(\"Role\"), [\"F\"]], [(Profiles) => Profiles.pending(), [\"F\"]], [(other) => other.error(\"Name\"), [\"F\"]], [(f) => f.error(\"Name\"), [\"F\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  o += \"<form\";\n  o += b.formAttrs(c1);\n  o += \"><input type=\\\"text\\\"\";\n  o += b.formField(c1, (\"Name\"), \"value\", \"\");\n  o += \"><p\";\n  o += b.errorFor(c1, (\"Name\"), false);\n  o += \">\";\n  o += b.text(\"088f23d0.3\", [c1]);\no += \"</p></form>\";\n}\nreturn o;\n}, [\"sb\", \"F\"]]]")
 	templstackref.RegisterCaptures("088f23d0", [][]string{{"F"}, {"F"}, {"F"}, {"F"}, {"F"}, {"sb", "F"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.FormsPage", "(() => {\nconst k0 = () => (b, v_f) => {\nlet o = \"\";\no += \"<input type=\\\"email\\\"\";\no += b.formField(v_f, (\"Name\"), \"value\", \"\");\no += \"> <b\";\no += b.errorFor(v_f, (\"Name\"), false);\no += \">\";\no += b.text(\"088f23d0.4\", [v_f]);\no += \"</b>\";\nreturn o;\n};\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_in = ((Profiles) => $.formValues(Profiles, ({Name: \"ann & <co>\", Age: 0n, Agree: false, Tags: [\"go\"], Role: \"\", Secret: \"\", Items: [({Title: \"first\"})]}), \"{Name:t,Age:i,Agree:b,Tags:[t],Role:t,Secret:t,Items:[{Title:t}]}\"))(c0);\nconst v_other = ((Profiles) => $.formAt(Profiles, \"x y\"))(c0);\nconst v_open = b.state(\"b\", (true));\no += \"<form\";\no += b.formAttrs(c0);\no += \"><p\";\no += b.errorFor(c0, (\"Name\"), false);\no += \">\";\no += b.text(\"088f23d0.0\", [c0]);\no += \"</p><input type=\\\"text\\\"\";\no += b.formField(c0, (\"Name\"), \"value\", \"\");\no += \"> <span role=\\\"alert\\\"\";\no += b.errorFor(c0, (\"Role\"), true);\no += \">\";\no += b.text(\"088f23d0.1\", [c0]);\no += \"</span> <input type=\\\"number\\\"\";\no += b.formField(c0, (\"Age\"), \"value\", \"\");\no += \"> <input type=\\\"checkbox\\\" value=\\\"true\\\"\";\no += b.formField(c0, (\"Agree\"), \"checked\", \"true\");\no += \"> <input type=\\\"text\\\"\";\no += b.formField(c0, (\"Tags\"), \"\", \"\");\no += \"> <input type=\\\"hidden\\\"\";\no += b.formField(c0, (\"Agree\"), \"name\", \"\");\no += \"> <input type=\\\"hidden\\\"\";\no += b.formField(c0, (\"Role\"), \"hidden\", \"\");\no += \"> <input type=\\\"checkbox\\\" value=\\\"a\\\"\";\no += b.formField(c0, (\"Tags\"), \"checked\", \"a\");\no += \"> <input type=\\\"checkbox\\\" value=\\\"go\\\"\";\no += b.formField(c0, (\"Tags\"), \"checked\", \"go\");\no += \"> \";\nb.enter(\"l0\");\n{\n  const s1 = ([\"user\", \"boss\"]);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_role = s1[i1];\n    b.enter(\"r\" + String(i1));\n    o += \"<input type=\\\"radio\\\" value=\\\"\";\n    o += b.esc(((role) => role)(v_role));\n    o += \"\\\"\";\n    o += b.formField(c0, (\"Role\"), \"checked\", ((role) => role)(v_role));\n    o += \"> \";\n    b.leave();\n  }\n}\nb.leave();\no += \"<select\";\no += b.formField(c0, (\"Role\"), \"\", \"\");\no += \"><option>user</option></select> <textarea\";\no += b.formField(c0, (\"Name\"), \"\", \"\");\no += \">\";\no += b.esc(((in_Name) => in_Name)(v_in[\"Name\"]));\no += \"</textarea> <input type=\\\"password\\\"\";\no += b.formField(c0, (\"Secret\"), \"password\", \"\");\no += \"> \";\nb.enter(\"l1\");\n{\n  const s1 = ((in_Items) => in_Items)(v_in[\"Items\"]);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_i = BigInt(i1);\n    const v_item = s1[i1];\n    b.enter(\"r\" + String(i1));\n    o += \"<input type=\\\"text\\\"\";\n    o += b.formField(c0, ((i) => (\"Items\" + \".\" + $.itoa(i) + \".\" + \"Title\"))(v_i), \"value\", \"\");\n    o += \"> <i>\";\n    o += b.esc(((item_Title) => item_Title)(v_item[\"Title\"]));\n    o += \"</i>\";\n    b.leave();\n  }\n}\nb.leave();\nb.enter(\"c2\");\no += b.component(k0, c0);\nb.leave();\no += \"<p>\";\no += b.esc(((in_Name) => in_Name)(v_in[\"Name\"]));\no += \"/\";\no += b.esc(((in_Secret) => in_Secret)(v_in[\"Secret\"]));\no += \"/\";\no += b.esc(((in_Role) => in_Role)(v_in[\"Role\"]));\no += \"</p><button\";\no += b.attr(\"disabled\", false, \"088f23d0.2\", [c0]);\no += \">Save</button></form>\";\no += b.block(\"088f23d0.5\", [v_open, v_other]);\no += \"<form\";\no += b.formAttrs(c1);\no += \"><input type=\\\"number\\\"\";\no += b.formField(c1, (\"Count\"), \"value\", \"\");\no += \"> <input type=\\\"checkbox\\\" value=\\\"true\\\"\";\no += b.formField(c1, (\"Agree\"), \"checked\", \"true\");\no += \"> \";\nb.enter(\"l3\");\n{\n  const s1 = ([1n, 2n, 3n]);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_n = s1[i1];\n    b.enter(\"r\" + String(i1));\n    o += \"<input type=\\\"checkbox\\\" value=\\\"\";\n    o += b.esc(String(((n) => n)(v_n)));\n    o += \"\\\"\";\n    o += b.formField(c1, (\"Picks\"), \"checked\", String(((n) => n)(v_n)));\n    o += \"> \";\n    b.leave();\n  }\n}\nb.leave();\no += \"<input type=\\\"text\\\"\";\no += b.formField(c1, (\"Note\"), \"value\", \"\");\no += \"></form>\";\nreturn o;\n}, [\"F\", \"F\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"Profiles", "Again"}, func() []any { return []any{Profiles, Again} })
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.FormsPage", "(() => {\nconst k0 = () => (b, v_f) => {\nlet o = \"\";\no += \"<input type=\\\"email\\\"\";\no += b.formField(v_f, (\"Name\"), \"value\", \"\");\no += \"> <b\";\no += b.errorFor(v_f, (\"Name\"), false);\no += \">\";\no += b.text(\"088f23d0.4\", [v_f]);\no += \"</b>\";\nreturn o;\n};\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_in = ((Profiles) => $.formValues(Profiles, ({Name: \"ann & <co>\", Age: 0n, Agree: false, Tags: [\"go\"], Role: \"\", Secret: \"\", Items: [({Title: \"first\"})]}), \"{Name:t,Age:i,Agree:b,Tags:[t],Role:t,Secret:t,Items:[{Title:t}]}\"))(c0);\nconst v_other = ((Profiles) => $.formAt(Profiles, \"x y\"))(c0);\nconst v_open = b.state(\"b\", (true));\no += \"<form\";\no += b.formAttrs(c0);\no += \"><p\";\no += b.errorFor(c0, (\"Name\"), false);\no += \">\";\no += b.text(\"088f23d0.0\", [c0]);\no += \"</p><input type=\\\"text\\\"\";\no += b.formField(c0, (\"Name\"), \"value\", \"\");\no += \"> <span role=\\\"alert\\\"\";\no += b.errorFor(c0, (\"Role\"), true);\no += \">\";\no += b.text(\"088f23d0.1\", [c0]);\no += \"</span> <input type=\\\"number\\\"\";\no += b.formField(c0, (\"Age\"), \"value\", \"\");\no += \"> <input type=\\\"checkbox\\\" value=\\\"true\\\"\";\no += b.formField(c0, (\"Agree\"), \"checked\", \"true\");\no += \"> <input type=\\\"text\\\"\";\no += b.formField(c0, (\"Tags\"), \"\", \"\");\no += \"> <input type=\\\"hidden\\\"\";\no += b.formField(c0, (\"Agree\"), \"name\", \"\");\no += \"> <input type=\\\"hidden\\\"\";\no += b.formField(c0, (\"Role\"), \"hidden\", \"\");\no += \"> <input type=\\\"checkbox\\\" value=\\\"a\\\"\";\no += b.formField(c0, (\"Tags\"), \"checked\", \"a\");\no += \"> <input type=\\\"checkbox\\\" value=\\\"go\\\"\";\no += b.formField(c0, (\"Tags\"), \"checked\", \"go\");\no += \"> \";\nb.enter(\"l0\");\n{\n  const s1 = ([\"user\", \"boss\"]);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_role = s1[i1];\n    b.enter(\"r\" + String(i1));\n    o += \"<input type=\\\"radio\\\" value=\\\"\";\n    o += b.esc(((role) => role)(v_role));\n    o += \"\\\"\";\n    o += b.formField(c0, (\"Role\"), \"checked\", ((role) => role)(v_role));\n    o += \"> \";\n    b.leave();\n  }\n}\nb.leave();\no += \"<select\";\no += b.formField(c0, (\"Role\"), \"select\", \"\");\nb.formBound(c0, (\"Role\"), true);\no += \">\";\nb.openSelect();\no += \"<option\";\no += b.optionText((\"user\"));\no += \">user</option>\";\nb.closeSelect();\no += \"</select> <select\";\no += b.formField(c0, (\"Role\"), \"select\", \"\");\nb.formBound(c0, (\"Role\"), true);\no += \">\";\nb.openSelect();\nb.enter(\"l1\");\n{\n  const s1 = ([\"user\", \"boss\", \"team\"]);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_role_2 = s1[i1];\n    b.enter(\"r\" + String(i1));\n    o += \"<option\";\n    o += b.option(((role) => role)(v_role_2));\n    o += b.optionInitial(((role) => (role === \"team\"))(v_role_2));\n    o += \">\";\n    o += b.esc(((role) => role)(v_role_2));\n    o += \"</option>\";\n    b.leave();\n  }\n}\nb.leave();\nb.closeSelect();\no += \"</select> <select\";\no += b.formField(c0, (\"Role\"), \"select\", \"\");\nb.formBound(c0, (\"Role\"), true);\no += \">\";\nb.openSelect();\no += \"<option value=\\\"x\\\"\";\no += b.optionSelected((\"x\"));\no += b.optionInitial((true));\no += \">x</option><option\";\nif (((in_Name) => (in_Name === \"\"))(v_in[\"Name\"])) {\n  o += b.optionInitial((true));\n}\no += b.optionText((\"boss\"));\no += \">boss</option>\";\nb.closeSelect();\no += \"</select> <textarea\";\no += b.formField(c0, (\"Name\"), \"textarea\", \"\");\nb.formBound(c0, (\"Name\"), true);\no += \">\";\no += b.esc(((in_Name) => in_Name)(v_in[\"Name\"]));\no += \"</textarea> <input type=\\\"password\\\"\";\no += b.formField(c0, (\"Secret\"), \"password\", \"\");\no += \"> \";\nb.enter(\"l2\");\n{\n  const s1 = ((in_Items) => in_Items)(v_in[\"Items\"]);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_i = BigInt(i1);\n    const v_item = s1[i1];\n    b.enter(\"r\" + String(i1));\n    o += \"<input type=\\\"text\\\"\";\n    o += b.formField(c0, ((i) => (\"Items\" + \".\" + $.itoa(i) + \".\" + \"Title\"))(v_i), \"value\", \"\");\n    o += \"> <i>\";\n    o += b.esc(((item_Title) => item_Title)(v_item[\"Title\"]));\n    o += \"</i>\";\n    b.leave();\n  }\n}\nb.leave();\nb.enter(\"c3\");\no += b.component(k0, c0);\nb.leave();\no += \"<p>\";\no += b.esc(((in_Name) => in_Name)(v_in[\"Name\"]));\no += \"/\";\no += b.esc(((in_Secret) => in_Secret)(v_in[\"Secret\"]));\no += \"/\";\no += b.esc(((in_Role) => in_Role)(v_in[\"Role\"]));\no += \"</p><button\";\no += b.attr(\"disabled\", false, \"088f23d0.2\", [c0]);\no += \">Save</button></form>\";\no += b.block(\"088f23d0.5\", [v_open, v_other]);\no += \"<form\";\no += b.formAttrs(c1);\no += \"><input type=\\\"number\\\"\";\no += b.formField(c1, (\"Count\"), \"value\", \"\");\no += \"> <input type=\\\"checkbox\\\" value=\\\"true\\\"\";\no += b.formField(c1, (\"Agree\"), \"checked\", \"true\");\no += \"> \";\nb.enter(\"l4\");\n{\n  const s1 = ([1n, 2n, 3n]);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_n = s1[i1];\n    b.enter(\"r\" + String(i1));\n    o += \"<input type=\\\"checkbox\\\" value=\\\"\";\n    o += b.esc(String(((n) => n)(v_n)));\n    o += \"\\\"\";\n    o += b.formField(c1, (\"Picks\"), \"checked\", String(((n) => n)(v_n)));\n    o += \"> \";\n    b.leave();\n  }\n}\nb.leave();\no += \"<input type=\\\"text\\\"\";\no += b.formField(c1, (\"Note\"), \"value\", \"\");\no += \"></form>\";\nreturn o;\n}, [\"F\", \"F\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"Profiles", "Again"}, func() []any { return []any{Profiles, Again} })
 }
 
 // init registers the fields that the templates of forms.templ write as password inputs, by the type of their form's input,

@@ -91,7 +91,60 @@ type Context struct {
 	// request renders again asked for (ui.PollIn), when PollAsked.
 	Poll      time.Duration
 	PollAsked bool
+	// choice is what the render knows of the select or textarea it binds
+	// (Bound).
+	choice choice
 }
+
+// choice is the value of the last binding of a select or a textarea, known
+// unless the binding gave none (a form's field shows a failed submission
+// only), and, while the options of a bound select are written, open, with
+// matched once one of them was marked and blocks, the blocks open around
+// the select.
+type choice struct {
+	value                string
+	known, open, matched bool
+	blocks               int
+}
+
+// Bound records value, the text form of the value of a binding that writes
+// the marker alone (rx/ref fieldContent, FormField on a select or a
+// textarea), or that it knows none: what OpenSelect and BoundText take.
+func (rc *Context) Bound(value string, known bool) {
+	rc.choice = choice{value: value, known: known}
+}
+
+// OpenSelect opens the bound select whose binding Bound recorded last: its
+// options are written next.
+func (rc *Context) OpenSelect() {
+	rc.choice.open, rc.choice.matched, rc.choice.blocks = true, false, len(rc.blocks)
+}
+
+// CloseSelect closes the bound select: an option written after it is no
+// option of it.
+func (rc *Context) CloseSelect() { rc.choice.open = false }
+
+// Choose reports whether the option of value v is the one the open bound
+// select marks selected: the first whose value equals the bound one. An
+// option of a block inside the select is none: the browser renders the
+// block again alone, where no select is open.
+func (rc *Context) Choose(v string) bool {
+	if !rc.Marking() || rc.choice.matched || v != rc.choice.value {
+		return false
+	}
+	rc.choice.matched = true
+	return true
+}
+
+// Marking reports whether the open bound select marks the option of its
+// value here: it knows one, and no block opened inside it.
+func (rc *Context) Marking() bool {
+	c := &rc.choice
+	return c.open && c.known && len(rc.blocks) == c.blocks
+}
+
+// BoundText returns the value Bound recorded last, "" when it knows none.
+func (rc *Context) BoundText() string { return rc.choice.value }
 
 // AskPoll records an ask for the next poll in d: of several asks the
 // shortest positive one wins, zero only when every ask was zero.

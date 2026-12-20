@@ -1675,3 +1675,13 @@ package.
 #### Scenario: A variadic parameter, a component in Go and a relay
 - **WHEN** blocks give a value declared from state to `kit.Tags(names ...int)`, to `hand.Hand`, written by hand in Go in a package of the module with no `.templ` source, and to `kit.Relay`, which passes it on to `kit.Show`, which shows it
 - **THEN** the first and the third warn at the declaration, and the block of `hand.Hand` stops, rendered once on the server, with that warning alone and none for the value (`internal/templgen` `TestStaleDeclarationsCallees`, `testdata/staledeclcallees/callees.golden`)
+
+### Requirement: OptionValue is a name of the dot import
+`OptionValue` of package `rx` SHALL be exported and SHALL join the names the
+dot import brings into a file, so a package that imports `rx` with a dot and
+declares its own `OptionValue` fails generation as it does for any other name
+of `rx`.
+
+#### Scenario: Name collision on OptionValue
+- **WHEN** a package that imports `. "github.com/yspoof/templstack/rx"` declares `func OptionValue() {}`
+- **THEN** generation fails naming the declaration, `already declared through dot-import of package rx` (`internal/templgen` `TestErrors` case `collisionnames`; `rx` `TestExportedNames`)

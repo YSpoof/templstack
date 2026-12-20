@@ -428,6 +428,9 @@ func TestWarnings(t *testing.T) {
 			"state.templ:19:47: reads state but is rendered once on the server; class does not follow state, write it with { Class(static, name, condition)... }",
 		},
 		"crossform": nil,
+		"boundselect": {
+			"selects.templ:13:19: reads state but is rendered once on the server; an option's value in a bound select is written once: to follow the state, write the options in a block inside the select, a for over the signal's list",
+		},
 		"sharedhandlers": {
 			"shared.templ:58:7: reads state but is rendered once on the server; it calls label, a shared handler function, which a reactive text cannot call; call a package function with the values instead",
 		},

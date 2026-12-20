@@ -2,7 +2,7 @@
 // and short references.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import { computed, effect, signal } from "../runtime.js";
 import { captureErrors, start } from "./testStart.mjs";
 import { serverUrl } from "../procedure.js";

@@ -4,7 +4,7 @@
 // marker and the timers also serve the tests of a shard's timing and of
 // streams.
 import { mock } from "node:test";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import { start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument, withWindow } from "./fakeDom.mjs";
 import { streamFetch } from "./fakeStream.mjs";

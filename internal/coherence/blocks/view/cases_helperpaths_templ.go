@@ -9,14 +9,14 @@ package view
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 import (
 	. "github.com/yspoof/templstack/rx"
 	"github.com/yspoof/templstack/ui"
 
 	"github.com/yspoof/templstack/internal/coherence/blocks/view/kit"
 )
-
-import templstackref "github.com/yspoof/templstack/rx/ref"
 
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
@@ -291,7 +291,7 @@ func pathSelect[T any](f ui.Form[T], path string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "select", templstackref.FormField(ctx, f, path, "", ""))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "select", templstackref.FormField(ctx, f, path, "select", ""))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -305,7 +305,13 @@ func pathSelect[T any](f ui.Form[T], path string) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "></select>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, ">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templstackref.OpenSelectRef(ctx)
+		templstackref.CloseSelectRef(ctx)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</select>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -317,7 +323,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of cases_helperpaths.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("b6055855", "[[(f, path) => f.error(path), [\"F\", \"t\"]], [() => (b, v_f, v_path) => {\nlet o = \"\";\no += \"<p\";\no += b.errorFor(v_f, ((path) => path)(v_path), false);\no += \">\";\no += b.text(\"b6055855.0\", [v_f, v_path]);\no += \"</p>\";\nreturn o;\n}, []], [() => (b, v_f, v_path) => {\nlet o = \"\";\no += \"<div>\";\no += b.component(\"b6055855.1\", v_f, ((path) => path)(v_path));\no += \"</div>\";\nreturn o;\n}, []], [() => (b, v_f, v_path) => {\nlet o = \"\";\no += \"<p\";\no += b.errorFor(v_f, ((path) => path)(v_path), false);\no += \">\";\no += b.text(\"7c29a662.0\", [v_f, v_path]);\no += \"</p>\";\nreturn o;\n}, []], [() => (b, v_f, v_o) => {\nlet o = \"\";\no += \"<label>\";\no += b.esc(((o_Label) => o_Label)(v_o[\"Label\"]));\no += \"</label> <b role=\\\"status\\\"\";\no += b.errorFor(v_f, ((o_Name) => o_Name)(v_o[\"Name\"]), true);\no += \"></b>\";\nreturn o;\n}, []], [() => (b, v_f, v_path) => {\nlet o = \"\";\no += \"<select\";\no += b.formField(v_f, ((path) => path)(v_path), \"\", \"\");\no += \"></select>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() >= 0n))(c0)) {\n  o += \"<form\";\n  o += b.formAttrs(c1);\n  o += \">\";\n  o += b.component(\"b6055855.1\", c1, (\"Email\"));\n  o += b.component(\"b6055855.2\", c1, (\"Tags\"));\n  o += b.component(\"b6055855.3\", c1, (\"Agree\"));\n  {\n    const s2 = ((n) => n.get())(c0);\n    for (let i2 = 0n; i2 < s2; i2++) {\n      const v_i = i2;\n      o += b.component(\"b6055855.1\", c1, ((i) => (\"Items\" + \".\" + $.itoa(i) + \".\" + \"Title\"))(v_i));\n    }\n  }\n  o += b.component(\"b6055855.4\", c1, (({Name: \"Email\", Label: \"E-mail & <b>\"})));\n  o += b.component(\"b6055855.5\", c1, (\"Email\"));\no += \"</form>\";\n}\nreturn o;\n}, [\"si\", \"F\"]]]")
+	templstackui.RegisterScript("b6055855", "[[(f, path) => f.error(path), [\"F\", \"t\"]], [() => (b, v_f, v_path) => {\nlet o = \"\";\no += \"<p\";\no += b.errorFor(v_f, ((path) => path)(v_path), false);\no += \">\";\no += b.text(\"b6055855.0\", [v_f, v_path]);\no += \"</p>\";\nreturn o;\n}, []], [() => (b, v_f, v_path) => {\nlet o = \"\";\no += \"<div>\";\no += b.component(\"b6055855.1\", v_f, ((path) => path)(v_path));\no += \"</div>\";\nreturn o;\n}, []], [() => (b, v_f, v_path) => {\nlet o = \"\";\no += \"<p\";\no += b.errorFor(v_f, ((path) => path)(v_path), false);\no += \">\";\no += b.text(\"7c29a662.0\", [v_f, v_path]);\no += \"</p>\";\nreturn o;\n}, []], [() => (b, v_f, v_o) => {\nlet o = \"\";\no += \"<label>\";\no += b.esc(((o_Label) => o_Label)(v_o[\"Label\"]));\no += \"</label> <b role=\\\"status\\\"\";\no += b.errorFor(v_f, ((o_Name) => o_Name)(v_o[\"Name\"]), true);\no += \"></b>\";\nreturn o;\n}, []], [() => (b, v_f, v_path) => {\nlet o = \"\";\no += \"<select\";\no += b.formField(v_f, ((path) => path)(v_path), \"select\", \"\");\nb.formBound(v_f, ((path) => path)(v_path), true);\no += \">\";\nb.openSelect();\nb.closeSelect();\no += \"</select>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() >= 0n))(c0)) {\n  o += \"<form\";\n  o += b.formAttrs(c1);\n  o += \">\";\n  o += b.component(\"b6055855.1\", c1, (\"Email\"));\n  o += b.component(\"b6055855.2\", c1, (\"Tags\"));\n  o += b.component(\"b6055855.3\", c1, (\"Agree\"));\n  {\n    const s2 = ((n) => n.get())(c0);\n    for (let i2 = 0n; i2 < s2; i2++) {\n      const v_i = i2;\n      o += b.component(\"b6055855.1\", c1, ((i) => (\"Items\" + \".\" + $.itoa(i) + \".\" + \"Title\"))(v_i));\n    }\n  }\n  o += b.component(\"b6055855.4\", c1, (({Name: \"Email\", Label: \"E-mail & <b>\"})));\n  o += b.component(\"b6055855.5\", c1, (\"Email\"));\no += \"</form>\";\n}\nreturn o;\n}, [\"si\", \"F\"]]]")
 	templstackref.RegisterCaptures("b6055855", [][]string{{"F", "t"}, {}, {}, {}, {}, {}, {"si", "F"}})
 	templstackui.RegisterUses("b6055855", map[int][]string{6: {"7c29a662"}}, map[string]string{"7c29a662": "b2baf00c", "github.com/yspoof/templstack/internal/coherence/blocks/view/kit.PathError": "7437e628"})
 }

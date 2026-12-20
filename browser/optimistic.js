@@ -19,8 +19,10 @@ const instances = new Set();
  * owner: queued() where the instance becomes pending, sent(promise) where it
  * sends, with the promise that settles when the request has ended
  * (answered, failed, refused, not sent, or aborted by a newer one); sent
- * returns that promise. A request still pending when owner is released has
- * ended.
+ * returns that promise; dropped() where the instance stops waiting without
+ * sending (a change covered by the request under way, or by the content
+ * shown): the request queued() stood for ends with the one under way, at
+ * once without one. A request still pending when owner is released has ended.
  */
 export const requestLife = (owner) => {
   let queued = null; // the request pending and not sent yet
@@ -46,6 +48,10 @@ export const requestLife = (owner) => {
       };
       Promise.resolve(promise).then(ended, ended);
       return promise;
+    },
+    dropped() {
+      queued?.resolve(underWay?.promise);
+      queued = null;
     },
   };
 };

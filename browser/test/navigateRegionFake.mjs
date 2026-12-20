@@ -16,7 +16,7 @@
 // and announce the frame's parts it gives, and the frame digest of their
 // JSON; with dev alone, they are of development mode with the usual frame.
 // navigation is the options of install (navigateViewFake.mjs).
-import { setImmediate } from "node:timers/promises";
+import { settle as aTurn } from "./taskEnd.mjs";
 import { install } from "../navigate.js";
 import { runtimeUrl } from "../bind.js";
 import { start as startRuntime, startPageRegion } from "../runtime.js";
@@ -32,7 +32,7 @@ const quiet = console.error;
 console.error = (...args) => String(args[0]).includes("did not find its own script element") || quiet(...args);
 
 export const settle = async () => {
-  for (let i = 0; i < 10; i++) await setImmediate();
+  for (let i = 0; i < 10; i++) await aTurn();
 };
 
 export const log = [];

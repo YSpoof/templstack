@@ -9,12 +9,12 @@ package main
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 import (
 	. "github.com/yspoof/templstack/rx"
 	"github.com/yspoof/templstack/ui"
 )
-
-import templstackref "github.com/yspoof/templstack/rx/ref"
 
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
@@ -116,7 +116,20 @@ func Home() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "></textarea><p class=\"length\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, ">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var3 string
+		templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(templstackref.BoundTextRef(ctx))
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/snapshots/app.templ`, Line: 34, Col: 1}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</textarea><p class=\"length\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -124,7 +137,7 @@ func Home() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, " bytes</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, " bytes</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -138,5 +151,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("be38f0a6", "[[(draft) => $.text($.len(draft.get())), [\"st\"]]]")
 	templstackref.RegisterCaptures("be38f0a6", [][]string{{"st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/snapshots.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_draft = b.snapshot((\"draft\"), \"t\", (\"\"));\no += \"<h1>Comment</h1><textarea class=\\\"draft\\\" placeholder=\\\"Write a comment\\\"\";\no += b.bind(\"content\", ((draft) => draft)(v_draft), null, \"\");\no += \"></textarea><p class=\\\"length\\\">\";\no += b.text(\"be38f0a6.0\", [v_draft]);\no += \" bytes</p>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/snapshots.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_draft = b.snapshot((\"draft\"), \"t\", (\"\"));\no += \"<h1>Comment</h1><textarea class=\\\"draft\\\" placeholder=\\\"Write a comment\\\"\";\no += b.bind(\"content\", ((draft) => draft)(v_draft), null, \"\");\no += \">\";\no += b.esc(b.boundText());\no += \"</textarea><p class=\\\"length\\\">\";\no += b.text(\"be38f0a6.0\", [v_draft]);\no += \" bytes</p>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

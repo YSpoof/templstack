@@ -1,6 +1,7 @@
 package templgen
 
 import (
+	"cmp"
 	"fmt"
 	"go/ast"
 	"go/token"
@@ -86,8 +87,12 @@ type implicitPass struct {
 	errs    ErrorList
 	warns   ErrorList
 	changed bool
-	// boundText is set inside a textarea that has a Bind spread.
-	boundText bool
+	// boundText is set inside a textarea that has a Bind spread, inSelect
+	// inside a select whose options the pass marks, to its kind; refs tells
+	// that the pass wrote code of package rx/ref, insertions counts what it
+	// inserted (boundselect.go).
+	boundText, refs      bool
+	inSelect, insertions int
 	// shard is set while the pass is inside the template of a shard.
 	shard *shardScope
 	// signalParams is set inside a template that takes a signal.
@@ -134,10 +139,13 @@ func (f *file) implicit(pkg *gosrc.Package, shards map[string]map[int]bool, wher
 	}
 	p.staleReads()
 	p.blockUses()
-	if p.changed { // every change is a marker written through rxAlias
+	if p.changed { // every change is a marker written through rxAlias, or rx/ref's code through refAlias
 		f.alias(rxPath, rxAlias)
 	}
-	return p.changed, p.errs, p.warns
+	if p.refs {
+		f.alias(refPath, refAlias)
+	}
+	return p.changed || p.refs, p.errs, p.warns
 }
 
 // nodes rewrites the reactive plain expressions among nodes and returns
@@ -199,11 +207,14 @@ func (p *implicitPass) nodes(nodes []parser.Node, after parser.Node, all bool) [
 			prevRewritten = true
 			continue
 		case *parser.Element:
+			p.option(n) // before attributes: its value is the binding's (boundselect.go)
 			p.attributes(n.Attributes)
-			bound := p.boundText
+			bound, inSelect, kind := p.boundText, p.inSelect, p.selectKind(n)
 			p.boundText = bound || strings.EqualFold(n.Name, "textarea") && p.binds(n.Attributes)
+			p.inSelect = cmp.Or(kind, inSelect)
 			n.Children = p.nodes(n.Children, nil, true)
-			p.boundText = bound
+			p.boundText, p.inSelect = bound, inSelect
+			p.boundContent(n, kind != 0)
 		case *parser.TemplElementExpression:
 			p.componentArgs(n.Expression)
 			n.Children = p.nodes(n.Children, nil, false)

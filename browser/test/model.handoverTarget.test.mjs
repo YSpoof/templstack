@@ -5,9 +5,9 @@
 // may be bound to another record. Then the write goes into its own target
 // once the update is bound, and the field shows its new target's value:
 // never one row's text under another row.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { clock, settle } from "./taskEnd.mjs";
 import { captureErrors } from "./testStart.mjs";
 import { h } from "./fakeDom.mjs";
 import { effectComment, shardPage, typeInto, update } from "./handoverFake.mjs";
@@ -34,7 +34,7 @@ const rowB = (key) => row("B", recordB, key);
 const list = (...rows) => h("ul", {}, ...rows);
 
 const begin = (t, nodes) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  clock(t, { apis: ["setTimeout"] });
   saved.length = 0;
   const errors = captureErrors(t);
   return { errors, page: shardPage(table, nodes) };
@@ -46,13 +46,13 @@ test("an unkeyed row removed inside the debounce: its field, now the next row's,
   const { errors, page } = begin(t, [list(rowA(), rowB())]);
   const [typed] = inputs(page);
   typeInto(page.doc, typed, "fooA");
-  t.mock.timers.tick(100);
+  mock.timers.tick(100);
   await update(page, () => [list(rowB())]);
   assert.equal(inputs(page)[0], typed, "the morph gives A's field to B");
   assert.equal(typed.value, "b");
   assert.equal(page.signals.get("4").get(), "b");
   assert.equal(page.signals.get("3").get(), "fooA", "A's record gets what was typed into it");
-  t.mock.timers.tick(5000);
+  mock.timers.tick(5000);
   await settle();
   assert.equal(page.signals.get("4").get(), "b");
   assert.equal(typed.value, "b");
@@ -64,13 +64,13 @@ test("unkeyed rows reordered inside the debounce: A's text goes to A, whose effe
   const { errors, page } = begin(t, [list(rowA(), rowB())]);
   const [typed] = inputs(page);
   typeInto(page.doc, typed, "fooA");
-  t.mock.timers.tick(100);
+  mock.timers.tick(100);
   await update(page, () => [list(rowB(), rowA())]);
   const [first, second] = inputs(page);
   assert.equal(first, typed);
   assert.deepEqual([first.value, second.value], ["b", "fooA"]);
   assert.deepEqual(saved, ["A=fooA"]);
-  t.mock.timers.tick(5000);
+  mock.timers.tick(5000);
   await settle();
   assert.deepEqual(saved, ["A=fooA"]);
   assert.deepEqual([page.signals.get("3").get(), page.signals.get("4").get()], ["fooA", "b"]);
@@ -81,12 +81,12 @@ test("keyed rows reordered inside the debounce: the field moves with its row and
   const { errors, page } = begin(t, [list(rowA("a"), rowB("b"))]);
   const [typed] = inputs(page);
   typeInto(page.doc, typed, "fooA");
-  t.mock.timers.tick(100);
+  mock.timers.tick(100);
   await update(page, () => [list(rowB("b"), rowA("a"))]);
   assert.equal(inputs(page)[1], typed);
   assert.equal(typed.value, "fooA");
   assert.deepEqual(saved, []);
-  t.mock.timers.tick(300);
+  mock.timers.tick(300);
   await settle();
   assert.deepEqual(saved, ["A=fooA"]);
   assert.deepEqual([page.signals.get("3").get(), page.signals.get("4").get()], ["fooA", "b"]);
@@ -98,12 +98,12 @@ test("a field bound to another record inside the debounce: the old record gets t
   const { errors, page } = begin(t, editor(recordA)());
   const [typed] = inputs(page);
   typeInto(page.doc, typed, "fooA");
-  t.mock.timers.tick(100);
+  mock.timers.tick(100);
   await update(page, editor(recordB));
   assert.equal(inputs(page)[0], typed);
   assert.equal(typed.value, "b");
   assert.deepEqual(saved, ["A=fooA"]);
-  t.mock.timers.tick(5000);
+  mock.timers.tick(5000);
   await settle();
   assert.deepEqual(saved, ["A=fooA"]);
   assert.deepEqual([page.signals.get("3").get(), page.signals.get("4").get()], ["fooA", "b"]);
@@ -121,11 +121,11 @@ test("a keyed binding's row removed inside the debounce: the next row's binding 
   const { errors, page } = begin(t, keyedList(["a", "b"])());
   const [typed] = inputs(page);
   typeInto(page.doc, typed, "fooA");
-  t.mock.timers.tick(100);
+  mock.timers.tick(100);
   await update(page, keyedList(["b"]));
   assert.equal(inputs(page)[0], typed);
   assert.equal(typed.value, "nb");
-  t.mock.timers.tick(5000);
+  mock.timers.tick(5000);
   await settle();
   assert.deepEqual(page.signals.get('"1:6"').get(), named(["b"]));
   assert.equal(typed.value, "nb");

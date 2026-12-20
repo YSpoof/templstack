@@ -16,13 +16,15 @@ var clock = ui.NewShard0("shardoptions.clock", Clock, ui.Every(time.Second))
   spinner bound to it shows while the visitor types and until the answer for
   the last keystroke is shown. `Refresh()`, a deferred or lazy load and polling
   do not wait. `Refresh()` ends a change's wait: its request carries the latest
-  values, and a change of an argument made in the same turn is covered by that
-  request, before or after the call, so no second request follows. A change
+  values, and a change of an argument made in the same handler is covered by
+  that request, before or after the call, so no second request follows. A change
   made later waits as any does; one that brings back the values of the request
   last sent, while that request is under way or its answer is shown, sends
   nothing. A procedure that renders the shard with its answer (`ui.Refreshes`)
-  does not cover a change in this way: a change of an argument in the turn of
-  its call may still be followed by one request after the delay.
+  does not cover a change in this way: a change of an argument in the handler
+  of its call may still be followed by one request after the delay. Without
+  `ui.Debounce` a change waits as if `d` were 0: its request leaves once the
+  task is over, after every listener of the event (`docs/handleroptions.md`).
 - `ui.Every(d)`, from 1 s to 24 h: each instance on the page renders again `d`
   after its last request ended, so requests never overlap and any other
   request restarts the interval. The first poll comes up to a tenth of `d`

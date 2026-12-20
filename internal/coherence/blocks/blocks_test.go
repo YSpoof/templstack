@@ -123,6 +123,7 @@ func cases() map[string][]templ.Component {
 	componentCases(c)
 	handleCases(c)
 	markerCases(c)
+	boundSelectCases(c)
 	return c
 }
 

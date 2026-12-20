@@ -1,0 +1,14 @@
+package pagetest
+
+// PlanForm writes a select with a form's Field whose options write their
+// own selected, the form's initial value, and a textarea with Field.
+templ PlanForm(initial string) {
+	<form { planForm.Attrs()... }>
+		<select { planForm.Field("Plan")... }>
+			for _, c := range []string{"free", "pro", "team"} {
+				<option value={ c } selected?={ c == initial }>{ c }</option>
+			}
+		</select>
+		<textarea { planForm.Field("Note")... }></textarea>
+	</form>
+}

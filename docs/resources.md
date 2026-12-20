@@ -66,7 +66,7 @@ constant name among a package it generates and the packages of the module
 that package imports; the program panics at start for any other clash, such
 as a computed name. `ui.Debounce(d)`, 1 ms to 10 s: the browser waits for a pause
 of `d` in the changes of the arguments before it asks; a `Refresh()` sends at
-once, and a change of an argument made in the same turn goes out with it.
+once, and a change of an argument made in the same handler goes out with it.
 `ui.Live(...)` makes
 the resource live (below). `ui.Every` belongs to shards and panics here.
 
@@ -129,8 +129,11 @@ generator, so an expression that reads a resource follows it whatever its
 arguments: `{ stats.Get(ctx) }` follows `cx.Refresh(stats)` too.
 
 In the browser, a read whose set has no value yet keeps what the binding
-shows and asks for it; the binding updates when the answer lands. Several
-reads of one set send it once, and the sets a name misses in one update go
+shows and asks for it; the binding updates when the answer lands. The request
+leaves once the task that changed the arguments is over (a 0 ms timer, after
+every listener of the event, so about a millisecond later; up to a second in
+a hidden tab); a set no binding reads by then is not asked for. Several
+reads of one set send it once, and the sets a name misses in one task go
 in one request, 32 at most: twenty rows reading `price.Get(ctx, row.ID)` ask
 once. Different names never share a request, since their middleware may
 differ.

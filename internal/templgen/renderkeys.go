@@ -262,12 +262,25 @@ func (p *implicitPass) called(lit *ast.FuncLit) []*signalVar {
 
 // collect adds to out the traced signals x names, once each, inside
 // function literals only when nested, and those of the body of each local
-// literal it names, followed once (seen).
+// literal it names, followed once (seen). A literal given to a call that
+// keeps it for later (keeps), written or named, is not followed: the call
+// does not run it.
 func (p *implicitPass) collect(x ast.Node, nested bool, out *[]*signalVar, seen map[*ast.FuncLit]bool) {
 	ast.Inspect(x, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.FuncLit:
 			return nested
+		case *ast.CallExpr:
+			if !p.keeps(n) {
+				return true
+			}
+			p.collect(n.Fun, nested, out, seen)
+			for _, arg := range n.Args {
+				if p.litOf(arg) == nil {
+					p.collect(arg, nested, out, seen)
+				}
+			}
+			return false
 		case *ast.Ident:
 			obj := p.info.Uses[n]
 			if v := p.vars[obj]; v != nil && !slices.Contains(*out, v) {
@@ -333,23 +346,37 @@ func (p *implicitPass) uses(x ast.Node) {
 }
 
 // calledLits returns the function literals the call n may run, each
-// written or named by a local literal's variable (p.lits): its callee and,
-// unless n is a component's or a function of package on, which keep them
-// for later (a handler), its arguments.
+// written or named by a local literal's variable (litOf): its callee and,
+// unless n keeps them for later (keeps), its arguments.
 func (p *implicitPass) calledLits(n *ast.CallExpr) []*ast.FuncLit {
 	exprs := []ast.Expr{n.Fun}
-	if fn := funcOf(p.info, n); !isNamed(p.info.TypeOf(n), templPath, "Component") && (fn == nil || !isOnFunc(fn)) {
+	if !p.keeps(n) {
 		exprs = append(exprs, n.Args...)
 	}
 	var lits []*ast.FuncLit
 	for _, x := range exprs {
-		if lit, ok := ast.Unparen(x).(*ast.FuncLit); ok {
-			lits = append(lits, lit)
-		} else if lit := p.lits[p.info.Uses[identOf(x)]]; lit != nil {
+		if lit := p.litOf(x); lit != nil {
 			lits = append(lits, lit)
 		}
 	}
 	return lits
+}
+
+// keeps reports whether the call n keeps the function literals given to it
+// for later instead of running them during the render: a component's call,
+// or one of a function of package on (a handler).
+func (p *implicitPass) keeps(n *ast.CallExpr) bool {
+	fn := funcOf(p.info, n)
+	return isNamed(p.info.TypeOf(n), templPath, "Component") || fn != nil && isOnFunc(fn)
+}
+
+// litOf returns the function literal x is, written or named by a local
+// literal's variable (p.lits), or nil.
+func (p *implicitPass) litOf(x ast.Expr) *ast.FuncLit {
+	if lit, ok := ast.Unparen(x).(*ast.FuncLit); ok {
+		return lit
+	}
+	return p.lits[p.info.Uses[identOf(x)]]
 }
 
 // read records text as v's first use the browser does not follow.

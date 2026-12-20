@@ -39,7 +39,9 @@ const shardsExpressions = `[` +
 	`[(toggle, i) => async () => { (await toggle.call(i)); }, "pi"],` + // 2: a checkbox inside the list it refreshes
 	`[(panel) => () => { panel.refresh(); }, "h"],` + // 3: a refresh of the keep page's panel
 	`[(s) => s.get(), "s"],` + // 4: the held page's effect reads the name
-	`[() => (v) => { (globalThis.e2eSaved ??= []).push(v); }, ""]` + // 5: and records each value it saves
+	`[() => (v) => { (globalThis.e2eSaved ??= []).push(v); }, ""],` + // 5: and records each value it saves
+	`[(page) => () => { page.set(1n); }, "s"],` + // 6: on.Change(page.Set(1))
+	`[(sort) => () => { sort.set("date"); }, "s"]` + // 7: an ancestor's on.Change(sort.Set("date"))
 	`]`
 
 // The server's data behind the shards of these pages.
@@ -223,6 +225,22 @@ var (
 	})
 )
 
+// shardsOneTask is the shard of /oneTask over q, page and sort; it records
+// the values of each render, the page's first included.
+var (
+	shardsOneTaskRenders struct {
+		sync.Mutex
+		seen []string
+	}
+	shardsOneTask = ui.NewShard3("e2eShards.oneTask", func(q rx.Signal[string], page rx.Signal[int], sort rx.Signal[string]) templ.Component {
+		values := q.Get() + " " + strconv.Itoa(page.Get()) + " " + sort.Get()
+		shardsOneTaskRenders.Lock()
+		shardsOneTaskRenders.seen = append(shardsOneTaskRenders.seen, values)
+		shardsOneTaskRenders.Unlock()
+		return rawHTML(func(ctx context.Context) string { return `<p id="oneTask">` + html.EscapeString(values) + `</p>` })
+	})
+)
+
 // keepMark is the mark { Keep(names...)... } writes in the render of ctx.
 func keepMark(ctx context.Context, names ...string) string {
 	return ref.KeepRef(ctx, names...).Items()[0].Value.(string)
@@ -319,6 +337,20 @@ var shardsPages = map[string]func() templ.Component{
 			return shardsSearch.Component(q).Render(ctx, w)
 		}))
 	},
+	// A field with Bind(q, Debounce(2s)) and on.Change(page.Set(1)) inside a
+	// div with on.Change(sort.Set("date")): q, page and sort feed one shard.
+	"/oneTask": func() templ.Component {
+		return shardsPage("One task", templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+			q, page, sort := rx.State(ctx, ""), rx.State(ctx, 3), rx.State(ctx, "name")
+			rc := render.From(ctx)
+			field := `<div` + handler(ctx, "7", "change", `[[2,"t","name"]]`) + `><input id="oneTaskField" data-ts-model="` +
+				html.EscapeString(rc.Marker(`[[0,"t",""]] debounce:2000`)) + `"` + handler(ctx, "6", "change", `[[1,"i","3"]]`) + `></div>`
+			if _, err := io.WriteString(w, field); err != nil {
+				return err
+			}
+			return shardsOneTask.Component(q, page, sort).Render(ctx, w)
+		}))
+	},
 	"/poll": func() templ.Component { return shardsPage("Poll", shardsClock.Component()) },
 	"/lazy": func() templ.Component {
 		return shardsPage("Lazy", rawHTML(func(ctx context.Context) string { return `<div style="height:300vh">spacer</div>` }),
@@ -340,6 +372,9 @@ func shardsServer() *http.ServeMux {
 	shardsRenders.Store(0)
 	shardsRowRenders.Store(0)
 	shardsHeldRenders.Store(0)
+	shardsOneTaskRenders.Lock()
+	shardsOneTaskRenders.seen = nil
+	shardsOneTaskRenders.Unlock()
 	slow := newGate()
 	shardsSlowGate.Store(slow)
 	mux := http.NewServeMux()
@@ -449,6 +484,33 @@ func TestShardsInTheBrowser(t *testing.T) {
 			}
 		})
 	}
+	// Typed, then Tab: Chrome's own change event, which runs a microtask
+	// checkpoint between its listeners (the binding's write, the field's
+	// handler, the div's). The shard over the three values sends one request.
+	t.Run("oneTask", func(t *testing.T) {
+		c, stop := openPage(t, srv.URL+"/oneTask")
+		defer stop()
+		c.evaluate(`document.querySelector("#oneTaskField").focus()`)
+		c.call("Input.insertText", map[string]any{"text": "go"})
+		for _, kind := range []string{"keyDown", "keyUp"} {
+			c.call("Input.dispatchKeyEvent", map[string]any{"type": kind, "key": "Tab", "code": "Tab", "windowsVirtualKeyCode": 9, "nativeVirtualKeyCode": 9})
+		}
+		shown := ""
+		for i := 0; i < 200 && shown != `"go 1 date"`; i++ {
+			time.Sleep(25 * time.Millisecond)
+			shown = c.evaluate(`document.querySelector("#oneTask")?.textContent ?? ""`)
+		}
+		time.Sleep(500 * time.Millisecond) // a second request would have left by now
+		shardsOneTaskRenders.Lock()
+		seen := shardsOneTaskRenders.seen
+		shardsOneTaskRenders.Unlock()
+		if want := []string{" 3 name", "go 1 date"}; shown != `"go 1 date"` || !reflect.DeepEqual(seen, want) {
+			t.Errorf("shown %s, renders %q; want \"go 1 date\", %q (the page's, then one request)", shown, seen, want)
+		}
+		if errors := c.evaluate(`globalThis.e2eErrors ?? []`); errors != "[]" {
+			t.Errorf("console errors: %s", errors)
+		}
+	})
 }
 
 // TestLazyShardInRealTime scrolls a lazy shard into view in Chrome running in

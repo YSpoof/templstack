@@ -70,10 +70,10 @@ comes back after a failure differ (`invalid` stands for
 `If(f.Error(name) != "", "true", "false")`):
 
 ```templ
-// A textarea: its content is the value. Bound, the generator writes the
-// marker alone (BindContentRef), and the content must agree with the signal.
-<textarea id={ eid } name={ name } { Bind(value)... } { Class("input", "input-error", f.Error(name) != "")... } aria-invalid={ invalid } aria-describedby={ eid + "-error" }>{ initial }</textarea>
-// A select: the option equal to the value is selected.
+// A textarea: its content is the value. Bound and left empty, the binding
+// writes the value as its content.
+<textarea id={ eid } name={ name } { Bind(value)... } { Class("input", "input-error", f.Error(name) != "")... } aria-invalid={ invalid } aria-describedby={ eid + "-error" }></textarea>
+// A select: unbound, the option equal to the value is selected.
 <select id={ eid } name={ name } { Class(...)... } aria-invalid={ invalid } aria-describedby={ eid + "-error" }>
 	for _, c := range choices {
 		<option value={ c } selected?={ c == value }>{ c }</option>
@@ -83,8 +83,8 @@ comes back after a failure differ (`invalid` stands for
 <input type="checkbox" id={ eid } name={ name } checked?={ checked } { Class(...)... } aria-invalid={ invalid } aria-describedby={ eid + "-error" }/>
 ```
 
-A bound select (`Signal[string]`, `selected` written by you from the initial
-value; `Bind` writes no `value` on it) and a bound checkbox (`Signal[bool]`,
+A bound select (`Signal[string]`, the binding marks the option that holds
+the value; write no `selected` there) and a bound checkbox (`Signal[bool]`,
 `checked` written by `Bind`, unless the checkbox writes its own) bind as in
 "Form fields" below.
 
@@ -159,7 +159,7 @@ reactive attribute, which becomes one) is not checked. From `examples/fields/app
 <input type="range" class="volume" min="0" max="1" step="0.25" { Bind(volume)... }/>
 <select class="color" { Bind(color)... }>
 	for _, c := range []string{"red", "green", "blue"} {
-		<option value={ c } selected?={ c == initialColor }>{ c }</option>
+		<option value={ c }>{ c }</option>
 	}
 </select>
 ```
@@ -214,25 +214,103 @@ to the signal wait while the field shows the typing
 
 ### A bound select or textarea
 
-A binding on a `<select>` or a `<textarea>` writes only the binding, for
-`Bind`, `BindAt`, `BindField` and `f.Field` alike: the first paint, and a page
-without script, show what the markup says, so a select without `selected`
-shows its first option whatever the signal or the row holds. Write
-`selected?={ ... }` on each option, and the textarea's content between its
-tags, yourself, from the value the binding starts with; when the page starts,
-the browser writes the signal's value into the field, and the two agree. On an
-input the binding writes `value`, and on a checkbox `checked`, itself. A
-`<select multiple>` cannot be bound. Reactive text is not allowed between a
-textarea's tags, so do not read the signal there. In a keyed row:
+A `<select>` whose value the framework knows marks its first option that
+holds the value `selected`, on the server and in the browser alike, so the
+first paint and a page without script show it: one bound by `Bind`, `BindAt`
+or `BindField`, and one with a form's `f.Field` after a failed submission,
+which shows what the visitor sent. Write plain options; the generator marks
+every option it sees inside the select, also inside `if`, `for`, `switch`,
+an `<optgroup>` and the children given to a component:
+
+```templ
+<select { Bind(color)... }>
+	<option value="">Choose…</option>
+	for _, c := range colors {
+		<option value={ c }>{ c }</option>
+	}
+	<option>other</option>
+</select>
+```
+
+- An option's value is its `value` attribute, `value="text"` or `value={ v }`
+  of a `string` or an `int` (or a type based on one), compared as written:
+  HTML strips no space from a `value`. Without one, its text, stripped and
+  collapsed as HTML does: one text, or one `{ v }` of a variable, a field, a
+  constant or an index of those, which is evaluated twice, for the mark and
+  as text. An option with other content and no `value` is refused at
+  generation.
+- Write no `selected` on an option of a select bound by `Bind`, `BindAt` or
+  `BindField`, plain, `selected?={ … }` or inside a conditional attribute:
+  generation refuses it (`remove selected from this option: the binding of
+  its select marks the option whose value the select holds`). A select
+  without a binding keeps the `selected` you write.
+- A select with `f.Field` keeps the `selected` its options write, the form's
+  initial value (an edit form's), while nothing was sent; after a failed
+  submission exactly the option sent is selected and yours are not, so a
+  second submission sends what the visitor picked; a text no option holds
+  marks none, and the select shows its first option. Options a block
+  inside the select renders (an `if` or a `for` over state there) are the
+  exception: after a failed submission they show the author's initial
+  option, not the one sent; put the whole select inside the block, or keep
+  the options outside a block.
+- Two options of one value: the first is marked, on both sides.
+- Options that a block inside the select renders, an `if` or a `for` over
+  state there, are not marked: the browser renders that block again alone,
+  where it does not see the select. When the page starts, the binding shows
+  the value. Options in a shard inside the select are marked in the page's
+  first render only.
+- Options that arrive later, from such a block or shard rendering again,
+  do not make the binding write the select's value again: a signal that
+  holds `"c"` while `"c"` is newly among the options leaves the select on
+  the option it showed, or its first, until the signal changes. The pass
+  that binds new content (`browser/bind.js`) binds only the elements that
+  carry a marker, and tells the select's binding (`browser/model.js`)
+  nothing when the options inside it change. When the options follow
+  state, put the whole select inside the block, so that it renders again
+  with them.
+- A `value={ … }` that reads state outside a block is written once, with a
+  warning; to follow the state, render the options in a block inside the
+  select, a `for` over the signal's list.
+- The generator sees the attributes written on an option, not those a
+  spread brings: do not put `selected` in a spread (`{ attrs... }`) on an
+  option of a bound select or of a form's select.
+- A value that no option holds marks none: the select shows its first
+  option, and when the page starts the browser leaves it so and the signal
+  as it is. When the value may match none, add a placeholder option first,
+  `<option value="">Choose…</option>`.
+- Options a component makes stand where the generator cannot see them: the
+  component writes `{ OptionValue(v)... }` on each, which writes `value`, and
+  `selected` when the nearest bound select around it holds `v`; outside a
+  bound select it writes the value alone. A component called inside a
+  select in a page the browser renders marks them the same way.
+
+```templ
+templ ColorOptions(colors []string) {
+	for _, c := range colors {
+		<option { OptionValue(c)... }>{ c }</option>
+	}
+}
+```
+
+A bound `<textarea>` whose template leaves it empty (or white space only)
+gets the bound value as its content, once, as text; the binding keeps the
+field current from there. Content you write stays yours. Reactive text is
+not allowed between a textarea's tags, so do not read the signal there. A
+`<select multiple>` cannot be bound. In a keyed row:
 
 ```templ
 for _, row := range rows.Get() {
 	<select { BindAt(rows, row.Key, "Kind")... }>
-		<option value="book" selected?={ row.Kind == "book" }>book</option>
-		<option value="film" selected?={ row.Kind == "film" }>film</option>
+		<option>book</option>
+		<option>film</option>
 	</select>
+	<textarea { BindAt(rows, row.Key, "Note")... }></textarea>
 }
 ```
+
+Templates written before: remove every `selected` and `selected?={ … }` from
+the options of a bound select, and the content of a bound textarea that
+only repeated the bound value, if you like.
 
 ### A field of a row, by key
 

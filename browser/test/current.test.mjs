@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import { isCurrent, markCurrent, modeOf, showing } from "../current.js";
 import { start as startRuntime } from "../runtime.js";
 import { start } from "./testStart.mjs";

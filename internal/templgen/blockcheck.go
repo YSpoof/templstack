@@ -132,6 +132,7 @@ var blockConstructs = []blockConstruct{
 	{key: "classExpr", name: "class={ ... } of strings, []string, templ.KV(string, bool) and templ.Classes(...) of those", cases: []string{"Classes"}},
 	{key: "toggles", name: "Class and Style", cases: []string{"Toggles"}},
 	{key: "bind", name: "Bind and BindGroup, on any field and on details", cases: []string{"Binds"}},
+	{key: "boundSelect", name: "the options of a bound select, OptionValue, the content of a bound textarea", cases: []string{"BoundSelects"}},
 	{key: "fieldBind", name: "BindField and BindAt, on any field and on details, with Lazy or Debounce, in a keyed row", cases: []string{"FieldBinds", "FieldBindRows"}},
 	{key: "guard", name: "ConfirmLeave whose message the translator translates", cases: []string{"Guards"}},
 	{key: "effectKeep", name: "@Effect and Keep", cases: []string{"Markers"}},

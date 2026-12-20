@@ -4,7 +4,8 @@
 // in navigate.redirect.test.mjs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle, setTimeout as sleep } from "node:timers/promises";
+import { setTimeout as sleep } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import * as $ from "../expr.js";
 import { captureErrors, start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";

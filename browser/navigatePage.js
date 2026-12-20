@@ -418,8 +418,12 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * Once they ran, the URL-state write they caused is dropped: the entry
    * left keeps its address, and nothing is written to the entry reached.
    * Then then runs, which shows the entry reached; without a waiting write,
-   * at once. Meanwhile the traversal wins: a navigation those effects start
-   * is not started (serve).
+   * at once. Until then, through the flush of that write (a microtask
+   * later), the traversal wins: a navigation those effects start is not
+   * started (serve returns false). An effect that awaits anything first and
+   * then navigates is past that window: its navigation takes over and the
+   * back or forward is dropped (accepted; the page shown and the address
+   * agree on its destination).
    */
   let typing = false;
   const typedFirst = (then) => {
@@ -427,8 +431,13 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     typing = true;
     whenFlushed(() => {
       typing = false;
-      dropWrites(document);
-      then();
+      // then runs whatever happens: the driver waits for it. dropWrites
+      // cannot throw, so an error of then hides none.
+      try {
+        dropWrites(document);
+      } finally {
+        then();
+      }
     });
   };
   /**

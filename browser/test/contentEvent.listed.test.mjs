@@ -6,7 +6,7 @@
 // twice is listed once.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import { runtimeUrl } from "../bind.js";
 import { boot as bootWith } from "../runtime.js";
 import { announceContent } from "../appEvents.js";

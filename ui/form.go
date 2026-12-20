@@ -314,8 +314,10 @@ func (f Form[T]) Values(initial T) T {
 // the field path, written { f.Field("Name")... } on the element: its name;
 // after a failed submission of f the value it gives back (value on a
 // text-like input, checked on a checkbox or radio whose own value matches,
-// none for a sensitive field, a select or a textarea, or when the element
-// has its own value or checked); and, while the field has an error,
+// selected on the option of a select that holds the text sent, unless its
+// options write their own, the text sent as an empty textarea's content;
+// none for a sensitive field, or when the element has its own value or
+// checked); and, while the field has an error,
 // aria-invalid="true" and aria-describedby naming the element of ErrorFor.
 // In the browser both follow the form's errors in place. templstack
 // generate rewrites it in a template to ref.FormField(ctx, f, path, kind,

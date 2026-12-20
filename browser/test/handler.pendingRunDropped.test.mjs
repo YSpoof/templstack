@@ -4,9 +4,9 @@
 // and the handler runs as usual for the next event. What must not be lost
 // is a value: a waiting write of a bound field survives the update
 // (model.handover.test.mjs).
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { clock, settle } from "./taskEnd.mjs";
 import { captureErrors } from "./testStart.mjs";
 import { h } from "./fakeDom.mjs";
 import { shardPage, typeInto, update } from "./handoverFake.mjs";
@@ -32,18 +32,18 @@ const list = (...rows) => h("ul", {}, ...rows);
 // run types into the first field, updates the shard inside the wait, and
 // lets every wait end; then types into the first field again.
 const run = async (t, before, after) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  clock(t, { apis: ["setTimeout"] });
   saved.length = 0;
   const errors = captureErrors(t);
   const page = shardPage(table, before());
   typeInto(page.doc, page.doc.querySelector("input"), "fooA");
-  t.mock.timers.tick(100);
+  mock.timers.tick(100);
   await update(page, after);
-  t.mock.timers.tick(5000);
+  mock.timers.tick(5000);
   await settle();
   const dropped = [...saved];
   typeInto(page.doc, page.doc.querySelector("input"), "next");
-  t.mock.timers.tick(400);
+  mock.timers.tick(400);
   await settle();
   assert.deepEqual(errors, []);
   return { dropped, next: saved.slice(dropped.length) };

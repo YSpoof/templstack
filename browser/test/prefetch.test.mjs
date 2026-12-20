@@ -2,8 +2,9 @@
 // testdata/preload.json, keyboard focus, visible links, the limits, slow
 // connections and the links never fetched ahead, under the History driver's
 // fake with a fake clock and a fake IntersectionObserver.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
+import { clock } from "./taskEnd.mjs";
 import { readFileSync } from "node:fs";
 import { prefetchConcurrent, prefetchDelay, preloadOf, triggersOf, visibleDelay, visiblePerPage } from "../prefetch.js";
 import { comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
@@ -45,7 +46,7 @@ test("values resolve and trigger as the shared table says", () => {
 // wait for respond unless answer says otherwise.
 const prepare = async (t, { value = "visible", links = [], connection, answer = () => null, observer = true } = {}) => {
   const io = fakeObservers();
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  clock(t, { apis: ["setTimeout"] });
   const s = await setup(t, "/a", {
     answer,
     before: (window) => {
@@ -60,7 +61,7 @@ const prepare = async (t, { value = "visible", links = [], connection, answer = 
     request.respond(200, "text/html", new URL(request.url).pathname, "", pageHeader);
     await settle();
   };
-  return { ...s, io, owner, el, respond, tick: (ms) => t.mock.timers.tick(ms) };
+  return { ...s, io, owner, el, respond, tick: (ms) => mock.timers.tick(ms) };
 };
 
 const list = (n) => Array.from({ length: n }, (_, i) => `/p/${i}`);
@@ -342,8 +343,11 @@ test("once eight visible links were fetched, links coming into view arm no timer
     if (ms === visibleDelay) armed++;
     return mocked(fn, ms, ...rest);
   };
-  t.after(() => (globalThis.setTimeout = mocked));
-  s.io.show(...links.slice(8));
+  try {
+    s.io.show(...links.slice(8));
+  } finally {
+    globalThis.setTimeout = mocked;
+  }
   assert.equal(armed, 0);
 });
 

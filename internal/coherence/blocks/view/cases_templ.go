@@ -9,6 +9,8 @@ package view
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 import (
 	"time"
 
@@ -17,8 +19,6 @@ import (
 	. "github.com/yspoof/templstack/rx"
 	"github.com/yspoof/templstack/ui"
 )
-
-import templstackref "github.com/yspoof/templstack/rx/ref"
 
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
@@ -3222,7 +3222,34 @@ func Binds(s string, b bool) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 223, "><option value=\"a\">a</option><option value=\"b\">b</option></select> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 223, ">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templstackref.OpenSelectRef(ctx)
+			{
+				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+				templ_7745c5c3_Buffer := templ.GetBuffer()
+				var templ_7745c5c3_ElementScripts []templ.ComponentScript
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 224, "<option value=\"a\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "option", templstackref.OptionSelectedRef(ctx, "a"))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 225, ">a</option>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3230,7 +3257,38 @@ func Binds(s string, b bool) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 224, "<details")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 226, "<option value=\"b\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "option", templstackref.OptionSelectedRef(ctx, "b"))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 227, ">b</option>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templstackref.CloseSelectRef(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 228, "</select> ")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			{
+				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+				templ_7745c5c3_Buffer := templ.GetBuffer()
+				var templ_7745c5c3_ElementScripts []templ.ComponentScript
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 229, "<details")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -3248,7 +3306,7 @@ func Binds(s string, b bool) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 225, "><summary>s</summary></details>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 230, "><summary>s</summary></details>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3256,7 +3314,7 @@ func Binds(s string, b bool) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 226, "<div contenteditable=\"true\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 231, "<div contenteditable=\"true\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -3274,7 +3332,7 @@ func Binds(s string, b bool) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 227, "></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 232, "></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3282,7 +3340,7 @@ func Binds(s string, b bool) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 228, "<input type=\"radio\" name=\"h\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 233, "<input type=\"radio\" name=\"h\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -3300,7 +3358,7 @@ func Binds(s string, b bool) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 229, ">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 234, ">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3334,12 +3392,12 @@ func CondAttrs(s string, b bool) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 230, "<a")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 235, "<a")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if b {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 231, " href=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 236, " href=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -3352,7 +3410,7 @@ func CondAttrs(s string, b bool) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 232, "\" title=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 237, "\" title=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -3365,12 +3423,12 @@ func CondAttrs(s string, b bool) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 233, "\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 238, "\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 234, " data-x=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 239, " data-x=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -3383,7 +3441,7 @@ func CondAttrs(s string, b bool) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 235, "\" src=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 240, "\" src=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -3396,12 +3454,12 @@ func CondAttrs(s string, b bool) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 236, "\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 241, "\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 237, ">a</a>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 242, ">a</a>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3439,7 +3497,7 @@ func StaticAttrs(s string, i int, f float64, b bool) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 238, "<a")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 243, "<a")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -3473,7 +3531,7 @@ func StaticAttrs(s string, i int, f float64, b bool) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 239, ">a</a>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 244, ">a</a>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3508,7 +3566,7 @@ func BranchState(i int) templ.Component {
 		}
 		if n.Get() > 0 {
 			count := State(ctx, i*2)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 240, "<p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 245, "<p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3516,14 +3574,14 @@ func BranchState(i int) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 241, "</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 246, "</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
 			word := State(ctx, "none")
 			other := State(ctx, false)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 242, "<p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 247, "<p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3531,7 +3589,7 @@ func BranchState(i int) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 243, " ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 248, " ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3539,7 +3597,7 @@ func BranchState(i int) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 244, "</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 249, "</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3578,7 +3636,7 @@ func Events(s string) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 245, "<div")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 250, "<div")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -3600,7 +3658,7 @@ func Events(s string) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 246, ">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 251, ">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3608,7 +3666,7 @@ func Events(s string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 247, "</div>  ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 252, "</div>  ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3616,7 +3674,7 @@ func Events(s string) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 248, "<input")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 253, "<input")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -3638,7 +3696,7 @@ func Events(s string) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 249, ">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 254, ">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3646,7 +3704,7 @@ func Events(s string) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 250, "<p")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 255, "<p")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -3664,7 +3722,7 @@ func Events(s string) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 251, ">m</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 256, ">m</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3672,7 +3730,7 @@ func Events(s string) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 252, "<button")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 257, "<button")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -3698,7 +3756,7 @@ func Events(s string) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 253, ">c</button>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 258, ">c</button>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3736,7 +3794,7 @@ func Named(l Label, c Count, r Ratio, f Flag) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 254, "<p title=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 259, "<p title=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3749,7 +3807,7 @@ func Named(l Label, c Count, r Ratio, f Flag) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 255, "\" data-c=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 260, "\" data-c=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3762,7 +3820,7 @@ func Named(l Label, c Count, r Ratio, f Flag) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 256, "\" data-r=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 261, "\" data-r=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3775,7 +3833,7 @@ func Named(l Label, c Count, r Ratio, f Flag) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 257, "\" data-f=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 262, "\" data-f=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3788,7 +3846,7 @@ func Named(l Label, c Count, r Ratio, f Flag) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 258, "\" href=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 263, "\" href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3801,7 +3859,7 @@ func Named(l Label, c Count, r Ratio, f Flag) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 259, "\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 264, "\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3814,7 +3872,7 @@ func Named(l Label, c Count, r Ratio, f Flag) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 260, " ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 265, " ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3827,7 +3885,7 @@ func Named(l Label, c Count, r Ratio, f Flag) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 261, " ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 266, " ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3840,7 +3898,7 @@ func Named(l Label, c Count, r Ratio, f Flag) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 262, " ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 267, " ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3853,7 +3911,7 @@ func Named(l Label, c Count, r Ratio, f Flag) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 263, "</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 268, "</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3888,7 +3946,7 @@ func signalField(name Signal[string]) templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 264, "<button type=\"button\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 269, "<button type=\"button\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3906,7 +3964,7 @@ func signalField(name Signal[string]) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 265, ">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 270, ">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -3914,7 +3972,7 @@ func signalField(name Signal[string]) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 266, "</button>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 271, "</button>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -3991,7 +4049,7 @@ func OtherFileComponents(s string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 267, "<p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 272, "<p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3999,7 +4057,7 @@ func OtherFileComponents(s string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 268, " text</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 273, " text</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -4035,7 +4093,7 @@ func OtherFileRows(xs []string) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 269, "<ul>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 274, "<ul>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -4051,7 +4109,7 @@ func OtherFileRows(xs []string) templ.Component {
 			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 270, "</ul>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 275, "</ul>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -4087,7 +4145,7 @@ func OtherFileStruct(members []Member) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 271, "<ul>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 276, "<ul>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -4103,7 +4161,7 @@ func OtherFileStruct(members []Member) templ.Component {
 			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 272, "</ul>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 277, "</ul>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -4156,6 +4214,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of cases.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("0c5202d6", "[[(n) => $.add(n.get(), 1n), [\"si\"]], [(picked, i) => () => { picked.set(i); }, [\"si\", \"i\"]], [(picked, i) => () => { picked.set(i); }, [\"si\", \"i\"]], [(picked, at) => () => { picked.set(at); }, [\"si\", \"i\"]], [(n) => n.get(), [\"si\"]], [(n) => () => { n.set($.add(n.get(), 1n)); }, [\"si\"]], [(list, xs) => () => { list.set(xs); }, [\"s[t]\", \"[t]\"]], [(n) => n.get(), [\"si\"]], [(name) => name.get(), [\"st\"]], [(name) => name.get(), [\"st\"]], [(count) => count.get(), [\"si\"]], [(name) => name.get(), [\"st\"]], [(name) => name.get(), [\"st\"]], [(count) => () => { count.set($.add(count.get(), 1n)); }, [\"si\"]], [(name) => (e) => { name.set(e.key()); }, [\"st\"]], [(count) => () => { count.set(0n); }, [\"si\"]], [() => (e) => { e.preventDefault(); }, []], [(count) => () => { count.set(1n); }, [\"si\"]], [() => () => {}, []], [() => () => {}, []], [(count) => (width, height) => { count.set(width); }, [\"si\"]], [(count) => count.get(), [\"si\"]], [(name) => (v) => { name.set($.text(v)); }, [\"st\"]], [(shown) => shown.get(), [\"sb\"]], [(shown) => shown.get(), [\"sb\"]], [(color) => color.get(), [\"st\"]], [(color) => color.get(), [\"st\"]], [(count) => count.get(), [\"si\"]], [(word) => word.get(), [\"st\"]], [(other) => other.get(), [\"sb\"]], [(seen) => (e) => { seen.set(e.key()); }, [\"st\"]], [(seen) => (e) => { seen.set(e.detail()); }, [\"st\"]], [(seen) => seen.get(), [\"st\"]], [(seen) => (e) => { if (e.targetMatches(\"input\")) { seen.set($.text(e.clientX())); } }, [\"st\"]], [(seen) => (e) => { seen.set($.text(e.pageY())); }, [\"st\"]], [(seen) => async (e$, run$) => { if ((await $.copyText(run$, seen.get()))) { seen.set(\"copied\"); } }, [\"st\"]], [() => () => { $.backOr(\"/list\"); }, []], [(seen) => seen.get(), [\"st\"]], [() => (v, run$) => { $.dispatch(run$, \"app:seen\", v); }, []], [(name) => () => { name.set((name.get() + \"!\")); }, [\"st\"]], [(name) => name.get(), [\"st\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"plain text <!-- a comment --> \";\n  o += b.esc(((s) => s)(c1));\n  o += \" <em>\";\n  o += b.esc(((s) => s)(c1));\no += \"</em>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"<b>x</b> \";\n}\nreturn o;\n}, [\"sb\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.esc(((s) => s)(c1));\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"<span>x</span> <i>y</i> text \";\n}\nreturn o;\n}, [\"sb\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.esc(((s) => s)(c1));\n  o += \" <i>\";\n  o += b.esc(((s) => s)(c1));\no += \"</i> \";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"<i>x</i>\";\n}\nreturn o;\n}, [\"sb\"]], [() => (b, v_s) => {\nlet o = \"\";\no += \"<span title=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</span>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.component(\"0c5202d6.47\", ((s) => s)(c1));\no += \" text\";\n} else {\n  o += \"text \";\n  o += b.component(\"0c5202d6.47\", ((s) => s)(c1));\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"a b \";\n}\nreturn o;\n}, [\"sb\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"<section><br><img src=\\\"/a.png\\\" alt=\\\"\\\"><input type=\\\"text\\\"><hr></section><svg viewBox=\\\"0 0 10 10\\\"><path d=\\\"M0 0\\\"></path></svg><ul><li>a</li><li>b</li></ul><p></p>\";\n}\nreturn o;\n}, [\"sb\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"<p class=\\\"a b c\\\" id=\\\"x\\\" data-v='single \\\"q\\\"' hidden></p><input type=\\\"checkbox\\\" checked disabled> <a href=\\\"/x?a=1&amp;b=2\\\" title=\\\"&lt;t&gt;\\\">a</a>\";\n}\nreturn o;\n}, [\"sb\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p title=\\\"\";\n  o += b.esc(((s) => s)(c1));\n  o += \"\\\" data-x=\\\"\";\n  o += b.esc(((s) => s)(c1));\n  o += \"\\\">\";\n  o += b.esc(((s) => s)(c1));\n  o += \"</p><textarea>\";\n  o += b.esc(((s) => s)(c1));\n  o += \"</textarea><title>\";\n  o += b.esc(((s) => s)(c1));\no += \"</title>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<a href=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\n  o += \"\\\" ping=\\\"\";\n  o += b.esc(((s) => s)(c1));\n  o += \"\\\" data-url=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\n  o += \"\\\">a</a> <img src=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\n  o += \"\\\"><form action=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\n  o += \"\\\"><button formaction=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\n  o += \"\\\">b</button></form><a href=\\\"\";\n  o += b.esc(((s) => s)(c1));\n  o += \"\\\">safe</a> <svg><a xlink:href=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\no += \"\\\"></a></svg>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p data-i=\\\"\";\n  o += b.esc(String(((i) => i)(c1)));\n  o += \"\\\" data-f=\\\"\";\n  o += b.esc(b.float(((f) => f)(c2)));\n  o += \"\\\" data-b=\\\"\";\n  o += b.esc(String(((b) => b)(c3)));\n  o += \"\\\">\";\n  o += b.esc(String(((i) => i)(c1)));\n  o += \" \";\n  o += b.esc(b.float(((f) => f)(c2)));\n  o += \" \";\n  o += b.esc(String(((b) => b)(c3)));\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"i\", \"f\", \"b\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<button\";\n  if (((b) => b)(c1)) o += \" disabled\";\n  if (((b) => (!b))(c1)) o += \" hidden\";\n  o += \">x</button><p\";\n  if (((b) => b)(c1)) {\n  o += \" class=\\\"yes\\\" data-b=\\\"1\\\"\";\n  } else {\n  o += \" title=\\\"no\\\"\";\n  }\no += \">p</p>\";\n}\nreturn o;\n}, [\"sb\", \"b\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 10n))(c0)) {\no += \"<b>big</b>\";\n} else if (((n) => (n.get() > 0n))(c0)) {\n  o += \"<i>\";\n  o += b.text(\"0c5202d6.0\", [c0]);\no += \"</i>\";\n} else if (((n) => (n.get() === 0n))(c0)) {\no += \"zero\";\n} else {\no += \"<u>negative</u>\";\n}\nreturn o;\n}, [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\n{\n  const t1 = ((n) => n.get())(c0);\n  if ((t1 === (1n))) {\n  o += \"<b>one</b> \";\n  } else if ((t1 === (2n)) || (t1 === (3n))) {\n  o += \"<u>few</u> \";\n  } else {\n  o += \"<i>other</i> \";\n  }\n}\nreturn o;\n}, [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\n{\n  const t1 = true;\n  if ((t1 === ((n) => (n.get() < 0n))(c0))) {\n  o += \"negative\";\n  } else if ((t1 === ((n) => (n.get() > 100n))(c0))) {\n  o += \"<b>big</b>\";\n  }\n}\nreturn o;\n}, [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((list) => list.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_i = BigInt(i1);\n    const v_x = s1[i1];\n    b.row(o.length, ((x) => x)(v_x));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((x) => x)(v_x));\n    o += \"\\\">\";\n    o += b.esc(String(((i) => i)(v_i)));\n    o += \": \";\n    o += b.esc(((x) => x)(v_x));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[t]\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((list) => ($.length(list.get()) > 0n))(c0)) {\n  o += \"<ol>\";\n  {\n    const s2 = ((list) => list.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x = s2[i2];\n      {\n        const s4 = ((list) => list.get())(c0);\n        for (let i4 = 0; i4 < s4.length; i4++) {\n          const v_y = s4[i4];\n          o += \"<li>\";\n          o += b.esc(((x) => x)(v_x));\n          o += b.esc(((y) => y)(v_y));\n        o += \"</li>\";\n        }\n      }\n    }\n  }\no += \"</ol>\";\n}\nreturn o;\n}, [\"s[t]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  const v_t = ((s) => (s + \"!\"))(c1);\n  const v_n = ((t) => $.len(t))(v_t);\n  o += \"<p title=\\\"\";\n  o += b.esc(((t) => t)(v_t));\n  o += \"\\\">\";\n  o += b.esc(((t) => t)(v_t));\n  o += \" \";\n  o += b.esc(String(((n) => n)(v_n)));\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  let v_n = ((s) => $.len(s))(c1);\n  let v_label = (\"short\");\n  if (((n) => (n > 5n))(v_n)) {\n    [v_label] = ((label) => { label = \"long\"; return [label]; })(v_label);\n  } else if (((n) => (n === 0n))(v_n)) {\n    [v_label] = ((label) => { label = \"empty\"; return [label]; })(v_label);\n  }\n  o += \" \";\n  [v_n] = ((n) => { n = $.mul(n, 2n); return [n]; })(v_n);\n  [v_n] = ((n) => { n = $.add(n, 1n); return [n]; })(v_n);\n  let v_tail;\n  [v_tail] = (() => { let tail = \"\"; return [tail]; })();\n  [v_tail] = ((tail, n) => { for (; (($.len(tail) < n) && ($.len(tail) < 4n));) { tail = (tail + \"-\"); } return [tail]; })(v_tail, v_n);\n  [v_tail] = ((s, tail) => { if (($.len(s) > 0n)) { tail = (s + tail); } return [tail]; })(c1, v_tail);\n  [v_label] = ((n, label) => { switch (true) { case (n > 9n): { label = (label + \"!\"); } break; default: { label = (label + \"?\"); } break; } return [label]; })(v_n, v_label);\n  o += \"<p title=\\\"\";\n  o += b.esc(((label) => label)(v_label));\n  o += \"\\\">\";\n  o += b.esc(String(((n) => n)(v_n)));\n  o += \" \";\n  o += b.esc(((tail) => tail)(v_tail));\n  o += \"</p>\";\n  o += b.list();\n  {\n    const s2 = ((s) => [s, \"b\"])(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      let v_w = s2[i2];\n      [v_w] = ((w) => { w = (w + \"!\"); return [w]; })(v_w);\n      b.row(o.length, String(i2));\n      o += \"<i>\";\n      o += b.esc(((w) => w)(v_w));\n      o += \"</i>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  const v_x = (\"outer\");\n  {\n    let v_x_2;\n    [v_x_2] = ((n) => { let x = $.mul(n, 2n); return [x]; })(c1);\n    if (((x) => (x > 10n))(v_x_2)) {\n      o += \"<b>big \";\n      o += b.esc(String(((x) => x)(v_x_2)));\n    o += \"</b>\";\n    } else {\n      let v_y;\n      [v_y] = ((x) => { let y = $.add(x, 1n); return [y]; })(v_x_2);\n      if (((y) => (y < 0n))(v_y)) {\n        o += \"<i>negative \";\n        o += b.esc(String(((y) => y)(v_y)));\n        o += \" \";\n        o += b.esc(String(((x) => x)(v_x_2)));\n      o += \"</i>\";\n      } else {\n        o += \"<u>\";\n        o += b.esc(String(((x) => x)(v_x_2)));\n        o += \" \";\n        o += b.esc(String(((y) => y)(v_y)));\n      o += \"</u>\";\n      }\n    }\n  }\n  o += \" <p>\";\n  o += b.esc(((x) => x)(v_x));\n  o += \"</p>\";\n  {\n    let v_k;\n    [v_k] = ((n) => { let k = $.rem(n, 3n); return [k]; })(c1);\n    const t2 = ((k) => k)(v_k);\n    if ((t2 === (0n))) {\n    o += \"zero\";\n    } else {\n      o += \"<s>\";\n      o += b.esc(String(((k) => k)(v_k)));\n    o += \"</s>\";\n    }\n  }\n}\nreturn o;\n}, [\"sb\", \"i\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((picked) => (picked.get() >= 0n))(c0)) {\n  {\n    const s2 = ((n) => n)(c1);\n    for (let i2 = 0n; i2 < s2; i2++) {\n    o += \"<i>x</i> \";\n    }\n  }\n  {\n    const s2 = ((n) => n)(c1);\n    for (let i2 = 0n; i2 < s2; i2++) {\n      const v_i = i2;\n      o += \"<b\";\n      o += b.on(\"e\", \"click\", \"0c5202d6.1\", [c0, v_i]);\n      o += \">\";\n      o += b.esc(String(((i) => i)(v_i)));\n    o += \"</b> \";\n    }\n  }\n  {\n    let v_i_2;\n    [v_i_2] = (() => { let i = 0n; return [i]; })();\n    for (let i2 = 0; ((i, n) => (i < n))(v_i_2, c1); i2++, [v_i_2] = ((i) => { i = $.add(i, 1n); return [i]; })(v_i_2)) {\n      o += \"<span\";\n      o += b.on(\"e\", \"click\", \"0c5202d6.2\", [c0, v_i_2]);\n      o += \">\";\n      o += b.esc(String(((i) => i)(v_i_2)));\n    o += \"</span>\";\n    }\n  }\n  o += \" \";\n  let v_k = ((n) => n)(c1);\n  {\n    for (let i2 = 0; ((k) => (k > 0n))(v_k); i2++) {\n      [v_k] = ((k) => { k = $.sub(k, 1n); return [k]; })(v_k);\n      const v_at = ((k) => k)(v_k);\n      o += \"<s\";\n      o += b.on(\"e\", \"click\", \"0c5202d6.3\", [c0, v_at]);\n      o += \">\";\n      o += b.esc(String(((k) => k)(v_k)));\n    o += \"</s>\";\n    }\n  }\n  o += \" <p>\";\n  o += b.esc(String(((k) => k)(v_k)));\no += \"</p>\";\n}\nreturn o;\n}, [\"si\", \"i\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((on) => (on.get() || (!on.get())))(c0)) {\n  o += \"<p\";\n  o += b.cls([[((s) => s)(c1), true]]);\n  o += \">one</p><p\";\n  o += b.cls([[(\"btn\"), true], [((s) => s)(c1), true], [(\"active\"), ((on) => on.get())(c0)], ...((names) => names)(c2).map((n) => [n, true]), [((s) => s)(c1), ((on) => (!on.get()))(c0)]]);\n  o += \">items</p><p\";\n  o += b.cls([[(\"a\"), true], [(\"b\"), ((on) => on.get())(c0)], ...((names) => names)(c2).map((n) => [n, true]), [((s) => s)(c1), true]]);\n  o += \">nested</p><p\";\n  o += b.cls([]);\no += \">empty</p>\";\n}\nreturn o;\n}, [\"sb\", \"t\", \"[t]\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p>\";\n  o += b.esc(((n) => $.date(n, \"isoDateTime\", (-180n)))(c1));\n  o += \" \";\n  o += b.esc(((n) => $.date(n, \"dateLongPT\", 0n))(c1));\n  o += \" \";\n  o += b.esc(((n) => $.number(n, \"pt\"))(c1));\n  o += \" \";\n  o += b.esc(((n) => $.decimal(n, 2n, \"en\"))(c1));\n  o += \" \";\n  o += b.esc(((n) => $.money(n, \"brl\"))(c1));\n  o += \" \";\n  o += b.esc(((n) => $.money(n, \"usd\"))(c1));\n  o += \" \";\n  o += b.esc(((f) => $.fixed(f, 2n, \"pt\"))(c2));\n  o += \" \";\n  o += b.esc(((n) => $.plural(n, \"item\", \"itens\"))(c1));\n  o += \" \";\n  o += b.esc(((s) => $.upperFirst(s))(c3));\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"i\", \"f\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\nb.enter(\"l0\");\no += b.list();\n{\n  const s1 = ((list) => list.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_x = s1[i1];\n    b.row(o.length, ((x) => x)(v_x));\n    o += \"<li id=\\\"\";\n    o += b.esc(((x) => x)(v_x));\n    o += \"\\\">\";\n    const v_n = b.state(\"i\", ((x) => $.len(x))(v_x));\n    const v_open = b.state(\"b\", (false));\n    o += b.text(\"0c5202d6.4\", [v_n]);\n    o += \" \";\n    if (((open) => open.get())(v_open)) {\n      b.enter(\"i1b0\");\n      o += \"open \";\n      b.leave();\n    }\n    o += \"<button\";\n    o += b.on(\"e\", \"click\", \"0c5202d6.5\", [v_n]);\n    o += \">+</button></li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nb.leave();\nreturn o;\n}, [\"s[t]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((list) => list.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_x = s1[i1];\n    b.row(o.length, ((x) => x)(v_x));\n    o += \"<li id=\\\"\";\n    o += b.esc(((x) => x)(v_x));\n    o += \"\\\"\";\n    o += b.on(\"e\", \"click\", \"0c5202d6.6\", [c0, c1]);\n    o += \">\";\n    o += b.esc(((x) => x)(v_x));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[t]\", \"[t]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  o += \"<p>head</p>\";\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x = s2[i2];\n      b.row(o.length, ((x) => x)(v_x));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((x) => x)(v_x));\n      o += \"\\\">\";\n      o += b.esc(((x) => x)(v_x));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  o += \" <ol>\";\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_i = BigInt(i2);\n      const v_x_2 = s2[i2];\n      b.row(o.length, String(i2));\n      o += \"<li>\";\n      o += b.esc(String(((i) => i)(v_i)));\n      o += \" \";\n      o += b.esc(((x) => x)(v_x_2));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\no += \"</ol>\";\n} else {\no += \"<p>none</p>\";\n}\nreturn o;\n}, [\"sb\", \"s[t]\"]], [() => (b, v_x) => (((x) => (\"item-\" + x))(v_x)), []], [() => (b, v_x) => {\nlet o = \"\";\no += \"<li id=\\\"\";\no += b.esc(((x) => (\"item-\" + x))(v_x));\no += \"\\\">\";\nconst v_n = b.state(\"i\", ((x) => $.len(x))(v_x));\no += b.text(\"0c5202d6.7\", [v_n]);\no += \"</li>\";\nreturn o;\n}, []], [(c0) => (b) => {\nlet o = \"\";\nif (((list) => ($.length(list.get()) >= 0n))(c0)) {\n  b.enter(\"i0b0\");\n  b.enter(\"l1\");\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x = s2[i2];\n      b.row(o.length, b.component(\"0c5202d6.70\", ((x) => x)(v_x)));\n      b.enter(\"c2\");\n      o += b.component(\"0c5202d6.71\", ((x) => x)(v_x));\n      b.leave();\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  o += \" <table><tbody>\";\n  b.enter(\"l3\");\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x_2 = s2[i2];\n      b.row(o.length, ((x) => x)(v_x_2));\n      o += \"<tr id=\\\"\";\n      o += b.esc(((x) => x)(v_x_2));\n      o += \"\\\"><td>\";\n      o += b.esc(((x) => x)(v_x_2));\n      o += \"</td></tr>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  o += \"</tbody></table><menu>\";\n  b.enter(\"l4\");\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x_3 = s2[i2];\n      const v_k = ((x) => (\"k\" + x))(v_x_3);\n      b.row(o.length, ((k) => k)(v_k));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((k) => k)(v_k));\n      o += \"\\\">\";\n      o += b.esc(((x) => x)(v_x_3));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  o += \"</menu> <span>\";\n  b.enter(\"l5\");\n  {\n    const s2 = ((list) => list.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x_4 = s2[i2];\n      b.enter(\"r\" + String(i2));\n      o += \"<b>\";\n      o += b.esc(((x) => x)(v_x_4));\n      o += \"</b> <i>\";\n      o += b.esc(((x) => x)(v_x_4));\n      o += \"</i> \";\n      b.leave();\n    }\n  }\n  b.leave();\n  b.enter(\"l6\");\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x_5 = s2[i2];\n      b.row(o.length, String(i2));\n      o += \"<em>\";\n      o += b.esc(((x) => x)(v_x_5));\n      o += \"</em>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  o += \"</span>\";\n  b.leave();\n}\nreturn o;\n}, [\"s[t]\"]], [() => (b, v_a, v_b) => {\nlet o = \"\";\no += b.component(\"0c5202d6.47\", ((a) => a)(v_a));\no += \"<i>and</i>\";\no += b.component(\"0c5202d6.47\", ((b) => b)(v_b));\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.component(\"0c5202d6.47\", ((s) => s)(c1));\n  o += b.component(\"0c5202d6.73\", ((s) => s)(c1), (\"b\"));\n  o += \"<p>\";\n  o += b.component(\"0c5202d6.47\", (\"c\"));\no += \" text</p>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p\";\n  o += b.attr(\"title\", false, \"0c5202d6.8\", [c1]);\n  o += b.attr(\"data-a\", false, \"0c5202d6.9\", [c1]);\n  o += b.attrValue(\"data-b\", false, ((s) => s)(c2));\n  o += b.attrValue(\"data-c\", false, ((s) => s)(c2));\n  o += \">\";\n  o += b.text(\"0c5202d6.10\", [c3]);\n  o += \" \";\n  o += b.text(\"0c5202d6.11\", [c1]);\n  o += \" \";\n  o += b.plain(((s) => s)(c2));\n  o += \"</p><a\";\n  o += b.attr(\"href\", true, \"0c5202d6.12\", [c1]);\n  o += \">link</a> <button\";\n  o += b.on(\"e\", \"click\", \"0c5202d6.13\", [c3]);\n  o += b.on(\"e\", \"keydown/prevent,keys:enter\", \"0c5202d6.14\", [c1]);\n  o += \">b</button><div\";\n  o += b.on(\"w\", \"resize\", \"0c5202d6.15\", [c3]);\n  o += b.on(\"e\", \"submit/active\", \"0c5202d6.16\", []);\n  o += \"></div><div\";\n  o += b.on(\"t\", \"mount\", \"0c5202d6.17\", [c3]);\n  o += b.on(\"t\", \"visible/once\", \"0c5202d6.18\", []);\n  o += b.on(\"t\", \"interval/every:1000\", \"0c5202d6.19\", []);\n  o += b.on(\"t\", \"size/debounce:200\", \"0c5202d6.20\", [c3]);\n  o += \"></div>\";\n  o += b.effect(\"0c5202d6.21\", \"0c5202d6.22\", [c3], [c1]);\n  o += \"<details\";\n  o += b.keep(\"open\");\n  o += \"></details><p\";\n  o += b.keep(\"\");\no += \"></p>\";\n}\nreturn o;\n}, [\"sb\", \"st\", \"t\", \"si\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => (shown.get() || (!shown.get())))(c0)) {\n  o += \"<p\";\n  o += b.classes(\"a b\", [[\"on\", \"0c5202d6.23\", [c0]], [\"static\", null, ((b) => b)(c1)], [\"[&>p]:mt-2\", null, ((b) => (!b))(c1)]]);\n  o += \">c</p><p\";\n  o += b.classes(\"\", [[\"on\", \"0c5202d6.24\", [c0]]]);\n  o += \">c</p><p\";\n  o += b.styles(\"margin:1px;\", [[\"color\", \"0c5202d6.25\", [c2]], [\"width\", null, ((s) => s)(c3)]]);\n  o += \">s</p><p\";\n  o += b.styles(\"\", [[\"color\", \"0c5202d6.26\", [c2]]]);\no += \">s</p>\";\n}\nreturn o;\n}, [\"sb\", \"b\", \"st\", \"t\"]], [(c0, c1, c2, c3, c4, c5) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<input\";\n  o += b.bind(\"value\", ((text) => text)(c1), null, \"\");\n  o += \"> <input\";\n  o += b.bind(\"value\", ((text) => text)(c1), null, \"lazy\");\n  o += \"> <input type=\\\"number\\\"\";\n  o += b.bind(\"value\", ((n) => n)(c2), null, \"debounce:300\");\n  o += \"> <input type=\\\"checkbox\\\"\";\n  o += b.bind(\"checked\", ((flag) => flag)(c3), null, \"\");\n  o += \"> <input type=\\\"radio\\\" name=\\\"r\\\"\";\n  o += b.bind(\"group\", ((pick) => pick)(c4), (\"a\"), \"\");\n  o += \"> <input type=\\\"radio\\\" name=\\\"r\\\"\";\n  o += b.bind(\"group\", ((pick) => pick)(c4), (\"b\"), \"\");\n  o += \"> <textarea\";\n  o += b.bind(\"content\", ((text) => text)(c1), null, \"\");\n  o += \">\";\n  o += b.esc(((text) => text.get())(c1));\n  o += \"</textarea> <select\";\n  o += b.bind(\"content\", ((pick) => pick)(c4), null, \"\");\n  o += \"><option value=\\\"a\\\">a</option><option value=\\\"b\\\">b</option></select> <details\";\n  o += b.bind(\"open\", ((flag) => flag)(c3), null, \"\");\n  o += \"><summary>s</summary></details><div contenteditable=\\\"true\\\"\";\n  o += b.bind(\"value\", ((text) => text)(c1), null, \"\");\n  o += \"></div><input type=\\\"radio\\\" name=\\\"h\\\"\";\n  o += b.bind(\"group\", ((text) => text)(c1), ((s) => s)(c5), \"\");\no += \">\";\n}\nreturn o;\n}, [\"sb\", \"st\", \"si\", \"sb\", \"st\", \"t\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<a\";\n  if (((b) => b)(c1)) {\n    o += \" href=\\\"\";\n    o += b.esc(b.url(((s) => s)(c2)));\n    o += \"\\\" title=\\\"\";\n    o += b.esc(((s) => s)(c2));\n  o += \"\\\"\";\n  } else {\n    o += \" data-x=\\\"\";\n    o += b.esc(((s) => s)(c2));\n    o += \"\\\" src=\\\"\";\n    o += b.esc(b.url(((s) => s)(c2)));\n  o += \"\\\"\";\n  }\no += \">a</a>\";\n}\nreturn o;\n}, [\"sb\", \"b\", \"t\"]], [(c0, c1, c2, c3, c4) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<a\";\n  o += b.attrValue(\"href\", true, ((s) => s)(c1));\n  o += b.attrValue(\"data-i\", false, ((i) => i)(c2));\n  o += b.attrValue(\"data-f\", false, ((f) => f)(c3));\n  o += b.attrValue(\"hidden\", false, ((b) => b)(c4));\n  o += b.attrValue(\"title\", false, ((s) => s)(c1));\n  o += b.attrValue(\"data-b\", false, ((b) => b)(c4));\no += \">a</a>\";\n}\nreturn o;\n}, [\"sb\", \"t\", \"i\", \"f\", \"b\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 0n))(c0)) {\n  b.enter(\"i0b0\");\n  const v_count = b.state(\"i\", ((i) => $.mul(i, 2n))(c1));\n  o += \"<p>\";\n  o += b.text(\"0c5202d6.27\", [v_count]);\n  o += \"</p>\";\n  b.leave();\n} else {\n  b.enter(\"i0b1\");\n  const v_word = b.state(\"t\", (\"none\"));\n  const v_other = b.state(\"b\", (false));\n  o += \"<p>\";\n  o += b.text(\"0c5202d6.28\", [v_word]);\n  o += \" \";\n  o += b.text(\"0c5202d6.29\", [v_other]);\n  o += \"</p>\";\n  b.leave();\n}\nreturn o;\n}, [\"si\", \"i\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<div\";\n  o += b.on(\"d\", \"keydown\", \"0c5202d6.30\", [c1]);\n  o += b.on(\"e\", \"my-event\", \"0c5202d6.31\", [c1]);\n  o += \">\";\n  o += b.text(\"0c5202d6.32\", [c1]);\n  o += \"</div>  <input\";\n  o += b.on(\"w\", \"keydown/prevent,keys:space,notEditable\", \"0c5202d6.33\", [c1]);\n  o += \"><p\";\n  o += b.on(\"e\", \"contextmenu/prevent,stop\", \"0c5202d6.34\", [c1]);\n  o += \">m</p><button\";\n  o += b.on(\"e\", \"click\", \"0c5202d6.35\", [c1]);\n  o += b.on(\"e\", \"dblclick\", \"0c5202d6.36\", []);\n  o += \">c</button>\";\n  o += b.effect(\"0c5202d6.37\", \"0c5202d6.38\", [c1], []);\n}\nreturn o;\n}, [\"sb\", \"st\"]], [(c0, c1, c2, c3, c4) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p title=\\\"\";\n  o += b.esc(((l) => l)(c1));\n  o += \"\\\" data-c=\\\"\";\n  o += b.esc(String(((c) => c)(c2)));\n  o += \"\\\" data-r=\\\"\";\n  o += b.esc(b.float(((r) => r)(c3)));\n  o += \"\\\" data-f=\\\"\";\n  o += b.esc(String(((f) => f)(c4)));\n  o += \"\\\" href=\\\"\";\n  o += b.esc(b.url(((l) => l)(c1)));\n  o += \"\\\">\";\n  o += b.esc(((l) => l)(c1));\n  o += \" \";\n  o += b.esc(String(((c) => c)(c2)));\n  o += \" \";\n  o += b.esc(b.float(((r) => r)(c3)));\n  o += \" \";\n  o += b.esc(String(((f) => f)(c4)));\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"t\", \"i\", \"f\", \"b\"]], [() => (b, v_name) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"0c5202d6.39\", [v_name]);\no += \">\";\no += b.text(\"0c5202d6.40\", [v_name]);\no += \"</button>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.component(\"0c5202d6.83\", ((name) => name)(c1));\n}\nreturn o;\n}, [\"sb\", \"st\"]], [() => (b, v_s) => {\nlet o = \"\";\no += \"<span title=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</span>\";\nreturn o;\n}, []], [() => (b, v_s) => {\nlet o = \"\";\no += \"<em data-s=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</em>\";\nreturn o;\n}, []], [() => (b, v_a, v_b) => {\nlet o = \"\";\no += b.component(\"0c5202d6.86\", ((a) => a)(v_a));\no += \"<i>and</i>\";\no += b.component(\"0c5202d6.86\", ((b) => b)(v_b));\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.component(\"0c5202d6.85\", ((s) => s)(c1));\n  o += b.component(\"0c5202d6.87\", ((s) => s)(c1), (\"b\"));\n  o += \"<p>\";\n  o += b.component(\"0c5202d6.85\", (\"c\"));\no += \" text</p>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [() => (b, v_x) => (((x) => (\"other-\" + x))(v_x)), []], [() => (b, v_x) => {\nlet o = \"\";\no += \"<li id=\\\"\";\no += b.esc(((x) => (\"other-\" + x))(v_x));\no += \"\\\">\";\nconst v_n = b.state(\"i\", ((x) => $.len(x))(v_x));\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"ff908f3f.0\", [v_n]);\no += \">\";\no += b.text(\"ff908f3f.1\", [v_n]);\no += \"</button></li>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  o += \"<ul>\";\n  b.enter(\"l1\");\n  o += b.list();\n  {\n    const s2 = ((xs) => xs)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x = s2[i2];\n      b.row(o.length, b.component(\"0c5202d6.89\", ((x) => x)(v_x)));\n      b.enter(\"c2\");\n      o += b.component(\"0c5202d6.90\", ((x) => x)(v_x));\n      b.leave();\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  o += \"</ul>\";\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"[t]\"]], [() => (b, v_m) => {\nlet o = \"\";\no += \"<li>\";\no += b.esc(((m_Name) => m_Name)(v_m[\"Name\"]));\no += \" <i>\";\no += b.esc(((m_Email) => m_Email)(v_m[\"Email\"]));\no += \"</i></li>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<ul>\";\n  o += b.list();\n  {\n    const s2 = ((members) => members)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_m = s2[i2];\n      b.row(o.length, String(i2));\n      o += b.component(\"0c5202d6.92\", ((m) => m)(v_m));\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\no += \"</ul>\";\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t}]\"]], [() => (b, v_name) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"ff908f3f.2\", [v_name]);\no += \">\";\no += b.text(\"ff908f3f.3\", [v_name]);\no += \"</button>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.component(\"0c5202d6.94\", ((name) => name)(c1));\n}\nreturn o;\n}, [\"sb\", \"st\"]]]")
+	templstackui.RegisterScript("0c5202d6", "[[(n) => $.add(n.get(), 1n), [\"si\"]], [(picked, i) => () => { picked.set(i); }, [\"si\", \"i\"]], [(picked, i) => () => { picked.set(i); }, [\"si\", \"i\"]], [(picked, at) => () => { picked.set(at); }, [\"si\", \"i\"]], [(n) => n.get(), [\"si\"]], [(n) => () => { n.set($.add(n.get(), 1n)); }, [\"si\"]], [(list, xs) => () => { list.set(xs); }, [\"s[t]\", \"[t]\"]], [(n) => n.get(), [\"si\"]], [(name) => name.get(), [\"st\"]], [(name) => name.get(), [\"st\"]], [(count) => count.get(), [\"si\"]], [(name) => name.get(), [\"st\"]], [(name) => name.get(), [\"st\"]], [(count) => () => { count.set($.add(count.get(), 1n)); }, [\"si\"]], [(name) => (e) => { name.set(e.key()); }, [\"st\"]], [(count) => () => { count.set(0n); }, [\"si\"]], [() => (e) => { e.preventDefault(); }, []], [(count) => () => { count.set(1n); }, [\"si\"]], [() => () => {}, []], [() => () => {}, []], [(count) => (width, height) => { count.set(width); }, [\"si\"]], [(count) => count.get(), [\"si\"]], [(name) => (v) => { name.set($.text(v)); }, [\"st\"]], [(shown) => shown.get(), [\"sb\"]], [(shown) => shown.get(), [\"sb\"]], [(color) => color.get(), [\"st\"]], [(color) => color.get(), [\"st\"]], [(count) => count.get(), [\"si\"]], [(word) => word.get(), [\"st\"]], [(other) => other.get(), [\"sb\"]], [(seen) => (e) => { seen.set(e.key()); }, [\"st\"]], [(seen) => (e) => { seen.set(e.detail()); }, [\"st\"]], [(seen) => seen.get(), [\"st\"]], [(seen) => (e) => { if (e.targetMatches(\"input\")) { seen.set($.text(e.clientX())); } }, [\"st\"]], [(seen) => (e) => { seen.set($.text(e.pageY())); }, [\"st\"]], [(seen) => async (e$, run$) => { if ((await $.copyText(run$, seen.get()))) { seen.set(\"copied\"); } }, [\"st\"]], [() => () => { $.backOr(\"/list\"); }, []], [(seen) => seen.get(), [\"st\"]], [() => (v, run$) => { $.dispatch(run$, \"app:seen\", v); }, []], [(name) => () => { name.set((name.get() + \"!\")); }, [\"st\"]], [(name) => name.get(), [\"st\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"plain text <!-- a comment --> \";\n  o += b.esc(((s) => s)(c1));\n  o += \" <em>\";\n  o += b.esc(((s) => s)(c1));\no += \"</em>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"<b>x</b> \";\n}\nreturn o;\n}, [\"sb\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.esc(((s) => s)(c1));\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"<span>x</span> <i>y</i> text \";\n}\nreturn o;\n}, [\"sb\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.esc(((s) => s)(c1));\n  o += \" <i>\";\n  o += b.esc(((s) => s)(c1));\no += \"</i> \";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"<i>x</i>\";\n}\nreturn o;\n}, [\"sb\"]], [() => (b, v_s) => {\nlet o = \"\";\no += \"<span title=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</span>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.component(\"0c5202d6.47\", ((s) => s)(c1));\no += \" text\";\n} else {\n  o += \"text \";\n  o += b.component(\"0c5202d6.47\", ((s) => s)(c1));\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"a b \";\n}\nreturn o;\n}, [\"sb\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"<section><br><img src=\\\"/a.png\\\" alt=\\\"\\\"><input type=\\\"text\\\"><hr></section><svg viewBox=\\\"0 0 10 10\\\"><path d=\\\"M0 0\\\"></path></svg><ul><li>a</li><li>b</li></ul><p></p>\";\n}\nreturn o;\n}, [\"sb\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"<p class=\\\"a b c\\\" id=\\\"x\\\" data-v='single \\\"q\\\"' hidden></p><input type=\\\"checkbox\\\" checked disabled> <a href=\\\"/x?a=1&amp;b=2\\\" title=\\\"&lt;t&gt;\\\">a</a>\";\n}\nreturn o;\n}, [\"sb\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p title=\\\"\";\n  o += b.esc(((s) => s)(c1));\n  o += \"\\\" data-x=\\\"\";\n  o += b.esc(((s) => s)(c1));\n  o += \"\\\">\";\n  o += b.esc(((s) => s)(c1));\n  o += \"</p><textarea>\";\n  o += b.esc(((s) => s)(c1));\n  o += \"</textarea><title>\";\n  o += b.esc(((s) => s)(c1));\no += \"</title>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<a href=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\n  o += \"\\\" ping=\\\"\";\n  o += b.esc(((s) => s)(c1));\n  o += \"\\\" data-url=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\n  o += \"\\\">a</a> <img src=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\n  o += \"\\\"><form action=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\n  o += \"\\\"><button formaction=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\n  o += \"\\\">b</button></form><a href=\\\"\";\n  o += b.esc(((s) => s)(c1));\n  o += \"\\\">safe</a> <svg><a xlink:href=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\no += \"\\\"></a></svg>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p data-i=\\\"\";\n  o += b.esc(String(((i) => i)(c1)));\n  o += \"\\\" data-f=\\\"\";\n  o += b.esc(b.float(((f) => f)(c2)));\n  o += \"\\\" data-b=\\\"\";\n  o += b.esc(String(((b) => b)(c3)));\n  o += \"\\\">\";\n  o += b.esc(String(((i) => i)(c1)));\n  o += \" \";\n  o += b.esc(b.float(((f) => f)(c2)));\n  o += \" \";\n  o += b.esc(String(((b) => b)(c3)));\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"i\", \"f\", \"b\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<button\";\n  if (((b) => b)(c1)) o += \" disabled\";\n  if (((b) => (!b))(c1)) o += \" hidden\";\n  o += \">x</button><p\";\n  if (((b) => b)(c1)) {\n  o += \" class=\\\"yes\\\" data-b=\\\"1\\\"\";\n  } else {\n  o += \" title=\\\"no\\\"\";\n  }\no += \">p</p>\";\n}\nreturn o;\n}, [\"sb\", \"b\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 10n))(c0)) {\no += \"<b>big</b>\";\n} else if (((n) => (n.get() > 0n))(c0)) {\n  o += \"<i>\";\n  o += b.text(\"0c5202d6.0\", [c0]);\no += \"</i>\";\n} else if (((n) => (n.get() === 0n))(c0)) {\no += \"zero\";\n} else {\no += \"<u>negative</u>\";\n}\nreturn o;\n}, [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\n{\n  const t1 = ((n) => n.get())(c0);\n  if ((t1 === (1n))) {\n  o += \"<b>one</b> \";\n  } else if ((t1 === (2n)) || (t1 === (3n))) {\n  o += \"<u>few</u> \";\n  } else {\n  o += \"<i>other</i> \";\n  }\n}\nreturn o;\n}, [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\n{\n  const t1 = true;\n  if ((t1 === ((n) => (n.get() < 0n))(c0))) {\n  o += \"negative\";\n  } else if ((t1 === ((n) => (n.get() > 100n))(c0))) {\n  o += \"<b>big</b>\";\n  }\n}\nreturn o;\n}, [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((list) => list.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_i = BigInt(i1);\n    const v_x = s1[i1];\n    b.row(o.length, ((x) => x)(v_x));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((x) => x)(v_x));\n    o += \"\\\">\";\n    o += b.esc(String(((i) => i)(v_i)));\n    o += \": \";\n    o += b.esc(((x) => x)(v_x));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[t]\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((list) => ($.length(list.get()) > 0n))(c0)) {\n  o += \"<ol>\";\n  {\n    const s2 = ((list) => list.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x = s2[i2];\n      {\n        const s4 = ((list) => list.get())(c0);\n        for (let i4 = 0; i4 < s4.length; i4++) {\n          const v_y = s4[i4];\n          o += \"<li>\";\n          o += b.esc(((x) => x)(v_x));\n          o += b.esc(((y) => y)(v_y));\n        o += \"</li>\";\n        }\n      }\n    }\n  }\no += \"</ol>\";\n}\nreturn o;\n}, [\"s[t]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  const v_t = ((s) => (s + \"!\"))(c1);\n  const v_n = ((t) => $.len(t))(v_t);\n  o += \"<p title=\\\"\";\n  o += b.esc(((t) => t)(v_t));\n  o += \"\\\">\";\n  o += b.esc(((t) => t)(v_t));\n  o += \" \";\n  o += b.esc(String(((n) => n)(v_n)));\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  let v_n = ((s) => $.len(s))(c1);\n  let v_label = (\"short\");\n  if (((n) => (n > 5n))(v_n)) {\n    [v_label] = ((label) => { label = \"long\"; return [label]; })(v_label);\n  } else if (((n) => (n === 0n))(v_n)) {\n    [v_label] = ((label) => { label = \"empty\"; return [label]; })(v_label);\n  }\n  o += \" \";\n  [v_n] = ((n) => { n = $.mul(n, 2n); return [n]; })(v_n);\n  [v_n] = ((n) => { n = $.add(n, 1n); return [n]; })(v_n);\n  let v_tail;\n  [v_tail] = (() => { let tail = \"\"; return [tail]; })();\n  [v_tail] = ((tail, n) => { for (; (($.len(tail) < n) && ($.len(tail) < 4n));) { tail = (tail + \"-\"); } return [tail]; })(v_tail, v_n);\n  [v_tail] = ((s, tail) => { if (($.len(s) > 0n)) { tail = (s + tail); } return [tail]; })(c1, v_tail);\n  [v_label] = ((n, label) => { switch (true) { case (n > 9n): { label = (label + \"!\"); } break; default: { label = (label + \"?\"); } break; } return [label]; })(v_n, v_label);\n  o += \"<p title=\\\"\";\n  o += b.esc(((label) => label)(v_label));\n  o += \"\\\">\";\n  o += b.esc(String(((n) => n)(v_n)));\n  o += \" \";\n  o += b.esc(((tail) => tail)(v_tail));\n  o += \"</p>\";\n  o += b.list();\n  {\n    const s2 = ((s) => [s, \"b\"])(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      let v_w = s2[i2];\n      [v_w] = ((w) => { w = (w + \"!\"); return [w]; })(v_w);\n      b.row(o.length, String(i2));\n      o += \"<i>\";\n      o += b.esc(((w) => w)(v_w));\n      o += \"</i>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  const v_x = (\"outer\");\n  {\n    let v_x_2;\n    [v_x_2] = ((n) => { let x = $.mul(n, 2n); return [x]; })(c1);\n    if (((x) => (x > 10n))(v_x_2)) {\n      o += \"<b>big \";\n      o += b.esc(String(((x) => x)(v_x_2)));\n    o += \"</b>\";\n    } else {\n      let v_y;\n      [v_y] = ((x) => { let y = $.add(x, 1n); return [y]; })(v_x_2);\n      if (((y) => (y < 0n))(v_y)) {\n        o += \"<i>negative \";\n        o += b.esc(String(((y) => y)(v_y)));\n        o += \" \";\n        o += b.esc(String(((x) => x)(v_x_2)));\n      o += \"</i>\";\n      } else {\n        o += \"<u>\";\n        o += b.esc(String(((x) => x)(v_x_2)));\n        o += \" \";\n        o += b.esc(String(((y) => y)(v_y)));\n      o += \"</u>\";\n      }\n    }\n  }\n  o += \" <p>\";\n  o += b.esc(((x) => x)(v_x));\n  o += \"</p>\";\n  {\n    let v_k;\n    [v_k] = ((n) => { let k = $.rem(n, 3n); return [k]; })(c1);\n    const t2 = ((k) => k)(v_k);\n    if ((t2 === (0n))) {\n    o += \"zero\";\n    } else {\n      o += \"<s>\";\n      o += b.esc(String(((k) => k)(v_k)));\n    o += \"</s>\";\n    }\n  }\n}\nreturn o;\n}, [\"sb\", \"i\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((picked) => (picked.get() >= 0n))(c0)) {\n  {\n    const s2 = ((n) => n)(c1);\n    for (let i2 = 0n; i2 < s2; i2++) {\n    o += \"<i>x</i> \";\n    }\n  }\n  {\n    const s2 = ((n) => n)(c1);\n    for (let i2 = 0n; i2 < s2; i2++) {\n      const v_i = i2;\n      o += \"<b\";\n      o += b.on(\"e\", \"click\", \"0c5202d6.1\", [c0, v_i]);\n      o += \">\";\n      o += b.esc(String(((i) => i)(v_i)));\n    o += \"</b> \";\n    }\n  }\n  {\n    let v_i_2;\n    [v_i_2] = (() => { let i = 0n; return [i]; })();\n    for (let i2 = 0; ((i, n) => (i < n))(v_i_2, c1); i2++, [v_i_2] = ((i) => { i = $.add(i, 1n); return [i]; })(v_i_2)) {\n      o += \"<span\";\n      o += b.on(\"e\", \"click\", \"0c5202d6.2\", [c0, v_i_2]);\n      o += \">\";\n      o += b.esc(String(((i) => i)(v_i_2)));\n    o += \"</span>\";\n    }\n  }\n  o += \" \";\n  let v_k = ((n) => n)(c1);\n  {\n    for (let i2 = 0; ((k) => (k > 0n))(v_k); i2++) {\n      [v_k] = ((k) => { k = $.sub(k, 1n); return [k]; })(v_k);\n      const v_at = ((k) => k)(v_k);\n      o += \"<s\";\n      o += b.on(\"e\", \"click\", \"0c5202d6.3\", [c0, v_at]);\n      o += \">\";\n      o += b.esc(String(((k) => k)(v_k)));\n    o += \"</s>\";\n    }\n  }\n  o += \" <p>\";\n  o += b.esc(String(((k) => k)(v_k)));\no += \"</p>\";\n}\nreturn o;\n}, [\"si\", \"i\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((on) => (on.get() || (!on.get())))(c0)) {\n  o += \"<p\";\n  o += b.cls([[((s) => s)(c1), true]]);\n  o += \">one</p><p\";\n  o += b.cls([[(\"btn\"), true], [((s) => s)(c1), true], [(\"active\"), ((on) => on.get())(c0)], ...((names) => names)(c2).map((n) => [n, true]), [((s) => s)(c1), ((on) => (!on.get()))(c0)]]);\n  o += \">items</p><p\";\n  o += b.cls([[(\"a\"), true], [(\"b\"), ((on) => on.get())(c0)], ...((names) => names)(c2).map((n) => [n, true]), [((s) => s)(c1), true]]);\n  o += \">nested</p><p\";\n  o += b.cls([]);\no += \">empty</p>\";\n}\nreturn o;\n}, [\"sb\", \"t\", \"[t]\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p>\";\n  o += b.esc(((n) => $.date(n, \"isoDateTime\", (-180n)))(c1));\n  o += \" \";\n  o += b.esc(((n) => $.date(n, \"dateLongPT\", 0n))(c1));\n  o += \" \";\n  o += b.esc(((n) => $.number(n, \"pt\"))(c1));\n  o += \" \";\n  o += b.esc(((n) => $.decimal(n, 2n, \"en\"))(c1));\n  o += \" \";\n  o += b.esc(((n) => $.money(n, \"brl\"))(c1));\n  o += \" \";\n  o += b.esc(((n) => $.money(n, \"usd\"))(c1));\n  o += \" \";\n  o += b.esc(((f) => $.fixed(f, 2n, \"pt\"))(c2));\n  o += \" \";\n  o += b.esc(((n) => $.plural(n, \"item\", \"itens\"))(c1));\n  o += \" \";\n  o += b.esc(((s) => $.upperFirst(s))(c3));\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"i\", \"f\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\nb.enter(\"l0\");\no += b.list();\n{\n  const s1 = ((list) => list.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_x = s1[i1];\n    b.row(o.length, ((x) => x)(v_x));\n    o += \"<li id=\\\"\";\n    o += b.esc(((x) => x)(v_x));\n    o += \"\\\">\";\n    const v_n = b.state(\"i\", ((x) => $.len(x))(v_x));\n    const v_open = b.state(\"b\", (false));\n    o += b.text(\"0c5202d6.4\", [v_n]);\n    o += \" \";\n    if (((open) => open.get())(v_open)) {\n      b.enter(\"i1b0\");\n      o += \"open \";\n      b.leave();\n    }\n    o += \"<button\";\n    o += b.on(\"e\", \"click\", \"0c5202d6.5\", [v_n]);\n    o += \">+</button></li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nb.leave();\nreturn o;\n}, [\"s[t]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((list) => list.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_x = s1[i1];\n    b.row(o.length, ((x) => x)(v_x));\n    o += \"<li id=\\\"\";\n    o += b.esc(((x) => x)(v_x));\n    o += \"\\\"\";\n    o += b.on(\"e\", \"click\", \"0c5202d6.6\", [c0, c1]);\n    o += \">\";\n    o += b.esc(((x) => x)(v_x));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[t]\", \"[t]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  o += \"<p>head</p>\";\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x = s2[i2];\n      b.row(o.length, ((x) => x)(v_x));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((x) => x)(v_x));\n      o += \"\\\">\";\n      o += b.esc(((x) => x)(v_x));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  o += \" <ol>\";\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_i = BigInt(i2);\n      const v_x_2 = s2[i2];\n      b.row(o.length, String(i2));\n      o += \"<li>\";\n      o += b.esc(String(((i) => i)(v_i)));\n      o += \" \";\n      o += b.esc(((x) => x)(v_x_2));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\no += \"</ol>\";\n} else {\no += \"<p>none</p>\";\n}\nreturn o;\n}, [\"sb\", \"s[t]\"]], [() => (b, v_x) => (((x) => (\"item-\" + x))(v_x)), []], [() => (b, v_x) => {\nlet o = \"\";\no += \"<li id=\\\"\";\no += b.esc(((x) => (\"item-\" + x))(v_x));\no += \"\\\">\";\nconst v_n = b.state(\"i\", ((x) => $.len(x))(v_x));\no += b.text(\"0c5202d6.7\", [v_n]);\no += \"</li>\";\nreturn o;\n}, []], [(c0) => (b) => {\nlet o = \"\";\nif (((list) => ($.length(list.get()) >= 0n))(c0)) {\n  b.enter(\"i0b0\");\n  b.enter(\"l1\");\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x = s2[i2];\n      b.row(o.length, b.component(\"0c5202d6.70\", ((x) => x)(v_x)));\n      b.enter(\"c2\");\n      o += b.component(\"0c5202d6.71\", ((x) => x)(v_x));\n      b.leave();\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  o += \" <table><tbody>\";\n  b.enter(\"l3\");\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x_2 = s2[i2];\n      b.row(o.length, ((x) => x)(v_x_2));\n      o += \"<tr id=\\\"\";\n      o += b.esc(((x) => x)(v_x_2));\n      o += \"\\\"><td>\";\n      o += b.esc(((x) => x)(v_x_2));\n      o += \"</td></tr>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  o += \"</tbody></table><menu>\";\n  b.enter(\"l4\");\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x_3 = s2[i2];\n      const v_k = ((x) => (\"k\" + x))(v_x_3);\n      b.row(o.length, ((k) => k)(v_k));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((k) => k)(v_k));\n      o += \"\\\">\";\n      o += b.esc(((x) => x)(v_x_3));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  o += \"</menu> <span>\";\n  b.enter(\"l5\");\n  {\n    const s2 = ((list) => list.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x_4 = s2[i2];\n      b.enter(\"r\" + String(i2));\n      o += \"<b>\";\n      o += b.esc(((x) => x)(v_x_4));\n      o += \"</b> <i>\";\n      o += b.esc(((x) => x)(v_x_4));\n      o += \"</i> \";\n      b.leave();\n    }\n  }\n  b.leave();\n  b.enter(\"l6\");\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x_5 = s2[i2];\n      b.row(o.length, String(i2));\n      o += \"<em>\";\n      o += b.esc(((x) => x)(v_x_5));\n      o += \"</em>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  o += \"</span>\";\n  b.leave();\n}\nreturn o;\n}, [\"s[t]\"]], [() => (b, v_a, v_b) => {\nlet o = \"\";\no += b.component(\"0c5202d6.47\", ((a) => a)(v_a));\no += \"<i>and</i>\";\no += b.component(\"0c5202d6.47\", ((b) => b)(v_b));\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.component(\"0c5202d6.47\", ((s) => s)(c1));\n  o += b.component(\"0c5202d6.73\", ((s) => s)(c1), (\"b\"));\n  o += \"<p>\";\n  o += b.component(\"0c5202d6.47\", (\"c\"));\no += \" text</p>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p\";\n  o += b.attr(\"title\", false, \"0c5202d6.8\", [c1]);\n  o += b.attr(\"data-a\", false, \"0c5202d6.9\", [c1]);\n  o += b.attrValue(\"data-b\", false, ((s) => s)(c2));\n  o += b.attrValue(\"data-c\", false, ((s) => s)(c2));\n  o += \">\";\n  o += b.text(\"0c5202d6.10\", [c3]);\n  o += \" \";\n  o += b.text(\"0c5202d6.11\", [c1]);\n  o += \" \";\n  o += b.plain(((s) => s)(c2));\n  o += \"</p><a\";\n  o += b.attr(\"href\", true, \"0c5202d6.12\", [c1]);\n  o += \">link</a> <button\";\n  o += b.on(\"e\", \"click\", \"0c5202d6.13\", [c3]);\n  o += b.on(\"e\", \"keydown/prevent,keys:enter\", \"0c5202d6.14\", [c1]);\n  o += \">b</button><div\";\n  o += b.on(\"w\", \"resize\", \"0c5202d6.15\", [c3]);\n  o += b.on(\"e\", \"submit/active\", \"0c5202d6.16\", []);\n  o += \"></div><div\";\n  o += b.on(\"t\", \"mount\", \"0c5202d6.17\", [c3]);\n  o += b.on(\"t\", \"visible/once\", \"0c5202d6.18\", []);\n  o += b.on(\"t\", \"interval/every:1000\", \"0c5202d6.19\", []);\n  o += b.on(\"t\", \"size/debounce:200\", \"0c5202d6.20\", [c3]);\n  o += \"></div>\";\n  o += b.effect(\"0c5202d6.21\", \"0c5202d6.22\", [c3], [c1]);\n  o += \"<details\";\n  o += b.keep(\"open\");\n  o += \"></details><p\";\n  o += b.keep(\"\");\no += \"></p>\";\n}\nreturn o;\n}, [\"sb\", \"st\", \"t\", \"si\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => (shown.get() || (!shown.get())))(c0)) {\n  o += \"<p\";\n  o += b.classes(\"a b\", [[\"on\", \"0c5202d6.23\", [c0]], [\"static\", null, ((b) => b)(c1)], [\"[&>p]:mt-2\", null, ((b) => (!b))(c1)]]);\n  o += \">c</p><p\";\n  o += b.classes(\"\", [[\"on\", \"0c5202d6.24\", [c0]]]);\n  o += \">c</p><p\";\n  o += b.styles(\"margin:1px;\", [[\"color\", \"0c5202d6.25\", [c2]], [\"width\", null, ((s) => s)(c3)]]);\n  o += \">s</p><p\";\n  o += b.styles(\"\", [[\"color\", \"0c5202d6.26\", [c2]]]);\no += \">s</p>\";\n}\nreturn o;\n}, [\"sb\", \"b\", \"st\", \"t\"]], [(c0, c1, c2, c3, c4, c5) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<input\";\n  o += b.bind(\"value\", ((text) => text)(c1), null, \"\");\n  o += \"> <input\";\n  o += b.bind(\"value\", ((text) => text)(c1), null, \"lazy\");\n  o += \"> <input type=\\\"number\\\"\";\n  o += b.bind(\"value\", ((n) => n)(c2), null, \"debounce:300\");\n  o += \"> <input type=\\\"checkbox\\\"\";\n  o += b.bind(\"checked\", ((flag) => flag)(c3), null, \"\");\n  o += \"> <input type=\\\"radio\\\" name=\\\"r\\\"\";\n  o += b.bind(\"group\", ((pick) => pick)(c4), (\"a\"), \"\");\n  o += \"> <input type=\\\"radio\\\" name=\\\"r\\\"\";\n  o += b.bind(\"group\", ((pick) => pick)(c4), (\"b\"), \"\");\n  o += \"> <textarea\";\n  o += b.bind(\"content\", ((text) => text)(c1), null, \"\");\n  o += \">\";\n  o += b.esc(((text) => text.get())(c1));\n  o += \"</textarea> <select\";\n  o += b.bind(\"content\", ((pick) => pick)(c4), null, \"\");\n  o += \">\";\n  b.openSelect();\n  o += \"<option value=\\\"a\\\"\";\n  o += b.optionSelected((\"a\"));\n  o += \">a</option><option value=\\\"b\\\"\";\n  o += b.optionSelected((\"b\"));\n  o += \">b</option>\";\n  b.closeSelect();\n  o += \"</select> <details\";\n  o += b.bind(\"open\", ((flag) => flag)(c3), null, \"\");\n  o += \"><summary>s</summary></details><div contenteditable=\\\"true\\\"\";\n  o += b.bind(\"value\", ((text) => text)(c1), null, \"\");\n  o += \"></div><input type=\\\"radio\\\" name=\\\"h\\\"\";\n  o += b.bind(\"group\", ((text) => text)(c1), ((s) => s)(c5), \"\");\no += \">\";\n}\nreturn o;\n}, [\"sb\", \"st\", \"si\", \"sb\", \"st\", \"t\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<a\";\n  if (((b) => b)(c1)) {\n    o += \" href=\\\"\";\n    o += b.esc(b.url(((s) => s)(c2)));\n    o += \"\\\" title=\\\"\";\n    o += b.esc(((s) => s)(c2));\n  o += \"\\\"\";\n  } else {\n    o += \" data-x=\\\"\";\n    o += b.esc(((s) => s)(c2));\n    o += \"\\\" src=\\\"\";\n    o += b.esc(b.url(((s) => s)(c2)));\n  o += \"\\\"\";\n  }\no += \">a</a>\";\n}\nreturn o;\n}, [\"sb\", \"b\", \"t\"]], [(c0, c1, c2, c3, c4) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<a\";\n  o += b.attrValue(\"href\", true, ((s) => s)(c1));\n  o += b.attrValue(\"data-i\", false, ((i) => i)(c2));\n  o += b.attrValue(\"data-f\", false, ((f) => f)(c3));\n  o += b.attrValue(\"hidden\", false, ((b) => b)(c4));\n  o += b.attrValue(\"title\", false, ((s) => s)(c1));\n  o += b.attrValue(\"data-b\", false, ((b) => b)(c4));\no += \">a</a>\";\n}\nreturn o;\n}, [\"sb\", \"t\", \"i\", \"f\", \"b\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 0n))(c0)) {\n  b.enter(\"i0b0\");\n  const v_count = b.state(\"i\", ((i) => $.mul(i, 2n))(c1));\n  o += \"<p>\";\n  o += b.text(\"0c5202d6.27\", [v_count]);\n  o += \"</p>\";\n  b.leave();\n} else {\n  b.enter(\"i0b1\");\n  const v_word = b.state(\"t\", (\"none\"));\n  const v_other = b.state(\"b\", (false));\n  o += \"<p>\";\n  o += b.text(\"0c5202d6.28\", [v_word]);\n  o += \" \";\n  o += b.text(\"0c5202d6.29\", [v_other]);\n  o += \"</p>\";\n  b.leave();\n}\nreturn o;\n}, [\"si\", \"i\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<div\";\n  o += b.on(\"d\", \"keydown\", \"0c5202d6.30\", [c1]);\n  o += b.on(\"e\", \"my-event\", \"0c5202d6.31\", [c1]);\n  o += \">\";\n  o += b.text(\"0c5202d6.32\", [c1]);\n  o += \"</div>  <input\";\n  o += b.on(\"w\", \"keydown/prevent,keys:space,notEditable\", \"0c5202d6.33\", [c1]);\n  o += \"><p\";\n  o += b.on(\"e\", \"contextmenu/prevent,stop\", \"0c5202d6.34\", [c1]);\n  o += \">m</p><button\";\n  o += b.on(\"e\", \"click\", \"0c5202d6.35\", [c1]);\n  o += b.on(\"e\", \"dblclick\", \"0c5202d6.36\", []);\n  o += \">c</button>\";\n  o += b.effect(\"0c5202d6.37\", \"0c5202d6.38\", [c1], []);\n}\nreturn o;\n}, [\"sb\", \"st\"]], [(c0, c1, c2, c3, c4) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p title=\\\"\";\n  o += b.esc(((l) => l)(c1));\n  o += \"\\\" data-c=\\\"\";\n  o += b.esc(String(((c) => c)(c2)));\n  o += \"\\\" data-r=\\\"\";\n  o += b.esc(b.float(((r) => r)(c3)));\n  o += \"\\\" data-f=\\\"\";\n  o += b.esc(String(((f) => f)(c4)));\n  o += \"\\\" href=\\\"\";\n  o += b.esc(b.url(((l) => l)(c1)));\n  o += \"\\\">\";\n  o += b.esc(((l) => l)(c1));\n  o += \" \";\n  o += b.esc(String(((c) => c)(c2)));\n  o += \" \";\n  o += b.esc(b.float(((r) => r)(c3)));\n  o += \" \";\n  o += b.esc(String(((f) => f)(c4)));\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"t\", \"i\", \"f\", \"b\"]], [() => (b, v_name) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"0c5202d6.39\", [v_name]);\no += \">\";\no += b.text(\"0c5202d6.40\", [v_name]);\no += \"</button>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.component(\"0c5202d6.83\", ((name) => name)(c1));\n}\nreturn o;\n}, [\"sb\", \"st\"]], [() => (b, v_s) => {\nlet o = \"\";\no += \"<span title=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</span>\";\nreturn o;\n}, []], [() => (b, v_s) => {\nlet o = \"\";\no += \"<em data-s=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</em>\";\nreturn o;\n}, []], [() => (b, v_a, v_b) => {\nlet o = \"\";\no += b.component(\"0c5202d6.86\", ((a) => a)(v_a));\no += \"<i>and</i>\";\no += b.component(\"0c5202d6.86\", ((b) => b)(v_b));\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.component(\"0c5202d6.85\", ((s) => s)(c1));\n  o += b.component(\"0c5202d6.87\", ((s) => s)(c1), (\"b\"));\n  o += \"<p>\";\n  o += b.component(\"0c5202d6.85\", (\"c\"));\no += \" text</p>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [() => (b, v_x) => (((x) => (\"other-\" + x))(v_x)), []], [() => (b, v_x) => {\nlet o = \"\";\no += \"<li id=\\\"\";\no += b.esc(((x) => (\"other-\" + x))(v_x));\no += \"\\\">\";\nconst v_n = b.state(\"i\", ((x) => $.len(x))(v_x));\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"ff908f3f.0\", [v_n]);\no += \">\";\no += b.text(\"ff908f3f.1\", [v_n]);\no += \"</button></li>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  o += \"<ul>\";\n  b.enter(\"l1\");\n  o += b.list();\n  {\n    const s2 = ((xs) => xs)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x = s2[i2];\n      b.row(o.length, b.component(\"0c5202d6.89\", ((x) => x)(v_x)));\n      b.enter(\"c2\");\n      o += b.component(\"0c5202d6.90\", ((x) => x)(v_x));\n      b.leave();\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  o += \"</ul>\";\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"[t]\"]], [() => (b, v_m) => {\nlet o = \"\";\no += \"<li>\";\no += b.esc(((m_Name) => m_Name)(v_m[\"Name\"]));\no += \" <i>\";\no += b.esc(((m_Email) => m_Email)(v_m[\"Email\"]));\no += \"</i></li>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<ul>\";\n  o += b.list();\n  {\n    const s2 = ((members) => members)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_m = s2[i2];\n      b.row(o.length, String(i2));\n      o += b.component(\"0c5202d6.92\", ((m) => m)(v_m));\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\no += \"</ul>\";\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t}]\"]], [() => (b, v_name) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"ff908f3f.2\", [v_name]);\no += \">\";\no += b.text(\"ff908f3f.3\", [v_name]);\no += \"</button>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.component(\"0c5202d6.94\", ((name) => name)(c1));\n}\nreturn o;\n}, [\"sb\", \"st\"]]]")
 	templstackref.RegisterCaptures("0c5202d6", [][]string{{"si"}, {"si", "i"}, {"si", "i"}, {"si", "i"}, {"si"}, {"si"}, {"s[t]", "[t]"}, {"si"}, {"st"}, {"st"}, {"si"}, {"st"}, {"st"}, {"si"}, {"st"}, {"si"}, {}, {"si"}, {}, {}, {"si"}, {"si"}, {"st"}, {"sb"}, {"sb"}, {"st"}, {"st"}, {"si"}, {"st"}, {"sb"}, {"st"}, {"st"}, {"st"}, {"st"}, {"st"}, {"st"}, {}, {"st"}, {}, {"st"}, {"st"}, {"sb", "t"}, {"sb"}, {"sb", "t"}, {"sb"}, {"sb", "t"}, {"sb"}, {}, {"sb", "t"}, {"sb"}, {"sb"}, {"sb"}, {"sb", "t"}, {"sb", "t"}, {"sb", "i", "f", "b"}, {"sb", "b"}, {"si"}, {"si"}, {"si"}, {"s[t]"}, {"s[t]"}, {"sb", "t"}, {"sb", "t"}, {"sb", "i"}, {"si", "i"}, {"sb", "t", "[t]"}, {"sb", "i", "f", "t"}, {"s[t]"}, {"s[t]", "[t]"}, {"sb", "s[t]"}, {}, {}, {"s[t]"}, {}, {"sb", "t"}, {"sb", "st", "t", "si"}, {"sb", "b", "st", "t"}, {"sb", "st", "si", "sb", "st", "t"}, {"sb", "b", "t"}, {"sb", "t", "i", "f", "b"}, {"si", "i"}, {"sb", "st"}, {"sb", "t", "i", "f", "b"}, {}, {"sb", "st"}, {}, {}, {}, {"sb", "t"}, {}, {}, {"sb", "[t]"}, {}, {"sb", "[{Name:t,Email:t}]"}, {}, {"sb", "st"}})
 }

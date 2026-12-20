@@ -3,7 +3,7 @@
 // redirect, and navigation in place with a layout's and kept elements.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import * as $ from "../expr.js";
 import "./fakeDomExtra.mjs"; // a control's form, scroll offsets
 import { announceFlash } from "../appEvents.js";

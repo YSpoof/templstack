@@ -2,7 +2,7 @@
 // development page lists the page's signals as text.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import * as $ from "../expr.js";
 import { start } from "./testStart.mjs";
 import { start as startRuntime } from "../runtime.js";

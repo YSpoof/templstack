@@ -9,10 +9,10 @@
 //
 // | sequence                             | shard requests (q, page)                  | final                        |
 // |--------------------------------------|-------------------------------------------|------------------------------|
-// | report: link ?q=an&page=2, "x", back | an 2, anx 1 (aborted), "" 1               | /a, field "", saved anx once |
-// | link, back, "x", forward             | an 2 (aborted), "" 1, x 1 (aborted), an 2 | ?q=an&page=2, field "an"     |
-// | field bound to q itself, "x", back   | an 2, anx 2 (aborted), "" 1               | /a, field ""                 |
-// | Lazy, "x", back                      | an 2, anx 1 (aborted), "" 1               | /a, field ""                 |
+// | report: link ?q=an&page=2, "x", back | an 2, "" 1                                | /a, field "", saved anx once |
+// | link, back, "x", forward             | an 2 (aborted), "" 1, an 2                | ?q=an&page=2, field "an"     |
+// | field bound to q itself, "x", back   | an 2, "" 1                                | /a, field ""                 |
+// | Lazy, "x", back                      | an 2, "" 1                                | /a, field ""                 |
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { open, saved } from "./navigate.waitingWriteFake.mjs";
@@ -47,9 +47,9 @@ for (const driver of ["history", "api"]) {
       assert.deepEqual(saved, ["an", "anx", ""], "the effect saw the typed text once, then the entry's");
       assert.deepEqual([d.address(), d.state()], ["/a", empty]);
       await settled(d);
+      // anx 1 no longer leaves: the entry's restore comes in the same task.
       assert.deepEqual(d.sent(), [
         ["an", "2", false],
-        ["anx", "1", true],
         ["", "1", false],
       ]);
       assert.deepEqual([d.address(), d.state(), d.shown(), d.pending()], ["/a", empty, "list  1", 0]);
@@ -70,10 +70,10 @@ for (const driver of ["history", "api"]) {
     await d.go(1);
     assert.deepEqual(saved, ["an", "", "x", "an"]);
     await settled(d);
+    // x 1 no longer leaves: the entry's restore comes in the same task.
     assert.deepEqual(d.sent(), [
       ["an", "2", true],
       ["", "1", false],
-      ["x", "1", true],
       ["an", "2", false],
     ]);
     assert.deepEqual([d.address(), d.state(), d.shown(), d.pending()], ["/a?q=an&page=2", { q: "an", page: "2", typed: "an", field: "an" }, "list an 2", 0]);
@@ -93,9 +93,9 @@ for (const driver of ["history", "api"]) {
     assert.deepEqual(saved, ["an", "anx", ""]);
     await settled(d);
     // The effect on typed finds it equal to q: page stays.
+    // anx 2 no longer leaves: the entry's restore comes in the same task.
     assert.deepEqual(d.sent(), [
       ["an", "2", false],
-      ["anx", "2", true],
       ["", "1", false],
     ]);
     assert.deepEqual([d.address(), d.state(), d.shown(), d.pending()], ["/a", empty, "list  1", 0]);

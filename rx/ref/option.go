@@ -1,0 +1,92 @@
+package ref
+
+import (
+	"context"
+	"reflect"
+	"strings"
+
+	"github.com/a-h/templ"
+
+	"github.com/yspoof/templstack/internal/render"
+)
+
+// OptionValueRef is the generated form of OptionValue, and what the
+// generator writes for value={ v } on an option of a bound select: value
+// with v's text form, then selected when the bound select open in the
+// render of ctx holds v and no option before had it. Outside a bound select
+// it writes the value alone.
+func OptionValueRef[T ~string | ~int](ctx context.Context, v T) templ.Attributer {
+	text := render.FormatValue(reflect.ValueOf(v))
+	attrs := templ.OrderedAttributes{{Key: "value", Value: text}}
+	if chosen(ctx, text) {
+		attrs = append(attrs, templ.KeyValue[string, any]{Key: "selected", Value: true})
+	}
+	return attrs
+}
+
+// OptionSelectedRef is what the generator writes on an option of a bound
+// select after its constant value attribute v, compared as written: it
+// writes selected alone, by OptionValueRef's rule.
+func OptionSelectedRef(ctx context.Context, v string) templ.Attributer {
+	return selected(chosen(ctx, v))
+}
+
+// OptionTextRef is what the generator writes on an option of a bound select
+// without a value attribute, whose value is its text v, stripped and
+// collapsed as HTML does: selected alone, by OptionValueRef's rule.
+func OptionTextRef[T ~string | ~int](ctx context.Context, v T) templ.Attributer {
+	return selected(chosen(ctx, strings.Join(strings.FieldsFunc(render.FormatValue(reflect.ValueOf(v)), isHTMLSpace), " ")))
+}
+
+// OptionInitialRef is what the generator writes for selected written by the
+// author on an option of a select with a form's Field, on its condition on:
+// the form's initial value, selected while the select marks nothing, that
+// is until a failed submission sent a value.
+func OptionInitialRef[T ~bool](ctx context.Context, on T) templ.Attributer {
+	rc := render.From(ctx)
+	return selected(bool(on) && (rc == nil || !rc.Marking()))
+}
+
+// selected returns the attribute selected when on, else none.
+func selected(on bool) templ.Attributer {
+	if on {
+		return templ.OrderedAttributes{{Key: "selected", Value: true}}
+	}
+	return templ.OrderedAttributes{}
+}
+
+// isHTMLSpace reports ASCII white space as HTML defines it.
+func isHTMLSpace(r rune) bool { return strings.ContainsRune("\t\n\f\r ", r) }
+
+// chosen reports whether the option of value text is the one the open bound
+// select of the render of ctx marks.
+func chosen(ctx context.Context, text string) bool {
+	rc := render.From(ctx)
+	return rc != nil && rc.Choose(text)
+}
+
+// OpenSelectRef is what the generator writes first among the options of a
+// bound select: the select whose binding the render recorded last is open.
+func OpenSelectRef(ctx context.Context) {
+	if rc := render.From(ctx); rc != nil {
+		rc.OpenSelect()
+	}
+}
+
+// CloseSelectRef is what the generator writes after the options of a bound
+// select: the options that follow are no longer its.
+func CloseSelectRef(ctx context.Context) {
+	if rc := render.From(ctx); rc != nil {
+		rc.CloseSelect()
+	}
+}
+
+// BoundTextRef is what the generator writes as the content of a bound
+// textarea that writes none of its own: the text form of the value its
+// binding holds, "" when the binding knows none.
+func BoundTextRef(ctx context.Context) string {
+	if rc := render.From(ctx); rc != nil {
+		return rc.BoundText()
+	}
+	return ""
+}

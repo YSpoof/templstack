@@ -9,14 +9,14 @@ package blockmarkers
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 import (
 	"time"
 
 	"github.com/yspoof/templstack/on"
 	. "github.com/yspoof/templstack/rx"
 )
-
-import templstackref "github.com/yspoof/templstack/rx/ref"
 
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
@@ -92,7 +92,20 @@ func Markers(c Car, parts []Part) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "></textarea> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, ">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var2 string
+			templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(templstackref.BoundTextRef(ctx))
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templgen/testdata/golden/blockmarkers/markers.templ`, Line: 16, Col: 2}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</textarea> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -100,7 +113,7 @@ func Markers(c Car, parts []Part) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<details")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<details")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -118,7 +131,7 @@ func Markers(c Car, parts []Part) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "></details>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "></details>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -126,7 +139,7 @@ func Markers(c Car, parts []Part) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<form")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<form")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -144,7 +157,7 @@ func Markers(c Car, parts []Part) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "></form>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "></form>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -152,7 +165,7 @@ func Markers(c Car, parts []Part) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<div")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<div")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -178,7 +191,7 @@ func Markers(c Car, parts []Part) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -193,20 +206,20 @@ func Markers(c Car, parts []Part) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		for _, p := range rows.Get() {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<p id=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<p id=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var2 string
-			templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(p.Key).Resolve(ctx)
+			var templ_7745c5c3_Var3 string
+			templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression(p.Key).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templgen/testdata/golden/blockmarkers/markers.templ`, Line: 22, Col: 15}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var2)
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -214,7 +227,7 @@ func Markers(c Car, parts []Part) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<input")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<input")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -232,7 +245,7 @@ func Markers(c Car, parts []Part) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "></p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "></p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -251,6 +264,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of markers.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("5b061d8a", "[[(dirty) => dirty.get(), [\"sb\"]], [(dirty) => () => { dirty.set(false); }, [\"sb\"]], [(dirty) => (f) => { dirty.set((f.Text !== \"\")); }, [\"sb\"]], [(dirty) => (f) => { dirty.set(true); }, [\"sb\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((car) => car.get().Used)(c0)) {\n  o += \"<input\";\n  o += b.bindField(\"field\", ((car) => car)(c0), (\"Model\"), \"debounce:300\");\n  o += \"> <textarea\";\n  o += b.bindField(\"content\", ((car) => car)(c0), (\"Model\"), \"\");\n  o += \"></textarea> <details\";\n  o += b.bindField(\"open\", ((car) => car)(c0), (\"Used\"), \"\");\n  o += \"></details><form\";\n  o += b.guard(\"5b061d8a.0\", [c1], ((c_Model) => ((\"Leave \" + c_Model) + \"?\"))(c2));\n  o += \"></form><div\";\n  o += b.on(\"t\", \"leave/beforeFetch\", \"5b061d8a.1\", [c1]);\n  o += b.on(\"t\", \"flash\", \"5b061d8a.2\", [c1]);\n  o += b.on(\"t\", \"failure\", \"5b061d8a.3\", [c1]);\no += \"></div>\";\n}\nreturn o;\n}, [\"s{Model:t,Year:i,Used:b}\", \"sb\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((rows) => rows.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_p = s1[i1];\n    b.row(o.length, String(((p_Key) => p_Key)(v_p[\"Key\"])));\n    o += \"<p id=\\\"\";\n    o += b.esc(String(((p_Key) => p_Key)(v_p[\"Key\"])));\n    o += \"\\\"><input\";\n    o += b.bindAt(\"field\", ((rows) => rows)(c0), ((p_Key) => p_Key)(v_p[\"Key\"]), (\"Name\"), \"lazy\");\n    o += \"></p>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[{Key:i,Name:t}]\"]]]")
+	templstackui.RegisterScript("5b061d8a", "[[(dirty) => dirty.get(), [\"sb\"]], [(dirty) => () => { dirty.set(false); }, [\"sb\"]], [(dirty) => (f) => { dirty.set((f.Text !== \"\")); }, [\"sb\"]], [(dirty) => (f) => { dirty.set(true); }, [\"sb\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((car) => car.get().Used)(c0)) {\n  o += \"<input\";\n  o += b.bindField(\"field\", ((car) => car)(c0), (\"Model\"), \"debounce:300\");\n  o += \"> <textarea\";\n  o += b.bindField(\"content\", ((car) => car)(c0), (\"Model\"), \"\");\n  o += \">\";\n  o += b.esc(b.boundText());\n  o += \"</textarea> <details\";\n  o += b.bindField(\"open\", ((car) => car)(c0), (\"Used\"), \"\");\n  o += \"></details><form\";\n  o += b.guard(\"5b061d8a.0\", [c1], ((c_Model) => ((\"Leave \" + c_Model) + \"?\"))(c2));\n  o += \"></form><div\";\n  o += b.on(\"t\", \"leave/beforeFetch\", \"5b061d8a.1\", [c1]);\n  o += b.on(\"t\", \"flash\", \"5b061d8a.2\", [c1]);\n  o += b.on(\"t\", \"failure\", \"5b061d8a.3\", [c1]);\no += \"></div>\";\n}\nreturn o;\n}, [\"s{Model:t,Year:i,Used:b}\", \"sb\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((rows) => rows.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_p = s1[i1];\n    b.row(o.length, String(((p_Key) => p_Key)(v_p[\"Key\"])));\n    o += \"<p id=\\\"\";\n    o += b.esc(String(((p_Key) => p_Key)(v_p[\"Key\"])));\n    o += \"\\\"><input\";\n    o += b.bindAt(\"field\", ((rows) => rows)(c0), ((p_Key) => p_Key)(v_p[\"Key\"]), (\"Name\"), \"lazy\");\n    o += \"></p>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[{Key:i,Name:t}]\"]]]")
 	templstackref.RegisterCaptures("5b061d8a", [][]string{{"sb"}, {"sb"}, {"sb"}, {"sb"}, {"s{Model:t,Year:i,Used:b}", "sb", "t"}, {"s[{Key:i,Name:t}]"}})
 }

@@ -3,7 +3,7 @@
 // Element identity (===) proves that an element was kept.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import * as $ from "../expr.js";
 import { captureErrors, start } from "./testStart.mjs";
 import { Element, comment, fakeFetch, h, makeDocument, on, bound, serialize, useMoveBefore, withWindow } from "./fakeDom.mjs";

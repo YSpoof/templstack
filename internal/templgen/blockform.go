@@ -58,6 +58,11 @@ func (bb *blockBuilder) formSpread(call *ast.CallExpr, sel *ast.SelectorExpr, re
 		kind, own := bb.fieldKind(call, recv, at)
 		bb.allow("form")
 		bb.write("b.formField(" + form + ", " + path + ", " + transpile.Quote(kind) + ", " + own + ")")
+		if k := bb.r.fields[call].kind; k == "select" || k == "textarea" {
+			// What the options and the content show (boundselect.go): the
+			// text sent, none for a field FieldText gives none of.
+			bb.line("b.formBound(" + form + ", " + path + ", " + strconv.FormatBool(kind != "") + ");")
+		}
 	case "ErrorFor":
 		bb.pathStop(call, recv, at)
 		path, _ := bb.js(call.Args[0], true)
@@ -107,6 +112,9 @@ func (bb *blockBuilder) fieldKind(call *ast.CallExpr, recv types.Type, at parser
 		return field.kind, `""`
 	}
 	what := types.ExprString(call)
+	if (field.kind == "select" || field.kind == "textarea") && holdsTypeParam(recv) {
+		return field.kind, `""` // writes what "" writes; the text sent is taken as the field's
+	}
 	if stop := bb.genericFieldStop(what, recv); stop != "" {
 		bb.fail(at, stop) // genericforms.go
 		return "", `""`

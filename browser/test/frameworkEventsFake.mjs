@@ -1,5 +1,5 @@
 // Helpers of the tests of flash and failure handlers (frameworkEvents*.test.mjs).
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import { comment } from "./fakeDom.mjs";
 
 export const flush = async () => {

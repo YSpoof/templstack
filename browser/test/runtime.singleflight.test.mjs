@@ -452,9 +452,10 @@ test("a released ride's debounced work and a newer wait make one request", async
 });
 
 // The gap between a mutation's answer and its riders landing (a task of its
-// own): a request of the same instance started there is newer than the
-// mutation, so the ride is released and that request's answer shows.
-test("a shard request started in the gap replaces the ride's entry", async (t) => {
+// own): a change of the instance's argument made there sends once its task
+// is over (shardTiming.js changed), after the riders' task: the ride's entry
+// lands, then that newer request's answer replaces it.
+test("a shard request asked for in the gap replaces the ride's entry", async (t) => {
   const errors = captureErrors(t);
   const n = [0, "i", "0"];
   const entryOf = ["todos.add", "overlap", ["todos.list"]];
@@ -465,7 +466,9 @@ test("a shard request started in the gap replaces the ride's entry", async (t) =
   await flush();
   const own = p.requests.filter(isShard);
   assert.deepEqual(own.map((r) => r.body.args), [[[0, "i", "1"]]], "the newer request was sent");
-  assert.match(p.text(), /old$/, "the ride's entry did not land");
+  // Before the send at the end of the task, the request left in the gap and
+  // the entry did not land; now it lands while that request is under way.
+  assert.match(p.text(), /new 1$/, "the ride's entry landed");
   own[0].respond(200, "text/html; charset=utf-8", "<p>fresh</p>");
   await flush();
   assert.match(p.text(), /fresh$/);

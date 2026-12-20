@@ -3,7 +3,7 @@
 // prototypes (dom.js), so none of this changes what it binds.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import { boot } from "../runtime.js";
 import { start } from "./testStart.mjs";
 import { runtimeUrl } from "../bind.js";

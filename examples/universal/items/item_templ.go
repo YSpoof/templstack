@@ -11,6 +11,8 @@ package items
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 import (
 	"strconv"
 
@@ -20,8 +22,6 @@ import (
 	. "github.com/yspoof/templstack/rx"
 	"github.com/yspoof/templstack/ui"
 )
-
-import templstackref "github.com/yspoof/templstack/rx/ref"
 
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
@@ -213,7 +213,20 @@ func Item(id int) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "></textarea></label><p id=\"preview\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, ">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var6 string
+		templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(templstackref.BoundTextRef(ctx))
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/universal/items/item.templ`, Line: 37, Col: 14}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</textarea></label><p id=\"preview\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -221,7 +234,7 @@ func Item(id int) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -229,7 +242,7 @@ func Item(id int) templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<button type=\"button\" id=\"focus\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<button type=\"button\" id=\"focus\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -247,7 +260,7 @@ func Item(id int) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, ">Edit the name</button> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, ">Edit the name</button> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -255,7 +268,7 @@ func Item(id int) templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<button type=\"button\" id=\"save\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<button type=\"button\" id=\"save\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -273,7 +286,7 @@ func Item(id int) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, ">Save</button> <span id=\"saved\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, ">Save</button> <span id=\"saved\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -281,7 +294,7 @@ func Item(id int) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "</span></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</span></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -289,7 +302,7 @@ func Item(id int) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<p><a id=\"back\" href=\"/\">Back to the list</a></p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<p><a id=\"back\" href=\"/\">Back to the list</a></p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -316,20 +329,20 @@ func Stock(id int) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<p id=\"stock\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<p id=\"stock\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var7 string
-		templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(strconv.Itoa(id * 3 % 7))
+		var templ_7745c5c3_Var8 string
+		templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(strconv.Itoa(id * 3 % 7))
 		if templ_7745c5c3_Err != nil {
 			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/universal/items/item.templ`, Line: 50, Col: 41}
 		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, " in stock</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, " in stock</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -355,7 +368,7 @@ func Counting() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<p id=\"counting\">Counting the stock…</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<p id=\"counting\">Counting the stock…</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -369,5 +382,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("b5feea7e", "[[(Detail, id) => Detail.get(id), [\"q\", \"i\"]], [(draft, current) => ((draft.get().Name !== current.get().Name) || (draft.get().Note !== current.get().Note)), [\"s{Name:t,Note:t}\", \"s{Name:t,Note:t,Price:i,Stars:i}\"]], [(draft) => (\"Preview: \" + draft.get().Name), [\"s{Name:t,Note:t}\"]], [(current) => current.get().Name, [\"s{Name:t,Note:t,Price:i,Stars:i}\"]], [(dirty) => dirty.get(), [\"sb\"]], [(preview) => preview.get(), [\"st\"]], [(field) => () => { field.focus(); }, [\"r\"]], [(status, Save, id, draft) => async () => { status.set((await Save.call(id, draft.get()))); }, [\"st\", \"p\", \"i\", \"s{Name:t,Note:t}\"]], [(status) => status.get(), [\"st\"]]]")
 	templstackref.RegisterCaptures("b5feea7e", [][]string{{"q", "i"}, {"s{Name:t,Note:t}", "s{Name:t,Note:t,Price:i,Stars:i}"}, {"s{Name:t,Note:t}"}, {"s{Name:t,Note:t,Price:i,Stars:i}"}, {"sb"}, {"st"}, {"r"}, {"st", "p", "i", "s{Name:t,Note:t}"}, {"st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/universal/items.Item", "(() => {\nconst k0 = () => (b) => {\nlet o = \"\";\no += \"<p id=\\\"counting\\\">Counting the stock\\u2026</p>\";\nreturn o;\n};\nreturn [(c0, c1, c2) => (b) => {\nlet o = \"\";\nconst v_p = ((Detail, id) => Detail.get(id))(c1, c0);\nconst v_draft = b.state(\"{Name:t,Note:t}\", ((p_Name, p_Note) => ({Name: p_Name, Note: p_Note}))(v_p[\"Name\"], v_p[\"Note\"]));\nconst v_current = b.derived(\"b5feea7e.0\", [c1, c0]);\nconst v_dirty = b.derived(\"b5feea7e.1\", [v_draft, v_current]);\nconst v_preview = b.derived(\"b5feea7e.2\", [v_draft]);\nconst v_field = b.ref();\nconst v_status = b.state(\"t\", (\"\"));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>\";\n    o += b.esc(((p_Name) => (p_Name + \" \\u00b7 Products\"))(v_p[\"Name\"]));\n    o += \"</title>\";\n    hd.push([\"title\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1 id=\\\"title\\\">\";\no += b.text(\"b5feea7e.3\", [v_current]);\no += \"</h1><p id=\\\"price\\\">\";\no += b.esc(((p_Price) => $.money(p_Price, \"usd\"))(v_p[\"Price\"]));\no += \" \\u00b7 \";\no += b.esc(((p_Stars) => $.itoa(p_Stars))(v_p[\"Stars\"]));\no += \" stars</p><div id=\\\"editor\\\"\";\no += b.guard(\"b5feea7e.4\", [v_dirty], (\"Discard your changes?\"));\no += \"><label>Name <input id=\\\"name\\\"\";\no += b.refAttr(v_field);\no += b.bindField(\"field\", ((draft) => draft)(v_draft), (\"Name\"), \"\");\no += \"></label> <label>Note <textarea id=\\\"note\\\"\";\no += b.bindField(\"content\", ((draft) => draft)(v_draft), (\"Note\"), \"lazy\");\no += \"></textarea></label><p id=\\\"preview\\\">\";\no += b.text(\"b5feea7e.5\", [v_preview]);\no += \"</p><button type=\\\"button\\\" id=\\\"focus\\\"\";\no += b.on(\"e\", \"click\", \"b5feea7e.6\", [v_field]);\no += \">Edit the name</button> <button type=\\\"button\\\" id=\\\"save\\\"\";\no += b.on(\"e\", \"click\", \"b5feea7e.7\", [v_status, c2, c0, v_draft]);\no += \">Save</button> <span id=\\\"saved\\\">\";\no += b.text(\"b5feea7e.8\", [v_status]);\no += \"</span></div>\";\no += b.island(\"defer\", \"universal.stock\", [((id) => id)(c0)], (b) => {\n  let o = \"\";\n  b.enter(\"c0\");\n  o += b.component(k0);\n  b.leave();\n  return o;\n});\no += \"<p><a id=\\\"back\\\" href=\\\"/\\\">Back to the list</a></p>\";\nreturn o;\n}, [\"i\", \"q\", \"p\"]];\n})()", "(c0, $q) => {\nreturn [[1, [((id) => id)(c0)]], [1, [((id) => id)(c0)]]];\n}", []string{"store.Detail", "store.Save"}, func() []any { return []any{store.Detail, store.Save} })
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/universal/items.Item", "(() => {\nconst k0 = () => (b) => {\nlet o = \"\";\no += \"<p id=\\\"counting\\\">Counting the stock\\u2026</p>\";\nreturn o;\n};\nreturn [(c0, c1, c2) => (b) => {\nlet o = \"\";\nconst v_p = ((Detail, id) => Detail.get(id))(c1, c0);\nconst v_draft = b.state(\"{Name:t,Note:t}\", ((p_Name, p_Note) => ({Name: p_Name, Note: p_Note}))(v_p[\"Name\"], v_p[\"Note\"]));\nconst v_current = b.derived(\"b5feea7e.0\", [c1, c0]);\nconst v_dirty = b.derived(\"b5feea7e.1\", [v_draft, v_current]);\nconst v_preview = b.derived(\"b5feea7e.2\", [v_draft]);\nconst v_field = b.ref();\nconst v_status = b.state(\"t\", (\"\"));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>\";\n    o += b.esc(((p_Name) => (p_Name + \" \\u00b7 Products\"))(v_p[\"Name\"]));\n    o += \"</title>\";\n    hd.push([\"title\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1 id=\\\"title\\\">\";\no += b.text(\"b5feea7e.3\", [v_current]);\no += \"</h1><p id=\\\"price\\\">\";\no += b.esc(((p_Price) => $.money(p_Price, \"usd\"))(v_p[\"Price\"]));\no += \" \\u00b7 \";\no += b.esc(((p_Stars) => $.itoa(p_Stars))(v_p[\"Stars\"]));\no += \" stars</p><div id=\\\"editor\\\"\";\no += b.guard(\"b5feea7e.4\", [v_dirty], (\"Discard your changes?\"));\no += \"><label>Name <input id=\\\"name\\\"\";\no += b.refAttr(v_field);\no += b.bindField(\"field\", ((draft) => draft)(v_draft), (\"Name\"), \"\");\no += \"></label> <label>Note <textarea id=\\\"note\\\"\";\no += b.bindField(\"content\", ((draft) => draft)(v_draft), (\"Note\"), \"lazy\");\no += \">\";\no += b.esc(b.boundText());\no += \"</textarea></label><p id=\\\"preview\\\">\";\no += b.text(\"b5feea7e.5\", [v_preview]);\no += \"</p><button type=\\\"button\\\" id=\\\"focus\\\"\";\no += b.on(\"e\", \"click\", \"b5feea7e.6\", [v_field]);\no += \">Edit the name</button> <button type=\\\"button\\\" id=\\\"save\\\"\";\no += b.on(\"e\", \"click\", \"b5feea7e.7\", [v_status, c2, c0, v_draft]);\no += \">Save</button> <span id=\\\"saved\\\">\";\no += b.text(\"b5feea7e.8\", [v_status]);\no += \"</span></div>\";\no += b.island(\"defer\", \"universal.stock\", [((id) => id)(c0)], (b) => {\n  let o = \"\";\n  b.enter(\"c0\");\n  o += b.component(k0);\n  b.leave();\n  return o;\n});\no += \"<p><a id=\\\"back\\\" href=\\\"/\\\">Back to the list</a></p>\";\nreturn o;\n}, [\"i\", \"q\", \"p\"]];\n})()", "(c0, $q) => {\nreturn [[1, [((id) => id)(c0)]], [1, [((id) => id)(c0)]]];\n}", []string{"store.Detail", "store.Save"}, func() []any { return []any{store.Detail, store.Save} })
 }

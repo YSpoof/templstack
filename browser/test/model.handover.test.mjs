@@ -3,9 +3,9 @@
 // hands the write to the field's new binding with the rest of its wait, so
 // the new content's effects see it as a change. A field no binding takes
 // over writes once the update is bound.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { clock, settle } from "./taskEnd.mjs";
 import { start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
 import "./fakeDomExtra.mjs"; // isConnected
@@ -62,76 +62,76 @@ const typeInto = (doc, text) => {
 };
 
 test("an update inside the debounce: the effect is called once, with the typed text, when the wait ends", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  clock(t, { apis: ["setTimeout"] });
   const page = shardPage(content()());
   const el = typeInto(page.doc, "new");
-  t.mock.timers.tick(100);
+  mock.timers.tick(100);
   await update(page, content());
   assert.equal(page.doc.querySelector("input"), el, "the morph keeps the field");
   assert.equal(el.value, "new");
   assert.deepEqual(saved, [], "the wait goes on");
-  t.mock.timers.tick(299);
+  mock.timers.tick(299);
   await settle();
   assert.deepEqual(saved, []);
-  t.mock.timers.tick(1);
+  mock.timers.tick(1);
   await settle();
   assert.deepEqual(saved, ["new"]);
-  t.mock.timers.tick(5000);
+  mock.timers.tick(5000);
   await settle();
   assert.deepEqual(saved, ["new"], "exactly once");
   assert.equal(page.signals.get('"1:0"').get(), "new");
 });
 
 test("controls: without an update, and with an update between two keys, one call with the final text", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  clock(t, { apis: ["setTimeout"] });
   const quiet = shardPage(content()());
   typeInto(quiet.doc, "new");
-  t.mock.timers.tick(400);
+  mock.timers.tick(400);
   await settle();
   assert.deepEqual(saved, ["new"], "no update");
 
   const page = shardPage(content()());
   typeInto(page.doc, "ne");
-  t.mock.timers.tick(100);
+  mock.timers.tick(100);
   await update(page, content());
-  t.mock.timers.tick(100);
+  mock.timers.tick(100);
   typeInto(page.doc, "new");
-  t.mock.timers.tick(399);
+  mock.timers.tick(399);
   await settle();
   assert.deepEqual(saved, [], "the next key starts the wait again");
-  t.mock.timers.tick(1);
+  mock.timers.tick(1);
   await settle();
   assert.deepEqual(saved, ["new"], "an update between two keys");
 });
 
 test("two updates inside one debounce: one call", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  clock(t, { apis: ["setTimeout"] });
   const page = shardPage(content()());
   typeInto(page.doc, "new");
-  t.mock.timers.tick(100);
+  mock.timers.tick(100);
   await update(page, content());
-  t.mock.timers.tick(100);
+  mock.timers.tick(100);
   await update(page, content());
-  t.mock.timers.tick(199);
+  mock.timers.tick(199);
   await settle();
   assert.deepEqual(saved, []);
-  t.mock.timers.tick(1);
+  mock.timers.tick(1);
   await settle();
   assert.deepEqual(saved, ["new"]);
-  t.mock.timers.tick(5000);
+  mock.timers.tick(5000);
   await settle();
   assert.deepEqual(saved, ["new"]);
 });
 
 test("an update that removes the field writes what was typed at once: the new content's effect is called", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  clock(t, { apis: ["setTimeout"] });
   const page = shardPage(content()());
   typeInto(page.doc, "new");
-  t.mock.timers.tick(100);
+  mock.timers.tick(100);
   await update(page, () => [effectComment("e.0", "e.1", [name("old")], [])]);
   assert.equal(page.doc.querySelector("input"), null);
   assert.deepEqual(saved, ["new"]);
-  t.mock.timers.tick(5000);
+  mock.timers.tick(5000);
   await settle();
   assert.deepEqual(saved, ["new"]);
 
@@ -144,15 +144,15 @@ test("an update that removes the field writes what was typed at once: the new co
 });
 
 test("a page's signal bound in the shard: its effects are called once, inside the shard and outside", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  clock(t, { apis: ["setTimeout"] });
   const page = [7, "t", "old"];
   for (const [where, outside] of [["inside", []], ["outside", [effectComment("e.0", "e.1", [page], [])]]]) {
     const nodes = () => (outside.length > 0 ? [field(page)] : content("old", page)());
     const p = shardPage(nodes(), outside);
     typeInto(p.doc, "new");
-    t.mock.timers.tick(100);
+    mock.timers.tick(100);
     await update(p, nodes);
-    t.mock.timers.tick(300);
+    mock.timers.tick(300);
     await settle();
     assert.deepEqual(saved, ["new"], where);
     assert.equal(p.signals.get("7").get(), "new", where);
@@ -160,7 +160,7 @@ test("a page's signal bound in the shard: its effects are called once, inside th
 });
 
 test("the field keeps its focus, caret and typed text across the update", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  clock(t, { apis: ["setTimeout"] });
   const page = shardPage(content()());
   const el = page.doc.querySelector("input");
   page.doc.activeElement = el;
@@ -170,7 +170,7 @@ test("the field keeps its focus, caret and typed text across the update", async 
   assert.equal(page.doc.activeElement, el);
   assert.equal(el.value, "new");
   assert.equal(el.selectionStart, 2);
-  t.mock.timers.tick(400);
+  mock.timers.tick(400);
   await settle();
   assert.equal(el.value, "new");
   assert.deepEqual(saved, ["new"]);
@@ -185,16 +185,16 @@ const handled = () => [h("input", { "data-ts-d.0": "e input/debounce:400 []" })]
 // its content is updated, whether the update keeps the field or not; the
 // field's new handler runs for the next event.
 test("a debounced handler waiting at an update: the run is dropped; the next event runs the new handler", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  clock(t, { apis: ["setTimeout"] });
   const page = shardPage(handled());
   typeInto(page.doc, "new");
-  t.mock.timers.tick(100);
+  mock.timers.tick(100);
   await update(page, handled);
-  t.mock.timers.tick(5000);
+  mock.timers.tick(5000);
   await settle();
   assert.deepEqual(saved, []);
   typeInto(page.doc, "newer");
-  t.mock.timers.tick(400);
+  mock.timers.tick(400);
   await settle();
   assert.deepEqual(saved, ["newer"]);
 
@@ -202,7 +202,7 @@ test("a debounced handler waiting at an update: the run is dropped; the next eve
   const gone = shardPage(handled());
   typeInto(gone.doc, "new");
   await update(gone, () => [h("p", {}, "gone")]);
-  t.mock.timers.tick(5000);
+  mock.timers.tick(5000);
   await settle();
   assert.deepEqual(saved, []);
 });

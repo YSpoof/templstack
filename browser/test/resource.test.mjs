@@ -2,8 +2,9 @@
 // bound from the signal table, one request per name and update for the sets
 // the page misses, batched, debounced, ordered, failures, Pending, the
 // page's lifetime and a handler's fetch.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
+import { clock } from "./taskEnd.mjs";
 import * as $ from "../expr.js";
 import { serverUrl } from "../procedure.js";
 import { busyAttribute, busyDelay } from "../busy.js";
@@ -88,17 +89,17 @@ test("twenty rows send one request of twenty sets; forty send 32 and 8", async (
 });
 
 test("debounce: a burst of changes sends one request with the last set, after the delay", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  clock(t, { apis: ["setTimeout"] });
   const p = listPage(t, [posts, "debounce=300"]);
   for (let i = 0; i < 5; i++) {
     click(p);
     await flush();
-    t.mock.timers.tick(100);
+    mock.timers.tick(100);
   }
   assert.deepEqual([p.resources().length, p.texts()[1]], [0, "busy"]);
-  t.mock.timers.tick(199);
+  mock.timers.tick(199);
   assert.equal(p.resources().length, 0);
-  t.mock.timers.tick(1);
+  mock.timers.tick(1);
   await flush();
   assert.deepEqual(p.resources().map((r) => r.body), [[["6"]]], "the sets nothing shows any more are dropped");
   respond(p.resources()[0], item("sixth"));
@@ -208,9 +209,9 @@ test("a redirect answer is followed as a shard's", async (t) => {
 });
 
 test("a resource request counts in the page's busy mark", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  clock(t, { apis: ["setTimeout"] });
   const [p, request] = await failing(t);
-  t.mock.timers.tick(busyDelay);
+  mock.timers.tick(busyDelay);
   assert.equal(p.html.hasAttribute(busyAttribute), true);
   respond(request, item("second"));
   await flush();
@@ -219,7 +220,10 @@ test("a resource request counts in the page's busy mark", async (t) => {
 
 // countTimers counts the timers set and not yet cleared or run.
 const countTimers = (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  // The real timers come back first: the clock's reset, after, finds them.
+  const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
+  t.after(() => Object.assign(globalThis, real));
+  clock(t, { apis: ["setTimeout"] });
   const live = new Set();
   const { setTimeout: set, clearTimeout: clear } = globalThis;
   globalThis.setTimeout = (fn, ms) => {
@@ -234,7 +238,6 @@ const countTimers = (t) => {
     live.delete(id);
     clear(id);
   };
-  t.after(() => Object.assign(globalThis, { setTimeout: set, clearTimeout: clear }));
   return live;
 };
 
@@ -249,7 +252,7 @@ test("leaving the page aborts its requests and stops its timers; their answers c
   assert.equal(p.resources()[0].aborted, true);
   respond(p.resources()[0], item("late"));
   await flush();
-  t.mock.timers.tick(1000);
+  mock.timers.tick(1000);
   await flush();
   assert.deepEqual([live.size, p.resources().length, p.texts(), p.errors, p.failures], [0, 1, ["first", "q"], [], []]);
 });
@@ -271,7 +274,7 @@ test("a navigation's new page starts a new cache, filled from its own table", as
 });
 
 test("a handler's fetch: the cached value without a request; a miss is sent at once, also when debounced", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  clock(t, { apis: ["setTimeout"] });
   const entry = [posts, "debounce=300"];
   const p0 = page0();
   const p = resourcePage(t, () => [button("c.4", [entry, p0]), button("c.13", [p0])], filled);

@@ -13,9 +13,9 @@ type Car struct {
 // fields bound to the fields of a struct signal, and a summary that follows
 // them all.
 //
-// The signal is the source of truth, but the textarea's content and the
-// selected option are written as well, from the same initial values: they
-// show before the script starts, or without JavaScript.
+// The signal is the source of truth: the binding marks the option it
+// holds, and the textarea's content is written from the same initial
+// value, so both show before the script starts, or without JavaScript.
 //
 //templstack:page
 templ Fields() {
@@ -44,7 +44,7 @@ templ Fields() {
 			Select
 			<select class="color" { Bind(color)... }>
 				for _, c := range []string{"red", "green", "blue"} {
-					<option value={ c } selected?={ c == initialColor }>{ c }</option>
+					<option value={ c }>{ c }</option>
 				}
 			</select>
 		</label>

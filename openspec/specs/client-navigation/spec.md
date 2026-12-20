@@ -1084,7 +1084,12 @@ marks back and mark every link of the document once at the end, in one pass,
 once every key of the page is bound (the page's and the region's held render
 keys, requirement "Render keys" of `url-state`), as a region swap and
 `RefreshPage` mark them, the links inside a wholly kept element included on a
-first load. The links SHALL be marked again, once per change, wherever
+first load. A start that throws half way SHALL still end its hold on the
+marks and mark the links of what is bound, in a `finally`, so that the
+contexts copied from the page's (a shard's answer, a row, a block, a region)
+mark theirs as they arrive; an error thrown by that marking is logged
+(`templstack: the links of the page were not marked`) and the start's own
+error surfaces. The links SHALL be marked again, once per change, wherever
 the address changes without a page navigation: after a navigation that swaps
 nothing, a change of URL state alone by a link, a GET form or `ui.Go`, back or
 forward between entries of the page on screen, and a field or `Set` that
@@ -1100,6 +1105,14 @@ links are marked at the next navigation or shard render.
 #### Scenario: Navigation bar after a navigation
 - **WHEN** the page `/about` has links to `/` and `/about` and a visitor navigates in place to `/`
 - **THEN** on the new page the link to `/` carries `aria-current="page"` and the link to `/about` does not
+
+#### Scenario: A start that throws half way
+- **WHEN** the walk of a first load throws on a marker after a shard bound its signal, then the shard's signal is set and its answer brings a link to the address on screen
+- **THEN** the links already bound are marked current, the answer's link is marked too, and the start throws the walk's error (`browser/test/runtime.startThrows.test.mjs`: `a start whose walk throws on a marker: the links bound and a later shard answer's are marked`)
+
+#### Scenario: A marking that fails after a failed start
+- **WHEN** the walk of a first load throws and the search of the links in the marking throws as well
+- **THEN** the start throws the walk's error and the marking's is logged once as `templstack: the links of the page were not marked` (`browser/test/runtime.startThrows.test.mjs`: `a start that throws, then fails to mark its links: the start's error is thrown, the marking's logged`)
 
 #### Scenario: Shard content
 - **WHEN** a shard rendered again holds a link to the page on screen

@@ -3,7 +3,7 @@
 // binds a kept element anew does not run it again.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import { captureErrors, start } from "./testStart.mjs";
 import { Element, comment, fakeFetch, h, makeDocument, useMoveBefore } from "./fakeDom.mjs";
 import "./fakeDomExtra.mjs";

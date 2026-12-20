@@ -111,6 +111,14 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
    */
   let sentArgs = null;
   /**
+   * riding is the text of the arguments of the ride under way, which carries
+   * a change to exactly those values until it ends; null for none, or once
+   * a newer request, cancel or forget took its place. rideCovered: it
+   * covered one, so a ride that shows nothing sends them itself.
+   */
+  let riding = null;
+  let rideCovered = false;
+  /**
    * resting is the request whose last try got no answer and that waits to
    * be sent again (reread); it is the one under way only while it is
    * controller.
@@ -139,6 +147,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     // What it was sent with covers nothing more: set again below once this
     // one is really sent.
     sentArgs = null;
+    riding = null;
     controller?.abort();
     const mine = (controller = new AbortController());
     // Superseded, or the shard's owner was released: the answer sets
@@ -171,6 +180,8 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     // A ride's answer may carry no content of the instance: its arguments
     // cover no change.
     sentArgs = through === undefined ? JSON.stringify(body.args) : null;
+    riding = through === undefined ? null : JSON.stringify(body.args);
+    rideCovered = false;
     let ok = false;
     let status = 0; // of the answer, 0 for none
     let poll = null; // the answer's X-Templstack-Poll, null for none
@@ -287,6 +298,14 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
         if (!ok) sentArgs = null;
         loaded();
         timing.ended(ok || mine === cancelled, status, poll);
+        // Invariant: a ride that took over or covered a change either shows
+        // the instance's content for the current values or sends them: one
+        // that showed nothing (released, failed, not put in place) leaves
+        // that change to a request of the instance's own (queue merges it
+        // with one a refresh asks for).
+        const shown = replaced || (ok && status === 204);
+        if (riding !== null && rideCovered && !shown) timing.now();
+        riding = null;
       }
       update();
       done();
@@ -337,12 +356,20 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       waiting = on;
       update();
     },
+    // A request queued takes over what the optimistic layers wait for.
+    dropped: () => {
+      if (!queued) requests.dropped();
+    },
     idle: () => !queued && controller === null,
     underWay: () => !queued && controller !== null,
     resting: () => controller !== null && resting === controller,
     // A request queued reads the arguments when it leaves; the latest one
     // sent carries them while they are the same.
-    covered: () => queued || JSON.stringify(argEntries()) === sentArgs,
+    covered: () => {
+      const now = JSON.stringify(argEntries());
+      rideCovered ||= now === riding;
+      return queued || now === sentArgs || now === riding;
+    },
   });
   /**
    * ride sends the instance's next request inside a mutation's
@@ -352,9 +379,8 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
    */
   const ride = () => {
     // The work the ride takes over: a request queued, a debounced change
-    // waiting, a request under way. A release sends it after all, as a
-    // refresh does: one request, which also ends a wait that a change
-    // during the mutation started.
+    // waiting, a request under way (an earlier ride's too). The ride covers
+    // it as it covers a change made while it runs.
     const owed = queued || waiting || controller !== null;
     if (ctx.owner.disposed || !timing.ride()) return null;
     const { promise, resolve } = Promise.withResolvers();
@@ -366,6 +392,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       return promise;
     };
     requests.sent(send(through, () => landedAt));
+    if (owed) rideCovered = true;
     update();
     if (sent === null) return null;
     const mine = controller;
@@ -378,10 +405,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
         landedAt = stamp;
         resolve(inlineResponse(entry));
       },
-      release: () => {
-        resolve(null);
-        if (owed && controller === mine && !mine.signal.aborted) timing.now();
-      },
+      release: () => resolve(null),
     };
   };
   // For content put in place without a request of its own (region.js):
@@ -395,6 +419,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     forget: () => {
       digest.applied(null);
       sentArgs = null;
+      riding = null;
     },
     underWay: () => controller !== null,
     // failedNext(fn): fn runs when the next request fails or is refused.
@@ -402,6 +427,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     cancel: () => {
       cancelled = controller;
       sentArgs = null;
+      riding = null;
       controller?.abort();
     },
   };

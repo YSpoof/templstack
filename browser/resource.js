@@ -6,8 +6,9 @@
 // holds one item per set: [TYPE, VALUE], or [STATUS] for a set that failed.
 // A read of an entry without a value throws a NotYet (reactive.js): its
 // binding keeps what it shows and runs again when the answer lands. The sets
-// a page wants go out in one request per name once the update is over
-// (whenFlushed), or once the resource's debounce passed without a new want;
+// a page wants go out in one request per name once the task that wanted
+// them is over (a 0 ms timer, after every listener of the event), or once
+// the resource's debounce passed without a new want;
 // those no binding shows by then are dropped. A refresh, from a handler or
 // a mutation's answer, asks again for every set the page shows; a mutation
 // that declares the resource (ui.Refreshes) sends those sets with it, and
@@ -138,9 +139,9 @@ const peek = (entry) => untracked(() => entry.cell.get());
 const count = (state, n) => bookkeeping(() => state.calls.set(state.calls.get() + n));
 
 /**
- * want queues entry for the next request of its name: once the update is
- * over, or now (a handler's fetch, a refresh), else after the debounce,
- * restarted by each new want. A quiet want (liveRefresh) does not count in
+ * want queues entry for the next request of its name: now (a handler's
+ * fetch, a refresh: once the update is over), else once the task is over
+ * or after the debounce, restarted by each new want. A quiet want (liveRefresh) does not count in
  * Pending().
  */
 const want = (state, entry, now = false, quiet = false) => {
@@ -152,7 +153,7 @@ const want = (state, entry, now = false, quiet = false) => {
     count(state, 1);
   }
   state.queued.add(entry);
-  if (now || state.debounce === 0) {
+  if (now) {
     afterUpdate(state, "send");
     return;
   }

@@ -6,7 +6,7 @@
 // server's twin is ui/zerohandles_test.go.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { settle } from "./taskEnd.mjs";
 import { captureErrors, start } from "./testStart.mjs";
 import { resolve } from "../wire.js";
 import { fakeFetch, comment, h, makeDocument } from "./fakeDom.mjs";

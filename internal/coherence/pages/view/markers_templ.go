@@ -9,14 +9,14 @@ package view
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 import (
 	"time"
 
 	"github.com/yspoof/templstack/on"
 	. "github.com/yspoof/templstack/rx"
 )
-
-import templstackref "github.com/yspoof/templstack/rx/ref"
 
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
@@ -272,7 +272,34 @@ func PageMarkers() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "><option value=\"red\">red</option><option value=\"blue\">blue</option></select>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, ">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templstackref.OpenSelectRef(ctx)
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<option value=\"red\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "option", templstackref.OptionSelectedRef(ctx, "red"))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, ">red</option>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -280,7 +307,38 @@ func PageMarkers() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<div contenteditable=\"true\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<option value=\"blue\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "option", templstackref.OptionSelectedRef(ctx, "blue"))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, ">blue</option>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templstackref.CloseSelectRef(ctx)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</select>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<div contenteditable=\"true\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -298,7 +356,7 @@ func PageMarkers() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -306,7 +364,7 @@ func PageMarkers() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<details")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<details")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -324,7 +382,7 @@ func PageMarkers() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "><summary>more</summary></details> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "><summary>more</summary></details> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -332,7 +390,7 @@ func PageMarkers() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<input value=\"own\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<input value=\"own\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -350,7 +408,7 @@ func PageMarkers() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -362,7 +420,7 @@ func PageMarkers() templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<p")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "<p")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -380,7 +438,7 @@ func PageMarkers() templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, ">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, ">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -388,7 +446,7 @@ func PageMarkers() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -396,7 +454,7 @@ func PageMarkers() templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<input")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "<input")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -414,7 +472,7 @@ func PageMarkers() templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, ">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, ">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -422,7 +480,7 @@ func PageMarkers() templ.Component {
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "<ul>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "<ul>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -433,7 +491,7 @@ func PageMarkers() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		for _, l := range lines.Get() {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<li data-templstack-key=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "<li data-templstack-key=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -446,7 +504,7 @@ func PageMarkers() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -454,7 +512,7 @@ func PageMarkers() templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "<input")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "<input")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -472,7 +530,7 @@ func PageMarkers() templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -480,7 +538,7 @@ func PageMarkers() templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "<input type=\"number\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<input type=\"number\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -498,7 +556,7 @@ func PageMarkers() templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -506,7 +564,7 @@ func PageMarkers() templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "<input type=\"checkbox\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "<input type=\"checkbox\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -524,7 +582,7 @@ func PageMarkers() templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -532,7 +590,7 @@ func PageMarkers() templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "<textarea")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "<textarea")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -550,7 +608,20 @@ func PageMarkers() templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "></textarea> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, ">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var4 string
+			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(templstackref.BoundTextRef(ctx))
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/markers.templ`, Line: 42, Col: 4}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "</textarea> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -558,7 +629,7 @@ func PageMarkers() templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "<details")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "<details")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -576,20 +647,20 @@ func PageMarkers() templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "><summary>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "><summary>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var4 string
-			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(l.Note)
+			var templ_7745c5c3_Var5 string
+			templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(l.Note)
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/markers.templ`, Line: 43, Col: 66}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "</summary></details></li>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "</summary></details></li>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -600,7 +671,7 @@ func PageMarkers() templ.Component {
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "</ul>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "</ul>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -608,7 +679,7 @@ func PageMarkers() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "<input")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "<input")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -626,7 +697,7 @@ func PageMarkers() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, ">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, ">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -634,7 +705,7 @@ func PageMarkers() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "<div")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "<div")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -660,7 +731,7 @@ func PageMarkers() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, ">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, ">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -668,7 +739,7 @@ func PageMarkers() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "</div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "</div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -680,7 +751,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of markers.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("1d3e1036", "[[(dirty) => dirty.get(), [\"sb\"]], [(last) => () => { last.set(\"left\"); }, [\"st\"]], [(dirty, editor) => (dirty.get() && editor.get().Admin), [\"sb\", \"s{Name:t,Age:i,Score:f,Admin:b,Bio:t,Color:t}\"]], [(editor) => editor.get().Name, [\"s{Name:t,Age:i,Score:f,Admin:b,Bio:t,Color:t}\"]], [(dirty) => () => { dirty.set(false); }, [\"sb\"]], [(last) => (f) => { last.set((f.Kind + f.Text)); }, [\"st\"]], [(last) => (f) => { last.set(f.Reason); }, [\"st\"]], [(last) => last.get(), [\"st\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((dirty) => dirty.get())(c0)) {\n  o += \"<p\";\n  o += b.guard(\"1d3e1036.2\", [c0, c1], (\"Leave as admin?\"));\n  o += \">\";\n  o += b.text(\"1d3e1036.3\", [c1]);\n  o += \"</p><input\";\n  o += b.bindField(\"field\", ((editor) => editor)(c1), (\"Bio\"), \"lazy\");\no += \">\";\n}\nreturn o;\n}, [\"sb\", \"s{Name:t,Age:i,Score:f,Admin:b,Bio:t,Color:t}\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((lines) => lines.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_l = s1[i1];\n    b.row(o.length, String(((l_Key) => l_Key)(v_l[\"Key\"])));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(String(((l_Key) => l_Key)(v_l[\"Key\"])));\n    o += \"\\\"><input\";\n    o += b.bindAt(\"field\", ((lines) => lines)(c0), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Note\"), \"\");\n    o += \"> <input type=\\\"number\\\"\";\n    o += b.bindAt(\"field\", ((lines) => lines)(c0), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Qty\"), \"debounce:50\");\n    o += \"> <input type=\\\"checkbox\\\"\";\n    o += b.bindAt(\"field\", ((lines) => lines)(c0), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Done\"), \"\");\n    o += \"> <textarea\";\n    o += b.bindAt(\"content\", ((lines) => lines)(c0), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Note\"), \"\");\n    o += \"></textarea> <details\";\n    o += b.bindAt(\"open\", ((lines) => lines)(c0), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Done\"), \"\");\n    o += \"><summary>\";\n    o += b.esc(((l_Note) => l_Note)(v_l[\"Note\"]));\n    o += \"</summary></details></li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[{Key:i,Note:t,Qty:i,Done:b}]\"]]]")
+	templstackui.RegisterScript("1d3e1036", "[[(dirty) => dirty.get(), [\"sb\"]], [(last) => () => { last.set(\"left\"); }, [\"st\"]], [(dirty, editor) => (dirty.get() && editor.get().Admin), [\"sb\", \"s{Name:t,Age:i,Score:f,Admin:b,Bio:t,Color:t}\"]], [(editor) => editor.get().Name, [\"s{Name:t,Age:i,Score:f,Admin:b,Bio:t,Color:t}\"]], [(dirty) => () => { dirty.set(false); }, [\"sb\"]], [(last) => (f) => { last.set((f.Kind + f.Text)); }, [\"st\"]], [(last) => (f) => { last.set(f.Reason); }, [\"st\"]], [(last) => last.get(), [\"st\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((dirty) => dirty.get())(c0)) {\n  o += \"<p\";\n  o += b.guard(\"1d3e1036.2\", [c0, c1], (\"Leave as admin?\"));\n  o += \">\";\n  o += b.text(\"1d3e1036.3\", [c1]);\n  o += \"</p><input\";\n  o += b.bindField(\"field\", ((editor) => editor)(c1), (\"Bio\"), \"lazy\");\no += \">\";\n}\nreturn o;\n}, [\"sb\", \"s{Name:t,Age:i,Score:f,Admin:b,Bio:t,Color:t}\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((lines) => lines.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_l = s1[i1];\n    b.row(o.length, String(((l_Key) => l_Key)(v_l[\"Key\"])));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(String(((l_Key) => l_Key)(v_l[\"Key\"])));\n    o += \"\\\"><input\";\n    o += b.bindAt(\"field\", ((lines) => lines)(c0), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Note\"), \"\");\n    o += \"> <input type=\\\"number\\\"\";\n    o += b.bindAt(\"field\", ((lines) => lines)(c0), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Qty\"), \"debounce:50\");\n    o += \"> <input type=\\\"checkbox\\\"\";\n    o += b.bindAt(\"field\", ((lines) => lines)(c0), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Done\"), \"\");\n    o += \"> <textarea\";\n    o += b.bindAt(\"content\", ((lines) => lines)(c0), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Note\"), \"\");\n    o += \">\";\n    o += b.esc(b.boundText());\n    o += \"</textarea> <details\";\n    o += b.bindAt(\"open\", ((lines) => lines)(c0), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Done\"), \"\");\n    o += \"><summary>\";\n    o += b.esc(((l_Note) => l_Note)(v_l[\"Note\"]));\n    o += \"</summary></details></li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[{Key:i,Note:t,Qty:i,Done:b}]\"]]]")
 	templstackref.RegisterCaptures("1d3e1036", [][]string{{"sb"}, {"st"}, {"sb", "s{Name:t,Age:i,Score:f,Admin:b,Bio:t,Color:t}"}, {"s{Name:t,Age:i,Score:f,Admin:b,Bio:t,Color:t}"}, {"sb"}, {"st"}, {"st"}, {"st"}, {"sb", "s{Name:t,Age:i,Score:f,Admin:b,Bio:t,Color:t}"}, {"s[{Key:i,Note:t,Qty:i,Done:b}]"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageMarkers", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_editor = b.state(\"{Name:t,Age:i,Score:f,Admin:b,Bio:t,Color:t}\", (({Name: \"& \\\"x\\\" <y>\", Age: 7n, Score: 0.3, Admin: true, Bio: \"\\u00e9\\ud83d\\ude00\\u000aline\", Color: \"blue\"})));\nconst v_lines = b.state(\"[{Key:i,Note:t,Qty:i,Done:b}]\", ([({Key: 1n, Note: \"one\", Qty: 2n, Done: false}), ({Key: 2n, Note: \"<two>\", Qty: 0n, Done: true})]));\nconst v_dirty = b.state(\"b\", (false));\nconst v_last = b.state(\"t\", (\"\"));\no += \"<form\";\no += b.guard(\"1d3e1036.0\", [v_dirty], (\"Discard your changes?\"));\no += b.on(\"t\", \"leave/beforeFetch\", \"1d3e1036.1\", [v_last]);\no += \"><input\";\no += b.bindField(\"field\", ((editor) => editor)(v_editor), (\"Name\"), \"\");\no += \"> <input\";\no += b.bindField(\"field\", ((editor) => editor)(v_editor), (\"Name\"), \"lazy\");\no += \"> <input type=\\\"number\\\"\";\no += b.bindField(\"field\", ((editor) => editor)(v_editor), (\"Age\"), \"debounce:250\");\no += \"> <input type=\\\"number\\\" step=\\\"any\\\"\";\no += b.bindField(\"field\", ((editor) => editor)(v_editor), (\"Score\"), \"\");\no += \"> <input type=\\\"checkbox\\\"\";\no += b.bindField(\"field\", ((editor) => editor)(v_editor), (\"Admin\"), \"\");\no += \"> <textarea\";\no += b.bindField(\"content\", ((editor) => editor)(v_editor), (\"Bio\"), \"\");\no += \">\";\no += b.esc(((editor) => editor.get().Bio)(v_editor));\no += \"</textarea> <select\";\no += b.bindField(\"content\", ((editor) => editor)(v_editor), (\"Color\"), \"\");\no += \"><option value=\\\"red\\\">red</option><option value=\\\"blue\\\">blue</option></select><div contenteditable=\\\"true\\\"\";\no += b.bindField(\"field\", ((editor) => editor)(v_editor), (\"Bio\"), \"\");\no += \"></div><details\";\no += b.bindField(\"open\", ((editor) => editor)(v_editor), (\"Admin\"), \"\");\no += \"><summary>more</summary></details> <input value=\\\"own\\\"\";\no += b.bindField(\"content\", ((editor) => editor)(v_editor), (\"Name\"), \"\");\no += \"></form>\";\no += b.block(\"1d3e1036.8\", [v_dirty, v_editor]);\no += \"<ul>\";\no += b.block(\"1d3e1036.9\", [v_lines]);\no += \"</ul><input\";\no += b.bindAt(\"field\", ((lines) => lines)(v_lines), (9n), (\"Note\"), \"\");\no += \"><div\";\no += b.on(\"t\", \"leave\", \"1d3e1036.4\", [v_dirty]);\no += b.on(\"t\", \"flash\", \"1d3e1036.5\", [v_last]);\no += b.on(\"t\", \"failure\", \"1d3e1036.6\", [v_last]);\no += \">\";\no += b.text(\"1d3e1036.7\", [v_last]);\no += \"</div>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageMarkers", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_editor = b.state(\"{Name:t,Age:i,Score:f,Admin:b,Bio:t,Color:t}\", (({Name: \"& \\\"x\\\" <y>\", Age: 7n, Score: 0.3, Admin: true, Bio: \"\\u00e9\\ud83d\\ude00\\u000aline\", Color: \"blue\"})));\nconst v_lines = b.state(\"[{Key:i,Note:t,Qty:i,Done:b}]\", ([({Key: 1n, Note: \"one\", Qty: 2n, Done: false}), ({Key: 2n, Note: \"<two>\", Qty: 0n, Done: true})]));\nconst v_dirty = b.state(\"b\", (false));\nconst v_last = b.state(\"t\", (\"\"));\no += \"<form\";\no += b.guard(\"1d3e1036.0\", [v_dirty], (\"Discard your changes?\"));\no += b.on(\"t\", \"leave/beforeFetch\", \"1d3e1036.1\", [v_last]);\no += \"><input\";\no += b.bindField(\"field\", ((editor) => editor)(v_editor), (\"Name\"), \"\");\no += \"> <input\";\no += b.bindField(\"field\", ((editor) => editor)(v_editor), (\"Name\"), \"lazy\");\no += \"> <input type=\\\"number\\\"\";\no += b.bindField(\"field\", ((editor) => editor)(v_editor), (\"Age\"), \"debounce:250\");\no += \"> <input type=\\\"number\\\" step=\\\"any\\\"\";\no += b.bindField(\"field\", ((editor) => editor)(v_editor), (\"Score\"), \"\");\no += \"> <input type=\\\"checkbox\\\"\";\no += b.bindField(\"field\", ((editor) => editor)(v_editor), (\"Admin\"), \"\");\no += \"> <textarea\";\no += b.bindField(\"content\", ((editor) => editor)(v_editor), (\"Bio\"), \"\");\no += \">\";\no += b.esc(((editor) => editor.get().Bio)(v_editor));\no += \"</textarea> <select\";\no += b.bindField(\"content\", ((editor) => editor)(v_editor), (\"Color\"), \"\");\no += \">\";\nb.openSelect();\no += \"<option value=\\\"red\\\"\";\no += b.optionSelected((\"red\"));\no += \">red</option><option value=\\\"blue\\\"\";\no += b.optionSelected((\"blue\"));\no += \">blue</option>\";\nb.closeSelect();\no += \"</select><div contenteditable=\\\"true\\\"\";\no += b.bindField(\"field\", ((editor) => editor)(v_editor), (\"Bio\"), \"\");\no += \"></div><details\";\no += b.bindField(\"open\", ((editor) => editor)(v_editor), (\"Admin\"), \"\");\no += \"><summary>more</summary></details> <input value=\\\"own\\\"\";\no += b.bindField(\"content\", ((editor) => editor)(v_editor), (\"Name\"), \"\");\no += \"></form>\";\no += b.block(\"1d3e1036.8\", [v_dirty, v_editor]);\no += \"<ul>\";\no += b.block(\"1d3e1036.9\", [v_lines]);\no += \"</ul><input\";\no += b.bindAt(\"field\", ((lines) => lines)(v_lines), (9n), (\"Note\"), \"\");\no += \"><div\";\no += b.on(\"t\", \"leave\", \"1d3e1036.4\", [v_dirty]);\no += b.on(\"t\", \"flash\", \"1d3e1036.5\", [v_last]);\no += b.on(\"t\", \"failure\", \"1d3e1036.6\", [v_last]);\no += \">\";\no += b.text(\"1d3e1036.7\", [v_last]);\no += \"</div>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

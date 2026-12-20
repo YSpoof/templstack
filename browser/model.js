@@ -6,7 +6,7 @@
 // A details element binds a bool to its open state.
 
 import { text } from "./expr.js";
-import { get, getAttribute, has, hasAttribute, htmlNamespace, localName, ownerDocument } from "./dom.js";
+import { call, get, getAttribute, has, hasAttribute, htmlNamespace, localName, ownerDocument } from "./dom.js";
 import { check, decodeSignal, isScalarType, liveEntry, own, signalInfo } from "./wire.js";
 import { reportSkipped } from "./signalTable.js";
 import { clearLayers, hasLayers, untracked } from "./reactive.js";
@@ -98,24 +98,41 @@ const claimTarget = (el, { root, id }) => {
  * put the click back. With corrects the control may change what it is given
  * (a range input moves a value into min and max, and the empty text becomes
  * its default): the signal follows what the control shows, unless it shows a
- * guess (add-optimistic); the run this causes finds the text equal.
+ * guess (add-optimistic); the run this causes finds the text equal. At the
+ * start a select that has no option of the value is left alone (holds).
  */
 const follow = (el, name, s, ctx, show, corrects = false) => {
-  const write = () => {
+  const write = (start = false) => {
     if (held.has(el)) return;
     const next = show(untracked(() => s.get()));
-    if (el[name] === next) return;
+    if (el[name] === next || (start && !holds(el, next))) return;
     el[name] = next;
     if (corrects && el[name] !== next && !hasLayers(layered(s))) s.set(el[name]);
   };
   if (!followers.has(s)) followers.set(s, new Set());
   followers.get(s).add(write);
   ctx.owner.onDispose(() => followers.get(s).delete(write));
+  let start = true;
   own(ctx, () => {
     s.get();
-    if (!clicking.get(s)) write();
+    if (!clicking.get(s)) write(start);
+    start = false;
   }, "data-ts-model");
 };
+
+/**
+ * holds reports whether el takes value: any field but a select whose
+ * options hold none of that value, which as the page starts keeps the
+ * option the server marked, its first, and leaves the signal as it is.
+ */
+const holds = (el, value) => {
+  if (localName(el) !== "select") return true;
+  const values = Array.from(call(el, "querySelectorAll", "option"), optionValue);
+  return values.length === 0 || values.includes(value);
+};
+
+/** optionValue is the value of an option: its value attribute, else its text stripped and collapsed. */
+const optionValue = (option) => getAttribute(option, "value") ?? get(option, "textContent").split(/[\t\n\f\r ]+/).filter((part) => part !== "").join(" ");
 
 /**
  * flushHeld makes the waiting write of the field el, if it holds one, and

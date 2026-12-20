@@ -1,0 +1,115 @@
+package boundselect
+
+import . "github.com/yspoof/templstack/rx"
+
+// Options writes each kind of option a bound select shows: a constant
+// value, an expression, a text, an expression as text, and options in if,
+// for, switch, an optgroup and a component's children; a component's own
+// options are left to it.
+templ Options(choices []string, n int) {
+	{{ color := State(ctx, "green") }}
+	{{ extra := State(ctx, "x") }}
+	<select { Bind(color)... }>
+		<option value={ extra.Get() }>extra</option>
+		<option value="">Choose…</option>
+		<option value="red" class="warm">red</option>
+		<option value="?a=1&copy=2&amp;b">legacy</option>
+		<option value={ choices[0] } class="first">{ choices[0] }</option>
+		<option>green</option>
+		<option>
+			sky  blue
+		</option>
+		<option>{ choices[1] }</option>
+		if n > 0 {
+			<option value="many">many</option>
+		} else {
+			<option value="none">none</option>
+		}
+		for _, c := range choices {
+			<option value={ c }>{ c }</option>
+		}
+		switch n {
+			case 1:
+				<option>one</option>
+			default:
+				<option>other</option>
+		}
+		<optgroup label="numbers">
+			<option value={ n }>{ n }</option>
+		</optgroup>
+		@Group() {
+			<option>given</option>
+		}
+		@Made(choices)
+	</select>
+}
+
+// Group writes its children.
+templ Group() {
+	{ children... }
+}
+
+// Made makes options for whatever select it stands in.
+templ Made(choices []string) {
+	for _, c := range choices {
+		<option { OptionValue(c)... } class="made">{ c }</option>
+	}
+}
+
+// Rows binds a select in each keyed row, a field of a struct, and a select
+// of a generic row component.
+templ Rows() {
+	{{ rows := State(ctx, []Row{{Key: 1, Kind: "film"}}) }}
+	{{ profile := State(ctx, Profile{Color: "blue"}) }}
+	for _, row := range rows.Get() {
+		<select data-templstack-key={ row.Key } { BindAt(rows, row.Key, "Kind")... }>
+			<option>book</option>
+			<option>film</option>
+		</select>
+	}
+	<select { BindField(profile, "Color")... }><option>red</option><option>blue</option></select>
+	@RowSelect(rows, 1, "Kind")
+}
+
+// RowSelect binds a select to a field of a row of any type.
+templ RowSelect[R any](rows Signal[[]R], key int, col string) {
+	<select { BindAt(rows, key, col)... }>
+		<option>book</option>
+		<option>film</option>
+	</select>
+}
+
+// Texts writes bound textareas: an empty one gets the bound value, one
+// with white space too; content written by the template stays.
+templ Texts() {
+	{{ note := State(ctx, "a < b") }}
+	{{ profile := State(ctx, Profile{Note: "n"}) }}
+	<textarea { Bind(note)... }></textarea>
+	<textarea { BindField(profile, "Note")... }>
+	</textarea>
+	<textarea { Bind(note)... }>{ note.Get() }</textarea>
+}
+
+// Form writes a select and a textarea with a form's Field: after a failed
+// submission they show what was sent. The selected an author writes on an
+// option there, plain, ?= or in a condition, is the initial value: it holds
+// while nothing was sent.
+templ Form(initial string) {
+	<form { signup.Attrs()... }>
+		<select { signup.Field("Plan")... }><option>free</option><option>pro</option></select>
+		<textarea { signup.Field("Notes")... }></textarea>
+		<select { signup.Field("Plan")... }><option selected?={ initial == "pro" }>pro</option></select>
+		<select { signup.Field("Plan")... }>
+			<option value="free" selected>free</option>
+			<option value="pro" if initial == "pro" { selected }>pro</option>
+		</select>
+	</form>
+}
+
+// Unbound selects are left alone: no binding, or multiple.
+templ Unbound(initial string) {
+	{{ color := State(ctx, "red") }}
+	<select name="plain"><option selected?={ initial == "a" }>a</option></select>
+	<select multiple { Bind(color)... }><option selected>red</option></select>
+	<select><option { OptionValue(initial)... }>a</option></select>
+}

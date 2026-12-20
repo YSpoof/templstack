@@ -81,7 +81,11 @@ listens to (`docs/refs.md`, `docs/handlers.md`):
 When a signal among the shard's arguments changes in the browser, the browser
 asks the server to render the shard again, with the current values of its
 signal arguments and the plain arguments as placed; `Refresh` asks for the same
-render without a change (below). Changes made together send one request. If a signal changes
+render without a change (below). The request leaves once the task that
+changed the arguments is over (a 0 ms timer, after every listener of the
+event, so about a millisecond later; up to a second in a hidden tab, where
+browsers throttle timers): changes made together, also by several listeners of
+one event, send one request, and `Pending()` is true from the change. If a signal changes
 while a request is under way, that answer is ignored and a new request carries
 the latest values: typing `s`, `se`, `ser` quickly ends with the render for
 `ser`. A signal passed twice is one signal.
