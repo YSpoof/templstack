@@ -11,7 +11,8 @@ import { attachedRequest } from "./liveStreams.js";
 import { restarting } from "./streamRestart.js";
 import { bookkeeping, computed, runtimeState, signal } from "./reactive.js";
 import { callBody, envelopeOf, refreshesPage, refreshNames, releaseRides, ridersText, rideShards, settleRides } from "./shardRefresh.js";
-import { dropUnobserved, readsText, refreshResources, releaseReads, resourceHeader, resourceStamp, rideResources, takeLive } from "./resource.js";
+import { resourceStamp } from "./resource.js";
+import { dropUnobserved, readsText, refreshResources, releaseReads, resourceHeader, rideResources, takeLive } from "./resourceRides.js";
 import { refusalText } from "./stale.js";
 import { check, decodeTyped, encodeArgument } from "./wire.js";
 import { regionOwnerOf } from "./region.js";
@@ -181,7 +182,7 @@ const request = async (fetch, name, body, signal, lasting = false, ride = null) 
  * the result [TYPE, value], or {"result": RESULT, "shards": ENTRIES,
  * "resources": ITEMS, "live": GENS} with the render of shards and the items
  * of resources it refreshed, and the generations of the live ones
- * (resource.js takeLive).
+ * (resourceRides.js takeLive).
  */
 const callAnswer = async (fetch, name, text, signal, lasting) => {
   const release = lasting ? keepaliveTake(text) : null;

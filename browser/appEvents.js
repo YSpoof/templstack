@@ -4,7 +4,7 @@
 // for server and browser (render.ValidAppEvent and render.EmitHeader in
 // internal/render/appevent.go).
 
-import { call, get, nodeType, ownerDocument, parentNode, precedes } from "./dom.js";
+import { call, get, has, nodeType, ownerDocument, parentNode, precedes } from "./dom.js";
 import { whenFlushed } from "./reactive.js";
 
 export const appEventLimits = { nameBytes: 64, events: 8, detailBytes: 256, headerBytes: 4096 };
@@ -264,17 +264,27 @@ export const emitOn = (view, events) => {
 };
 
 /**
+ * connected reports whether node is in its document; a window, which has
+ * no isConnected, is.
+ */
+const connected = (node) => !has(node, "isConnected") || get(node, "isConnected") === true;
+
+/**
  * dispatch is rx.Dispatch(name, detail) in a handler: a custom event that
  * bubbles from the handler's element (the window or the document for a
  * handler bound there), which the event view the handler received names;
  * in the function of an Effect or a trigger with values, from the element
- * the run names. The generator checked the name; a detail over the limit
- * throws, so the handler fails there.
+ * the run names. An element an update removed while the handler awaited
+ * dispatches from the first node of the path it had at the start (startPath,
+ * handlers.js) still in the document: listeners of the new content are not on it. The
+ * generator checked the name; a detail over the limit throws, so the
+ * handler fails there.
  */
 export const dispatch = (event, name, detail = "") => {
   if (!isAppEvent(name)) fail(`rx.Dispatch: ${JSON.stringify(name)} is not an application event name`);
   if (!detailFits(detail)) fail(`rx.Dispatch of ${name}: a detail over ${appEventLimits.detailBytes} bytes`);
   const target = event?.target ?? null;
   if (target === null) fail(`rx.Dispatch of ${name}: the handler has no element`);
-  call(target, "dispatchEvent", new CustomEvent(name, { bubbles: true, detail }));
+  const from = [target, ...(event.path ?? [])].find(connected) ?? target;
+  call(from, "dispatchEvent", new CustomEvent(name, { bubbles: true, detail }));
 };

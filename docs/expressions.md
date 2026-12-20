@@ -201,7 +201,7 @@ and a name, captures `o.Form`, a form, and `o.Name`, a string; deeper paths
 work alike (`o.Inner.Form`). That is so where the server renders the
 template and a marker binds the expression; a view or a block cannot build
 a struct that holds a form or a signal, so the page that passes one is not
-universal (`docs/templates.md`, "Shared field components").
+universal (`docs/bindings.md`, "Shared field components").
 
 ```js
 (pick, r_ID) => () => { pick.set(r_ID); }

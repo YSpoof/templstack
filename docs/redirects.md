@@ -32,7 +32,11 @@ the destination. A procedure redirect (`cx.Redirect`) and `ui.Go` push an
 entry; a shard redirect and `ui.Replace` replace the current one; `ui.Back`
 goes one entry back. A redirect met on back or forward shows the destination in
 place and that entry then holds it. Scroll and focus are as for any new
-navigation. Both drivers behave alike; the Navigation API driver gives the
+navigation. A redirect that answers a mutation (a form's submission, a
+procedure's or a shard's call, a refused request) always fetches its
+destination and shows it, also when it differs from the address on screen only
+in URL state (`docs/urlstate.md`), which a link would set without a fetch; a
+redirect to exactly the address on screen reads that page again. Both drivers behave alike; the Navigation API driver gives the
 destination to the browser before the commit where it can
 (`NavigationPrecommitController.redirect`), else after the navigation
 finished.

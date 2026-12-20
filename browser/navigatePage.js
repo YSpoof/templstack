@@ -5,7 +5,7 @@
 // (serve). The drivers (navigateApi.js, navigateHistory.js) decide when
 // this runs and keep the history.
 
-import { readBuild, readDev, readFrame, readHead, readToken, readVisitor } from "./bind.js";
+import { readBuild, readDev, readFlashed, readFrame, readHead, readToken, readVisitor } from "./bind.js";
 import { parseReady } from "./parsePage.js";
 import { clearMark, markLinks, setMark, showing } from "./current.js";
 import { call, elementNode, get, parseUrl, getAttribute, has, hasAttribute, nodeType } from "./dom.js";
@@ -15,7 +15,7 @@ import { navigateWith } from "./expr.js";
 import { createPrefetch, forgetPages, preloadOf } from "./prefetch.js";
 import { mayLeave as leaveAllowed, resumeGuard } from "./guard.js";
 import { adoptVisitor, createEntry, markTraversal } from "./snapshot.js";
-import { applyUrl, dropWrites, flushWrites, onlyUrlState, pauseWrites, resumeWrites, setAddressWriter, urlKeys, withoutUrlState } from "./urlState.js";
+import { applyUrl, dropWrites, flushWrites, onlyUrlState, pauseWrites, resumeWrites, setAddressWriter, stateKeys, withoutUrlState } from "./urlState.js";
 import { holdKept, keepReport, keptAcross, leaveKept } from "./keepPage.js";
 import { focusOutside, pageRegion, pendingAttribute, refocusKept, swapPage, swapRegion } from "./navigateSwap.js";
 import { createRefresh } from "./navigateRefresh.js";
@@ -26,7 +26,7 @@ import { aroundSwap } from "./transition.js";
 import { navigationMarked } from "./busy.js";
 import { createLeave } from "./leave.js";
 import { loadAsDocument } from "./navigateDocument.js";
-import { within } from "./reactive.js";
+import { whenFlushed, within } from "./reactive.js";
 import { pendingWrites } from "./handlers.js";
 import { checkDestination, differsOnlyInFragment, followsInPlace, movesWithinPage, fragmentId, isPageList, matchesPage, namesViews, prefetches, shouldHandle } from "./navigateRules.js";
 
@@ -122,6 +122,13 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * region alone (regionSwap).
    */
   let shownFrame = readFrame(document);
+  /**
+   * shownFlashed is whether the render of the page on screen got a flash
+   * (readFlashed), which a fresh load of any address shows no more: no
+   * navigation from it changes URL state alone (keys below), so each
+   * is fetched, and its frame differs, so the layouts are replaced.
+   */
+  let shownFlashed = readFlashed(document);
   // Development mode: where the frame of a body swap differs, by a module
   // loaded only then (frameParts.js).
   const frameParts = dev
@@ -361,8 +368,9 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     const address = redirected ? target : new URL(url);
     try {
       const parsed = await parseReady(document, page, shownHead);
-      if (page.view !== undefined) return { ...views.render(parsed, page, signal), address, redirected };
-      return { ...parsed, region: regionSwap(parsed, page.stamp), address, redirected };
+      // A page its view renders came from no answer of its own: 200.
+      if (page.view !== undefined) return { ...views.render(parsed, page, signal), address, redirected, status: 200 };
+      return { ...parsed, region: regionSwap(parsed, page.stamp), address, redirected, status: page.status };
     } catch (error) {
       throw Object.assign(error, { target });
     }
@@ -398,15 +406,42 @@ export const createPages = (document, startPage, driver, patterns, { views: view
   // back or forward.
   let askLayouts = false;
   let pendingTimer = null;
-  const begin = (link, url) => {
-    // The focused field's waiting write (Lazy, Debounce) is made now, so
-    // the effects of the page that leaves see it before the swap.
-    if (has(document, "activeElement")) pendingWrites.get(get(document, "activeElement"))?.();
+  /**
+   * typed makes the focused field's waiting write (Lazy, Debounce) and
+   * reports whether it held one. Only the focused field can: change, which a
+   * field gets when it loses the focus, makes its write.
+   */
+  const typed = () => has(document, "activeElement") && pendingWrites.get(get(document, "activeElement"))?.() === true;
+  /**
+   * typedFirst starts a back or forward: the focused field's waiting write
+   * is made first, so the effects of the state left see what was typed.
+   * Once they ran, the URL-state write they caused is dropped: the entry
+   * left keeps its address, and nothing is written to the entry reached.
+   * Then then runs, which shows the entry reached; without a waiting write,
+   * at once. Meanwhile the traversal wins: a navigation those effects start
+   * is not started (serve).
+   */
+  let typing = false;
+  const typedFirst = (then) => {
+    if (!typed()) return then();
+    typing = true;
+    whenFlushed(() => {
+      typing = false;
+      dropWrites(document);
+      then();
+    });
+  };
+  /**
+   * traversal: a back or forward (typedFirst), else the focused field's
+   * waiting write is made now, so the effects of the page that leaves see
+   * it before the swap.
+   */
+  const begin = (link, url, traversal = false) => {
+    if (!traversal) typed();
     refreshing.abort();
     if (url !== null) refreshing.drop();
     cancelHover(); // nothing waiting is fetched ahead
     resumeGuard(document);
-    pauseWrites(document); // no URL-state write while the navigation is under way
     if (pendingLink !== null) clearMark(pendingLink, pendingAttribute, "");
     pendingLink = link;
     if (link !== null) setMark(link, pendingAttribute, "");
@@ -414,6 +449,10 @@ export const createPages = (document, startPage, driver, patterns, { views: view
       setMark(get(document, "documentElement"), pendingAttribute, "");
       navigationMarked(document); // a redirect's busy mark ends now (busy.js)
     }, pendingDelay);
+    // No URL-state write while the navigation is under way (until end).
+    const pause = () => pendingTimer !== null && pauseWrites(document);
+    if (traversal) typedFirst(pause);
+    else pause();
     // The leave's start, in a microtask: the driver has started the
     // navigation by then, so a listener or handler that navigates replaces
     // one fully under way.
@@ -457,7 +496,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * ran when it returns, and nothing is returned. refresh binds the new page
    * with what the visitor entered into bound controls (carry.js).
    */
-  const show = ({ next, head, token, address, visitor = null, frame = null, region = null, view = null }, { type = "forward", decidedBy = null, skip = false, superseded = () => false, enter = () => {}, refresh = false } = {}, after = () => {}) => {
+  const show = ({ next, url, head, token, address, status, visitor = null, frame = null, region = null, view = null }, { type = "forward", decidedBy = null, skip = false, superseded = () => false, enter = () => {}, refresh = false } = {}, after = () => {}) => {
     entry.store(); // the page left keeps its snapshot values (add-snapshots), before anything is captured
     regionScroll.leave(entry.key(), shownFrame, region !== null); // also by a body swap: a later traversal into it may be a page swap
     const report = keepReport(dev);
@@ -500,7 +539,9 @@ export const createPages = (document, startPage, driver, patterns, { views: view
         }
         shownToken = token;
         shownFrame = frame;
+        shownFlashed = readFlashed(next, { url });
         shownRender = view === null ? "server" : "browser";
+        shownStatus = status;
         frameParts?.then((parts) => parts?.shown(next));
         after(region === null ? "body" : "page");
       } finally {
@@ -528,14 +569,22 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * with what was swapped (swap: "page" for the page region alone, "body",
    * "none" for a change of URL state alone) and who rendered it (render:
    * "browser" for a page its view rendered, "none" for a change of URL
-   * state alone, else "server"); a refresh of the page says so (refresh
-   * true). Then templstack:content lists what was swapped: the region's
-   * top-level elements, or the body; a change of URL state alone swapped
-   * nothing (the blocks it renders again tell so themselves).
+   * state alone, else "server") and the HTTP status of the answer the page
+   * on screen came from (status, shownStatus); a refresh of the page says
+   * so (refresh true). Then templstack:content lists what was swapped: the
+   * region's top-level elements, or the body; a change of URL state alone
+   * swapped nothing (the blocks it renders again tell so themselves).
    */
   let shownRender = "server";
+  /**
+   * shownStatus is the status of the page on screen: at first its
+   * document's (Navigation Timing's responseStatus; 200 where the browser
+   * does not report it), then the one of each page show puts on screen
+   * (200 for a page its view rendered). A change of URL state keeps it.
+   */
+  let shownStatus = window.performance?.getEntriesByType?.("navigation")?.[0]?.responseStatus || 200;
   const announce = (address, swap, refresh = false) => {
-    call(document, "dispatchEvent", new window.CustomEvent("templstack:navigate", { detail: { url: address.href, driver, swap, render: swap === "none" ? "none" : shownRender, ...(refresh ? { refresh } : {}) } }));
+    call(document, "dispatchEvent", new window.CustomEvent("templstack:navigate", { detail: { url: address.href, driver, swap, render: swap === "none" ? "none" : shownRender, status: shownStatus, ...(refresh ? { refresh } : {}) } }));
     if (swap === "none") return;
     const region = swap === "page" ? regionOf(document) : null;
     const swapped = region === null ? [get(document, "body")] : between(region.start, region.end);
@@ -608,7 +657,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     fetchPage,
     parse: async (page) => {
       const parsed = await parseReady(document, page, shownHead);
-      return { ...parsed, region: regionSwap(parsed, page.stamp) };
+      return { ...parsed, region: regionSwap(parsed, page.stamp), status: page.status };
     },
     show,
     announce,
@@ -638,21 +687,24 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * serve gives the page's expressions this navigation (expr.js
    * navigateWith), with the driver's backIfAny. Its go is the navigation of
    * ui.Go, ui.Replace and of the redirects of procedures and shards: a page
-   * of the list by inPlace(url, replace), the driver's navigation in place,
-   * anything else as a document. It resolves once the destination is shown
-   * or its load has started, to false when it was refused or the visitor
-   * kept the page at a leave guard's question; a redirect (redirect true)
-   * is never asked.
+   * of the list by inPlace(url, replace, redirect), the driver's navigation
+   * in place, anything else as a document. It resolves once the destination
+   * is shown or its load has started, to false when it was refused or the
+   * visitor kept the page at a leave guard's question; a redirect (redirect
+   * true) is never asked, and never a change of URL state alone: it answers
+   * a mutation, so the driver fetches its destination.
    */
   const serve = (inPlace, backIfAny) => {
     const go = async (to, { replace = false, external = false, redirect = false } = {}) => {
+      // The page is leaving that state for a back or forward (typedFirst).
+      if (typing) return false;
       const found = route(to, { external });
       if (found === null) return false;
       // A waiting write of URL state first: the question and the choice
       // between a state change and a navigation see the address it makes.
       flushWrites(document);
       if (!mayGo(found.url, redirect)) return false;
-      if (found.inPlace) await inPlace(found.url, replace);
+      if (found.inPlace) await inPlace(found.url, replace, redirect);
       else loadDocument(found.url, replace);
     };
     navigateWith({ go, back: () => window.history.back(), backIfAny, reload, refresh: () => refreshing.refresh(go), scrollToFragment });
@@ -660,14 +712,17 @@ export const createPages = (document, startPage, driver, patterns, { views: view
 
   /**
    * URL state (add-url-state). stateOnly reports whether a navigation to url
-   * changes only the URL state of the page on screen: the drivers then set
-   * the signals, fetch nothing, set no pending mark and ask no leave guard.
-   * pageOf is the page a URL names, for the drivers' comparisons: without
-   * fragment and URL-state keys. flush makes a waiting write before a
-   * navigation starts; drop forgets it on back and forward.
+   * changes only the URL state of the page on screen, and none of its
+   * render keys (stateKeys): the drivers then set the signals, fetch
+   * nothing, set no pending mark and ask no leave guard. pageOf is the page
+   * a URL names, for the drivers' comparisons: without fragment and those
+   * keys. flush makes a waiting write before a navigation starts; drop
+   * forgets it on back and forward. A page whose render got a flash has
+   * none (shownFlashed).
    */
-  const stateOnly = (url) => onlyUrlState(url, new URL(location.href), urlKeys(document));
-  const pageOf = (url) => withoutUrlState(url, urlKeys(document));
+  const keys = () => (shownFlashed ? [] : stateKeys(document));
+  const stateOnly = (url) => onlyUrlState(url, new URL(location.href), keys());
+  const pageOf = (url) => withoutUrlState(url, keys());
   // Snapshots (add-snapshots): the history entry of the page on screen,
   // which the driver names (snapshot.js createEntry). shownVisitor is the
   // tag of the visitor the page on screen was rendered for, which its
@@ -675,12 +730,17 @@ export const createPages = (document, startPage, driver, patterns, { views: view
   let shownVisitor = readVisitor(document);
   const entry = createEntry(document, build, () => shownVisitor);
 
+  // The address changes here without a page shown: the links are marked
+  // for it (current.js markLinks), once per change.
   const urlState = {
     stateOnly,
     pageOf,
-    keys: () => urlKeys(document),
+    keys,
     strip: (url, keys) => withoutUrlState(url, keys),
-    apply: (url) => applyUrl(document, url),
+    apply: (url) => {
+      applyUrl(document, url);
+      markLinks(document);
+    },
     flush: () => flushWrites(document),
     drop: () => dropWrites(document),
     /**
@@ -691,8 +751,9 @@ export const createPages = (document, startPage, driver, patterns, { views: view
       setAddressWriter(document, (url) => {
         replaceAddress(url);
         entry.moved(url);
+        markLinks(document);
       }),
   };
 
-  return { active: activated.promise, isActive, linkOf, follows, handles, traverses, loadDocument, mayGo, prepare, show, announce, refocus, scrollToFragment, scrollRegion, begin, end, serve, urlState, snapshots: entry };
+  return { active: activated.promise, isActive, flashed: () => shownFlashed, linkOf, follows, handles, traverses, loadDocument, mayGo, prepare, show, announce, refocus, scrollToFragment, scrollRegion, typedFirst, begin, end, serve, urlState, snapshots: entry };
 };

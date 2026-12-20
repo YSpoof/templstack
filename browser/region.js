@@ -12,6 +12,7 @@ import { call, commentNode, get, nextSibling, nodeType, ownerDocument, parentNod
 import { holdScoped, inScope, redeclaration } from "./wire.js";
 import { releaseTable } from "./signalTable.js";
 import { readShardMarker } from "./shardMarker.js";
+import { bindTableKeys } from "./urlState.js";
 
 /**
  * regionMarker is the kind of the region's comments; regionScope the scope
@@ -97,7 +98,11 @@ const regionContext = (parent, more = {}) => {
  * bindRegion binds the region that starts at the comment start, of a page
  * bound with ctx, with walk(first, stop, ctx), and returns the node the walk
  * of the page goes on after: its end comment. A region without its end
- * comment is reported and its content bound as the page's.
+ * comment, or whose comments stand in a table or select, is reported and
+ * its content bound as the page's, its render keys too: start declares the
+ * table's entries no marker referred to with the page's context
+ * (holdScoped) before it marks the links. Such a page has no region: a
+ * navigation swaps the body, which releases them with the page.
  */
 export const bindRegion = (start, ctx, walk) => {
   const end = regionEnd(start, ctx.token);
@@ -112,6 +117,7 @@ export const bindRegion = (start, ctx, walk) => {
   }
   const inner = regionContext(ctx);
   regions.set(document, { start, end, owner: inner.owner, parent: ctx, top, count });
+  bindTableKeys(inner, true); // the region's render keys go with it (urlState.js)
   walk(nextSibling(start), end, inner);
   return end;
 };
@@ -148,6 +154,7 @@ export const startRegion = (document, { start, end, next, signalTable, visitor, 
   // since the destination was rendered write on their first run.
   const inner = view === null ? regionContext(old.parent, { token, signalTable, redeclaration: redeclaration(regionScope, {}, true) }) : adopted(old.parent.signals, view);
   regions.set(document, { start, end, owner: inner.owner, parent: old.parent, top: old.top, count: 1 });
+  if (view === null) bindTableKeys(inner, true);
   walk(nextSibling(start), end, inner);
   // The region's shard state no marker referred to is held, and sent back.
   holdScoped(inner, regionScope);

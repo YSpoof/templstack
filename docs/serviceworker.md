@@ -64,6 +64,23 @@ install at all and its console names the path. A listed file is fetched
 again with every new build; one that changes without a deploy is served old
 until the next.
 
+`Network` lists the few pages whose answers reset the site: one sent with
+`Clear-Site-Data` (see Removing the worker), a sign-out that clears
+storage. The worker answers no request to them, so the browser makes it as
+without a worker:
+
+```go
+ServiceWorker(Handler(), ui.Worker{Network: []string{"/cleanup"}})
+```
+
+Each entry is an exact path under the rules of `PublicFiles`, no pattern;
+it matches the address in both slash forms (`/cleanup` and `/cleanup/`,
+`docs/routing.md`, Trailing slash), whatever its query. The browser's
+navigation preload of a listed page, which the worker leaves unused, is
+answered `204` by the wrapper before your handler, so the page runs once,
+for the browser's own request; with your own worker and navigation preload
+on, the same holds, with nothing to do.
+
 `examples/service_worker` shows it.
 
 ## The web manifest
@@ -151,7 +168,7 @@ text. It is served as `/_templstack/serviceWorker.js` after a first line
 naming the build, and imports the build module beside it:
 
 ```js
-import { buildFiles, publicFiles, runtimeFiles, integrity, version } from "./serviceWorkerBuild.js";
+import { buildFiles, publicFiles, network, runtimeFiles, integrity, version } from "./serviceWorkerBuild.js";
 ```
 
 | Name | Value |
@@ -159,13 +176,15 @@ import { buildFiles, publicFiles, runtimeFiles, integrity, version } from "./ser
 | `version` | the build |
 | `buildFiles` | files whose URL names their content: the stylesheet, `exprs-X.js` and `pages-X.js` |
 | `publicFiles` | `PublicFiles`, in order |
+| `network` | `Network`, in order, also under `templstack dev` |
 | `runtimeFiles` | the framework's modules, at `/_templstack/runtime-HASH/NAME`: same names in every build of one framework version |
 | `integrity` | by URL of `buildFiles` and `runtimeFiles`: `sha256-...` of this build's content |
 
-Under `templstack dev` the lists are empty. The names are those of
-`vite-plugin-typed-sw`, and its README worker runs with the import path
-changed (`examples/own_worker`, which also turns navigation preload off: see
-below).
+Under `templstack dev` the lists of files are empty. The names are those of
+`vite-plugin-typed-sw`, `network` aside, and its README worker runs with
+the import path changed (`examples/own_worker`, which also turns navigation
+preload off: see below). Your worker must not call `respondWith` for a path
+of `network`, in either slash form, as `browser/workerCache.js` does.
 
 What to keep away from:
 
@@ -242,7 +261,19 @@ Give the application a host of its own before switching the worker on.
 The same is the way out of a broken worker. As a last resort, an answer
 with `Clear-Site-Data: "cache", "storage"` unregisters every worker of the
 site, but also clears its local and session storage, and works only over
-HTTPS and on `localhost`.
+HTTPS and on `localhost`. The page that answers with it must be listed in
+`Network`: otherwise the worker answers its navigation, the answer stops
+the worker, and the tab never finishes loading. A prefetch of the page, by
+the runtime or by the browser, would already clear the site, and a
+navigation in place would end the page the runtime keeps: send the header
+to a document load only, never when `ui.IsNavigation(r)` or
+`ui.IsPrefetch(r)` is true (`docs/navigation.md`,
+`docs/middlewareruns.md`), and link to the page with
+`data-templstack-reload`, which the runtime neither follows in place nor
+fetches ahead. The runtime registers the worker after every document load,
+and a navigation to the page that starts while that registration runs gets
+the worker installed again after the clearing: send the visitor there by a
+link they follow, never by a script that leaves a page as it loads.
 
 ## Not there
 

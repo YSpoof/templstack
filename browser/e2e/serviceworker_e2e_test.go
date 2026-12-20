@@ -188,6 +188,44 @@ self.addEventListener("install", (event) => event.waitUntil(caches.open("own-" +
 	}
 }
 
+//go:embed serviceworkerClearE2e.js
+var serviceWorkerClearDriver string
+
+// TestServiceWorkerLeavesNetworkPages: a page listed in Worker.Network,
+// whose answer carries Clear-Site-Data, loads while the built-in worker
+// controls the tab, runs once, and the worker is gone after it. Chrome
+// honours the header on http://127.0.0.1 as on localhost: the registration,
+// Cache Storage and local and session storage are empty as the page runs.
+// Without Network the navigation never finished in this harness: its
+// navigation preload reached the handler and the page's script never ran.
+// A navigation that leaves while the runtime's registration after a load
+// still runs gets the worker installed again after the clearing, so the
+// driver waits for that job first.
+func TestServiceWorkerLeavesNetworkPages(t *testing.T) {
+	app := http.NewServeMux()
+	app.Handle(ui.AssetsPath, ui.Assets())
+	app.Handle("GET /{$}", ui.Page(func(*http.Request) templ.Component { return workerPage("/e2e/serviceworkerClear.js") }))
+	app.Handle("/e2e/recorder.js", e2eScript(recorder))
+	app.Handle("/e2e/serviceworkerClear.js", e2eScript(serviceWorkerClearDriver))
+	// The mux redirects /cleanup to /cleanup/: both slash forms are left.
+	// The page runs once: the wrapper answers its navigation preloads.
+	var runs atomic.Int64
+	app.HandleFunc("/e2e/runs", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, runs.Load()) })
+	app.HandleFunc("GET /cleanup/", func(w http.ResponseWriter, r *http.Request) {
+		runs.Add(1)
+		w.Header().Set("Clear-Site-Data", `"cache", "storage"`)
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Cleanup</title></head>`+
+			`<body><p id="done">cleaned</p><script type="module" src="/e2e/serviceworkerClear.js"></script></body></html>`)
+	})
+	mux := http.NewServeMux()
+	mux.Handle("/", ui.ServiceWorker(app, ui.Worker{Network: []string{"/cleanup"}}))
+	seen := realTimeResult(t, mux, "/")
+	if want := map[string]any{"path": "/cleanup/", "text": "cleaned", "unregistered": true, "runs": 1.0}; !reflect.DeepEqual(seen, want) {
+		t.Errorf("saw %v, want %v", seen, want)
+	}
+}
+
 //go:embed serviceworkerDevE2e.js
 var serviceWorkerDevDriver string
 

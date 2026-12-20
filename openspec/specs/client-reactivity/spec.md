@@ -706,11 +706,39 @@ handler SHALL dispatch a custom event that bubbles from the element the
 handler is on, or from the window or the document for a handler bound with
 `on.Window` or `on.Document`. Its detail SHALL be the text given, the empty
 string when none. Listeners SHALL have run when the handler's next statement
-runs. On the server `Dispatch` SHALL panic with a message naming it.
+runs. A handler's run belongs to the page: when an update (a live shard, a
+block) removed the element from the document while the handler awaited, the
+event SHALL be dispatched from the first node of the path the element had when
+the handler started (its nearest ancestor) that is still in the document, else
+from the document, so that the ancestors and the page's scripts hear it and a
+listener inside the new content at the same position does not. An element
+still in the document, moved elsewhere included, SHALL dispatch from itself,
+and a handler bound with `on.Window` from the window. On the server `Dispatch`
+SHALL panic with a message naming it.
 
 #### Scenario: Event to a parent
 - **WHEN** a button's handler runs `Dispatch("todo:saved", "7")` and its list element binds `on.Event("todo:saved", fn)`
 - **THEN** the list's handler runs before the button's handler continues, and reads `7` from `e.Detail()`
+
+#### Scenario: An element replaced while the handler awaited
+- **WHEN** a button's click handler awaits, a live swap replaces the list row that holds the button with new content whose elements listen for the same event, and the handler then runs `Dispatch("app:copied", "row 1")`
+- **THEN** the event is dispatched from the list that held the row: the list, `main`, `body` and the document hear it `row 1` and the `on.Event` handler of `main` runs, and no element of the new row does (`browser/test/dispatch.replaced.test.mjs`: `an element replaced during the await: its nearest connected ancestor dispatches, and the document hears it`)
+
+#### Scenario: An element still in the document
+- **WHEN** the same handler runs `Dispatch` with its button still in the document
+- **THEN** the event starts at the button and bubbles through `li`, `ul`, `main`, `body` and the document (`browser/test/dispatch.replaced.test.mjs`: `an element still connected dispatches itself`)
+
+#### Scenario: An element moved while the handler awaited
+- **WHEN** the button is moved into `main` while the handler awaits
+- **THEN** the event starts at the button in its new place and bubbles through `main`, `body` and the document (`browser/test/dispatch.replaced.test.mjs`: `an element moved elsewhere in the document dispatches from its new place`)
+
+#### Scenario: The whole chain replaced
+- **WHEN** the `body` that held the button is replaced while the handler awaits
+- **THEN** the document alone hears the event (`browser/test/dispatch.replaced.test.mjs`: `the whole chain up to body replaced: the document dispatches`)
+
+#### Scenario: A window handler
+- **WHEN** a handler bound with `on.Window` removes the element the marker stands on while it awaits and then dispatches
+- **THEN** the event is dispatched from the window (`browser/test/dispatch.replaced.test.mjs`: `a window handler dispatches from the window, as before`)
 
 #### Scenario: Dispatch on the server
 - **WHEN** server code calls `Dispatch("todo:saved")`
@@ -1033,6 +1061,19 @@ a signal of a slice of structs, the row has no `Key` field of the key's
 type, or a constant field name names no field of the row, names `Key`, or
 a field of another type than `Bind` takes. At render the same checks
 SHALL fail the render, naming `BindAt`, for what generation could not see.
+For a `BindAt` in a generic component over a row of its type parameter
+(`RowField[R any](rows Signal[[]R], key int, field string)`), generation
+SHALL make the same checks at EACH CALL of the component, with the row's
+type the call gives it, with the same messages prefixed by the call
+(`RowField(lines, l.Key, "Nope"): Line has no field "Nope"`): at a call of
+a component that passes the rows on, of its package or of another, at the
+constant field written at the call or in the component, and at the key of a
+key type parameter. A field name the generator cannot follow is left to the
+render (`reactive-structure`, "A generic component binds rows of its type
+parameter"). EVERY fault of a call SHALL be reported (two bad constants of one
+component at one call: both). A constant `"Key"` written in a generic
+component is wrong for every row: it SHALL be reported once, at the
+component, also with no caller, and not at each call.
 
 #### Scenario: Misspelt field
 - **WHEN** a template writes `{ BindAt(amounts, key, "Prize")... }` and the row type has no field `Prize`
@@ -1045,6 +1086,38 @@ SHALL fail the render, naming `BindAt`, for what generation could not see.
 #### Scenario: Field name from a variable
 - **WHEN** a component calls `BindAt(rows, 1, name)` with `name` holding `Nope`, a field the row does not have
 - **THEN** the render fails with an error naming `BindAt` and the field
+
+#### Scenario: A call of a generic component, a misspelt field
+- **WHEN** a template calls `@RowField(rows, 1, "Nope")`, `RowField` binding `BindAt(rows, key, col)` and `Row` having no field `Nope`
+- **THEN** generation fails with an error at the field name: `RowField(rows, 1, "Nope"): Row has no field "Nope"` (`internal/templgen` `TestErrors`, case `genericbindat`)
+
+#### Scenario: A call of a generic component, the key and a field of another type
+- **WHEN** a template calls `@RowField(rows, 1, "Key")` and `@RowField(rows, 1, "Tags")`, `Tags` a `[]string`
+- **THEN** generation fails at each field name with the messages of `BindAt` prefixed by the call: that the `Key` field cannot be bound, and that field `"Tags"` of `Row` has type `[]string` (`internal/templgen` `TestErrors`, case `genericbindat`)
+
+#### Scenario: A call of a generic component that passes the field on
+- **WHEN** `Twice` passes its rows and its field on to `RowField` and a template calls `@Twice(rows, 1, "Nope")`
+- **THEN** generation fails with `Twice(rows, 1, "Nope"): Row has no field "Nope"` at the field name (`internal/templgen` `TestErrors`, case `genericbindat`)
+
+#### Scenario: A call whose rows are not a slice of structs or have no usable key
+- **WHEN** a template calls `@RowField(keyless, 1, "Note")` with rows with no `Key`, `@RowField(texts, 1, "Note")` with a `Signal[[]string]`, and `@RowField(tags, 1, "Done")` with rows whose `Key` is a `string`
+- **THEN** generation fails at each call with the message of `BindAt` prefixed by the call (`Keyless needs a Key field of type int to be bound by key`, `BindAt binds a field of a row: pass a signal of a slice of structs, not Signal[[]string]`, `Tag: the Key field has type string, so the key must have type string, not int`) (`internal/templgen` `TestErrors`, case `genericbindat`)
+
+#### Scenario: A constant field in the generic component
+- **WHEN** `Fixed[R any](rows Signal[[]R], key int)` spreads `BindAt(rows, key, "Missing")` and a template calls `@Fixed(rows, 1)` with rows that have no field `Missing`
+- **THEN** generation fails at the call with `Fixed(rows, 1): Row has no field "Missing"` (`internal/templgen` `TestErrors`, case `genericbindat`)
+
+#### Scenario: A call with the rows in options
+- **WHEN** a template calls `@OptionField(Options[string, Row]{Rows: rows, Key: 1}, "Nope")`, `OptionField` binding `BindAt(o.Rows, o.Key, col)`
+- **THEN** generation fails at the field name with `OptionField(Options[string, Row]{…}, "Nope"): Row has no field "Nope"` (`internal/templgen` `TestErrors`, case `genericbindat`)
+
+#### Scenario: Two faults of one call
+- **WHEN** `Pair[R any]` spreads `BindAt(rows, key, "Missing")` and `BindAt(rows, key, "Gone")` and a template calls `@Pair(rows, 1)`
+- **THEN** generation fails at the call with both `Pair(rows, 1): Row has no field "Gone"` and `Pair(rows, 1): Row has no field "Missing"` (`internal/templgen` `TestErrors`, case `genericbindat`)
+
+#### Scenario: A constant Key in the component
+- **WHEN** `KeyField[R any]` spreads `BindAt(rows, key, "Key")` and a template calls it, and `KeyPass[R any]`, which no template calls, passes `"Key"` on to `RowField(rows, key, "Key")`
+- **THEN** generation fails once at the `"Key"` in `KeyField` with `the Key field cannot be bound: writing it would move the binding to another row`, not at its call, and once at the call in `KeyPass` with the same message prefixed by `RowField(rows, key, "Key")` (`internal/templgen` `TestErrors`, case `genericbindat`)
 
 ### Requirement: Keyed binding in a Go helper
 `BindAt` SHALL have forms for Go helpers in package
@@ -1394,7 +1467,12 @@ with a field of a boolean type SHALL bind a `<details>` the same way.
 The generator SHALL refuse, at the marker, `Bind` on a `<details>` with a
 signal that is not of a boolean type, and `BindField` or `BindAt` there with
 a constant field name whose field is not a boolean. It SHALL refuse the
-options `Lazy` and `Debounce` on a `<details>`.
+options `Lazy` and `Debounce` on a `<details>`. For a `BindAt` in a generic
+component over rows of its type parameter, spread on a `<details>`, the
+generator SHALL make the same check at EACH CALL of the component, with the
+message of the non-generic bind prefixed by the call: for a constant field
+given at the call, passed on through a component, or written in the
+component.
 
 #### Scenario: String signal on details
 - **WHEN** a template writes `<details { Bind(title)... }>` with `title` a `Signal[string]`
@@ -1403,6 +1481,10 @@ options `Lazy` and `Debounce` on a `<details>`.
 #### Scenario: Options on details
 - **WHEN** a template writes `<details { Bind(open, Lazy)... }>`
 - **THEN** generation fails, saying a details element writes its signal on each toggle
+
+#### Scenario: A generic row bind on details with a field that is no bool
+- **WHEN** `Open[R any]` spreads `BindAt(rows, key, f)` on a `<details>` and a template calls `@Open(rows, 1, "Note")`, `@OpenTwice(rows, 1, "Note")` (which passes the field on to `Open`) and `@OpenNote(rows, 1)` (which spreads `BindAt(rows, key, "Note")` on its `<details>`), `Note` a string
+- **THEN** generation fails at each call with `BindAt on <details> takes a bool field: its open state` prefixed by the call, as `Open(rows, 1, "Note"): ...`, and `@Open(rows, 1, "Done")` with `Done` a bool builds (`internal/templgen` `TestErrors`, case `genericbindat`)
 
 ### Requirement: Element found by its id
 `ElementByID(id)` SHALL return an element reference that names the element
@@ -1510,11 +1592,32 @@ not rendered or an element not in the page.
 `Dispatch` in the function of an `Effect` SHALL dispatch its event, as in a
 handler, from the element the effect's marker stands in, and in an
 `on.SizeChange` handler from that trigger's element, with the limits of a
-handler's `Dispatch`.
+handler's `Dispatch`. In the handler of a trigger (`on.SizeChange`,
+`on.Mount`) and in the function of an `Effect` whose element an update removed
+while it awaited, the event SHALL start where it does for any handler: at the
+first node still in the document of the path the element had when the run
+started (the effect's element is the one its marker stands in); an element
+still connected, or moved elsewhere in the document, dispatches itself.
 
 #### Scenario: Event from an Effect
 - **WHEN** `<main>` holds `@Effect(status.Get(), func(s string) { Dispatch("app:status", s) })` and binds `on.Event("app:status", fn)`, and `status` changes to `done`
 - **THEN** the handler of `<main>` reads `done` from `e.Detail()`, and a listener of the window gets the event too
+
+#### Scenario: An Effect whose element was replaced
+- **WHEN** an `Effect`'s function awaits and dispatches `app:status` with `done`, and the list item holding the effect's element is replaced while it awaits
+- **THEN** the event starts at the element's old parent: the list and the document hear `done` (`browser/test/dispatch.replaced.test.mjs`: `an Effect whose element was replaced during the await dispatches from its old parent`)
+
+#### Scenario: An Effect whose element is still connected
+- **WHEN** the same function awaits and nothing replaces its element
+- **THEN** the element, the list and the document hear it, in that order (`browser/test/dispatch.replaced.test.mjs`: `an Effect whose element is still connected dispatches from it`)
+
+#### Scenario: A trigger with values whose element was removed
+- **WHEN** an `on.SizeChange` handler awaits and the element's row is removed from the list, and the handler then dispatches `app:sized` with `20`
+- **THEN** the list and the document hear it `20` (`browser/test/dispatch.replaced.test.mjs`: `a trigger with values whose element was removed during the await dispatches from its old parent`)
+
+#### Scenario: A trigger without values whose element was removed
+- **WHEN** an `on.Mount` handler awaits and the element's parent list is removed from `main`, and the handler then dispatches `app:mounted`
+- **THEN** `main` hears it (`browser/test/dispatch.replaced.test.mjs`: `a trigger without values whose element was removed during the await dispatches from its old parent`)
 
 ### Requirement: Pointer position of the event
 `e.ClientX()` and `e.ClientY()` SHALL return the event's `clientX` and

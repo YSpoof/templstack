@@ -130,7 +130,7 @@ for (const driver of ["history", "api"]) {
     assert.deepEqual(s.entries(), ["/a"]);
     assert.deepEqual(asked, []);
     assert.equal(s.window.scrolls?.length, scrolls);
-    assert.deepEqual(s.events, [{ url: "https://site.test/a", driver, swap: "body", render: "server", refresh: true }]);
+    assert.deepEqual(s.events, [{ url: "https://site.test/a", driver, swap: "body", render: "server", status: 200, refresh: true }]);
     assert.equal(s.requests.at(-1).init.headers["X-Templstack-Navigate"], "1");
   });
 

@@ -20,7 +20,7 @@ import (
 // own. A struct that cannot be captured as a whole, one holding a form, is
 // still read through its paths, as o.Form.Error(o.Name), where the server
 // renders and a marker binds the expression; a view or a block cannot
-// build such a struct (docs/templates.md, "Shared field components").
+// build such a struct (docs/bindings.md, "Shared field components").
 //
 // A path's value is taken at render where the variable's was: selecting a
 // field of a struct value cannot panic. A chain through a pointer, which

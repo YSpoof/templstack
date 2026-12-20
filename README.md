@@ -15,10 +15,10 @@ Experimental. What works, each with its guide and its example
 (`examples/<name>`):
 
 - Templates in templ: reactive text and attributes, event handlers, form
-  fields, one page with `ui.Page`: `docs/templates.md`; `counter`,
+  fields, one page with `ui.Page`: `docs/templates.md`, `docs/bindings.md`; `counter`,
   `attributes`, `components`, `events`, `fields`, `single_page`.
 - Shared field components, with the error and the value of each submission:
-  `docs/templates.md`, `docs/forms.md`; `field_component`.
+  `docs/bindings.md`, `docs/forms.md`; `field_component`.
 - Expressions translated to JavaScript, the same result on both sides:
   `docs/expressions.md`; `expressions`. Integers, strings, structs,
   slices and function values in translated code: `docs/values.md`.
@@ -69,7 +69,8 @@ Experimental. What works, each with its guide and its example
 - Redirects, chosen statuses, the error hook: `docs/server.md`; `redirects`,
   `statuses`, `error_hook`.
 - Routing from files (layouts, error pages, groups, parameters, endpoints),
-  typed links, a trailing slash by choice: `docs/routing.md`; path rules:
+  typed links, a trailing slash by choice: `docs/routing.md`; the error page:
+  `docs/errorpage.md`; path rules:
   `docs/rules.md`; middleware, which also guards its directory's code unless marked `publiccode`
   (the code files load as `exprs-X.js` and `pages-X.js`, named by their
   content): `docs/middleware.md`; `routing`, `layouts`,
@@ -79,7 +80,9 @@ Experimental. What works, each with its guide and its example
   `ui.Hosts` or `ui.PlainHTTP`: `docs/trees.md`, `docs/listeners.md`, `docs/security.md`; `listeners`.
 - The page head: `docs/templates.md`; `page_head`.
 - Navigation in place, prefetch triggers, pending and current marks:
-  `docs/navigation.md`; `navigation`, `prefetch`, `marks`.
+  `docs/navigation.md`; `navigation`, `prefetch`, `marks`. Which links are
+  current (pagers, filters, the author's own `aria-current`):
+  `docs/currentlinks.md`; `marks`.
 - Layouts that stay on screen with their state while only the page is
   replaced, their shards, leave work and guards, and layouts fed by live
   data (`LiveState`, live shards): `docs/layouts.md`; `layouts`,
@@ -227,14 +230,15 @@ own (`unshare`).
 
 ## More
 
-- `docs/templates.md`, `reactivity.md`, `handlers.md`, `shards.md`, `server.md`,
-  `routing.md`, `trees.md`, `navigation.md`, `dev.md`: templates; derived values, effects,
+- `docs/templates.md`, `bindings.md`, `reactivity.md`, `handlers.md`, `shards.md`, `server.md`,
+  `routing.md`, `trees.md`, `navigation.md`, `dev.md`: templates; fields bound to signals and
+  shared field components; derived values, effects,
   toggles; handlers and events; re-rendering parts of a page; procedures; URLs; route trees, what
   each handler serves; links followed in place; `templstack generate` and
   `templstack dev`.
 - `docs/middleware.md`, `docs/middlewarecode.md`, `docs/middlewareruns.md`,
-  `docs/rules.md`, `docs/shardoptions.md`: middleware of
-  a directory, and its code served behind it unless marked `publiccode`; redirects and headers by path; when a shard asks (debounce,
+  `docs/errorpage.md`, `docs/rules.md`, `docs/shardoptions.md`: middleware of
+  a directory, and its code served behind it unless marked `publiccode`; the error page of a directory; redirects and headers by path; when a shard asks (debounce,
   polling, lazy loading).
 - `docs/layouts.md`, `docs/structure.md`, `docs/resources.md`,
   `docs/pageviews.md`: layouts that stay on screen across navigations;
@@ -279,9 +283,9 @@ own (`unshare`).
 - `docs/deploying.md`: builds behind one address, the `http.Server` and its
   timeouts, `ui.Hosts`.
 - `docs/expressions.md`, `docs/security.md`, `docs/securityanswers.md`,
-  `docs/securitystorage.md`, `docs/reference.md`: reactive expressions; what
-  to check and what the framework checks; headers, paths, directives,
-  limits.
+  `docs/securitystorage.md`, `docs/reference.md`, `docs/packages.md`: reactive
+  expressions; what to check and what the framework checks; headers, paths,
+  directives, limits; the API lines of the packages and the test helpers.
 
 ## License
 

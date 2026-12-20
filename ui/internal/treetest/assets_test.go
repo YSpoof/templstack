@@ -14,6 +14,7 @@ import (
 
 	"github.com/a-h/templ"
 
+	"github.com/yspoof/templstack/internal/render"
 	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/gen"
 	"github.com/yspoof/templstack/ui/internal/treetest/lan"
@@ -135,6 +136,72 @@ func TestTreeServiceWorker(t *testing.T) {
 		}
 	}()
 	ui.ServiceWorker(webH, ui.Worker{})
+}
+
+// TestTreeServiceWorkerNetwork: a tree's generated ServiceWorker passes
+// Worker.Network through to its build module, in production and in
+// development mode, and refuses a bad entry at start-up, naming it.
+func TestTreeServiceWorkerNetwork(t *testing.T) {
+	h := lan.ServiceWorker(lanH, ui.Worker{Network: []string{"/cleanup"}})
+	for _, dev := range []bool{false, true} {
+		restore := render.SwitchDev(dev)
+		r := httptest.NewRequest(http.MethodGet, "/_templstack/serviceWorkerBuild.js", nil)
+		r.Host = "127.0.0.1" // a local host: development mode refuses another
+		rw := httptest.NewRecorder()
+		h.ServeHTTP(rw, r)
+		restore()
+		if body := rw.Body.String(); rw.Code != 200 || !strings.Contains(body, "\nexport const network = [\"/cleanup\"];\n") {
+			t.Errorf("dev=%v: build module of lan: %d %s", dev, rw.Code, body)
+		}
+	}
+	defer func() {
+		if v, _ := recover().(string); !strings.Contains(v, `lan.ServiceWorker: Network: "/cleanup/": not a clean path`) {
+			t.Errorf("bad entry: panic %q, want one naming it", v)
+		}
+	}()
+	lan.ServiceWorker(lanH, ui.Worker{Network: []string{"/cleanup/"}})
+}
+
+// TestTreeServiceWorkerNetworkPreload: a tree's worker answers the
+// navigation preload of a page of Network 204 before the tree's handler,
+// in production and in development mode; the browser's own request and the
+// preload of another page reach it.
+func TestTreeServiceWorkerNetworkPreload(t *testing.T) {
+	calls := 0
+	counted := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		lanH.ServeHTTP(w, r)
+	})
+	h := lan.ServiceWorker(counted, ui.Worker{Network: []string{"/t/plain"}})
+	send := func(target string, preload bool) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodGet, target, nil)
+		r.Host = "127.0.0.1" // a local host: development mode refuses another
+		if preload {
+			r.Header.Set("Service-Worker-Navigation-Preload", "true")
+		}
+		rw := httptest.NewRecorder()
+		h.ServeHTTP(rw, r)
+		return rw
+	}
+	for _, dev := range []bool{false, true} {
+		restore := render.SwitchDev(dev)
+		for _, target := range []string{"/t/plain", "/t/plain/", "/t/plain?token=1"} {
+			calls = 0
+			if rw := send(target, true); rw.Code != http.StatusNoContent || calls != 0 {
+				t.Errorf("dev=%v: preload of %s: %d, next ran %d times", dev, target, rw.Code, calls)
+			}
+		}
+		for _, c := range []struct {
+			target  string
+			preload bool
+		}{{"/t/plain", false}, {"/t/scripts", true}} {
+			calls = 0
+			if send(c.target, c.preload); calls != 1 {
+				t.Errorf("dev=%v: %s preload=%v: next ran %d times, want 1", dev, c.target, c.preload, calls)
+			}
+		}
+		restore()
+	}
 }
 
 // runtimeDirOf returns the runtime directory the script element of a page

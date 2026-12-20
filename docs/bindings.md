@@ -1,0 +1,351 @@
+# Bindings and field components
+
+For someone who has read `docs/templates.md`. A form field binds to a signal
+in both directions: this page covers the bindings of package `rx` (`Bind`,
+`BindGroup`, `BindAt`, `BindField`) and the shared components that render a
+form's fields. The form itself is in `docs/forms.md`, the names and types of
+its fields in `docs/formfields.md`.
+
+## Shared field components
+
+A component that renders every field of a form takes the form, an id, the
+field's name and the value, and reads the error itself
+(`examples/field_component/field.templ`):
+
+```templ
+templ Field(f ui.Form[SignUp], id, name, label, value string) {
+	{{ eid := fieldID(id, name) }}
+	<p class="field">
+		<label for={ eid }>{ label }</label>
+		<input id={ eid } name={ name } value={ value } { Class("input", "input-error", f.Error(name) != "")... } aria-invalid={ If(f.Error(name) != "", "true", "false") } aria-describedby={ eid + "-error" }/>
+		<span id={ eid + "-error" } class="error" hidden?={ f.Error(name) == "" }>{ f.Error(name) }</span>
+	</p>
+}
+```
+
+`fieldID` is a Go function of the package that returns the id, or the name
+for an empty id. The component declares a local, `eid`, instead of writing
+its parameter (`{{ id = ... }}` stops a view: `writes parameter id: declare a
+local`), and calls a function of the package, since `cmp.Or` does not
+translate (`docs/expressions.md`).
+
+Called as `@Field(signUp, "", "Email", "Email", v.Email)`, with `v` from
+`signUp.Values(...)`; a nested field is named by its path,
+`@Field(signUp, "signup-city", "Address.City", "City", v.Address.City)`. Each
+expression that reads `f.Error(name)` captures the form and the name, so the
+error text, the class and `aria-invalid` follow each submission in place, and
+the server renders them for a failure without JavaScript. A generic
+component, `templ Field[T any](f ui.Form[T], name string)`, works too.
+
+In a row loop the component takes the row's field name from `f.Name`
+(`examples/form_rows/app.templ`, `docs/forms.md` "Rows"); its `f.Error(name)`
+then follows the error of that row's field, on the server and in place. Its
+id comes from the row's key, which stays when rows are renumbered:
+
+```templ
+for i, key := range keys.Get() {
+	{{ item := itemAt(v.Items, i, key) }}
+	@Field(order, "item-"+Format(key)+"-description", order.Name("Items", i, "Description"), "Description", item.Description)
+}
+```
+
+- Write `aria-invalid` with its value, `"true"` or `"false"`, so a screen
+  reader hears the error ("ARIA states take a value" in `docs/templates.md`).
+- `aria-describedby` names the error element, which is always there, hidden
+  while it is empty.
+- The id defaults to the field's name. A page that renders one name twice,
+  in two forms or a list, passes ids of its own: element ids, and with them
+  the label's `for` and the `aria-describedby` link, must be unique.
+- `{ f.Field(name)... }` on the input and `{ f.ErrorFor(name)... }` on the
+  error element write the name, the value a failure gives back and the two
+  aria attributes, set only while there is an error, with an id unique to
+  the form, its instance and the field (`docs/formfields.md`). The input
+  then takes no `name`, `aria-invalid` or `aria-describedby` of its own,
+  and the error element no `id`. A component that takes the value as a
+  parameter, as an edit form's, keeps `value={ value }`, which `Field`
+  leaves alone.
+
+The other controls take the same shape; only the element and how the value
+comes back after a failure differ (`invalid` stands for
+`If(f.Error(name) != "", "true", "false")`):
+
+```templ
+// A textarea: its content is the value. Bound, the generator writes the
+// marker alone (BindContentRef), and the content must agree with the signal.
+<textarea id={ eid } name={ name } { Bind(value)... } { Class("input", "input-error", f.Error(name) != "")... } aria-invalid={ invalid } aria-describedby={ eid + "-error" }>{ initial }</textarea>
+// A select: the option equal to the value is selected.
+<select id={ eid } name={ name } { Class(...)... } aria-invalid={ invalid } aria-describedby={ eid + "-error" }>
+	for _, c := range choices {
+		<option value={ c } selected?={ c == value }>{ c }</option>
+	}
+</select>
+// A checkbox: checked from a bool.
+<input type="checkbox" id={ eid } name={ name } checked?={ checked } { Class(...)... } aria-invalid={ invalid } aria-describedby={ eid + "-error" }/>
+```
+
+A bound select (`Signal[string]`, `selected` written by you from the initial
+value; `Bind` writes no `value` on it) and a bound checkbox (`Signal[bool]`,
+`checked` written by `Bind`, unless the checkbox writes its own) bind as in
+"Form fields" below.
+
+The plain options may also come in one struct, as `OptionsField` in the
+same file; the form and the bound signal stay parameters of their own, as
+in `examples/field_component`, whose page the browser renders.
+
+```templ
+type FieldOptions struct {
+	ID    string // "" for the name
+	Name  string
+	Label string
+}
+
+templ OptionsField(f ui.Form[SignUp], o FieldOptions, value Signal[string]) {
+	{{ eid := fieldID(o.ID, o.Name) }}
+	<input id={ eid } name={ o.Name } { Bind(value)... } { Class("input", "input-error", f.Error(o.Name) != "")... } aria-invalid={ If(f.Error(o.Name) != "", "true", "false") } aria-describedby={ eid + "-error" }/>
+	<span id={ eid + "-error" } class="error" hidden?={ f.Error(o.Name) == "" }>{ f.Error(o.Name) }</span>
+}
+```
+
+Called as `@OptionsField(signUp, FieldOptions{Name: "Email", Label:
+"Email"}, email)`. Each expression captures the field paths it reads,
+`o.Name`, `o.Label` ("Field paths" in `docs/expressions.md`). A struct that
+holds a form or a signal is no value the browser can build: in a page the
+browser renders, the call that builds it stops the view.
+
+- Still refused: a path through a pointer (`o *FieldOptions`: pass the struct
+  by value), a field of a function result, and a field of a variable of
+  another package.
+- A name that is a parameter or a field is not checked at generation, as a
+  constant `f.Error("Emial")` is: a name the form does not have shows no
+  error.
+- A handler is not a value to keep: pass it to the component as an argument
+  (`docs/templates.md`, "Handlers and refs passed to a component"), or write
+  it in the component on the signal or form it received,
+  `<button { on.Click(func() { value.Set("") })... }>`.
+- `Class` and `Style` stay a direct spread on the component's own element.
+
+## Form fields
+
+`{ Bind(signal)... }`, spread into a field, binds it to a signal in both
+directions. The browser picks the binding by the element and the signal's type:
+a text input, textarea or select with a `Signal[string]`, a checkbox with a
+`Signal[bool]`, a number or range input with a `Signal[int]` or
+`Signal[float64]`, a `<details>` with a `Signal[bool]` (its open state). Number
+text that does not parse leaves the signal unchanged.
+A number or range input also binds a `Signal[string]`, which holds the text the
+browser reports, `""` while it is not a number: what the form will submit, for
+`rx.ParseDecimal` to read (`docs/functions.md`). When the control corrects what
+is written to it (a range input moves a value into `min`, `max` and `step`, and
+the empty text becomes its default), the signal follows what it shows, unless
+it shows an optimistic value. The server writes `value` (the text form) or `checked`; on a textarea, a select
+or an input that writes its own `value`, no `value` attribute, and on a checkbox
+that writes its own `checked`, no second one. A `value` or `checked` inside a
+conditional attribute, or written `checked?={ ... }`, is not the field's own.
+A Go helper cannot see the element: on those it returns `ref.BindContentRef`
+instead of `ref.BindRef`, and on a `<details>` it wraps the binding in
+`ref.OpenRef`. `BindGroup(signal, value)` binds a radio button to a
+`Signal[string]`; it writes the button's `value` and `checked`, and
+generation refuses a `value` or `checked` attribute written on the element
+beside it, also a conditional or `?=` one; a spread (`{ attrs... }`, and a
+reactive attribute, which becomes one) is not checked. From `examples/fields/app.templ`:
+
+```templ
+{{ name := State(ctx, "Ada") }}
+{{ note := State(ctx, initialNote) }}
+<input type="text" class="name" { Bind(name)... }/>
+<textarea class="note" { Bind(note)... }>{ initialNote }</textarea>
+<input type="checkbox" class="news" { Bind(news)... }/>
+<input type="number" class="age" { Bind(age)... }/>
+<input type="range" class="volume" min="0" max="1" step="0.25" { Bind(volume)... }/>
+<select class="color" { Bind(color)... }>
+	for _, c := range []string{"red", "green", "blue"} {
+		<option value={ c } selected?={ c == initialColor }>{ c }</option>
+	}
+</select>
+```
+
+A number control corrects a value to fit it, and the signal follows what it
+shows: an `<input type="range">` clamps the signal bound to it to its `min`
+and `max` and rounds it to its `step` (`browser/model.js`), also a value
+another control set and the value the page renders with. A second control
+bound to the same signal, a number field, say, cannot hold a value outside
+the range: bind it to a signal of its own when the server is to refuse such
+a value.
+
+On a `<details>` the server writes `open` while the signal is true, and the
+signal follows every toggle, whoever made it: the visitor, the browser closing
+the others of a `name` group, a script, a handler's `Set` (`examples/toggles`).
+Give each `<details>` of a `name` group its own signal: with one shared signal
+the browser's closing of the others writes false back, and the group ends
+closed. `BindField` and `BindAt` bind it to a `bool` field the same way. The
+generator refuses another type there, and `Lazy` and `Debounce`. Prefer it to
+`open?={ more.Get() }`: a one-way attribute is written again at every render
+and closes a panel the visitor opened, while a bound one keeps what the visitor
+chose, and still lets code close it (`more.Set(false)`) or open it when a field
+inside shows an error (`more.Set(true)`). Do not also set the signal in a click
+handler on the `<summary>`: the click already toggles the element.
+
+```templ
+<details { Bind(more)... }>
+	<summary>Advanced</summary>
+	<button type="button" { on.Click(func() { more.Set(false) })... }>close</button>
+</details>
+```
+
+A script of your own that writes a bound field (an input mask, a custom select
+over a hidden `<select>`) sets the property and dispatches the event the
+binding listens for: `input` or `change` after setting `value` on a text input,
+textarea or select; `input` on a number or range input; `change` after setting
+`checked` on a checkbox or radio button; nothing after setting `open` on a
+`<details>`, whose `toggle` the browser fires. With `Lazy` the signal waits for
+`change`; with `Debounce`, `input` writes after the delay and `change` at once.
+A write from the signal into the field sets the property and dispatches no
+event, and there is no hook for a script to observe it (the runtime events
+`templstack:shard` and `templstack:error`, `docs/reference.md`, do not report
+it): a script that must
+reformat after a signal change sees only the changes it is told about, such
+as an application event a handler dispatches with `Dispatch` beside its `Set`
+(`docs/handlers.md`). `browser/test/runtime.model.script.test.mjs` checks each
+case.
+
+`Bind(q, Debounce(300*time.Millisecond))` and `Bind(q, Lazy)` make the write
+to the signal wait while the field shows the typing
+(`docs/handleroptions.md`).
+
+### A bound select or textarea
+
+A binding on a `<select>` or a `<textarea>` writes only the binding, for
+`Bind`, `BindAt`, `BindField` and `f.Field` alike: the first paint, and a page
+without script, show what the markup says, so a select without `selected`
+shows its first option whatever the signal or the row holds. Write
+`selected?={ ... }` on each option, and the textarea's content between its
+tags, yourself, from the value the binding starts with; when the page starts,
+the browser writes the signal's value into the field, and the two agree. On an
+input the binding writes `value`, and on a checkbox `checked`, itself. A
+`<select multiple>` cannot be bound. Reactive text is not allowed between a
+textarea's tags, so do not read the signal there. In a keyed row:
+
+```templ
+for _, row := range rows.Get() {
+	<select { BindAt(rows, row.Key, "Kind")... }>
+		<option value="book" selected?={ row.Kind == "book" }>book</option>
+		<option value="film" selected?={ row.Kind == "film" }>film</option>
+	</select>
+}
+```
+
+### A field of a row, by key
+
+A list of rows is a signal of a slice of structs. `BindAt(rows, key, "Field")`
+binds a field to one field of the row whose `Key` field equals `key`:
+
+```templ
+for _, row := range rows.Get() {
+	<input type="number" step="0.01" { BindAt(rows, row.Key, "Price")... }/>
+	<input type="checkbox" { BindAt(rows, row.Key, "Done")... }/>
+}
+```
+
+- The row is found by its `Key`, never by its position, so the binding stays
+  on its row when rows are added, removed or renumbered. The first row with
+  the key counts. `Key` is an `int` or a `string` (or a named type of one) and
+  `key` has the same type: `BindAt(rows, ID(1), "Price")` for `Key ID`.
+- The field is a field of the row of type `string`, `bool`, `int` or `float64`,
+  or a named type of one, other than `Key`; an embedded field, and a field
+  promoted from one, is not bound. The elements, the options (`Lazy`,
+  `Debounce`) and the parse rules are those of `Bind` for a signal of the
+  field's type, with the pairs above (`string` on a number or range input
+  too).
+- A write replaces that one row in a new slice and sets the signal, so every
+  reader of the signal runs as after any `Set`. A key that no row has shows the
+  field's zero value, and what is written to it is dropped: the browser's
+  console says so once in development mode. Keep a row per key in the signal.
+- The server writes `value` (or `checked`) from the row in the signal; on a
+  select or a textarea nothing but the binding ("A bound select or textarea"
+  above). The
+  marker `data-ts-model` holds the signal, the key and the field's name:
+  `[SIGNAL, KEY, FIELD]`. Write no `value` of your own on an input bound this
+  way: the generator would write the marker alone and two sources would
+  disagree.
+- `templstack generate` checks the call: the first argument is a signal of a
+  slice of structs, the row has a `Key` of the key's type, and a constant field
+  name is a field of the row, not `Key`, of a type `Bind` takes. A field named
+  by a variable is checked when the template renders, as `f.Name` is. A Go
+  helper calls `ref.BindAtRef(ctx, rows, key, field)`, or
+  `ref.BindAtContentRef` for a textarea, a select, an input that writes its own
+  `value` and a checkbox that writes its own `checked`.
+
+`examples/form_rows` binds the quantity and the price of each row this way
+(`docs/forms.md`, "Rows").
+
+A row input shared by lists of several row types is a component generic
+over the row, which takes the signal, the key and the field's name as its
+own parameters:
+
+```templ
+templ RowField[R any](rows Signal[[]R], key int, field string) {
+	<input { BindAt(rows, key, field)... }/>
+}
+
+@RowField(lines, l.Key, "Note")
+@RowField(items, it.Key, "Price")
+```
+
+- The component has one browser form for every row type: the browser takes
+  the field's kind from the signal's type when it runs.
+- `templstack generate` checks each call by its row type, with the messages
+  above, prefixed by the call: `RowField(lines, l.Key, "Nope"): Line has no
+  field "Nope"`; on `<details>` the field is a bool. A key generic too,
+  `key K` with `K ~int | ~string`, is checked the same way. A constant
+  `"Key"` written in the generic component is an error there, once.
+- It follows the field's name from calls in `.templ` files, through calls
+  by name of generic components of the same package or of another package
+  of the same module (or one the same `templstack generate` run generates),
+  where the name is a constant, `f.Name(...)` with constant parts, a field
+  of a struct literal, or a parameter or a field of one, at most eight
+  fields deep. Everything else is checked when the template renders, the
+  same check as for a variable field: a component of another module, a
+  method of a generic type, a component held in a variable, a call from a
+  `.go` file, a name computed at run time. The server's render panics,
+  naming the field (`rx.BindAt: app.Line has no field "Nope"`): the
+  visitor's request gets a 500 with the error page, and the message is
+  logged.
+- The rows and the key are parameters of the component itself: read from a
+  struct of options (`o.Rows`) they stop the block (`binds rows by o.Rows
+  ... takes the rows and the key as its own parameters`), and a struct that
+  holds a signal does not reach the browser in any case.
+- `BindAt(...)` itself passed to a component as attributes is a generation
+  error: its form depends on the element it is spread on. Spread it on the
+  element inside the component, and pass the component the rows, the key
+  and the field's name.
+
+### A field of a struct
+
+A dialog of several values keeps them in one signal of a struct.
+`BindField(s, "Field")` binds a field to one field of the struct `s` holds,
+with no handler per field:
+
+```templ
+{{ car := State(ctx, Car{Model: "Golf", Year: 2020}) }}
+<input type="text" { BindField(car, "Model")... }/>
+<input type="number" { BindField(car, "Year", Lazy)... }/>
+<p>{ car.Get().Model } { car.Get().Year }</p>
+```
+
+- The field is one the struct declares itself, of type `string`, `bool`, `int`
+  or `float64` or a named type of one, as for `BindAt`. The elements, the
+  options and the parse rules are those of `Bind` for a signal of the field's
+  type.
+- A write sets the signal to a copy of the struct with that one field
+  changed: the other fields keep their values and every reader of the signal
+  runs once. The form field shows the signal's value when anything else sets
+  it.
+- The server writes `value` (or `checked`) from the struct; the marker holds
+  the signal and the field's name in a list: `[SIGNAL, [FIELD]]`.
+- `templstack generate` checks that the signal holds a struct and that a
+  constant field name is a field it binds, with `BindAt`'s messages, naming
+  `BindField`. A Go
+  helper calls `ref.BindFieldRef(ctx, s, field)`, or `ref.BindFieldContentRef`
+  where `Bind`'s helper is `ref.BindContentRef`.
+
+`examples/fields` binds two fields of a `Car` signal this way.

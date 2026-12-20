@@ -21,16 +21,12 @@ import { announceFailure } from "./appEvents.js";
 import { countRequest, handOver } from "./busy.js";
 import { awaitRun } from "./device.js";
 import { isShardName } from "./policy.js";
-import { joinLiveResource } from "./live.js";
-import { failure, post, redirectOf } from "./procedure.js";
+import { joinLiveResource, liveCatchUp } from "./live.js";
 import { NotYet, bookkeeping, computed, observed, runtimeState, signal, untracked, whenFlushed } from "./reactive.js";
+import { answer, failed } from "./resourceAnswer.js";
 import { optionLimits } from "./shardMarker.js";
-import { reread } from "./shardTiming.js";
 import { keyOf, reportSkipped } from "./signalTable.js";
-import { refusalText } from "./stale.js";
 import { check, decodeTyped, encodeArgument } from "./wire.js";
-
-const resourcePath = "/_templstack/resource/";
 
 /**
  * maxSets is how many sets one request carries at most, the server's
@@ -44,12 +40,6 @@ export const maxSets = 32;
  * vary or a debounced search does not grow it for the page's life.
  */
 export const maxUnshown = 256;
-
-/**
- * resourceHeader names the resources a procedure's or form's answer
- * refreshed (cx.Refresh), joined by ",".
- */
-export const resourceHeader = "X-Templstack-Resources";
 
 /** none is the value of an entry that has none yet. */
 const none = Symbol("no value");
@@ -186,7 +176,7 @@ const settle = (state, entry) => {
  * forget removes entry from the cache: an answer for it is ignored, and
  * what read it reads again when next read.
  */
-const forget = (state, entry) => {
+export const forget = (state, entry) => {
   state.entries.delete(entry.key);
   state.queued.delete(entry);
   state.lost.delete(entry);
@@ -198,7 +188,7 @@ const forget = (state, entry) => {
  * wanted reports whether entry is still read: by a binding the page shows,
  * or by a handler that waits for it or stopped at it (force).
  */
-const wanted = (entry) => entry.forced || entry.waiters.length > 0 || observed(entry.cell);
+export const wanted = (entry) => entry.forced || entry.waiters.length > 0 || observed(entry.cell);
 
 /**
  * land gives entry value: its readers run again, its waiters go on.
@@ -330,7 +320,7 @@ const request = async (state, sets) => {
  * or { error }: values land, failures set Failed() of the name and
  * announce templstack:error, a success clears it.
  */
-const settleAll = (state, settled) => {
+export const settleAll = (state, settled) => {
   let failure = null;
   let landed = false;
   for (const [entry, item] of settled) {
@@ -350,63 +340,12 @@ const settleAll = (state, settled) => {
 };
 
 /**
- * failed is the error of a set that failed: short is what Failed() shows,
- * status the answer's HTTP status, 0 when there was none.
- */
-const failed = (name, short, status, cause) => failure(name, short, short, cause, status, "resource");
-
-/**
- * answer sends the request of sets and returns { items }, one { value } or
- * { error } per set, or { redirect }. A request that fails as a whole gives
- * each set its error: network, status N, stale page or malformed response.
- * One that got no answer is sent again while wanted(), a set of it still
- * the latest of its entry and read (reread).
- */
-const answer = async (cache, name, sets, signal, wanted) => {
-  const all = (error) => ({ items: sets.map(() => ({ error })) });
-  let response;
-  try {
-    const text = JSON.stringify(sets.map((entry) => entry.args));
-    response = await reread(() => post(cache.fetch, resourcePath + encodeURIComponent(name), text, signal), signal, wanted);
-  } catch (error) {
-    return all(failed(name, "network", 0, error));
-  }
-  if (!response.ok) return all(failed(name, refusalText(response), response.status));
-  const to = redirectOf(response);
-  if (to !== null) return { redirect: to };
-  let items;
-  try {
-    items = await response.json();
-    check(Array.isArray(items) && items.length === sets.length, "not one item per set");
-  } catch (error) {
-    return all(failed(name, "malformed response", response.status, error));
-  }
-  return { items: items.map((item) => outcomeOf(name, item, response.status)) };
-};
-
-/**
- * outcomeOf returns what the item of a set of resource name says, in an
- * answer of status: { value }, or { error } for [STATUS] or an item that
- * does not decode.
- */
-const outcomeOf = (name, item, status) => {
-  if (Array.isArray(item) && item.length === 1 && Number.isInteger(item[0]) && item[0] >= 400 && item[0] <= 599) {
-    return { error: failed(name, `status ${item[0]}`, item[0]) };
-  }
-  try {
-    return { value: decodeTyped(item) };
-  } catch (error) {
-    return { error: failed(name, "malformed response", status, error) };
-  }
-};
-
-/**
  * refresh asks again for every entry of state the page shows or a handler
  * waits for, now, but those of skip, and drops the others: an answer under
  * way for one is ignored. It returns the entries it asked for; quiet ones
  * do not count in Pending().
  */
-const refresh = (state, skip = new Set(), quiet = false) => {
+export const refresh = (state, skip = new Set(), quiet = false) => {
   state.refreshed = ++state.cache.refreshes;
   const asked = [];
   for (const entry of [...state.entries.values()]) {
@@ -463,7 +402,7 @@ const liveOf = (state) => {
  * at once when it asked for none, follows one under way or waits, or when
  * the page was left.
  */
-const liveRefresh = (state, done, skip = new Set()) => {
+export const liveRefresh = (state, done, skip = new Set()) => {
   // A page that was left asks nothing, and nothing of it settles any more.
   if (state.cache.controller.signal.aborted) {
     done();
@@ -493,7 +432,7 @@ const liveRefresh = (state, done, skip = new Set()) => {
  * followLive asks for one more live refresh after the one under way,
  * skipping the entries both skip.
  */
-const followLive = (live, skip) => {
+export const followLive = (live, skip) => {
   live.again = live.again === null ? skip : new Set([...live.again].filter((entry) => skip.has(entry)));
 };
 
@@ -623,7 +562,9 @@ export const resourceStamp = (ctx) => ctx.resources.refreshes;
  * skipped by the stamp; one that held another generation asks again for
  * the sets it shows that the fill did not bring, one whose last request
  * failed for all (liveRefresh), once the bindings the fill is for ran: it
- * changed since the page read it.
+ * changed since the page read it. One of another generation than the one
+ * the live connection knows current asks there instead (live.js
+ * liveCatchUp); one whose frame waits for a mutation keeps that frame's.
  */
 export const fillResources = (ctx, table, stamp = resourceStamp(ctx)) => {
   if (table.problem !== null) return;
@@ -648,138 +589,14 @@ export const fillResources = (ctx, table, stamp = resourceStamp(ctx)) => {
     const state = stateOf(ctx.resources, name);
     if (state.refreshed > stamp) continue;
     const held = state.gen;
-    state.gen = gen;
-    // Once the bindings the fill is for have read what they show.
+    // A frame that waits for a mutation's answer keeps its generation: the
+    // answer settles it by generation (refreshResources).
+    if (state.live?.held !== true) state.gen = gen;
+    // Once the bindings the fill is for have read what they show. One of
+    // another generation than the live connection knows current asks once
+    // there, for every set (live.js liveCatchUp).
+    if (liveCatchUp(ctx.resources.root, liveOf(state).member)) continue;
     if (untracked(() => state.failed.get()) !== "") queueMicrotask(() => liveRefresh(state, () => {}));
     else if (held !== null && held !== gen) queueMicrotask(() => liveRefresh(state, () => {}, filled.get(state)));
   }
 };
-
-/**
- * dropUnobserved removes from the page's cache the entries nothing shows or
- * waits for, when a procedure call or a form submission is sent: it may
- * change them, and a later read asks again. The entries the page shows stay
- * until the mutation's answer refreshes them.
- */
-export const dropUnobserved = (ctx) => {
-  for (const state of ctx.resources.names.values()) {
-    for (const entry of [...state.entries.values()]) if (!entry.waiting && !wanted(entry)) forget(state, entry);
-  }
-};
-
-const utf8 = new TextEncoder();
-
-/**
- * rideResources returns the rides of a mutation that declares the
- * resources names, sent with it when it leaves: each set of theirs the
- * page of ctx shows or a handler waits for, in the order of names and of
- * the sets, at most maxSets, whose text, [NAME, ARGS], fits room bytes as
- * measure counts it (UTF-8 by default); a set left out is asked for after
- * the answer. Each ride is { name, state, entry, text, stamp }, stamp the
- * cache's count of refreshes when it left. The rides end with the
- * mutation's answer (refreshResources) or without one (releaseReads).
- */
-export const rideResources = (ctx, names, room, measure = (text) => utf8.encode(text).length) => {
-  const rides = [];
-  const stamp = resourceStamp(ctx);
-  for (const name of names) {
-    const state = ctx.resources.names.get(name);
-    for (const entry of state?.entries.values() ?? []) {
-      if (rides.length === maxSets) break;
-      const text = JSON.stringify([name, entry.args]);
-      const bytes = measure(`${text},`);
-      if (!wanted(entry) || bytes > room) continue;
-      room -= bytes;
-      rides.push({ name, state, entry, text, stamp });
-    }
-  }
-  for (const state of new Set(rides.map((ride) => ride.state))) state.riding++;
-  return rides;
-};
-
-/**
- * readsText is the JSON array of rides, the value of a call's "resources"
- * and of a submission's pair _resources.
- */
-export const readsText = (rides) => `[${rides.map((ride) => ride.text).join(",")}]`;
-
-/**
- * takeLive returns [the answer body without its member live, the member]:
- * the generations of the live resources whose items ride in a mutation's
- * answer, [[NAME, GEN]...], each name once, GEN from 1 to 2^53 - 1, only
- * beside "resources"; [] without it. It throws for any other value.
- */
-export const takeLive = (body) => {
-  if (body === null || typeof body !== "object" || !Object.hasOwn(body, "live")) return [body, []];
-  const { live, ...rest } = body;
-  const valid = (pair) => Array.isArray(pair) && pair.length === 2 && isShardName(pair[0]) && Number.isSafeInteger(pair[1]) && pair[1] >= 1;
-  const once = Array.isArray(live) && new Set(live.map((pair) => pair?.[0])).size === live.length;
-  if (!Object.hasOwn(rest, "resources") || !once || live.length === 0 || !live.every(valid)) throw new Error("malformed member live");
-  return [rest, live];
-};
-
-/**
- * refreshResources refreshes the resources names on the page of ctx, the
- * names of a mutation's X-Templstack-Resources, once its answer was read:
- * rides are those the mutation sent, items the answer's, one per ride
- * (none when it carries none; null for a set it did not run), live the
- * answer's generations (takeLive). The item of a ride of a refreshed name
- * lands, a value or a failure as its own request's would, unless the set
- * left the cache or its name was refreshed since the ride left (that
- * request is newer than the mutation's). A name that landed holds the
- * answer's generation, as after a fill (member l): a frame of it asks
- * nothing. A live refresh held while the mutation ran (liveRefresh) is
- * settled by the generation it was for; otherwise it asks, once no
- * mutation rides the name: with the name's refresh, every set shown, the
- * landed ones too, else on its own. Then each name is refreshed as
- * without rides, the landed sets left out: one request per name for the
- * sets that did not ride. A name the page holds nothing of is ignored.
- * Items that are not one per ride land none.
- */
-export const refreshResources = (ctx, names, rides = [], items = [], live = []) => {
-  const gens = new Map(live);
-  const landed = new Map(); // state -> [entry, outcome] of the rides that land
-  rides.forEach((ride, i) => {
-    const { name, state, entry, stamp } = ride;
-    const item = items.length === rides.length ? items[i] : null;
-    if (item === null || !names.includes(name) || state.refreshed > stamp || state.entries.get(entry.key) !== entry) return;
-    entry.version++; // an answer under way for it is older
-    state.queued.delete(entry);
-    if (!landed.has(state)) landed.set(state, []);
-    landed.get(state).push([entry, outcomeOf(name, item, 200)]);
-  });
-  const skip = new Set();
-  for (const [state, list] of landed) {
-    const gen = gens.get(state.name);
-    if (gen !== undefined && state.live?.held === true) {
-      if (gen === state.gen) state.live.held = false; // the frame held was of this generation
-    } else if (gen !== undefined) state.gen = gen;
-    settleAll(state, list);
-    for (const [entry] of list) skip.add(entry);
-  }
-  const riding = new Set(rides.map((ride) => ride.state));
-  for (const state of riding) state.riding--;
-  // takeHeld ends a live refresh held on state once no mutation rides it,
-  // and tells whether there was one.
-  const takeHeld = (state) => {
-    if (state.riding > 0 || state.live?.held !== true) return false;
-    state.live.held = false;
-    return true;
-  };
-  for (const name of names) {
-    const state = ctx.resources.names.get(name);
-    if (state === undefined) continue;
-    const asked = takeHeld(state) ? new Set() : skip;
-    // A live refresh under way is followed by one more, after it: never two
-    // requests of a name at once.
-    if (state.live?.sent != null) followLive(state.live, asked);
-    else refresh(state, asked);
-  }
-  for (const state of riding) if (takeHeld(state)) liveRefresh(state, () => {});
-};
-
-/**
- * releaseReads ends rides, those of a mutation that got no answer to land
- * (a failure, a body without them): a live refresh held meanwhile asks.
- */
-export const releaseReads = (rides) => refreshResources(null, [], rides);

@@ -1,0 +1,8 @@
+package kit
+
+import . "github.com/yspoof/templstack/rx"
+
+// SearchBox is a field bound to the signal it is given.
+templ SearchBox(q Signal[string]) {
+	<input type="search" { Bind(q)... }/>
+}

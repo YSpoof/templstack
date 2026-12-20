@@ -1,0 +1,37 @@
+package freshload
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Edit is a stored draft and two forms: Save redirects to /edit?saved=1,
+// Touch to /edit?saved=1 as well, the address it is submitted from there;
+// both set a flash, which the layout shows.
+//
+//templstack:page
+templ Edit() {
+	{{ saved := QueryFlag(ctx, "saved") }}
+	{{ d := draft.Get(ctx) }}
+	{{ v := save.Values(Draft{Title: d.Title}) }}
+	@ui.Head() {
+		<title>{ "Edit · version " + strconv.Itoa(d.Version) }</title>
+	}
+	<h1>Edit</h1>
+	<p class="current">{ "Title: " + d.Title }</p>
+	if saved.Get() {
+		<p class="saved">Saved.</p>
+	}
+	<form id="save" { save.Attrs()... }>
+		<input name="Title" value={ v.Title }/>
+		<button>Save</button>
+	</form>
+	<form id="touch" { touch.Attrs()... }>
+		<input type="hidden" name="Why" value="touch"/>
+		<button>Touch</button>
+	</form>
+	<a id="again" href="/edit">Edit again</a>
+}

@@ -159,9 +159,10 @@ func (r *rewriter) openPaths(call *ast.CallExpr, open map[*types.Func][]pathUse)
 
 // pathSource returns the path that e, a path in the component fn, passes
 // with sel the fields selected of it: a constant, f.Name with constant
-// parts, or a struct literal's field of one, with the node that writes it; or the index of fn's parameter it is a field of, with
-// the fields selected of that (a block or a view writes no parameter);
-// false for any other.
+// parts, or a struct literal's field of one, with the node that writes it;
+// or the index of fn's parameter it is a field of, with the fields
+// selected of that, at most maxPathFields (a block or a view writes no
+// parameter); false for any other.
 func (r *rewriter) pathSource(fn *types.Func, e ast.Expr, sel string) (path string, param int, at ast.Node, ok bool) {
 	names := strings.Split(sel, ".")[1:]
 	for len(names) > 0 {
@@ -170,7 +171,14 @@ func (r *rewriter) pathSource(fn *types.Func, e ast.Expr, sel string) (path stri
 			break
 		}
 		if e = r.litField(lit, names[0]); e == nil {
-			return "", -1, lit, true // a field the literal leaves out: ""
+			// A field the literal leaves out is "", or a nil pointer,
+			// which no path reaches a name through.
+			if field, _, _ := types.LookupFieldOrMethod(r.pkg.Info.TypeOf(lit), false, r.pkg.Types, names[0]); field != nil && len(names) > 1 {
+				if _, isPtr := field.Type().Underlying().(*types.Pointer); isPtr {
+					return "", -1, nil, false
+				}
+			}
+			return "", -1, lit, true
 		}
 		names = names[1:]
 	}
@@ -196,11 +204,17 @@ func (r *rewriter) pathSource(fn *types.Func, e ast.Expr, sel string) (path stri
 		}
 		rest, e = "."+s.Sel.Name+rest, s.X
 	}
-	if param = paramIndex(r.pkg.Info, fn, e); param < 0 {
+	if param = paramIndex(r.pkg.Info, fn, e); param < 0 || strings.Count(rest, ".") > maxPathFields {
 		return "", -1, nil, false
 	}
 	return rest, param, nil, true
 }
+
+// maxPathFields bounds the fields of a parameter that a path pathSource
+// follows selects: a component that passes a field of a pointer field on
+// to itself, @Fields(f, c.Next), makes a path one field longer on each pass
+// of a fixed point. Beyond it the generator cannot follow the path.
+const maxPathFields = 8
 
 // compositeLit returns the struct literal e is, or that e takes the
 // address of, or nil.

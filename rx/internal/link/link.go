@@ -14,4 +14,7 @@ var (
 	// reference of its translated expression and that expression's
 	// captures.
 	SetDerived func(c any, ref string, captures []any)
+	// RenderKey marks the URL state c, made by rx.Query or rx.QueryFlag, as
+	// a render key: its binding carries "render".
+	RenderKey func(c any)
 )

@@ -9,7 +9,7 @@
 import { get, has, ownerDocument } from "./dom.js";
 import { check } from "./wire.js";
 import { parseTrigger } from "./options.js";
-import { delayed, eventView, listenOwned, reportFailure } from "./handlers.js";
+import { delayed, eventView, listenOwned, reportFailure, startPath } from "./handlers.js";
 import { withRun } from "./optimistic.js";
 import { addLeave } from "./leave.js";
 import { addAnnounced } from "./appEvents.js";
@@ -154,8 +154,10 @@ export const bindTrigger = (el, field, ref, handler, owner, timers = timersOf(ow
   const start = (...args) =>
     withRun((run) => {
       run.timers = timers;
-      // rx.Dispatch in a trigger with values (on.SizeChange) sends from el.
+      // rx.Dispatch in a trigger with values (on.SizeChange) sends from el,
+      // or from its path at the start once an update removed it.
       run.target = el;
+      run.path = startPath(el);
       return reportFailure(ref, () => handler(...(args.length > 0 ? args : [eventView(el, {})]), run));
     });
   triggers[trigger.name](el, trigger, start, owner, ref);

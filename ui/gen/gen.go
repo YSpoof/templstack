@@ -289,7 +289,7 @@ func Attach(t *RouteTree, m *Middleware, pkg string) { link.Attach(t, m, pkg) }
 // package's generated ServiceWorker calls: its build module lists t's
 // exprs.js and pages.js.
 func TreeWorker(t *RouteTree, next http.Handler, w Worker) http.Handler {
-	return link.TreeWorker(t, next, w.PublicFiles, w.Source)
+	return link.TreeWorker(t, next, w.PublicFiles, w.Network, w.Source)
 }
 
 // Install returns w and r with the request record of the framework, which

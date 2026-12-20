@@ -227,105 +227,10 @@ above both, or give one of them another URL` (`testdata/errors/sharedurl`).
 
 ## The error page
 
-`examples/layouts/app.templ`:
-
-```templ
-// Missing is the root's error page, for a path no directory below answers.
-//
-//templstack:error
-templ Missing(status int) {
-	<h1 class="missing">Not found</h1>
-	<p>Nothing lives at <code>{ ui.Request(ctx).URL.Path }</code>.</p>
-}
-```
-
-The signature is `func(status int)`; `status` is 404, 500, or the status from
-400 to 599 a page, layout or Go page function chose with `ui.Fail`. A directory holds
-one, exported below the root. For a path that names no page, any method,
-the directory whose URL starts the path decides: where two such directories
-differ at a segment, the one with the literal there wins over the one with a
-parameter (as the mux prefers it), else the deeper one; none: the nearest above.
-The error page and the middleware of an unknown path are always those of the same
-directory (`golden/guardbeside`: `/admin/reports/x` is `admin`'s, not that of
-the parameter directory `{team}/reports` beside it). The
-page renders inside the layouts of its directory and above, with status 404. A
-page that fails (an error or a panic; the log has it, the page none) gets the
-nearest error page from its own directory, with status 500. A layout that cannot
-take a path's parameter is skipped with its error page: `/shop/abc/nothing` gets
-that of `shop`, not of `shop/item` (`golden/errorpages`). A middleware that
-refuses with `ui.ErrorPage(w, r, status)` gets the error page of its own
-directory or the nearest above, inside the layouts above it, never one of a
-directory below (`docs/middleware.md`, What a guard answers a navigation in
-place).
-
-Two directories that are not groups and give one URL (`my_admin` and `my-admin`
-are both `/my-admin`; also through a group, or parameters of other names) with
-other error pages or other middleware are a generation error: which one an
-unknown path below the URL reaches would depend on their names. The message
-reads `directory my_admin has the URL /my-admin, as directory my-admin has, but
-other middleware serves it, so which one runs for an unknown path below
-/my-admin would depend on the directories' names: put the middleware in a
-directory above both, or give one of them another URL`; for error pages, `but
-other error pages serve the paths below it`.
-
-An error page cannot be `bare`: `//templstack:error` takes no arguments, and the
-page renders inside the layouts of its directory and above. For one without the
-root layout, put the pages in a group directory with its own
-`//templstack:layout bare` and `//templstack:error`; the pages that fail there
-get it, an unknown path still the root's (`golden/groups/shop` shows a group
-with a layout and an error page).
-
-When the nearest error page, or a layout around it, fails to render, the next
-one up is tried, and so on; the status stays 404, 500 or the chosen one throughout
-(`golden/fallback`: `/broken` gives `app.Oops` with 500 because the layout of
-`broken` fails). The plain answer comes only when none renders. Without an error
-page an unknown path gets an empty 404 and a failing page a plain 500
-(`golden/noerror`); when every error page fails the answer is the plain one too
-(`golden/brokenerror`). A page's URL with another method keeps its 405. A page
-can decide that its data does not exist: `posts/post.templ` wraps its answer
-with `@ui.NotFound(missing(id))` when `find(id)` finds no post: status 404.
-An error page sets its title with `@ui.Head()` as a page does
-(`posts/oops.templ`: `No such post`); what the failed page set does not reach
-it (`TestPageHeadErrorPages`).
-
-A page, layout or Go page function that renders `@ui.Fail(status)` gets the
-nearest error page from the page's directory, rendered with that status and
-the page header, so a link to it shows it in place; without an error page the
-answer is the plain one of the status, without the header, and a link to it
-loads as a document (`docs/server.md`, Failing with a status). Generated
-route code is the same. An error page written as `if status == 404 { ... }
-else { ... }` shows its `else` branch for a chosen 403; a `switch` names the
-statuses it expects (`examples/statuses/app.templ`):
-
-```templ
-//templstack:error
-templ Missing(status int) {
-	<h1 class="status">{ strconv.Itoa(status) } { http.StatusText(status) }</h1>
-	switch status {
-		case 401:
-			<p>Say who you are: <a href="/staff?as=grace">/staff?as=grace</a>.</p>
-		case 403:
-			<p>Only the lead of the team may enter <code>{ ui.Request(ctx).URL.Path }</code>.</p>
-		case 404:
-			<p>Nothing lives at <code>{ ui.Request(ctx).URL.Path }</code>.</p>
-	}
-	<p><a href="/">Home</a></p>
-}
-```
-
-A `Fail` inside an error page, or inside a layout around it, makes that error
-page fail without a log line: the next one up is tried, the status unchanged.
-So a guard in a layout is safe: an error page under the guarded layout fails
-the same way, and the one above it renders. Each error page under the guard is
-tried first, a cost bounded by the tree's depth; `examples/statuses` puts its error
-page in the root, above the guarded `staff`, so it renders at once. HTTP
-asks for a `WWW-Authenticate` header with 401; browsers accept the status
-without it, and a handler around the program's can add it.
-
-`//templstack:notfound` is gone: `app.go:5:1: //templstack:notfound is replaced by
-//templstack:error: write //templstack:error above templ Name(status int), which renders
-for a path that names no page (status 404) and for a page that fails (status
-500)`.
+The error page is the template marked `//templstack:error`: it answers a path
+that names no page (status 404), a page that fails (status 500) and a status a
+page chose with `ui.Fail`. Which directory's one answers, how it renders, the
+fallback when it fails and the scripts of its body are in `docs/errorpage.md`.
 
 ## Endpoints
 

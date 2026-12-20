@@ -1,0 +1,47 @@
+package genericbindat
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/genericbindat/kit"
+)
+
+// Home binds fields of two row types through one generic component, its
+// field a constant at each call, through a second generic component that
+// passes its parameters on, and through one of another package.
+//
+//templstack:page
+templ Home() {
+	{{ lines := State(ctx, []Line{{Key: 1, Note: "a", Qty: 2}}) }}
+	{{ items := State(ctx, []Item{{Key: 7, Title: "b", Price: 1.5}}) }}
+	{{ tags := State(ctx, []Tag{{Key: "x", Done: true}}) }}
+	<ul>
+		for _, l := range lines.Get() {
+			<li data-templstack-key={ Format(l.Key) }>
+				@RowField(lines, l.Key, "Note")
+				@RowField(lines, l.Key, "Qty")
+			</li>
+		}
+		for _, it := range items.Get() {
+			<li data-templstack-key={ Format(it.Key) }>
+				@Labeled(items, it.Key, "Title")
+				@RowField(items, it.Key, "Price")
+			</li>
+		}
+		for _, t := range tags.Get() {
+			<li data-templstack-key={ t.Key }>
+				@kit.Cell(tags, t.Key, "Done")
+			</li>
+		}
+	</ul>
+}
+
+// RowField is the reproduction's shared row input.
+templ RowField[R any](rows Signal[[]R], key int, col string) {
+	<input { BindAt(rows, key, col)... }/>
+}
+
+// Labeled passes its parameters on to RowField.
+templ Labeled[R any](rows Signal[[]R], key int, col string) {
+	<label>{ col } @RowField(rows, key, col)</label>
+}

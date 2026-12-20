@@ -1,0 +1,51 @@
+package freshload
+
+import "github.com/yspoof/templstack/ui"
+
+// Layout wraps every page: a navigation bar with a link to each page and
+// to the first page of the list and of the wizard (the default of a render
+// key, before the page region), the flash of a redirect, and the page in
+// main.
+//
+//templstack:layout
+templ Layout() {
+	{{ kind, text := ui.Flashed(ctx) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Fresh</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav class="bar">
+				<a id="toHome" href="/">Home</a>
+				<a id="toList" href="/list">List</a>
+				<a id="toFilter" href="/filter">Filter</a>
+				<a id="toWizard" href="/wizard">Wizard</a>
+				<a id="toEdit" href="/edit">Edit</a>
+				<a id="toMixed" href="/mixed">Mixed</a>
+				<a id="toListFirst" href="/list?page=1">List, page 1</a>
+				<a id="toWizardFirst" href="/wizard?step=1">Wizard, step 1</a>
+			</nav>
+			if text != "" {
+				<p class={ "flash flash-" + kind } role="status">{ text }</p>
+			}
+			<main>
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
+
+// Home is the page for /, where every arrival by a click starts.
+//
+//templstack:page
+templ Home() {
+	@ui.Head() {
+		<title>Home</title>
+	}
+	<h1>Home</h1>
+	<p>Pick a page above.</p>
+}

@@ -173,4 +173,4 @@ prefers to carry `aria-invalid`, is the author's.
   the explicit style.
 - The explicit style keeps working: `name="Address.City"`, `value={
   v.Address.City }`, an error element and aria attributes of the author's
-  own (`docs/templates.md`, "Shared field components").
+  own (`docs/bindings.md`, "Shared field components").

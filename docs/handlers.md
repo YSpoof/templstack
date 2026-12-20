@@ -209,6 +209,29 @@ not the effect's own, so the slowdown of an effect that changes its own
 value does not see it either. Two effects that wait and feed each other are
 the same case. Compare in the handler before it sets. A procedure sends events with `cx.Emit` (`docs/server.md`).
 
+A handler's run belongs to the page: after an await (`ui.CopyTextOf`, a
+procedure) the rest still runs, also when an update (a live shard) replaced
+its element meanwhile. `Dispatch` then sends from the nearest node, on the
+path the element had when the handler started, that is still in the
+document (else the document): its ancestors and the page scripts hear it,
+a listener of the new content does not.
+
+UI outside a shard is reached without events through a memory signal
+(`docs/storedstate.md`). Declare it in a package (`kit`), use it in the row
+and in the toast:
+
+```go
+var Note = rx.NewMemoryState("note", "") // package kit
+```
+
+```templ
+{{ note := kit.Note.Use(ctx) }}
+<button { on.Click(func() { if ui.CopyTextOf(link) { note.Set("Copied"); ui.After(2*time.Second, func() { note.Set("") }) } })... }>Copy</button>
+```
+
+The toast elsewhere reads `note.Get()`. Setting the same text twice is no
+change: clear it after a moment with `ui.After`, as here, or count.
+
 `on.Event` takes the name as a literal, so components that listen to one name
 all react to it: five dialogs sharing `app:close` all close. Give each component
 its own name, or send a payload that the handler compares (`if e.Detail() ==

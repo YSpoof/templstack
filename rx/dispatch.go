@@ -14,7 +14,9 @@ package rx
 //
 //	<main>@Effect(status.Get(), func(s string) { Dispatch("app:status", s) })</main>
 //
-// and in an on.SizeChange handler from that element. The listeners have
+// and in an on.SizeChange handler from that element. An element an update
+// removed while the handler awaited dispatches from the nearest node of its
+// path at the start still in the document. The listeners have
 // run when the next statement runs. name is a constant that holds - : or .
 // and is at most 64 bytes, so it is never a standard event; `templstack
 // generate` checks it. A detail over 256 bytes makes the handler fail there.

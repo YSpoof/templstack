@@ -1,0 +1,59 @@
+== warnings
+
+== verdicts
+testdata/genericbindat.Columns: stop=has an expression the browser cannot run: reading c.Name through a pointer is not supported in a reactive expression; pass the struct by value, or the field itself as a parameter (at recursive.templ:24:23) navigation=
+testdata/genericbindat.Home: stop= navigation=
+testdata/genericbindat.Named: stop= navigation=
+testdata/genericbindat.Opts: stop=binds rows by o.Rows of type rx.Signal[[]R], which holds a type parameter: a generic component's BindAt takes the rows and the key as its own parameters, as in RowField[R any](rows rx.Signal[[]R], key int, field string) (at options.templ:17:33) navigation=
+== views
+// github.com/yspoof/templstack/internal/templgen/testdata/genericbindat.Home
+(() => {
+return [() => (b) => {
+let o = "";
+const v_lines = b.state("[{Key:i,Note:t,Qty:i}]", ([({Key: 1n, Note: "a", Qty: 2n})]));
+const v_items = b.state("[{Key:i,Title:t,Price:f}]", ([({Key: 7n, Title: "b", Price: 1.5})]));
+const v_tags = b.state("[{Key:t,Done:b}]", ([({Key: "x", Done: true})]));
+o += "<ul>";
+o += b.block("e28f2baa.1", [v_lines]);
+o += b.block("e28f2baa.3", [v_items]);
+o += b.block("e28f2baa.5", [v_tags]);
+o += "</ul>";
+return o;
+}, []];
+})();
+(($q) => {
+return [];
+});
+// github.com/yspoof/templstack/internal/templgen/testdata/genericbindat.Named
+(() => {
+const k0 = () => (b, v_rows, v_key, v_col) => {
+let o = "";
+o += "<input";
+o += b.bindAt("field", v_rows, ((key) => key)(v_key), ((col) => col)(v_col), "");
+o += ">";
+return o;
+};
+return [() => (b) => {
+let o = "";
+const v_lines = b.state("[{Key:i,Note:t,Qty:i}]", ([({Key: 1n, Note: "a", Qty: 0n})]));
+const v_col = (() => { const pick = () => { return "Note"; }; return pick(); })();
+b.enter("c0");
+o += b.component(k0, ((lines) => lines)(v_lines), (1n), ((col) => col)(v_col));
+b.leave();
+return o;
+}, []];
+})();
+(($q) => {
+return [];
+});
+== app_templ.go
+if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/genericbindat.Home"); templ_7745c5c3_Err != nil {
+if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "e28f2baa.1", lines); templ_7745c5c3_Err != nil {
+if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "e28f2baa.3", items); templ_7745c5c3_Err != nil {
+if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "e28f2baa.5", tags); templ_7745c5c3_Err != nil {
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/genericbindat.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_lines = b.state(\"[{Key:i,Note:t,Qty:i}]\", ([({Key: 1n, Note: \"a\", Qty: 2n})]));\nconst v_items = b.state(\"[{Key:i,Title:t,Price:f}]\", ([({Key: 7n, Title: \"b\", Price: 1.5})]));\nconst v_tags = b.state(\"[{Key:t,Done:b}]\", ([({Key: \"x\", Done: true})]));\no += \"<ul>\";\no += b.block(\"e28f2baa.1\", [v_lines]);\no += b.block(\"e28f2baa.3\", [v_items]);\no += b.block(\"e28f2baa.5\", [v_tags]);\no += \"</ul>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+== named_templ.go
+if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/genericbindat.Named"); templ_7745c5c3_Err != nil {
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/genericbindat.Named", "(() => {\nconst k0 = () => (b, v_rows, v_key, v_col) => {\nlet o = \"\";\no += \"<input\";\no += b.bindAt(\"field\", v_rows, ((key) => key)(v_key), ((col) => col)(v_col), \"\");\no += \">\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nconst v_lines = b.state(\"[{Key:i,Note:t,Qty:i}]\", ([({Key: 1n, Note: \"a\", Qty: 0n})]));\nconst v_col = (() => { const pick = () => { return \"Note\"; }; return pick(); })();\nb.enter(\"c0\");\no += b.component(k0, ((lines) => lines)(v_lines), (1n), ((col) => col)(v_col));\nb.leave();\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+== options_templ.go
+== recursive_templ.go

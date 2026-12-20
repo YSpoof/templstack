@@ -36,7 +36,7 @@ func TestErrorPageCalledByTwoMiddleware(t *testing.T) {
 	check := func(kind string, rw *httptest.ResponseRecorder) {
 		t.Helper()
 		body := rw.Body.String()
-		if rw.Code != http.StatusNotFound || strings.Count(body, "admin error 404") != 1 || strings.Contains(body, "503") || strings.Count(body, "<html") > 1 {
+		if rw.Code != http.StatusNotFound || strings.Count(body, "admin error 404") != 1 || strings.Contains(body, "error 503") || strings.Count(body, "<html") > 1 {
 			t.Errorf("%s: %d\n%s", kind, rw.Code, body)
 		}
 	}

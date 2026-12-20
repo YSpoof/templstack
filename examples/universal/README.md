@@ -23,11 +23,15 @@ first; Save writes them, and the heading follows.
   `ui.ServerNavigation(false)` (experimental, off by default), and serves the
   tree.
 - `app.templ`: the root layout; the list, `/`: `Query` for the page and the
-  selected row, the title from the resource in `ui.Head`, a block over the
-  resource read in an `if`'s initializer, rows as `kit.Card` with children
-  and a `templ.Attributes` literal, a `{{ }}` statement in a three-clause
-  `for`, `class={ templ.KV(...) }` over URL state, `format.Money` and
-  `format.Date` cells, an adder that calls `store.Add`.
+  selected row, the title from the shop's resource (`store.Shop`) in
+  `ui.Head`, a block over the list's resource read in an `if`'s initializer,
+  rows as `kit.Card` with children and a `templ.Attributes` literal, a
+  `{{ }}` statement in a three-clause `for`, `class={ templ.KV(...) }` over
+  URL state, `format.Money` and `format.Date` cells, an adder that calls
+  `store.Add`. The title does not read the page's listing: a key read in a
+  `{{ }}` statement is a render key, whose links are navigations
+  (`docs/urlstate.md`, "Render keys"), and Next page would no longer ask for
+  the list alone.
 - `items/item.templ`: the detail page, `/items/{id}`: a route parameter, a
   `Ref` focused by a button, `Derived` values, an editor bound field by field
   to a struct state (`BindField`) with a leave guard (`ConfirmLeave`), Save

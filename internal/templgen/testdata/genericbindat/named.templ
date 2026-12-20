@@ -1,0 +1,14 @@
+package genericbindat
+
+import . "github.com/yspoof/templstack/rx"
+
+// Named binds a field the generator does not know through the generic
+// component, as a non-generic one takes a variable field: the render
+// checks it.
+//
+//templstack:page
+templ Named() {
+	{{ lines := State(ctx, []Line{{Key: 1, Note: "a"}}) }}
+	{{ col := pick() }}
+	@RowField(lines, 1, col)
+}

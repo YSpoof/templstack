@@ -106,7 +106,7 @@ templ Rows(keys Signal[[]int]) {
   row's total, the order's) therefore live outside the argument: in state
   made inside the shard, which the inputs are bound to by key
   (`BindAt(amounts, key, "Price")`, "A field of a row, by key" in
-  `docs/templates.md`) and reactive text reads, with package functions the
+  `docs/bindings.md`) and reactive text reads, with package functions the
   browser runs too (`docs/functions.md`). Typing then writes the row of that
   key in the state, sends no request and leaves nothing pending: Enter and
   Save work at once. A shard sees only its arguments and its own state, not

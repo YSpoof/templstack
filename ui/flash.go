@@ -137,6 +137,19 @@ func Flashed(ctx context.Context) (kind, text string) {
 	return got.Kind, got.Text
 }
 
+// flashShown reports whether a render of the request ctx belongs to got a
+// flash from Flashed. Its page announces it (data-templstack-flashed,
+// finishHead): what it showed is gone from the next render of the same
+// address, so the runtime fetches the next navigation from it, one that
+// changes URL state alone too, and the frames' digests differ: the
+// layouts are replaced.
+func flashShown(ctx context.Context) (shown bool) {
+	if rec := render.RequestFrom(ctx); rec != nil {
+		rec.Flash(func(f *render.FlashState, _ bool) { shown = f.Read != nil })
+	}
+	return shown
+}
+
 // sendFlash adds to the header h of an answer with status what delivers
 // the flash f (design decision 7): a 5xx or a failed render gets an empty
 // f from the record. An answer that carries a flash, or a flash cookie's

@@ -1,0 +1,47 @@
+package freshload
+
+import (
+	"net/url"
+	"strconv"
+
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// List is the paginated list of docs/migrationrecipes.md 3.3: the page and
+// the search are URL state, read in a statement (render keys); the title
+// names the page; a GET form searches; the pager links carry the query. The
+// order is URL state read in markup alone, written by a bound select: a
+// change of it alone keeps the page.
+//
+//templstack:page
+templ List() {
+	{{ q := Query(ctx, "q", "") }}
+	{{ page := Query(ctx, "page", 1) }}
+	{{ sort := Query(ctx, "sort", "az") }}
+	{{ list := recipes.Get(ctx, q.Get(), page.Get()) }}
+	@ui.Head() {
+		<title>{ "Recipes · page " + strconv.Itoa(list.Page) }</title>
+	}
+	<h1>Recipes</h1>
+	<form id="search">
+		<input type="search" name="q" value={ list.Q }/>
+		<button>Search</button>
+	</form>
+	<select id="sort" { Bind(sort)... }>
+		<option value="az">A to Z</option>
+		<option value="za">Z to A</option>
+	</select>
+	<p id="sorted">{ "order " + sort.Get() }</p>
+	<ul>
+		for _, r := range list.Rows {
+			<li data-templstack-key={ r }>{ r }</li>
+		}
+	</ul>
+	<nav class="pager" data-templstack-noscroll>
+		for n := 1; n <= list.Pages; n++ {
+			<a id={ "page" + strconv.Itoa(n) } href={ templ.URL("/list?q=" + url.QueryEscape(list.Q) + "&page=" + strconv.Itoa(n)) }>{ strconv.Itoa(n) }</a>
+		}
+	</nav>
+}

@@ -1,0 +1,17 @@
+# Tasks
+
+- [x] 1.1 The connection knows the generation current of each name; a refresh rendered before a frame asks once, also when the old instance's update is held: `browser/test/live.refreshRace.test.mjs` ("a refresh rendered before a frame asks once for the frame's generation", "a refresh rendered before a frame whose update the old instance held asks once")
+- [x] 1.2 A nested live shard in a parent's answer: `live.refreshRace.test.mjs` ("a live shard in a parent's answer rendered before a frame asks once")
+- [x] 1.3 A join with the known generation, or ahead of its frame: `live.refreshRace.test.mjs` ("an instance that joins with the latest generation asks nothing", "an instance rendered ahead of its frame asks once, and the late frame nothing")
+- [x] 1.4 A load, a rename to other names, a join at the known generation: `live.refreshRaceKnown.test.mjs` ("a page load, a navigation to other names and a join at the known generation ask nothing")
+- [x] 1.5 A merged frame, a page fetched ahead: `live.refreshRaceKnown.test.mjs` ("a render at a generation whose frame the server merged into a later one asks once", "a page fetched ahead and shown after 600 frames of its name asks once")
+- [x] 1.6 A `RefreshPage` answer against its frame: `live.refreshRaceKnown.test.mjs` ("a refresh whose answer beat its frame asks once per instance; the frame asks nothing", "a refresh whose frame beat its answer, the answer current, asks nothing")
+- [x] 1.7 No loop: `live.refreshRaceKnown.test.mjs` ("asks that joins cause end: a live parent and a live shard inside it")
+- [x] 1.8 A navigation in place that keeps the connection: `live.refreshRaceRegion.test.mjs` ("a region rendered at 7 after a frame of 8 the old region took asks 1 more", "... at 8 ... asks 0 more")
+- [x] 1.9 A render made during an outage: `live.refreshRaceOutage.test.mjs` ("a render of the outage that joins before the connection is made again is listed with its generation", "a render of the outage that joins after the connection was made again asks once")
+- [x] 2.1 A live resource of a refresh: `live.refreshRace.test.mjs` ("a live resource of a refresh rendered before a frame asks once")
+- [x] 2.2 A fill rendered before a frame: `live.refreshRaceResource.test.mjs` ("a fill rendered before a frame, the frame's refresh under way, ends at the frame's", "a fill rendered before a frame that followed a refresh under way asks once for the frame's")
+- [x] 2.3 A fill and a frame held for a mutation: `live.refreshRaceResource.test.mjs` ("a fill rendered before a frame held by a mutation asks once for the frame's")
+- [x] 2.4 One request per member per task: `live.refreshRaceResource.test.mjs` ("a fill of another generation, one set shown it did not bring, a binding of its own, asks exactly once", "a new page's fill of another generation that two bindings read asks exactly once")
+- [x] 2.5 A fill of the newest generation, or ahead of its frame: `live.refreshRaceResource.test.mjs` ("a fill of the newest generation asks nothing", "a fill ahead of its frame asks once, and the late frame nothing")
+- [x] 2.6 A kept layout's live resource asks for every set: `browser/test/navigate.regionLiveResource.test.mjs` ("a region swap whose destination holds another generation of a kept layout's live resource asks once, quietly, for every set it shows", "... the same generation ... asks nothing")

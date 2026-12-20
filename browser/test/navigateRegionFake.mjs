@@ -68,9 +68,10 @@ export const layout = { guard: false, menu: "in", deferMenu: false, liveMenu: fa
  * layout placed it in a table: the parser left the comments there and moved
  * the page's content before the table.
  */
-const region = (path) => {
+const region = (path, pageFlash = false) => {
   const content = [
     h("h1", { class: path }, path),
+    ...(pageFlash ? [h("p", { id: "pageFlash", role: "status" }, "Saved")] : []),
     h("p", { id: "regionText" }, ...reactive("e2.0", [["0:0", "t", path]], path)),
     h("form", { id: "region", "data-ts-e2.2": `t leave ${JSON.stringify(["region"])}` }),
     ...(layout.extra?.(path).region ?? []),
@@ -122,14 +123,21 @@ const menuStyled = (width) => blocked(h("b", { id: "menuStyled", style: `display
  * page builds the document the server renders for path: the layout (nav,
  * a counter of signal 0, a leave handler, a mount, a guard) around the
  * page region (a heading, a reactive text of "0:0", a leave handler).
+ * "flash PATH" is the page of PATH whose render got a flash: the layout
+ * shows it (id flash), its frame differs, its script element says so;
+ * "flashpage PATH" shows it in the region (id pageFlash), its frame the
+ * same.
  */
-export const page = (path) => {
+export const page = (text) => {
+  const [, how = null, path = text] = /^(flash|flashpage) (.*)$/.exec(text) ?? [];
+  const flashed = how === "flash";
   const token = tokenOf();
   const other = path.startsWith("/c");
   const parts = layout.parts?.(path) ?? null;
-  const frame = parts !== null ? JSON.stringify(parts) : other ? "frame2" : "frame1";
+  const frame = (parts !== null ? JSON.stringify(parts) : other ? "frame2" : "frame1") + (flashed ? "flash" : "");
   const dev = parts === null && !layout.dev ? {} : { "data-templstack-dev": "test" };
   if (parts !== null) dev["data-templstack-frameparts"] = JSON.stringify(parts);
+  if (how !== null) dev["data-templstack-flashed"] = "";
   const doc = makeDocument(
     h(
       "html",
@@ -139,6 +147,7 @@ export const page = (path) => {
         "body",
         { class: other ? "other" : "app" },
         h("nav", {}, h("a", { href: "/a", id: "to/a" }), h("a", { href: "/b", id: "to/b" }), h("a", { href: "/c", id: "to/c" }), h("a", { href: "/b?tab=z", id: "to/bz" })),
+        ...(flashed ? [h("p", { id: "flash", role: "status" }, "Saved")] : []),
         h("p", { id: "tab" }, ...reactive("e2.0", [tab], "")),
         h("button", { id: "setTab", ...on("click", "e2.7", [tab]) }),
         h("p", { id: "count" }, ...reactive("e2.0", [[0, "i", layout.count]], layout.count)),
@@ -150,7 +159,7 @@ export const page = (path) => {
         ...(layout.holdLeave ? [h("form", { id: "slowLeave", "data-ts-e2.5": `t leave ${JSON.stringify(["app.hold"])}` })] : []),
         ...menu(),
         ...(layout.extra?.(path).layout ?? []),
-        ...region(path),
+        ...region(path, how === "flashpage"),
       ),
     ),
   );
@@ -161,7 +170,8 @@ export const page = (path) => {
 /**
  * setup shows /a, bound as the runtime's boot binds it, with navigation
  * installed: the swap binds the region alone or the whole body. options
- * set layout first; answer(path, request) answers a page request of the
+ * set layout first; first is the page shown at /a ("flash /a": with a
+ * flash), /a by default; answer(path, request) answers a page request of the
  * test's own (a fakeFetch answer), undefined for the page. A shard request for the
  * menu answers with the menu of layout.menu, nothing while
  * layout.holdShard, or a failure of layout.shardStatus; patterns, the
@@ -179,7 +189,7 @@ export const setup = async (t, options = {}) => {
   Object.setPrototypeOf(window, { addEventListener: window.addEventListener, removeEventListener: window.removeEventListener, dispatchEvent: (event) => window.fire(event.type, event) });
   window.confirmed = [];
   window.confirm = (message) => (window.confirmed.push(message), window.answer ?? true);
-  const doc = page("/a");
+  const doc = page(options.first ?? "/a");
   for (const who of ["in", "out"]) doc.fragments.set(`menu ${who}`, () => menuContent(who).map((node) => withToken(node, "SHARDTOKENSHARDTOKENSHARD2")));
   doc.defaultView = window;
   window.document = doc;

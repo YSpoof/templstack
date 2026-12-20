@@ -1,0 +1,8 @@
+package kit
+
+import . "github.com/yspoof/templstack/rx"
+
+// Cell is RowField of another package, generic over the key's type too.
+templ Cell[R any, K ~int | ~string](rows Signal[[]R], key K, col string) {
+	<input { BindAt(rows, key, col)... }/>
+}

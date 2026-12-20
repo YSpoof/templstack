@@ -48,9 +48,18 @@ export const installHistory = (document, startPage, patterns, options) => {
   const push = (state, url) => pushState.call(history, state, "", url);
   const replace = (state, url) => replaceState.call(history, state, "", url);
   // URL state writes the address of the entry on screen as it is, mark
-  // included (add-url-state).
+  // included (add-url-state). A render key written makes the page on
+  // screen the written address's; a write the browser refuses leaves it as
+  // it was.
   pages.urlState.writer((url) => {
-    replace(history.state, url.href);
+    const was = shownUrl;
+    shownUrl = pages.urlState.pageOf(url);
+    try {
+      replace(history.state, url.href);
+    } catch (error) {
+      shownUrl = was;
+      throw error;
+    }
     if (markOf(history.state) === undefined) note(url.href); // the application's entry keeps its note
   });
   /**
@@ -236,7 +245,7 @@ export const installHistory = (document, startPage, patterns, options) => {
     const traversal = key !== null;
     controller?.abort();
     const own = (controller = new AbortController());
-    pages.begin(link, url);
+    pages.begin(link, url, traversal);
     // Once the address shows url, a fallback load must not add a second
     // history entry for it.
     let entered = key !== null;
@@ -251,10 +260,12 @@ export const installHistory = (document, startPage, patterns, options) => {
         if (key === null) {
           save();
           key = newKey();
-          // The page on screen again is the same entry, as in a normal
-          // load, but only while that entry is the current one: during a
-          // pending back the current entry is another page's.
-          const sameEntry = markOf(history.state)?.key === shownKey && pages.urlState.pageOf(address) === shownUrl;
+          // A link or form to the page on screen again is the same entry,
+          // as in a normal load, but only while that entry is the current
+          // one: during a pending back the current entry is another page's.
+          // ui.Go and a mutation's redirect push one (docs/redirects.md), as
+          // under the Navigation API.
+          const sameEntry = link !== null && markOf(history.state)?.key === shownKey && pages.urlState.pageOf(address) === shownUrl;
           index = replacing || sameEntry ? shownIndex : shownIndex + 1;
           if (replacing) replace({ templstack: { key, index } }, address.href);
           else if (sameEntry) remark({ key, index }, address.href);
@@ -318,9 +329,10 @@ export const installHistory = (document, startPage, patterns, options) => {
     history.back();
     return true;
   };
-  // ui.Go, ui.Replace and the redirects of procedures and shards
-  // (navigatePage.js serve) show a page of the list in place.
-  pages.serve((url, replacing) => leave(url, undefined, replacing, null), backIfAny);
+  // ui.Go, ui.Replace and the redirects of procedures, shards and forms
+  // (navigatePage.js serve) show a page of the list in place; a redirect
+  // always fetches its destination.
+  pages.serve((url, replacing, redirect) => (redirect ? navigate(url, null, undefined, replacing) : leave(url, undefined, replacing, null)), backIfAny);
 
   /**
    * follow takes over event, a click or a submission, and navigates to link,
@@ -352,9 +364,15 @@ export const installHistory = (document, startPage, patterns, options) => {
     if (form !== null) follow(event, form);
   });
 
-  window.addEventListener("popstate", (event) => {
-    // Without a build or a list at all: the browser's, untouched.
-    if (!pages.isActive()) return;
+  // Without a build or a list at all: the browser's, untouched. Else the
+  // focused field's waiting write is made first, for the state left
+  // (typedFirst), then the entry reached is shown.
+  window.addEventListener("popstate", (event) => pages.isActive() && pages.typedFirst(() => popped(event)));
+
+  /**
+   * popped shows the entry back or forward reached.
+   */
+  const popped = (event) => {
     // Whatever was loading is for an entry that is no longer current; so is
     // a waiting write of URL state.
     controller?.abort();
@@ -363,10 +381,13 @@ export const installHistory = (document, startPage, patterns, options) => {
     const url = new URL(location.href);
     const page = pages.urlState.pageOf(url);
     let key = markOf(event.state)?.key;
+    // While the page on screen shows a flash (navigatePage.js shownFlashed)
+    // no entry is its own: each is shown in place as another page's.
+    const own = page === shownUrl && !pages.flashed();
     if (!key) {
       // The application's own entry of the page on screen: its business,
       // but it gets back the position it had.
-      if (noted(location.href)) {
+      if (noted(location.href) && !pages.flashed()) {
         pages.end();
         pages.urlState.apply(url);
         currentKey = appKey(location.href);
@@ -412,7 +433,7 @@ export const installHistory = (document, startPage, patterns, options) => {
       }
     }
     const position = positions.get(key) ?? markOf(event.state)?.scroll;
-    if (page === shownUrl) {
+    if (own) {
       // Within the shown page, in its URL state or at another fragment. With
       // manual restoration the browser scrolls neither back nor to the
       // fragment, so the runtime does.
@@ -432,5 +453,5 @@ export const installHistory = (document, startPage, patterns, options) => {
       return;
     }
     navigate(url, key, position, false, null, indexOf(markOf(event.state)), event.hasUAVisualTransition === true);
-  });
+  };
 };

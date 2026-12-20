@@ -1,0 +1,154 @@
+package renderkeys
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/renderkeys/kit"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Passed gives its keys' signals to components: pager to Pager, which
+// reads it in a statement (a render key, through Outer too); shown to
+// Shown, which reads it in a text only (not one); card to a shard
+// placement, which renders again for it (not one).
+//
+//templstack:page
+templ Passed() {
+	{{ pager := Query(ctx, "pager", 1) }}
+	{{ outer := Query(ctx, "outer", 1) }}
+	{{ shown := Query(ctx, "shown", 1) }}
+	{{ card := Query(ctx, "card", 1) }}
+	@Pager(pager)
+	@Outer(outer)
+	@Shown(shown)
+	@cards.Component(card)
+}
+
+// Pager marks the current page from a statement's read of its parameter.
+templ Pager(page Signal[int]) {
+	{{ cur := page.Get() }}
+	<a href="?pager=1" aria-current={ If(cur == 1, "page", "false") }>1</a>
+}
+
+// Outer passes its parameter on to Pager.
+templ Outer(page Signal[int]) {
+	@Pager(page)
+}
+
+// Shown shows its parameter in a text.
+templ Shown(n Signal[int]) {
+	<b>{ strconv.Itoa(n.Get()) }</b>
+}
+
+// Cards is a shard's component: it renders again when its argument changes.
+templ Cards(n Signal[int]) {
+	{{ x := n.Get() }}
+	<i>{ strconv.Itoa(x) }</i>
+}
+
+// Helper reads its keys through a helper and a method value: render keys.
+//
+//templstack:page
+templ Helper() {
+	{{ off := Query(ctx, "off", 1) }}
+	{{ m := Query(ctx, "m", 1) }}
+	{{ list := items.Get(ctx, offset(off)) }}
+	{{ g := m.Get }}
+	<p>{ strconv.Itoa(len(list)) } { strconv.Itoa(g()) }</p>
+}
+
+// Derive reads a value Derived from d in a statement (a render key, also
+// through a second Derived from it), and one Derived from f in a text only
+// (not one).
+//
+//templstack:page
+templ Derive() {
+	{{ d0 := Query(ctx, "d", 1) }}
+	{{ e0 := Query(ctx, "e", 1) }}
+	{{ f0 := Query(ctx, "f", 1) }}
+	{{ d := Derived(ctx, d0.Get()*10) }}
+	{{ off := d.Get() }}
+	{{ e1 := Derived(ctx, e0.Get()*10) }}
+	{{ e2 := Derived(ctx, e1.Get()+1) }}
+	{{ late := e2.Get() }}
+	{{ f := Derived(ctx, f0.Get()*10) }}
+	<p>{ strconv.Itoa(off) } { strconv.Itoa(late) } { strconv.Itoa(f.Get()) }</p>
+}
+
+// Stopped reads its key in a block that stops: a render key.
+//
+//templstack:page
+templ Stopped() {
+	{{ s := Query(ctx, "s", 1) }}
+	if s.Get() > 0 {
+		<p>{ strconv.Itoa(s.Get()) }</p>
+		<script>console.log(1)</script>
+	}
+}
+
+// VarDecl declares its key with var and reads it in a statement.
+//
+//templstack:page
+templ VarDecl() {
+	{{ var v = Query(ctx, "v", 1) }}
+	{{ n := v.Get() }}
+	<p>{ strconv.Itoa(n) }</p>
+}
+
+// Bound binds a field to a key read in a statement: it warns.
+//
+//templstack:page
+templ Bound() {
+	{{ q := Query(ctx, "bq", "") }}
+	{{ term := q.Get() }}
+	<input { Bind(q)... }/>
+	<p>{ term }</p>
+}
+
+// Called reads c1 and c2 in function literals called during the render,
+// one through a variable, c4 and c5 in literals given to a helper, which
+// may call them there, one through a variable, and c6 in a literal that
+// another calls: render keys; c3's literal is a handler, which the render
+// does not call, and so is c7's, given to a component: not ones.
+//
+//templstack:page
+templ Called() {
+	{{ c1 := Query(ctx, "c1", 1) }}
+	{{ c2 := Query(ctx, "c2", 1) }}
+	{{ c4 := Query(ctx, "c4", 1) }}
+	{{ c5 := Query(ctx, "c5", 1) }}
+	{{ c6 := Query(ctx, "c6", 1) }}
+	{{ c3 := Query(ctx, "c3", 1) }}
+	{{ c7 := Query(ctx, "c7", 1) }}
+	{{ f := func() int { return c1.Get() } }}
+	{{ n := f() }}
+	{{ m := func() int { return c2.Get() }() }}
+	{{ n4 := twice(func() int { return c4.Get() }) }}
+	{{ f5 := func() int { return c5.Get() } }}
+	{{ n5 := twice(f5) }}
+	{{ f6 := func() int { return c6.Get() } }}
+	{{ g6 := func() int { return f6() } }}
+	{{ n6 := g6() }}
+	<p>{ strconv.Itoa(n) } { strconv.Itoa(m) } { strconv.Itoa(n4) } { strconv.Itoa(n5) } { strconv.Itoa(n6) } { strconv.Itoa(c3.Get()) } { strconv.Itoa(c7.Get()) }</p>
+	<button { on.Click(func() { c3.Set(c3.Get() + 1) })... }>next</button>
+	@Clicker(on.Click(func() { c7.Set(c7.Get() + 1) }))
+}
+
+// Clicker is a button with the handler attrs.
+templ Clicker(attrs templ.Attributer) {
+	<button { attrs... }>more</button>
+}
+
+// Sibling gives its key's signal to a component of another package, which
+// the generator does not read: a render key, and its Set warns with what
+// the author can do.
+//
+//templstack:page
+templ Sibling() {
+	{{ sq := Query(ctx, "sq", "") }}
+	@kit.SearchBox(sq)
+	<button { on.Click(func() { sq.Set("") })... }>clear</button>
+}

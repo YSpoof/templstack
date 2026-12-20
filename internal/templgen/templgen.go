@@ -137,6 +137,10 @@ type Generator struct {
 	// helperPaths are the field paths that each component of the packages
 	// generated leaves to its callers, by qualified name (helperpaths.go).
 	helperPaths map[string][]pathUse
+	// rowBinds are the bindings over a row of a type parameter that each
+	// component of the packages generated leaves to its callers, by
+	// qualified name (genericbindat.go).
+	rowBinds map[string][]rowBind
 	// stored are the declarations of storage keys of the packages
 	// generated that the others must agree with, by module root, kind and
 	// key (storedhandle.go).
@@ -151,7 +155,7 @@ type viewText struct{ source, reads string }
 func New() *Generator {
 	return &Generator{loader: gosrc.NewLoader(), verdicts: map[string]Verdict{}, views: map[string]viewText{}, stops: map[string][]Stop{}, loaded: map[string]error{},
 		forms: map[formKey]*componentForm{}, tables: map[string]string{}, documents: map[string]*documentPart{}, guards: map[string]*treeGuards{}, attaches: map[string]map[string][]string{},
-		passwords: map[string][]passwordField{}, helperPaths: map[string][]pathUse{}, stored: map[string]storedDecl{}}
+		passwords: map[string][]passwordField{}, helperPaths: map[string][]pathUse{}, rowBinds: map[string][]rowBind{}, stored: map[string]storedDecl{}}
 }
 
 // file is one template and what templ generated from it.
@@ -174,6 +178,8 @@ type file struct {
 	// staleReads are the values declared from state that the browser reads
 	// again, for the rewrite to warn of (staledecl.go).
 	staleReads []staleRead
+	// renderKeys is the render keys' analysis of the file (renderkeys.go).
+	renderKeys *renderKeyFile
 	// verdicts are the page check's of the file's pages (pagecheck.go),
 	// views the views of those that have one.
 	verdicts []Verdict

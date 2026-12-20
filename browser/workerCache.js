@@ -3,7 +3,8 @@
 // serve(self, build). It precaches the build's files and the application's
 // listed ones, serves those from its cache, and nothing else: pages,
 // procedure calls, shard requests, streams and page fetches go to the
-// network as without a worker.
+// network as without a worker. It answers no request to a path of the
+// build's network list, so the browser makes it itself.
 //
 // The runtime's modules keep their names across builds, so they are served
 // from the cache only to a page of this worker's build: a navigation whose
@@ -85,6 +86,22 @@ const removeOthers = async (scope, name) => {
 };
 
 /**
+ * networkPath returns the address's path as an entry of the network list
+ * names it: decoded, %2F too, as Go's URL.Path, which the server serves
+ * (a handler may serve /clean%75p as /cleanup), and without a trailing
+ * slash, the root aside; "" for a malformed escape, which the server
+ * refuses. It matches every address a decodeURI reading would, since an
+ * entry holds no %.
+ */
+const networkPath = (pathname) => {
+  try {
+    return decodeURIComponent(pathname).replace(/(.)\/$/, "$1");
+  } catch {
+    return "";
+  }
+};
+
+/**
  * serve installs the built-in worker's listeners on scope, the worker's
  * global scope, for build, the build module's exports.
  */
@@ -92,6 +109,8 @@ export const serve = (scope, build) => {
   const name = prefix + build.version;
   const anyPage = new Set([...build.buildFiles, ...build.publicFiles]);
   const thisBuild = new Set(build.runtimeFiles);
+  // Paths left to the network, matched with or without a trailing slash.
+  const network = new Set(build.network);
   const clients = new Set();
 
   const navigate = async (event) => {
@@ -121,11 +140,14 @@ export const serve = (scope, build) => {
   scope.addEventListener("fetch", (event) => {
     const { request } = event;
     if (request.method !== "GET") return;
+    const url = new URL(request.url);
+    // A page whose answer resets the site (Clear-Site-Data) unregisters and
+    // stops this worker: answering its navigation, it would never finish.
+    if (network.has(networkPath(url.pathname))) return;
     if (request.mode === "navigate") {
       event.respondWith(navigate(event));
       return;
     }
-    const url = new URL(request.url);
     // A request that asks for a fresh copy (cache mode other than default)
     // gets one.
     if (url.origin !== scope.location.origin || url.search !== "" || request.cache !== "default" || request.headers.has("Range")) return;

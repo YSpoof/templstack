@@ -39,7 +39,7 @@ test("a navigation from a marked link is shown in place", async (t) => {
   assert.equal(doc.body.getAttribute("class"), "/b");
   assert.equal(started[0], doc.body);
   assert.deepEqual(result.scrolls, ["/b"], "the browser scrolls once, after the swap");
-  assert.deepEqual(announced, [{ url: `${origin}/b`, driver: "api", swap: "body", render: "server" }]);
+  assert.deepEqual(announced, [{ url: `${origin}/b`, driver: "api", swap: "body", render: "server", status: 200 }]);
 });
 
 test("other navigations are left to the browser", async (t) => {

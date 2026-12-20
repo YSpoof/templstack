@@ -32,7 +32,10 @@ templ Layout() {
 }
 
 // List is the page for /: one page of the products, by the URL's page, its
-// title from the resource; a block over the resource, read in the if's
+// title from the shop's resource, which reads no URL state: page, read only
+// where the browser follows it, stays URL state alone, and Next page asks
+// for the list's resource without a navigation (docs/urlstate.md, "Render
+// keys"); a block over the resource, read in the if's
 // initializer: each row a card of package kit, with its stars counted by a
 // loop, its price and date formatted, its class following the URL's
 // selected; a form-less adder whose answer carries the list.
@@ -43,9 +46,9 @@ templ List() {
 	{{ selected := Query(ctx, "selected", 0) }}
 	{{ name := State(ctx, "") }}
 	{{ added := State(ctx, "") }}
-	{{ listing := store.Products.Get(ctx, page.Get()) }}
+	{{ shop := store.Shop.Get(ctx) }}
 	@ui.Head() {
-		<title>{ "Products · " + listing.Shop }</title>
+		<title>{ "Products · " + shop }</title>
 	}
 	<h1>Products</h1>
 	if l := store.Products.Get(ctx, page.Get()); l.Pages > 0 {

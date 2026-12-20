@@ -1,0 +1,41 @@
+package renderkeys
+
+import (
+	"net/url"
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Recipe is docs/migrationrecipes.md 3.3: a GET form for the term, a list
+// and a pager whose links carry it; both keys are render keys and nothing
+// warns.
+//
+//templstack:page
+templ Recipe() {
+	{{ q := Query(ctx, "rq", "") }}
+	{{ page := Query(ctx, "rpage", 1) }}
+	<form>
+		<input type="search" name="rq" value={ q.Get() }/>
+		<button>Search</button>
+	</form>
+	{{ list := items.Get(ctx, page.Get()) }}
+	<ul>
+		for _, it := range list {
+			<li>{ it }</li>
+		}
+	</ul>
+	{{ term := q.Get() }}
+	@RecipePager(len(list), page.Get(), func(n int) string {
+		return "/recipe?rq=" + url.QueryEscape(term) + "&rpage=" + strconv.Itoa(n)
+	})
+}
+
+// RecipePager is the recipe's pager: numbers and a link function.
+templ RecipePager(count, current int, link func(page int) string) {
+	<nav>
+		for n := 1; n <= count; n++ {
+			<a href={ templ.URL(link(n)) } aria-current={ If(n == current, "page", "false") }>{ strconv.Itoa(n) }</a>
+		}
+	</nav>
+}

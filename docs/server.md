@@ -458,7 +458,7 @@ A page, a layout, an error page, a shard or a Go page function ends its render
 with a status from 400 to 599 with a component: `@ui.Fail(status)`. As with a
 redirect, the render stops at any depth and nothing of the page is sent; the
 nearest error page renders with that status, falling back up the tree as for a
-failed page (`docs/routing.md`, The error page). Without one, or when none
+failed page (`docs/errorpage.md`). Without one, or when none
 renders, the answer is the plain one: the status text (`Forbidden`), or the
 number for a status Go has no text for (499); a 404 is `404 page not found`,
 the answer of a path or name nothing declares. A redirect wins over a failure,

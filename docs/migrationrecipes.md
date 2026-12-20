@@ -106,14 +106,18 @@ arguments; the pager takes numbers and a link function:
 ```templ
 {{ q := Query(ctx, "q", "") }}
 {{ page := Query(ctx, "page", 1) }}
-<input type="search" { Bind(q)... }/>
+<form>
+	<input type="search" name="q" value={ q.Get() }/>
+	<button>Search</button>
+</form>
+{{ list := posts.Get(ctx, q.Get(), page.Get()) }}
 <ul>
-	for _, p := range posts.Get(ctx, q.Get(), page.Get()).Rows {
+	for _, p := range list.Rows {
 		<li data-templstack-key={ p.ID }>{ p.Title }</li>
 	}
 </ul>
 {{ term := q.Get() }}
-@Pager(posts.Get(ctx, q.Get(), page.Get()).Pages, page.Get(), func(n int) string {
+@Pager(list.Pages, page.Get(), func(n int) string {
 	return "/posts?q=" + url.QueryEscape(term) + "&page=" + strconv.Itoa(n)
 })
 
@@ -129,7 +133,33 @@ templ Pager(count, current int, link func(page int) string) {
 `Query` takes `int`, `float64`, `string`, `bool`; `QueryFlag` is the presence of a key (`docs/urlstate.md`). A value
 over 1024 bytes, a repeated key or a malformed value gives the initial value. A resource never sees the page's URL
 and clamps `page` itself. `templ.URL(link(n))` sanitises the link, in the view as on the server (`templ.SafeURL` skips that: a `javascript:` link would run); `internal/coherence/pages/view/kit/urlpager.templ` runs it. The link function is a function of the module, a literal or a parameter passed on; it may
-capture values, never a signal, a form or a handle (`docs/values.md`, "Function values"): a literal that reads `q.Get()` stops (class `expr`, "capturing q of type rx.Signal[string] in a function value … reads only values"), so read it first (`{{ term := q.Get() }}`) and capture `term`. Build the query with `url.QueryEscape` (`url.Values` is a stop; `templ.URL` and `url.PathEscape` translate too). A read in the loop header follows the signals; a `{{ rows := … }}` read is made once with their initial values. Declare `Query` at page level, not in an `if`, `for` or `switch` over state.
+capture values, never a signal, a form or a handle (`docs/values.md`, "Function values"): a literal that reads `q.Get()` stops (class `expr`, "capturing q of type rx.Signal[string] in a function value … reads only values"), so read it first (`{{ term := q.Get() }}`) and capture `term`. Build the query with `url.QueryEscape` (`url.Values` is a stop; `templ.URL` and `url.PathEscape` translate too). The read in a statement, `{{ term := q.Get() }}` and the pager's arguments read both keys where the browser does not follow them, so both are render keys (`docs/urlstate.md`): a pager link, the search form and back render the page again for the new address, list, pager and links together. The search is a GET form, a navigation: its address holds `q` alone, so the page starts again at 1. A field bound to `q` (`Bind(q)`) would change the address while the pager's links kept the old term; the generator warns at such a binding. Declare `Query` at page level, not in an `if`, `for` or `switch` over state.
+
+A paginated list whose title follows the page reads the resource once, in a statement, and shows it in plain markup:
+
+```templ
+{{ page := Query(ctx, "page", 1) }}
+{{ list := posts.Get(ctx, page.Get()) }}
+@ui.Head() {
+	<title>{ "Posts · page " + strconv.Itoa(list.Page) }</title>
+}
+<ul>
+	for _, p := range list.Rows {
+		<li data-templstack-key={ p.ID }>{ p.Title }</li>
+	}
+</ul>
+<nav data-templstack-noscroll>
+	for n := 1; n <= list.Pages; n++ {
+		<a href={ templ.URL("/posts?page=" + strconv.Itoa(n)) }>{ strconv.Itoa(n) }</a>
+	}
+</nav>
+```
+
+`page` is read in a statement, so it is a render key: a pager link is a navigation in place to the same page for
+`?page=2`, which the server or the page's view renders again; the list, the links and the title follow together, with
+the scroll position kept (`data-templstack-noscroll`). A first load of `/posts?page=2` is that page rendered by the
+server: the list and the title of page 2, and no copy of the read's result, which nothing in the browser follows; a
+navigation the view renders lists and carries the read in its one request (`docs/resources.md`). Nothing warns.
 
 ### 3.4 A page or component written in Go (`goPage`, `goComponent`: 15, 6 / 0)
 
@@ -386,7 +416,7 @@ component, also to a generic `templ Field[T any](f ui.Form[T], …)` that reads 
   carries the texts sent, never a sensitive, stored or file field's. That resource checks who may edit `id`.
 - An OPTIONS STRUCT that holds a form or a signal is no value the browser can build. Split it: the plain values (id,
   name, label) in the struct, the form and the bound signal as parameters of their own
-  (`examples/field_component`; `docs/templates.md`, "Shared field components"):
+  (`examples/field_component`; `docs/bindings.md`, "Shared field components"):
 
 ```templ
 type FieldOptions struct{ ID, Name, Label string }

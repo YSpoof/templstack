@@ -118,6 +118,23 @@ failed, and then holds that one; on a page that names its visitor the
 generation and the content are not part of the frame digest (`docs/layouts.md`,
 "The rule"), on any other page they are.
 
+Content that replaces content while the connection is kept (a refresh of
+the page, a navigation in place, a shard's answer that holds a live shard
+or reads a live resource) may have been rendered before a frame that the
+content it replaces took, or one the server merged into a later frame
+(it sends one frame per name with the generation current when it writes):
+no frame comes for it. The connection knows the generation current of each
+name it lists: the one it listed (the server compared it), then the latest
+framed. A live shard or resource that joins, or whose results a render
+filled, with another generation asks once, through the requests frames
+cause, for every set it shows; with that one it asks nothing, and so does
+one that joins while the connection is not open (the next connection lists
+it). Generations have no order, so a render made after a change whose frame
+is still on its way asks once needlessly; it keeps its render's generation,
+and that frame, when it comes, asks nothing of it. So a page shown after
+such a race ends showing the latest state, with at most one request per
+live instance.
+
 ## The connection on the wire
 
 `POST /_templstack/live`, with `X-Templstack-Request: 1`, the page's build

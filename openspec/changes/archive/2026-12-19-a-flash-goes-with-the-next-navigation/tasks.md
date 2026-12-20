@@ -1,0 +1,11 @@
+# Tasks
+
+- [x] 1.1 A page whose render got a flash, in a layout or in the page, carries `data-templstack-flashed` on the framework's script element; one that got none, or did not read, does not; the frame digest of a layout's flash differs from the next render's (`ui` `TestFlashedPageMarked`)
+- [x] 2.1 From a page whose layout showed a flash, a link of URL state alone is fetched and swaps the body, and the flash is gone; the next one, from a page without a flash, fetches nothing, under the History driver (`browser/test/navigate.flashed.test.mjs` "history: the flash of the layout is gone after the next navigation, one of URL state alone")
+- [x] 2.2 The same under the Navigation API driver (`browser/test/navigate.flashed.test.mjs` "api: the flash of the layout is gone after the next navigation, one of URL state alone")
+- [x] 2.3 The same where the views render navigations: the server is asked with the flashed page's frame, answers it, and the body is replaced (`browser/test/navigate.flashed.test.mjs` "views: the flash of the layout is gone after the next navigation, one of URL state alone: the server answers it, as the frames differ")
+- [x] 2.4 A mutation's redirect shows its flash once, the next navigation of URL state alone from that page fetches and shows none, as a fresh load of `/edit` (`browser/e2e/freshload` `TestFreshLoad`: `edit`, steps `save`, `touch, redirected to the same address`, `edit again`, and the page's `check`)
+- [x] 3.1 A change of URL state alone keeps local state and equals a fresh load, back and forward included (`TestFreshLoad`: `filter`, steps `more twice` to `filter all`, and the page's `check`)
+- [x] 3.2 A navigation that changes a render key equals a fresh load, back and forward included, in both navigation modes (`TestFreshLoad`: `list` `pager 2`, `pager 3`, `back`, `forward`, `pager 2 of the search`; `wizard` `step 2`, `step 3`, `back`, `forward`, `step 1`; `mixed` `b`, `c`, `back`, `forward`, `a`)
+- [x] 3.3 The links marked current equal those of a fresh load at each step (`TestFreshLoad`: the steps of 3.1 and 3.2, compared in `freshDiff`)
+- [x] 3.4 The one known difference stays skipped, with its sentence: the default-value link of a key read only in statements (`TestFreshLoad`: `defectDefaultMark` on `arrive again` of `list` and `wizard`, `search e`, `back to the search`)

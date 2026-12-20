@@ -47,8 +47,8 @@ func PageQuery() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		q := Query(ctx, "q", "none")
-		n := Query(ctx, "n", 1)
+		q := templstackref.RenderKey(Query(ctx, "q", "none"))
+		n := templstackref.RenderKey(Query(ctx, "n", 1))
 		f := Query(ctx, "f", 0.5)
 		on := Query(ctx, "on", false)
 		all := QueryFlag(ctx, "all")
@@ -132,5 +132,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("eeb028ce", "[[(q) => q.get(), [\"st\"]], [(n) => $.itoa(n.get()), [\"si\"]], [(f) => f.get(), [\"sf\"]], [(on) => on.get(), [\"sb\"]], [(all) => all.get(), [\"sb\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((all) => all.get())(c0)) {\no += \"<p>all</p>\";\n}\nreturn o;\n}, [\"sb\"]]]")
 	templstackref.RegisterCaptures("eeb028ce", [][]string{{"st"}, {"si"}, {"sf"}, {"sb"}, {"sb"}, {"sb"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageQuery", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_q = $.query(b, (\"q\"), \"t\", (\"none\"));\nconst v_n = $.query(b, (\"n\"), \"i\", (1n));\nconst v_f = $.query(b, (\"f\"), \"f\", (0.5));\nconst v_on = $.query(b, (\"on\"), \"b\", (false));\nconst v_all = $.queryFlag(b, (\"all\"));\nconst v_echo = ((Echo, q, n) => Echo.get(q.get(), n.get()))(c0, v_q, v_n);\no += \"<p>\";\no += b.text(\"eeb028ce.0\", [v_q]);\no += \" \";\no += b.text(\"eeb028ce.1\", [v_n]);\no += \" \";\no += b.text(\"eeb028ce.2\", [v_f]);\no += \" \";\no += b.text(\"eeb028ce.3\", [v_on]);\no += \" \";\no += b.text(\"eeb028ce.4\", [v_all]);\no += \"</p><p>\";\no += b.esc(((echo) => echo)(v_echo));\no += \"</p>\";\no += b.block(\"eeb028ce.5\", [v_all]);\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nconst v_q = ((v) => ({ get: () => v }))($.readQuery($q, \"q\", \"t\", (\"none\")));\nconst v_n = ((v) => ({ get: () => v }))($.readQuery($q, \"n\", \"i\", (1n)));\nreturn [[0, [((q) => q.get())(v_q), ((n) => n.get())(v_n)]]];\n}", []string{"Echo"}, func() []any { return []any{Echo} })
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageQuery", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_q = $.query(b, (\"q\"), \"t\", (\"none\"), true);\nconst v_n = $.query(b, (\"n\"), \"i\", (1n), true);\nconst v_f = $.query(b, (\"f\"), \"f\", (0.5));\nconst v_on = $.query(b, (\"on\"), \"b\", (false));\nconst v_all = $.queryFlag(b, (\"all\"));\nconst v_echo = ((Echo, q, n) => Echo.get(q.get(), n.get()))(c0, v_q, v_n);\no += \"<p>\";\no += b.text(\"eeb028ce.0\", [v_q]);\no += \" \";\no += b.text(\"eeb028ce.1\", [v_n]);\no += \" \";\no += b.text(\"eeb028ce.2\", [v_f]);\no += \" \";\no += b.text(\"eeb028ce.3\", [v_on]);\no += \" \";\no += b.text(\"eeb028ce.4\", [v_all]);\no += \"</p><p>\";\no += b.esc(((echo) => echo)(v_echo));\no += \"</p>\";\no += b.block(\"eeb028ce.5\", [v_all]);\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nconst v_q = ((v) => ({ get: () => v }))($.readQuery($q, \"q\", \"t\", (\"none\")));\nconst v_n = ((v) => ({ get: () => v }))($.readQuery($q, \"n\", \"i\", (1n)));\nreturn [[0, [((q) => q.get())(v_q), ((n) => n.get())(v_n)]]];\n}", []string{"Echo"}, func() []any { return []any{Echo} })
 }

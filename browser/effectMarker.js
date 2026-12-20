@@ -7,7 +7,7 @@
 // one more call with the latest value.
 
 import { parentNode, precedes } from "./dom.js";
-import { reportFailure } from "./handlers.js";
+import { reportFailure, startPath } from "./handlers.js";
 import { withRun } from "./optimistic.js";
 import { afterBindings, isNotYet, runLimit, sameValue, untracked } from "./reactive.js";
 import { check, liveEntry, own, payloadScope, reference, resolve } from "./wire.js";
@@ -134,8 +134,10 @@ export const bindEffect = (anchor, spec, ctx) => {
       busy = true;
       const result = withRun((run) => {
         run.timers = timers;
-        // rx.Dispatch sends from the element the marker stands in.
+        // rx.Dispatch sends from the element the marker stands in, or from
+        // its path at the start once an update removed it.
         run.target = parentNode(anchor);
+        run.path = startPath(run.target);
         return reportFailure(applyRef, () => untracked(() => apply(value, run)));
       });
       if (result === undefined) {

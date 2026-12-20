@@ -471,7 +471,8 @@ func (r *rewriter) call(typeArgs string, m marker, call *ast.CallExpr) (string, 
 		}
 		// A details element binds its open state, a bool, where a checkbox
 		// writes checked: ref.OpenRef renames it. A field named by a variable
-		// is checked by OpenRef at render.
+		// is checked by OpenRef at render, a field of a row of a type
+		// parameter at each call of its component (genericbindat.go).
 		details := el != nil && el.name == "details"
 		if details {
 			id, _, _ := callee(nil, nil, call.Fun)

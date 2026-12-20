@@ -98,6 +98,12 @@ type implicitPass struct {
 	// stale are the values declared from state outside every block
 	// (staledecl.go).
 	stale staleLocals
+	// vars are the signals the render keys' analysis traces, by variable
+	// (renderkeys.go).
+	vars map[types.Object]*signalVar
+	// lits are the function literals the file's statements declare, by
+	// variable, whose calls run during the render (renderkeys.go).
+	lits map[types.Object]*ast.FuncLit
 }
 
 // implicit rewrites the reactive plain expressions of f's tree, using the
@@ -107,7 +113,7 @@ type implicitPass struct {
 // the place of a position in the package (places).
 func (f *file) implicit(pkg *gosrc.Package, shards map[string]map[int]bool, where func(token.Pos) string) (changed bool, errs, warns ErrorList) {
 	p := &implicitPass{f: f, info: pkg.Info, fset: pkg.Fset, files: pkg.Files, where: where}
-	f.candidates = map[parser.Node]*candidate{}
+	f.candidates, f.renderKeys = map[parser.Node]*candidate{}, nil
 	var err *Error
 	if p.ast, p.tf, err = f.syntax(pkg); err != nil {
 		return false, ErrorList{*err}, nil
@@ -120,11 +126,14 @@ func (f *file) implicit(pkg *gosrc.Package, shards map[string]map[int]bool, wher
 				p.shard = p.shardScope(name, args)
 			}
 			p.signalParams = p.hasSignalParam(name)
+			p.traceParams(name)
 			h.Children = p.nodes(h.Children, nil, true)
 			p.markersReadAgain(name)
+			p.boundAndSet(name)
 		}
 	}
 	p.staleReads()
+	p.blockUses()
 	if p.changed { // every change is a marker written through rxAlias
 		f.alias(rxPath, rxAlias)
 	}
@@ -202,6 +211,7 @@ func (p *implicitPass) nodes(nodes []parser.Node, after parser.Node, all bool) [
 			p.componentArgs(n.Expression)
 		case *parser.GoCode:
 			p.declaration(n)
+			p.statement(n)
 		case *parser.IfExpression:
 			headers := []parser.Expression{n.Expression}
 			for _, e := range n.ElseIfs {
@@ -502,11 +512,15 @@ var formReads = map[string]struct{ given, later string }{
 // and a read inside a function literal (a handler), are fine, and so are
 // the arguments of a marker (@Text, @Effect), which the rewrite turns into
 // reactive expressions. Calls nested in the arguments, such as a component
-// given to another, are checked too.
+// given to another, are checked too. Outside every block, the uses of
+// traced signals in the call are recorded (renderkeys.go uses).
 func (p *implicitPass) componentArgs(e parser.Expression) {
 	expr, start, _ := p.goExpr(e)
 	if expr == nil {
 		return
+	}
+	if p.inBlock == 0 {
+		p.uses(expr) // rendered once: the render keys' analysis (renderkeys.go)
 	}
 	ast.Inspect(expr, func(n ast.Node) bool {
 		switch n := n.(type) {

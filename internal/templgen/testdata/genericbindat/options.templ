@@ -1,0 +1,18 @@
+package genericbindat
+
+import . "github.com/yspoof/templstack/rx"
+
+// Opts passes the rows in a struct of options, the reporter's shape: the
+// server renders it and its call is checked, but the browser holds no
+// signal in a struct value, so the view stops as for any component.
+//
+//templstack:page
+templ Opts() {
+	{{ items := State(ctx, []Item{{Key: 7, Title: "b", Price: 1.5}}) }}
+	@OptionField(Options[string, Item]{Rows: items, Key: 7, Label: "Price"}, "Price")
+}
+
+// OptionField takes the rows in its options, the reporter's shape.
+templ OptionField[T any, R any](o Options[T, R], col string) {
+	<label>{ col } <input { BindAt(o.Rows, o.Key, col)... }/></label>
+}

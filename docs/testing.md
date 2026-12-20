@@ -650,6 +650,15 @@ with `render`, that the browser run was rendered by the server. The page fails
 when it differs in anything else, and fails once it is equal: the fix removes
 its entry.
 
+## Event handlers
+
+What a handler names, the ref it passes to `ui.CopyTextOf` or the procedure
+it calls, is checked by `templstack generate`: types and captures (a wrong
+ref does not compile; a ref used in two places is caught at render). What it
+does is behaviour: test it in a browser. The marks in `Answer.Body` are the
+wire form, a token per render and indices into generated code: never assert
+on them; assert on `Clean()`.
+
 ## Known gaps
 
 - The refusal of another host in development mode cannot be tested through

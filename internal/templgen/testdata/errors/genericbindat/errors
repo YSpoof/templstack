@@ -1,0 +1,16 @@
+bad.templ:10:21: RowField(rows, 1, "Nope"): Row has no field "Nope"
+bad.templ:11:21: RowField(rows, 1, "Key"): the Key field cannot be bound: writing it would move the binding to another row
+bad.templ:12:21: RowField(rows, 1, "Tags"): field "Tags" of Row has type []string: BindAt binds a field that holds a string, bool, int or float64
+bad.templ:13:18: Twice(rows, 1, "Nope"): Row has no field "Nope"
+bad.templ:14:3: RowField(keyless, 1, "Note"): Keyless needs a Key field of type int to be bound by key
+bad.templ:15:3: RowField(texts, 1, "Note"): BindAt binds a field of a row: pass a signal of a slice of structs, not Signal[[]string]
+bad.templ:16:3: Fixed(rows, 1): Row has no field "Missing"
+bad.templ:17:3: RowField(tags, 1, "Done"): Tag: the Key field has type string, so the key must have type string, not int
+bad.templ:18:57: OptionField(Options[string, Row]{…}, "Nope"): Row has no field "Nope"
+bad.templ:20:17: Open(rows, 1, "Note"): BindAt on <details> takes a bool field: its open state
+bad.templ:21:22: OpenTwice(rows, 1, "Note"): BindAt on <details> takes a bool field: its open state
+bad.templ:22:3: OpenNote(rows, 1): BindAt on <details> takes a bool field: its open state
+bad.templ:23:3: Pair(rows, 1): Row has no field "Gone"
+bad.templ:23:3: Pair(rows, 1): Row has no field "Missing"
+bad.templ:61:29: the Key field cannot be bound: writing it would move the binding to another row
+bad.templ:65:23: RowField(rows, key, "Key"): the Key field cannot be bound: writing it would move the binding to another row

@@ -71,7 +71,9 @@ idempotent: an element may be listed again. With no element to list there is
 no event: a shard whose answer rendered no element (text only, or nothing)
 and a navigation that swapped nothing (`swap: "none"`) fire none; a script
 that must act on every shard answer or every navigation listens to
-`templstack:shard` or `templstack:navigate`.
+`templstack:shard` or `templstack:navigate`. A page shown in place runs no
+script of its body; its `detail.status` tells a layout's script which answer
+it came from, an error page's 404 or 500 (`docs/errorpage.md`).
 
 ```js
 // setUp marks the playing track inside root, and root itself, every time

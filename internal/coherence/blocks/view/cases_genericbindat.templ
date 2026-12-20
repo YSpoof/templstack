@@ -1,0 +1,84 @@
+package view
+
+import . "github.com/yspoof/templstack/rx"
+
+// A row input shared by three row types (genericbindat.go): one generic
+// component binds a field of the rows of a Line signal, by an int key, of
+// a Tag signal, by a string key, and of a Score signal, whose Note is an
+// int where a Line's is a string; its browser form is the same for all.
+// A second binds a Line's bool as a checkbox.
+
+// Score is a row whose Note is a number.
+type Score struct {
+	Key  int
+	Note int
+}
+
+// GenericRows binds the note, the quantity and the done of each line, the
+// label of each tag and the note of each score, in one block.
+templ GenericRows(xs []Line, tags []Tag, scores []Score) {
+	{{ lines := State(ctx, xs) }}
+	{{ labels := State(ctx, tags) }}
+	{{ notes := State(ctx, scores) }}
+	if len(lines.Get())+len(labels.Get())+len(notes.Get()) >= 0 {
+		for _, l := range lines.Get() {
+			<p data-templstack-key={ l.Key }>
+				@RowInput(lines, l.Key, "Note")
+				@RowInput(lines, l.Key, "Qty")
+				@RowCheck(lines, l.Key, "Done")
+			</p>
+		}
+		for _, t := range labels.Get() {
+			<p data-templstack-key={ t.Key }>
+				@RowInput(labels, t.Key, "Label")
+			</p>
+		}
+		for _, s := range notes.Get() {
+			<p data-templstack-key={ s.Key }>
+				@RowInput(notes, s.Key, "Note")
+			</p>
+		}
+	}
+}
+
+// RowInput is a row input generic over its row and its key.
+templ RowInput[R any, K ~int | ~string](rows Signal[[]R], key K, field string) {
+	<input { BindAt(rows, key, field)... }/>
+}
+
+// RowCheck is a row's checkbox generic over its row.
+templ RowCheck[R any](rows Signal[[]R], key int, field string) {
+	<input type="checkbox" { BindAt(rows, key, field)... }/>
+}
+
+// GenericRowsEmpty starts with no rows: its inputs by key 0, which no row
+// has, show each field's zero value by the kind the signal's type gives
+// it, before and after rows arrive.
+templ GenericRowsEmpty(xs []Line, scores []Score) {
+	{{ lines := State(ctx, xs) }}
+	{{ notes := State(ctx, scores) }}
+	if len(lines.Get())+len(notes.Get()) >= 0 {
+		@RowInput(lines, 0, "Note")
+		@RowInput(lines, 0, "Qty")
+		@RowCheck(lines, 0, "Done")
+		@RowInput(notes, 0, "Note")
+		for _, l := range lines.Get() {
+			<p data-templstack-key={ l.Key }>
+				@RowInput(lines, l.Key, "Note")
+				@RowCheck(lines, l.Key, "Done")
+			</p>
+		}
+		for _, s := range notes.Get() {
+			<p data-templstack-key={ s.Key }>
+				@RowInput(notes, s.Key, "Note")
+			</p>
+		}
+	}
+}
+
+// GenericRowsNamed binds the field its caller names through RowInput: a
+// name the generator does not follow, which the render checks.
+templ GenericRowsNamed(xs []Line, field string) {
+	{{ lines := State(ctx, xs) }}
+	@RowInput(lines, 1, field)
+}

@@ -7,7 +7,8 @@
 import { documentOf } from "./appEvents.js";
 import { get } from "./dom.js";
 import { untracked } from "./reactive.js";
-import { check, decodeValue, encodeValue, own, parseValueType, signalInfo } from "./wire.js";
+import { reportSkipped } from "./signalTable.js";
+import { check, decodeSignal, decodeValue, encodeValue, inScope, own, parseValueType, signalInfo } from "./wire.js";
 
 /**
  * queryValueBytes is the longest value, in bytes of decoded UTF-8, read
@@ -212,7 +213,7 @@ export const onlyUrlState = (destination, current, keys) => {
 
 /**
  * registries holds, per document, the bindings of the page on screen: per
- * kind one key space, key -> { signal, typeText, initial }; per signal its
+ * kind one key space, key -> { signal, typeText, flag, render, initial }; per signal its
  * one binding, "KIND KEY"; the pending write's timer; the driver's
  * replaceAddress (setAddressWriter); the keys reported once.
  */
@@ -247,12 +248,21 @@ export const reportOnce = (reported, what, error) => {
 };
 
 /**
+ * queryWords are the words a binding of URL state may carry after its
+ * initial value, in this order: "flag" for a presence flag (QueryFlag),
+ * "render" for a render key, which the page reads where the browser does
+ * not follow it, so a navigation that changes it renders the page again.
+ */
+const queryWords = ["flag", "render"];
+
+/**
  * bindSignal checks the binding member of an entry of signal s, [KIND, KEY,
- * ...]: q (URL state) with the initial value encoded as the value is, and
- * "flag" after it for a presence flag of type b, initial false (QueryFlag);
- * s (a snapshot, add-snapshots) with the key alone. The first entry
- * registers it in the page's table; a second signal with the same key of the
- * same kind, or another binding of a bound signal, is refused. It returns s.
+ * ...]: q (URL state) with the initial value encoded as the value is, then
+ * "flag" for a presence flag of type b, initial false (QueryFlag), and
+ * "render" for a render key (queryWords); s (a snapshot, add-snapshots)
+ * with the key alone. The first entry registers it in the page's table; a
+ * second signal with the same key of the same kind, or another binding of a
+ * bound signal, is refused. It returns s.
  */
 export const bindSignal = (s, binding, ctx) => {
   const [kind, key, initial] = Array.isArray(binding) ? binding : [];
@@ -260,14 +270,15 @@ export const bindSignal = (s, binding, ctx) => {
   const registry = registryOf(document);
   try {
     check(Array.isArray(binding) && bindingKinds.includes(kind) && isStateKey(key), `malformed binding ${JSON.stringify(binding)}`);
-    const flag = kind === "q" && binding.length === 4 && binding[3] === "flag";
-    check(flag || binding.length === (kind === "q" ? 3 : 2), `malformed binding ${JSON.stringify(binding)}`);
+    const words = kind === "q" ? binding.slice(3) : [];
+    check(binding.length === (kind === "q" ? 3 + words.length : 2) && queryWords.filter((w) => words.includes(w)).join() === words.join(), `malformed binding ${JSON.stringify(binding)}`);
+    const flag = words.includes("flag");
     const { typeText } = signalInfo.get(s);
     check(kind !== "q" || scalarTypes.includes(typeText), `URL state ${key} of type ${typeText}`);
     check(!flag || (typeText === "b" && initial === false), `URL flag ${key} of type ${typeText}, initial ${JSON.stringify(initial)}`);
     // initial: URL state's default; a snapshot's value when bound, which a
     // restore leaves alone once it changed (snapshot.js).
-    const entry = { signal: s, typeText, flag, initial: kind === "q" ? decodeValue(parseValueType(typeText), initial) : untracked(() => s.value()) };
+    const entry = { signal: s, typeText, flag, render: words.includes("render"), initial: kind === "q" ? decodeValue(parseValueType(typeText), initial) : untracked(() => s.value()) };
     const name = `${kind} ${key}`;
     const known = registry.bound.get(s);
     if (known !== undefined) {
@@ -298,9 +309,35 @@ export const bindSignal = (s, binding, ctx) => {
 };
 
 /**
- * urlKeys returns the keys of the URL state of the page on screen.
+ * bindTableKeys binds, with ctx, the render keys of the signal table of
+ * ctx's render (ctx.signalTable) before its markers: a key no marker reads
+ * has its entry there alone (rx/ref RenderKey), as a page's view declares
+ * it, and the links the walk marks read its default (current.js). With
+ * region true it binds the entries of the page region's scope (region.js
+ * regionScope, identities "0:" and "0."), which the region's context binds
+ * and its release ends; else the others, the page's or its layouts'. A
+ * failing entry is reported and skipped.
  */
-export const urlKeys = (document) => [...(registries.get(document)?.keys.q.keys() ?? [])];
+export const bindTableKeys = (ctx, region = false) => {
+  const state = ctx.signalTable;
+  if (state === undefined || state === null || state.problem !== null) return;
+  for (const entry of state.signals.values()) {
+    const binding = entry[3];
+    if (!Array.isArray(binding) || binding[0] !== "q" || !binding.includes("render") || inScope(entry[0], "0") !== region) continue;
+    try {
+      decodeSignal(entry, ctx);
+    } catch (error) {
+      reportSkipped(`templstack: signal ${entry[0]} of the signal table skipped`, error);
+    }
+  }
+};
+
+/**
+ * stateKeys returns the keys of the URL state of the page on screen that a
+ * navigation may change without a render: those whose every read the
+ * browser follows. A render key names the page as a path parameter does.
+ */
+export const stateKeys = (document) => [...(registries.get(document)?.keys.q ?? [])].filter(([, e]) => !e.render).map(([key]) => key);
 
 /**
  * applyUrl sets every URL-state signal of the page on screen from url, its
@@ -417,14 +454,15 @@ export const resumeWrites = (document) => {
 };
 
 /**
- * dropWrites forgets a waiting write: back or forward changed the entry it
- * was for.
+ * dropWrites forgets a waiting write, and a change held back while writes
+ * are paused: back or forward changed the entry it was for.
  */
 export const dropWrites = (document) => {
   const registry = registries.get(document);
   if (registry === undefined) return;
   clearTimeout(registry.timer);
   registry.timer = null;
+  registry.missed = false;
 };
 
 /**

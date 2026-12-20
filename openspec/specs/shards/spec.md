@@ -1001,11 +1001,23 @@ an argument SHALL send nothing and end a waiting delay while a request of
 the instance is queued, or while the latest request sent, under way or with
 its answer shown, carries the current argument values: a refresh covers the
 changes of its own turn, before or after the call. A change so covered SHALL
-send nothing only when nothing else was folded into its waiting delay: a poll
-that came due during the wait, a shard shown while a poll was due (a hidden
-document made visible), and a live frame that arrived during the wait are
-owed, so the waiting request SHALL be sent although the values are covered,
-and polling SHALL go on afterwards. The argument values a shard remembers as
+send nothing only when nothing is owed to its waiting delay. What arrives
+during the wait (a poll that comes due, a shard shown while a poll was due (a
+hidden document made visible), a live frame) is owed only when no request is
+in flight, a request in flight being one under way and not waiting between
+two tries: then the waiting request SHALL be sent although the values are
+covered, and polling SHALL go on afterwards. With a request in flight, a poll
+SHALL send nothing, the end of that request scheduling the next poll, and a
+frame SHALL be followed once after that request, as without the wait: a change
+back to the covered values then sends nothing and aborts nothing. A wait's
+request that replaces the request in flight SHALL carry the frame that was to
+follow the replaced request: nothing is sent after it for that frame, and each
+frame's completion SHALL be reported exactly once. A request in flight that
+fails and rests while a poll is due owes nothing to the wait: a change back
+sends nothing, the retry carries the poll, and its end schedules the next.
+`cancel` during a wait with a frame pending SHALL send the frame's follow-up at
+the cancelled request's end, which the wait's request then replaces (one
+redundant request). The argument values a shard remembers as
 sent SHALL be those of a request whose answer will be shown or was shown: they
 SHALL be forgotten before any request is aborted, by a request that replaces
 it, `cancel`, `forget`, a ride and the release of the shard's owner, and by a
@@ -1049,15 +1061,53 @@ be sent again.
 - **WHEN** a request for `v` is under way, an argument then takes a value too large for a request, and then `v` again
 - **THEN** the request for `v` was aborted, the refusal is reported once, and `v` is sent again and shown (`browser/test/coveredOwed.test.mjs`: `3: a request aborted by one too large to send no longer covers its values`)
 
+#### Scenario: A poll due while a request is in flight during the wait
+- **WHEN** a shard with `ui.Every(5s)` and a debounce of 300 ms has a request for `a` in flight, its argument changes to `b`, a poll comes due during the wait, and the argument changes back to `a`
+- **THEN** nothing is sent and nothing is aborted; the answer of `a` shows, and the next poll is sent at the interval after that request's end (`browser/test/coveredOwed.inFlight.test.mjs`: `a poll due while a request is in flight during a wait waits for that request when the change is undone`)
+
+#### Scenario: A poll due while a request is in flight, the wait's request replaces it
+- **WHEN** the same shard has a request for `a` in flight, its argument changes to `b`, a poll comes due during the wait, and the argument stays `b`
+- **THEN** the request for `a` is aborted when the wait ends, the wait's request for `b` is sent and carries the poll, and the next poll is sent at the interval after its end (`browser/test/coveredOwed.inFlight.test.mjs`: `a poll due while a request is in flight during a wait is carried by the wait's request`)
+
+#### Scenario: A poll due, the request in flight rests
+- **WHEN** a poll comes due during a wait while a request for `a` is in flight, that request then fails without an answer, and the argument changes back to `a`
+- **THEN** the change back sends nothing; the retry, 100 ms after the failure, carries the poll, and the next poll is sent at the interval after the retry's end (`browser/test/coveredOwed.inFlight.test.mjs`: `a poll due while a request is in flight during a wait is carried by its retry when it rests and the change is undone`)
+
+#### Scenario: A poll due during a wait while a request rests, the change is undone
+- **WHEN** a shard with `ui.Every(5s)` and a debounce of 300 ms has a request for `a` that got no answer to its tries and rests before its next retry (10600 ms), its argument changes to `b` at 9850 ms, a poll comes due at 10000 ms, and the argument changes back to `a` at 10050 ms
+- **THEN** the poll sent nothing of its own; the change back sends the waiting request for `a` at once, which aborts the resting request and replaces its retry (none is sent at 10600 ms); its answer shows, and polling goes on at the interval after its end, at 15600 ms and 20600 ms (`browser/test/coveredOwed.resting.test.mjs`: `a poll that comes due while a request rests during a wait sends the waiting request in place of the retry when the change is undone`)
+
+#### Scenario: A poll due during a wait while a request rests, the argument stays
+- **WHEN** the same shard has the same request resting, its argument changes to `b` at 9850 ms, a poll comes due at 10000 ms, and the argument stays `b`
+- **THEN** the wait's request for `b` is sent when the wait ends, at 10150 ms, aborts the resting request and carries the poll: no retry is sent at 10600 ms, its answer shows, and polling goes on at 15600 ms and 20600 ms (`browser/test/coveredOwed.resting.test.mjs`: `a poll that comes due while a request rests during a wait is carried by the wait's request when the argument stays`)
+
+#### Scenario: A cancel while a poll is due and a frame pending
+- **WHEN** a poll comes due and a frame arrives during a wait while a request is in flight, and that request is cancelled before the wait ends
+- **THEN** the cancelled request's end sends the frame's follow-up, which the wait's request then replaces (one redundant request); the frame is reported done once, at the end of the wait's request, and the next poll comes at the interval after it (`browser/test/coveredOwed.inFlight.test.mjs`: `a cancel during a wait with a poll due and a frame pending reschedules the poll and follows the frame once`)
+
+#### Scenario: After a cancel, the values sent are sent again
+- **WHEN** a page swap cancels the request in flight of a debounced shard in the layout and puts the destination's content in place, and the argument then changes to another value and back to the values of the cancelled request
+- **THEN** the values are sent again after the delay, and the cancelled request's late answer is not shown (`browser/test/sentArgs.abandoned.test.mjs`: `after a page swap cancels the request in flight, a change back to its values sends`)
+
+#### Scenario: After a placement forgets the instance, the values shown are sent again
+- **WHEN** a page swap puts the destination's content in place of a shard whose request for `1` was answered, and the argument then changes to `2` and back to `1`
+- **THEN** a request for `1` is sent again after the delay and its answer is shown (`browser/test/sentArgs.abandoned.test.mjs`: `after a page swap puts the destination's content in place, a change back to the values shown sends`)
+
+#### Scenario: After the owner's release, a new instance sends the values sent
+- **WHEN** a body swap releases the instance whose request for `1` is in flight and binds a new instance at the same place, and its argument changes to `2` and back to `1`
+- **THEN** a request for `1` is sent again after the delay, the released instance's late answer is not shown, and the new one's answer is shown (`browser/test/sentArgs.abandoned.test.mjs`: `after a body swap releases the instance, the new one at its place sends a change to the values sent`)
+
 ### Requirement: Polling
 For a shard registered with `ui.Every(d)`, each instance on the page SHALL
 render again its current interval after its last request ended, the first
 time `d` later by a random part of up to a tenth of `d`. A request SHALL
 never be sent by the timer while one of the instance is queued or under way.
-A poll that comes due while a debounced wait of the instance runs SHALL be
-sent by the wait's request, and when that wait ends without a request, since
-the argument came back to the values of the request last sent, SHALL be sent
-at once (Debounced requests).
+A poll that comes due while a debounced wait of the instance runs and no
+request of the instance is in flight SHALL be sent by the wait's request, and
+when that wait ends without a request, since the argument came back to the
+values of the request last sent, SHALL be sent at once. A poll that comes due
+while a request is in flight SHALL send nothing: that request's end schedules
+the next poll (Debounced requests).
 The timer SHALL stop when the instance's part of the page is released. A
 poll SHALL NOT empty navigation's cache of fetched pages.
 

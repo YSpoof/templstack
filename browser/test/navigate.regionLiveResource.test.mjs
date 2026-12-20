@@ -1,9 +1,10 @@
 // A kept layout's live resource across a region swap (design-live-resources
 // §4): the swap fills the cache from the destination's table, its member l
 // too; a destination that holds another generation of the resource than
-// the page held makes the page ask again, quietly, for the sets it shows
-// that the destination's table did not bring; the same generation asks
-// nothing. The server's side is ui/resourcelivecut_test.go.
+// the one the live connection knows current makes the page ask again,
+// quietly, once, for every set it shows: generations are random, so the
+// destination's sets may be older than the latest frame (live-frames);
+// the same generation asks nothing. The server's side is ui/resourcelivecut_test.go.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { comment, h } from "./fakeDom.mjs";
@@ -36,7 +37,7 @@ const resources = (s) => s.requests.filter((r) => String(r.url).includes("/_temp
 const text = (s, id) => s.doc.getElementById(id).textContent;
 
 for (const moved of [false, true]) {
-  test(`a region swap whose destination holds ${moved ? "another" : "the same"} generation of a kept layout's live resource asks ${moved ? "once, quietly, for the set it did not bring" : "nothing"}`, async (t) => {
+  test(`a region swap whose destination holds ${moved ? "another" : "the same"} generation of a kept layout's live resource asks ${moved ? "once, quietly, for every set it shows" : "nothing"}`, async (t) => {
     gens["/b"] = moved ? 9 : 5;
     const s = await setup(t, { visitor: "v1", extra: livePages });
     assert.deepEqual(s.live[0].body, { shards: {}, resources: { [rows]: 5 } });
@@ -49,10 +50,10 @@ for (const moved of [false, true]) {
     assert.deepEqual([text(s, "layoutRows"), text(s, "regionRows")], ["L", "R2"], "the layout keeps its value");
     assert.deepEqual(
       resources(s).map((r) => r.body),
-      moved ? [[["9"]]] : [],
+      moved ? [[["9"], ["2"]]] : [],
     );
     if (moved) {
-      resources(s)[0].respond(200, "application/json", JSON.stringify([["t", "L!"]]));
+      resources(s)[0].respond(200, "application/json", JSON.stringify([["t", "L!"], ["t", "R2"]]));
       await settle();
       assert.equal(text(s, "layoutRows"), "L!");
     }

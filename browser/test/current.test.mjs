@@ -12,6 +12,7 @@ import { start } from "./testStart.mjs";
 import { Document, bound, comment, fakeFetch, h, makeDocument, testBuild, withWindow } from "./fakeDom.mjs";
 import { setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { setup as setupApi } from "./navigateApiFake.mjs";
+import { parsing } from "./blockFake.mjs";
 
 const { cases } = JSON.parse(readFileSync(new URL("../testdata/current.json", import.meta.url), "utf8"));
 
@@ -76,6 +77,57 @@ test("the application's aria-current is never changed", () => {
   step.setAttribute("href", "/other");
   markCurrent(step);
   assert.equal(step.getAttribute("aria-current"), "step");
+});
+
+// The author's own aria-current, in either value, through renders of the
+// link on the page at /a: [href, aria-current the render writes ("none":
+// none), the attribute after it]. A render without one lets the runtime
+// decide; the runtime's own mark is never taken for the author's.
+const renders = [
+  ["/a", "false", "false"],
+  ["/a", "none", "page"],
+  ["/a", "false", "false"],
+  ["/a", "none", "page"],
+  ["/b", "page", "page"],
+  ["/b", "none", null],
+  ["/a", "none", "page"],
+  ["/b", "none", null],
+];
+const authorMark = (mark) => (mark === "none" ? {} : { "aria-current": mark });
+const authorAttribute = (mark) => (mark === "none" ? "" : ` aria-current="${mark}"`);
+
+test("the author's aria-current wins across a shard's renders on the server", async () => {
+  const { fetch, requests } = fakeFetch();
+  const [href, mark] = renders[0];
+  const main = h("main", {}, comment('ts# list 1 [[0,"t",""]]'), h("a", { href, id: "l", ...authorMark(mark) }), comment("/ts#"));
+  const doc = makeDocument(h("html", {}, h("body", {}, main)));
+  withWindow(doc, "https://site.test/a");
+  const { signals } = start(doc, {}, { fetch });
+  assert.equal(doc.getElementById("l").getAttribute("aria-current"), renders[0][2]);
+  for (const [i, [href, mark, want]] of renders.entries()) {
+    signals.get("0").set(String(i));
+    await settle();
+    doc.fragments.set(`r${i}`, () => [h("a", { href, id: "l", ...authorMark(mark) })]);
+    requests.at(-1).respond(200, "text/html", `r${i}`);
+    for (let j = 0; j < 3; j++) await settle();
+    assert.equal(doc.getElementById("l").getAttribute("aria-current"), want, `render ${i}: ${href} ${mark}`);
+  }
+});
+
+test("the author's aria-current wins across a block's renders in the browser", async () => {
+  const table = { d: [[(href, mark) => (b) => `<a id="l" href="${b.esc(href.get())}"${authorAttribute(mark.get())}>x</a>`, ["st", "st"]]] };
+  const [href, mark] = renders[0];
+  const div = h("div", {}, comment(`ts% d.0 [[0,"t",${JSON.stringify(href)}],[1,"t",${JSON.stringify(mark)}]]`), h("a", { id: "l", href, ...authorMark(mark) }, "x"), comment("/ts%"));
+  const doc = on("https://site.test/a", div);
+  parsing(doc);
+  const { signals } = start(doc, table);
+  assert.equal(doc.getElementById("l").getAttribute("aria-current"), renders[0][2]);
+  for (const [i, [href, mark, want]] of renders.entries()) {
+    signals.get("0").set(href);
+    signals.get("1").set(mark);
+    await settle();
+    assert.equal(doc.getElementById("l").getAttribute("aria-current"), want, `render ${i}: ${href} ${mark}`);
+  }
 });
 
 // Scenario "Links to the page on screen": the loaded page, and a page

@@ -1,0 +1,20 @@
+package bad
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/genericbindat/kit"
+)
+
+type Line struct {
+	Key  int
+	Note string
+}
+
+// Bad calls kit.Cell, of another package of the module and generic over
+// the key's type too, with a key of the wrong type and a field Line lacks.
+templ Bad() {
+	{{ lines := State(ctx, []Line{{Key: 1}}) }}
+	@kit.Cell(lines, "x", "Note")
+	@kit.Cell(lines, 1, "Nope")
+}

@@ -140,3 +140,44 @@ func TestQueryFlagPanics(t *testing.T) {
 		}
 	}
 }
+
+// A render key's entries carry "render" after the binding's other members,
+// a flag's after "flag"; a signal that is not URL state is left as it is.
+func TestRenderKeyEntriesCarryRender(t *testing.T) {
+	ctx := pageAt("/?page=3")
+	for _, c := range []struct {
+		entry any
+		want  string
+	}{
+		{ref.RenderKey(rx.Query(ctx, "page", 1)), `[[0,"i","3",["q","page","1","render"]]]`},
+		{ref.RenderKey(rx.QueryFlag(ctx, "add")), `[[1,"b",false,["q","add",false,"flag","render"]]]`},
+		{ref.RenderKey(rx.State(ctx, 1)), `[[2,"i","1"]]`},
+	} {
+		items := ref.AttrRef(ctx, "title", "00000a5e.0", "x", c.entry).Items()
+		if want := irender.Marker(ctx, "b title "+c.want); len(items) != 2 || items[1].Value != want {
+			t.Errorf("got %v, want %q", items, want)
+		}
+	}
+}
+
+// A render key's signal is written in the page's signal table although no
+// marker captures it, with the binding and "render", so the browser binds
+// it on a page the server rendered; a plain key nothing captures leaves the
+// table as it was: empty.
+func TestRenderKeyInTheTable(t *testing.T) {
+	table := func(render bool) string {
+		rc := &irender.Context{Request: httptest.NewRequest("GET", "/?page=3", nil)}
+		rc.KeepTable()
+		ctx := irender.With(context.Background(), rc)
+		if page := rx.Query(ctx, "page", 1); render {
+			ref.RenderKey(page)
+		}
+		return rc.SignalTable()
+	}
+	if got, want := table(true), `"s":[[0,"i","3",["q","page","1","render"]]]`; !strings.Contains(got, want) {
+		t.Errorf("a render key: %s, want %s", got, want)
+	}
+	if got := table(false); got != "" {
+		t.Errorf("a plain key: %q", got)
+	}
+}

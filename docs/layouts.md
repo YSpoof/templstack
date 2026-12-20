@@ -75,6 +75,27 @@ wraps a region swap as it wraps a body swap. `templstack:navigate` says which:
 `detail.swap` is `"page"`, `"body"`, or `"none"` for a change of URL state
 alone.
 
+### Layout content read once
+
+The frame digest covers the bytes the layouts rendered, so what a layout
+reads from the request (the session's user, a value the page function
+passed) makes the frame differ as soon as it changes: the change comes with a
+request (a form's redirect, a sign-in), whose answer replaces the body. A
+change of URL state alone fetches nothing (`docs/urlstate.md`) and keeps the
+layouts as they are, which shows what a fresh load shows for all of that.
+
+The flash is the exception: `ui.Flashed` reads it once, so the next render of
+the same address shows none. A page whose render got a flash, in a layout or
+in the page, announces `data-templstack-flashed` on the framework's script
+element; while it is on screen no navigation changes URL state alone: each,
+back and forward included (to an entry of the same address, or of another
+fragment, too), is fetched (or, with `ui.ServerNavigation(false)`, asks the
+server, which answers the page, as the frames differ), and what showed the
+flash is replaced: the body for a layout's, whose frame differs, the page
+region for the page's. A link to a fragment of the page moves within it and
+keeps it. A page without a flash is not affected. Nothing to write in the
+layout.
+
 The framework's own sessions (`ui.StartSession`, `ui.EndSession`) change the
 visitor's tag at sign-in and sign-out, so a change of visitor replaces the
 body. Your job, for an application that keeps its own session cookie: it gets
@@ -125,7 +146,7 @@ mutation changed without `ui.Invalidate`, `ui.InvalidateFor` or
 mutation of what it shows invalidates it. Live state that nothing keeps
 current (no stream, server event or timer sets it) shows the value of the
 first render of the layout for as long as the layout stays. Let the runtime
-mark the current link (`docs/navigation.md`, Loading and current-page marks):
+mark the current link (`docs/currentlinks.md`):
 it marks the kept layouts' links after each region swap. A layout that
 renders the page's path into itself (a stream's argument holding the path, a
 current-link mark the server writes instead of the runtime's marks) differs on

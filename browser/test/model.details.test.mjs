@@ -177,7 +177,7 @@ test("each signal of a named group follows when the browser closes the others", 
 
 // One signal shared by the details of a named group can never hold true:
 // opening one opens the others, the browser closes all but the last opened,
-// and the toggle of a closed one writes false (docs/templates.md).
+// and the toggle of a closed one writes false (docs/bindings.md).
 test("one signal on a named group ends closed", async () => {
   const group = [0, 1].map(() => details({ name: "faq", ...model([[0, "b", false]]) }));
   const s = start(makeDocument(...group), {}).signals.get("0");

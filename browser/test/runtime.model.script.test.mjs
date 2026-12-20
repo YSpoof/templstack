@@ -1,6 +1,6 @@
 // A page's own script that writes a bound field (an input mask, a custom
 // select): what it dispatches so that the signal follows, and what a write
-// from the signal dispatches on the field (docs/templates.md, "Form fields").
+// from the signal dispatches on the field (docs/bindings.md, "Form fields").
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";

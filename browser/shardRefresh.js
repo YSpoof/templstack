@@ -75,7 +75,7 @@ export const ridersText = (rides) => `[${rides.map(riderText).join(",")}]`;
  * callBody returns the body of a call whose arguments are argsText: the
  * array alone without rides, else {"args": ARGS, "shards": RIDES,
  * "resources": READS}, each of the last two only when it holds any;
- * reads is the text of the resources' rides (resource.js readsText), "[]"
+ * reads is the text of the resources' rides (resourceRides.js readsText), "[]"
  * for none.
  */
 export const callBody = (argsText, rides, reads = "[]") => {

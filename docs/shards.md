@@ -577,7 +577,7 @@ signal meanwhile: then the browser's value stays, and the shard asks once more,
 with the current values, since the content came from the old one. That repeats
 until nothing is kept. A keyed binding (`BindAt`) or a field binding
 (`BindField`) writes the shard's own state with no request; the next request
-carries the value (`docs/forms.md`, "Rows"; `docs/templates.md`, "A field of a
+carries the value (`docs/forms.md`, "Rows"; `docs/bindings.md`, "A field of a
 struct").
 
 ## Structure inside a shard

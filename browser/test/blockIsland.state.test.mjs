@@ -19,9 +19,12 @@ import * as $ from "../expr.js";
 import { renderContext } from "../blockRender.js";
 import { viewSlots } from "../blockIsland.js";
 import { decodeValue, parseValueType } from "../wire.js";
-import { urlKeys, valueText } from "../urlState.js";
+import { stateSignals, valueText } from "../urlState.js";
 import { settle, setup, table, text } from "./navigateViewFake.mjs";
 import * as viewState from "./viewState.mjs";
+
+// urlKeys returns the keys of the URL state of the page on screen.
+const urlKeys = (doc) => [...stateSignals(doc, "q").keys()];
 
 const { parse, flag } = JSON.parse(readFileSync(new URL("../testdata/query.json", import.meta.url), "utf8"));
 

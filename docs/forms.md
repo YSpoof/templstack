@@ -138,7 +138,7 @@ templ Page() {
   and the value or a signal as parameters (plain options may share one
   struct, as in `examples/field_component`), and let it read
   `f.Error(name)`. See "Shared field components" in
-  `docs/templates.md` and `examples/field_component`. An error passed to a
+  `docs/bindings.md` and `examples/field_component`. An error passed to a
   component as text, `@Field("Name", f.Error("Name"))`, is rendered once on
   the server and never shows a later error of a form submitted in place: pass
   the form to a generic `templ Field[T any](f ui.Form[T], name string)`.

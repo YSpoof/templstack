@@ -159,7 +159,7 @@ var (
 	// Attach puts pkg and the packages below it in t, behind chain.
 	Attach func(t *Tree, chain *Middleware, pkg string)
 	// TreeWorker is the service worker wrapper of t.
-	TreeWorker func(t *Tree, next http.Handler, publicFiles []string, source string) http.Handler
+	TreeWorker func(t *Tree, next http.Handler, publicFiles, network []string, source string) http.Handler
 )
 
 // RequestKind is a kind of request the test helpers send, for

@@ -22,6 +22,11 @@ import { submittedForm } from "./getForm.js";
  */
 const goInfo = Symbol("templstack go");
 /**
+ * redirectInfo marks those of them that follow a redirect answer, which is
+ * never a change of URL state alone.
+ */
+const redirectInfo = Symbol("templstack redirect");
+/**
  * ownInfo is the member of the info of a navigation the driver starts for a
  * link or a GET form that replaces the current entry
  * (data-templstack-replace): the link, as linkOf gives it.
@@ -84,12 +89,14 @@ export const installApi = (document, startPage, patterns, options) => {
    * entry of the page on screen, the browser's; "page" for an entry of
    * another page the runtime shows in place; "document" for any other entry
    * (made by the application on another page, or unknown), which loads as a
-   * document so that the address and the page do not part.
+   * document so that the address and the page do not part. While the page
+   * on screen shows a flash (navigatePage.js shownFlashed) no entry is its
+   * own: each is shown in place as another page's, fetched.
    */
   const traversal = (destination) => {
     const url = new URL(destination.url);
     const owner = ownerOf(destination.key);
-    if (owner?.page === shownUrl) return "own";
+    if (owner?.page === shownUrl && !pages.flashed()) return "own";
     if (owner !== undefined && owner.page === pages.urlState.strip(url, owner.keys) && pages.traverses(url)) return "page";
     return "document";
   };
@@ -169,20 +176,27 @@ export const installApi = (document, startPage, patterns, options) => {
   };
 
   /**
+   * fetchedTraversal reports whether event is a back or forward from a page
+   * that shows a flash: also one to another fragment of its address is
+   * fetched (traversal).
+   */
+  const fetchedTraversal = (event) => event.navigationType === "traverse" && pages.flashed();
+
+  /**
    * intercepted returns null for a navigation left to the browser, or
    * { link, noscroll } for one the driver shows in place, with the element
    * it follows (null for a traversal or go) and whether the destination
    * keeps the scroll position (data-templstack-noscroll).
    */
   const intercepted = (event) => {
-    if (!event.canIntercept || event.hashChange || event.downloadRequest !== null || event.formData !== null) return null;
+    if (!event.canIntercept || (event.hashChange && !fetchedTraversal(event)) || event.downloadRequest !== null || event.formData !== null) return null;
     // A traversal to an entry of another page the runtime showed: its own
     // entries, and fragment entries the browser made on such a page. Only
     // with a build and a list at all.
     if (event.navigationType === "traverse") return pages.isActive() && traversal(event.destination) === "page" ? { link: null, noscroll: false } : null;
     // A link to the shown URL arrives as replace, as in a normal load.
     if (event.navigationType !== "push" && event.navigationType !== "replace") return null;
-    if (event.info === goInfo) return { link: null, noscroll: false };
+    if (event.info === goInfo || event.info === redirectInfo) return { link: null, noscroll: false };
     const link = event.info?.[ownInfo] ?? pageLink(event);
     return link === null ? null : { link: link.element, noscroll: link.noscroll };
   };
@@ -198,20 +212,49 @@ export const installApi = (document, startPage, patterns, options) => {
   // (navigatePage.js serve) reach a page of the list through a navigation
   // the driver intercepts. A failure is the navigation's own: it falls
   // back to a document load.
-  pages.serve((url, replace) => settled(navigation.navigate(url.href, { history: replace ? "replace" : "push", info: goInfo })), backIfAny);
+  pages.serve((url, replace, redirect) => settled(navigation.navigate(url.href, { history: replace ? "replace" : "push", info: redirect ? redirectInfo : goInfo })), backIfAny);
 
   // URL state writes the address of the entry on screen (add-url-state):
-  // a replace the driver does not intercept.
-  pages.urlState.writer((url) => history.replaceState(history.state, "", url.href));
+  // a replace the driver does not intercept. A render key written makes
+  // the page on screen the written address's, which the entry's record
+  // takes when the entry changes (currententrychange), so it is named
+  // before; a write the browser refuses leaves it as it was.
+  pages.urlState.writer((url) => {
+    const was = shownUrl;
+    shownUrl = pages.urlState.pageOf(url);
+    try {
+      history.replaceState(history.state, "", url.href);
+    } catch (error) {
+      shownUrl = was;
+      throw error;
+    }
+  });
 
   // Every navigate event counts, the ones the driver leaves to the browser
   // too: an aborted navigation tells by the count whether a newer one took
   // its place.
   let navigations = 0;
 
+  /**
+   * typedFirst makes the focused field's waiting write before a back or
+   * forward (navigatePage.js typedFirst): its promise settles once the
+   * effects it caused ran and the URL-state write they caused was dropped.
+   */
+  const typedFirst = () => {
+    const typed = Promise.withResolvers();
+    pages.typedFirst(typed.resolve);
+    return typed.promise;
+  };
+
   navigation.addEventListener("navigate", (event) => {
     const number = ++navigations;
-    const leaves = event.navigationType === "traverse" && event.canIntercept && !event.hashChange && pages.isActive();
+    // Back or forward to another document: the browser's, once the focused
+    // field's waiting write was made; its effects run before the page goes.
+    if (event.navigationType === "traverse" && !event.canIntercept && pages.isActive()) {
+      typedFirst();
+      return;
+    }
+    const leaves = event.navigationType === "traverse" && event.canIntercept && (!event.hashChange || fetchedTraversal(event)) && pages.isActive();
     // A waiting write of URL state is for the entry being left: dropped once
     // a traversal goes ahead, not when the visitor keeps the page.
     const dropWrite = () => event.navigationType === "traverse" && pages.urlState.drop();
@@ -221,8 +264,11 @@ export const installApi = (document, startPage, patterns, options) => {
     // browser restores the entry's position.
     if (leaves && traversal(event.destination) === "own" && pages.urlState.keys().length > 0) {
       dropWrite();
+      const typed = typedFirst();
       event.intercept({
         handler: async () => {
+          await typed;
+          if (event.signal.aborted) return; // a newer navigation took over
           pages.urlState.apply(destination);
           pages.snapshots.shown(snapshotKey(), destination);
         },
@@ -233,13 +279,14 @@ export const installApi = (document, startPage, patterns, options) => {
      * A guard asks where the browser lets the navigation be cancelled; go
      * asked before it started its navigation.
      */
-    const asks = event.cancelable && event.info !== goInfo;
+    const asks = event.cancelable && event.info !== goInfo && event.info !== redirectInfo;
     if (leaves && traversal(event.destination) === "document") {
       if (asks && !pages.mayGo(destination, false, "document")) {
         event.preventDefault();
         return;
       }
       dropWrite();
+      const typed = typedFirst();
       // The address goes there; the document follows.
       // Manual scroll and focus: the old page must not jump to the entry's
       // stored position or lose focus before the reload paints.
@@ -247,6 +294,8 @@ export const installApi = (document, startPage, patterns, options) => {
         scroll: "manual",
         focusReset: "manual",
         handler: async () => {
+          await typed;
+          if (event.signal.aborted) return;
           pages.loadDocument(null, false, event.destination.key);
         },
       });
@@ -256,7 +305,8 @@ export const installApi = (document, startPage, patterns, options) => {
     if (taken === null) return;
     // A link, a form or a go that changes only URL state: the signals are
     // set, the position kept, nothing fetched, no pending mark, no question.
-    if (event.navigationType !== "traverse" && pages.urlState.stateOnly(destination)) {
+    // A redirect answers a mutation: its destination is always fetched.
+    if (event.navigationType !== "traverse" && event.info !== redirectInfo && pages.urlState.stateOnly(destination)) {
       event.intercept({
         scroll: "manual",
         focusReset: "manual",
@@ -276,7 +326,7 @@ export const installApi = (document, startPage, patterns, options) => {
       return;
     }
     dropWrite();
-    pages.begin(taken.link, destination);
+    pages.begin(taken.link, destination, event.navigationType === "traverse");
     /**
      * afterAbort runs then once the task that aborted this navigation is
      * over. A newer navigation aborts it in the task of its own navigate
@@ -321,11 +371,13 @@ export const installApi = (document, startPage, patterns, options) => {
      * shown: a reload would replace a document load the browser has started.
      * Without one (the visitor pressed Stop) the address may already show a
      * page that is not on screen: then that page is loaded. An entry of the
-     * page on screen (the application's own) needs nothing.
+     * page on screen (the application's own) needs nothing, unless that page
+     * shows a flash: every traversal from it is fetched, also one to another
+     * state of the page, which the screen does not show.
      */
     const abandoned = () => {
       stopped();
-      afterAbort(() => navigations === number && ownerOf(navigation.currentEntry?.key)?.page !== shownUrl && pages.loadDocument(null));
+      afterAbort(() => navigations === number && (ownerOf(navigation.currentEntry?.key)?.page !== shownUrl || pages.flashed()) && pages.loadDocument(null));
     };
     const options = {
       /**

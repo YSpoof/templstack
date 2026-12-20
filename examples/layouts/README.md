@@ -38,5 +38,5 @@ replaced, and the sidebar starts again (`docs/layouts.md`).
 and which pages share a frame; `layouts_e2e_test.go` navigates in Chrome,
 under both drivers, and checks what the sidebar keeps.
 
-Read `docs/routing.md` (Layouts, Breaking out, Groups, The error page). After
+Read `docs/routing.md` (Layouts, Breaking out, Groups) and `docs/errorpage.md`. After
 editing, regenerate: `go run ./cmd/templstack generate examples/layouts`.

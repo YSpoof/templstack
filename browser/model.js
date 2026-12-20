@@ -117,13 +117,17 @@ const follow = (el, name, s, ctx, show, corrects = false) => {
   }, "data-ts-model");
 };
 
-/** flushHeld makes the waiting write of the field el, if it holds one. */
+/**
+ * flushHeld makes the waiting write of the field el, if it holds one, and
+ * reports whether it did.
+ */
 const flushHeld = (el) => {
   const waiting = held.get(el);
-  if (waiting === undefined) return;
+  if (waiting === undefined) return false;
   held.delete(el);
   clearTimeout(waiting.timer);
   waiting.make();
+  return true;
 };
 
 /**

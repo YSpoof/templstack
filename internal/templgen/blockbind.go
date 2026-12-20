@@ -3,6 +3,7 @@ package templgen
 import (
 	"fmt"
 	"go/ast"
+	"go/types"
 	"strings"
 
 	"github.com/a-h/templ/parser/v2"
@@ -29,7 +30,14 @@ func (bb *blockBuilder) fieldBind(m *nestedMarker, call *ast.CallExpr, at parser
 	}
 	args := []string{transpile.Quote(kind)}
 	for _, a := range call.Args[:first] {
-		v, _ := bb.js(a, false)
+		v, generic := bb.passedOn(a) // BindAt's rows and key in a generic component: genericbindat.go
+		if t := bb.r.pkg.Info.TypeOf(a); m.m.form == "BindAtRef" && !generic && holdsTypeParam(t) && bb.stop == nil {
+			bb.failGo(a.Pos(), fmt.Sprintf(stopRowsTypeParam, types.ExprString(a), types.TypeString(t, bb.r.qualifier)))
+			return
+		}
+		if !generic || m.m.form != "BindAtRef" {
+			v, _ = bb.js(a, false)
+		}
 		args = append(args, v)
 	}
 	option := ""

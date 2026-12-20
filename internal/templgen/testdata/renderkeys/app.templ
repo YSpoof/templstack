@@ -1,0 +1,90 @@
+package renderkeys
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Statement reads its key in a resource read outside every block, and the
+// title from it: a render key, no warning.
+//
+//templstack:page
+templ Statement() {
+	{{ page := Query(ctx, "page", 1) }}
+	{{ list := items.Get(ctx, page.Get()) }}
+	@ui.Head() {
+		<title>{ "Page " + strconv.Itoa(len(list)) }</title>
+	}
+	<ul>
+		for _, it := range list {
+			<li>{ it }</li>
+		}
+	</ul>
+}
+
+// Markup reads its keys in a text, a block, a derived value and a handler
+// only: no render key.
+//
+//templstack:page
+templ Markup() {
+	{{ page := Query(ctx, "page", 1) }}
+	{{ open := QueryFlag(ctx, "open") }}
+	{{ next := Derived(ctx, page.Get()+1) }}
+	<p>{ strconv.Itoa(page.Get()) } { strconv.Itoa(next.Get()) }</p>
+	if open.Get() {
+		@Show(page.Get())
+	}
+	<button { on.Click(func() { page.Set(page.Get() + 1) })... }>next</button>
+}
+
+// Both reads its key in a text and in a statement: a render key, and its
+// Set warns.
+//
+//templstack:page
+templ Both() {
+	{{ page := Query(ctx, "page", 1) }}
+	{{ n := page.Get() }}
+	<p>{ strconv.Itoa(page.Get()) }</p>
+	<i>{ strconv.Itoa(n) }</i>
+	<button { on.Click(func() { page.Set(2) })... }>two</button>
+}
+
+// Given gives its key's value to a component outside every block, and its
+// flag's to a signal's initial value, and keeps a term for a link: three
+// render keys.
+//
+//templstack:page
+templ Given() {
+	{{ page := Query(ctx, "page", 1) }}
+	{{ open := QueryFlag(ctx, "open") }}
+	{{ q := Query(ctx, "q", "") }}
+	{{ shown := State(ctx, open.Get()) }}
+	{{ term := q.Get() }}
+	@Show(page.Get())
+	@Link(func(n int) string { return "/given?q=" + term + "&page=" + strconv.Itoa(n) })
+	<p>{ strconv.FormatBool(shown.Get()) }</p>
+}
+
+// Local reads state the address does not hold in a resource read's
+// arguments outside every block: it warns.
+//
+//templstack:page
+templ Local() {
+	{{ page := State(ctx, 1) }}
+	{{ list := items.Get(ctx, page.Get()) }}
+	<p>{ strconv.Itoa(len(list)) }</p>
+	<button { on.Click(func() { page.Set(2) })... }>two</button>
+}
+
+// Show shows a number it is given.
+templ Show(n int) {
+	<b>{ strconv.Itoa(n) }</b>
+}
+
+// Link writes a link for page 2.
+templ Link(link func(n int) string) {
+	<a href={ templ.URL(link(2)) }>2</a>
+}

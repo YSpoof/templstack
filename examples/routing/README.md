@@ -25,5 +25,5 @@ answers 404. `/books/7` is an integer without a book: the resource that reads it
 
 `routing_test.go` requests each kind of path; `legacy_test.go` sends some to the old interface.
 
-Read `docs/routing.md` (pages, path parameters, layouts, the error page). After
+Read `docs/routing.md` (pages, path parameters, layouts) and `docs/errorpage.md`. After
 editing, regenerate: `go run ./cmd/templstack generate examples/routing`.

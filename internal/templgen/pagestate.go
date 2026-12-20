@@ -16,6 +16,7 @@ import (
 //
 //	const v_page = $.query(b, "page", "i", (1n));
 //	const v_all = $.queryFlag(b, "all");
+//	const v_n = $.query(b, "n", "i", (1n), true); // a render key (renderkeys.go)
 //	const v_theme = b.stored("l", "theme", "t", ("light"));
 //	const v_draft = b.snapshot("draft", "t", (""));
 //
@@ -38,16 +39,20 @@ var pageSignals = []string{"Query", "QueryFlag", "LocalStorage", "SessionStorage
 // that call of name declares, after "const v_x = ".
 func (bb *blockBuilder) pageSignal(name string, call *ast.CallExpr) string {
 	key, _ := bb.js(call.Args[1], true) // a storage key may be computed (queries)
+	render := ""
+	if bb.r.renderKey(call) {
+		render = ", true"
+	}
 	if name == "QueryFlag" {
 		bb.allow("urlState")
-		return "$.queryFlag(b, " + key + ")"
+		return "$.queryFlag(b, " + key + render + ")"
 	}
 	typ := transpile.Quote(signalType(bb.r.pkg.Info.TypeOf(call)))
 	initial, _ := bb.js(call.Args[2], true)
 	switch name {
 	case "Query":
 		bb.allow("urlState")
-		return "$.query(b, " + key + ", " + typ + ", " + initial + ")"
+		return "$.query(b, " + key + ", " + typ + ", " + initial + render + ")"
 	case "Snapshot":
 		bb.allow("stored")
 		return "b.snapshot(" + key + ", " + typ + ", " + initial + ")"

@@ -37,6 +37,7 @@
   "data-templstack-current",
   "data-templstack-dev",
   "data-templstack-exprs",
+  "data-templstack-flashed",
   "data-templstack-frame",
   "data-templstack-frameparts",
   "data-templstack-head",

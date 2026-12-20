@@ -49,7 +49,7 @@ func PageForeignIslands() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		q := Query(ctx, "q", "none")
+		q := templstackref.RenderKey(Query(ctx, "q", "none"))
 		s := State(ctx, "a & <b>")
 		templ_7745c5c3_Err = kit.Notes.Component(s.Get()).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
@@ -115,6 +115,6 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("5a7dba8c", "[[(Notes) => $.formatBool(Notes.pending()), [\"h\"]], [(q) => q.get(), [\"st\"]]]")
 	templstackref.RegisterCaptures("5a7dba8c", [][]string{{"h"}, {"st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageForeignIslands", "(() => {\nconst k0 = () => (b, v_s) => {\nlet o = \"\";\no += \"<small title=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</small>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_q = $.query(b, (\"q\"), \"t\", (\"none\"));\nconst v_s = b.state(\"t\", (\"a & <b>\"));\no += b.island(\"component\", [\"pages.notes\", \"debounce=120\"], [((s) => s.get())(v_s)], null);\no += \"<div>\";\no += b.island(\"defer\", [\"pages.notes\", \"debounce=120\"], [((q) => q.get())(v_q)], (b) => {\n  let o = \"\";\n  b.enter(\"c0\");\n  o += b.component(k0, (\"waiting\"));\n  b.leave();\n  return o;\n});\no += \"</div>\";\no += b.island(\"lazy\", [\"pages.notes\", \"debounce=120\"], [(\"c\")], null);\no += \"<p\";\no += b.attr(\"aria-busy\", false, \"5a7dba8c.0\", [c0]);\no += \">notes \";\no += b.text(\"5a7dba8c.1\", [v_q]);\no += \"</p>\";\nreturn o;\n}, [\"h\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"kit.Notes"}, func() []any { return []any{kit.Notes} })
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageForeignIslands", "(() => {\nconst k0 = () => (b, v_s) => {\nlet o = \"\";\no += \"<small title=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</small>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_q = $.query(b, (\"q\"), \"t\", (\"none\"), true);\nconst v_s = b.state(\"t\", (\"a & <b>\"));\no += b.island(\"component\", [\"pages.notes\", \"debounce=120\"], [((s) => s.get())(v_s)], null);\no += \"<div>\";\no += b.island(\"defer\", [\"pages.notes\", \"debounce=120\"], [((q) => q.get())(v_q)], (b) => {\n  let o = \"\";\n  b.enter(\"c0\");\n  o += b.component(k0, (\"waiting\"));\n  b.leave();\n  return o;\n});\no += \"</div>\";\no += b.island(\"lazy\", [\"pages.notes\", \"debounce=120\"], [(\"c\")], null);\no += \"<p\";\no += b.attr(\"aria-busy\", false, \"5a7dba8c.0\", [c0]);\no += \">notes \";\no += b.text(\"5a7dba8c.1\", [v_q]);\no += \"</p>\";\nreturn o;\n}, [\"h\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"kit.Notes"}, func() []any { return []any{kit.Notes} })
 	templstackui.RegisterUses("5a7dba8c", map[int][]string{}, map[string]string{"github.com/yspoof/templstack/internal/coherence/pages/view/kit.Note": "8d8ea96e"})
 }

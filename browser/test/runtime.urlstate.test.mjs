@@ -7,7 +7,10 @@ import { setImmediate as settle } from "node:timers/promises";
 import { bound, comment, fakeFetch, h, makeDocument, withWindow } from "./fakeDom.mjs";
 import { captureErrors, start } from "./testStart.mjs";
 import { start as startRuntime } from "../runtime.js";
-import { applyUrl, dropWrites, flushWrites, queryWriteDelay, queryWriteGap, setAddressWriter, urlKeys } from "../urlState.js";
+import { applyUrl, dropWrites, flushWrites, pauseWrites, queryWriteDelay, queryWriteGap, resumeWrites, setAddressWriter, stateKeys, stateSignals } from "../urlState.js";
+
+// urlKeys returns the keys of the URL state of the page on screen.
+const urlKeys = (doc) => [...stateSignals(doc, "q").keys()];
 
 const table = { a: [[(s) => s.get(), "s"]] };
 const read = (n) => ({ a: Array.from({ length: n }, () => table.a[0]) });
@@ -290,4 +293,33 @@ test("applyUrl sets a flag by the presence of its key", (t) => {
     applyUrl(s.doc, new URL(`https://site.test/${search}`));
     assert.equal(add.get(), want, search);
   }
+});
+
+// Render keys: Query's binding, a flag's too, with the member "render"
+// last; only the keys without it change in a navigation without a render.
+test("a render key binds in Query's key space, checked strictly, and is no state key", (t) => {
+  const s = page(t, "https://site.test/", [
+    q(0, "i", "1", ["q", "page", "1", "render"]),
+    flag(1, false),
+    q(2, "b", false, ["q", "open", false, "flag", "render"]),
+    q(3, "t", "", ["q", "a", "", "render", "flag"]), // the words out of order
+    q(4, "t", "", ["q", "b", "", "render", "render"]),
+    q(5, "t", "", ["s", "c", "render"]), // a snapshot is no URL state
+  ]);
+  assert.deepEqual([urlKeys(s.doc), stateKeys(s.doc)], [["page", "add", "open"], ["add"]]);
+  assert.equal(s.errors.length, 3, s.errors.map((e) => String(e[1])).join("\n"));
+});
+
+// dropWrites forgets a change held back while writes were paused too: back
+// or forward changed the entry it was for, so resuming writes nothing.
+test("dropWrites forgets a change held back while writes are paused", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const s = page(t, "https://site.test/?q=a", [q(0, "t", "a", ["q", "q", ""])]);
+  pauseWrites(s.doc);
+  s.owner.signals.get("0").set("b");
+  await settle();
+  dropWrites(s.doc);
+  resumeWrites(s.doc);
+  t.mock.timers.tick(queryWriteGap + queryWriteDelay);
+  assert.equal(s.window.location.href, "https://site.test/?q=a");
 });

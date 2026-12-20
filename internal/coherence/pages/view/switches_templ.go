@@ -44,9 +44,9 @@ func PageSwitches() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		qp := Query(ctx, "phase", "listening")
-		qx := Query(ctx, "x", 1)
-		qy := Query(ctx, "y", 2)
+		qp := templstackref.RenderKey(Query(ctx, "phase", "listening"))
+		qx := templstackref.RenderKey(Query(ctx, "x", 1))
+		qy := templstackref.RenderKey(Query(ctx, "y", 2))
 		x0 := qx.Get()
 		y0 := qy.Get()
 		phase := State(ctx, qp.Get())
@@ -153,5 +153,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("3b445ab3", "[[(x) => x.get(), [\"si\"]], [(y) => y.get(), [\"si\"]], [(Count) => Count.get(), [\"q\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\n{\n  const t1 = true;\n  if ((t1 === ((Count, phase) => ((Count.get() > 0n) && (phase.get() === \"listening\")))(c0, c1))) {\n    b.enter(\"s0b0\");\n    const v_x = b.state(\"i\", ((x0) => x0)(c2));\n    o += \"<input type=\\\"number\\\"\";\n    o += b.bind(\"value\", ((x) => x)(v_x), null, \"\");\n    o += \"> <i>\";\n    o += b.text(\"3b445ab3.0\", [v_x]);\n    o += \"</i>\";\n    b.leave();\n  } else if ((t1 === ((Count, phase) => ((Count.get() > 40n) && (phase.get() === \"matched\")))(c0, c1))) {\n    b.enter(\"s0b1\");\n    const v_y = b.state(\"i\", ((y0) => y0)(c3));\n    o += \"<input type=\\\"number\\\"\";\n    o += b.bind(\"value\", ((y) => y)(v_y), null, \"\");\n    o += \"> <u>\";\n    o += b.text(\"3b445ab3.1\", [v_y]);\n    o += \" of \";\n    o += b.text(\"3b445ab3.2\", [c0]);\n    o += \"</u>\";\n    b.leave();\n  } else {\n    b.enter(\"s0b2\");\n    o += \"<p>idle</p>\";\n    b.leave();\n  }\n}\nreturn o;\n}, [\"q\", \"st\", \"i\", \"i\"]]]")
 	templstackref.RegisterCaptures("3b445ab3", [][]string{{"si"}, {"si"}, {"q"}, {"q", "st", "i", "i"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageSwitches", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_qp = $.query(b, (\"phase\"), \"t\", (\"listening\"));\nconst v_qx = $.query(b, (\"x\"), \"i\", (1n));\nconst v_qy = $.query(b, (\"y\"), \"i\", (2n));\nconst v_x0 = ((qx) => qx.get())(v_qx);\nconst v_y0 = ((qy) => qy.get())(v_qy);\nconst v_phase = b.state(\"t\", ((qp) => qp.get())(v_qp));\no += b.block(\"3b445ab3.3\", [c0, v_phase, v_x0, v_y0]);\nreturn o;\n}, [\"q\"]];\n})()", "null", []string{"Count"}, func() []any { return []any{Count} })
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageSwitches", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_qp = $.query(b, (\"phase\"), \"t\", (\"listening\"), true);\nconst v_qx = $.query(b, (\"x\"), \"i\", (1n), true);\nconst v_qy = $.query(b, (\"y\"), \"i\", (2n), true);\nconst v_x0 = ((qx) => qx.get())(v_qx);\nconst v_y0 = ((qy) => qy.get())(v_qy);\nconst v_phase = b.state(\"t\", ((qp) => qp.get())(v_qp));\no += b.block(\"3b445ab3.3\", [c0, v_phase, v_x0, v_y0]);\nreturn o;\n}, [\"q\"]];\n})()", "null", []string{"Count"}, func() []any { return []any{Count} })
 }

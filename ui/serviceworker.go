@@ -52,6 +52,13 @@ type Worker struct {
 	// absolute path of letters, digits and -._~!$&'()*+,;=:@ and not below
 	// AssetsPath.
 	PublicFiles []string
+	// Network are paths of the few pages whose answers reset the site
+	// (Clear-Site-Data, a sign-out that clears storage), which the built-in
+	// worker leaves to the network, so it is not answering the navigation
+	// that stops it; an author's worker reads them as network. Each is an
+	// exact path, no pattern, valid as an entry of PublicFiles; it matches
+	// the address with and without a trailing slash, whatever its query.
+	Network []string
 	// Source is the application's own worker, a JavaScript module, usually
 	// serviceWorker.js beside main.go embedded with //go:embed. It may import
 	// "./serviceWorkerBuild.js". Empty means the built-in worker.
@@ -69,14 +76,15 @@ type workerKey struct{}
 // framework's files of this build, the stylesheet and PublicFiles, serves
 // those from its cache and never caches a page or any other answer. With
 // Source it is the author's. The build module exports version (the build),
-// buildFiles (files whose URL names their content), publicFiles,
+// buildFiles (files whose URL names their content), publicFiles, network,
 // runtimeFiles (the framework's modules, to serve from a cache only to pages
 // of version) and integrity (by URL).
 //
-// In development mode (TEMPLSTACK_DEV=1) the lists are empty, and the
-// built-in worker is not registered: the worker's path then gets the
+// In development mode (TEMPLSTACK_DEV=1) the lists of files are empty, and
+// the built-in worker is not registered: the worker's path then gets the
 // removing worker that Assets serves without this wrapper. ServiceWorker
-// panics on an invalid entry of PublicFiles or a Source that is not UTF-8.
+// panics on an invalid entry of PublicFiles or Network or a Source that is
+// not UTF-8.
 //
 // In a program with route trees it panics: each tree's generated
 // ServiceWorker wraps that tree's Handler(), and its build module lists
@@ -90,8 +98,8 @@ func ServiceWorker(next http.Handler, w Worker) http.Handler {
 
 // treeWorker is gen.TreeWorker, the ServiceWorker of tree t, which its root
 // package declares: its build module lists t's exprs.js and pages.js.
-func treeWorker(t *link.Tree, next http.Handler, publicFiles []string, source string) http.Handler {
-	return serviceWorker(next, Worker{PublicFiles: publicFiles, Source: source}, t, t.Spec.Package+".ServiceWorker")
+func treeWorker(t *link.Tree, next http.Handler, publicFiles, network []string, source string) http.Handler {
+	return serviceWorker(next, Worker{PublicFiles: publicFiles, Network: network, Source: source}, t, t.Spec.Package+".ServiceWorker")
 }
 
 // workerNames returns the generated wrappers of the program's trees, as
@@ -111,18 +119,26 @@ func (s *treeSet) workerNames() string {
 // registered a tree since serves no file of its own: the browser files of
 // next answer, without a tree, with the removing worker.
 func serviceWorker(next http.Handler, w Worker, t *link.Tree, name string) http.Handler {
-	public := slices.Clone(w.PublicFiles)
-	for _, p := range public {
-		if reason := badPublicFile(p); reason != "" {
-			panic(fmt.Sprintf("%s: PublicFiles: %q: %s", name, p, reason))
+	public, network := slices.Clone(w.PublicFiles), slices.Clone(w.Network)
+	check := func(field string, list []string) {
+		for _, p := range list {
+			if reason := badWorkerPath(p); reason != "" {
+				panic(fmt.Sprintf("%s: %s: %q: %s", name, field, p, reason))
+			}
 		}
 	}
+	check("PublicFiles", public)
+	check("Network", network)
 	if !utf8.ValidString(w.Source) {
 		panic(name + ": Source is not valid UTF-8")
 	}
 	body := w.Source
 	if body == "" {
 		body = builtinWorker
+	}
+	listed := map[string]bool{}
+	for _, p := range network {
+		listed[p] = true
 	}
 	guard := &workerGuard{tree: t, name: name}
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
@@ -132,6 +148,17 @@ func serviceWorker(next http.Handler, w Worker, t *link.Tree, name string) http.
 		}
 		if guard.wrong.Load() {
 			http.Error(rw, "500 internal server error", http.StatusInternalServerError)
+			return
+		}
+		// The navigation preload of a page of Network goes unused: the
+		// worker leaves the page to the browser, which requests it again.
+		// Answered empty here, the page runs once. A script of the site
+		// that sends the header gets 204 instead of the page it asked for;
+		// another site's needs a preflight.
+		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && r.Header.Values(preloadHeader) != nil && listed[networkPath(r.URL.Path)] {
+			rw.Header().Set("Cache-Control", "no-store")
+			rw.Header().Add("Vary", preloadHeader)
+			rw.WriteHeader(http.StatusNoContent)
 			return
 		}
 		registered := w.Source != "" || !render.Dev
@@ -159,7 +186,7 @@ func serviceWorker(next http.Handler, w Worker, t *link.Tree, name string) http.
 			if t != nil {
 				exprs, pages = trees.exprsOf(t), trees.pagesOf(t)
 			}
-			serveWorkerScript(rw, r, workerBuild(public, exprs, pages), false)
+			serveWorkerScript(rw, r, workerBuild(public, network, exprs, pages), false)
 			return
 		}
 		if registered {
@@ -173,8 +200,22 @@ func serviceWorker(next http.Handler, w Worker, t *link.Tree, name string) http.
 	})
 }
 
-// badPublicFile returns why p cannot be an entry of PublicFiles, or "".
-func badPublicFile(p string) string {
+// preloadHeader marks the request of a navigation preload.
+const preloadHeader = "Service-Worker-Navigation-Preload"
+
+// networkPath returns the decoded path p as an entry of Network names it:
+// without a trailing slash, the root aside. The worker reads an address
+// alike (workerCache.js).
+func networkPath(p string) string {
+	if len(p) > 1 {
+		return strings.TrimSuffix(p, "/")
+	}
+	return p
+}
+
+// badWorkerPath returns why p cannot be an entry of PublicFiles or Network,
+// or "".
+func badWorkerPath(p string) string {
 	const allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~!$&'()*+,;=:@/"
 	switch {
 	case !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//"):
@@ -198,10 +239,11 @@ func workerAttribute(ctx context.Context) string {
 	return ""
 }
 
-// workerBuild returns the build module: the current build and the lists of
+// workerBuild returns the build module: the current build, the lists of
 // files, empty in development mode, where files change on every edit, with
-// exprs and pages as exprs.js and pages.js, under their content names.
-func workerBuild(public []string, exprs, pages *asset) *asset {
+// exprs and pages as exprs.js and pages.js, under their content names, and
+// network, in every mode.
+func workerBuild(public, network []string, exprs, pages *asset) *asset {
 	buildFiles, runtimeFiles, integrity := []string{}, []string{}, map[string]string{}
 	add := func(list *[]string, url string, file *asset) {
 		*list = append(*list, url)
@@ -236,6 +278,7 @@ func workerBuild(public []string, exprs, pages *asset) *asset {
 		{"version", currentBuild()},
 		{"buildFiles", buildFiles},
 		{"publicFiles", append([]string{}, public...)},
+		{"network", append([]string{}, network...)},
 		{"runtimeFiles", runtimeFiles},
 		{"integrity", integrity},
 	} {

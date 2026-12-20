@@ -19,7 +19,8 @@ import (
 //
 //  1. newRewriter: the marker calls, in their generated forms, then the
 //     password inputs of the package (passwords) and the paths its
-//     generic field helpers leave to their callers (helperPaths);
+//     generic field helpers leave to their callers (helperPaths), and the
+//     rows of a type parameter its generic components bind (rowBinds);
 //  2. buildBlocks: the blocks;
 //  3. checkPages: the verdicts and views of the pages;
 //  4. assemble: the generated Go.
@@ -35,6 +36,7 @@ func rewriteAll(list []*file, pkg *gosrc.Package, pkgPath string, key func(*file
 	}
 	passwords(rs)
 	helperPaths(rs)
+	rowBinds(rs)
 	for _, r := range rs {
 		r.buildBlocks()
 	}
@@ -97,7 +99,7 @@ func (r *rewriter) assemble() (src []byte, errs, warns ErrorList) {
 	r.liveReads()
 	// The wrappers go first: an insertion applies before an edit at its
 	// offset.
-	edits = append(r.foreignSpreads(), edits...)
+	edits = append(append(r.foreignSpreads(), r.renderKeyEdits()...), edits...)
 	r.queries()
 	r.refAttrs()
 	r.islandChildren()

@@ -1,0 +1,29 @@
+package freshload
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Wizard shows one step of three, chosen by URL state read in a statement
+// (a render key): each step link renders the page again.
+//
+//templstack:page
+templ Wizard() {
+	{{ step := Query(ctx, "step", 1) }}
+	{{ s := wizardStep(step.Get()) }}
+	@ui.Head() {
+		<title>{ "Wizard · " + s.Heading }</title>
+	}
+	<h1>Wizard</h1>
+	<nav class="steps">
+		for n := 1; n <= 3; n++ {
+			<a id={ "step" + strconv.Itoa(n) } href={ templ.URL("/wizard?step=" + strconv.Itoa(n)) }>{ "Step " + strconv.Itoa(n) }</a>
+		}
+	</nav>
+	<h2>{ s.Heading }</h2>
+	<p>{ s.Body }</p>
+}

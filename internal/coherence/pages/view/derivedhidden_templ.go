@@ -43,7 +43,7 @@ func DerivedHidden() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		q := Query(ctx, "shown", false)
+		q := templstackref.RenderKey(Query(ctx, "shown", false))
 		shown := State(ctx, q.Get())
 		twice := templstackref.DerivedRef(ctx, "8490f2ae.0", Count.Get(templstackref.Consumed(ctx))*2, Count)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "8490f2ae.2", shown, twice); templ_7745c5c3_Err != nil {
@@ -76,5 +76,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("8490f2ae", "[[(Count) => $.mul(Count.get(), 2n), [\"q\"]], [(twice) => twice.get(), [\"si\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p>\";\n  o += b.text(\"8490f2ae.1\", [c1]);\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"si\"]]]")
 	templstackref.RegisterCaptures("8490f2ae", [][]string{{"q"}, {"si"}, {"sb", "si"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.DerivedHidden", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_q = $.query(b, (\"shown\"), \"b\", (false));\nconst v_shown = b.state(\"b\", ((q) => q.get())(v_q));\nconst v_twice = b.derived(\"8490f2ae.0\", [c0]);\no += b.block(\"8490f2ae.2\", [v_shown, v_twice]);\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"Count"}, func() []any { return []any{Count} })
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.DerivedHidden", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_q = $.query(b, (\"shown\"), \"b\", (false), true);\nconst v_shown = b.state(\"b\", ((q) => q.get())(v_q));\nconst v_twice = b.derived(\"8490f2ae.0\", [c0]);\no += b.block(\"8490f2ae.2\", [v_shown, v_twice]);\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"Count"}, func() []any { return []any{Count} })
 }

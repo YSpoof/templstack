@@ -1,0 +1,28 @@
+package genericbindat
+
+import . "github.com/yspoof/templstack/rx"
+
+// Col is a column of Fields, with the next one.
+type Col struct {
+	Name string
+	Next *Col
+}
+
+// Columns binds a field through Fields, which passes the next column on
+// to itself: the path of the field's name grows on each call, so the
+// generator follows it a few fields deep only, and the render checks the
+// rest.
+//
+//templstack:page
+templ Columns() {
+	{{ lines := State(ctx, []Line{{Key: 1, Note: "a", Qty: 2}}) }}
+	@Fields(lines, 1, &Col{Name: "Note", Next: &Col{Name: "Qty"}})
+}
+
+// Fields binds each column of a chain.
+templ Fields[R any](rows Signal[[]R], key int, c *Col) {
+	@RowField(rows, key, c.Name)
+	if c.Next != nil {
+		@Fields(rows, key, c.Next)
+	}
+}

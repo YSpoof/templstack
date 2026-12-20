@@ -96,7 +96,7 @@ a render call its function`); share a Go function between the two.
 | `{ expr }`, an attribute, `Class`, `Style`, `Attr` | runs the function | follows it; the page carries the read |
 | an `if`, `for` or `switch` header, or anywhere in its body | runs the function | the block renders again; carried |
 | `Derived(ctx, expr)`, `@Effect`'s value | runs the function | the derived value or effect runs again; carried |
-| `{{ x := res.Get(ctx, a) }}` outside a block | runs the function | not followed: read once per render (the server's, or the view's on a navigation, where it is listed and carried) |
+| `{{ x := res.Get(ctx, a) }}` outside a block | runs the function | not followed: read once per render (the server's, or the view's on a navigation, where it is listed and carried); an argument that reads `Query` state makes its key a render key, whose change by a link renders the page again (`docs/urlstate.md`, "Render keys"), and one that reads other state warns `… takes s.Get(), which is state, outside every block: …` |
 | a structure after `//templstack:static` | runs the function | nothing |
 | a component's argument outside a block, `@List(res.Get(ctx))` | runs the function | not followed, and the warning `… is read once here: a component given the value does not show a later refresh or argument change; read the resource in the component, or keep the first value with {{ v := … }}` |
 | a handler, an `Effect`'s function | does not run | waits for the server when the page holds no value |

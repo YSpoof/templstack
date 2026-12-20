@@ -153,6 +153,8 @@ export const fakeWindow = (path) => {
           index++;
         },
         replaceState(state, _, url) {
+          // As a browser past its quota of calls: the test sets failReplace.
+          if (window.failReplace) throw new DOMException("too many calls", "SecurityError");
           entries[index] = { url: url ? new URL(url, base()).href : entries[index].url, state: structuredClone(state) };
         },
       },

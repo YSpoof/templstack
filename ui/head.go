@@ -41,6 +41,8 @@ type headState struct {
 	regionStart, regionEnd string
 	regions                int
 	frame                  string
+	// flashed reports that the request's render got a flash (flashShown).
+	flashed bool
 	// parts are the frame's parts in development mode (frameParts), "" in
 	// production.
 	parts string
@@ -80,8 +82,9 @@ func headAttribute(ctx context.Context) string {
 // replaces the placeholder with the digest of its head, computed without
 // the placeholder and without the render's token wherever it occurs, with
 // the response's policy (responsePolicy) folded in, and the frame digest
-// (hs.frame) as data-templstack-frame when there is one. A page without a
-// head element gets neither attribute: the browser then loads it as a
+// (hs.frame) as data-templstack-frame when there is one, and
+// data-templstack-flashed when the render got a flash (hs.flashed). A page
+// without a head element gets none of them: the browser then loads it as a
 // document. The error is placeHead's.
 func finishHead(html []byte, hs *headState, rc *render.Context, policy string) ([]byte, error) {
 	html, err := placeHead(html, hs, rc)
@@ -99,6 +102,9 @@ func finishHead(html []byte, hs *headState, rc *render.Context, policy string) (
 		attr = ` data-templstack-head="` + withPolicy(digest, policy) + `"`
 		if hs.frame != "" {
 			attr += ` data-templstack-frame="` + hs.frame + `"`
+		}
+		if hs.flashed {
+			attr += ` data-templstack-flashed`
 		}
 		if hs.parts != "" {
 			attr += ` data-templstack-frameparts="` + strings.ReplaceAll(hs.parts, `"`, "&#34;") + `"`

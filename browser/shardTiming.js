@@ -118,19 +118,38 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
   let debounceTimer = null;
   /**
    * owed: something skipped for the debounced wait under way (a poll, a
-   * frame), which trusts the wait's request to carry it.
+   * frame), which trusts the wait's request to carry it. Only what nothing
+   * under way carries is owed: with a request in flight (not resting), a
+   * poll waits for its end and a frame is followed once after it.
    */
   let owed = false;
   /**
-   * stopWaiting ends a debounced wait: the request goes out with the latest
-   * values instead, and the instance stays pending throughout.
+   * inFlight reports a request under way that is not waiting to be sent
+   * again: its end schedules the next poll and sends a frame's follow-up.
    */
-  const stopWaiting = () => {
-    if (debounceTimer === null) return;
+  const inFlight = () => underWay() && !resting();
+  /**
+   * sendWaiting sends a debounced wait's request, and the instance stays
+   * pending throughout. It leaves after the frames that asked for one more
+   * request: it carries them, and ends them as its own.
+   */
+  const sendWaiting = () => {
     clearTimeout(debounceTimer);
     debounceTimer = null;
+    if (pushAfter !== null) {
+      endPush();
+      pushDone = pushAfter;
+      pushAfter = null;
+    }
     queue();
     wait(false);
+  };
+  /**
+   * stopWaiting ends a debounced wait: the request goes out with the latest
+   * values instead.
+   */
+  const stopWaiting = () => {
+    if (debounceTimer !== null) sendWaiting();
   };
   /**
    * endWait ends a debounced wait without a request of its own.
@@ -168,12 +187,13 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
   let refused = false;
   const hidden = () => doc !== null && get(doc, "visibilityState") === "hidden";
   /**
-   * ask sends a poll now. A request queued or under way schedules the next
-   * poll at its end; a debounced wait's request does, and owes it.
+   * ask sends a poll now. A request queued or in flight schedules the next
+   * poll at its end; else a debounced wait's request does, and owes it.
    */
   const ask = () => {
-    if (debounceTimer !== null) owed = true;
-    else if (idle()) quiet();
+    if (debounceTimer === null) {
+      if (idle()) quiet();
+    } else if (idle() || resting()) owed = true;
   };
   const poll = () => {
     pollTimer = null;
@@ -279,11 +299,7 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
         owed = false;
         wait(true);
       }
-      debounceTimer = setTimeout(() => {
-        debounceTimer = null;
-        queue();
-        wait(false);
-      }, debounce);
+      debounceTimer = setTimeout(sendWaiting, debounce);
     },
     now: () => {
       if (unseen()) return;
@@ -312,23 +328,29 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
       }
     },
     pushed: (done) => {
-      // Nothing seen to render again, or a request queued or waiting that
-      // carries the latest values: nothing more to send. The waiting one
-      // owes it.
-      if (debounceTimer !== null) owed = true;
-      if (ctx.owner.disposed || unseen() || debounceTimer !== null || (!idle() && !underWay())) {
+      // Nothing seen to render again, or a request queued that carries the
+      // latest values: nothing more to send.
+      if (ctx.owner.disposed || unseen() || (!idle() && !underWay())) {
         done();
         return;
       }
-      // The request under way may already carry the change: not aborted,
-      // one more follows it, whatever the number of frames. One that waits
-      // to be sent again carries nothing yet: the frame's goes now, in its
-      // place, and also covers the one more an earlier frame asked for.
-      if (underWay() && !resting()) {
+      // The request in flight may already carry the change: not aborted,
+      // one more follows it, whatever the number of frames (a debounced
+      // wait's request that replaces it carries them).
+      if (inFlight()) {
         if (pushAfter === null) pushAfter = done;
         else done();
         return;
       }
+      // Else a debounced wait's request carries it, and owes it.
+      if (debounceTimer !== null) {
+        owed = true;
+        done();
+        return;
+      }
+      // One that waits to be sent again carries nothing yet: the frame's
+      // goes now, in its place, and also covers the one more an earlier
+      // frame asked for.
       pushAfter?.();
       pushAfter = null;
       endPush();

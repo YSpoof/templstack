@@ -50,7 +50,8 @@ export const navigateHeaders = (priority) => (priority === null ? { "X-Templstac
  *   sent: the resources refreshed after it keep their refresh's value over
  *   the results the page carries (region swap, resource.js).
  * - readAnswer(response, url, priority, stamp) is what fetchPage makes of
- *   the response to its request of url: { url, text, stamp } for a page,
+ *   the response to its request of url: { url, text, stamp, status } for a
+ *   page (status: the answer's HTTP status, an error page's too),
  *   { redirect, url } for a redirect answer; it throws for anything else.
  */
 export const createFetch = (document, build) => {
@@ -86,7 +87,7 @@ export const createFetch = (document, build) => {
       const why = build !== null && page === build ? type || "no type" : "not a page of this build";
       throw asDocument(new Error(`cannot show ${final.href} in place (${why})`));
     }
-    return { url: final.href, text: await response.text(), stamp };
+    return { url: final.href, text: await response.text(), stamp, status: response.status };
   };
 
   const fetchPage = async (url, signal, priority = null) => {

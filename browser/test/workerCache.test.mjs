@@ -11,6 +11,7 @@ const build = {
   version: "b1",
   buildFiles: ["/_templstack/styles-abc.css"],
   publicFiles: ["/icon.svg"],
+  network: ["/cleanup", "/account/sign-out"],
   runtimeFiles: ["/_templstack/runtime-abc/runtime.js", "/_templstack/runtime-abc/exprs.js"],
   integrity: { "/_templstack/styles-abc.css": "sha256-s", "/_templstack/runtime-abc/runtime.js": "sha256-r", "/_templstack/runtime-abc/exprs.js": "sha256-e" },
 };
@@ -245,6 +246,44 @@ test("runtime requests, other methods, ranges, queries and other origins are not
     { method: "POST", mode: "navigate", url: origin + "/form", headers: new Headers() },
   ];
   for (const request of unanswered) assert.equal(fetchEvent(scope, request, { clientId: "c1" }), null, `${request.method} ${request.url}`);
+});
+
+test("a path of the network list is left to the browser, in both slash forms and with any query", async () => {
+  const scope = await installed();
+  scope.fetch = async (input) => {
+    scope.fetches.push(input);
+    return new Response("<html>", { headers: { "X-Templstack-Page": "b1" } });
+  };
+  for (const path of ["/cleanup", "/cleanup/", "/cleanup?next=%2F", "/cleanup/?a=1"]) {
+    assert.equal(fetchEvent(scope, navigation(path), { resultingClientId: "c1" }), null, `navigation ${path}`);
+    assert.equal(fetchEvent(scope, get(path), { clientId: "c1" }), null, `GET ${path}`);
+  }
+  assert.equal(fetchEvent(scope, navigation("/account/sign-out/"), { resultingClientId: "c1" }), null);
+  assert.equal(scope.fetches.length, 0);
+  // Exact paths: no prefix, no other spelling.
+  for (const path of ["/cleanup/more", "/cleanups", "/account", "/"]) {
+    const answer = fetchEvent(scope, navigation(path), { resultingClientId: "c1" });
+    assert.notEqual(answer, null, `navigation ${path} is answered`);
+    await answer;
+  }
+  assert.equal(scope.fetches.length, 4);
+});
+
+test("a path of the network list is matched decoded, as the server reads it", async () => {
+  const scope = await installed();
+  scope.fetch = async () => new Response("<html>");
+  // [address, left to the network]: decoded as Go's URL.Path, %2F included.
+  const table = [
+    ["/clean%75p", true],
+    ["/cleanup%2F", true],
+    ["/%63leanup/", true],
+    ["/account%2Fsign-out", true],
+    ["/clean%zzup", false], // malformed: no match; the server refuses it
+    ["/cleanup%zz", false],
+  ];
+  for (const [path, left] of table) {
+    assert.equal(fetchEvent(scope, navigation(path), { resultingClientId: "c1" }) === null, left, path);
+  }
 });
 
 test("the clients of this build are forgotten when the set is full", async () => {

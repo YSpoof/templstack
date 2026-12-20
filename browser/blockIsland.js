@@ -97,11 +97,12 @@ export const viewSlots = (ctx, url = null) => {
     /**
      * query is Query: a page state of typeText whose value is key's in the
      * URL's query, initial where it holds none of its form, with the binding
-     * the server's entry carries: ["q", KEY, INITIAL].
+     * the server's entry carries: ["q", KEY, INITIAL], and "render" after it
+     * for a render key (render true; urlState.js queryWords).
      */
-    query: (b, key, typeText, initial) => declare(typeText, readQuery(query, key, typeText, initial), ["q", key, encodeValue(parseValueType(typeText), initial)]),
+    query: (b, key, typeText, initial, render = false) => declare(typeText, readQuery(query, key, typeText, initial), ["q", key, encodeValue(parseValueType(typeText), initial), ...(render ? ["render"] : [])]),
     /** queryFlag is QueryFlag: whether the URL's query holds key. */
-    queryFlag: (b, key) => declare("b", readFlag(query, key), ["q", key, false, "flag"]),
+    queryFlag: (b, key, render = false) => declare("b", readFlag(query, key), ["q", key, false, "flag", ...(render ? ["render"] : [])]),
     /**
      * stored is LocalStorage (kind l), SessionStorage (kind t) or Memory
      * (kind m): the view renders initial, as the server does; the bind

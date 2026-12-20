@@ -14,7 +14,7 @@ import { call, commentNode, elementNode, firstChild, get, insertBefore, isHtmlNo
 import { bindElement, readBuild, readContentName, readDev, readToken, readWorker } from "./bind.js";
 import { bindEffect } from "./effectMarker.js";
 import { announce, announceContent, documentOf, windowOf } from "./appEvents.js";
-import { markCurrent } from "./current.js";
+import { markCurrent, markLinks } from "./current.js";
 import { observeLink } from "./prefetch.js";
 import { readShardMarker } from "./shardMarker.js";
 import { staticKept } from "./keep.js";
@@ -33,6 +33,7 @@ import { between, rerender } from "./rerender.js";
 import { bindBlock, blockStart, checkView, markup, pageComments } from "./block.js";
 import { bindRegion, keepShard, regionMarker, regionOf, startRegion } from "./region.js";
 import { fillResources, resourceCache } from "./resource.js";
+import { bindTableKeys } from "./urlState.js";
 import { bindRows } from "./blockRows.js";
 
 export { computed, effect, runLimit, signal } from "./reactive.js";
@@ -131,8 +132,9 @@ const bindText = (start, spec, ctx) => {
 /**
  * walk binds the nodes from first up to, not including, stop (null: to the
  * last sibling), with their subtrees, and marks the links among them that
- * point at the page on screen (current.js). A page without its token gets
- * no mark, as it gets no binding. Links fetched ahead once visible are
+ * point at the page on screen (current.js), but while ctx.marking.later:
+ * start marks a page's links once it is bound. A page without its token
+ * gets no mark, as it gets no binding. Links fetched ahead once visible are
  * watched while ctx.owner lives (prefetch.js). pass holds what the marks
  * read of the document once for the whole walk (current.js).
  */
@@ -145,7 +147,7 @@ const walk = (first, stop, ctx, pass = {}) => {
       // ordinary element. A whole kept element is static (keep.js).
       if (isHtmlNoscript(node) || staticKept(node, ctx.token, ctx.dev)) continue;
       bindElement(node, ctx);
-      if (ctx.token !== null) markCurrent(node, pass);
+      if (ctx.token !== null && !ctx.marking?.later) markCurrent(node, pass);
       observeLink(node, ctx.owner);
       walk(firstChild(node), null, ctx, pass);
       continue;
@@ -433,12 +435,21 @@ export const start = (root, table, options = {}) => {
   // In development, the check of the page's view takes the region's markup
   // as the walk meets it (keepRegion), and runs once the page is bound.
   const viewCheck = dev && importView !== null && signalTable.view !== null ? { view: signalTable.view, start: null, server: null } : undefined;
-  const ctx = { table, signals, owner, page: owner, fetch, loadFetch, document, procedures: new Map(), shards: new Map(), forms: new Map(), resources: resourceCache(owner, root, loadFetch), token, dev, view: windowOf(root), root, signalTable, live, viewCheck };
+  // marking.later holds the walk's marks back while the page is bound.
+  const marking = { later: true };
+  const ctx = { marking, table, signals, owner, page: owner, fetch, loadFetch, document, procedures: new Map(), shards: new Map(), forms: new Map(), resources: resourceCache(owner, root, loadFetch), token, dev, view: windowOf(root), root, signalTable, live, viewCheck };
   fillResources(ctx, signalTable);
+  bindTableKeys(ctx); // render keys no marker reads outside the region (urlState.js)
   if (nodeType(root) === elementNode) bindElement(root, ctx);
   walk(firstChild(root), null, ctx);
-  // The shards' state no marker referred to is held, and sent back.
+  // The shards' state no marker referred to is held, and sent back: also
+  // the render keys of a region the walk skipped (region.js), as the page's.
   holdScoped(ctx, "");
+  // The links are marked once every key of the page is bound, in one pass:
+  // one before the element or the region that binds its key (a layout's
+  // header before the page's pager) is marked as a region swap marks it.
+  marking.later = false;
+  if (token !== null) markLinks(root);
   releaseTable(signalTable);
   if (viewCheck !== undefined && regionOf(documentOf(root))?.start === viewCheck.start) checkView(ctx, viewCheck, importView);
   return owner;

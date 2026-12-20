@@ -1,0 +1,27 @@
+package freshload
+
+import (
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Mixed reads one key in a text the browser follows and in a statement the
+// browser does not: a render key.
+//
+//templstack:page
+templ Mixed() {
+	{{ v := Query(ctx, "v", "a") }}
+	{{ read := v.Get() }}
+	@ui.Head() {
+		<title>{ "Mixed · " + read }</title>
+	}
+	<h1>Mixed</h1>
+	<p class="followed">{ "Followed " + v.Get() }</p>
+	<p class="read">{ "Read " + read }</p>
+	<nav class="choices">
+		<a id="vA" href="/mixed?v=a">A</a>
+		<a id="vB" href="/mixed?v=b">B</a>
+		<a id="vC" href="/mixed?v=c">C</a>
+	</nav>
+}

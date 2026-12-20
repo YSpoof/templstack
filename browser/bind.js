@@ -9,7 +9,7 @@ import { handlerTargets, listen } from "./handlers.js";
 import { bindModel, isHtml } from "./model.js";
 import { bindTrigger } from "./triggers.js";
 import { bindRef } from "./refs.js";
-import { markCurrent } from "./current.js";
+import { forgetMark, markCurrent } from "./current.js";
 import { bindField, bindForm } from "./form.js";
 import { bindGuard } from "./guard.js";
 import { lastingOwner } from "./procedure.js";
@@ -150,6 +150,10 @@ const applyAttribute = (el, name, value, first) => {
     // or no longer.
     if (name.toLowerCase() === "href") markCurrent(el);
   }
+  // A binding that decides aria-current makes it the application's, also
+  // when it finds the runtime's equal mark there (current.js); once it
+  // drops the attribute, the runtime's rule applies again at its next pass.
+  if (name.toLowerCase() === "aria-current") forgetMark(el, "aria-current");
   if (!isHtml(el) || !formProperties.get(name)?.includes(localName(el))) return;
   // Written only when it differs, because writing value moves the cursor to
   // the end.
@@ -469,6 +473,13 @@ export const readHead = (doc, options) => soleCarrier(doc, options, "data-templs
  * only when the destination's digest equals the one of the page on screen.
  */
 export const readFrame = (doc, options) => soleCarrier(doc, options, "data-templstack-frame");
+
+/**
+ * readFlashed reports whether one of doc's own script elements says the
+ * render got a flash (data-templstack-flashed, ui.Flashed), which the next
+ * render of the same address does not show.
+ */
+export const readFlashed = (doc, options) => [...announcements(doc, options, "data-templstack-flashed")].some((value) => value !== null);
 
 /**
  * readDev returns the identity doc's own script elements announce in

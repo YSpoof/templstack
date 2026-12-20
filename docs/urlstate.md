@@ -36,21 +36,73 @@ the signal after its own delay, and the 300 ms start then. The address gets
 the signal's value, never an optimistic guess (`SetOptimistic`): a guess taken
 back writes nothing. A waiting write is
 made at once when a navigation starts or the page is hidden, and dropped by
-back or forward; while a navigation is under way nothing is written, and a
+back or forward, with what a field's pending write made then sets
+(`docs/handleroptions.md`); while a navigation is under way nothing is written, and a
 change made meanwhile is written if the page stays. A link, a GET form, `ui.Go` or `ui.Replace` to the page on
-screen that changes only its URL-state keys adds an entry (or replaces it) and
+screen that changes only its URL-state keys, none of them a render key (below),
+adds an entry (or replaces it) and
 sets the signals without a fetch, a pending mark or the leave guard's question;
 back and forward between such entries set them again at the entry's scroll
-position (`docs/navigation.md`).
+position (`docs/navigation.md`). A redirect that answers a form, a procedure
+or a shard is never such a change: it fetches its destination
+(`docs/redirects.md`).
 
 A key is an ASCII letter, then ASCII letters, digits, `-`, `_` and `.`, at most
 32 bytes, a constant, declared once per page. URL state belongs to the page
 render: `Query` inside a shard fails (`Query declares URL state ... inside
 shard instance ...; declare it in the page and pass the signal as an
 argument`); pass the signal to the shard instead, which then renders again when
-it changes. Structure outside shards that reads it stays as rendered, as for
-any state: a page whose title depends on the value declares it with `State`
-and links normally.
+it changes.
+
+## Render keys
+
+A key is a render key unless every use of its signal on the page is one the
+browser follows. Followed: a text or an attribute (`{ page.Get() }`), a
+toggle, a block (`if`, `for`, `switch`) that the browser renders again,
+`Derived` and `Effect` when what reads them is followed too, a handler,
+`Bind(page)` on an element, the signal given to a shard
+(`@results.Component(q, page)`), which the server renders again when it
+changes, and the signal given to a component of the same package whose own
+uses of it are all followed. Anything else makes it a render key: a use in a
+`{{ }}` statement outside every block (`{{ n := page.Get() }}`, a resource
+read `{{ list := posts.Get(ctx, page.Get()) }}`, a helper
+`offset(page)`, a method value `page.Get`, a signal's initial value, a
+value a function literal captures, called there or given to a helper
+(`twice(func() int { return page.Get() })`, also by its variable's name),
+a title computed from such a read), a
+component's argument outside every block (`@Pager(page.Get(), …)`), the
+signal given to a component that reads it that way (`@Pager(page)` whose
+`{{ cur := page.Get() }}` feeds `aria-current`), or to one the generator
+cannot read (of another package, a method, a component value), a value
+`Derived` from the key used that way, and a read inside a block that stops,
+which only the server renders. The generator decides, and a page the server
+rendered and one the browser rendered treat a key alike (the server's entry
+and the view's declaration both carry `render`).
+
+A link, a GET form, `ui.Go`, `ui.Replace`, back or forward that changes a
+render key is a navigation in place to the same page, as between two
+addresses of one page with other path parameters: the page is fetched, or
+rendered by its view, for the new address, with its reads and its head,
+under the pending mark and after the leave guard's question; a fresh load of
+the address shows the same. Being a navigation, it resets what a fresh load
+resets: the page's `State`, an open dialog, a half-typed field that is not
+bound and the focus are those of a fresh load, and the window scrolls to the
+top unless the link says `data-templstack-noscroll`. A change of a key whose
+every use is followed keeps them all: a filter that must keep the page's
+state is read in markup.
+
+`Set` of a render key, from a handler or a bound field, writes the address
+and renders nothing, as for any key, so a search field keeps its focus while
+the visitor types, and what the page read where the browser does not follow
+it keeps the old value. The generator warns at such a `Set` (`page.Set
+changes URL state "page", which this page reads where the browser does not
+follow it (page.Get()): the address changes but the page is not rendered
+again; link to the address instead …`) and at a field bound to such a key
+(`q is bound to a field, and URL state "q" is read where the browser does not
+follow it (…): … read q where the browser follows it, or submit the field in
+a GET form (name="q"), which renders the page again`).
+`docs/migrationrecipes.md` 3.3 holds a search in a GET form beside a pager,
+and a paginated list whose title follows the page.
 
 ## Presence flags
 

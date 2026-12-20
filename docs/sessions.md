@@ -314,6 +314,13 @@ templ Layout() {
 }
 ```
 
+The visitor sees it on the page the answer shows (the redirect's
+destination) until the next navigation in place, which removes it, a change
+of URL state alone and back and forward too, as a fresh load of any address
+shows none: the page whose render got a flash says so, and the runtime
+fetches every navigation from it and replaces what showed the flash
+(`docs/layouts.md`, Layout content read once).
+
 How each answer delivers it, by the first rule that applies:
 
 | Answer | The flash |

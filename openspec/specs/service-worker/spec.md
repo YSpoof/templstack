@@ -43,11 +43,12 @@ SHALL NOT.
 - **THEN** the call panics, naming `web.ServiceWorker`
 
 ### Requirement: Public files are checked when wrapping
-Each entry of `Worker.PublicFiles` SHALL be a clean absolute path of
-letters, digits, `/` and `-._~!$&'()*+,;=:@` (the characters a URL path
-carries unescaped, so no query or fragment), without a leading `//` and not
-below `/_templstack/`; `ServiceWorker` SHALL panic naming the first entry
-that is not. `Source` SHALL be valid UTF-8.
+Each entry of `Worker.PublicFiles` and of `Worker.Network` SHALL be a clean
+absolute path of letters, digits, `/` and `-._~!$&'()*+,;=:@` (the characters
+a URL path carries unescaped, so no query or fragment), without a leading
+`//` and not below `/_templstack/`; `ServiceWorker`, at start-up, SHALL panic
+naming the list and the first entry that is not. `Source` SHALL be valid
+UTF-8.
 
 #### Scenario: Framework path listed
 - **WHEN** `PublicFiles` holds `/_templstack/runtime.js`
@@ -56,6 +57,14 @@ that is not. `Source` SHALL be valid UTF-8.
 #### Scenario: Unclean path listed
 - **WHEN** `PublicFiles` holds `/a/../icon.svg` or `icon.svg`
 - **THEN** `ServiceWorker` panics naming the entry
+
+#### Scenario: A bad entry of the network list
+- **WHEN** `Network` holds `/_templstack/call/app.save`, or `/cleanup` followed by `/cleanup/`, or `cleanup`, or `/cleanup?all=1`
+- **THEN** `ServiceWorker` panics, the message naming `Network` and the entry with its reason: `below /_templstack/`, `not a clean path` for `/cleanup/`, `not an absolute path`, `only letters` (`ui` `TestServiceWorkerRefuses`)
+
+#### Scenario: A bad entry of a tree's list
+- **WHEN** the generated `lan.ServiceWorker` of a route tree is called with `Network` holding `/cleanup/`
+- **THEN** it panics with a message containing `lan.ServiceWorker: Network: "/cleanup/": not a clean path` (`ui/internal/treetest` `TestTreeServiceWorkerNetwork`)
 
 ### Requirement: The served worker
 The worker SHALL be served with `Content-Type: text/javascript;
@@ -82,16 +91,31 @@ when `Worker.Source` is set, by `Source` unchanged.
 headers but `Service-Worker-Allowed` and export `version` (the build),
 `buildFiles` (the fingerprinted stylesheet, then the tree's `exprs.js` and
 `pages.js` by content name), `publicFiles` (`Worker.PublicFiles` in order),
+`network` (`Worker.Network` in order, an empty list when none is given),
 `runtimeFiles` (the embedded modules, sorted) and `integrity` (`sha256-`
-and the base64 SHA-256 by URL), nothing of another tree.
+and the base64 SHA-256 by URL), nothing of another tree. The generated
+`ServiceWorker` of a route tree SHALL carry its `Network` into its build
+module alike.
 
 #### Scenario: Lists of a program with a stylesheet
 - **WHEN** the program has a stylesheet and `PublicFiles: ["/icon.svg"]`
 - **THEN** `buildFiles` is `["/_templstack/styles-HASH.css", "/_templstack/runtime-HASH/exprs-X.js", "/_templstack/runtime-HASH/pages-Y.js"]`, `publicFiles` is `["/icon.svg"]`, `runtimeFiles` holds `/_templstack/runtime-HASH/runtime.js` and no `exprs` or `pages` file, and `integrity["/_templstack/runtime-HASH/runtime.js"]` matches the served `runtime.js`
 
+#### Scenario: The network list
+- **WHEN** the wrapper has `Network: ["/cleanup", "/account/sign-out"]` and the build module is requested
+- **THEN** `network` is `["/cleanup", "/account/sign-out"]`, in that order (`ui` `TestServiceWorkerBuildModule`)
+
+#### Scenario: No network list
+- **WHEN** the wrapper has no stylesheet, no `PublicFiles` and no `Network`
+- **THEN** the module holds `export const publicFiles = [];` and `export const network = [];`, lists and not `null` (`ui` `TestServiceWorkerBuildModuleEmpty`)
+
 #### Scenario: Wrapper of one tree
 - **WHEN** `lan.ServiceWorker(lan.Handler(), ui.Worker{})` serves the build module
 - **THEN** `integrity` of `exprs.js` and `pages.js` matches what `lan.Handler()` serves, and no hash of `web`'s files appears
+
+#### Scenario: A tree's wrapper carries the network list
+- **WHEN** `lan.ServiceWorker(lan.Handler(), ui.Worker{Network: []string{"/cleanup"}})` serves the build module, in production and in development mode
+- **THEN** the module holds the line `export const network = ["/cleanup"];` in both modes (`ui/internal/treetest` `TestTreeServiceWorkerNetwork`)
 
 #### Scenario: Page of an older build during a deploy
 - **WHEN** a page of build `b1` boots through the `b1` worker after the server moved to `b2`
@@ -102,12 +126,18 @@ and the base64 SHA-256 by URL), nothing of another tree.
 - **THEN** it lists the new `exprs-X.js` with its integrity, and not the old name
 
 ### Requirement: The build module in development
-In development mode the three lists of the build module SHALL be empty,
-`integrity` SHALL be empty and `version` SHALL still be the current build.
+In development mode the three lists of files of the build module (`buildFiles`,
+`publicFiles`, `runtimeFiles`) SHALL be empty, `integrity` SHALL be empty and
+`version` SHALL still be the current build. `network` SHALL list `Worker.Network`
+as in production: it caches nothing, and an author's worker needs it there too.
 
 #### Scenario: Development mode
 - **WHEN** the build module is requested with `TEMPLSTACK_DEV=1`
 - **THEN** `version` is the current build and `buildFiles`, `publicFiles`, `runtimeFiles` are empty
+
+#### Scenario: The network list in development
+- **WHEN** the wrapper has `PublicFiles: ["/icon.svg"]` and `Network: ["/cleanup"]` and the build module is requested with `TEMPLSTACK_DEV=1`
+- **THEN** `network` is `["/cleanup"]` and `publicFiles` is empty (`ui` `TestServiceWorkerDevelopment`)
 
 ### Requirement: The built-in worker precaches the build
 On install the built-in worker SHALL put every file of `buildFiles` and
@@ -152,10 +182,16 @@ The built-in worker SHALL answer only `GET` requests. A navigation SHALL be
 answered with the preload response or the network, never from a cache;
 when that answer's `X-Templstack-Page` names the worker's version, the
 navigation's resulting client SHALL be remembered as a client of this build.
+A navigation to a path of `network` SHALL NOT be answered at all, and no
+client SHALL be remembered for it.
 
 #### Scenario: Navigation
 - **WHEN** a navigation passes the worker of build `b1` and the page answers with `X-Templstack-Page: b1`
 - **THEN** the answer is the network's and its resulting client is remembered
+
+#### Scenario: A navigation to a network path
+- **WHEN** a navigation to `/cleanup`, `/cleanup/`, `/cleanup?next=%2F` or `/cleanup/?a=1` passes the worker of build `b1`, whose `network` lists `/cleanup`
+- **THEN** the worker does not answer it, nothing is fetched by the worker and no client is remembered (`browser/test/workerCache.test.mjs`: `a path of the network list is left to the browser, in both slash forms and with any query`)
 
 ### Requirement: The built-in worker serves only listed files
 A same-origin `GET` without query, without `Range` and with the cache mode
@@ -261,3 +297,55 @@ identity: `403` for a host name that is not local, `200` for a local host.
 #### Scenario: A rebinding host
 - **WHEN** `/_templstack/serviceWorker.js` and `/_templstack/serviceWorkerBuild.js` are requested in development with the host `rebind.example:8080`, then with a local host
 - **THEN** the first two answers are `403` and hold neither the build nor the worker's source, and the second two are `200` (`ui` `TestServiceWorkerRefusesDevHost`)
+
+### Requirement: The built-in worker leaves network paths to the browser
+`ui.Worker.Network` SHALL list the paths of the few pages whose answers reset
+the site (a page answering with `Clear-Site-Data`, a sign-out that clears
+storage), each an exact path, no pattern. The built-in worker SHALL NOT call
+`respondWith` for a `GET` request, a navigation or any other, whose path is
+listed, so the browser makes the request as without a worker, whatever the
+query and in both slash forms of the path (`/cleanup` and `/cleanup/`); a
+path that is only a prefix of a listed one, or longer, or another, SHALL be
+answered as any other. The worker SHALL match the path decoded
+(`decodeURIComponent`, `%2F` too), as the server reads it, since a `ServeMux`
+serves `/clean%75p` as `/cleanup`; a path with a malformed escape SHALL match
+nothing. The browser's navigation preload of a listed page goes unused, so the
+wrapper (`ServiceWorker`, also of a route tree, in production and in
+development mode) SHALL answer a `GET` or `HEAD` request carrying
+`Service-Worker-Navigation-Preload` to a listed path, in either slash form,
+with any query and by the decoded path, with `204`, no body, `Cache-Control:
+no-store` and `Vary: Service-Worker-Navigation-Preload`, without calling the
+application, so that the page runs once, for the browser's own request; the
+same request to any other path, any other method and the browser's own request
+to a listed path SHALL reach the application. An author's worker reads the
+list as `network` of the build module and keeps to the same rule. A page whose
+answer carries `Clear-Site-Data: "storage"` SHALL therefore finish loading in
+a tab the built-in worker controls, run once, and the worker be gone after it.
+
+#### Scenario: Both slash forms and any query
+- **WHEN** the worker of build `b1`, with `network` listing `/cleanup` and `/account/sign-out`, gets a navigation and a `GET` of a client of this build for `/cleanup`, `/cleanup/`, `/cleanup?next=%2F` and `/cleanup/?a=1`, and a navigation to `/account/sign-out/`
+- **THEN** none is answered by the worker, and the worker fetches nothing (`browser/test/workerCache.test.mjs`: `a path of the network list is left to the browser, in both slash forms and with any query`)
+
+#### Scenario: Exact paths only
+- **WHEN** the same worker gets navigations to `/cleanup/more`, `/cleanups`, `/account` and `/`
+- **THEN** each is answered by the worker, from the network (`browser/test/workerCache.test.mjs`: `a path of the network list is left to the browser, in both slash forms and with any query`)
+
+#### Scenario: A decoded path
+- **WHEN** the same worker gets navigations to `/clean%75p`, `/cleanup%2F`, `/%63leanup/` and `/account%2Fsign-out`, and to `/clean%zzup` and `/cleanup%zz`
+- **THEN** the first four are left to the browser, and the last two, whose escapes are malformed, are answered by the worker (`browser/test/workerCache.test.mjs`: `a path of the network list is matched decoded, as the server reads it`)
+
+#### Scenario: The preload of a listed page
+- **WHEN** a wrapper with `Network: ["/cleanup"]` gets `GET` and `HEAD` requests carrying `Service-Worker-Navigation-Preload: true` for `/cleanup`, `/cleanup/`, `/cleanup?token=1`, `/clean%75p` and `/cleanup%2F`, in production and in development mode
+- **THEN** each answer is `204` with an empty body, `Cache-Control: no-store` and `Vary: Service-Worker-Navigation-Preload`, and the application ran for none (`ui` `TestServiceWorkerNetworkPreload`)
+
+#### Scenario: What still reaches the application
+- **WHEN** the same wrapper gets `GET /cleanup` without the header, `GET /` and `GET /cleanup/more` with it, and `POST /cleanup` with it
+- **THEN** the application runs once for each (`ui` `TestServiceWorkerNetworkPreload`)
+
+#### Scenario: A route tree's wrapper
+- **WHEN** a route tree's `ServiceWorker` has `Network: ["/t/plain"]` and gets the preload for `/t/plain`, `/t/plain/` and `/t/plain?token=1`, then `/t/plain` without the header and `/t/scripts` with it, in production and in development mode
+- **THEN** the three preloads are answered `204` without the tree's handler, and the other two reach it once each (`ui/internal/treetest` `TestTreeServiceWorkerNetworkPreload`)
+
+#### Scenario: A page that clears the site
+- **WHEN** headless Chrome loads `/`, where the built-in worker with `Network: ["/cleanup"]` installs and takes control of the reloaded page, and that page navigates to `/cleanup`, which the server redirects to `/cleanup/`, answered with `Clear-Site-Data: "cache", "storage"`
+- **THEN** the page at `/cleanup/` loads and shows its text, its handler ran once, and no registration is left (`browser/e2e` `TestServiceWorkerLeavesNetworkPages`)

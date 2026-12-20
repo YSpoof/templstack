@@ -32,11 +32,13 @@ export const eventView = (el, event) => {
   const detail = typeof event.detail === "string" ? event.detail : "";
   // rx.Dispatch sends from here: currentTarget is null once dispatch ends.
   const target = el ?? event.currentTarget ?? null;
+  // Its path now, should an update remove it while the handler awaits.
+  const path = startPath(target, event);
   // The event's target in the tree of the handler's listener (a shadow
   // root's host): it changes as the event travels on, so it is read now,
   // and matched when the handler asks.
   const started = event.target ?? null;
-  const view = { value: () => value, checked: () => checked, key: () => key, detail: () => detail, pointerType: () => pointerType, target };
+  const view = { value: () => value, checked: () => checked, key: () => key, detail: () => detail, pointerType: () => pointerType, target, path };
   view.targetMatches = (selector) => matched(started, el, selector) !== null;
   view.targetData = (selector, name) => {
     const match = matched(started, el, selector);
@@ -101,9 +103,10 @@ const readGeometry = (el) =>
 
 /**
  * pendingWrites holds, per field bound with Lazy or Debounce, the function
- * that makes its waiting write at once (model.js). A handler of the field,
- * and any handler while the field has the focus, makes it before it runs,
- * so it reads what the visitor typed.
+ * that makes its waiting write at once and reports whether the field held
+ * one (model.js). A handler of the field, and any handler while the field
+ * has the focus, makes it before it runs, so it reads what the visitor
+ * typed.
  */
 export const pendingWrites = new WeakMap();
 
@@ -172,6 +175,22 @@ export const handlerTargets = {
  * no composedPath.
  */
 const pathOf = (event) => (typeof event.composedPath === "function" ? event.composedPath() : []);
+
+/**
+ * startPath is the path from node upward when a handler starts, which
+ * rx.Dispatch falls back on (appEvents.js): the event's composed path from
+ * node on while it fires, else node's ancestors read now (a synthetic start,
+ * a trigger's run). The view or run that holds it releases it with itself,
+ * so a removed subtree lives no longer than the handler's run.
+ */
+export const startPath = (node, event = {}) => {
+  const path = pathOf(event);
+  const at = path.indexOf(node);
+  if (at >= 0) return path.slice(at);
+  const chain = [];
+  for (let n = node ?? null; n !== null; n = has(n, "parentNode") ? (get(n, "parentNode") ?? null) : null) chain.push(n);
+  return chain;
+};
 
 /**
  * inside reports whether event comes from el or from inside it, also from

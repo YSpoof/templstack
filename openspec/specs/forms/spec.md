@@ -1473,7 +1473,12 @@ names the call and the path, as the form's own spread does; any other path
 SHALL stop the view or the block that makes the call (`spreads f(...) with a
 path the generator cannot follow: write a constant path, or f.Name with constant
 parts`), and a helper that spreads a path that is neither its parameter nor a
-field of one SHALL stop its own.
+field of one SHALL stop its own. The generator follows a path through
+components at most eight fields deep (`maxPathFields`): a component that passes
+a field of a pointer field on to itself generates and ends, the path beyond the
+bound being one the generator cannot follow, which stops the view as any such
+path does (`stopFieldPath`). A pointer field a struct literal leaves out is a
+path the generator cannot follow too, not `""`.
 
 #### Scenario: Paths that build
 - **WHEN** a view passes `"Email"` to a helper directly, through two levels of helpers, to a helper of another package and through one, `signUp.Name("Items", i, "Title")` for each row, `Opts{Name: "Email", Label: "E-mail"}` to a helper that spreads `o.Name`, and `"Email"` to a helper's select
@@ -1486,6 +1491,10 @@ field of one SHALL stop its own.
 #### Scenario: A path the generator cannot follow
 - **WHEN** a view passes `computed()` to a helper, passes its own path parameter on to a helper of a concrete form, or calls a helper that assigns its path parameter
 - **THEN** the view stops, with `spreads errorOf(signUp, computed()) with a path the generator cannot follow`, `spreads errorOf(f, path) with a path the generator cannot follow` and `writes parameter path` (`internal/templgen` `TestHelperPaths`: the verdicts of `Computed`, `Concrete`, `Assigned`)
+
+#### Scenario: A recursive helper's path ends
+- **WHEN** `Fields[T any](f ui.Form[T], c *Col)` spreads `f.Field(c.Name)` and, when `c.Next != nil`, calls `Fields(f, c.Next)`, and a page calls it with `&Col{Name: "Email"}`, which leaves the pointer field `Next` out
+- **THEN** generation ends with no error (`internal/templgen` `TestRecursivePathEnds`, case `formPath`)
 
 ### Requirement: Only an executable script in templ.Raw is reported
 The development check of the text `templ.Raw` writes in the browser SHALL

@@ -1,0 +1,42 @@
+package freshload
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Filter reads its URL state only where the browser follows it (a text, an
+// attribute, a block), so a filter link changes URL state alone; the
+// counter and the field are local state (data-local), which such a change
+// keeps.
+//
+//templstack:page
+templ Filter() {
+	{{ tag := Query(ctx, "tag", "all") }}
+	{{ count := State(ctx, 0) }}
+	{{ note := State(ctx, "") }}
+	@ui.Head() {
+		<title>Filter</title>
+	}
+	<h1>Filter</h1>
+	<p class="shown" data-tag={ tag.Get() }>{ "Showing " + tag.Get() }</p>
+	if tag.Get() == "sweet" {
+		<p>Cakes and tarts.</p>
+	} else if tag.Get() == "salty" {
+		<p>Soups and breads.</p>
+	} else {
+		<p>Everything.</p>
+	}
+	<nav class="filters">
+		<a id="tagAll" href="/filter?tag=all">All</a>
+		<a id="tagSweet" href="/filter?tag=sweet">Sweet</a>
+		<a id="tagSalty" href="/filter?tag=salty">Salty</a>
+	</nav>
+	<button id="more" { on.Click(func() { count.Set(count.Get() + 1) })... }>More</button>
+	<span id="count" data-local>{ strconv.Itoa(count.Get()) }</span>
+	<input id="note" data-local { Bind(note)... }/>
+}

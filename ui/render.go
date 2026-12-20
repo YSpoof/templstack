@@ -280,6 +280,7 @@ func renderPage(page func(r *http.Request) templ.Component, r *http.Request, bui
 	if rc.NamedVisitor && hs.visitor != ` data-templstack-visitor="`+tag+`"` {
 		hs.frame = "" // the visitor changed before the script element named it
 	}
+	hs.flashed = flashShown(ctx)
 	if render.Dev && hs.frame != "" {
 		hs.parts = frameParts(buf.Bytes(), hs, table, rc.Cuts(), rc.Token(), templ.GetNonce(ctx))
 	}

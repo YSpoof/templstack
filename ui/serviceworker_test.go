@@ -138,7 +138,7 @@ func TestServiceWorkerBuildModule(t *testing.T) {
 	t.Cleanup(render.SwitchDev(false))
 	t.Cleanup(ResetStyles(t))
 	registerStyles(".sw{color:red}")
-	h := ServiceWorker(workerApp(), Worker{PublicFiles: []string{"/icon.svg", "/a/manifest.webmanifest"}})
+	h := ServiceWorker(workerApp(), Worker{PublicFiles: []string{"/icon.svg", "/a/manifest.webmanifest"}, Network: []string{"/cleanup", "/account/sign-out"}})
 	rec := workerGet(t, h, http.MethodGet, "/_templstack/serviceWorkerBuild.js", nil)
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "text/javascript; charset=utf-8" || rec.Header().Get("Cache-Control") != "no-cache" {
 		t.Fatalf("status %d, header %v", rec.Code, rec.Header())
@@ -160,6 +160,9 @@ func TestServiceWorkerBuildModule(t *testing.T) {
 	}
 	if got := exports["publicFiles"].([]any); len(got) != 2 || got[0] != "/icon.svg" || got[1] != "/a/manifest.webmanifest" {
 		t.Errorf("publicFiles %v", got)
+	}
+	if got := exports["network"].([]any); len(got) != 2 || got[0] != "/cleanup" || got[1] != "/account/sign-out" {
+		t.Errorf("network %v", got)
 	}
 	runtime := map[string]bool{}
 	for _, url := range exports["runtimeFiles"].([]any) {
@@ -231,25 +234,30 @@ func TestServiceWorkerListsNewNames(t *testing.T) {
 	}
 }
 
-// TestServiceWorkerBuildModuleEmpty: no stylesheet and no public files
-// still give lists, not null: the build files are exprs.js and pages.js.
+// TestServiceWorkerBuildModuleEmpty: no stylesheet, no public files and no
+// network list still give lists, not null: the build files are exprs.js
+// and pages.js.
 func TestServiceWorkerBuildModuleEmpty(t *testing.T) {
 	t.Cleanup(render.SwitchDev(false))
 	t.Cleanup(ResetStyles(t))
 	rec := workerGet(t, ServiceWorker(workerApp(), Worker{}), http.MethodGet, "/_templstack/serviceWorkerBuild.js", nil)
 	dir := AssetsPath + runtimeDir() + "/"
 	files := `["` + dir + contentName("exprs", exprsAsset()) + `","` + dir + contentName("pages", pagesAsset()) + `"]`
-	if !strings.Contains(rec.Body.String(), "export const buildFiles = "+files+";\nexport const publicFiles = [];\n") {
+	if !strings.Contains(rec.Body.String(), "export const buildFiles = "+files+";\nexport const publicFiles = [];\nexport const network = [];\n") {
 		t.Errorf("body\n%s", rec.Body)
 	}
 }
 
 func TestServiceWorkerDevelopment(t *testing.T) {
 	t.Cleanup(render.SwitchDev(true))
-	builtIn := ServiceWorker(workerApp(), Worker{PublicFiles: []string{"/icon.svg"}})
+	builtIn := ServiceWorker(workerApp(), Worker{PublicFiles: []string{"/icon.svg"}, Network: []string{"/cleanup"}})
 	exports := readBuildModule(t, workerGet(t, builtIn, http.MethodGet, "/_templstack/serviceWorkerBuild.js", nil).Body.String())
 	if exports["version"] != currentBuild() {
 		t.Errorf("version %v", exports["version"])
+	}
+	// The network list is no cache: an author's worker needs it here too.
+	if got := exports["network"].([]any); len(got) != 1 || got[0] != "/cleanup" {
+		t.Errorf("network %v, want [/cleanup]", got)
 	}
 	for _, name := range []string{"buildFiles", "publicFiles", "runtimeFiles"} {
 		if got := exports[name].([]any); len(got) != 0 {
@@ -316,6 +324,10 @@ func TestServiceWorkerRefuses(t *testing.T) {
 		{Worker{PublicFiles: []string{"/icon.svg?v=1"}}, `"/icon.svg?v=1": only letters`},
 		{Worker{PublicFiles: []string{"/my icon.svg"}}, `only letters`},
 		{Worker{PublicFiles: []string{"/dir/"}}, `not a clean path`},
+		{Worker{Network: []string{"/_templstack/call/app.save"}}, `Network: "/_templstack/call/app.save": below /_templstack/`},
+		{Worker{Network: []string{"/cleanup", "/cleanup/"}}, `Network: "/cleanup/": not a clean path`},
+		{Worker{Network: []string{"cleanup"}}, `Network: "cleanup": not an absolute path`},
+		{Worker{Network: []string{"/cleanup?all=1"}}, `Network: "/cleanup?all=1": only letters`},
 		{Worker{Source: "\xff"}, "Source is not valid UTF-8"},
 	} {
 		func() {
@@ -347,5 +359,45 @@ func TestServiceWorkerRefusesDevHost(t *testing.T) {
 		if rec := workerGet(t, own, http.MethodGet, path, nil); rec.Code != http.StatusOK {
 			t.Errorf("%s for a local host: %d", path, rec.Code)
 		}
+	}
+}
+
+// TestServiceWorkerNetworkPreload: the navigation preload of a page of
+// Network is answered 204 without reaching next, so the page runs once, for
+// the browser's own request that follows; anything else reaches next.
+func TestServiceWorkerNetworkPreload(t *testing.T) {
+	preload := http.Header{"Service-Worker-Navigation-Preload": {"true"}}
+	for _, dev := range []bool{false, true} {
+		t.Run(fmt.Sprintf("dev=%v", dev), func(t *testing.T) {
+			t.Cleanup(render.SwitchDev(dev))
+			calls := 0
+			h := ServiceWorker(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { calls++ }), Worker{Network: []string{"/cleanup"}})
+			for _, target := range []string{"/cleanup", "/cleanup/", "/cleanup?token=1", "/clean%75p", "/cleanup%2F"} {
+				for _, method := range []string{http.MethodGet, http.MethodHead} {
+					rec := workerGet(t, h, method, target, preload)
+					if rec.Code != http.StatusNoContent || rec.Body.Len() != 0 || rec.Header().Get("Cache-Control") != "no-store" || rec.Header().Get("Vary") != "Service-Worker-Navigation-Preload" {
+						t.Errorf("%s %s preload: %d %v %q", method, target, rec.Code, rec.Header(), rec.Body)
+					}
+				}
+			}
+			if calls != 0 {
+				t.Fatalf("next ran %d times for preloads", calls)
+			}
+			for _, c := range []struct {
+				method, target string
+				header         http.Header
+			}{
+				{http.MethodGet, "/cleanup", nil},          // the browser's own request
+				{http.MethodGet, "/", preload},             // an ordinary page's preload, which the worker uses
+				{http.MethodGet, "/cleanup/more", preload}, // an exact path
+				{http.MethodPost, "/cleanup", preload},     // a preload is a GET
+			} {
+				calls = 0
+				workerGet(t, h, c.method, c.target, c.header)
+				if calls != 1 {
+					t.Errorf("%s %s %v: next ran %d times, want 1", c.method, c.target, c.header, calls)
+				}
+			}
+		})
 	}
 }

@@ -10,7 +10,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import * as $ from "../expr.js";
 import { h } from "./fakeDom.mjs";
 import { regionOf } from "../region.js";
-import { refreshResources } from "../resource.js";
+import { refreshResources } from "../resourceRides.js";
 import { settle, setup, text, viewRegion } from "./navigateViewFake.mjs";
 
 /**

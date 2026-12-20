@@ -17,7 +17,8 @@
 // names.
 
 import { detailFits, documentOf, emitOn, isAppEvent } from "./appEvents.js";
-import { get, listen, precedes, removeAttribute, setAttribute } from "./dom.js";
+import { get, listen, removeAttribute, setAttribute } from "./dom.js";
+import { count, frameRequests, generation, keyOf, liveLimits, knownGenerations } from "./liveFrames.js";
 import { sendNames, takeNames } from "./liveNames.js";
 import { askAgain, backoff, boundLimits, cappedWait, connIdForm, earlyGap, lasting, lostFirst, namesWait, refusals, retryAfter, shutdownSpread, silence } from "./liveRetry.js";
 import { keepaliveTake, post } from "./procedure.js";
@@ -25,12 +26,7 @@ import { onServerAnswer } from "./stale.js";
 import { streamLimits } from "./stream.js";
 import { shardState } from "./wire.js";
 
-/**
- * liveLimits are those of the shared table (browser/testdata/shards.json):
- * names a connection lists, bytes of a line, frame-caused requests under
- * way per page.
- */
-export const liveLimits = { liveNames: 64, liveLineBytes: 4096, liveRequests: 4 };
+export { liveLimits };
 
 const livePath = "/_templstack/live";
 /**
@@ -88,6 +84,14 @@ export const joinLive = (ctx, start, name, gen, pushed) => {
  * A frame of it sets its gen and pushes it.
  */
 export const joinLiveResource = (ctx, node, member) => registryOf(node)?.joinResource(ctx, member);
+
+/**
+ * liveCatchUp reports whether member, a live resource's that a render
+ * filled (resource.js fillResources), holds another generation than the
+ * live connection of node's document knows current: then it asks once
+ * there (catchUp), the one owner of that ask, and the fill asks nothing.
+ */
+export const liveCatchUp = (node, member) => registryOf(node)?.catchUpResource(member) ?? false;
 
 /**
  * joinLiveEvent lists the server event name on the live connection of
@@ -193,51 +197,50 @@ const liveRegistry = (doc) => {
     const listedResources = named.slice(0, liveLimits.liveNames - listed.length);
     return { shards: listed, resources: listedResources, events: heard.slice(0, liveLimits.liveNames - listed.length - listedResources.length) };
   };
-  const generation = (name, of) => {
-    const gens = new Set(of.filter((m) => m.name === name).map((m) => m.gen));
-    return gens.size === 1 ? [...gens][0] : 0;
-  };
-  const keyOf = (listed) => [...listed.shards, "", ...listed.resources, "", ...listed.events].join("\n");
   /**
    * bodyOf returns the body that lists listed: resources and events only
-   * when it lists some.
+   * when it lists some. The server compares the generations it lists: all
+   * at connect, those of new names at an update (rename).
    */
-  const bodyOf = (listed) => {
+  const bodyOf = (listed, all) => {
     const gens = (names, of) => Object.fromEntries(names.map((name) => [name, generation(name, of)]));
     const body = { shards: gens(listed.shards, [...instances]) };
     if (listed.resources.length > 0) body.resources = gens(listed.resources, [...resources.keys()]);
     if (listed.events.length > 0) body.events = listed.events;
+    current.shards.listed(body.shards, all);
+    current.resources.listed(body.resources ?? {}, all);
     return body;
   };
+  // The generations the connection knows current of the shards and of the
+  // resources it lists (catchUp).
+  const current = { shards: knownGenerations(), resources: knownGenerations() };
 
-  // Requests caused by frames: at most liveRequests under way, the others
-  // waiting in document order.
-  const waiting = [];
-  let running = 0;
-  // A resource holds no place in the document: it asks first.
-  const order = (a, b) => {
-    if (a.start === null) return b.start === null ? 0 : -1;
-    if (b.start === null) return 1;
-    return precedes(a.start, b.start) ? -1 : 1;
+  const { push, unqueue } = frameRequests();
+
+  /**
+   * catchUp compares member, which joined, or whose resource a render
+   * filled, once the task ends (bound: a lazy shard not seen asks nothing;
+   * each once): when its generation is not the one the connection knows
+   * current of its name, it asks once. Its render may predate a frame
+   * that the content it replaced took (a refresh or a navigation of the
+   * page, a parent shard's answer), or one the server merged into a later
+   * frame: none comes for it. Or it follows a frame still on its way: the
+   * ask is needless, and that frame asks nothing, as the member keeps the
+   * generation of its render. None when the connection knows none: the
+   * server compares the generation listed.
+   */
+  const catching = new Map(); // member -> the known generations of its kind
+  const catchUp = (member, gens) => {
+    if (catching.size === 0) queueMicrotask(caughtUp);
+    catching.set(member, gens);
   };
-  const pump = () => {
-    waiting.sort(order);
-    while (running < liveLimits.liveRequests && waiting.length > 0) {
-      const instance = waiting.shift();
-      running++;
-      let done = false;
-      instance.pushed(() => {
-        if (done) return;
-        done = true;
-        running--;
-        pump();
-      });
+  const caughtUp = () => {
+    const due = [...catching];
+    catching.clear();
+    for (const [member, gens] of due) {
+      const known = gens.of(member.name);
+      if (conn !== null && known !== undefined && known !== member.gen && (instances.has(member) || resources.has(member))) push(member);
     }
-  };
-  const push = (instance) => {
-    if (waiting.includes(instance)) return;
-    waiting.push(instance);
-    pump();
   };
 
   /**
@@ -340,7 +343,7 @@ const liveRegistry = (doc) => {
    */
   const rename = async (mine, listed, key) => {
     if (mine.pending !== null) return;
-    const status = await sendNames(fetch, mine, { key, listed }, bodyOf(listed), namesWait);
+    const status = await sendNames(fetch, mine, { key, listed }, bodyOf(listed, false), namesWait);
     if (status === 204 || conn !== mine || mine.controller.signal.aborted) return;
     if (status === 412) {
       endForGood(mine, key);
@@ -360,7 +363,7 @@ const liveRegistry = (doc) => {
     let response;
     reached = false;
     try {
-      response = await post(fetch, livePath, JSON.stringify(bodyOf(listed)), mine.controller.signal);
+      response = await post(fetch, livePath, JSON.stringify(bodyOf(listed, true)), mine.controller.signal);
     } catch {
       if (conn === mine) ended(mine, "lost", true);
       return;
@@ -529,14 +532,16 @@ const liveRegistry = (doc) => {
       const update = takeNames(mine, line);
       return update === null ? "reconnect" : renamed(mine, update, line);
     }
-    const [kept, of] = kind === "refresh" ? [mine.kept, instances] : [mine.resources, resources.keys()];
+    const [kept, of, gens] = kind === "refresh" ? [mine.kept, instances, current.shards] : [mine.resources, resources.keys(), current.resources];
     // A generation starts at 1: 0 is how a page lists a name it holds none
     // of, and a frame of it would pass for the one such a page holds.
     if ((kind === "refresh" || kind === "resource") && rest.length === 0 && kept.has(name) && Number.isSafeInteger(field) && field >= 1) {
+      gens.framed(name, field);
       for (const member of of) {
-        // A resource that holds the generation already, its last request
-        // a success (a mutation's answer brought it), has nothing to ask.
-        if (member.name !== name || (kind === "resource" && member.gen === field && !member.failed())) continue;
+        // A member that holds the generation already, its last request a
+        // success (an answer ahead of its frame brought it), has nothing to
+        // ask.
+        if (member.name !== name || (member.gen === field && !member.failed())) continue;
         member.gen = field;
         push(member);
       }
@@ -746,27 +751,6 @@ const liveRegistry = (doc) => {
     });
     decide();
   };
-  /**
-   * count adds one owner to those that list key in counts; the function it
-   * returns takes it back, and reports whether it was the last.
-   */
-  const count = (counts, key) => {
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-    return () => {
-      const left = counts.get(key) - 1;
-      if (left > 0) counts.set(key, left);
-      else counts.delete(key);
-      return left === 0;
-    };
-  };
-  /**
-   * unqueue takes member out of the requests waiting for their turn.
-   */
-  const unqueue = (member) => {
-    const at = waiting.indexOf(member);
-    if (at >= 0) waiting.splice(at, 1);
-  };
-
   return {
     streams,
     join: (ctx, instance) => {
@@ -775,12 +759,20 @@ const liveRegistry = (doc) => {
         instances.delete(instance);
         unqueue(instance);
       });
+      catchUp(instance, current.shards);
     },
     joinResource: (ctx, member) => {
       const leave = count(resources, member);
       joined(ctx, () => {
         if (leave()) unqueue(member);
       });
+      catchUp(member, current.resources);
+    },
+    catchUpResource: (member) => {
+      const known = current.resources.of(member.name);
+      if (conn === null || known === undefined || known === member.gen) return false;
+      catchUp(member, current.resources);
+      return true;
     },
     listen: (ctx, name) => joined(ctx, count(events, name)),
   };

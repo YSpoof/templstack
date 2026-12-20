@@ -69,7 +69,9 @@ title and description) and body (the page region alone, when the layouts are the
 same: `docs/layouts.md`), when its head digest matches the current one. The address bar shows the destination, a
 history entry is added, and the markers in the new body (region) are bound as after a normal
 load; those in the head are not bound again, and scripts in the destination's body
-do not run (such a page needs `data-templstack-reload` or another head). A path that
+do not run (such a page needs `data-templstack-reload` or another head; a script of
+the layout learns what was shown from `templstack:navigate`, whose `detail.status` is the
+answer's status: `docs/errorpage.md`). A path that
 is not a page (a file, an endpoint) loads as a document, and every link works
 without JavaScript. `data-templstack-reload` on a link or ancestor always means a
 normal load (`examples/navigation/app.templ`); no value turns navigation back on. Use it
@@ -586,8 +588,7 @@ A navigation in place can be animated from CSS alone, with
 ## Loading and current-page marks
 
 The runtime marks the page so that loading and active states need only CSS
-(`browser/navigatePage.js`, `browser/current.js`,
-`openspec/specs/client-navigation/spec.md`):
+(`browser/navigatePage.js`, `openspec/specs/client-navigation/spec.md`):
 
 - `data-templstack-pending` (empty) on the `a` or `area` element being followed
   in place, from the click until the destination is shown, the navigation
@@ -598,7 +599,8 @@ The runtime marks the page so that loading and active states need only CSS
   prefetches and moves between entries of the page on screen do not. A second
   navigation moves the link mark to its link and keeps the document's timer or
   mark;
-- `aria-current="page"` on every link to the page on screen.
+- `aria-current="page"` on every link to the page on screen
+  (`docs/currentlinks.md`).
 
 Both pending marks are removed after the destination is shown and before
 `templstack:navigate` fires, before any document load (a download, a page of
@@ -621,40 +623,11 @@ nav a[aria-current="page"] { font-weight: bold; }
 CSS can lengthen the 200 ms (`transition-delay` or `animation-delay` on the
 bar), not shorten it; the delay is fixed.
 
-A link is current when it is an `a` or `area` with `href` of the page's origin
-and scheme `http` or `https`, with no `#` in its URL, and its path, compared
-segment by segment with each segment percent-decoded (`/café` is
-`/caf%C3%A9`), is the path on screen. The query is ignored (`/posts` is current
-on `/posts?page=2`), and so is one final slash: `/posts/` and `/posts` mark
-each other, and in prefix mode `/posts/` covers `/posts/1/`.
-`data-templstack-current` on the link or an ancestor chooses how: `exact` (the
-default), `prefix` for a section link that is current on the path and every
-path below it by whole segments (`/posts` covers `/posts/7`, not `/postsx`;
-`/` covers every path), `off` for no mark. The nearest attribute decides, but
-`off` on the link or any ancestor wins, and any other value counts as `off`:
-
-```templ
-<nav data-templstack-current="prefix">
-	<a href="/">Home</a>  <!-- "/" in prefix mode: current everywhere -->
-	<a href="/posts">Posts</a>
-</nav>
-<a href="/" data-templstack-current="exact">Home</a>
-```
-
-Links are marked where the runtime binds: on the loaded page, on a page shown
-in place, on a shard's new content, and on a link whose `href` a reactive
-attribute changed; a link that stops being current loses the mark the runtime
-set. Limits: links that code adds to the page are marked at the next
-navigation or shard render, and so are links after `history.pushState` to
-another path.
-
-The runtime never sets, changes or removes `aria-current` or
-`data-templstack-pending` on an element that had the attribute before it: an
-`aria-current="step"` the template wrote stays, and a mark whose value the
-application changed is left. The server writes none of the marks, so the HTML
-and the head digest do not change, and without JavaScript nothing is marked.
-A page without its token (`docs/security.md`) gets no `aria-current` either.
-Existing styles keyed on `[aria-current]` now match the marked links too.
+Which links are current (a link with a query only where the address holds
+its pairs: one pager link per page), `data-templstack-current`, when links are
+marked and the author's own `aria-current`: `docs/currentlinks.md`. The
+runtime never sets, changes or removes `data-templstack-pending` on an element
+that had the attribute before it, and the server writes none of the marks.
 
 ## Redirects and navigating from code
 

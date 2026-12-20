@@ -98,7 +98,12 @@ signal once the visitor stopped typing for 300 ms, and at once on `change`;
 field shows the typing at once; only the signal waits. A pending write is
 made before a handler of the same element runs (an Enter handler reads what
 was typed), before any handler while the field has the focus (a ctrl+s
-shortcut on the window) and before the form's `submit` reaches any handler. When the
+shortcut on the window) and before the form's `submit` reaches any handler. Each
+listener of an event is a turn of its own: on one `change` the binding writes its
+signal and the page updates, then a handler on the same element runs and the page
+updates again, so two signals that feed one shard's arguments send two requests.
+Set them in one place: bind the field to a signal of its own and set the others
+in one `Effect`. When the
 element's part of the page is released (a shard or block rendered again), a
 field the update keeps and binds to the same signal (and row, field) keeps
 its pending write: it is made when its wait ends, so the new content's
@@ -107,7 +112,22 @@ elsewhere (an unkeyed list pairs rows by position) makes it into its own
 signal once the update is bound, and shows what it is bound to now; the
 text of a keyed binding's removed row is dropped. A
 navigation in place makes the focused field's pending write when it begins,
-so the leaving page's effects see it. They apply to text and
+so the leaving page's effects see it. Back, forward and `history.go` make it
+first too, for the effects of the state left, but the URL state those effects
+set is not written: the entry left keeps its address, and the entry reached
+is shown as it was, its field included; a navigation those effects start
+(`ui.Go`) is not started and returns false. Also a back or forward that loads
+another document makes it before the page goes, so the effects run; a
+procedure an effect calls then is an ordinary call, which the browser may
+cancel when the page goes (only a leave handler's lasting call outlives it,
+`docs/navigation.md`), and without the Navigation API a back or forward to
+another document gives the page no event at all: the write is not made.
+There a URL-state write still waiting for the entry left is written into it
+when the page is hidden, while with the Navigation API it is dropped with the
+traversal, as every back or forward drops it: writing it from the traversal's
+`navigate` event would be a navigation of its own, which aborts that event.
+Only the focused field can hold a
+pending write: leaving a field is a `change`, which makes it. They apply to text and
 number inputs and textareas; a checkbox, radio button or select writes on
 one act, and is refused (`a select writes its signal on each choice; Lazy and
 Debounce apply to text and number fields`).

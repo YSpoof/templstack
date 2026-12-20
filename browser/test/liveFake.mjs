@@ -102,6 +102,20 @@ export const opened = async (request, kept, events = []) => {
   await flush();
 };
 
+/**
+ * swap shows nodes as the new body of page (livePage), bound as a refresh
+ * of the page binds it (runtime.js boot): the old page released, the new
+ * one started with bodyTable.
+ */
+export const swap = (page, nodes, bodyTable = {}) => {
+  page.owner.dispose();
+  const html = page.doc.documentElement;
+  for (const node of [...html.childNodes]) html.removeChild(node);
+  const body = h("body", {}, ...nodes);
+  html.appendChild(body);
+  page.owner = start(body, bodyTable, { fetch: page.fetch, loadFetch: page.fetch });
+};
+
 export const setVisibility = async (page, state) => {
   page.doc.visibilityState = state;
   page.doc.dispatch("visibilitychange");

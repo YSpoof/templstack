@@ -20,7 +20,8 @@ import { withoutHash } from "./prefetch.js";
 import { announceFailure, announceFlash, emitOn, emittedEvents, flashOf } from "./appEvents.js";
 import { countRequest, handOver } from "./busy.js";
 import { envelopeOf, refreshesPage, refreshNames, releaseRides, ridersText, rideShards, settleRides } from "./shardRefresh.js";
-import { dropUnobserved, readsText, refreshResources, releaseReads, resourceHeader, resourceStamp, rideResources, takeLive } from "./resource.js";
+import { resourceStamp } from "./resource.js";
+import { dropUnobserved, readsText, refreshResources, releaseReads, resourceHeader, rideResources, takeLive } from "./resourceRides.js";
 import { isDeclared, isShardNames } from "./policy.js";
 import { mediaType } from "./shardRequest.js";
 import { staleAnswer, staleText } from "./stale.js";
@@ -599,7 +600,7 @@ export const bindForm = (el, value, ctx) => {
     const forget = ctx.page.onDispose(done);
     let failure = null; // [reason, status], set after the bookkeeping
     let rides = []; // of the declared shards' instances (shardRefresh.js)
-    let reads = []; // of the declared resources' sets (resource.js)
+    let reads = []; // of the declared resources' sets (resourceRides.js)
     // end ends this submission, once: its pending count and its busy
     // count. A stay ends it before its events are dispatched. The upload's
     // bytes are 0 again once no submission is pending.

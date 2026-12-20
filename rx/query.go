@@ -6,6 +6,7 @@ import (
 	"reflect"
 
 	"github.com/yspoof/templstack/internal/render"
+	"github.com/yspoof/templstack/rx/internal/link"
 )
 
 func init() {
@@ -15,9 +16,24 @@ func init() {
 		}
 		return nil
 	}
+	link.RenderKey = func(c any) {
+		if s, ok := c.(interface{ renderKey() }); ok {
+			s.renderKey()
+		}
+	}
 }
 
 func (s Signal[T]) binding() []any { return s.state.binding }
+
+// renderKey adds "render" to the binding of URL state (link.RenderKey) and
+// holds the signal for the page's table, which then carries its entry
+// although no marker reads it.
+func (s Signal[T]) renderKey() {
+	if len(s.state.binding) > 0 && s.state.binding[0] == "q" {
+		s.state.binding = append(s.state.binding, "render")
+		s.state.rc.Hold(s)
+	}
+}
 
 // Query returns a signal of the render, like State, whose value lives in the
 // page URL's query under key: {{ q := Query(ctx, "q", "") }}. The server

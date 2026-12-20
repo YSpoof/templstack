@@ -1,0 +1,66 @@
+package genericbindat
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Bad() {
+	{{ rows := State(ctx, []Row{{Key: 1}}) }}
+	{{ keyless := State(ctx, []Keyless{{}}) }}
+	{{ texts := State(ctx, []string{"a"}) }}
+	{{ tags := State(ctx, []Tag{{Key: "a"}}) }}
+	@RowField(rows, 1, "Nope")
+	@RowField(rows, 1, "Key")
+	@RowField(rows, 1, "Tags")
+	@Twice(rows, 1, "Nope")
+	@RowField(keyless, 1, "Note")
+	@RowField(texts, 1, "Note")
+	@Fixed(rows, 1)
+	@RowField(tags, 1, "Done")
+	@OptionField(Options[string, Row]{Rows: rows, Key: 1}, "Nope")
+	@Open(rows, 1, "Done")
+	@Open(rows, 1, "Note")
+	@OpenTwice(rows, 1, "Note")
+	@OpenNote(rows, 1)
+	@Pair(rows, 1)
+	@KeyField(rows, 1)
+}
+
+templ RowField[R any](rows Signal[[]R], key int, col string) {
+	<input { BindAt(rows, key, col)... }/>
+}
+
+templ Twice[R any](rows Signal[[]R], key int, col string) {
+	@RowField(rows, key, col)
+}
+
+templ Fixed[R any](rows Signal[[]R], key int) {
+	<input { BindAt(rows, key, "Missing")... }/>
+}
+
+templ OptionField[T any, R any](o Options[T, R], col string) {
+	<input { BindAt(o.Rows, o.Key, col)... }/>
+}
+
+templ Open[R any](rows Signal[[]R], key int, f string) {
+	<details { BindAt(rows, key, f)... }></details>
+}
+
+templ OpenTwice[R any](rows Signal[[]R], key int, f string) {
+	@Open(rows, key, f)
+}
+
+templ OpenNote[R any](rows Signal[[]R], key int) {
+	<details { BindAt(rows, key, "Note")... }></details>
+}
+
+templ Pair[R any](rows Signal[[]R], key int) {
+	<input { BindAt(rows, key, "Missing")... }/>
+	<input { BindAt(rows, key, "Gone")... }/>
+}
+
+templ KeyField[R any](rows Signal[[]R], key int) {
+	<input { BindAt(rows, key, "Key")... }/>
+}
+
+templ KeyPass[R any](rows Signal[[]R], key int) {
+	@RowField(rows, key, "Key")
+}

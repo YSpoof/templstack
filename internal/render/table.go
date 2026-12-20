@@ -130,18 +130,35 @@ func (rc *Context) PauseTable() (resume func()) {
 // sends it back. A page signal, a render without a table and a paused one
 // note nothing.
 func (rc *Context) HoldState(id ID, c any) {
-	if t := rc.recording(); t != nil && id.InShard() {
+	if id.InShard() {
+		rc.Hold(c)
+	}
+}
+
+// Hold notes signal c for the render's table whatever its scope: written
+// at the table's end, with its binding, unless a marker captured it. A
+// render key of URL state no marker reads (rx/ref RenderKey) reaches the
+// browser so. A render without a table and a paused one note nothing.
+func (rc *Context) Hold(c any) {
+	if t := rc.recording(); t != nil {
 		t.held = append(t.held, c)
 	}
 }
 
 // writeHeld records the held signals no marker captured, with their values
-// now. Their types travel: NextState refused any other in a shard.
+// now and their bindings. Their types travel: NextState refused any other
+// in a shard, Query takes scalars.
 func (t *table) writeHeld() {
 	before := len(t.signals)
 	for _, c := range t.held {
 		if id, value, ok := SignalOf(c); ok {
-			_, _ = t.recordSignal(id, func() (any, error) { return writer{}.signal("signal", id, value) }, false)
+			_, _ = t.recordSignal(id, func() (any, error) {
+				entry, err := writer{}.signal("signal", id, value)
+				if binding := BindingOf(c); err == nil && binding != nil {
+					entry = append(entry.([]any), binding)
+				}
+				return entry, err
+			}, false)
 		}
 	}
 	t.heldOnly += len(t.signals) - before

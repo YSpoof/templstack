@@ -82,6 +82,15 @@ func Reset() {
 	data.next = 8
 }
 
+// shop is the shop's name.
+const shop = "The Tea Shop"
+
+// Shop is the shop's name, which no page of the list changes: the list's
+// title reads it rather than a page of Products.
+var Shop = ui.NewResource0("universal.shop", func(cx *ui.Cx) (string, error) {
+	return shop, nil
+})
+
 // Products is one page of the list: a page out of range shows the nearest.
 var Products = ui.NewResource1("universal.products", func(cx *ui.Cx, page int) (Listing, error) {
 	data.Lock()
@@ -93,7 +102,7 @@ var Products = ui.NewResource1("universal.products", func(cx *ui.Cx, page int) (
 	for _, p := range data.products[start:min(start+PerPage, len(data.products))] {
 		items = append(items, Row{ID: p.ID, Name: p.Name, Price: p.Price, Added: p.Added, Stars: p.Stars})
 	}
-	return Listing{Shop: "The Tea Shop", Items: items, Page: page, Pages: pages, Total: len(data.products)}, nil
+	return Listing{Shop: shop, Items: items, Page: page, Pages: pages, Total: len(data.products)}, nil
 })
 
 // Detail is one product; an unknown id is a 404.

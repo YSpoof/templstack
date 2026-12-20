@@ -361,8 +361,10 @@ tests use a fake that empties the style object
 `{ Bind(signal)... }` binds a text input, textarea, select, checkbox, number or
 range input to a signal, `BindGroup` a radio button, `BindAt(rows, key,
 "Field")` a field of the row of a slice signal that has the key, and
-`BindField(s, "Field")` a field of the struct a signal holds. See "Form
-fields" in `docs/templates.md`; on a select or a textarea the binding writes
+`BindField(s, "Field")` a field of the struct a signal holds. A component
+generic over the row, `RowField[R any](rows Signal[[]R], key int, field
+string)`, binds rows of any type, checked at each call. See "Form
+fields" in `docs/bindings.md`; on a select or a textarea the binding writes
 no initial state: write `selected?=` or the content yourself ("A bound select
 or textarea" there).
 

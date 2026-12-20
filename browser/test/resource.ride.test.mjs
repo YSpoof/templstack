@@ -6,7 +6,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { maxSets, takeLive } from "../resource.js";
+import { maxSets } from "../resource.js";
+import { takeLive } from "../resourceRides.js";
 import { envelopeOf } from "../shardRefresh.js";
 import { comment, h, withWindow } from "./fakeDom.mjs";
 import { FakeFormData, SubmitEvent } from "./formFake.mjs";

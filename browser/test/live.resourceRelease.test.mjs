@@ -1,5 +1,5 @@
 // A frame of a live resource held back while a call that rides it is under
-// way (resource.js refreshResources, releaseReads) is released when the
+// way (resourceRides.js refreshResources, releaseReads) is released when the
 // call's answer lands nothing: a redirect, or a body without riders. The
 // page then asks once, quietly, for every set it shows; the cases of an
 // answer with riders are in live.resource.test.mjs.
