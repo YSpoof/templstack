@@ -42,6 +42,7 @@ func NotFoundCase() templ.Component {
 			}
 		}
 		rows := Rows.Get(ctx, 4)
+		templstackref.VaryIn(ctx)
 		if len(rows) > 3 {
 			templ_7745c5c3_Err = ui.NotFound(goneRow(rows[3].Title, len(rows))).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
@@ -53,6 +54,7 @@ func NotFoundCase() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<p>after</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -120,5 +122,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of notfound.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.NotFoundCase", "(() => {\nconst k0 = () => (b, v_title, v_n) => {\nlet o = \"\";\no += \"<p class=\\\"gone\\\">No row \";\no += b.esc(((title) => title)(v_title));\no += \" of \";\no += b.esc(String(((n) => n)(v_n)));\no += \"</p>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_rows = ((Rows) => Rows.get(4n))(c0);\nif (((rows) => ($.length(rows) > 3n))(v_rows)) {\n  o += b.component(k0, ((rows) => $.index(rows, 3n).Title)(v_rows), ((rows) => $.length(rows))(v_rows));\n} else {\no += \"<p>found</p>\";\n}\no += \"<p>after</p>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, [(4n)]]];\n}", []string{"Rows"}, func() []any { return []any{Rows} })
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.NotFoundCase", "(() => {\nconst k0 = () => (b, v_title, v_n) => {\nlet o = \"\";\no += \"<p class=\\\"gone\\\">No row \";\no += b.esc(((title) => title)(v_title));\no += \" of \";\no += b.esc(String(((n) => n)(v_n)));\no += \"</p>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_rows = ((Rows) => Rows.get(4n))(c0);\nb.vary(1);\nif (((rows) => ($.length(rows) > 3n))(v_rows)) {\n  b.vary(1);\n  o += b.component(k0, ((rows) => $.index(rows, 3n).Title)(v_rows), ((rows) => $.length(rows))(v_rows));\n  b.vary(-1);\n} else {\no += \"<p>found</p>\";\n}\nb.vary(-1);\no += \"<p>after</p>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, [(4n)]]];\n}", []string{"Rows"}, func() []any { return []any{Rows} })
 }

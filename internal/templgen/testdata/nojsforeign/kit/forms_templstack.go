@@ -10,8 +10,8 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 // the blocks and views of other packages that copied them check at start-up.
 func init() {
 	templstackui.RegisterForms(map[string]string{
-		"github.com/yspoof/templstack/internal/templgen/testdata/nojsforeign/kit.Card":    "00238161",
-		"github.com/yspoof/templstack/internal/templgen/testdata/nojsforeign/kit.Counter": "a7a20cc2",
+		"github.com/yspoof/templstack/internal/templgen/testdata/nojsforeign/kit.Card":    "32937149",
+		"github.com/yspoof/templstack/internal/templgen/testdata/nojsforeign/kit.Counter": "48e99342",
 		"github.com/yspoof/templstack/internal/templgen/testdata/nojsforeign/kit.Mounted": "40eb7325",
 		"github.com/yspoof/templstack/internal/templgen/testdata/nojsforeign/kit.Plain":   "5c48dab7",
 	})

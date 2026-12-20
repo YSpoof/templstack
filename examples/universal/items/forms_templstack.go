@@ -11,7 +11,7 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 func init() {
 	templstackui.RegisterForms(map[string]string{
 		"github.com/yspoof/templstack/examples/universal/items.Counting": "de9be3cb",
-		"github.com/yspoof/templstack/examples/universal/items.Item":     "e5cedb81",
+		"github.com/yspoof/templstack/examples/universal/items.Item":     "d4bbd6e0",
 		"github.com/yspoof/templstack/examples/universal/items.Stock":    "85447771",
 	})
 }

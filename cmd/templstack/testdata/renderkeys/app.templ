@@ -1,0 +1,18 @@
+package renderkeys
+
+import "github.com/yspoof/templstack/ui"
+
+// Layout wraps every page.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html>
+		<head>
+			@ui.Scripts()
+		</head>
+		<body>
+			{ children... }
+		</body>
+	</html>
+}

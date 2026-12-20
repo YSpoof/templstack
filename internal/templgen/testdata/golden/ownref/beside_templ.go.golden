@@ -141,10 +141,10 @@ func Known(f ui.Form[Settings], key string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		name := State(ctx, "")
-		open := State(ctx, Settings{})
-		rows := State(ctx, []Row{})
-		choice := State(ctx, "a")
+		name := templstackref.SeedKeys(State(ctx, ""), "a56ea61c:0")
+		open := templstackref.SeedKeys(State(ctx, Settings{}), "a56ea61c:1")
+		rows := templstackref.SeedKeys(State(ctx, []Row{}), "a56ea61c:2")
+		choice := templstackref.SeedKeys(State(ctx, "a"), "a56ea61c:3")
 		a, b, c, d, e, h, i, j, k := Ref(ctx), Ref(ctx), Ref(ctx), Ref(ctx), Ref(ctx), Ref(ctx), Ref(ctx), Ref(ctx), Ref(ctx)
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
@@ -443,7 +443,7 @@ func Leave() templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		own := Ref(ctx)
-		dirty := State(ctx, false)
+		dirty := templstackref.SeedKeys(State(ctx, false), "605b0250:0")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()

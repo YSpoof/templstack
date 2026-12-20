@@ -36,8 +36,8 @@ func Panel(start int, step float64) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		count := rx.State(ctx, start)
-		temp := rx.State(ctx, celsius(20))
-		name := rx.State(ctx, "")
+		temp := templstackref.SeedKeys(rx.State(ctx, celsius(20)), "f4f65392:1")
+		name := templstackref.SeedKeys(rx.State(ctx, ""), "f4f65392:2")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

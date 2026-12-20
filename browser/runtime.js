@@ -31,7 +31,7 @@ import { dropTable, pageTable, releaseTable, reportSkipped, takeTable } from "./
 import { importCode, installCode, loadPageCode } from "./code.js";
 import { between, rerender } from "./rerender.js";
 import { bindBlock, blockStart, checkView, markup, pageComments } from "./block.js";
-import { bindRegion, keepShard, regionMarker, regionOf, startRegion } from "./region.js";
+import { bindRegion, keepShard, keepsState, regionMarker, regionOf, startRegion } from "./region.js";
 import { fillResources, resourceCache } from "./resource.js";
 import { bindTableKeys } from "./urlState.js";
 import { bindRows } from "./blockRows.js";
@@ -353,10 +353,18 @@ const bindShard = (start, spec, ctx) => {
     ctx,
     () => {
       for (const a of args) a.signal?.value();
-      // The first run only subscribes: the server rendered these values.
+      // The first run only subscribes: the content shown was rendered for
+      // these values, unless, in a new page region, an argument's browser
+      // value differs from the one the region's render declared (a State a
+      // render-key navigation kept: wire.js decodeSignal, regionState.js
+      // carryKept), where the server keeps State (regionState.js
+      // keepsState): then it asks once. A deferred or lazy instance's own
+      // load carries the values it has; in a shard rendered again, the
+      // shard's own follow-up asks instead.
       if (first) {
         first = false;
-        return;
+        const r = ctx.redeclaration;
+        if (!r?.region || !keepsState(ownerDocument(start)) || words.has("defer") || words.has("lazy") || !args.some((a) => r.kept.has(a.signal))) return;
       }
       timing.changed();
     },

@@ -1,0 +1,30 @@
+package renderkeys
+
+import (
+	"time"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Search keeps the last settled view of a search bound to its key, which
+// Results seeds with Get: a render key.
+//
+//templstack:page
+templ Search() {
+	{{ q := Query(ctx, "q", "") }}
+	{{ v := Derived(ctx, found.Get(ctx, q.Get())) }}
+	<input { Bind(q, Debounce(300*time.Millisecond))... }/>
+	@Results(v)
+}
+
+// Results keeps the last settled view: an Effect keeps the seeded State
+// current.
+templ Results(v Computed[string]) {
+	{{ shown := State(ctx, v.Get()) }}
+	@Effect(v.Get(), func(x string) {
+		if x != "" {
+			shown.Set(x)
+		}
+	})
+	<p>{ shown.Get() }</p>
+}

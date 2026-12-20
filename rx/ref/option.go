@@ -41,7 +41,7 @@ func OptionTextRef[T ~string | ~int](ctx context.Context, v T) templ.Attributer 
 // OptionInitialRef is what the generator writes for selected written by the
 // author on an option of a select with a form's Field, on its condition on:
 // the form's initial value, selected while the select marks nothing, that
-// is until a failed submission sent a value.
+// is until a failed submission sent a value for the select's field.
 func OptionInitialRef[T ~bool](ctx context.Context, on T) templ.Attributer {
 	rc := render.From(ctx)
 	return selected(bool(on) && (rc == nil || !rc.Marking()))
@@ -83,10 +83,17 @@ func CloseSelectRef(ctx context.Context) {
 
 // BoundTextRef is what the generator writes as the content of a bound
 // textarea that writes none of its own: the text form of the value its
-// binding holds, "" when the binding knows none.
+// binding holds, "" when the binding knows none. A text that starts with a
+// line break gets one "\n" in front, which HTML drops after <textarea>, so
+// the textarea holds the text whole.
 func BoundTextRef(ctx context.Context) string {
-	if rc := render.From(ctx); rc != nil {
-		return rc.BoundText()
+	rc := render.From(ctx)
+	if rc == nil {
+		return ""
 	}
-	return ""
+	text := rc.BoundText()
+	if strings.HasPrefix(text, "\n") || strings.HasPrefix(text, "\r") {
+		text = "\n" + text
+	}
+	return text
 }

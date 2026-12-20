@@ -84,8 +84,9 @@ func (p *implicitPass) declaration(n *parser.GoCode) {
 // stateRead returns the text of the first read of state in x, a method
 // call of state (count.Get(), res.Get(ctx), f.Pending()), or the read of a
 // value x uses that is declared from state, or "". A signal itself is no
-// read; function literals run later, and markers follow their state
-// themselves: neither counts.
+// read; function literals run later, markers follow their state
+// themselves, and the signal a Peek is called on is not to be followed
+// (what its receiver reads on the way counts: peekedReads): none counts.
 func (p *implicitPass) stateRead(x ast.Expr) string {
 	read := ""
 	ast.Inspect(x, func(n ast.Node) bool {
@@ -96,6 +97,12 @@ func (p *implicitPass) stateRead(x ast.Expr) string {
 		case *ast.FuncLit:
 			return false
 		case *ast.CallExpr:
+			if isPeek(p.info, n) {
+				if x := peekedReads(n); x != nil {
+					read = p.stateRead(x)
+				}
+				return false
+			}
 			if _, marker := markers[rxCall(p.info, n)]; marker {
 				return false
 			}

@@ -20,6 +20,7 @@ import { holdKept, keepReport, keptAcross, leaveKept } from "./keepPage.js";
 import { focusOutside, pageRegion, pendingAttribute, refocusKept, swapPage, swapRegion } from "./navigateSwap.js";
 import { createRefresh } from "./navigateRefresh.js";
 import { regionOf } from "./region.js";
+import { noteKeep, restoreKept } from "./regionState.js";
 import { createFetch, follow } from "./navigateFetch.js";
 import { createRegionScroll } from "./regionScroll.js";
 import { aroundSwap } from "./transition.js";
@@ -122,6 +123,9 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * region alone (regionSwap).
    */
   let shownFrame = readFrame(document);
+  // The address of the page on screen, also once a write of URL state
+  // moved it: the Navigation API moves location before the page is shown.
+  let shownAddress = new URL(location.href);
   /**
    * shownFlashed is whether the render of the page on screen got a flash
    * (readFlashed), which a fresh load of any address shows no more: no
@@ -525,6 +529,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
         // The page region alone, bound again; the layouts stay, and their
         // links are marked for the new address. Or the body.
         if (region !== null) {
+          const keep = refresh ? null : noteKeep(regionOf(document), document, shownAddress, address, dev); // the State a render key's change keeps (regionState.js)
           keptFocus = focusOutside(document, region.live);
           if (view !== null) view.shown = true;
           // The kept elements the view's markup does not take wait for its Component islands.
@@ -534,7 +539,8 @@ export const createPages = (document, startPage, driver, patterns, { views: view
           showing(document, address.href, () => {
             // A region the browser rendered binds with its prepared
             // context, and the table its render filled the cache from.
-            islands(() => startPage(null, token, refresh, view === null ? placed : { ...placed, signalTable: view.prepared.signalTable, view }));
+            islands(() => startPage(null, token, refresh, { ...placed, keep, ...(view === null ? {} : { signalTable: view.prepared.signalTable, view }) }));
+            restoreKept(document, keep);
             if (view !== null) views.check(view, address);
             markLinks(document);
             // The address is the truth for URL state: the kept layouts'
@@ -547,6 +553,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
           showing(document, address.href, () => startPage(body, token, refresh));
         }
         shownToken = token;
+        shownAddress = address;
         shownFrame = frame;
         shownFlashed = readFlashed(next, { url });
         shownRender = view === null ? "server" : "browser";
@@ -754,11 +761,12 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     drop: () => dropWrites(document),
     /**
      * The entry on screen takes the address the write made, which its
-     * snapshot record names.
+     * snapshot record names, and so does the page on screen (shownAddress).
      */
     writer: (replaceAddress) =>
       setAddressWriter(document, (url) => {
         replaceAddress(url);
+        shownAddress = new URL(url, location.href);
         entry.moved(url);
         markLinks(document);
       }),

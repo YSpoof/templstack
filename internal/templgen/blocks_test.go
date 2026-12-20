@@ -144,12 +144,12 @@ func TestBlockEditsOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The opt-out lines move the lines of templ's errors, and the table's
-	// key follows the directory.
-	lines, keys := regexp.MustCompile(`Line: [0-9]+,`), regexp.MustCompile(`"[0-9a-f]{8}\.`)
+	// key and the States' sites follow the directory.
+	lines, keys, sites := regexp.MustCompile(`Line: [0-9]+,`), regexp.MustCompile(`"[0-9a-f]{8}\.`), regexp.MustCompile(`"[0-9a-f]{8}:`)
 	cut := func(s string) string {
 		s, _, _ = strings.Cut(s, "\n// init registers")
 		s = strings.ReplaceAll(s, filepath.ToSlash(dir), "testdata/golden/blocks")
-		return keys.ReplaceAllString(lines.ReplaceAllString(s, "Line: L,"), `"KEY.`)
+		return sites.ReplaceAllString(keys.ReplaceAllString(lines.ReplaceAllString(s, "Line: L,"), `"KEY.`), `"SITE:`)
 	}
 	// A block also wraps the float products of its own Go (FloatRows).
 	withBlocks := cut(regexp.MustCompile(`float64\(([a-z]\*[a-z])\)`).ReplaceAllString(blockStatements.ReplaceAllString(string(golden), ""), "$1"))

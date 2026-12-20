@@ -38,6 +38,7 @@ func List() templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		ids := State(ctx, []string{"a", "b"})
+		templstackref.VaryIn(ctx)
 		for _, id := range ids.Get() {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p>")
 			if templ_7745c5c3_Err != nil {
@@ -100,6 +101,7 @@ func List() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }

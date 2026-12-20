@@ -1,0 +1,55 @@
+package freshload
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Detail shows the document of URL state id, read in a statement (a render
+// key): a pinned document (odd id) has a pinned Collapsible under an if,
+// then every document has Collapsibles Details and History, given
+// constants, and an Editor given the document, with a bound draft. By the
+// keep rules: from a pinned document to an unpinned one nothing is kept
+// (the first State that differs is the pinned one's); between two unpinned
+// documents Details keeps its open State (the same panel, at the same
+// place, given the same constant), and the Editor, given data, starts its
+// draft again.
+//
+//templstack:page
+templ Detail() {
+	{{ id := Query(ctx, "id", 1) }}
+	{{ doc := detailDoc(id.Get()) }}
+	@ui.Head() {
+		<title>{ "Detail · " + doc.Title }</title>
+	}
+	<h1>{ doc.Title }</h1>
+	if doc.Pinned {
+		@Collapsible("Pin")
+	}
+	@Collapsible("Details")
+	@Collapsible("History")
+	@DetailEditor(doc)
+	<nav class="detail">
+		for n := 1; n <= 4; n++ {
+			<a id={ "detail" + strconv.Itoa(n) } href={ templ.URL("/detail?id=" + strconv.Itoa(n)) }>{ strconv.Itoa(n) }</a>
+		}
+	</nav>
+}
+
+// Collapsible is a panel with its own open State.
+templ Collapsible(name string) {
+	{{ open := State(ctx, false) }}
+	<button id={ "toggle" + name } { on.Click(func() { open.Set(!open.Get()) })... }>{ name }</button>
+	<span id={ "open" + name } data-local>{ name + " " + strconv.FormatBool(open.Get()) }</span>
+}
+
+// DetailEditor edits the draft of doc, a State of its own bound to a field.
+templ DetailEditor(doc DetailDoc) {
+	{{ draft := State(ctx, "") }}
+	<label>{ "Draft of " + doc.Title }</label>
+	<input id="draft" data-local { Bind(draft)... }/>
+}

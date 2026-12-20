@@ -47,7 +47,7 @@ func Search() templ.Component {
 			}
 		}
 		q := Query(ctx, "q", "")
-		count := State(ctx, 3)
+		count := templstackref.SeedKeys(State(ctx, 3), "d381e7f3:0")
 		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
@@ -278,5 +278,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("89e2eed6", "[[(q) => q.get(), [\"st\"]], [(q) => q.get(), [\"st\"]], [(q) => q.get(), [\"st\"]], [(count) => count.get(), [\"si\"]], [(q) => q.get(), [\"st\"]]]")
 	templstackref.RegisterCaptures("89e2eed6", [][]string{{"st"}, {"st"}, {"st"}, {"si"}, {"st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/ui/uitest/internal/gated.Search", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_q = $.query(b, (\"q\"), \"t\", (\"\"));\nconst v_count = b.state(\"i\", (3n));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Gated</title>\";\n    hd.push([\"title\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<p class=\\\"query\\\">\";\no += b.text(\"89e2eed6.0\", [v_q]);\no += \"</p>\";\no += b.island(\"component\", \"gated.recent\", [((q) => q)(v_q)], null);\no += b.island(\"component\", \"gated.results\", [((q) => q)(v_q)], null);\no += b.island(\"component\", \"gated.tally\", [((count) => count)(v_count)], null);\no += b.island(\"component\", \"gated.tally\", [((count) => count)(v_count)], null);\no += b.island(\"component\", \"gated.outer\", [((q) => q)(v_q)], null);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/ui/uitest/internal/gated.Search", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_q = $.query(b, (\"q\"), \"t\", (\"\"));\nconst v_count = $.seed(b.state(\"i\", (3n)), [], \"d381e7f3:0\");\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Gated</title>\";\n    hd.push([\"title\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<p class=\\\"query\\\">\";\no += b.text(\"89e2eed6.0\", [v_q]);\no += \"</p>\";\no += b.island(\"component\", \"gated.recent\", [((q) => q)(v_q)], null);\no += b.island(\"component\", \"gated.results\", [((q) => q)(v_q)], null);\no += b.island(\"component\", \"gated.tally\", [((count) => count)(v_count)], null);\no += b.island(\"component\", \"gated.tally\", [((count) => count)(v_count)], null);\no += b.island(\"component\", \"gated.outer\", [((q) => q)(v_q)], null);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

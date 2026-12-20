@@ -91,7 +91,9 @@ func genericPass[T any](v T, s string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = genericLabel(s, v).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -136,32 +138,44 @@ func Generics(s string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "a24efa05:0")
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "e6ae6ed3.3", shown, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = genericLabel(s, 1).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = genericLabel[string](s, "x").Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = genericPass(2.5, s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = kit.Labelled(s, true).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = kit.Labelled[int](s, 3).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -187,7 +201,7 @@ func Stringers(l Level) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "77d5422e:0")
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "e6ae6ed3.4", shown, l); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -234,7 +248,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of cases_generics.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("e6ae6ed3", "[[() => (b, v_label, v_v) => {\nlet o = \"\";\no += \"<i title=\\\"\";\no += b.esc(((label) => label)(v_label));\no += \"\\\">\";\no += b.esc(((label) => label)(v_label));\no += \"</i>\";\nreturn o;\n}, []], [() => (b, v_v, v_s) => {\nlet o = \"\";\no += b.component(\"e6ae6ed3.0\", ((s) => s)(v_s), v_v);\no += \"<b>\";\no += b.esc(((s) => s)(v_s));\no += \"</b>\";\nreturn o;\n}, []], [() => (b, v_label, v_v) => {\nlet o = \"\";\no += \"<s>\";\no += b.esc(((label) => label)(v_label));\no += \"</s>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.component(\"e6ae6ed3.0\", ((s) => s)(c1), (1n));\n  o += b.component(\"e6ae6ed3.0\", ((s) => s)(c1), (\"x\"));\n  o += b.component(\"e6ae6ed3.1\", (2.5), ((s) => s)(c1));\n  o += b.component(\"e6ae6ed3.2\", ((s) => s)(c1), (true));\n  o += b.component(\"e6ae6ed3.2\", ((s) => s)(c1), (3n));\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p title=\\\"\";\n  o += b.esc(((l$1) => { const Level$String = (l) => { switch (true) { case (l < 0n): { return \"low & <below>\"; } break; case (l === 0n): { return \"none\"; } break; } return \"high\"; }; return Level$String(l$1); })(c1));\n  o += \"\\\">\";\n  o += b.esc(((l$1) => { const Level$String = (l) => { switch (true) { case (l < 0n): { return \"low & <below>\"; } break; case (l === 0n): { return \"none\"; } break; } return \"high\"; }; return Level$String(l$1); })(c1));\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"i\"]]]")
+	templstackui.RegisterScript("e6ae6ed3", "[[() => (b, v_label, v_v) => {\nlet o = \"\";\no += \"<i title=\\\"\";\no += b.esc(((label) => label)(v_label));\no += \"\\\">\";\no += b.esc(((label) => label)(v_label));\no += \"</i>\";\nreturn o;\n}, []], [() => (b, v_v, v_s) => {\nlet o = \"\";\nb.vary(1);\no += b.component(\"e6ae6ed3.0\", ((s) => s)(v_s), v_v);\nb.vary(-1);\no += \"<b>\";\no += b.esc(((s) => s)(v_s));\no += \"</b>\";\nreturn o;\n}, []], [() => (b, v_label, v_v) => {\nlet o = \"\";\no += \"<s>\";\no += b.esc(((label) => label)(v_label));\no += \"</s>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.vary(1);\n  o += b.component(\"e6ae6ed3.0\", ((s) => s)(c1), (1n));\n  b.vary(-1);\n  b.vary(1);\n  o += b.component(\"e6ae6ed3.0\", ((s) => s)(c1), (\"x\"));\n  b.vary(-1);\n  b.vary(1);\n  o += b.component(\"e6ae6ed3.1\", (2.5), ((s) => s)(c1));\n  b.vary(-1);\n  b.vary(1);\n  o += b.component(\"e6ae6ed3.2\", ((s) => s)(c1), (true));\n  b.vary(-1);\n  b.vary(1);\n  o += b.component(\"e6ae6ed3.2\", ((s) => s)(c1), (3n));\n  b.vary(-1);\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p title=\\\"\";\n  o += b.esc(((l$1) => { const Level$String = (l) => { switch (true) { case (l < 0n): { return \"low & <below>\"; } break; case (l === 0n): { return \"none\"; } break; } return \"high\"; }; return Level$String(l$1); })(c1));\n  o += \"\\\">\";\n  o += b.esc(((l$1) => { const Level$String = (l) => { switch (true) { case (l < 0n): { return \"low & <below>\"; } break; case (l === 0n): { return \"none\"; } break; } return \"high\"; }; return Level$String(l$1); })(c1));\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"i\"]]]")
 	templstackref.RegisterCaptures("e6ae6ed3", [][]string{{}, {}, {}, {"sb", "t"}, {"sb", "i"}})
 	templstackui.RegisterUses("e6ae6ed3", map[int][]string{}, map[string]string{"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Labelled": "ba0566d1"})
 }

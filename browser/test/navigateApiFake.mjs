@@ -206,6 +206,13 @@ export const fakeApiWindow = (path, { precommit, sourceElement, site = origin })
       back() {
         return promised(window.go({ url: entries[index - 1].url, navigationType: "traverse", key: entries[index - 1].key, cancelable: false }));
       },
+      /**
+       * forward plays navigation.forward: a traversal to the entry after
+       * the current one.
+       */
+      forward() {
+        return promised(window.go({ url: entries[index + 1].url, navigationType: "traverse", key: entries[index + 1].key, cancelable: false }));
+      },
       addEventListener(type, listener) {
         if (type === "navigate") listeners.push(listener);
         if (type === "currententrychange") changeListeners.push(listener);

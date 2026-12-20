@@ -156,9 +156,9 @@ func PageRefs() templ.Component {
 			}
 		}
 		dlg := Ref(ctx)
-		n := State(ctx, 2)
+		n := templstackref.SeedKeys(State(ctx, 2), "42743f16:0")
 		d := templstackref.DerivedRef(ctx, "455c8f0e.2", n.Get()*3, n)
-		list := State(ctx, []string{"a", "b"})
+		list := templstackref.SeedKeys(State(ctx, []string{"a", "b"}), "42743f16:1")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -219,6 +219,7 @@ func PageRefs() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "455c8f0e.14", n, d, dlg); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -299,6 +300,7 @@ func PageRefs() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -421,7 +423,9 @@ func PageRefs() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		field := Ref(ctx)
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = labelled(field.Attr(), "first").Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -478,7 +482,7 @@ func PageRefs() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		last := State(ctx, 7)
+		last := templstackref.SeedKeys(State(ctx, 7), "42743f16:3")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -521,7 +525,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of refs.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("455c8f0e", "[[(seen) => seen.get(), [\"st\"]], [(own) => () => { own.click(); }, [\"r\"]], [(n) => $.mul(n.get(), 3n), [\"si\"]], [(d) => d.get(), [\"si\"]], [(dlg, n) => () => { dlg.showModal(); n.set($.add(n.get(), 1n)); }, [\"r\", \"si\"]], [(n) => $.div(n.get(), 2n), [\"si\"]], [(half) => half.get(), [\"si\"]], [(k) => k.get(), [\"st\"]], [(d) => d.get(), [\"si\"]], [(inner, dlg) => () => { inner.scrollIntoView(); dlg.close(); }, [\"r\", \"r\"]], [(row) => () => { row.focus(); }, [\"r\"]], [(d) => d.get(), [\"si\"]], [(field) => () => { field.focus(); }, [\"r\"]], [(last) => last.get(), [\"si\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 1n))(c0)) {\n  b.enter(\"i0b0\");\n  const v_inner = b.ref();\n  const v_half = b.derived(\"455c8f0e.5\", [c0]);\n  const v_k = b.state(\"t\", (\"k\"));\n  o += \"<p\";\n  o += b.refAttr(v_inner);\n  o += b.attr(\"title\", false, \"455c8f0e.6\", [v_half]);\n  o += \">\";\n  o += b.text(\"455c8f0e.7\", [v_k]);\n  o += \" \";\n  o += b.text(\"455c8f0e.8\", [c1]);\n  o += \"</p><button type=\\\"button\\\"\";\n  o += b.on(\"e\", \"click\", \"455c8f0e.9\", [v_inner, c2]);\n  o += \">see</button>\";\n  b.leave();\n}\nreturn o;\n}, [\"si\", \"si\", \"r\"]], [(c0) => (b) => {\nlet o = \"\";\nb.enter(\"l0\");\no += b.list();\n{\n  const s1 = ((list) => list.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_x = s1[i1];\n    b.row(o.length, ((x) => x)(v_x));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((x) => x)(v_x));\n    o += \"\\\">\";\n    const v_row = b.ref();\n    o += \"<b\";\n    o += b.refAttr(v_row);\n    o += \">\";\n    o += b.esc(((x) => x)(v_x));\n    o += \"</b> <button type=\\\"button\\\"\";\n    o += b.on(\"e\", \"click\", \"455c8f0e.10\", [v_row]);\n    o += \">\";\n    o += b.esc(((x) => x)(v_x));\n    o += \"</button></li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nb.leave();\nreturn o;\n}, [\"s[t]\"]]]")
+	templstackui.RegisterScript("455c8f0e", "[[(seen) => seen.get(), [\"st\"]], [(own) => () => { own.click(); }, [\"r\"]], [(n) => $.mul(n.get(), 3n), [\"si\"]], [(d) => d.get(), [\"si\"]], [(dlg, n) => () => { dlg.showModal(); n.set($.add(n.get(), 1n)); }, [\"r\", \"si\"]], [(n) => $.div(n.get(), 2n), [\"si\"]], [(half) => half.get(), [\"si\"]], [(k) => k.get(), [\"st\"]], [(d) => d.get(), [\"si\"]], [(inner, dlg) => () => { inner.scrollIntoView(); dlg.close(); }, [\"r\", \"r\"]], [(row) => () => { row.focus(); }, [\"r\"]], [(d) => d.get(), [\"si\"]], [(field) => () => { field.focus(); }, [\"r\"]], [(last) => last.get(), [\"si\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 1n))(c0)) {\n  b.enter(\"i0b0\");\n  const v_inner = b.ref();\n  const v_half = b.derived(\"455c8f0e.5\", [c0]);\n  const v_k = $.seed(b.state(\"t\", (\"k\")), null);\n  o += \"<p\";\n  o += b.refAttr(v_inner);\n  o += b.attr(\"title\", false, \"455c8f0e.6\", [v_half]);\n  o += \">\";\n  o += b.text(\"455c8f0e.7\", [v_k]);\n  o += \" \";\n  o += b.text(\"455c8f0e.8\", [c1]);\n  o += \"</p><button type=\\\"button\\\"\";\n  o += b.on(\"e\", \"click\", \"455c8f0e.9\", [v_inner, c2]);\n  o += \">see</button>\";\n  b.leave();\n}\nreturn o;\n}, [\"si\", \"si\", \"r\"]], [(c0) => (b) => {\nlet o = \"\";\nb.enter(\"l0\");\no += b.list();\n{\n  const s1 = ((list) => list.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_x = s1[i1];\n    b.row(o.length, ((x) => x)(v_x));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((x) => x)(v_x));\n    o += \"\\\">\";\n    const v_row = b.ref();\n    o += \"<b\";\n    o += b.refAttr(v_row);\n    o += \">\";\n    o += b.esc(((x) => x)(v_x));\n    o += \"</b> <button type=\\\"button\\\"\";\n    o += b.on(\"e\", \"click\", \"455c8f0e.10\", [v_row]);\n    o += \">\";\n    o += b.esc(((x) => x)(v_x));\n    o += \"</button></li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nb.leave();\nreturn o;\n}, [\"s[t]\"]]]")
 	templstackref.RegisterCaptures("455c8f0e", [][]string{{"st"}, {"r"}, {"si"}, {"si"}, {"r", "si"}, {"si"}, {"si"}, {"st"}, {"si"}, {"r", "r"}, {"r"}, {"si"}, {"r"}, {"si"}, {"si", "si", "r"}, {"s[t]"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageRefs", "(() => {\nconst k0 = () => (b, v_attrs, v_s) => {\nlet o = \"\";\nconst v_own = b.ref();\nconst v_seen = b.state(\"t\", ((s) => s)(v_s));\no += \"<label\";\no += b.refAttr(v_own);\no += \">\";\no += b.text(\"455c8f0e.0\", [v_seen]);\no += \"</label> <input\";\no += v_attrs;\no += \"> <button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"455c8f0e.1\", [v_own]);\no += \">pick</button>\";\nreturn o;\n};\nconst k1 = () => (b, v_title, v_n, ch) => {\nlet o = \"\";\nconst v_own = b.state(\"i\", ((n) => n)(v_n));\no += \"<section title=\\\"\";\no += b.esc(((title) => title)(v_title));\no += \"\\\">\";\no += b.text(\"91871b47.0\", [v_own]);\no += \" \";\nb.enter(\"l0\");\n{\n  const s1 = ((n) => n)(v_n);\n  for (let i1 = 0n; i1 < s1; i1++) {\n    const v_i = i1;\n    b.enter(\"r\" + String(i1));\n    o += \"<div data-i=\\\"\";\n    o += b.esc(String(((i) => i)(v_i)));\n    o += \"\\\">\";\n    b.enter(\"c1\");\n    o += ch(b);\n    b.leave();\n    o += \"</div>\";\n    b.leave();\n  }\n}\nb.leave();\no += \"</section>\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nconst v_dlg = b.ref();\nconst v_n = b.state(\"i\", (2n));\nconst v_d = b.derived(\"455c8f0e.2\", [v_n]);\nconst v_list = b.state(\"[t]\", ([\"a\", \"b\"]));\no += \"<dialog\";\no += b.refAttr(v_dlg);\no += \">\";\no += b.text(\"455c8f0e.3\", [v_d]);\no += \"</dialog> <button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"455c8f0e.4\", [v_dlg, v_n]);\no += \">open</button> \";\no += b.block(\"455c8f0e.14\", [v_n, v_d, v_dlg]);\no += \"<ul>\";\no += b.block(\"455c8f0e.15\", [v_list]);\no += \"</ul>\";\nconst v_field = b.ref();\nb.enter(\"c0\");\no += b.component(k0, b.refAttr(v_field), (\"first\"));\nb.leave();\nb.enter(\"c1\");\no += b.component(k1, (\"refs\"), (1n), (b) => {\n  let o = \"\";\n  const v_kid = b.ref();\n  o += \"<i\";\n  o += b.refAttr(v_kid);\n  o += \">\";\n  o += b.text(\"455c8f0e.11\", [v_d]);\n  o += \"</i>\";\n  return o;\n});\nb.leave();\nconst v_last = b.state(\"i\", (7n));\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"455c8f0e.12\", [v_field]);\no += \">\";\no += b.text(\"455c8f0e.13\", [v_last]);\no += \"</button>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageRefs", "(() => {\nconst k0 = () => (b, v_attrs, v_s) => {\nlet o = \"\";\nconst v_own = b.ref();\nconst v_seen = $.seed(b.state(\"t\", ((s) => s)(v_s)), null);\no += \"<label\";\no += b.refAttr(v_own);\no += \">\";\no += b.text(\"455c8f0e.0\", [v_seen]);\no += \"</label> <input\";\no += v_attrs;\no += \"> <button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"455c8f0e.1\", [v_own]);\no += \">pick</button>\";\nreturn o;\n};\nconst k1 = () => (b, v_title, v_n, ch) => {\nlet o = \"\";\nconst v_own = $.seed(b.state(\"i\", ((n) => n)(v_n)), null);\no += \"<section title=\\\"\";\no += b.esc(((title) => title)(v_title));\no += \"\\\">\";\no += b.text(\"91871b47.0\", [v_own]);\no += \" \";\nb.vary(1);\nb.enter(\"l0\");\n{\n  const s1 = ((n) => n)(v_n);\n  for (let i1 = 0n; i1 < s1; i1++) {\n    const v_i = i1;\n    b.enter(\"r\" + String(i1));\n    o += \"<div data-i=\\\"\";\n    o += b.esc(String(((i) => i)(v_i)));\n    o += \"\\\">\";\n    b.enter(\"c1\");\n    o += ch(b);\n    b.leave();\n    o += \"</div>\";\n    b.leave();\n  }\n}\nb.leave();\nb.vary(-1);\no += \"</section>\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nconst v_dlg = b.ref();\nconst v_n = $.seed(b.state(\"i\", (2n)), [], \"42743f16:0\");\nconst v_d = b.derived(\"455c8f0e.2\", [v_n]);\nconst v_list = $.seed(b.state(\"[t]\", ([\"a\", \"b\"])), [], \"42743f16:1\");\no += \"<dialog\";\no += b.refAttr(v_dlg);\no += \">\";\no += b.text(\"455c8f0e.3\", [v_d]);\no += \"</dialog> <button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"455c8f0e.4\", [v_dlg, v_n]);\no += \">open</button> \";\nb.vary(1);\no += b.block(\"455c8f0e.14\", [v_n, v_d, v_dlg]);\nb.vary(-1);\no += \"<ul>\";\no += b.block(\"455c8f0e.15\", [v_list]);\no += \"</ul>\";\nconst v_field = b.ref();\nb.vary(1);\nb.enter(\"c0\");\no += b.component(k0, b.refAttr(v_field), (\"first\"));\nb.leave();\nb.vary(-1);\nb.enter(\"c1\");\no += b.component(k1, (\"refs\"), (1n), (b) => {\n  let o = \"\";\n  const v_kid = b.ref();\n  o += \"<i\";\n  o += b.refAttr(v_kid);\n  o += \">\";\n  o += b.text(\"455c8f0e.11\", [v_d]);\n  o += \"</i>\";\n  return o;\n});\nb.leave();\nconst v_last = $.seed(b.state(\"i\", (7n)), [], \"42743f16:3\");\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"455c8f0e.12\", [v_field]);\no += \">\";\no += b.text(\"455c8f0e.13\", [v_last]);\no += \"</button>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

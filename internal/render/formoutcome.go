@@ -50,7 +50,7 @@ func (rc *Context) outcomeMember() []jsontext.Value {
 // shownTexts returns the texts the controls of o's form show, by field path:
 // the texts sent for each field the page gives back (field), or, after
 // ui.Again, each such field's value as Format writes it, a slice's each,
-// left out when zero.
+// left out when zero unless the submission sent the field.
 func (o *FormOutcome) shownTexts() map[string][]string {
 	texts := map[string][]string{}
 	if o.Texts != nil {
@@ -77,13 +77,13 @@ func (o *FormOutcome) shownTexts() map[string][]string {
 }
 
 // againTexts sets texts[path] to the texts of the value of the field path
-// after ui.Again, unless field refuses it or it is zero.
+// after ui.Again, unless field refuses it or it is zero and was not sent.
 func (o *FormOutcome) againTexts(texts map[string][]string, path string) {
 	v, f, ok := o.field(path)
 	switch {
 	case !ok, o.passwords[rowless(path)] != "":
 	case f.kind != reflect.Slice:
-		if !v.IsZero() {
+		if !v.IsZero() || o.Sent[path] {
 			texts[path] = []string{FormatValue(v)}
 		}
 	default:

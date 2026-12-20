@@ -103,8 +103,8 @@ func List() templ.Component {
 		}
 		page := Query(ctx, "page", 1)
 		selected := Query(ctx, "selected", 0)
-		name := State(ctx, "")
-		added := State(ctx, "")
+		name := templstackref.SeedKeys(State(ctx, ""), "5409935f:0")
+		added := templstackref.SeedKeys(State(ctx, ""), "5409935f:1")
 		shop := store.Shop.Get(ctx)
 		templ_7745c5c3_Var3 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -145,6 +145,7 @@ func List() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "d43b810d.4", store.Products, page, selected); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -192,6 +193,7 @@ func List() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -251,6 +253,8 @@ func List() templ.Component {
 				}
 				templ_7745c5c3_Var11 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 					templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+					templstackref.VaryOut(ctx)
+					defer templstackref.VaryIn(ctx)
 					templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
 					if !templ_7745c5c3_IsBuffer {
 						defer func() {
@@ -349,7 +353,9 @@ func List() templ.Component {
 					}
 					return nil
 				})
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = kit.Card(p.Name, templ.Attributes{"id": "card" + strconv.Itoa(p.ID), "data-stars": p.Stars}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var11), templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -358,6 +364,7 @@ func List() templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -405,6 +412,7 @@ func List() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -483,8 +491,8 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of app.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("d43b810d", "[[(selected, p_ID) => () => { selected.set(p_ID); }, [\"si\", \"i\"]], [(added, Add, name) => async () => { added.set((await Add.call(name.get()))); name.set(\"\"); }, [\"st\", \"p\", \"st\"]], [(added) => added.get(), [\"st\"]], [() => (b, v_title, v_attrs, ch) => {\nlet o = \"\";\no += \"<article class=\\\"card\\\"\";\no += v_attrs;\no += \"><h2>\";\no += b.esc(((title) => title)(v_title));\no += \"</h2>\";\nb.enter(\"c0\");\no += ch(b);\nb.leave();\no += \"</article>\";\nreturn o;\n}, []], [(c0, c1, c2) => (b) => {\nlet o = \"\";\n{\n  let v_l;\n  [v_l] = ((Products, page) => { let l = Products.get(page.get()); return [l]; })(c0, c1);\n  if (((l_Pages) => (l_Pages > 0n))(v_l[\"Pages\"])) {\n    b.enter(\"i0b0\");\n    o += \"<p id=\\\"total\\\">\";\n    o += b.esc(String(((l_Total) => l_Total)(v_l[\"Total\"])));\n    o += \" \";\n    o += b.esc(((l_Total) => $.plural(l_Total, \"product\", \"products\"))(v_l[\"Total\"]));\n    o += \" at \";\n    o += b.esc(((l_Shop) => l_Shop)(v_l[\"Shop\"]));\n    o += \"</p><ul id=\\\"products\\\">\";\n    b.enter(\"l1\");\n    o += b.list();\n    {\n      const s3 = ((l_Items) => l_Items)(v_l[\"Items\"]);\n      for (let i3 = 0; i3 < s3.length; i3++) {\n        const v_p = s3[i3];\n        b.row(o.length, String(((p_ID) => p_ID)(v_p[\"ID\"])));\n        o += \"<li data-templstack-key=\\\"\";\n        o += b.esc(String(((p_ID) => p_ID)(v_p[\"ID\"])));\n        o += \"\\\"\";\n        o += b.cls([[(\"row\"), true], [(\"selected\"), ((selected, p_ID) => (selected.get() === p_ID))(c2, v_p[\"ID\"])]]);\n        o += \">\";\n        b.enter(\"c2\");\n        o += b.component(\"d43b810d.3\", ((p_Name) => p_Name)(v_p[\"Name\"]), ((a0, a1) => \" data-stars=\\\"\" + b.esc(String(a1)) + \"\\\"\" + \" id=\\\"\" + b.esc(a0) + \"\\\"\")(((p_ID) => (\"card\" + $.itoa(p_ID)))(v_p[\"ID\"]), ((p_Stars) => p_Stars)(v_p[\"Stars\"])), (b) => {\n          let o = \"\";\n          let v_stars = (\"\");\n          b.enter(\"l3\");\n          {\n            let v_i;\n            [v_i] = (() => { let i = 0n; return [i]; })();\n            for (let i6 = 0; ((i, p_Stars) => (i < p_Stars))(v_i, v_p[\"Stars\"]); i6++, [v_i] = ((i) => { i = $.add(i, 1n); return [i]; })(v_i)) {\n              [v_stars] = ((stars) => { stars = (stars + \"\\u2605\"); return [stars]; })(v_stars);\n              b.enter(\"r\" + String(i6));\n              b.leave();\n            }\n          }\n          b.leave();\n          o += \" <span class=\\\"stars\\\">\";\n          o += b.esc(((stars) => stars)(v_stars));\n          o += \"</span> <span class=\\\"price\\\">\";\n          o += b.esc(((p_Price) => $.money(p_Price, \"usd\"))(v_p[\"Price\"]));\n          o += \"</span> <time class=\\\"added\\\">\";\n          o += b.esc(((p_Added) => $.date(p_Added, \"dateLongEN\", 0n))(v_p[\"Added\"]));\n          o += \"</time> <a class=\\\"open\\\" href=\\\"\";\n          o += b.esc(((p_ID) => (\"/items/\" + $.itoa(p_ID)))(v_p[\"ID\"]));\n          o += \"\\\">Open</a> <button type=\\\"button\\\" class=\\\"pick\\\"\";\n          o += b.on(\"e\", \"click\", \"d43b810d.0\", [c2, v_p[\"ID\"]]);\n          o += \">Pick</button>\";\n          return o;\n        });\n        b.leave();\n        o += \"</li>\";\n        b.rowEnd(o.length);\n      }\n    }\n    o += b.listEnd();\n    b.leave();\n    o += \"</ul><p><a id=\\\"next\\\" href=\\\"\";\n    o += b.esc(((l_Page, l_Pages) => (\"/?page=\" + $.itoa($.add($.rem(l_Page, l_Pages), 1n))))(v_l[\"Page\"], v_l[\"Pages\"]));\n    o += \"\\\">Next page</a> <span id=\\\"page\\\">Page \";\n    o += b.esc(String(((l_Page) => l_Page)(v_l[\"Page\"])));\n    o += \" of \";\n    o += b.esc(String(((l_Pages) => l_Pages)(v_l[\"Pages\"])));\n    o += \"</span></p>\";\n    b.leave();\n  }\n}\nreturn o;\n}, [\"q\", \"si\", \"si\"]]]")
+	templstackui.RegisterScript("d43b810d", "[[(selected, p_ID) => () => { selected.set(p_ID); }, [\"si\", \"i\"]], [(added, Add, name) => async () => { added.set((await Add.call(name.get()))); name.set(\"\"); }, [\"st\", \"p\", \"st\"]], [(added) => added.get(), [\"st\"]], [() => (b, v_title, v_attrs, ch) => {\nlet o = \"\";\no += \"<article class=\\\"card\\\"\";\no += v_attrs;\no += \"><h2>\";\no += b.esc(((title) => title)(v_title));\no += \"</h2>\";\nb.enter(\"c0\");\no += ch(b);\nb.leave();\no += \"</article>\";\nreturn o;\n}, []], [(c0, c1, c2) => (b) => {\nlet o = \"\";\n{\n  let v_l;\n  [v_l] = ((Products, page) => { let l = Products.get(page.get()); return [l]; })(c0, c1);\n  if (((l_Pages) => (l_Pages > 0n))(v_l[\"Pages\"])) {\n    b.enter(\"i0b0\");\n    o += \"<p id=\\\"total\\\">\";\n    o += b.esc(String(((l_Total) => l_Total)(v_l[\"Total\"])));\n    o += \" \";\n    o += b.esc(((l_Total) => $.plural(l_Total, \"product\", \"products\"))(v_l[\"Total\"]));\n    o += \" at \";\n    o += b.esc(((l_Shop) => l_Shop)(v_l[\"Shop\"]));\n    o += \"</p><ul id=\\\"products\\\">\";\n    b.vary(1);\n    b.enter(\"l1\");\n    o += b.list();\n    {\n      const s3 = ((l_Items) => l_Items)(v_l[\"Items\"]);\n      for (let i3 = 0; i3 < s3.length; i3++) {\n        const v_p = s3[i3];\n        b.row(o.length, String(((p_ID) => p_ID)(v_p[\"ID\"])));\n        o += \"<li data-templstack-key=\\\"\";\n        o += b.esc(String(((p_ID) => p_ID)(v_p[\"ID\"])));\n        o += \"\\\"\";\n        o += b.cls([[(\"row\"), true], [(\"selected\"), ((selected, p_ID) => (selected.get() === p_ID))(c2, v_p[\"ID\"])]]);\n        o += \">\";\n        b.vary(1);\n        b.enter(\"c2\");\n        o += b.component(\"d43b810d.3\", ((p_Name) => p_Name)(v_p[\"Name\"]), ((a0, a1) => \" data-stars=\\\"\" + b.esc(String(a1)) + \"\\\"\" + \" id=\\\"\" + b.esc(a0) + \"\\\"\")(((p_ID) => (\"card\" + $.itoa(p_ID)))(v_p[\"ID\"]), ((p_Stars) => p_Stars)(v_p[\"Stars\"])), (b) => {\n          let o = \"\";\n          b.vary(-1);\n          let v_stars = (\"\");\n          b.enter(\"l3\");\n          {\n            let v_i;\n            [v_i] = (() => { let i = 0n; return [i]; })();\n            for (let i6 = 0; ((i, p_Stars) => (i < p_Stars))(v_i, v_p[\"Stars\"]); i6++, [v_i] = ((i) => { i = $.add(i, 1n); return [i]; })(v_i)) {\n              [v_stars] = ((stars) => { stars = (stars + \"\\u2605\"); return [stars]; })(v_stars);\n              b.enter(\"r\" + String(i6));\n              b.leave();\n            }\n          }\n          b.leave();\n          o += \" <span class=\\\"stars\\\">\";\n          o += b.esc(((stars) => stars)(v_stars));\n          o += \"</span> <span class=\\\"price\\\">\";\n          o += b.esc(((p_Price) => $.money(p_Price, \"usd\"))(v_p[\"Price\"]));\n          o += \"</span> <time class=\\\"added\\\">\";\n          o += b.esc(((p_Added) => $.date(p_Added, \"dateLongEN\", 0n))(v_p[\"Added\"]));\n          o += \"</time> <a class=\\\"open\\\" href=\\\"\";\n          o += b.esc(((p_ID) => (\"/items/\" + $.itoa(p_ID)))(v_p[\"ID\"]));\n          o += \"\\\">Open</a> <button type=\\\"button\\\" class=\\\"pick\\\"\";\n          o += b.on(\"e\", \"click\", \"d43b810d.0\", [c2, v_p[\"ID\"]]);\n          o += \">Pick</button>\";\n          b.vary(1);\n          return o;\n        });\n        b.leave();\n        b.vary(-1);\n        o += \"</li>\";\n        b.rowEnd(o.length);\n      }\n    }\n    o += b.listEnd();\n    b.leave();\n    b.vary(-1);\n    o += \"</ul><p><a id=\\\"next\\\" href=\\\"\";\n    o += b.esc(((l_Page, l_Pages) => (\"/?page=\" + $.itoa($.add($.rem(l_Page, l_Pages), 1n))))(v_l[\"Page\"], v_l[\"Pages\"]));\n    o += \"\\\">Next page</a> <span id=\\\"page\\\">Page \";\n    o += b.esc(String(((l_Page) => l_Page)(v_l[\"Page\"])));\n    o += \" of \";\n    o += b.esc(String(((l_Pages) => l_Pages)(v_l[\"Pages\"])));\n    o += \"</span></p>\";\n    b.leave();\n  }\n}\nreturn o;\n}, [\"q\", \"si\", \"si\"]]]")
 	templstackref.RegisterCaptures("d43b810d", [][]string{{"si", "i"}, {"st", "p", "st"}, {"st"}, {}, {"q", "si", "si"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/universal.List", "(() => {\nreturn [(c0, c1, c2) => (b) => {\nlet o = \"\";\nconst v_page = $.query(b, (\"page\"), \"i\", (1n));\nconst v_selected = $.query(b, (\"selected\"), \"i\", (0n));\nconst v_name = b.state(\"t\", (\"\"));\nconst v_added = b.state(\"t\", (\"\"));\nconst v_shop = ((Shop) => Shop.get())(c0);\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>\";\n    o += b.esc(((shop) => (\"Products \\u00b7 \" + shop))(v_shop));\n    o += \"</title>\";\n    hd.push([\"title\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Products</h1>\";\no += b.block(\"d43b810d.4\", [c1, v_page, v_selected]);\no += \"<p><input id=\\\"name\\\" placeholder=\\\"A new product's name\\\" aria-label=\\\"Name\\\"\";\no += b.bind(\"value\", ((name) => name)(v_name), null, \"\");\no += \"> <button type=\\\"button\\\" id=\\\"add\\\"\";\no += b.on(\"e\", \"click\", \"d43b810d.1\", [v_added, c2, v_name]);\no += \">Add</button> <span id=\\\"added\\\">\";\no += b.text(\"d43b810d.2\", [v_added]);\no += \"</span></p>\";\nreturn o;\n}, [\"q\", \"q\", \"p\"]];\n})()", "($q) => {\nconst v_page = ((v) => ({ get: () => v }))($.readQuery($q, \"page\", \"i\", (1n)));\nreturn [[0, []], [1, [((page) => page.get())(v_page)]]];\n}", []string{"store.Shop", "store.Products", "store.Add"}, func() []any { return []any{store.Shop, store.Products, store.Add} })
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/universal.List", "(() => {\nreturn [(c0, c1, c2) => (b) => {\nlet o = \"\";\nconst v_page = $.query(b, (\"page\"), \"i\", (1n));\nconst v_selected = $.query(b, (\"selected\"), \"i\", (0n));\nconst v_name = $.seed(b.state(\"t\", (\"\")), [], \"5409935f:0\");\nconst v_added = $.seed(b.state(\"t\", (\"\")), [], \"5409935f:1\");\nconst v_shop = ((Shop) => Shop.get())(c0);\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>\";\n    o += b.esc(((shop) => (\"Products \\u00b7 \" + shop))(v_shop));\n    o += \"</title>\";\n    hd.push([\"title\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Products</h1>\";\nb.vary(1);\no += b.block(\"d43b810d.4\", [c1, v_page, v_selected]);\nb.vary(-1);\no += \"<p><input id=\\\"name\\\" placeholder=\\\"A new product's name\\\" aria-label=\\\"Name\\\"\";\no += b.bind(\"value\", ((name) => name)(v_name), null, \"\");\no += \"> <button type=\\\"button\\\" id=\\\"add\\\"\";\no += b.on(\"e\", \"click\", \"d43b810d.1\", [v_added, c2, v_name]);\no += \">Add</button> <span id=\\\"added\\\">\";\no += b.text(\"d43b810d.2\", [v_added]);\no += \"</span></p>\";\nreturn o;\n}, [\"q\", \"q\", \"p\"]];\n})()", "($q) => {\nconst v_page = ((v) => ({ get: () => v }))($.readQuery($q, \"page\", \"i\", (1n)));\nreturn [[0, []], [1, [((page) => page.get())(v_page)]]];\n}", []string{"store.Shop", "store.Products", "store.Add"}, func() []any { return []any{store.Shop, store.Products, store.Add} })
 	templstackui.RegisterUses("d43b810d", map[int][]string{}, map[string]string{"github.com/yspoof/templstack/examples/universal/kit.Card": "2194260b"})
 }

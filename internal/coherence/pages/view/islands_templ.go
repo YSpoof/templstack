@@ -161,7 +161,7 @@ func PageIslands() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		q := State(ctx, "go & <b>")
+		q := templstackref.SeedKeys(State(ctx, "go & <b>"), "df4edd96:0")
 		templ_7745c5c3_Err = later.Component().Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -178,12 +178,14 @@ func PageIslands() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		for i := range 2 {
 			templ_7745c5c3_Err = echoes.Lazy(q, i, Waiting("lazy & <b>")).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		templ_7745c5c3_Err = later.Defer(kit.Note("kit")).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -202,6 +204,6 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("4cedfcca", "[[(q) => q.get(), [\"st\"]]]")
 	templstackref.RegisterCaptures("4cedfcca", [][]string{{"st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageIslands", "(() => {\nconst k0 = () => (b, v_what) => {\nlet o = \"\";\no += \"<p>waiting for \";\no += b.esc(((what) => what)(v_what));\no += \"</p>\";\nreturn o;\n};\nconst k1 = () => (b, v_s) => {\nlet o = \"\";\no += \"<small title=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</small>\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nconst v_q = b.state(\"t\", (\"go & <b>\"));\no += b.island(\"component\", \"pages.later\", [], null);\no += \"<div>\";\no += b.island(\"defer\", [\"pages.echoes\", \"debounce=250\", \"live\"], [((q) => q)(v_q), (3n)], null);\no += \"</div>\";\nb.enter(\"l0\");\n{\n  const s1 = (2n);\n  for (let i1 = 0n; i1 < s1; i1++) {\n    const v_i = i1;\n    b.enter(\"r\" + String(i1));\n    o += b.island(\"lazy\", [\"pages.echoes\", \"debounce=250\", \"live\"], [((q) => q)(v_q), ((i) => i)(v_i)], (b) => {\n      let o = \"\";\n      b.enter(\"c1\");\n      o += b.component(k0, (\"lazy & <b>\"));\n      b.leave();\n      return o;\n    });\n    b.leave();\n  }\n}\nb.leave();\no += b.island(\"defer\", \"pages.later\", [], (b) => {\n  let o = \"\";\n  b.enter(\"c2\");\n  o += b.component(k1, (\"kit\"));\n  b.leave();\n  return o;\n});\no += b.island(\"lazy\", \"pages.later\", [], null);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageIslands", "(() => {\nconst k0 = () => (b, v_what) => {\nlet o = \"\";\no += \"<p>waiting for \";\no += b.esc(((what) => what)(v_what));\no += \"</p>\";\nreturn o;\n};\nconst k1 = () => (b, v_s) => {\nlet o = \"\";\no += \"<small title=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</small>\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nconst v_q = $.seed(b.state(\"t\", (\"go & <b>\")), [], \"df4edd96:0\");\no += b.island(\"component\", \"pages.later\", [], null);\no += \"<div>\";\no += b.island(\"defer\", [\"pages.echoes\", \"debounce=250\", \"live\"], [((q) => q)(v_q), (3n)], null);\no += \"</div>\";\nb.vary(1);\nb.enter(\"l0\");\n{\n  const s1 = (2n);\n  for (let i1 = 0n; i1 < s1; i1++) {\n    const v_i = i1;\n    b.enter(\"r\" + String(i1));\n    o += b.island(\"lazy\", [\"pages.echoes\", \"debounce=250\", \"live\"], [((q) => q)(v_q), ((i) => i)(v_i)], (b) => {\n      let o = \"\";\n      b.enter(\"c1\");\n      o += b.component(k0, (\"lazy & <b>\"));\n      b.leave();\n      return o;\n    });\n    b.leave();\n  }\n}\nb.leave();\nb.vary(-1);\no += b.island(\"defer\", \"pages.later\", [], (b) => {\n  let o = \"\";\n  b.enter(\"c2\");\n  o += b.component(k1, (\"kit\"));\n  b.leave();\n  return o;\n});\no += b.island(\"lazy\", \"pages.later\", [], null);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 	templstackui.RegisterUses("4cedfcca", map[int][]string{}, map[string]string{"github.com/yspoof/templstack/internal/coherence/pages/view/kit.Note": "8d8ea96e"})
 }

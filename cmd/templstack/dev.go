@@ -33,18 +33,10 @@ func runDev(ctx context.Context, args []string, wd string, stdout, stderr io.Wri
 		pkg = args[0]
 	}
 	err := dev.Run(ctx, dev.Options{
-		Dir:     wd,
-		Package: pkg,
-		Args:    appArgs,
-		// The same generation as templstack generate in wd; its problems are
-		// printed as they are found, as templstack generate prints them
-		// (plain), and the loop keeps the running application.
-		Generate: func(ctx context.Context) error {
-			if _, ok := newCommand(wd, plain{stderr}).generateAll(ctx, []string{"."}); !ok {
-				return errors.New("see the problems above")
-			}
-			return nil
-		},
+		Dir:       wd,
+		Package:   pkg,
+		Args:      appArgs,
+		Generate:  devGenerate(wd, stderr),
 		Generated: generatedNames,
 		Stdout:    stdout,
 		Stderr:    stderr,
@@ -54,4 +46,21 @@ func runDev(ctx context.Context, args []string, wd string, stdout, stderr io.Wri
 		return 1
 	}
 	return 0
+}
+
+// devGenerate returns the generation of the development loop: the same as
+// templstack generate in wd. Its problems are printed as they are found, as
+// templstack generate prints them (plain), and the loop keeps the running
+// application. A package's render keys note is printed on the first
+// generation and then only when its render keys change (command.notes).
+func devGenerate(wd string, stderr io.Writer) func(context.Context) error {
+	notes := map[string]string{}
+	return func(ctx context.Context) error {
+		c := newCommand(wd, plain{stderr})
+		c.notes = notes
+		if _, ok := c.generateAll(ctx, []string{"."}); !ok {
+			return errors.New("see the problems above")
+		}
+		return nil
+	}
 }

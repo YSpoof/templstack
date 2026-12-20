@@ -10,12 +10,12 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 // the blocks and views of other packages that copied them check at start-up.
 func init() {
 	templstackui.RegisterForms(map[string]string{
-		"github.com/yspoof/templstack/internal/coherence/blocks/view/hostile.Constants":      "3ceeb76e",
-		"github.com/yspoof/templstack/internal/coherence/blocks/view/hostile.Contexts":       "953393a8",
-		"github.com/yspoof/templstack/internal/coherence/blocks/view/hostile.Keys":           "b8123324",
-		"github.com/yspoof/templstack/internal/coherence/blocks/view/hostile.Names":          "5f5973e7",
-		"github.com/yspoof/templstack/internal/coherence/blocks/view/hostile.RowsInChildren": "6d04855c",
-		"github.com/yspoof/templstack/internal/coherence/blocks/view/hostile.Static":         "a3907bea",
+		"github.com/yspoof/templstack/internal/coherence/blocks/view/hostile.Constants":      "603a7df3",
+		"github.com/yspoof/templstack/internal/coherence/blocks/view/hostile.Contexts":       "42ad2204",
+		"github.com/yspoof/templstack/internal/coherence/blocks/view/hostile.Keys":           "77c89259",
+		"github.com/yspoof/templstack/internal/coherence/blocks/view/hostile.Names":          "bc8f9001",
+		"github.com/yspoof/templstack/internal/coherence/blocks/view/hostile.RowsInChildren": "da76a6a7",
+		"github.com/yspoof/templstack/internal/coherence/blocks/view/hostile.Static":         "47694323",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view/hostile.frame":          "d8772e4f",
 	})
 }

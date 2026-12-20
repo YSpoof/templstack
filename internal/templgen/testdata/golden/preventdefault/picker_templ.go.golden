@@ -39,8 +39,8 @@ func Picker() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		open := State(ctx, false)
-		chosen := State(ctx, 0)
+		open := templstackref.SeedKeys(State(ctx, false), "e7893c15:0")
+		chosen := templstackref.SeedKeys(State(ctx, 0), "e7893c15:1")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()

@@ -154,6 +154,7 @@ func Cards() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		if stopping.Load() {
 			templ_7745c5c3_Err = ui.Redirect("/stopped").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
@@ -213,6 +214,7 @@ func Cards() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }

@@ -1,0 +1,46 @@
+package statekeys
+
+import (
+	"strings"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Uses declares States of constant seeds, each used otherwise: one the
+// browser follows keeps its value (bound, shown, given to a component that
+// shows it); one the server's render reads where the browser does not
+// follow it (in a statement, through a Derived read in a statement, given
+// to a component that reads it in a statement, in a helper's argument) is
+// unknown, as a render key's use makes it one.
+//
+//templstack:page
+templ Uses() {
+	{{ page := Query(ctx, "page", 1) }}
+	{{ n := page.Get() }}
+	{{ bound := State(ctx, "") }}
+	{{ shown := State(ctx, "") }}
+	{{ passedShown := State(ctx, "") }}
+	{{ filtered := State(ctx, "") }}
+	{{ upper := strings.ToUpper(filtered.Get()) }}
+	{{ viaDerived := State(ctx, "") }}
+	{{ label := Derived(ctx, viaDerived.Get()+"!") }}
+	{{ labelText := label.Get() }}
+	{{ passedRead := State(ctx, "") }}
+	{{ inHelper := State(ctx, 0) }}
+	{{ twice := double(inHelper.Get()) }}
+	<input { Bind(bound)... }/>
+	<p>{ shown.Get() } { upper } { labelText } { n } { twice }</p>
+	@Show(passedShown)
+	@Echo(passedRead)
+}
+
+// Show shows its parameter: the browser follows it.
+templ Show(s Signal[string]) {
+	<b>{ s.Get() }</b>
+}
+
+// Echo reads its parameter in a statement: the browser does not follow it.
+templ Echo(s Signal[string]) {
+	{{ text := s.Get() }}
+	<i>{ text }</i>
+}

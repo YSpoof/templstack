@@ -2,10 +2,12 @@ package differ
 
 // catchScript runs in every new document before the page's own scripts: it
 // records uncaught errors, rejections and console.error calls in
-// differErrors, and counts the fetches in flight in differFetches, so the
-// driver knows when the page has settled.
+// differErrors, and counts the fetches in flight in differFetches and
+// notes when the latest one ended in differFetched (performance.now()), so
+// the driver knows when the page has settled.
 const catchScript = `globalThis.differErrors = [];
 globalThis.differFetches = 0;
+globalThis.differFetched = 0;
 addEventListener("error", (e) => differErrors.push(String(e.message || e.target?.src || e.target?.localName)), true);
 addEventListener("unhandledrejection", (e) => differErrors.push(String(e.reason)));
 {
@@ -18,7 +20,11 @@ addEventListener("unhandledrejection", (e) => differErrors.push(String(e.reason)
   globalThis.fetch = function (...args) {
     differFetches++;
     const answer = fetchOf.apply(this, args);
-    answer.then(() => differFetches--, () => differFetches--);
+    const ended = () => {
+      differFetches--;
+      differFetched = performance.now();
+    };
+    answer.then(ended, ended);
     return answer;
   };
 }`
@@ -29,13 +35,19 @@ addEventListener("unhandledrejection", (e) => differErrors.push(String(e.reason)
 //     of the page whose href is path, or one the driver adds to the body
 //     (outside the page region) and removes after; it resolves to what
 //     templstack:navigate reported, { swap, render, timedOut, added }.
-//   - differ.settle() resolves once no fetch is in flight and the document
-//     has not changed for 250 ms, after 6 seconds at the latest.
+//   - differ.settle() resolves once no fetch is in flight and for 250 ms
+//     neither the document changed nor a fetch ended (the page reads and
+//     shows an answer after its fetch resolved), after 6 seconds at the
+//     latest.
+//   - differ.settleInput() settles after an interaction: also not before
+//     the runtime wrote the URL state the interaction changed, which it
+//     does queryWriteDelay ms after the change (urlState.js), with a margin.
 //   - differ.installed() resolves once navigateView.js was fetched, after
 //     10 seconds at the latest, to whether it was.
-//   - differ.viewLoaded(since) resolves once a view module was fetched after
-//     since (performance.now()), after 5 seconds at the latest, to whether
-//     one was.
+//   - differ.viewLoaded(name) resolves once the view module name (pages.js
+//     views) was fetched, at once when it was already (a link of the page
+//     to its route loads it when the view navigation is made), after 5
+//     seconds at the latest, to whether it was.
 //   - differ.markKept() remembers the document's elements with
 //     data-templstack-keep, to tell after a navigation which stayed the
 //     same node (keepPage.js).
@@ -102,13 +114,22 @@ const driverScript = `globalThis.differ = (() => {
     return { ...seen, added };
   };
 
-  const settle = async () => {
-    let changed = performance.now();
+  // settle resolves once settled, and least ms after it began at the earliest.
+  const settle = async (least = 0) => {
+    const begun = performance.now();
+    let changed = begun;
     const observer = new MutationObserver(() => (changed = performance.now()));
     observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
-    const end = performance.now() + 6000;
-    while (performance.now() < end && (differFetches > 0 || performance.now() - changed < 250)) await wait(25);
+    const end = begun + 6000;
+    const busy = () => differFetches > 0 || performance.now() - Math.max(changed, differFetched) < 250 || performance.now() - begun < least;
+    while (performance.now() < end && busy()) await wait(25);
     observer.disconnect();
+  };
+
+  const settleInput = async () => {
+    const src = runtimeSrc();
+    const delay = src === null ? 0 : (await import(new URL("urlState.js", src).href)).queryWriteDelay;
+    await settle(delay + 200);
   };
 
   const installed = async () => {
@@ -122,13 +143,15 @@ const driverScript = `globalThis.differ = (() => {
     return false;
   };
 
-  const viewLoaded = async (since) => {
+  const viewLoaded = async (name) => {
+    const fetched = () => performance.getEntriesByType("resource").some((e) => e.name.endsWith("/" + name) && e.responseEnd > 0);
+    if (fetched()) return true;
     for (let i = 0; i < 200; i++) {
-      if (performance.getEntriesByType("resource").some((e) => e.name.includes("/view-") && e.startTime >= since && e.responseEnd > 0)) {
+      await wait(25);
+      if (fetched()) {
         await wait(200); // its code module and checks
         return true;
       }
-      await wait(25);
     }
     return false;
   };
@@ -187,6 +210,6 @@ const driverScript = `globalThis.differ = (() => {
     return describe(input, "type into", typed);
   };
 
-  return { follow, settle, installed, viewLoaded, markKept, snapshot, interact };
+  return { follow, settle, settleInput, installed, viewLoaded, markKept, snapshot, interact };
 })();
 "ok"`

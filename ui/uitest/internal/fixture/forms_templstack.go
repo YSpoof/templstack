@@ -10,14 +10,14 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 // the blocks and views of other packages that copied them check at start-up.
 func init() {
 	templstackui.RegisterForms(map[string]string{
-		"github.com/yspoof/templstack/ui/uitest/internal/fixture.PostsBoth":  "1a30e661",
+		"github.com/yspoof/templstack/ui/uitest/internal/fixture.PostsBoth":  "aece2ca7",
 		"github.com/yspoof/templstack/ui/uitest/internal/fixture.SignInPage": "356ad542",
-		"github.com/yspoof/templstack/ui/uitest/internal/fixture.SignUpPage": "4c0daf5b",
+		"github.com/yspoof/templstack/ui/uitest/internal/fixture.SignUpPage": "df91f89f",
 		"github.com/yspoof/templstack/ui/uitest/internal/fixture.Steps":      "bf19ed77",
-		"github.com/yspoof/templstack/ui/uitest/internal/fixture.card":       "4286d9bf",
+		"github.com/yspoof/templstack/ui/uitest/internal/fixture.card":       "b7b3c96a",
 		"github.com/yspoof/templstack/ui/uitest/internal/fixture.inner":      "77fec58f",
 		"github.com/yspoof/templstack/ui/uitest/internal/fixture.outer":      "e25f8179",
-		"github.com/yspoof/templstack/ui/uitest/internal/fixture.pair":       "582387fb",
+		"github.com/yspoof/templstack/ui/uitest/internal/fixture.pair":       "16cdb447",
 	})
 	templstackui.RegisterHandles(map[string]any{
 		"github.com/yspoof/templstack/ui/uitest/internal/fixture.Dialog": &Dialog,

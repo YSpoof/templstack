@@ -33,13 +33,13 @@ func Shop(start int) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		price := State(ctx, 2.5)
+		price := templstackref.SeedKeys(State(ctx, 2.5), "4088a0ba:0")
 		qty := State(ctx, start)
-		items := State(ctx, []item{{"a", 1}})
+		items := templstackref.SeedKeys(State(ctx, []item{{"a", 1}}), "4088a0ba:2")
 		total := templstackref.DerivedRef(ctx, "2779276e.0", float64(price.Get()*float64(qty.Get())), price, qty)
 		count := templstackref.DerivedRef(ctx, "2779276e.1", len(items.Get()), items)
 		fixed := Derived(ctx, start*2)
-		changes := State(ctx, 0)
+		changes := templstackref.SeedKeys(State(ctx, 0), "4088a0ba:3")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

@@ -35,7 +35,7 @@ func panel(label string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		open := State(ctx, false)
+		open := templstackref.SeedKeys(State(ctx, false), "a736a5cf:0")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -147,5 +147,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("e6cd660d", "[[(open) => () => { open.set((!open.get())); }, [\"sb\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  o += \"<p>\";\n  o += b.esc(((label) => label)(c1));\no += \" open</p>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]]]")
 	templstackref.RegisterCaptures("e6cd660d", [][]string{{"sb"}, {"sb", "t"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ComponentBlocks", "(() => {\nconst k0 = () => (b, v_label) => {\nlet o = \"\";\nconst v_open = b.state(\"b\", (false));\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"e6cd660d.0\", [v_open]);\no += \">\";\no += b.esc(((label) => label)(v_label));\no += \"</button> \";\no += b.block(\"e6cd660d.1\", [v_open, v_label]);\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nb.enter(\"c0\");\no += b.component(k0, (\"one\"));\nb.leave();\nb.enter(\"c1\");\no += b.component(k0, (\"two & \\\"three\\\"\"));\nb.leave();\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ComponentBlocks", "(() => {\nconst k0 = () => (b, v_label) => {\nlet o = \"\";\nconst v_open = $.seed(b.state(\"b\", (false)), [], \"a736a5cf:0\");\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"e6cd660d.0\", [v_open]);\no += \">\";\no += b.esc(((label) => label)(v_label));\no += \"</button> \";\no += b.block(\"e6cd660d.1\", [v_open, v_label]);\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nb.enter(\"c0\");\no += b.component(k0, (\"one\"));\nb.leave();\nb.enter(\"c1\");\no += b.component(k0, (\"two & \\\"three\\\"\"));\nb.leave();\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

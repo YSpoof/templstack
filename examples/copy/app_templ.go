@@ -49,8 +49,8 @@ func Copy() templ.Component {
 			}
 		}
 		command := "go run ./cmd/templstack dev"
-		copied := State(ctx, false)
-		failed := State(ctx, false)
+		copied := templstackref.SeedKeys(State(ctx, false), "3ff93a66:0")
+		failed := templstackref.SeedKeys(State(ctx, false), "3ff93a66:1")
 		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
@@ -165,5 +165,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("4bd82115", "[[(command, copied, failed) => async (e$, run$) => { let ok = (await $.copyText(run$, command)); copied.set(ok); failed.set((!ok)); $.after(run$, 1, 2500, () => { copied.set(false); }); }, [\"t\", \"sb\", \"sb\"]], [(copied) => $.cond(copied.get(), \"Copied\", \"Copy\"), [\"sb\"]], [(failed) => (!failed.get()), [\"sb\"]]]")
 	templstackref.RegisterCaptures("4bd82115", [][]string{{"t", "sb", "sb"}, {"sb"}, {"sb"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/copy.Copy", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_command = (\"go run ./cmd/templstack dev\");\nconst v_copied = b.state(\"b\", (false));\nconst v_failed = b.state(\"b\", (false));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Copy</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Copy</h1><pre><code>\";\no += b.esc(((command) => command)(v_command));\no += \"</code></pre><button class=\\\"copy\\\"\";\no += b.on(\"e\", \"click\", \"4bd82115.0\", [v_command, v_copied, v_failed]);\no += \">\";\no += b.text(\"4bd82115.1\", [v_copied]);\no += \"</button><p class=\\\"failed\\\"\";\no += b.attr(\"hidden\", false, \"4bd82115.2\", [v_failed]);\no += \">The browser did not let the page copy: select the command and copy it yourself.</p>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/copy.Copy", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_command = (\"go run ./cmd/templstack dev\");\nconst v_copied = $.seed(b.state(\"b\", (false)), [], \"3ff93a66:0\");\nconst v_failed = $.seed(b.state(\"b\", (false)), [], \"3ff93a66:1\");\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Copy</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Copy</h1><pre><code>\";\no += b.esc(((command) => command)(v_command));\no += \"</code></pre><button class=\\\"copy\\\"\";\no += b.on(\"e\", \"click\", \"4bd82115.0\", [v_command, v_copied, v_failed]);\no += \">\";\no += b.text(\"4bd82115.1\", [v_copied]);\no += \"</button><p class=\\\"failed\\\"\";\no += b.attr(\"hidden\", false, \"4bd82115.2\", [v_failed]);\no += \">The browser did not let the page copy: select the command and copy it yourself.</p>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

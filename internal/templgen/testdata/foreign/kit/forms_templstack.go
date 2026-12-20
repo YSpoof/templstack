@@ -12,11 +12,11 @@ func init() {
 	templstackui.RegisterForms(map[string]string{
 		"github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.Badge":      "52ecef9d",
 		"github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.Fav":        "77fda242",
-		"github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.Frame":      "4cfa0f8f",
+		"github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.Frame":      "1cfc7112",
 		"github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.PersonCard": "06313443",
 		"github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.PersonName": "e2cb8843",
 		"github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.Plain":      "58c5b35a",
-		"github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.Row":        "7da9909c",
+		"github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.Row":        "34deac3c",
 		"github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.label":      "4b486fb6",
 	})
 }

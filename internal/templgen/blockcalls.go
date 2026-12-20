@@ -76,7 +76,7 @@ func (bb *blockBuilder) declaration(n *parser.GoCode) {
 		call := ast.Unparen(a.Rhs[0]).(*ast.CallExpr)
 		initial, _ := bb.js(call.Args[1], true)
 		typ := signalType(bb.r.pkg.Info.TypeOf(call))
-		bb.line("const " + bb.local(obj) + " = b.state(" + transpile.Quote(typ) + ", " + initial + ");")
+		bb.line("const " + bb.local(obj) + " = $.seed(b.state(" + transpile.Quote(typ) + ", " + initial + "), " + bb.r.seedMark(call) + ");")
 	case "Derived":
 		bb.derivedDeclaration(obj, ast.Unparen(a.Rhs[0]).(*ast.CallExpr), n.Expression.Range.From)
 	case "Ref":
@@ -166,7 +166,7 @@ func (bb *blockBuilder) call(n *parser.TemplElementExpression) {
 		children = nil
 	}
 	if call == nil {
-		bb.renderValue(expr)
+		bb.varyComponent(expr, func() { bb.renderValue(expr) })
 		return
 	}
 	if m := bb.r.nested[call]; m != nil {
@@ -286,7 +286,8 @@ func (bb *blockBuilder) callComponent(owner *rewriter, h *parser.HTMLTemplate, a
 
 // writeCall writes the call of the component whose form ref is, with the
 // arguments of call, and when its form takes children, the call's
-// children (blockchildren.go).
+// children (blockchildren.go), varied as the server varies it
+// (varyComponent).
 func (bb *blockBuilder) writeCall(ref string, call *ast.CallExpr, children []parser.Node, takes bool) {
 	bb.allow("component")
 	args := []string{ref}
@@ -295,13 +296,15 @@ func (bb *blockBuilder) writeCall(ref string, call *ast.CallExpr, children []par
 	}
 	// The call site's scope holds the component's slots apart from those
 	// of another call of it beside this one.
-	bb.scoped(bb.scope("c"), func() {
-		if takes {
-			bb.writeChildrenCall(args, children)
-			return
-		}
-		bb.skipChildren(call, children)
-		bb.write("b.component(" + strings.Join(args, ", ") + ")")
+	bb.varyComponent(call, func() {
+		bb.scoped(bb.scope("c"), func() {
+			if takes {
+				bb.writeChildrenCall(args, children, bb.r.componentVaries(call))
+				return
+			}
+			bb.skipChildren(call, children)
+			bb.write("b.component(" + strings.Join(args, ", ") + ")")
+		})
 	})
 }
 

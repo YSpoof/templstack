@@ -10,6 +10,6 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 // the blocks and views of other packages that copied them check at start-up.
 func init() {
 	templstackui.RegisterForms(map[string]string{
-		"github.com/yspoof/templstack/internal/templgen/testdata/staledeclnested/base.Seed": "b210172a",
+		"github.com/yspoof/templstack/internal/templgen/testdata/staledeclnested/base.Seed": "9afc16ef",
 	})
 }

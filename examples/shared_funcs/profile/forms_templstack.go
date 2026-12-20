@@ -10,6 +10,6 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 // the blocks and views of other packages that copied them check at start-up.
 func init() {
 	templstackui.RegisterForms(map[string]string{
-		"github.com/yspoof/templstack/examples/shared_funcs/profile.Index": "844ff551",
+		"github.com/yspoof/templstack/examples/shared_funcs/profile.Index": "490f03cd",
 	})
 }

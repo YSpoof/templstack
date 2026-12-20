@@ -90,7 +90,9 @@ func otherPair(a, b string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = thirdLabel(a).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -98,7 +100,9 @@ func otherPair(a, b string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = thirdLabel(b).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

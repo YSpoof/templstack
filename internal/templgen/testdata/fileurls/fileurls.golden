@@ -45,20 +45,24 @@ o += "<ul>";
   }
 }
 o += "</ul><ul>";
+b.vary(1);
 {
   const s1 = (["a", "b"]);
   for (let i1 = 0; i1 < s1.length; i1++) {
     const v_it_2 = s1[i1];
+    b.vary(1);
     o += b.component("4fd67b35.2", ((it) => it)(v_it_2));
+    b.vary(-1);
   }
 }
+b.vary(-1);
 o += "</ul>";
 return o;
 }, []];
 })();
 == pages_templ.go
 import templstackui "github.com/yspoof/templstack/ui/gen"
-templstackui.RegisterScript("4fd67b35", "[[(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<img src=\\\"\";\n  o += b.esc(b.url(($.file(\"bf55727459cffd65\"))));\n  o += \"\\\" alt=\\\"\\\"> <a href=\\\"\";\n  o += b.esc(b.url(($.file(\"cb8564799bc433a4\"))));\no += \"\\\">doc</a>\";\n}\nreturn o;\n}, [\"sb\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((items) => items.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_it = s1[i1];\n    b.row(o.length, ((it) => (($.file(\"77ff78e66199fe76\") + \"#\") + it))(v_it));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((it) => (($.file(\"77ff78e66199fe76\") + \"#\") + it))(v_it));\n    o += \"\\\">\";\n    o += b.esc(((it) => it)(v_it));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[t]\"]], [() => (b, v_title) => {\nlet o = \"\";\no += \"<li data-templstack-key=\\\"\";\no += b.esc(((title) => (($.file(\"fe97eb9db337283b\") + \"#\") + title))(v_title));\no += \"\\\">\";\no += b.esc(((title) => title)(v_title));\no += \"</li>\";\nreturn o;\n}, []], [(c0) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((items) => items.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_it = s1[i1];\n    o += b.component(\"4fd67b35.2\", ((it) => it)(v_it));\n  }\n}\nreturn o;\n}, [\"s[t]\"]]]")
+templstackui.RegisterScript("4fd67b35", "[[(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<img src=\\\"\";\n  o += b.esc(b.url(($.file(\"bf55727459cffd65\"))));\n  o += \"\\\" alt=\\\"\\\"> <a href=\\\"\";\n  o += b.esc(b.url(($.file(\"cb8564799bc433a4\"))));\no += \"\\\">doc</a>\";\n}\nreturn o;\n}, [\"sb\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((items) => items.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_it = s1[i1];\n    b.row(o.length, ((it) => (($.file(\"77ff78e66199fe76\") + \"#\") + it))(v_it));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((it) => (($.file(\"77ff78e66199fe76\") + \"#\") + it))(v_it));\n    o += \"\\\">\";\n    o += b.esc(((it) => it)(v_it));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[t]\"]], [() => (b, v_title) => {\nlet o = \"\";\no += \"<li data-templstack-key=\\\"\";\no += b.esc(((title) => (($.file(\"fe97eb9db337283b\") + \"#\") + title))(v_title));\no += \"\\\">\";\no += b.esc(((title) => title)(v_title));\no += \"</li>\";\nreturn o;\n}, []], [(c0) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((items) => items.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_it = s1[i1];\n    b.vary(1);\n    o += b.component(\"4fd67b35.2\", ((it) => it)(v_it));\n    b.vary(-1);\n  }\n}\nreturn o;\n}, [\"s[t]\"]]]")
 templstackui.RegisterFile("bf55727459cffd65", assets.Static, "logo.png", "github.com/yspoof/templstack/internal/templgen/testdata/fileurls/pages.templ:16:13")
 templstackui.RegisterFile("b71ad69060d5629f", static, "app.css", "github.com/yspoof/templstack/internal/templgen/testdata/fileurls/pages.templ:17:32")
 templstackui.RegisterFile("cb8564799bc433a4", static, "doc.pdf", "github.com/yspoof/templstack/internal/templgen/testdata/fileurls/pages.templ:26:13")

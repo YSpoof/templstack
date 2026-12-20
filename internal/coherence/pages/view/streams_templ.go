@@ -43,7 +43,7 @@ func PageStreams() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		got := State(ctx, "")
+		got := templstackref.SeedKeys(State(ctx, ""), "31630bb5:0")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -122,5 +122,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("3dacc9db", "[[(Ticks, got) => async () => { (await Ticks.each(3n, (s) => { got.set((got.get() + s)); })); }, [\"p\", \"st\"]], [(Ticks) => (!Ticks.pending()), [\"p\"]], [(got) => got.get(), [\"st\"]], [(Ticks) => Ticks.failed(), [\"p\"]]]")
 	templstackref.RegisterCaptures("3dacc9db", [][]string{{"p", "st"}, {"p"}, {"st"}, {"p"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageStreams", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_got = b.state(\"t\", (\"\"));\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"3dacc9db.0\", [c0, v_got]);\no += \">go</button> <span\";\no += b.attr(\"hidden\", false, \"3dacc9db.1\", [c0]);\no += \">reading</span><p>\";\no += b.text(\"3dacc9db.2\", [v_got]);\no += \" \";\no += b.text(\"3dacc9db.3\", [c0]);\no += \"</p>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"Ticks"}, func() []any { return []any{Ticks} })
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageStreams", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_got = $.seed(b.state(\"t\", (\"\")), [], \"31630bb5:0\");\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"3dacc9db.0\", [c0, v_got]);\no += \">go</button> <span\";\no += b.attr(\"hidden\", false, \"3dacc9db.1\", [c0]);\no += \">reading</span><p>\";\no += b.text(\"3dacc9db.2\", [v_got]);\no += \" \";\no += b.text(\"3dacc9db.3\", [c0]);\no += \"</p>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"Ticks"}, func() []any { return []any{Ticks} })
 }

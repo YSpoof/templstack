@@ -74,6 +74,9 @@ var paths = []string{
 	// A state that only components' arguments read, then one a text shows
 	// (argstate.templ).
 	"/argstate",
+	// A render key: the table lists the region's States, which the view's
+	// list equals (keepsites.templ).
+	"/keepsites?page=2",
 	// The reads of the components a page renders at page level, of its
 	// package and another, nested (compreads.templ).
 	"/compreads",
@@ -171,6 +174,8 @@ type page struct {
 	Before *string  `json:"before"`
 	After  *string  `json:"after"`
 	IDs    []string `json:"-"`
+	// Keep is member k of the table, "" without it.
+	Keep string `json:"-"`
 	// Derived are the identities of the derived values of the page's table.
 	Derived []string `json:"-"`
 	Order   []string `json:"-"`
@@ -347,6 +352,7 @@ func load(t *testing.T, h http.Handler) (pages []page, views, readsOf map[string
 		var members struct {
 			S []jsontext.Value `json:"s"`
 			V []jsontext.Value `json:"v"`
+			K jsontext.Value   `json:"k"`
 		}
 		if err := json.Unmarshal([]byte(table[2]), &members); err != nil || len(members.V) != 3 {
 			t.Fatalf("%s: member v of %s: %v", path, table[2], err)
@@ -359,6 +365,7 @@ func load(t *testing.T, h http.Handler) (pages []page, views, readsOf map[string
 			t.Fatal(err)
 		}
 		p.IDs = serverIDs(t, members.S, region[2])
+		p.Keep = string(members.K)
 		p.Derived = derivedIDs(members.S)
 		var reads [][]jsontext.Value
 		if err := json.Unmarshal(p.Reads, &reads); err != nil {
@@ -503,7 +510,10 @@ type result struct {
 	Signals [][]string `json:"signals"`
 	Reads   []string   `json:"reads"`
 	Listed  *[]string  `json:"listed"`
-	Error   string     `json:"error"`
+	// Keep is the view's list of the region's States, as member k writes
+	// them (browser/regionState.js viewStates).
+	Keep  jsontext.Value `json:"keep"`
+	Error string         `json:"error"`
 }
 
 // TestPagesCoherence renders every case page on the server in development
@@ -518,6 +528,7 @@ type result struct {
 // server.
 func TestPagesCoherence(t *testing.T) {
 	t.Cleanup(render.SwitchDev(true))
+	t.Cleanup(render.SwitchKeepState(true)) // the region's States of member k and of the view compared
 	pages, views, reads, exprs := load(t, view.Handler())
 	results := runNode(t, pages, views, reads, exprs)
 	heads := 0
@@ -535,6 +546,9 @@ func TestPagesCoherence(t *testing.T) {
 		}
 		if p.Before != nil && got.Head != p.Head {
 			t.Errorf("%s: head region:\nserver %q\nview   %q", p.Path, p.Head, got.Head)
+		}
+		if p.Keep != "" && p.Keep != string(got.Keep) {
+			t.Errorf("%s: the region's States: view %s, server %s", p.Path, got.Keep, p.Keep)
 		}
 		if why := sameIDs(got.IDs, p.IDs, got.Shown, got.HTML); why != "" {
 			t.Errorf("%s: identities: view %v, server %v: %s", p.Path, got.IDs, p.IDs, why)

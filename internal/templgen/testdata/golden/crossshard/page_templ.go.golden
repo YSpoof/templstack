@@ -15,6 +15,8 @@ import (
 	"github.com/yspoof/templstack/internal/templgen/testdata/golden/crossshard/money"
 )
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 // Cart reads only its signal argument: the shard renders again when it
 // changes, so the server renders the text.
 func Cart(total Signal[int]) templ.Component {
@@ -73,7 +75,7 @@ func Page(lang string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		total := State(ctx, 0)
+		total := templstackref.SeedKeys(State(ctx, 0), "769ce0b5:0")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

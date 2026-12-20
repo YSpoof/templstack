@@ -43,9 +43,9 @@ func PageState() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		n := State(ctx, 2)
-		label := State(ctx, "a&b")
-		lit := State(ctx, true)
+		n := templstackref.SeedKeys(State(ctx, 2), "47f59741:0")
+		label := templstackref.SeedKeys(State(ctx, "a&b"), "47f59741:1")
+		lit := templstackref.SeedKeys(State(ctx, true), "47f59741:2")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -176,5 +176,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("d90b9941", "[[(n) => () => { n.set($.add(n.get(), 1n)); }, [\"si\"]], [(lit) => lit.get(), [\"sb\"]], [(n) => n.get(), [\"si\"]], [(label) => label.get(), [\"st\"]]]")
 	templstackref.RegisterCaptures("d90b9941", [][]string{{"si"}, {"sb"}, {"si"}, {"st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageState", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_n = b.state(\"i\", (2n));\nconst v_label = b.state(\"t\", (\"a&b\"));\nconst v_lit = b.state(\"b\", (true));\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"d90b9941.0\", [v_n]);\no += \">+</button><p\";\no += b.classes(\"shown\", [[\"on\", \"d90b9941.1\", [v_lit]]]);\no += \">\";\no += b.text(\"d90b9941.2\", [v_n]);\no += \" and \";\no += b.text(\"d90b9941.3\", [v_label]);\no += \"</p><input\";\no += b.bind(\"value\", ((label) => label)(v_label), null, \"\");\no += \"> <input type=\\\"checkbox\\\"\";\no += b.bind(\"checked\", ((lit) => lit)(v_lit), null, \"\");\no += \">\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageState", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_n = $.seed(b.state(\"i\", (2n)), [], \"47f59741:0\");\nconst v_label = $.seed(b.state(\"t\", (\"a&b\")), [], \"47f59741:1\");\nconst v_lit = $.seed(b.state(\"b\", (true)), [], \"47f59741:2\");\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"d90b9941.0\", [v_n]);\no += \">+</button><p\";\no += b.classes(\"shown\", [[\"on\", \"d90b9941.1\", [v_lit]]]);\no += \">\";\no += b.text(\"d90b9941.2\", [v_n]);\no += \" and \";\no += b.text(\"d90b9941.3\", [v_label]);\no += \"</p><input\";\no += b.bind(\"value\", ((label) => label)(v_label), null, \"\");\no += \"> <input type=\\\"checkbox\\\"\";\no += b.bind(\"checked\", ((lit) => lit)(v_lit), null, \"\");\no += \">\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

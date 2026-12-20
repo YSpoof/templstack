@@ -42,24 +42,32 @@ func FormHandles(s string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "cce00c3c:0")
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "c059847e.11", shown, Rename, s, templstackui.Handle("github.com/yspoof/templstack/internal/coherence/blocks/view/kit.shout")); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = renameRow(s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = renameButton(s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = kit.Shout(s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -88,7 +96,9 @@ func renameRow(s string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = renameButton(s).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -186,12 +196,15 @@ func HandleChildren(p Profile) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		profile := State(ctx, p)
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "c059847e.13", profile, Rename, p.Name, templstackui.Handle("github.com/yspoof/templstack/internal/coherence/blocks/view/kit.shout")); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if profile.Get().Age >= 0 {
 			templ_7745c5c3_Var6 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 				templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+				templstackref.VaryOut(ctx)
+				defer templstackref.VaryIn(ctx)
 				templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
 				if !templ_7745c5c3_IsBuffer {
 					defer func() {
@@ -262,17 +275,22 @@ func HandleChildren(p Profile) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = kit.Shout(p.Name).Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				return nil
 			})
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = renameFrame(p.Name).Render(templ.WithChildren(ctx, templ_7745c5c3_Var6), templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -374,18 +392,23 @@ func HandleForms(s string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "f311e214:0")
+		templstackref.VaryIn(ctx)
 		templstackref.UseForm(ctx, Signups)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "c059847e.15", shown, Signups, Rename, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = signupOwn(s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			templ_7745c5c3_Var10 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 				templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+				templstackref.VaryOut(ctx)
+				defer templstackref.VaryIn(ctx)
 				templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
 				if !templ_7745c5c3_IsBuffer {
 					defer func() {
@@ -396,17 +419,22 @@ func HandleForms(s string) templ.Component {
 					}()
 				}
 				ctx = templ.InitializeContext(ctx)
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = signupOwn(s+"!").Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				return nil
 			})
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = renameFrame(s).Render(templ.WithChildren(ctx, templ_7745c5c3_Var10), templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -569,7 +597,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of cases_handles.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("c059847e", "[[(Rename) => Rename.pending(), [\"p\"]], [(Rename, s) => async () => { (await Rename.call(s)); }, [\"p\", \"t\"]], [(Rename) => $.formatBool(Rename.pending()), [\"p\"]], [(profile) => profile.get().Name, [\"s{Name:t,Age:i,Score:f,Admin:b,Bio:t,Color:t}\"]], [(Rename) => $.formatBool(Rename.pending()), [\"p\"]], [(Signups) => Signups.error(\"Email\"), [\"F\"]], [(Rename) => Rename.pending(), [\"p\"]], [(Rename, s) => async () => { (await Rename.call(s)); }, [\"p\", \"t\"]], [() => (b, v_Rename, v_s) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.attr(\"disabled\", false, \"c059847e.0\", [v_Rename]);\no += b.on(\"e\", \"click\", \"c059847e.1\", [v_Rename, v_s]);\no += \">\";\no += b.esc(((s) => s)(v_s));\no += \"</button>\";\nreturn o;\n}, []], [() => (b, v_Rename, v_s) => {\nlet o = \"\";\no += \"<div>\";\no += b.component(\"c059847e.8\", v_Rename, ((s) => s)(v_s));\no += \"</div>\";\nreturn o;\n}, []], [() => (b, v_shout, v_s) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.attr(\"aria-busy\", false, \"9ed4a95b.0\", [v_shout]);\no += b.on(\"e\", \"click\", \"9ed4a95b.1\", [v_shout, v_s]);\no += \">\";\no += b.esc(((s) => s)(v_s));\no += \"!</button>\";\nreturn o;\n}, []], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.component(\"c059847e.9\", c1, ((s) => s)(c2));\n  o += b.component(\"c059847e.8\", c1, ((s) => s)(c2));\n  o += b.component(\"c059847e.10\", c3, ((s) => s)(c2));\n}\nreturn o;\n}, [\"sb\", \"p\", \"t\", \"p\"]], [() => (b, v_Rename, v_s, ch) => {\nlet o = \"\";\no += \"<section\";\no += b.attr(\"aria-busy\", false, \"c059847e.4\", [v_Rename]);\no += \" title=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\nb.enter(\"c0\");\no += ch(b);\nb.leave();\no += \"</section>\";\nreturn o;\n}, []], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((profile) => (profile.get().Age >= 0n))(c0)) {\n  b.enter(\"i0b0\");\n  b.enter(\"c1\");\n  o += b.component(\"c059847e.12\", c1, ((p_Name) => p_Name)(c2), (b) => {\n    let o = \"\";\n    o += \"<input\";\n    o += b.bindField(\"field\", ((profile) => profile)(c0), (\"Name\"), \"\");\n    o += \"> <b\";\n    o += b.attr(\"aria-busy\", false, \"c059847e.2\", [c1]);\n    o += \">\";\n    o += b.text(\"c059847e.3\", [c0]);\n    o += \"</b>\";\n    b.enter(\"c2\");\n    o += b.component(\"c059847e.10\", c3, ((p_Name) => p_Name)(c2));\n    b.leave();\n    return o;\n  });\n  b.leave();\n  b.leave();\n}\nreturn o;\n}, [\"s{Name:t,Age:i,Score:f,Admin:b,Bio:t,Color:t}\", \"p\", \"t\", \"p\"]], [() => (b, v_Signups, v_Rename, v_s) => {\nlet o = \"\";\no += \"<form\";\no += b.formAttrs(v_Signups);\no += \"><input type=\\\"email\\\"\";\no += b.formField(v_Signups, (\"Email\"), \"value\", \"\");\no += \"><p\";\no += b.errorFor(v_Signups, (\"Email\"), false);\no += \">\";\no += b.text(\"c059847e.5\", [v_Signups]);\no += \"</p><button\";\no += b.attr(\"disabled\", false, \"c059847e.6\", [v_Rename]);\no += b.on(\"e\", \"click\", \"c059847e.7\", [v_Rename, v_s]);\no += \">\";\no += b.esc(((s) => s)(v_s));\no += \"</button></form>\";\nreturn o;\n}, []], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  b.enter(\"c1\");\n  o += b.component(\"c059847e.14\", c1, c2, ((s) => s)(c3));\n  b.leave();\n  b.enter(\"c2\");\n  o += b.component(\"c059847e.12\", c2, ((s) => s)(c3), (b) => {\n    let o = \"\";\n    b.enter(\"c3\");\n    o += b.component(\"c059847e.14\", c1, c2, ((s) => (s + \"!\"))(c3));\n    b.leave();\n    return o;\n  });\n  b.leave();\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"F\", \"p\", \"t\"]]]")
+	templstackui.RegisterScript("c059847e", "[[(Rename) => Rename.pending(), [\"p\"]], [(Rename, s) => async () => { (await Rename.call(s)); }, [\"p\", \"t\"]], [(Rename) => $.formatBool(Rename.pending()), [\"p\"]], [(profile) => profile.get().Name, [\"s{Name:t,Age:i,Score:f,Admin:b,Bio:t,Color:t}\"]], [(Rename) => $.formatBool(Rename.pending()), [\"p\"]], [(Signups) => Signups.error(\"Email\"), [\"F\"]], [(Rename) => Rename.pending(), [\"p\"]], [(Rename, s) => async () => { (await Rename.call(s)); }, [\"p\", \"t\"]], [() => (b, v_Rename, v_s) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.attr(\"disabled\", false, \"c059847e.0\", [v_Rename]);\no += b.on(\"e\", \"click\", \"c059847e.1\", [v_Rename, v_s]);\no += \">\";\no += b.esc(((s) => s)(v_s));\no += \"</button>\";\nreturn o;\n}, []], [() => (b, v_Rename, v_s) => {\nlet o = \"\";\no += \"<div>\";\nb.vary(1);\no += b.component(\"c059847e.8\", v_Rename, ((s) => s)(v_s));\nb.vary(-1);\no += \"</div>\";\nreturn o;\n}, []], [() => (b, v_shout, v_s) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.attr(\"aria-busy\", false, \"9ed4a95b.0\", [v_shout]);\no += b.on(\"e\", \"click\", \"9ed4a95b.1\", [v_shout, v_s]);\no += \">\";\no += b.esc(((s) => s)(v_s));\no += \"!</button>\";\nreturn o;\n}, []], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.vary(1);\n  o += b.component(\"c059847e.9\", c1, ((s) => s)(c2));\n  b.vary(-1);\n  b.vary(1);\n  o += b.component(\"c059847e.8\", c1, ((s) => s)(c2));\n  b.vary(-1);\n  b.vary(1);\n  o += b.component(\"c059847e.10\", c3, ((s) => s)(c2));\n  b.vary(-1);\n}\nreturn o;\n}, [\"sb\", \"p\", \"t\", \"p\"]], [() => (b, v_Rename, v_s, ch) => {\nlet o = \"\";\no += \"<section\";\no += b.attr(\"aria-busy\", false, \"c059847e.4\", [v_Rename]);\no += \" title=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\nb.enter(\"c0\");\no += ch(b);\nb.leave();\no += \"</section>\";\nreturn o;\n}, []], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((profile) => (profile.get().Age >= 0n))(c0)) {\n  b.enter(\"i0b0\");\n  b.vary(1);\n  b.enter(\"c1\");\n  o += b.component(\"c059847e.12\", c1, ((p_Name) => p_Name)(c2), (b) => {\n    let o = \"\";\n    b.vary(-1);\n    o += \"<input\";\n    o += b.bindField(\"field\", ((profile) => profile)(c0), (\"Name\"), \"\");\n    o += \"> <b\";\n    o += b.attr(\"aria-busy\", false, \"c059847e.2\", [c1]);\n    o += \">\";\n    o += b.text(\"c059847e.3\", [c0]);\n    o += \"</b>\";\n    b.vary(1);\n    b.enter(\"c2\");\n    o += b.component(\"c059847e.10\", c3, ((p_Name) => p_Name)(c2));\n    b.leave();\n    b.vary(-1);\n    b.vary(1);\n    return o;\n  });\n  b.leave();\n  b.vary(-1);\n  b.leave();\n}\nreturn o;\n}, [\"s{Name:t,Age:i,Score:f,Admin:b,Bio:t,Color:t}\", \"p\", \"t\", \"p\"]], [() => (b, v_Signups, v_Rename, v_s) => {\nlet o = \"\";\no += \"<form\";\no += b.formAttrs(v_Signups);\no += \"><input type=\\\"email\\\"\";\no += b.formField(v_Signups, (\"Email\"), \"value\", \"\");\no += \"><p\";\no += b.errorFor(v_Signups, (\"Email\"), false);\no += \">\";\no += b.text(\"c059847e.5\", [v_Signups]);\no += \"</p><button\";\no += b.attr(\"disabled\", false, \"c059847e.6\", [v_Rename]);\no += b.on(\"e\", \"click\", \"c059847e.7\", [v_Rename, v_s]);\no += \">\";\no += b.esc(((s) => s)(v_s));\no += \"</button></form>\";\nreturn o;\n}, []], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  b.vary(1);\n  b.enter(\"c1\");\n  o += b.component(\"c059847e.14\", c1, c2, ((s) => s)(c3));\n  b.leave();\n  b.vary(-1);\n  b.vary(1);\n  b.enter(\"c2\");\n  o += b.component(\"c059847e.12\", c2, ((s) => s)(c3), (b) => {\n    let o = \"\";\n    b.vary(-1);\n    b.vary(1);\n    b.enter(\"c3\");\n    o += b.component(\"c059847e.14\", c1, c2, ((s) => (s + \"!\"))(c3));\n    b.leave();\n    b.vary(-1);\n    b.vary(1);\n    return o;\n  });\n  b.leave();\n  b.vary(-1);\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"F\", \"p\", \"t\"]]]")
 	templstackref.RegisterCaptures("c059847e", [][]string{{"p"}, {"p", "t"}, {"p"}, {"s{Name:t,Age:i,Score:f,Admin:b,Bio:t,Color:t}"}, {"p"}, {"F"}, {"p"}, {"p", "t"}, {}, {}, {}, {"sb", "p", "t", "p"}, {}, {"s{Name:t,Age:i,Score:f,Admin:b,Bio:t,Color:t}", "p", "t", "p"}, {}, {"sb", "F", "p", "t"}})
 	templstackui.RegisterUses("c059847e", map[int][]string{11: {"9ed4a95b"}, 13: {"9ed4a95b"}}, map[string]string{"9ed4a95b": "b2abd123", "github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Shout": "52df8db7"})
 }

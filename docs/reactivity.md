@@ -18,8 +18,16 @@ One page to run: `examples/counter` (a derived value; `examples/README.md` lists
 | two-way | `bind:value` | none | `Bind(signal)` |
 | server data | `query(fn)` (SvelteKit) | `createResource` | `res.Get(ctx, args...)`, `docs/resources.md` |
 
-Reads are explicit (`Get()`), as in Solid. An effect names the value it
-watches, and its function is not tracked. `templstack generate` rewrites `Derived`,
+Reads are explicit (`Get()`), as in Solid. `Peek()` reads the same value
+untracked (Solid's `untrack`, Svelte's `untrack`): in the browser it
+subscribes nothing, and `templstack generate` counts it as no use of a key
+of URL state, so `{{ shown := State(ctx, q.Peek()) }}` seeds from the
+address without making `q` a render key (`docs/urlstate.md`, "Seeding from
+the address without a render key"). Nothing shows a later change of a
+peeked value unless you write it, with an `Effect` or a handler. `Peek`
+stands in a `{{ }}` statement outside every block and in a function
+literal; in markup and inside a block the generator refuses it. An effect
+names the value it watches, and its function is not tracked. `templstack generate` rewrites `Derived`,
 `Effect`, `Class` and `Style` into forms that tell the browser what to run;
 plain `templ generate` leaves them unrewritten, and the render of an `Effect`,
 `Class` or `Style` fails with a message that names `templstack generate`. An
@@ -43,6 +51,10 @@ render fails with `capture N is a signal created by another render; a signal
 belongs to the render that created it, so create it in the template, not in a
 package variable or a cached component`. This holds for `Bind`, `BindGroup`,
 `Derived`, `Effect` and every reactive expression.
+
+A navigation that changes a render key of the page renders it again, and
+its `State` values start again from their seeds, as on a fresh load: see
+`docs/urlstate.md`, "Render keys".
 
 A page or shard answer writes the value of each signal, derived value and form
 its bindings capture once, however many markers capture it: the markers refer
@@ -434,7 +446,7 @@ writes the value under it, shown when the layers end.
   its policy: a dropped click's guess goes, the run whose call goes on keeps
   its own. A run that reads a stream ends when `Each` returns; values the
   stream writes to the layered signal show only then. A handler whose shard
-  renders again while its call waits goes on (`docs/shards.md`, Updated in
+  renders again while its call waits goes on (`docs/shardstate.md`, Updated in
   place): its layer ends after the answer it writes, so the page goes from
   the guess to the answer; an `Effect` function's run stops at the call
   there, and the value from before shows.

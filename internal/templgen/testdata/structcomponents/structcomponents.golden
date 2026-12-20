@@ -10,11 +10,13 @@ testdata/structcomponents.Variable: stop=has an expression the browser cannot ru
 (() => {
 return [() => (b) => {
 let o = "";
-const v_n = b.state("i", (1n));
+const v_n = $.seed(b.state("i", (1n)), [], "ccadd5dc:0");
 b.enter("c0");
 o += b.component("ba2e5a25.2", ({"Title": ("t & <b>"), "Actions": ((a0) => (b) => b.component("ba2e5a25.3", a0))(("ok")), "Footer": ((b) => ""), "Count": 0n}));
 b.leave();
+b.vary(1);
 o += b.block("ba2e5a25.4", [v_n]);
+b.vary(-1);
 return o;
 }, []];
 })();
@@ -24,7 +26,7 @@ return [];
 == app_templ.go
 if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/structcomponents.Home"); templ_7745c5c3_Err != nil {
 if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "ba2e5a25.4", n); templ_7745c5c3_Err != nil {
-templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/structcomponents.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_n = b.state(\"i\", (1n));\nb.enter(\"c0\");\no += b.component(\"ba2e5a25.2\", ({\"Title\": (\"t & <b>\"), \"Actions\": ((a0) => (b) => b.component(\"ba2e5a25.3\", a0))((\"ok\")), \"Footer\": ((b) => \"\"), \"Count\": 0n}));\nb.leave();\no += b.block(\"ba2e5a25.4\", [v_n]);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/structcomponents.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_n = $.seed(b.state(\"i\", (1n)), [], \"ccadd5dc:0\");\nb.enter(\"c0\");\no += b.component(\"ba2e5a25.2\", ({\"Title\": (\"t & <b>\"), \"Actions\": ((a0) => (b) => b.component(\"ba2e5a25.3\", a0))((\"ok\")), \"Footer\": ((b) => \"\"), \"Count\": 0n}));\nb.leave();\nb.vary(1);\no += b.block(\"ba2e5a25.4\", [v_n]);\nb.vary(-1);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 == missing_templ.go
 == variable_templ.go
 == checked_templ.go

@@ -46,9 +46,9 @@ func Filter() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		query := State(ctx, "")
-		added := State(ctx, 0)
-		reverse := State(ctx, false)
+		query := templstackref.SeedKeys(State(ctx, ""), "9f16a37c:0")
+		added := templstackref.SeedKeys(State(ctx, 0), "9f16a37c:1")
+		reverse := templstackref.SeedKeys(State(ctx, false), "9f16a37c:2")
 		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
@@ -232,5 +232,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("6010925e", "[[(added) => () => { added.set($.add(added.get(), 1n)); }, [\"si\"]], [(reverse) => () => { reverse.set((!reverse.get())); }, [\"sb\"]]]")
 	templstackref.RegisterCaptures("6010925e", [][]string{{"si"}, {"sb"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/morph.Filter", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_query = b.state(\"t\", (\"\"));\nconst v_added = b.state(\"i\", (0n));\nconst v_reverse = b.state(\"b\", (false));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Updated in place</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Updated in place</h1><button class=\\\"add\\\"\";\no += b.on(\"e\", \"click\", \"6010925e.0\", [v_added]);\no += \">Add a row at the top</button> <button class=\\\"reverse\\\"\";\no += b.on(\"e\", \"click\", \"6010925e.1\", [v_reverse]);\no += \">Reverse</button>\";\no += b.island(\"component\", \"morph.rows\", [((query) => query)(v_query), ((added) => added)(v_added), ((reverse) => reverse)(v_reverse)], null);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/morph.Filter", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_query = $.seed(b.state(\"t\", (\"\")), [], \"9f16a37c:0\");\nconst v_added = $.seed(b.state(\"i\", (0n)), [], \"9f16a37c:1\");\nconst v_reverse = $.seed(b.state(\"b\", (false)), [], \"9f16a37c:2\");\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Updated in place</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Updated in place</h1><button class=\\\"add\\\"\";\no += b.on(\"e\", \"click\", \"6010925e.0\", [v_added]);\no += \">Add a row at the top</button> <button class=\\\"reverse\\\"\";\no += b.on(\"e\", \"click\", \"6010925e.1\", [v_reverse]);\no += \">Reverse</button>\";\no += b.island(\"component\", \"morph.rows\", [((query) => query)(v_query), ((added) => added)(v_added), ((reverse) => reverse)(v_reverse)], null);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

@@ -40,10 +40,11 @@ func BoundSelects(v string, choices []string, xs []Line) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "70da46be:0")
 		pick := State(ctx, v)
 		profile := State(ctx, Profile{Color: v})
 		lines := State(ctx, xs)
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "32229482.1", shown, pick, v, choices, profile, lines); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -533,7 +534,9 @@ func BoundSelects(v string, choices []string, xs []Line) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = MadeOptions(choices).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -704,6 +707,7 @@ func BoundSelects(v string, choices []string, xs []Line) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -752,7 +756,9 @@ func BoundSelects(v string, choices []string, xs []Line) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				templstackref.OpenSelectRef(ctx)
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = MadeOptions(choices).Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -788,6 +794,7 @@ func BoundSelects(v string, choices []string, xs []Line) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -796,6 +803,7 @@ func BoundSelects(v string, choices []string, xs []Line) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -938,15 +946,19 @@ func BoundSelectBlocks(v string, choices []string) templ.Component {
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "32229482.3", opts); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if len(opts.Get()) > 0 {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = MadeOptions(opts.Get()).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1026,6 +1038,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of cases_boundselect.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("32229482", "[[() => (b, v_choices) => {\nlet o = \"\";\n{\n  const s1 = ((choices) => choices)(v_choices);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_c = s1[i1];\n    o += \"<option\";\n    o += b.option(((c) => c)(v_c));\n    o += \">\";\n    o += b.esc(((c) => c)(v_c));\n  o += \"</option>\";\n  }\n}\nreturn o;\n}, []], [(c0, c1, c2, c3, c4, c5) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<select\";\n  o += b.bind(\"content\", ((pick) => pick)(c1), null, \"\");\n  o += \">\";\n  b.openSelect();\n  o += \"<option value=\\\" \\\"\";\n  o += b.optionSelected((\" \"));\n  o += \">blank</option> <option value=\\\"\\\"\";\n  o += b.optionSelected((\"\"));\n  o += \">none</option> <option value=\\\" a \\\"\";\n  o += b.optionSelected((\" a \"));\n  o += \">spaced</option> <option value=\\\"a  b\\\"\";\n  o += b.optionSelected((\"a  b\"));\n  o += \">double</option> <option value=\\\"?a=1&copy=2&amp;b\\\"\";\n  o += b.optionSelected((\"?a=1&copy=2&b\"));\n  o += \">legacy</option> <option\";\n  o += b.optionText((\"a  b\"));\n  o += \">a  b</option> <option\";\n  o += b.optionText((\"a \"));\n  o += \">a </option> <option value=\\\"a\\\"\";\n  o += b.optionSelected((\"a\"));\n  o += \" class=\\\"x\\\">a</option> <option\";\n  o += b.optionText((\"b\"));\n  o += \">b</option> <option\";\n  o += b.optionText((\"sky  blue\"));\n  o += \">sky  blue</option> <option\";\n  o += b.option(((v) => v)(c2));\n  o += \">\";\n  o += b.esc(((v) => v)(c2));\n  o += \"</option> <option\";\n  o += b.optionText(((v) => v)(c2));\n  o += \">\";\n  o += b.esc(((v) => v)(c2));\n  o += \"</option> <option value=\\\"a\\\"\";\n  o += b.optionSelected((\"a\"));\n  o += \">a again</option> \";\n  {\n    const s2 = ((choices) => choices)(c3);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_c = s2[i2];\n      o += \"<option\";\n      o += b.option(((c) => c)(v_c));\n      o += \">\";\n      o += b.esc(((c) => c)(v_c));\n    o += \"</option> \";\n    }\n  }\n  o += \"<optgroup label=\\\"g\\\">\";\n  if (((choices) => ($.length(choices) > 1n))(c3)) {\n    o += \"<option\";\n    o += b.optionText(((choices) => $.index(choices, 1n))(c3));\n    o += \">\";\n    o += b.esc(((choices) => $.index(choices, 1n))(c3));\n  o += \"</option>\";\n  }\n  o += \"</optgroup>\";\n  o += b.component(\"32229482.0\", ((choices) => choices)(c3));\n  b.closeSelect();\n  o += \"</select> <select\";\n  o += b.bindField(\"content\", ((profile) => profile)(c4), (\"Color\"), \"\");\n  o += \">\";\n  b.openSelect();\n  o += \"<option\";\n  o += b.optionText((\"red\"));\n  o += \">red</option><option\";\n  o += b.optionText((\"blue\"));\n  o += \">blue</option>\";\n  b.closeSelect();\n  o += \"</select> <textarea\";\n  o += b.bind(\"content\", ((pick) => pick)(c1), null, \"\");\n  o += \">\";\n  o += b.esc(b.boundText());\n  o += \"</textarea> <textarea\";\n  o += b.bindField(\"content\", ((profile) => profile)(c4), (\"Color\"), \"\");\n  o += \">\";\n  o += b.esc(b.boundText());\n  o += \"</textarea><ul>\";\n  o += b.list();\n  {\n    const s2 = ((lines) => lines.get())(c5);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_l = s2[i2];\n      b.row(o.length, String(((l_Key) => l_Key)(v_l[\"Key\"])));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(String(((l_Key) => l_Key)(v_l[\"Key\"])));\n      o += \"\\\"><select\";\n      o += b.bindAt(\"content\", ((lines) => lines)(c5), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Note\"), \"\");\n      o += \">\";\n      b.openSelect();\n      o += b.component(\"32229482.0\", ((choices) => choices)(c3));\n      o += \"<option\";\n      o += b.optionText((\"b\"));\n      o += \">b</option>\";\n      b.closeSelect();\n      o += \"</select></li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\no += \"</ul>\";\n}\nreturn o;\n}, [\"sb\", \"st\", \"t\", \"[t]\", \"s{Name:t,Age:i,Score:f,Admin:b,Bio:t,Color:t}\", \"s[{Key:i,Note:t,Qty:i,Done:b}]\"]], [(c0) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((opts) => opts.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_c = s1[i1];\n    o += \"<option\";\n    o += b.option(((c) => c)(v_c));\n    o += \">\";\n    o += b.esc(((c) => c)(v_c));\n  o += \"</option> \";\n  }\n}\nreturn o;\n}, [\"s[t]\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((opts) => ($.length(opts.get()) > 0n))(c0)) {\n  o += b.component(\"32229482.0\", ((opts) => opts.get())(c0));\n}\nreturn o;\n}, [\"s[t]\"]]]")
+	templstackui.RegisterScript("32229482", "[[() => (b, v_choices) => {\nlet o = \"\";\n{\n  const s1 = ((choices) => choices)(v_choices);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_c = s1[i1];\n    o += \"<option\";\n    o += b.option(((c) => c)(v_c));\n    o += \">\";\n    o += b.esc(((c) => c)(v_c));\n  o += \"</option>\";\n  }\n}\nreturn o;\n}, []], [(c0, c1, c2, c3, c4, c5) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<select\";\n  o += b.bind(\"content\", ((pick) => pick)(c1), null, \"\");\n  o += \">\";\n  b.openSelect();\n  o += \"<option value=\\\" \\\"\";\n  o += b.optionSelected((\" \"));\n  o += \">blank</option> <option value=\\\"\\\"\";\n  o += b.optionSelected((\"\"));\n  o += \">none</option> <option value=\\\" a \\\"\";\n  o += b.optionSelected((\" a \"));\n  o += \">spaced</option> <option value=\\\"a  b\\\"\";\n  o += b.optionSelected((\"a  b\"));\n  o += \">double</option> <option value=\\\"?a=1&copy=2&amp;b\\\"\";\n  o += b.optionSelected((\"?a=1&copy=2&b\"));\n  o += \">legacy</option> <option\";\n  o += b.optionText((\"a  b\"));\n  o += \">a  b</option> <option\";\n  o += b.optionText((\"a \"));\n  o += \">a </option> <option value=\\\"a\\\"\";\n  o += b.optionSelected((\"a\"));\n  o += \" class=\\\"x\\\">a</option> <option\";\n  o += b.optionText((\"b\"));\n  o += \">b</option> <option\";\n  o += b.optionText((\"sky  blue\"));\n  o += \">sky  blue</option> <option\";\n  o += b.option(((v) => v)(c2));\n  o += \">\";\n  o += b.esc(((v) => v)(c2));\n  o += \"</option> <option\";\n  o += b.optionText(((v) => v)(c2));\n  o += \">\";\n  o += b.esc(((v) => v)(c2));\n  o += \"</option> <option value=\\\"a\\\"\";\n  o += b.optionSelected((\"a\"));\n  o += \">a again</option> \";\n  {\n    const s2 = ((choices) => choices)(c3);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_c = s2[i2];\n      o += \"<option\";\n      o += b.option(((c) => c)(v_c));\n      o += \">\";\n      o += b.esc(((c) => c)(v_c));\n    o += \"</option> \";\n    }\n  }\n  o += \"<optgroup label=\\\"g\\\">\";\n  if (((choices) => ($.length(choices) > 1n))(c3)) {\n    o += \"<option\";\n    o += b.optionText(((choices) => $.index(choices, 1n))(c3));\n    o += \">\";\n    o += b.esc(((choices) => $.index(choices, 1n))(c3));\n  o += \"</option>\";\n  }\n  o += \"</optgroup>\";\n  b.vary(1);\n  o += b.component(\"32229482.0\", ((choices) => choices)(c3));\n  b.vary(-1);\n  b.closeSelect();\n  o += \"</select> <select\";\n  o += b.bindField(\"content\", ((profile) => profile)(c4), (\"Color\"), \"\");\n  o += \">\";\n  b.openSelect();\n  o += \"<option\";\n  o += b.optionText((\"red\"));\n  o += \">red</option><option\";\n  o += b.optionText((\"blue\"));\n  o += \">blue</option>\";\n  b.closeSelect();\n  o += \"</select> <textarea\";\n  o += b.bind(\"content\", ((pick) => pick)(c1), null, \"\");\n  o += \">\";\n  o += b.esc(b.boundText());\n  o += \"</textarea> <textarea\";\n  o += b.bindField(\"content\", ((profile) => profile)(c4), (\"Color\"), \"\");\n  o += \">\";\n  o += b.esc(b.boundText());\n  o += \"</textarea><ul>\";\n  b.vary(1);\n  o += b.list();\n  {\n    const s2 = ((lines) => lines.get())(c5);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_l = s2[i2];\n      b.row(o.length, String(((l_Key) => l_Key)(v_l[\"Key\"])));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(String(((l_Key) => l_Key)(v_l[\"Key\"])));\n      o += \"\\\"><select\";\n      o += b.bindAt(\"content\", ((lines) => lines)(c5), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Note\"), \"\");\n      o += \">\";\n      b.openSelect();\n      b.vary(1);\n      o += b.component(\"32229482.0\", ((choices) => choices)(c3));\n      b.vary(-1);\n      o += \"<option\";\n      o += b.optionText((\"b\"));\n      o += \">b</option>\";\n      b.closeSelect();\n      o += \"</select></li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.vary(-1);\no += \"</ul>\";\n}\nreturn o;\n}, [\"sb\", \"st\", \"t\", \"[t]\", \"s{Name:t,Age:i,Score:f,Admin:b,Bio:t,Color:t}\", \"s[{Key:i,Note:t,Qty:i,Done:b}]\"]], [(c0) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((opts) => opts.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_c = s1[i1];\n    o += \"<option\";\n    o += b.option(((c) => c)(v_c));\n    o += \">\";\n    o += b.esc(((c) => c)(v_c));\n  o += \"</option> \";\n  }\n}\nreturn o;\n}, [\"s[t]\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((opts) => ($.length(opts.get()) > 0n))(c0)) {\n  b.vary(1);\n  o += b.component(\"32229482.0\", ((opts) => opts.get())(c0));\n  b.vary(-1);\n}\nreturn o;\n}, [\"s[t]\"]]]")
 	templstackref.RegisterCaptures("32229482", [][]string{{}, {"sb", "st", "t", "[t]", "s{Name:t,Age:i,Score:f,Admin:b,Bio:t,Color:t}", "s[{Key:i,Note:t,Qty:i,Done:b}]"}, {"s[t]"}, {"s[t]"}})
 }

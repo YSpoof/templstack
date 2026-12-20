@@ -34,7 +34,7 @@ func Panel() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		on := rx.State(ctx, true)
+		on := templstackref.SeedKeys(rx.State(ctx, true), "ad654b04:0")
 		label := templstackref.DerivedRef[string](ctx, "223f50b1.0", rx.If(on.Get(), "on", "off"), on)
 		templ_7745c5c3_Err = templstackref.TextRef("223f50b1.1", label.Get(), label).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {

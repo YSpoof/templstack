@@ -38,8 +38,8 @@ func Order() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		price := State(ctx, 1999)
-		qty := State(ctx, 1500)
+		price := templstackref.SeedKeys(State(ctx, 1999), "ceb12927:0")
+		qty := templstackref.SeedKeys(State(ctx, 1500), "ceb12927:1")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

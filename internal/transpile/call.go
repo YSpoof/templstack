@@ -54,6 +54,10 @@ func (t *translator) call(c *ast.CallExpr) string {
 		if t.isSetOptimistic(sel) {
 			return t.setOptimistic(c, sel)
 		}
+		if t.method(sel, isSignal) == "Peek" {
+			// Not reactive: the read follows nothing (browser/expr.js).
+			return "$.peek(" + t.expr(sel.X) + ")"
+		}
 		if method := t.signalMethod(sel); method != "" {
 			t.reactive = t.reactive || method == "get"
 			if method == "set" {

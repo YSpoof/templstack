@@ -1,0 +1,53 @@
+package view
+
+import (
+	"context"
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// KeepServer reads its URL state page in a statement (a render key), so its
+// table lists the States of its region (member k): one at the top level, a
+// component that declares one in each case of a type switch, States Go
+// functions make, of this file and of a .go file, and a shard with a State
+// of its own, which member k leaves out. A type switch and a Go
+// function's State keep the page on the server: no view to compare, so
+// keepsites_test.go reads its member k.
+//
+//templstack:page
+//templstack:server a type switch and States Go functions make: member k of the server alone
+templ KeepServer() {
+	{{ page := Query(ctx, "page", 1) }}
+	{{ n := page.Get() }}
+	{{ top := State(ctx, 0) }}
+	{{ made := newKeepOpen(ctx) }}
+	{{ fromGo := goKeepOpen(ctx) }}
+	<p>{ strconv.Itoa(n) } { strconv.Itoa(top.Get()) } { strconv.FormatBool(made.Get()) } { strconv.FormatBool(fromGo.Get()) }</p>
+	switch v := keepKind(n).(type) {
+		case int:
+			@keepBox()
+		case string:
+			<p>{ v }</p>
+			@keepBox()
+	}
+	for range 2 {
+		{{ inRow := newKeepOpen(ctx) }}
+		<p>{ strconv.FormatBool(inRow.Get()) }</p>
+	}
+	@keepShard.Component()
+	@keepBox()
+}
+
+// KeepShardBody is a shard's component with its own State: of the shard's
+// scope, never in the page region's member k.
+templ KeepShardBody() {
+	{{ inShard := State(ctx, 0) }}
+	<p>{ strconv.Itoa(inShard.Get()) }</p>
+}
+
+// newKeepOpen makes a State of a constant seed: a Go function's, the same
+// call for every caller.
+func newKeepOpen(ctx context.Context) Signal[bool] {
+	return State(ctx, false)
+}

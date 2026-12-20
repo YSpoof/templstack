@@ -99,7 +99,7 @@ func (r *rewriter) assemble() (src []byte, errs, warns ErrorList) {
 	r.liveReads()
 	// The wrappers go first: an insertion applies before an edit at its
 	// offset.
-	edits = append(append(r.foreignSpreads(), r.renderKeyEdits()...), edits...)
+	edits = append(append(append(r.foreignSpreads(), r.renderKeyEdits()...), r.stateEdits()...), edits...)
 	r.queries()
 	r.refAttrs()
 	r.islandChildren()

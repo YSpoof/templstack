@@ -158,27 +158,36 @@ func PageAttrArgs() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		n := State(ctx, 0)
+		n := templstackref.SeedKeys(State(ctx, 0), "6f51e78a:0")
 		r := Ref(ctx)
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = pageButton(templstackref.OnRef(ctx, "click", "8b42853a.1", func() { n.Set(n.Get() + 1) }, n), `a & "b"`).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = pageButton(Join(r.Attr(), templ.Attributes{"id": "x", "data-a": "1"}, templ.Attributes{"data-a": "2"}), "c").Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = pageDialog(templstackref.OnRef(ctx, "close", "8b42853a.2", func() { n.Set(2) }, n)).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		m := State(ctx, "m")
+		m := templstackref.SeedKeys(State(ctx, "m"), "6f51e78a:1")
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "8b42853a.5", n, m); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if n.Get() >= 0 {
 			inner := State(ctx, 1)
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = pageButton(Join(templstackref.OnRef(ctx, "click", "8b42853a.3", func() { inner.Set(inner.Get() + 1) }, inner), templ.Attributes{"title": m.Get()}), m.Get()).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -187,6 +196,7 @@ func PageAttrArgs() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -198,7 +208,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of attrargs.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("8b42853a", "[[(own) => () => { own.focus(); }, [\"r\"]], [(n) => () => { n.set($.add(n.get(), 1n)); }, [\"si\"]], [(n) => () => { n.set(2n); }, [\"si\"]], [(inner) => () => { inner.set($.add(inner.get(), 1n)); }, [\"si\"]], [() => (b, v_attrs, v_s) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += v_attrs;\no += \">\";\no += b.esc(((s) => s)(v_s));\no += \"</button>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() >= 0n))(c0)) {\n  b.enter(\"i0b0\");\n  const v_inner = b.state(\"i\", (1n));\n  b.enter(\"c1\");\n  o += b.component(\"8b42853a.4\", (b.on(\"e\", \"click\", \"8b42853a.3\", [v_inner]) + ((a0) => \" title=\\\"\" + b.esc(a0) + \"\\\"\")(((m) => m.get())(c1))), ((m) => m.get())(c1));\n  b.leave();\n  b.enter(\"c2\");\n  o += b.component(\"8b42853a.4\", (\"\"), (\"e\"));\n  b.leave();\n  b.leave();\n}\nreturn o;\n}, [\"si\", \"st\"]]]")
+	templstackui.RegisterScript("8b42853a", "[[(own) => () => { own.focus(); }, [\"r\"]], [(n) => () => { n.set($.add(n.get(), 1n)); }, [\"si\"]], [(n) => () => { n.set(2n); }, [\"si\"]], [(inner) => () => { inner.set($.add(inner.get(), 1n)); }, [\"si\"]], [() => (b, v_attrs, v_s) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += v_attrs;\no += \">\";\no += b.esc(((s) => s)(v_s));\no += \"</button>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() >= 0n))(c0)) {\n  b.enter(\"i0b0\");\n  const v_inner = $.seed(b.state(\"i\", (1n)), null);\n  b.vary(1);\n  b.enter(\"c1\");\n  o += b.component(\"8b42853a.4\", (b.on(\"e\", \"click\", \"8b42853a.3\", [v_inner]) + ((a0) => \" title=\\\"\" + b.esc(a0) + \"\\\"\")(((m) => m.get())(c1))), ((m) => m.get())(c1));\n  b.leave();\n  b.vary(-1);\n  b.enter(\"c2\");\n  o += b.component(\"8b42853a.4\", (\"\"), (\"e\"));\n  b.leave();\n  b.leave();\n}\nreturn o;\n}, [\"si\", \"st\"]]]")
 	templstackref.RegisterCaptures("8b42853a", [][]string{{"r"}, {"si"}, {"si"}, {"si"}, {}, {"si", "st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageAttrArgs", "(() => {\nconst k0 = () => (b, v_attrs) => {\nlet o = \"\";\nconst v_own = b.ref();\no += \"<dialog\";\no += (b.refAttr(v_own) + v_attrs);\no += b.on(\"t\", \"mount\", \"8b42853a.0\", [v_own]);\no += \">d</dialog>\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nconst v_n = b.state(\"i\", (0n));\nconst v_r = b.ref();\nb.enter(\"c0\");\no += b.component(\"8b42853a.4\", b.on(\"e\", \"click\", \"8b42853a.1\", [v_n]), (\"a & \\\"b\\\"\"));\nb.leave();\nb.enter(\"c1\");\no += b.component(\"8b42853a.4\", (b.refAttr(v_r) + ((a0, a1) => \" data-a=\\\"\" + b.esc(a1) + \"\\\"\" + \" id=\\\"\" + b.esc(a0) + \"\\\"\")((\"x\"), (\"1\")) + ((a0) => \" data-a=\\\"\" + b.esc(a0) + \"\\\"\")((\"2\"))), (\"c\"));\nb.leave();\nb.enter(\"c2\");\no += b.component(k0, b.on(\"e\", \"close\", \"8b42853a.2\", [v_n]));\nb.leave();\nconst v_m = b.state(\"t\", (\"m\"));\no += b.block(\"8b42853a.5\", [v_n, v_m]);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageAttrArgs", "(() => {\nconst k0 = () => (b, v_attrs) => {\nlet o = \"\";\nconst v_own = b.ref();\no += \"<dialog\";\no += (b.refAttr(v_own) + v_attrs);\no += b.on(\"t\", \"mount\", \"8b42853a.0\", [v_own]);\no += \">d</dialog>\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nconst v_n = $.seed(b.state(\"i\", (0n)), [], \"6f51e78a:0\");\nconst v_r = b.ref();\nb.vary(1);\nb.enter(\"c0\");\no += b.component(\"8b42853a.4\", b.on(\"e\", \"click\", \"8b42853a.1\", [v_n]), (\"a & \\\"b\\\"\"));\nb.leave();\nb.vary(-1);\nb.vary(1);\nb.enter(\"c1\");\no += b.component(\"8b42853a.4\", (b.refAttr(v_r) + ((a0, a1) => \" data-a=\\\"\" + b.esc(a1) + \"\\\"\" + \" id=\\\"\" + b.esc(a0) + \"\\\"\")((\"x\"), (\"1\")) + ((a0) => \" data-a=\\\"\" + b.esc(a0) + \"\\\"\")((\"2\"))), (\"c\"));\nb.leave();\nb.vary(-1);\nb.vary(1);\nb.enter(\"c2\");\no += b.component(k0, b.on(\"e\", \"close\", \"8b42853a.2\", [v_n]));\nb.leave();\nb.vary(-1);\nconst v_m = $.seed(b.state(\"t\", (\"m\")), [], \"6f51e78a:1\");\nb.vary(1);\no += b.block(\"8b42853a.5\", [v_n, v_m]);\nb.vary(-1);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

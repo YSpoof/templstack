@@ -11,6 +11,8 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import "strconv"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 // RichTable is the heavy-page subject: a table of rich rows, a pure view of
 // its parameter.
 func RichTable(rows []Row) templ.Component {
@@ -34,12 +36,16 @@ func RichTable(rows []Row) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		for _, r := range rows {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = richRow(r).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</tbody></table>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

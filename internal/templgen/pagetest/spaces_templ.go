@@ -35,8 +35,8 @@ func Spaces() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		a := State(ctx, 1)
-		b := State(ctx, 2)
+		a := templstackref.SeedKeys(State(ctx, 1), "c51aabbb:0")
+		b := templstackref.SeedKeys(State(ctx, 2), "c51aabbb:1")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

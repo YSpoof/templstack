@@ -1,0 +1,20 @@
+package renderkeys
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Dialog opens a dialog by its address: its keys seed shown with Peek and
+// an Effect follows them: no render key.
+//
+//templstack:page
+templ Dialog() {
+	{{ add := QueryFlag(ctx, "add") }}
+	{{ rename := Query(ctx, "renameModel", "") }}
+	{{ shown := State(ctx, shownDialog(add.Peek(), rename.Peek())) }}
+	@Effect(rename.Get(), func(v string) { shown.Set(v) })
+	<p>{ shown.Get() }</p>
+	<a href="?renameModel=1">rename</a>
+	<button { on.Click(func() { rename.Set(""); add.Set(false) })... }>close</button>
+}

@@ -57,6 +57,7 @@ func SwitchState(phase0 string, x0, y0 int) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		phase := State(ctx, phase0)
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "9e23afc8.5", phase, x0, y0); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -139,6 +140,7 @@ func SwitchState(phase0 string, x0, y0 int) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -167,6 +169,7 @@ func SwitchDerived(n0 int) templ.Component {
 		ctx = templ.ClearChildren(ctx)
 		n := State(ctx, n0)
 		v := templstackref.DerivedRef(ctx, "9e23afc8.2", Listen{Phase: phaseOf(n.Get()), Count: n.Get()}, n)
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "9e23afc8.6", v, n); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -200,6 +203,7 @@ func SwitchDerived(n0 int) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -226,6 +230,7 @@ func SwitchKind(kind, cur0 string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		cur := State(ctx, cur0)
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "9e23afc8.7", kind, cur); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -267,6 +272,7 @@ func SwitchKind(kind, cur0 string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -351,6 +357,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of cases_switches.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("9e23afc8", "[[(x) => x.get(), [\"si\"]], [(y) => y.get(), [\"si\"]], [(n$1) => { const phaseOf = (n) => { switch (true) { case (n === 0n): { return \"listening\"; } break; case (n > 0n): { return \"matched\"; } break; } return \"idle\"; }; return ({Phase: phaseOf(n$1.get()), Count: n$1.get()}); }, [\"si\"]], [(v) => v.get().Count, [\"s{Phase:t,Count:i}\"]], [(cur) => cur.get(), [\"st\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\n{\n  const t1 = true;\n  if ((t1 === ((phase) => (phase.get() === \"listening\"))(c0))) {\n    b.enter(\"s0b0\");\n    const v_x = b.state(\"i\", ((x0) => x0)(c1));\n    o += \"<input type=\\\"number\\\"\";\n    o += b.bind(\"value\", ((x) => x)(v_x), null, \"\");\n    o += \"> <i>\";\n    o += b.text(\"9e23afc8.0\", [v_x]);\n    o += \"</i>\";\n    b.leave();\n  } else if ((t1 === ((phase) => (phase.get() === \"matched\"))(c0)) || (t1 === ((phase) => (phase.get() === \"done\"))(c0))) {\n    b.enter(\"s0b1\");\n    const v_y = b.state(\"i\", ((y0) => y0)(c2));\n    o += \"<input type=\\\"number\\\"\";\n    o += b.bind(\"value\", ((y) => y)(v_y), null, \"\");\n    o += \"> <u>\";\n    o += b.text(\"9e23afc8.1\", [v_y]);\n    o += \"</u>\";\n    b.leave();\n  } else {\n    b.enter(\"s0b2\");\n    o += \"<p>idle</p>\";\n    b.leave();\n  }\n}\nreturn o;\n}, [\"st\", \"i\", \"i\"]], [(c0, c1) => (b) => {\nlet o = \"\";\n{\n  const t1 = true;\n  if ((t1 === ((v) => (v.get().Phase === \"listening\"))(c0))) {\n  o += \"<p>listening</p>\";\n  } else if ((t1 === ((v) => (v.get().Phase === \"matched\"))(c0))) {\n    o += \"<p>\";\n    o += b.text(\"9e23afc8.3\", [c0]);\n  o += \" matches</p>\";\n  } else if ((t1 === ((n) => (n.get() < (-5n)))(c1))) {\n  o += \"<p>far</p>\";\n  } else {\n  o += \"<p>idle</p>\";\n  }\n}\nreturn o;\n}, [\"s{Phase:t,Count:i}\", \"si\"]], [(c0, c1) => (b) => {\nlet o = \"\";\n{\n  const t1 = ((kind) => kind)(c0);\n  if ((t1 === ((cur) => cur.get())(c1))) {\n    o += \"<p>current \";\n    o += b.esc(((kind) => kind)(c0));\n  o += \"</p>\";\n  } else if ((t1 === (\"b\"))) {\n  o += \"<p>b</p>\";\n  } else {\n    o += \"<p>other \";\n    o += b.text(\"9e23afc8.4\", [c1]);\n  o += \"</p>\";\n  }\n}\nreturn o;\n}, [\"t\", \"st\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\n{\n  const t1 = ((v) => v.get())(c0);\n  if ($.equal(t1, ((first) => first)(c1))) {\n    o += \"<p>first \";\n    o += b.esc(((first_Phase) => first_Phase)(c2));\n    o += \" \";\n    o += b.esc(String(((first_Count) => first_Count)(c3)));\n  o += \"</p>\";\n  } else if ($.equal(t1, (({Phase: \"matched\", Count: 2n})))) {\n  o += \"<p>two</p>\";\n  } else {\n  o += \"<p>other</p>\";\n  }\n}\nreturn o;\n}, [\"s{Phase:t,Count:i}\", \"{Phase:t,Count:i}\", \"t\", \"i\"]]]")
+	templstackui.RegisterScript("9e23afc8", "[[(x) => x.get(), [\"si\"]], [(y) => y.get(), [\"si\"]], [(n$1) => { const phaseOf = (n) => { switch (true) { case (n === 0n): { return \"listening\"; } break; case (n > 0n): { return \"matched\"; } break; } return \"idle\"; }; return ({Phase: phaseOf(n$1.get()), Count: n$1.get()}); }, [\"si\"]], [(v) => v.get().Count, [\"s{Phase:t,Count:i}\"]], [(cur) => cur.get(), [\"st\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\n{\n  const t1 = true;\n  if ((t1 === ((phase) => (phase.get() === \"listening\"))(c0))) {\n    b.enter(\"s0b0\");\n    const v_x = $.seed(b.state(\"i\", ((x0) => x0)(c1)), null);\n    o += \"<input type=\\\"number\\\"\";\n    o += b.bind(\"value\", ((x) => x)(v_x), null, \"\");\n    o += \"> <i>\";\n    o += b.text(\"9e23afc8.0\", [v_x]);\n    o += \"</i>\";\n    b.leave();\n  } else if ((t1 === ((phase) => (phase.get() === \"matched\"))(c0)) || (t1 === ((phase) => (phase.get() === \"done\"))(c0))) {\n    b.enter(\"s0b1\");\n    const v_y = $.seed(b.state(\"i\", ((y0) => y0)(c2)), null);\n    o += \"<input type=\\\"number\\\"\";\n    o += b.bind(\"value\", ((y) => y)(v_y), null, \"\");\n    o += \"> <u>\";\n    o += b.text(\"9e23afc8.1\", [v_y]);\n    o += \"</u>\";\n    b.leave();\n  } else {\n    b.enter(\"s0b2\");\n    o += \"<p>idle</p>\";\n    b.leave();\n  }\n}\nreturn o;\n}, [\"st\", \"i\", \"i\"]], [(c0, c1) => (b) => {\nlet o = \"\";\n{\n  const t1 = true;\n  if ((t1 === ((v) => (v.get().Phase === \"listening\"))(c0))) {\n  o += \"<p>listening</p>\";\n  } else if ((t1 === ((v) => (v.get().Phase === \"matched\"))(c0))) {\n    o += \"<p>\";\n    o += b.text(\"9e23afc8.3\", [c0]);\n  o += \" matches</p>\";\n  } else if ((t1 === ((n) => (n.get() < (-5n)))(c1))) {\n  o += \"<p>far</p>\";\n  } else {\n  o += \"<p>idle</p>\";\n  }\n}\nreturn o;\n}, [\"s{Phase:t,Count:i}\", \"si\"]], [(c0, c1) => (b) => {\nlet o = \"\";\n{\n  const t1 = ((kind) => kind)(c0);\n  if ((t1 === ((cur) => cur.get())(c1))) {\n    o += \"<p>current \";\n    o += b.esc(((kind) => kind)(c0));\n  o += \"</p>\";\n  } else if ((t1 === (\"b\"))) {\n  o += \"<p>b</p>\";\n  } else {\n    o += \"<p>other \";\n    o += b.text(\"9e23afc8.4\", [c1]);\n  o += \"</p>\";\n  }\n}\nreturn o;\n}, [\"t\", \"st\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\n{\n  const t1 = ((v) => v.get())(c0);\n  if ($.equal(t1, ((first) => first)(c1))) {\n    o += \"<p>first \";\n    o += b.esc(((first_Phase) => first_Phase)(c2));\n    o += \" \";\n    o += b.esc(String(((first_Count) => first_Count)(c3)));\n  o += \"</p>\";\n  } else if ($.equal(t1, (({Phase: \"matched\", Count: 2n})))) {\n  o += \"<p>two</p>\";\n  } else {\n  o += \"<p>other</p>\";\n  }\n}\nreturn o;\n}, [\"s{Phase:t,Count:i}\", \"{Phase:t,Count:i}\", \"t\", \"i\"]]]")
 	templstackref.RegisterCaptures("9e23afc8", [][]string{{"si"}, {"si"}, {"si"}, {"s{Phase:t,Count:i}"}, {"st"}, {"st", "i", "i"}, {"s{Phase:t,Count:i}", "si"}, {"t", "st"}, {"s{Phase:t,Count:i}", "{Phase:t,Count:i}", "t", "i"}})
 }

@@ -29,6 +29,6 @@ curl -X POST -H 'Content-Type: application/json' -H 'X-Templstack-Request: 1' \
   browser sent, and the values the server ignores or refuses.
 
 State made inside a shard travels with every request, so it must stay small;
-the limits are in `docs/shards.md` (Limits today). Read `docs/shards.md`
+the limits are in `docs/shards.md` (Limits today). Read `docs/shardstate.md`
 (State inside a shard). After editing, regenerate:
 `go run ./cmd/templstack generate examples/shard_state`.

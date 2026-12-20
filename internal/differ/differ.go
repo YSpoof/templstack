@@ -160,8 +160,9 @@ func runRow(c *cdp, sc *scout, tree Tree, page Page) row {
 	if r.skip != "" {
 		return r
 	}
-	r.a = runPage(c, "server", r.start, r.target)
-	r.b = runPage(c, "browser", r.start, r.target)
+	view := sc.views[listForm(page.Pattern)]
+	r.a = runPage(c, "server", r.start, r.target, view)
+	r.b = runPage(c, "browser", r.start, r.target, view)
 	csr := slices.Contains(sc.csr, listForm(page.Pattern))
 	r.cmp = compare(r.a, r.b, csr)
 	if isKnown {

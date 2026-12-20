@@ -45,8 +45,9 @@ func PageBlocks() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		open := State(ctx, true)
-		size := State(ctx, 3)
+		open := templstackref.SeedKeys(State(ctx, true), "dbefcd12:0")
+		size := templstackref.SeedKeys(State(ctx, 3), "dbefcd12:1")
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "2f506815.1", open); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -70,6 +71,7 @@ func PageBlocks() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -146,7 +148,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of blocks.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("2f506815", "[[(inner) => inner.get(), [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  b.enter(\"i0b0\");\n  const v_inner = b.state(\"i\", (7n));\n  o += \"<section>\";\n  o += b.text(\"2f506815.0\", [v_inner]);\n  o += \"</section>\";\n  b.leave();\n} else {\n  b.enter(\"i0b1\");\n  o += \"<p>closed</p>\";\n  b.leave();\n}\nreturn o;\n}, [\"sb\"]], [(c0, c1) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((Rows, size) => Rows.get(size.get()))(c0, c1);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_r = s1[i1];\n    b.row(o.length, ((r_ID) => r_ID)(v_r[\"ID\"]));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((r_ID) => r_ID)(v_r[\"ID\"]));\n    o += \"\\\">\";\n    o += b.esc(((r_Title) => r_Title)(v_r[\"Title\"]));\n    o += \" \";\n    o += b.esc(((r_N) => $.itoa(r_N))(v_r[\"N\"]));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"q\", \"si\"]]]")
+	templstackui.RegisterScript("2f506815", "[[(inner) => inner.get(), [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  b.enter(\"i0b0\");\n  const v_inner = $.seed(b.state(\"i\", (7n)), null);\n  o += \"<section>\";\n  o += b.text(\"2f506815.0\", [v_inner]);\n  o += \"</section>\";\n  b.leave();\n} else {\n  b.enter(\"i0b1\");\n  o += \"<p>closed</p>\";\n  b.leave();\n}\nreturn o;\n}, [\"sb\"]], [(c0, c1) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((Rows, size) => Rows.get(size.get()))(c0, c1);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_r = s1[i1];\n    b.row(o.length, ((r_ID) => r_ID)(v_r[\"ID\"]));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((r_ID) => r_ID)(v_r[\"ID\"]));\n    o += \"\\\">\";\n    o += b.esc(((r_Title) => r_Title)(v_r[\"Title\"]));\n    o += \" \";\n    o += b.esc(((r_N) => $.itoa(r_N))(v_r[\"N\"]));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"q\", \"si\"]]]")
 	templstackref.RegisterCaptures("2f506815", [][]string{{"si"}, {"sb"}, {"q", "si"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageBlocks", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_open = b.state(\"b\", (true));\nconst v_size = b.state(\"i\", (3n));\no += b.block(\"2f506815.1\", [v_open]);\no += \"<ul>\";\no += b.block(\"2f506815.2\", [c0, v_size]);\no += \"</ul>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nconst v_size = ((v) => ({ get: () => v }))((3n));\nreturn [[0, [((size) => size.get())(v_size)]]];\n}", []string{"Rows"}, func() []any { return []any{Rows} })
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageBlocks", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_open = $.seed(b.state(\"b\", (true)), [], \"dbefcd12:0\");\nconst v_size = $.seed(b.state(\"i\", (3n)), [], \"dbefcd12:1\");\nb.vary(1);\no += b.block(\"2f506815.1\", [v_open]);\nb.vary(-1);\no += \"<ul>\";\no += b.block(\"2f506815.2\", [c0, v_size]);\no += \"</ul>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nconst v_size = ((v) => ({ get: () => v }))((3n));\nreturn [[0, [((size) => size.get())(v_size)]]];\n}", []string{"Rows"}, func() []any { return []any{Rows} })
 }

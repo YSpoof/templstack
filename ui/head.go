@@ -83,7 +83,8 @@ func headAttribute(ctx context.Context) string {
 // the placeholder and without the render's token wherever it occurs, with
 // the response's policy (responsePolicy) folded in, and the frame digest
 // (hs.frame) as data-templstack-frame when there is one, and
-// data-templstack-flashed when the render got a flash (hs.flashed). A page
+// data-templstack-flashed when the render got a flash (hs.flashed), and
+// data-templstack-keepstate with render.KeepState on. A page
 // without a head element gets none of them: the browser then loads it as a
 // document. The error is placeHead's.
 func finishHead(html []byte, hs *headState, rc *render.Context, policy string) ([]byte, error) {
@@ -105,6 +106,9 @@ func finishHead(html []byte, hs *headState, rc *render.Context, policy string) (
 		}
 		if hs.flashed {
 			attr += ` data-templstack-flashed`
+		}
+		if render.KeepState {
+			attr += ` data-templstack-keepstate`
 		}
 		if hs.parts != "" {
 			attr += ` data-templstack-frameparts="` + strings.ReplaceAll(hs.parts, `"`, "&#34;") + `"`

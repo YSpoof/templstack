@@ -52,7 +52,7 @@ Reading order for a newcomer:
 | [forms](forms) | a form that works without JavaScript and in place: `ui.NewForm`, `ui.Invalid`, `Error`, `Values`, `Field` and `ErrorFor` (name, kept value, `aria-invalid`, `aria-describedby`), `ui.Sensitive` for a password never given back, `Pending`, `Failed`; a dialog that stays (`cx.Stay`, `Reset`), flash messages (`ui.Flash`, `ui.Flashed`, a toast filled by `on.Flash`); one form per row with `Form.At`, busy and failing per row | `docs/forms.md`, `docs/formfields.md`, `docs/sessions.md` |
 | [get_forms](get_forms) | a GET form followed in place, `data-templstack-replace` tabs, a `data-templstack-noscroll` pager | `docs/navigation.md` |
 | [handler_options](handler_options) | options of handlers and bindings: `on.Prevent`, `on.Stop`, `on.Once`, `on.Self`, `on.Capture`, `on.Keys`, `on.Debounce`, `on.Throttle`, `on.Outside`, `e.PreventDefault()` in a picker, `Bind` with `Debounce` or `Lazy` | `docs/handleroptions.md`, `docs/templates.md` |
-| [keep](keep) | `Keep()`: an element kept whole through a shard's render again, and a kept `class` | `docs/shards.md` |
+| [keep](keep) | `Keep()`: an element kept whole through a shard's render again, and a kept `class` | `docs/shardstate.md` |
 | [keep_nav](keep_nav) | `Keep()` across a navigation in place: a panel that stays the same node with its typed text, scroll and frame; a menu that keeps `open` | `docs/navigation.md` |
 | [language](language) | `cx.RefreshPage`: a language switch kept in a cookie, the page rendered again in place, what the visitor entered into bound controls with an id kept; a row removed on the server keeps the ticks on their own rows | `docs/refresh.md` |
 | [layouts](layouts) | nested layouts, `bare`, `root`, groups, the error page of a directory; a sidebar whose count, open group, typed text and clock survive navigation between pages of the same layouts | `docs/layouts.md`, `docs/routing.md`, `docs/navigation.md` |
@@ -67,7 +67,7 @@ Reading order for a newcomer:
 | [marks](marks) | the pending mark of a slow navigation and the current-page mark, shown by CSS | `docs/navigation.md` |
 | [middleware](middleware) | a `middleware.go` guarding a directory's pages, a procedure, a shard and the code below it, and a logger at the root marked `publiccode`, whose code stays public | `docs/server.md`, `docs/middleware.md` |
 | [money](money) | package functions in reactive expressions: `1.234,56` read into cents with `strings.Split`, `strings.ReplaceAll` and `ParseInt`, a line total rounded half up, `R$ 1.851,84`, the same Go on the server and in the browser | `docs/functions.md`, `docs/expressions.md` |
-| [morph](morph) | a shard updated in place: focus and typed text kept, keyed rows with `data-templstack-key` | `docs/shards.md` |
+| [morph](morph) | a shard updated in place: focus and typed text kept, keyed rows with `data-templstack-key` | `docs/shardstate.md` |
 | [navigation](navigation) | links followed in place, `ui.Go`, `ui.Replace`, `ui.Back` (and `ui.BackOr`), `data-templstack-reload` | `docs/navigation.md`, `docs/redirects.md` |
 | [optimistic](optimistic) | `SetOptimistic`: the new state at once, the server's answer after it, the old state back after a failure | `docs/reactivity.md` |
 | [own_worker](own_worker) | the application's own service worker: `serviceWorker.js` as `Source`, importing `version`, `buildFiles`, `publicFiles` | `docs/serviceworker.md` |
@@ -87,7 +87,7 @@ Reading order for a newcomer:
 | [service_worker](service_worker) | the built-in service worker: the tree's generated `ServiceWorker`, files listed in `PublicFiles`, a web manifest | `docs/serviceworker.md` |
 | [sessions](sessions) | sign-in and sign-out: `ui.StartSession`, `ui.Session`, `ui.EndSession`, a store in memory | `docs/sessions.md` |
 | [shard_options](shard_options) | when a shard asks the server: `ui.Debounce`, `ui.Every`, `Lazy` | `docs/shardoptions.md` |
-| [shard_state](shard_state) | state declared inside a shard, kept across its renders | `docs/shards.md` |
+| [shard_state](shard_state) | state declared inside a shard, kept across its renders | `docs/shardstate.md` |
 | [shards](shards) | a shard with signal and plain arguments, two instances of it, `Pending` and `Failed` | `docs/shards.md` |
 | [shared_funcs](shared_funcs) | input masks of one helper package of the module, `masks.CPF` and `masks.Phone`, called from the handlers of pages in two packages | `docs/functions.md` |
 | [single_page](single_page) | one page served with `ui.Page`, no route tree | `docs/templates.md` |

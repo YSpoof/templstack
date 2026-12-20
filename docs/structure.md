@@ -55,7 +55,7 @@ changes, the new markup is morphed into the region and bound again, as a
 shard's answer is (`docs/shards.md`), in the same microtask as the change,
 once for several changes in one handler. Its body's effects, restarting
 triggers and their `ui.After` timers end with the body, while a handler's run
-and its timers belong to the page, as in a shard (`docs/shards.md`, "Updated
+and its timers belong to the page, as in a shard (`docs/shardstate.md`, "Updated
 in place").
 
 The browser's markup equals the server's for the same values, byte for
@@ -349,6 +349,7 @@ app.templ:12:3: warning: reads state but is rendered once on the server; the bro
 | `ui.Request(ctx)`, `ui.Cookie(ctx, …)`, `ui.Flashed(ctx)`, `ui.Session(ctx)` and a value of the request (URL, query, header) | ui.Request(ctx).URL.Path reads the request: take the path from the page's parameters, the query from URL state (Query), cookies, headers, the session or the viewer from a resource; or mark the component //templstack:server |
 | a `Derived` that reads no state, or outside `{{ d := Derived(ctx, expr) }}` | declares a derived value that reads no state: write {{ x := expr }}; declares a derived value |
 | `Query`, `QueryFlag`, `LocalStorage`, `SessionStorage`, `Memory`, `Snapshot` declared inside | declares Query inside a block, which renders again in the browser: declare it at page level |
+| `s.Peek()` outside a function literal (in markup outside every block too: an ERROR at generation) | s.Peek() reads the value without following it, which a {{ }} statement outside every block (a State's seed, a value computed once) and a function literal (a handler, an Effect's function) are for; in markup and inside a block, which the browser renders again from what they read, read it with Get |
 | `State` or `Ref` inside a shard (also in a component the block calls), or in a row without a key | declares state inside a shard; ... in a row whose element has no data-templstack-key or id |
 | a component of another module (another `go.mod`, the framework's packages) | calls X, a component of another module |
 | a component of another package of the module whose package does not generate | calls X, whose package does not generate: ERROR |

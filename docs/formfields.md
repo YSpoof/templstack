@@ -57,13 +57,17 @@ instance that the page shows, what the visitor sent there:
 | `<input>` of a text-like type (`text`, `email`, `number`, `hidden`, none...) | `value`: the text sent, as typed (`0`, `042`, and `abc` beside `is not a whole number`); nothing for a sensitive field |
 | `<input type="checkbox">`, `type="radio"` | `checked` when the field's name was sent with its own `value` (`on` without one); in a checkbox group over a slice, each box sent |
 | `<input type="password">`, `type="file"` | no value: a password is never written back, sensitive or not (below), and a file input always comes back empty |
-| `<select>` | `selected` on the first option whose value is the text sent, none when no option holds it. The `selected` your options write (`selected?={ c == initial.Plan }`: an edit form's initial value) holds while nothing was sent, and gives way to the option sent after a failure; options a block inside the select renders (an `if` or a `for` over state) keep the author's after a failure too: put the whole select inside the block, or keep the options outside one ("A bound select or textarea", `docs/bindings.md`) |
+| `<select>` | `selected` on the first option whose value is the text sent, as sent, whatever the field's type (a `bool` field's `false`, `true` or `on`, an `int` field's text as typed), none when no option holds it. The `selected` your options write (`selected?={ c == initial.Plan }`: an edit form's initial value, or a disabled placeholder) holds while nothing was sent for the field, also after a failure that did not send it, and gives way to the option sent, or to none when the text sent matches no option (the browser then shows the first enabled one); options a block inside the select renders (an `if` or a `for` over state) keep the author's after a failure too: put the whole select inside the block, or keep the options outside one ("A bound select or textarea", `docs/bindings.md`) |
 | `<textarea>` | the text sent as its content, when the template leaves it empty; content you write (`{ v.Notes }` from `f.Values`) stays |
 
-After `ui.Again` the input is the function's, not what was sent: a
-text-like input shows the field's value (a number in its shortest form,
-nothing for the zero value), and a checkbox or radio is checked when its
-own value decodes to the field's value other than the zero value.
+After `ui.Again` the input is the function's, not what was sent, and the
+controls show its values: a text-like input the field's value (a number in
+its shortest form), a select the option of the field's value as the same
+form writes it (a `bool` field's `true` or `false`), a checkbox or radio
+checked when its own value decodes to the field's value. The zero value
+shows only for a field the submission sent (`0`, `false`: the visitor's
+"No" stays chosen); a field it did not send shows nothing for the zero
+value, and a select keeps the `selected` your options write.
 
 A field written with `<input type="password">` and `Field` is sensitive
 without `ui.Sensitive`, in every form of its input type: `templstack
@@ -77,7 +81,13 @@ its own. A type declared inside a function is another type than the
 package's of the same name. A path the generator cannot follow (no
 constant, no parameter), or an unexported input type of another package,
 stops the block or view that holds it; the server still keeps a password
-it renders out of the page's table.
+it renders out of the page's table. Such a field written, in one render,
+both as a password input and as another control that shows what was sent
+(a text-like or hidden input, a checkbox or radio, a select, a textarea;
+a row's field in any row), in either order, panics on a page that shows a
+failed submission (`ui: form "…": Field: "Pin" is written as a password
+input and as a control that shows what was sent, …`): the other control
+would show the password.
 
 After a 422 in place or a stay that keeps the values, the runtime empties a
 control of a sensitive field (`ui.Sensitive`, `docs/forms.md`), and every

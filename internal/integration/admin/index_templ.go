@@ -44,8 +44,8 @@ func Index() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		result := State(ctx, "")
-		refreshes := State(ctx, 0)
+		result := templstackref.SeedKeys(State(ctx, ""), "f72b152c:0")
+		refreshes := templstackref.SeedKeys(State(ctx, 0), "f72b152c:1")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"admin\"><h1>Admin</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -180,5 +180,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("84d29300", "[[(purge) => purge.pending(), [\"p\"]], [(result, purge) => async () => { result.set((await purge.call())); }, [\"st\", \"p\"]], [(result) => result.get(), [\"st\"]], [(refreshes) => () => { refreshes.set($.add(refreshes.get(), 1n)); }, [\"si\"]], [(refreshes) => $.text(refreshes.get()), [\"si\"]]]")
 	templstackref.RegisterCaptures("84d29300", [][]string{{"p"}, {"st", "p"}, {"st"}, {"si"}, {"si"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/integration/admin.Index", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_result = b.state(\"t\", (\"\"));\nconst v_refreshes = b.state(\"i\", (0n));\no += \"<div id=\\\"admin\\\"><h1>Admin</h1><button class=\\\"purge\\\"\";\no += b.attr(\"disabled\", false, \"84d29300.0\", [c0]);\no += b.on(\"e\", \"click\", \"84d29300.1\", [v_result, c0]);\no += \">Purge</button><p class=\\\"result\\\">\";\no += b.text(\"84d29300.2\", [v_result]);\no += \"</p><button class=\\\"refresh\\\"\";\no += b.on(\"e\", \"click\", \"84d29300.3\", [v_refreshes]);\no += \">Refresh</button>\";\no += b.island(\"component\", \"admin.stats\", [((refreshes) => refreshes)(v_refreshes)], null);\no += \"</div>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"purge"}, func() []any { return []any{purge} })
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/integration/admin.Index", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_result = $.seed(b.state(\"t\", (\"\")), [], \"f72b152c:0\");\nconst v_refreshes = $.seed(b.state(\"i\", (0n)), [], \"f72b152c:1\");\no += \"<div id=\\\"admin\\\"><h1>Admin</h1><button class=\\\"purge\\\"\";\no += b.attr(\"disabled\", false, \"84d29300.0\", [c0]);\no += b.on(\"e\", \"click\", \"84d29300.1\", [v_result, c0]);\no += \">Purge</button><p class=\\\"result\\\">\";\no += b.text(\"84d29300.2\", [v_result]);\no += \"</p><button class=\\\"refresh\\\"\";\no += b.on(\"e\", \"click\", \"84d29300.3\", [v_refreshes]);\no += \">Refresh</button>\";\no += b.island(\"component\", \"admin.stats\", [((refreshes) => refreshes)(v_refreshes)], null);\no += \"</div>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"purge"}, func() []any { return []any{purge} })
 }

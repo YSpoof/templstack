@@ -9,8 +9,10 @@ testdata/shardhandles.Wrapped: stop=holds the shard wrapped, whose declaration t
 (() => {
 return [(c0) => (b) => {
 let o = "";
-const v_n = b.state("i", (0n));
+const v_n = $.seed(b.state("i", (0n)), [], "a0528653:0");
+b.vary(1);
 o += b.block("70feacba.1", [v_n, c0]);
+b.vary(-1);
 return o;
 }, ["h"]];
 })();
@@ -45,7 +47,7 @@ return o;
 };
 return [(c0, c1, c2, c3) => (b) => {
 let o = "";
-const v_q = b.state("t", ("go"));
+const v_q = $.seed(b.state("t", ("go")), [], "cd005cae:0");
 o += "<button class=\"again\"";
 o += b.on("e", "click", "ade62325.3", [c0]);
 o += ">again</button> <span";
@@ -74,9 +76,9 @@ return [];
 });
 == app_templ.go
 if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/shardhandles.Home", "shardhandles.panel", "shardhandles.results", "shardhandles.rows", templstackui.Handle("github.com/yspoof/templstack/internal/templgen/testdata/shardhandles/kit.feed")); templ_7745c5c3_Err != nil {
-templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/shardhandles.Home", "(() => {\nconst k0 = () => (b, v_s) => {\nlet o = \"\";\no += \"<i\";\no += b.attr(\"aria-busy\", false, \"ade62325.7\", [v_s]);\no += \">busy</i>\";\nreturn o;\n};\nconst k1 = () => (b, v_results) => {\nlet o = \"\";\no += \"<b\";\no += b.attr(\"hidden\", false, \"ade62325.8\", [v_results]);\no += b.on(\"e\", \"click\", \"ade62325.9\", [v_results]);\no += \">spinner</b>\";\nreturn o;\n};\nconst k2 = () => (b, v_feed) => {\nlet o = \"\";\no += \"<p\";\no += b.attr(\"aria-busy\", false, \"6efbcd69.0\", [v_feed]);\no += \">\";\no += b.text(\"6efbcd69.1\", [v_feed]);\no += \"</p>\";\nreturn o;\n};\nreturn [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nconst v_q = b.state(\"t\", (\"go\"));\no += \"<button class=\\\"again\\\"\";\no += b.on(\"e\", \"click\", \"ade62325.3\", [c0]);\no += \">again</button> <span\";\no += b.attr(\"hidden\", false, \"ade62325.4\", [c1]);\no += \">searching</span> <span class=\\\"failed\\\">\";\no += b.text(\"ade62325.5\", [c1]);\no += \"</span> <em>\";\no += b.text(\"ade62325.6\", [c2]);\no += \"</em>\";\no += b.island(\"defer\", \"shardhandles.results\", [((q) => q)(v_q)], null);\no += b.island(\"component\", \"shardhandles.panel\", [], null);\nb.enter(\"c0\");\no += b.component(k0, c1);\nb.leave();\nb.enter(\"c1\");\no += b.component(k1, c1);\nb.leave();\nb.enter(\"c2\");\no += b.component(k2, c3);\nb.leave();\nreturn o;\n}, [\"h\", \"h\", \"h\", \"h\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"shardhandles.panel", "shardhandles.results", "shardhandles.rows", "kit.feed"}, func() []any {
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/shardhandles.Home", "(() => {\nconst k0 = () => (b, v_s) => {\nlet o = \"\";\no += \"<i\";\no += b.attr(\"aria-busy\", false, \"ade62325.7\", [v_s]);\no += \">busy</i>\";\nreturn o;\n};\nconst k1 = () => (b, v_results) => {\nlet o = \"\";\no += \"<b\";\no += b.attr(\"hidden\", false, \"ade62325.8\", [v_results]);\no += b.on(\"e\", \"click\", \"ade62325.9\", [v_results]);\no += \">spinner</b>\";\nreturn o;\n};\nconst k2 = () => (b, v_feed) => {\nlet o = \"\";\no += \"<p\";\no += b.attr(\"aria-busy\", false, \"6efbcd69.0\", [v_feed]);\no += \">\";\no += b.text(\"6efbcd69.1\", [v_feed]);\no += \"</p>\";\nreturn o;\n};\nreturn [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nconst v_q = $.seed(b.state(\"t\", (\"go\")), [], \"cd005cae:0\");\no += \"<button class=\\\"again\\\"\";\no += b.on(\"e\", \"click\", \"ade62325.3\", [c0]);\no += \">again</button> <span\";\no += b.attr(\"hidden\", false, \"ade62325.4\", [c1]);\no += \">searching</span> <span class=\\\"failed\\\">\";\no += b.text(\"ade62325.5\", [c1]);\no += \"</span> <em>\";\no += b.text(\"ade62325.6\", [c2]);\no += \"</em>\";\no += b.island(\"defer\", \"shardhandles.results\", [((q) => q)(v_q)], null);\no += b.island(\"component\", \"shardhandles.panel\", [], null);\nb.enter(\"c0\");\no += b.component(k0, c1);\nb.leave();\nb.enter(\"c1\");\no += b.component(k1, c1);\nb.leave();\nb.enter(\"c2\");\no += b.component(k2, c3);\nb.leave();\nreturn o;\n}, [\"h\", \"h\", \"h\", \"h\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"shardhandles.panel", "shardhandles.results", "shardhandles.rows", "kit.feed"}, func() []any {
 == blocked_templ.go
 if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/shardhandles.Blocked", "shardhandles.results"); templ_7745c5c3_Err != nil {
 if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "70feacba.1", n, results); templ_7745c5c3_Err != nil {
-templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/shardhandles.Blocked", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_n = b.state(\"i\", (0n));\no += b.block(\"70feacba.1\", [v_n, c0]);\nreturn o;\n}, [\"h\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"shardhandles.results"}, func() []any { return []any{"shardhandles.results"} })
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/shardhandles.Blocked", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_n = $.seed(b.state(\"i\", (0n)), [], \"a0528653:0\");\nb.vary(1);\no += b.block(\"70feacba.1\", [v_n, c0]);\nb.vary(-1);\nreturn o;\n}, [\"h\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"shardhandles.results"}, func() []any { return []any{"shardhandles.results"} })
 == wrapped_templ.go

@@ -3,7 +3,9 @@
 const k0 = () => (b) => {
 let o = "";
 const v_playing = b.stored("m", ("playing"), "t", (""));
+b.vary(1);
 o += b.block("e18bbcd8.7", [v_playing]);
+b.vary(-1);
 return o;
 };
 return [() => (b) => {
@@ -38,7 +40,9 @@ return [];
 const k0 = () => (b) => {
 let o = "";
 const v_playing = b.stored("m", ("playing"), "t", (""));
+b.vary(1);
 o += b.block("e18bbcd8.7", [v_playing]);
+b.vary(-1);
 return o;
 };
 return [() => (b) => {

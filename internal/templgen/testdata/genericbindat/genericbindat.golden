@@ -10,13 +10,19 @@ testdata/genericbindat.Opts: stop=binds rows by o.Rows of type rx.Signal[[]R], w
 (() => {
 return [() => (b) => {
 let o = "";
-const v_lines = b.state("[{Key:i,Note:t,Qty:i}]", ([({Key: 1n, Note: "a", Qty: 2n})]));
-const v_items = b.state("[{Key:i,Title:t,Price:f}]", ([({Key: 7n, Title: "b", Price: 1.5})]));
-const v_tags = b.state("[{Key:t,Done:b}]", ([({Key: "x", Done: true})]));
+const v_lines = $.seed(b.state("[{Key:i,Note:t,Qty:i}]", ([({Key: 1n, Note: "a", Qty: 2n})])), [], "500a7dc6:0");
+const v_items = $.seed(b.state("[{Key:i,Title:t,Price:f}]", ([({Key: 7n, Title: "b", Price: 1.5})])), [], "500a7dc6:1");
+const v_tags = $.seed(b.state("[{Key:t,Done:b}]", ([({Key: "x", Done: true})])), [], "500a7dc6:2");
 o += "<ul>";
+b.vary(1);
 o += b.block("e28f2baa.1", [v_lines]);
+b.vary(-1);
+b.vary(1);
 o += b.block("e28f2baa.3", [v_items]);
+b.vary(-1);
+b.vary(1);
 o += b.block("e28f2baa.5", [v_tags]);
+b.vary(-1);
 o += "</ul>";
 return o;
 }, []];
@@ -35,11 +41,13 @@ return o;
 };
 return [() => (b) => {
 let o = "";
-const v_lines = b.state("[{Key:i,Note:t,Qty:i}]", ([({Key: 1n, Note: "a", Qty: 0n})]));
+const v_lines = $.seed(b.state("[{Key:i,Note:t,Qty:i}]", ([({Key: 1n, Note: "a", Qty: 0n})])), [], "2767f27e:0");
 const v_col = (() => { const pick = () => { return "Note"; }; return pick(); })();
+b.vary(1);
 b.enter("c0");
 o += b.component(k0, ((lines) => lines)(v_lines), (1n), ((col) => col)(v_col));
 b.leave();
+b.vary(-1);
 return o;
 }, []];
 })();
@@ -51,9 +59,9 @@ if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstac
 if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "e28f2baa.1", lines); templ_7745c5c3_Err != nil {
 if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "e28f2baa.3", items); templ_7745c5c3_Err != nil {
 if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "e28f2baa.5", tags); templ_7745c5c3_Err != nil {
-templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/genericbindat.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_lines = b.state(\"[{Key:i,Note:t,Qty:i}]\", ([({Key: 1n, Note: \"a\", Qty: 2n})]));\nconst v_items = b.state(\"[{Key:i,Title:t,Price:f}]\", ([({Key: 7n, Title: \"b\", Price: 1.5})]));\nconst v_tags = b.state(\"[{Key:t,Done:b}]\", ([({Key: \"x\", Done: true})]));\no += \"<ul>\";\no += b.block(\"e28f2baa.1\", [v_lines]);\no += b.block(\"e28f2baa.3\", [v_items]);\no += b.block(\"e28f2baa.5\", [v_tags]);\no += \"</ul>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/genericbindat.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_lines = $.seed(b.state(\"[{Key:i,Note:t,Qty:i}]\", ([({Key: 1n, Note: \"a\", Qty: 2n})])), [], \"500a7dc6:0\");\nconst v_items = $.seed(b.state(\"[{Key:i,Title:t,Price:f}]\", ([({Key: 7n, Title: \"b\", Price: 1.5})])), [], \"500a7dc6:1\");\nconst v_tags = $.seed(b.state(\"[{Key:t,Done:b}]\", ([({Key: \"x\", Done: true})])), [], \"500a7dc6:2\");\no += \"<ul>\";\nb.vary(1);\no += b.block(\"e28f2baa.1\", [v_lines]);\nb.vary(-1);\nb.vary(1);\no += b.block(\"e28f2baa.3\", [v_items]);\nb.vary(-1);\nb.vary(1);\no += b.block(\"e28f2baa.5\", [v_tags]);\nb.vary(-1);\no += \"</ul>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 == named_templ.go
 if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/genericbindat.Named"); templ_7745c5c3_Err != nil {
-templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/genericbindat.Named", "(() => {\nconst k0 = () => (b, v_rows, v_key, v_col) => {\nlet o = \"\";\no += \"<input\";\no += b.bindAt(\"field\", v_rows, ((key) => key)(v_key), ((col) => col)(v_col), \"\");\no += \">\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nconst v_lines = b.state(\"[{Key:i,Note:t,Qty:i}]\", ([({Key: 1n, Note: \"a\", Qty: 0n})]));\nconst v_col = (() => { const pick = () => { return \"Note\"; }; return pick(); })();\nb.enter(\"c0\");\no += b.component(k0, ((lines) => lines)(v_lines), (1n), ((col) => col)(v_col));\nb.leave();\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/genericbindat.Named", "(() => {\nconst k0 = () => (b, v_rows, v_key, v_col) => {\nlet o = \"\";\no += \"<input\";\no += b.bindAt(\"field\", v_rows, ((key) => key)(v_key), ((col) => col)(v_col), \"\");\no += \">\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nconst v_lines = $.seed(b.state(\"[{Key:i,Note:t,Qty:i}]\", ([({Key: 1n, Note: \"a\", Qty: 0n})])), [], \"2767f27e:0\");\nconst v_col = (() => { const pick = () => { return \"Note\"; }; return pick(); })();\nb.vary(1);\nb.enter(\"c0\");\no += b.component(k0, ((lines) => lines)(v_lines), (1n), ((col) => col)(v_col));\nb.leave();\nb.vary(-1);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 == options_templ.go
 == recursive_templ.go

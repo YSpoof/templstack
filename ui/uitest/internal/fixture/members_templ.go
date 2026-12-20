@@ -11,6 +11,8 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import "github.com/yspoof/templstack/ui"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 // Members is the page for /members, behind a guard: a visitor who is not
 // signed in is redirected to the sign-in page. It places the shard Secret.
 //
@@ -34,6 +36,7 @@ func Members() templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		name := whoIs(ctx)
+		templstackref.VaryIn(ctx)
 		if name == "" {
 			templ_7745c5c3_Err = ui.Redirect("/signin").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
@@ -84,6 +87,7 @@ func Members() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }
@@ -107,6 +111,7 @@ func secret() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		if name := whoIs(ctx); name == "" {
 			templ_7745c5c3_Err = ui.Fail(401).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
@@ -131,6 +136,7 @@ func secret() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }

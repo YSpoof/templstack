@@ -42,8 +42,8 @@ func Greeting() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		name := State(ctx, "")
-		answer := State(ctx, "")
+		name := templstackref.SeedKeys(State(ctx, ""), "0f6f866d:0")
+		answer := templstackref.SeedKeys(State(ctx, ""), "0f6f866d:1")
 		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
@@ -152,5 +152,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("193b4c77", "[[(answer, greet, name) => async () => { answer.set((await greet.call(name.get()))); }, [\"st\", \"p\", \"st\"]], [(greet) => greet.pending(), [\"p\"]], [(answer) => answer.get(), [\"st\"]], [(greet) => greet.failed(), [\"p\"]]]")
 	templstackref.RegisterCaptures("193b4c77", [][]string{{"st", "p", "st"}, {"p"}, {"st"}, {"p"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/procedures.Greeting", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_name = b.state(\"t\", (\"\"));\nconst v_answer = b.state(\"t\", (\"\"));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Procedures</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Procedures</h1><input type=\\\"text\\\" class=\\\"name\\\" placeholder=\\\"Your name\\\"\";\no += b.bind(\"value\", ((name) => name)(v_name), null, \"\");\no += \"> <button class=\\\"greet\\\"\";\no += b.on(\"e\", \"click\", \"193b4c77.0\", [v_answer, c0, v_name]);\no += b.attr(\"disabled\", false, \"193b4c77.1\", [c0]);\no += \">Greet</button><p class=\\\"answer\\\">\";\no += b.text(\"193b4c77.2\", [v_answer]);\no += \"</p><p class=\\\"failed\\\">\";\no += b.text(\"193b4c77.3\", [c0]);\no += \"</p>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"greet"}, func() []any { return []any{greet} })
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/procedures.Greeting", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_name = $.seed(b.state(\"t\", (\"\")), [], \"0f6f866d:0\");\nconst v_answer = $.seed(b.state(\"t\", (\"\")), [], \"0f6f866d:1\");\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Procedures</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Procedures</h1><input type=\\\"text\\\" class=\\\"name\\\" placeholder=\\\"Your name\\\"\";\no += b.bind(\"value\", ((name) => name)(v_name), null, \"\");\no += \"> <button class=\\\"greet\\\"\";\no += b.on(\"e\", \"click\", \"193b4c77.0\", [v_answer, c0, v_name]);\no += b.attr(\"disabled\", false, \"193b4c77.1\", [c0]);\no += \">Greet</button><p class=\\\"answer\\\">\";\no += b.text(\"193b4c77.2\", [v_answer]);\no += \"</p><p class=\\\"failed\\\">\";\no += b.text(\"193b4c77.3\", [c0]);\no += \"</p>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"greet"}, func() []any { return []any{greet} })
 }

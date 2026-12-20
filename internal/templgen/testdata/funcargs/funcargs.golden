@@ -9,7 +9,9 @@ testdata/funcargs.Toggled: stop=calls kit.Toggled, whose body has an expression 
 const k0 = () => (b, v_count, v_link) => {
 let o = "";
 o += "<section>";
+b.vary(1);
 o += b.component("26a19566.0", ((count) => count)(v_count), (1n), ((link) => link)(v_link));
+b.vary(-1);
 o += "</section>";
 return o;
 };
@@ -17,8 +19,12 @@ return [() => (b) => {
 let o = "";
 const v_page = $.query(b, ("page"), "i", (1n));
 const v_base = (("/list?q=" + $.itoa(3n)));
+b.vary(1);
 o += b.block("26a19566.1", [v_page, v_base]);
+b.vary(-1);
+b.vary(1);
 o += b.component(k0, (2n), ((p) => { return ("/f/" + $.itoa(p)); }));
+b.vary(-1);
 return o;
 }, []];
 })();
@@ -28,5 +34,5 @@ return [];
 == app_templ.go
 if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/funcargs.Home"); templ_7745c5c3_Err != nil {
 if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "26a19566.1", page, base); templ_7745c5c3_Err != nil {
-templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/funcargs.Home", "(() => {\nconst k0 = () => (b, v_count, v_link) => {\nlet o = \"\";\no += \"<section>\";\no += b.component(\"26a19566.0\", ((count) => count)(v_count), (1n), ((link) => link)(v_link));\no += \"</section>\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nconst v_page = $.query(b, (\"page\"), \"i\", (1n));\nconst v_base = ((\"/list?q=\" + $.itoa(3n)));\no += b.block(\"26a19566.1\", [v_page, v_base]);\no += b.component(k0, (2n), ((p) => { return (\"/f/\" + $.itoa(p)); }));\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/funcargs.Home", "(() => {\nconst k0 = () => (b, v_count, v_link) => {\nlet o = \"\";\no += \"<section>\";\nb.vary(1);\no += b.component(\"26a19566.0\", ((count) => count)(v_count), (1n), ((link) => link)(v_link));\nb.vary(-1);\no += \"</section>\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nconst v_page = $.query(b, (\"page\"), \"i\", (1n));\nconst v_base = ((\"/list?q=\" + $.itoa(3n)));\nb.vary(1);\no += b.block(\"26a19566.1\", [v_page, v_base]);\nb.vary(-1);\nb.vary(1);\no += b.component(k0, (2n), ((p) => { return (\"/f/\" + $.itoa(p)); }));\nb.vary(-1);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 == toggled_templ.go

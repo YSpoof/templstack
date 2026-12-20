@@ -41,23 +41,31 @@ func FuncArgs(s string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		page := State(ctx, len(s)%4)
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "c0e8f4c6.2", page, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if page.Get() >= 0 {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = kit.Pager(3, page.Get(), pageLink).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = kit.Pager(2, page.Get(), func(p int) string { return "/q?s=" + s + "&p=" + strconv.Itoa(p) }).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = kit.FramedPager(len(s)%3, func(p int) string { return s + strconv.Itoa(p*2) }).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -72,7 +80,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of cases_funcargs.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("c0e8f4c6", "[[() => (b, v_count, v_current, v_link) => {\nlet o = \"\";\no += \"<nav>\";\n{\n  let v_p;\n  [v_p] = (() => { let p = 1n; return [p]; })();\n  for (let i1 = 0; ((p, count) => (p <= count))(v_p, v_count); i1++, [v_p] = ((p) => { p = $.add(p, 1n); return [p]; })(v_p)) {\n    o += \"<a href=\\\"\";\n    o += b.esc(((link, p) => link(p))(v_link, v_p));\n    o += \"\\\" title=\\\"\";\n    o += b.esc(((link, p) => link(p))(v_link, v_p));\n    o += \"\\\" aria-current=\\\"\";\n    o += b.esc(((p, current) => $.cond((p === current), \"page\", \"false\"))(v_p, v_current));\n    o += \"\\\">\";\n    o += b.esc(((p) => $.itoa(p))(v_p));\n  o += \"</a>\";\n  }\n}\no += \"</nav>\";\nreturn o;\n}, []], [() => (b, v_count, v_link) => {\nlet o = \"\";\no += \"<section>\";\no += b.component(\"c0e8f4c6.0\", ((count) => count)(v_count), (1n), ((link) => link)(v_link));\no += \"</section>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((page) => (page.get() >= 0n))(c0)) {\n  o += b.component(\"c0e8f4c6.0\", (3n), ((page) => page.get())(c0), (() => { const pageLink = (p) => { return (\"/list?page=\" + $.itoa(p)); }; return pageLink; })());\n  o += b.component(\"c0e8f4c6.0\", (2n), ((page) => page.get())(c0), ((s) => (p) => { return (((\"/q?s=\" + s) + \"&p=\") + $.itoa(p)); })(c1));\n  o += b.component(\"c0e8f4c6.1\", ((s) => $.rem($.len(s), 3n))(c1), ((s) => (p) => { return (s + $.itoa($.mul(p, 2n))); })(c1));\n}\nreturn o;\n}, [\"si\", \"t\"]]]")
+	templstackui.RegisterScript("c0e8f4c6", "[[() => (b, v_count, v_current, v_link) => {\nlet o = \"\";\no += \"<nav>\";\n{\n  let v_p;\n  [v_p] = (() => { let p = 1n; return [p]; })();\n  for (let i1 = 0; ((p, count) => (p <= count))(v_p, v_count); i1++, [v_p] = ((p) => { p = $.add(p, 1n); return [p]; })(v_p)) {\n    o += \"<a href=\\\"\";\n    o += b.esc(((link, p) => link(p))(v_link, v_p));\n    o += \"\\\" title=\\\"\";\n    o += b.esc(((link, p) => link(p))(v_link, v_p));\n    o += \"\\\" aria-current=\\\"\";\n    o += b.esc(((p, current) => $.cond((p === current), \"page\", \"false\"))(v_p, v_current));\n    o += \"\\\">\";\n    o += b.esc(((p) => $.itoa(p))(v_p));\n  o += \"</a>\";\n  }\n}\no += \"</nav>\";\nreturn o;\n}, []], [() => (b, v_count, v_link) => {\nlet o = \"\";\no += \"<section>\";\nb.vary(1);\no += b.component(\"c0e8f4c6.0\", ((count) => count)(v_count), (1n), ((link) => link)(v_link));\nb.vary(-1);\no += \"</section>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((page) => (page.get() >= 0n))(c0)) {\n  b.vary(1);\n  o += b.component(\"c0e8f4c6.0\", (3n), ((page) => page.get())(c0), (() => { const pageLink = (p) => { return (\"/list?page=\" + $.itoa(p)); }; return pageLink; })());\n  b.vary(-1);\n  b.vary(1);\n  o += b.component(\"c0e8f4c6.0\", (2n), ((page) => page.get())(c0), ((s) => (p) => { return (((\"/q?s=\" + s) + \"&p=\") + $.itoa(p)); })(c1));\n  b.vary(-1);\n  b.vary(1);\n  o += b.component(\"c0e8f4c6.1\", ((s) => $.rem($.len(s), 3n))(c1), ((s) => (p) => { return (s + $.itoa($.mul(p, 2n))); })(c1));\n  b.vary(-1);\n}\nreturn o;\n}, [\"si\", \"t\"]]]")
 	templstackref.RegisterCaptures("c0e8f4c6", [][]string{{}, {}, {"si", "t"}})
-	templstackui.RegisterUses("c0e8f4c6", map[int][]string{}, map[string]string{"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.FramedPager": "81594e95", "github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Pager": "f1ea28e0"})
+	templstackui.RegisterUses("c0e8f4c6", map[int][]string{}, map[string]string{"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.FramedPager": "d90c074e", "github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Pager": "f1ea28e0"})
 }

@@ -219,6 +219,12 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackPage(templstackMux, "GET /islands", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageIslands()))
 	}, nil)))
+	templstackPage(templstackMux, "GET /keepserver", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(KeepServer()))
+	}, nil)))
+	templstackPage(templstackMux, "GET /keepsites", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(KeepSites()))
+	}, nil)))
 	templstackPage(templstackMux, "GET /latecapture", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(LateCapture()))
 	}, nil)))
@@ -558,6 +564,8 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/headtitle",
 		"/islandhidden",
 		"/islands",
+		"/keepserver",
+		"/keepsites",
 		"/latecapture",
 		"/markers",
 		"/notfound",
@@ -622,6 +630,8 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/headtitle":                "github.com/yspoof/templstack/internal/coherence/pages/view.PageHeadTitle",
 		"/islandhidden":             "github.com/yspoof/templstack/internal/coherence/pages/view.PageIslandHidden",
 		"/islands":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageIslands",
+		"/keepserver":               "github.com/yspoof/templstack/internal/coherence/pages/view.KeepServer",
+		"/keepsites":                "github.com/yspoof/templstack/internal/coherence/pages/view.KeepSites",
 		"/latecapture":              "github.com/yspoof/templstack/internal/coherence/pages/view.LateCapture",
 		"/markers":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageMarkers",
 		"/notfound":                 "github.com/yspoof/templstack/internal/coherence/pages/view.NotFoundCase",

@@ -316,6 +316,22 @@ export const encodeArgument = (v) => {
 export const signalInfo = new WeakMap();
 
 /**
+ * seedKeys holds, for each State a page view declared ($.seed), { keys,
+ * site }: the keys of URL state its seed reads, none for a constant seed,
+ * or null when the generator could not tell, and the place of its call: a
+ * navigation that changes a render key keeps its value unless one of them
+ * changed, from a State of the same site (regionState.js).
+ */
+export const seedKeys = new WeakMap();
+
+/**
+ * varied holds the States a page view made inside a body of an if, a for
+ * or a switch case (blockRender.js pageSlots vary): unknown, whatever their
+ * seed, never kept (regionState.js), as the server's member k lists them.
+ */
+export const varied = new WeakSet();
+
+/**
  * registryKey keys the registry by the identity's JSON text, so the number 2
  * and the string "2" stay apart.
  */

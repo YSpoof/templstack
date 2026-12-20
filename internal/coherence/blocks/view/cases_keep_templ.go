@@ -36,9 +36,10 @@ func KeepRows(rows []string, label string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "1b4f589f:0")
 		list := State(ctx, rows)
 		text := State(ctx, label)
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "86e89c8f.2", shown, list, text); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -47,6 +48,7 @@ func KeepRows(rows []string, label string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -112,6 +114,7 @@ func KeepRows(rows []string, label string) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -154,6 +157,7 @@ func KeepRows(rows []string, label string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -165,6 +169,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of cases_keep.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("86e89c8f", "[[(text) => text.get(), [\"st\"]], [(text) => text.get(), [\"st\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<ul>\";\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_s = s2[i2];\n      b.row(o.length, ((s) => s)(v_s));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((s) => s)(v_s));\n      o += \"\\\" class=\\\"row\\\"\";\n      o += b.keep(\"class data-progress\");\n      o += \">\";\n      o += b.esc(((s) => s)(v_s));\n      o += \" \";\n      o += b.text(\"86e89c8f.0\", [c2]);\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  o += \"</ul><p id=\\\"note\\\"\";\n  o += b.keep(\"\");\n  o += \">\";\n  o += b.text(\"86e89c8f.1\", [c2]);\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"s[t]\", \"st\"]]]")
+	templstackui.RegisterScript("86e89c8f", "[[(text) => text.get(), [\"st\"]], [(text) => text.get(), [\"st\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<ul>\";\n  b.vary(1);\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_s = s2[i2];\n      b.row(o.length, ((s) => s)(v_s));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((s) => s)(v_s));\n      o += \"\\\" class=\\\"row\\\"\";\n      o += b.keep(\"class data-progress\");\n      o += \">\";\n      o += b.esc(((s) => s)(v_s));\n      o += \" \";\n      o += b.text(\"86e89c8f.0\", [c2]);\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.vary(-1);\n  o += \"</ul><p id=\\\"note\\\"\";\n  o += b.keep(\"\");\n  o += \">\";\n  o += b.text(\"86e89c8f.1\", [c2]);\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"s[t]\", \"st\"]]]")
 	templstackref.RegisterCaptures("86e89c8f", [][]string{{"st"}, {"st"}, {"sb", "s[t]", "st"}})
 }

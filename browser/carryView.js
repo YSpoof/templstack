@@ -152,9 +152,10 @@ const rescroll = (document, note) => {
 
 /**
  * noteView returns what restoreView puts back on the page of document after
- * the swap: { focus, scroll, open }.
+ * the swap: { focus, scroll, open }; scroll null without scroll (a
+ * navigation that changes a render key: regionState.js).
  */
-export const noteView = (document) => ({ focus: noteFocus(document), scroll: noteScroll(document), open: noteOpen(document) });
+export const noteView = (document, scroll = true) => ({ focus: noteFocus(document), scroll: scroll ? noteScroll(document) : null, open: noteOpen(document) });
 
 /**
  * restoreView puts back on the page of document what noteView noted: the

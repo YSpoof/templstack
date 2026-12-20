@@ -1,0 +1,40 @@
+package freshload
+
+import (
+	"context"
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Shelf lists rows by URL state page, read in a helper's argument (a
+// render key); each row binds a note State made by a Go function, the same
+// call for every row and every page, in rows without a key (identities by
+// position) and with nothing else that renders: never kept, so a pager
+// link shows every row's note empty, as a fresh load does. A State a Go
+// function makes keeps the page on the server.
+//
+//templstack:page
+//templstack:server rows whose note State a Go function makes
+templ Shelf() {
+	{{ page := Query(ctx, "page", 1) }}
+	{{ rows := shelfRows(page.Get()) }}
+	<h1>{ "Shelf · page " + strconv.Itoa(page.Get()) }</h1>
+	<ul>
+		for _, r := range rows {
+			<li>
+				<span>{ r }</span>
+				<input class="rowNote" name={ r } { Bind(newShelfNote(ctx))... }/>
+			</li>
+		}
+	</ul>
+	<nav class="pager">
+		<a id="shelf1" href="/shelf?page=1">1</a>
+		<a id="shelf2" href="/shelf?page=2">2</a>
+	</nav>
+}
+
+// newShelfNote makes a row's note State: a Go function's.
+func newShelfNote(ctx context.Context) Signal[string] {
+	return State(ctx, "")
+}

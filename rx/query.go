@@ -31,7 +31,7 @@ func (s Signal[T]) binding() []any { return s.state.binding }
 func (s Signal[T]) renderKey() {
 	if len(s.state.binding) > 0 && s.state.binding[0] == "q" {
 		s.state.binding = append(s.state.binding, "render")
-		s.state.rc.Hold(s)
+		s.state.rc.HoldRenderKey(s)
 	}
 }
 

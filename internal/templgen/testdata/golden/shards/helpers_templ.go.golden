@@ -39,7 +39,7 @@ func Row(q Signal[string], label string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		mine := State(ctx, 0)
+		mine := templstackref.SeedKeys(State(ctx, 0), "74b7c607:0")
 		if q.Get() != "" {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p>")
 			if templ_7745c5c3_Err != nil {

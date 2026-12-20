@@ -37,8 +37,8 @@ func Fields(key int, field string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		rows := State(ctx, []Row{{Key: 1}})
-		tags := State(ctx, []Tag{{Key: "a"}})
+		rows := templstackref.SeedKeys(State(ctx, []Row{{Key: 1}}), "06408d5d:0")
+		tags := templstackref.SeedKeys(State(ctx, []Tag{{Key: "a"}}), "06408d5d:1")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()

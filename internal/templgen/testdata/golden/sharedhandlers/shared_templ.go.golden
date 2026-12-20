@@ -77,13 +77,13 @@ func Page(rows []Row) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		typed := State(ctx, "")
-		chosen := State(ctx, "")
-		last := State(ctx, 0)
-		seen := State(ctx, 0)
-		a := State(ctx, 1.5)
-		b := State(ctx, 2.0)
-		x := State(ctx, 0.0)
+		typed := templstackref.SeedKeys(State(ctx, ""), "1d025f4d:0")
+		chosen := templstackref.SeedKeys(State(ctx, ""), "1d025f4d:1")
+		last := templstackref.SeedKeys(State(ctx, 0), "1d025f4d:2")
+		seen := templstackref.SeedKeys(State(ctx, 0), "1d025f4d:3")
+		a := templstackref.SeedKeys(State(ctx, 1.5), "1d025f4d:4")
+		b := templstackref.SeedKeys(State(ctx, 2.0), "1d025f4d:5")
+		x := templstackref.SeedKeys(State(ctx, 0.0), "1d025f4d:6")
 		choose := func() { chosen.Set(typed.Get()); typed.Set("") }
 		submit := func(e Event) { e.PreventDefault(); chosen.Set(e.Value()) }
 		var markSeen = func() { seen.Set(seen.Get() + 1) }

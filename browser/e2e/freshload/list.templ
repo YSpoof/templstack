@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"strconv"
 
+	"github.com/yspoof/templstack/on"
 	"github.com/yspoof/templstack/ui"
 
 	. "github.com/yspoof/templstack/rx"
@@ -13,7 +14,13 @@ import (
 // the search are URL state, read in a statement (render keys); the title
 // names the page; a GET form searches; the pager links carry the query. The
 // order is URL state read in markup alone, written by a bound select: a
-// change of it alone keeps the page.
+// change of it alone keeps the page. Its own State (a counter, a bound
+// note, Panel's open in another file) is kept across a pager link, back and
+// forward; the draft, seeded from the search, starts again from it when the
+// search changes, and so does picked, seeded from a Peek of it; Seeded's,
+// seeded from a parameter, shows what a fresh load shows; a row's open
+// State (ListRow, in a loop) is another one on each page of rows: never
+// kept.
 //
 //templstack:page
 templ List() {
@@ -21,6 +28,10 @@ templ List() {
 	{{ page := Query(ctx, "page", 1) }}
 	{{ sort := Query(ctx, "sort", "az") }}
 	{{ list := recipes.Get(ctx, q.Get(), page.Get()) }}
+	{{ count := State(ctx, 0) }}
+	{{ note := State(ctx, "") }}
+	{{ draft := State(ctx, q.Get()) }}
+	{{ picked := State(ctx, q.Peek()) }}
 	@ui.Head() {
 		<title>{ "Recipes · page " + strconv.Itoa(list.Page) }</title>
 	}
@@ -36,9 +47,18 @@ templ List() {
 	<p id="sorted">{ "order " + sort.Get() }</p>
 	<ul>
 		for _, r := range list.Rows {
-			<li data-templstack-key={ r }>{ r }</li>
+			<li data-templstack-key={ r }>
+				@ListRow(r)
+			</li>
 		}
 	</ul>
+	<button id="listMore" { on.Click(func() { count.Set(count.Get() + 1) })... }>More</button>
+	<span id="listCount" data-local>{ "count " + strconv.Itoa(count.Get()) }</span>
+	<input id="listNote" data-local { Bind(note)... }/>
+	<span id="listDraft" data-local>{ "draft " + draft.Get() }</span>
+	<span id="listPicked" data-local>{ "picked " + picked.Get() }</span>
+	@Panel()
+	@Seeded(list.Page)
 	<nav class="pager" data-templstack-noscroll>
 		for n := 1; n <= list.Pages; n++ {
 			<a id={ "page" + strconv.Itoa(n) } href={ templ.URL("/list?q=" + url.QueryEscape(list.Q) + "&page=" + strconv.Itoa(n)) }>{ strconv.Itoa(n) }</a>

@@ -203,45 +203,64 @@ func AttrArgs(s string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		n := State(ctx, 0)
+		n := templstackref.SeedKeys(State(ctx, 0), "fa84ea69:0")
 		r := Ref(ctx)
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "c60767e3.12", n, s, r); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if n.Get() >= 0 {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = attrButton(templstackref.OnRef(ctx, "click", "c60767e3.1", func() { n.Set(n.Get() + 1) }, n), s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = attrButton(Join(templ.Attributes{"id": "x", "class": "wide", "title": s}, templstackref.OnRef(ctx, "click", "c60767e3.2", func() { n.Set(0) }, n)), s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = attrButton(Join(r.Attr(), templ.Attributes{"data-s": s}), s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = attrButton(Join(), s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = attrButton(Join(nil, templ.Attributes{"data-a": "1"}, templ.Attributes{"data-a": s}), s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = attrButton(templstackref.TriggerRef(ctx, "visible", "c60767e3.3", 0, nil, func() { n.Set(3) }, n), s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = attrButton(templstackref.TriggerRef(ctx, "leave", "c60767e3.4", 0, nil, func() { n.Set(4) }, n), s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = attrButton(Join(templstackref.TriggerRef(ctx, "flash", "c60767e3.5", 0, nil, func(m on.FlashMessage) { n.Set(5) }, n), templstackref.TriggerRef(ctx, "failure", "c60767e3.6", 0, nil, func(f on.RequestFailure) { n.Set(6) }, n)), s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = attrDialog(templstackref.OnRef(ctx, "close", "c60767e3.7", func() { n.Set(2) }, n)).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -249,6 +268,7 @@ func AttrArgs(s string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -270,7 +290,9 @@ func AttrArgs(s string) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = attrButton(templstackref.OnRef(ctx, "click", "c60767e3.8", func() { n.Set(len(x)) }, n, x), x).Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -279,10 +301,12 @@ func AttrArgs(s string) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -294,6 +318,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of cases_attrargs.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("c60767e3", "[[(own) => () => { own.focus(); }, [\"r\"]], [(n) => () => { n.set($.add(n.get(), 1n)); }, [\"si\"]], [(n) => () => { n.set(0n); }, [\"si\"]], [(n) => () => { n.set(3n); }, [\"si\"]], [(n) => () => { n.set(4n); }, [\"si\"]], [(n) => (m) => { n.set(5n); }, [\"si\"]], [(n) => (f) => { n.set(6n); }, [\"si\"]], [(n) => () => { n.set(2n); }, [\"si\"]], [(n, x) => () => { n.set($.len(x)); }, [\"si\", \"t\"]], [() => (b, v_attrs, v_s) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += v_attrs;\no += \">\";\no += b.esc(((s) => s)(v_s));\no += \"</button>\";\nreturn o;\n}, []], [() => (b, v_attrs) => {\nlet o = \"\";\nconst v_own = b.ref();\no += \"<dialog\";\no += (b.refAttr(v_own) + v_attrs);\no += b.on(\"t\", \"mount\", \"c60767e3.0\", [v_own]);\no += \">d</dialog>\";\nreturn o;\n}, []], [() => (b, v_attrs) => {\nlet o = \"\";\no += \"<i\";\no += v_attrs;\no += \">m</i>\";\nreturn o;\n}, []], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() >= 0n))(c0)) {\n  b.enter(\"i0b0\");\n  b.enter(\"c1\");\n  o += b.component(\"c60767e3.9\", b.on(\"e\", \"click\", \"c60767e3.1\", [c0]), ((s) => s)(c1));\n  b.leave();\n  b.enter(\"c2\");\n  o += b.component(\"c60767e3.9\", (((a0, a1, a2) => \" class=\\\"\" + b.esc(a1) + \"\\\"\" + \" id=\\\"\" + b.esc(a0) + \"\\\"\" + \" title=\\\"\" + b.esc(a2) + \"\\\"\")((\"x\"), (\"wide\"), ((s) => s)(c1)) + b.on(\"e\", \"click\", \"c60767e3.2\", [c0])), ((s) => s)(c1));\n  b.leave();\n  b.enter(\"c3\");\n  o += b.component(\"c60767e3.9\", (b.refAttr(c2) + ((a0) => \" data-s=\\\"\" + b.esc(a0) + \"\\\"\")(((s) => s)(c1))), ((s) => s)(c1));\n  b.leave();\n  b.enter(\"c4\");\n  o += b.component(\"c60767e3.9\", (\"\"), ((s) => s)(c1));\n  b.leave();\n  b.enter(\"c5\");\n  o += b.component(\"c60767e3.9\", (((a0) => \" data-a=\\\"\" + b.esc(a0) + \"\\\"\")((\"1\")) + ((a0) => \" data-a=\\\"\" + b.esc(a0) + \"\\\"\")(((s) => s)(c1))), ((s) => s)(c1));\n  b.leave();\n  b.enter(\"c6\");\n  o += b.component(\"c60767e3.9\", b.on(\"t\", \"visible\", \"c60767e3.3\", [c0]), ((s) => s)(c1));\n  b.leave();\n  b.enter(\"c7\");\n  o += b.component(\"c60767e3.9\", b.on(\"t\", \"leave\", \"c60767e3.4\", [c0]), ((s) => s)(c1));\n  b.leave();\n  b.enter(\"c8\");\n  o += b.component(\"c60767e3.9\", (b.on(\"t\", \"flash\", \"c60767e3.5\", [c0]) + b.on(\"t\", \"failure\", \"c60767e3.6\", [c0])), ((s) => s)(c1));\n  b.leave();\n  b.enter(\"c9\");\n  o += b.component(\"c60767e3.10\", b.on(\"e\", \"close\", \"c60767e3.7\", [c0]));\n  b.leave();\n  b.enter(\"c10\");\n  o += b.component(\"c60767e3.11\", (\"\"));\n  b.leave();\n  b.enter(\"l11\");\n  o += b.list();\n  {\n    const s2 = ((s) => [\"a\", s])(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x = s2[i2];\n      b.row(o.length, ((x) => x)(v_x));\n      o += \"<p data-templstack-key=\\\"\";\n      o += b.esc(((x) => x)(v_x));\n      o += \"\\\">\";\n      b.enter(\"c12\");\n      o += b.component(\"c60767e3.9\", b.on(\"e\", \"click\", \"c60767e3.8\", [c0, v_x]), ((x) => x)(v_x));\n      b.leave();\n      o += \"</p>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  b.leave();\n}\nreturn o;\n}, [\"si\", \"t\", \"r\"]]]")
+	templstackui.RegisterScript("c60767e3", "[[(own) => () => { own.focus(); }, [\"r\"]], [(n) => () => { n.set($.add(n.get(), 1n)); }, [\"si\"]], [(n) => () => { n.set(0n); }, [\"si\"]], [(n) => () => { n.set(3n); }, [\"si\"]], [(n) => () => { n.set(4n); }, [\"si\"]], [(n) => (m) => { n.set(5n); }, [\"si\"]], [(n) => (f) => { n.set(6n); }, [\"si\"]], [(n) => () => { n.set(2n); }, [\"si\"]], [(n, x) => () => { n.set($.len(x)); }, [\"si\", \"t\"]], [() => (b, v_attrs, v_s) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += v_attrs;\no += \">\";\no += b.esc(((s) => s)(v_s));\no += \"</button>\";\nreturn o;\n}, []], [() => (b, v_attrs) => {\nlet o = \"\";\nconst v_own = b.ref();\no += \"<dialog\";\no += (b.refAttr(v_own) + v_attrs);\no += b.on(\"t\", \"mount\", \"c60767e3.0\", [v_own]);\no += \">d</dialog>\";\nreturn o;\n}, []], [() => (b, v_attrs) => {\nlet o = \"\";\no += \"<i\";\no += v_attrs;\no += \">m</i>\";\nreturn o;\n}, []], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() >= 0n))(c0)) {\n  b.enter(\"i0b0\");\n  b.vary(1);\n  b.enter(\"c1\");\n  o += b.component(\"c60767e3.9\", b.on(\"e\", \"click\", \"c60767e3.1\", [c0]), ((s) => s)(c1));\n  b.leave();\n  b.vary(-1);\n  b.vary(1);\n  b.enter(\"c2\");\n  o += b.component(\"c60767e3.9\", (((a0, a1, a2) => \" class=\\\"\" + b.esc(a1) + \"\\\"\" + \" id=\\\"\" + b.esc(a0) + \"\\\"\" + \" title=\\\"\" + b.esc(a2) + \"\\\"\")((\"x\"), (\"wide\"), ((s) => s)(c1)) + b.on(\"e\", \"click\", \"c60767e3.2\", [c0])), ((s) => s)(c1));\n  b.leave();\n  b.vary(-1);\n  b.vary(1);\n  b.enter(\"c3\");\n  o += b.component(\"c60767e3.9\", (b.refAttr(c2) + ((a0) => \" data-s=\\\"\" + b.esc(a0) + \"\\\"\")(((s) => s)(c1))), ((s) => s)(c1));\n  b.leave();\n  b.vary(-1);\n  b.vary(1);\n  b.enter(\"c4\");\n  o += b.component(\"c60767e3.9\", (\"\"), ((s) => s)(c1));\n  b.leave();\n  b.vary(-1);\n  b.vary(1);\n  b.enter(\"c5\");\n  o += b.component(\"c60767e3.9\", (((a0) => \" data-a=\\\"\" + b.esc(a0) + \"\\\"\")((\"1\")) + ((a0) => \" data-a=\\\"\" + b.esc(a0) + \"\\\"\")(((s) => s)(c1))), ((s) => s)(c1));\n  b.leave();\n  b.vary(-1);\n  b.vary(1);\n  b.enter(\"c6\");\n  o += b.component(\"c60767e3.9\", b.on(\"t\", \"visible\", \"c60767e3.3\", [c0]), ((s) => s)(c1));\n  b.leave();\n  b.vary(-1);\n  b.vary(1);\n  b.enter(\"c7\");\n  o += b.component(\"c60767e3.9\", b.on(\"t\", \"leave\", \"c60767e3.4\", [c0]), ((s) => s)(c1));\n  b.leave();\n  b.vary(-1);\n  b.vary(1);\n  b.enter(\"c8\");\n  o += b.component(\"c60767e3.9\", (b.on(\"t\", \"flash\", \"c60767e3.5\", [c0]) + b.on(\"t\", \"failure\", \"c60767e3.6\", [c0])), ((s) => s)(c1));\n  b.leave();\n  b.vary(-1);\n  b.vary(1);\n  b.enter(\"c9\");\n  o += b.component(\"c60767e3.10\", b.on(\"e\", \"close\", \"c60767e3.7\", [c0]));\n  b.leave();\n  b.vary(-1);\n  b.enter(\"c10\");\n  o += b.component(\"c60767e3.11\", (\"\"));\n  b.leave();\n  b.vary(1);\n  b.enter(\"l11\");\n  o += b.list();\n  {\n    const s2 = ((s) => [\"a\", s])(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x = s2[i2];\n      b.row(o.length, ((x) => x)(v_x));\n      o += \"<p data-templstack-key=\\\"\";\n      o += b.esc(((x) => x)(v_x));\n      o += \"\\\">\";\n      b.vary(1);\n      b.enter(\"c12\");\n      o += b.component(\"c60767e3.9\", b.on(\"e\", \"click\", \"c60767e3.8\", [c0, v_x]), ((x) => x)(v_x));\n      b.leave();\n      b.vary(-1);\n      o += \"</p>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  b.vary(-1);\n  b.leave();\n}\nreturn o;\n}, [\"si\", \"t\", \"r\"]]]")
 	templstackref.RegisterCaptures("c60767e3", [][]string{{"r"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si", "t"}, {}, {}, {}, {"si", "t", "r"}})
 }

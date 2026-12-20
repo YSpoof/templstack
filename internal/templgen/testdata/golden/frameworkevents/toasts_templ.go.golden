@@ -40,9 +40,9 @@ func Toasts() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		last := State(ctx, "")
-		code := State(ctx, 0)
-		n := State(ctx, 0)
+		last := templstackref.SeedKeys(State(ctx, ""), "5cc2755d:0")
+		code := templstackref.SeedKeys(State(ctx, 0), "5cc2755d:1")
+		n := templstackref.SeedKeys(State(ctx, 0), "5cc2755d:2")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()

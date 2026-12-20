@@ -42,6 +42,7 @@ func HelperPaths(rows int) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		n := State(ctx, rows)
+		templstackref.VaryIn(ctx)
 		templstackref.UseForm(ctx, Signups)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "b6055855.6", n, Signups); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -85,12 +86,16 @@ func HelperPaths(rows int) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			for i := range n.Get() {
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = pathError(Signups, Signups.Name("Items", i, "Title")).Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			templ_7745c5c3_Err = pathOptions(Signups, PathOptions{Name: "Email", Label: "E-mail & <b>"}).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -104,6 +109,7 @@ func HelperPaths(rows int) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -190,7 +196,9 @@ func pathTwice[T any](f ui.Form[T], path string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = pathError(f, path).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -323,7 +331,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of cases_helperpaths.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("b6055855", "[[(f, path) => f.error(path), [\"F\", \"t\"]], [() => (b, v_f, v_path) => {\nlet o = \"\";\no += \"<p\";\no += b.errorFor(v_f, ((path) => path)(v_path), false);\no += \">\";\no += b.text(\"b6055855.0\", [v_f, v_path]);\no += \"</p>\";\nreturn o;\n}, []], [() => (b, v_f, v_path) => {\nlet o = \"\";\no += \"<div>\";\no += b.component(\"b6055855.1\", v_f, ((path) => path)(v_path));\no += \"</div>\";\nreturn o;\n}, []], [() => (b, v_f, v_path) => {\nlet o = \"\";\no += \"<p\";\no += b.errorFor(v_f, ((path) => path)(v_path), false);\no += \">\";\no += b.text(\"7c29a662.0\", [v_f, v_path]);\no += \"</p>\";\nreturn o;\n}, []], [() => (b, v_f, v_o) => {\nlet o = \"\";\no += \"<label>\";\no += b.esc(((o_Label) => o_Label)(v_o[\"Label\"]));\no += \"</label> <b role=\\\"status\\\"\";\no += b.errorFor(v_f, ((o_Name) => o_Name)(v_o[\"Name\"]), true);\no += \"></b>\";\nreturn o;\n}, []], [() => (b, v_f, v_path) => {\nlet o = \"\";\no += \"<select\";\no += b.formField(v_f, ((path) => path)(v_path), \"select\", \"\");\nb.formBound(v_f, ((path) => path)(v_path), true);\no += \">\";\nb.openSelect();\nb.closeSelect();\no += \"</select>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() >= 0n))(c0)) {\n  o += \"<form\";\n  o += b.formAttrs(c1);\n  o += \">\";\n  o += b.component(\"b6055855.1\", c1, (\"Email\"));\n  o += b.component(\"b6055855.2\", c1, (\"Tags\"));\n  o += b.component(\"b6055855.3\", c1, (\"Agree\"));\n  {\n    const s2 = ((n) => n.get())(c0);\n    for (let i2 = 0n; i2 < s2; i2++) {\n      const v_i = i2;\n      o += b.component(\"b6055855.1\", c1, ((i) => (\"Items\" + \".\" + $.itoa(i) + \".\" + \"Title\"))(v_i));\n    }\n  }\n  o += b.component(\"b6055855.4\", c1, (({Name: \"Email\", Label: \"E-mail & <b>\"})));\n  o += b.component(\"b6055855.5\", c1, (\"Email\"));\no += \"</form>\";\n}\nreturn o;\n}, [\"si\", \"F\"]]]")
+	templstackui.RegisterScript("b6055855", "[[(f, path) => f.error(path), [\"F\", \"t\"]], [() => (b, v_f, v_path) => {\nlet o = \"\";\no += \"<p\";\no += b.errorFor(v_f, ((path) => path)(v_path), false);\no += \">\";\no += b.text(\"b6055855.0\", [v_f, v_path]);\no += \"</p>\";\nreturn o;\n}, []], [() => (b, v_f, v_path) => {\nlet o = \"\";\no += \"<div>\";\nb.vary(1);\no += b.component(\"b6055855.1\", v_f, ((path) => path)(v_path));\nb.vary(-1);\no += \"</div>\";\nreturn o;\n}, []], [() => (b, v_f, v_path) => {\nlet o = \"\";\no += \"<p\";\no += b.errorFor(v_f, ((path) => path)(v_path), false);\no += \">\";\no += b.text(\"7c29a662.0\", [v_f, v_path]);\no += \"</p>\";\nreturn o;\n}, []], [() => (b, v_f, v_o) => {\nlet o = \"\";\no += \"<label>\";\no += b.esc(((o_Label) => o_Label)(v_o[\"Label\"]));\no += \"</label> <b role=\\\"status\\\"\";\no += b.errorFor(v_f, ((o_Name) => o_Name)(v_o[\"Name\"]), true);\no += \"></b>\";\nreturn o;\n}, []], [() => (b, v_f, v_path) => {\nlet o = \"\";\no += \"<select\";\no += b.formField(v_f, ((path) => path)(v_path), \"select\", \"\");\nb.formBound(v_f, ((path) => path)(v_path));\no += \">\";\nb.openSelect();\nb.closeSelect();\no += \"</select>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() >= 0n))(c0)) {\n  o += \"<form\";\n  o += b.formAttrs(c1);\n  o += \">\";\n  o += b.component(\"b6055855.1\", c1, (\"Email\"));\n  o += b.component(\"b6055855.2\", c1, (\"Tags\"));\n  o += b.component(\"b6055855.3\", c1, (\"Agree\"));\n  b.vary(1);\n  {\n    const s2 = ((n) => n.get())(c0);\n    for (let i2 = 0n; i2 < s2; i2++) {\n      const v_i = i2;\n      b.vary(1);\n      o += b.component(\"b6055855.1\", c1, ((i) => (\"Items\" + \".\" + $.itoa(i) + \".\" + \"Title\"))(v_i));\n      b.vary(-1);\n    }\n  }\n  b.vary(-1);\n  o += b.component(\"b6055855.4\", c1, (({Name: \"Email\", Label: \"E-mail & <b>\"})));\n  o += b.component(\"b6055855.5\", c1, (\"Email\"));\no += \"</form>\";\n}\nreturn o;\n}, [\"si\", \"F\"]]]")
 	templstackref.RegisterCaptures("b6055855", [][]string{{"F", "t"}, {}, {}, {}, {}, {}, {"si", "F"}})
 	templstackui.RegisterUses("b6055855", map[int][]string{6: {"7c29a662"}}, map[string]string{"7c29a662": "b2baf00c", "github.com/yspoof/templstack/internal/coherence/blocks/view/kit.PathError": "7437e628"})
 }

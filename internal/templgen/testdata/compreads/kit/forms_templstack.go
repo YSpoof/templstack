@@ -11,7 +11,7 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 func init() {
 	templstackui.RegisterForms(map[string]string{
 		"github.com/yspoof/templstack/internal/templgen/testdata/compreads/kit.Badge": "ec8106fc",
-		"github.com/yspoof/templstack/internal/templgen/testdata/compreads/kit.Panel": "9a0701eb",
+		"github.com/yspoof/templstack/internal/templgen/testdata/compreads/kit.Panel": "59388ba1",
 	})
 	templstackui.RegisterHandles(map[string]any{
 		"github.com/yspoof/templstack/internal/templgen/testdata/compreads/kit.badges": &badges,

@@ -177,6 +177,7 @@ func (c *command) generateAll(ctx context.Context, roots []string) (written []st
 			written = append(written, path)
 		}
 		c.removeStale(dir, results[dir])
+		c.noteRenderKeys(dir) // written: the note is of what the run wrote
 		// What the directory no longer is leaves no file behind: a package
 		// with forms, the root of a tree (its route handler), the links
 		// package of one, a root with styles/app.css.
@@ -365,6 +366,9 @@ type command struct {
 	// noStyles leaves the stylesheet files out: withStyles returns the
 	// files unchanged, so the run needs no compiler (current_test.go).
 	noStyles bool
+	// notes are, in templstack dev, the render keys each package's last
+	// note told of, by directory (noteRenderKeys); nil prints every note.
+	notes map[string]string
 }
 
 // packageDirs returns every directory under roots that holds a template, a

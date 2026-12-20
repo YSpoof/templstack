@@ -33,7 +33,7 @@ func Forms() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		n := rx.State(ctx, 1)
+		n := templstackref.SeedKeys(rx.State(ctx, 1), "d900005a:0")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

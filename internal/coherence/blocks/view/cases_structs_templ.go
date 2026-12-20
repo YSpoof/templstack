@@ -43,19 +43,25 @@ func StructComponents(s string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		n := State(ctx, len(s))
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "971b9d6b.4", n, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if n.Get() >= 0 {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = optionsPanel(PanelOptions{Title: s, Body: kit.Badge(s), Tail: templ.NopComponent}).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = optionsPanel(PanelOptions{Tail: kit.Badge(strconv.Itoa(n.Get())), Count: n.Get(), Body: optionsPart(s)}).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -106,11 +112,15 @@ func optionsPanel(o PanelOptions) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = o.Body.Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = optionsTail(o).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -143,7 +153,9 @@ func optionsTail(o PanelOptions) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = o.Tail.Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -197,7 +209,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of cases_structs.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("971b9d6b", "[[() => (b, v_o) => {\nlet o = \"\";\no += \"<footer>\";\nb.enter(\"c0\");\no += v_o[\"Tail\"](b);\nb.leave();\no += \"</footer>\";\nreturn o;\n}, []], [() => (b, v_o) => {\nlet o = \"\";\no += \"<section title=\\\"\";\no += b.esc(((o_Title) => o_Title)(v_o[\"Title\"]));\no += \"\\\">\";\no += b.esc(((o_Count) => $.itoa(o_Count))(v_o[\"Count\"]));\nb.enter(\"c0\");\no += v_o[\"Body\"](b);\nb.leave();\nb.enter(\"c1\");\no += b.component(\"971b9d6b.0\", v_o);\nb.leave();\no += \"</section>\";\nreturn o;\n}, []], [() => (b, v_s) => {\nlet o = \"\";\no += \"<em>\";\no += b.esc(((s) => s)(v_s));\no += \"</em>\";\nreturn o;\n}, []], [() => (b, v_s) => {\nlet o = \"\";\no += \"<i>\";\no += b.esc(((s) => s)(v_s));\no += \"</i>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() >= 0n))(c0)) {\n  b.enter(\"i0b0\");\n  b.enter(\"c1\");\n  o += b.component(\"971b9d6b.1\", ({\"Title\": ((s) => s)(c1), \"Body\": ((a0) => (b) => b.component(\"971b9d6b.2\", a0))(((s) => s)(c1)), \"Tail\": ((b) => \"\"), \"Count\": 0n}));\n  b.leave();\n  b.enter(\"c2\");\n  o += b.component(\"971b9d6b.1\", ({\"Tail\": ((a0) => (b) => b.component(\"971b9d6b.2\", a0))(((n) => $.itoa(n.get()))(c0)), \"Count\": ((n) => n.get())(c0), \"Body\": ((a0) => (b) => b.component(\"971b9d6b.3\", a0))(((s) => s)(c1)), \"Title\": \"\"}));\n  b.leave();\n  b.leave();\n}\nreturn o;\n}, [\"si\", \"t\"]]]")
+	templstackui.RegisterScript("971b9d6b", "[[() => (b, v_o) => {\nlet o = \"\";\no += \"<footer>\";\nb.vary(1);\nb.enter(\"c0\");\no += v_o[\"Tail\"](b);\nb.leave();\nb.vary(-1);\no += \"</footer>\";\nreturn o;\n}, []], [() => (b, v_o) => {\nlet o = \"\";\no += \"<section title=\\\"\";\no += b.esc(((o_Title) => o_Title)(v_o[\"Title\"]));\no += \"\\\">\";\no += b.esc(((o_Count) => $.itoa(o_Count))(v_o[\"Count\"]));\nb.vary(1);\nb.enter(\"c0\");\no += v_o[\"Body\"](b);\nb.leave();\nb.vary(-1);\nb.vary(1);\nb.enter(\"c1\");\no += b.component(\"971b9d6b.0\", v_o);\nb.leave();\nb.vary(-1);\no += \"</section>\";\nreturn o;\n}, []], [() => (b, v_s) => {\nlet o = \"\";\no += \"<em>\";\no += b.esc(((s) => s)(v_s));\no += \"</em>\";\nreturn o;\n}, []], [() => (b, v_s) => {\nlet o = \"\";\no += \"<i>\";\no += b.esc(((s) => s)(v_s));\no += \"</i>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() >= 0n))(c0)) {\n  b.enter(\"i0b0\");\n  b.vary(1);\n  b.enter(\"c1\");\n  o += b.component(\"971b9d6b.1\", ({\"Title\": ((s) => s)(c1), \"Body\": ((a0) => (b) => b.component(\"971b9d6b.2\", a0))(((s) => s)(c1)), \"Tail\": ((b) => \"\"), \"Count\": 0n}));\n  b.leave();\n  b.vary(-1);\n  b.vary(1);\n  b.enter(\"c2\");\n  o += b.component(\"971b9d6b.1\", ({\"Tail\": ((a0) => (b) => b.component(\"971b9d6b.2\", a0))(((n) => $.itoa(n.get()))(c0)), \"Count\": ((n) => n.get())(c0), \"Body\": ((a0) => (b) => b.component(\"971b9d6b.3\", a0))(((s) => s)(c1)), \"Title\": \"\"}));\n  b.leave();\n  b.vary(-1);\n  b.leave();\n}\nreturn o;\n}, [\"si\", \"t\"]]]")
 	templstackref.RegisterCaptures("971b9d6b", [][]string{{}, {}, {}, {}, {"si", "t"}})
 	templstackui.RegisterUses("971b9d6b", map[int][]string{}, map[string]string{"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Badge": "f8decef1"})
 }

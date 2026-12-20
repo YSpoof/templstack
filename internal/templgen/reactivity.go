@@ -25,7 +25,7 @@ func (r *rewriter) derived(call *ast.CallExpr, typeArgs string) (string, bool) {
 		return "", false
 	}
 	if !js.Reactive {
-		r.warnAt(value.Pos(), "this derived value reads no state, so it never changes; it stays a constant")
+		r.warnAt(value.Pos(), derivedConstant(r.pkg.Info, value))
 		return "", false
 	}
 	text, ok := r.wrapped(value, js)
@@ -34,6 +34,15 @@ func (r *rewriter) derived(call *ast.CallExpr, typeArgs string) (string, bool) {
 	}
 	args := append([]string{r.text(call.Args[0]), strconv.Quote(r.add(js)), text}, js.CaptureExprs...)
 	return r.form("DerivedRef", typeArgs, args...), true
+}
+
+// derivedConstant is the warning for a Derived whose expression value
+// reads no state it follows: none, or only through Peek.
+func derivedConstant(info *types.Info, value ast.Expr) string {
+	if firstCall(value, func(call *ast.CallExpr) bool { return isPeek(info, call) }) != nil {
+		return "this derived value reads state only through Peek, which it does not follow, so it never changes; its value is computed once, as a plain {{ x := expr }} computes it"
+	}
+	return "this derived value reads no state, so it never changes; it stays a constant"
 }
 
 // effect rewrites @Effect(expr, func(v T) { ... }) to EffectRef with two

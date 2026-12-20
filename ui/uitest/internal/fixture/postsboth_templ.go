@@ -39,7 +39,7 @@ func PostsBoth() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		page := State(ctx, 2)
+		page := templstackref.SeedKeys(State(ctx, 2), "36320e4d:0")
 		first := Posts.Get(ctx, 1)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p id=\"first\">")
 		if templ_7745c5c3_Err != nil {

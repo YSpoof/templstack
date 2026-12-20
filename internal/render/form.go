@@ -2,6 +2,7 @@ package render
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"reflect"
 	"slices"
@@ -68,22 +69,53 @@ type FormOutcome struct {
 	// Texts are the values sent by name (FormValues.Texts), nil when
 	// ui.Again replaced the input.
 	Texts map[string][]string
+	// Sent are the paths the submission sent (the names of
+	// FormValues.Texts), kept when ui.Again replaced the input: a field
+	// sent shows its value then, the zero value too.
+	Sent map[string]bool
 	// passwords are the fields the render wrote as password inputs
 	// (NotePassword): the path each was written with, by the path without
 	// a row's index.
 	passwords map[string]string
+	// shown are the fields the render wrote as controls that show what was
+	// sent (NoteShown), by the path without a row's index.
+	shown map[string]bool
 }
 
 // NotePassword notes that the render writes the field path, a row's field
 // with its index, as a password input (ref.FormField's kind "password"):
 // the outcome the render's table carries (member o) leaves it out, as
 // for a sensitive field, whether or not the generator could register it
-// (RegisterPasswords).
+// (RegisterPasswords). It panics for a field the render wrote as a control
+// that shows what was sent (NoteShown), which showed the password.
 func (o *FormOutcome) NotePassword(path string) {
+	if o.shown[rowless(path)] {
+		panic(o.passwordTwice(path))
+	}
 	if o.passwords == nil {
 		o.passwords = map[string]string{}
 	}
 	o.passwords[rowless(path)] = path
+}
+
+// NoteShown notes that the render writes the field path, a row's field
+// with its index, as a control that shows what was sent (ref.FormField's
+// kinds value, hidden, checked, select and textarea). It panics for a
+// field the render wrote as a password input (NotePassword).
+func (o *FormOutcome) NoteShown(path string) {
+	if o.passwords[rowless(path)] != "" {
+		panic(o.passwordTwice(path))
+	}
+	if o.shown == nil {
+		o.shown = map[string]bool{}
+	}
+	o.shown[rowless(path)] = true
+}
+
+// passwordTwice is the refusal of the field path written both as a
+// password input and as a control that shows what was sent.
+func (o *FormOutcome) passwordTwice(path string) string {
+	return fmt.Sprintf("ui: form %q: Field: %q is written as a password input and as a control that shows what was sent, which would show the password: write a password field as password inputs only", o.Name, path)
 }
 
 // rowless returns the field path without a row's index:
@@ -127,8 +159,8 @@ func (o *FormOutcome) field(path string) (v reflect.Value, f FormField, ok bool)
 // FieldText returns the value a text-like control of the field path shows:
 // the text sent for it, a number that did not parse included; after
 // ui.Again, the input's value, a string as it is and a number as Format
-// writes it, "" for the zero value. It is "" for a bool, a slice, and what
-// field refuses.
+// writes it, "" for the zero value of a field not sent. It is "" for a
+// bool, a slice, and what field refuses.
 func (o *FormOutcome) FieldText(path string) string {
 	v, f, ok := o.field(path)
 	switch {
@@ -140,16 +172,35 @@ func (o *FormOutcome) FieldText(path string) string {
 			return ""
 		}
 		return texts[0]
-	case v.IsZero():
+	case v.IsZero() && !o.Sent[path]:
 		return ""
 	}
 	return FormatValue(v)
 }
 
+// FieldSent returns the first of the texts the page shows for the field
+// path (member o's TEXTS), whatever the field's type: the first text sent
+// for it, as sent; after ui.Again, its value as Format writes it. ok is
+// false when the page shows none: the field was not sent, or field
+// refuses it.
+func (o *FormOutcome) FieldSent(path string) (text string, ok bool) {
+	texts := map[string][]string{}
+	switch _, _, shown := o.field(path); {
+	case o.Texts == nil:
+		o.againTexts(texts, path)
+	case shown && o.passwords[rowless(path)] == "":
+		texts[path] = o.Texts[path]
+	}
+	if len(texts[path]) == 0 {
+		return "", false
+	}
+	return texts[path][0], true
+}
+
 // FieldChecked reports whether a checkbox or radio of the field path whose
 // own value is own is checked: its name was sent with own; after ui.Again,
-// own decodes, by the field's rule, to the field's value other than the
-// zero value, or to one of a slice's values.
+// own decodes, by the field's rule, to the field's value, other than the
+// zero value unless the field was sent, or to one of a slice's values.
 func (o *FormOutcome) FieldChecked(path, own string) bool {
 	v, f, ok := o.field(path)
 	switch {
@@ -157,7 +208,7 @@ func (o *FormOutcome) FieldChecked(path, own string) bool {
 		return false
 	case o.Texts != nil:
 		return slices.Contains(o.Texts[path], own)
-	case f.kind != reflect.Slice && v.IsZero():
+	case f.kind != reflect.Slice && v.IsZero() && !o.Sent[path]:
 		return false
 	}
 	kind, values := f.kind, []reflect.Value{v}

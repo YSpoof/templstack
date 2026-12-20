@@ -10,7 +10,7 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 // the blocks and views of other packages that copied them check at start-up.
 func init() {
 	templstackui.RegisterForms(map[string]string{
-		"github.com/yspoof/templstack/examples/listeners/lan/p.Page": "1b7c6e01",
+		"github.com/yspoof/templstack/examples/listeners/lan/p.Page": "7d18af86",
 	})
 	templstackui.RegisterHandles(map[string]any{
 		"github.com/yspoof/templstack/examples/listeners/lan/p.sessionState": &sessionState,

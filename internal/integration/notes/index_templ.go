@@ -48,7 +48,7 @@ func Index() templ.Component {
 		ctx = templ.ClearChildren(ctx)
 		query := ui.Request(ctx).URL.Query().Get("q")
 		q := State(ctx, query)
-		counted := State(ctx, 0)
+		counted := templstackref.SeedKeys(State(ctx, 0), "98932842:1")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<form class=\"search\" action=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

@@ -47,7 +47,7 @@ func Home() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		framed := State(ctx, false)
+		framed := templstackref.SeedKeys(State(ctx, false), "b06c7405:0")
 		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
@@ -136,5 +136,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("0fe1a9ff", "[[(framed) => framed.get(), [\"sb\"]], [(framed) => () => { framed.set((!framed.get())); }, [\"sb\"]]]")
 	templstackref.RegisterCaptures("0fe1a9ff", [][]string{{"sb"}, {"sb"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/styles.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_framed = b.state(\"b\", (false));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Styles</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<div class=\\\"mx-auto max-w-2xl p-4\\\"><section id=\\\"styled\\\" class=\\\"rounded-lg bg-sky-100 p-4 text-sky-900\\\"><h1 class=\\\"text-2xl font-bold\\\">Styles</h1><p id=\\\"box\\\"\";\no += b.classes(\"mt-2 border-4 p-2\", [[\"border-[#e8590c]\", \"0fe1a9ff.0\", [v_framed]]]);\no += \">A box with a frame that follows a signal.</p><button id=\\\"frame\\\" class=\\\"mt-2 rounded bg-sky-700 px-3 py-1 text-white\\\"\";\no += b.on(\"e\", \"click\", \"0fe1a9ff.1\", [v_framed]);\no += \">frame</button></section></div>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/styles.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_framed = $.seed(b.state(\"b\", (false)), [], \"b06c7405:0\");\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Styles</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<div class=\\\"mx-auto max-w-2xl p-4\\\"><section id=\\\"styled\\\" class=\\\"rounded-lg bg-sky-100 p-4 text-sky-900\\\"><h1 class=\\\"text-2xl font-bold\\\">Styles</h1><p id=\\\"box\\\"\";\no += b.classes(\"mt-2 border-4 p-2\", [[\"border-[#e8590c]\", \"0fe1a9ff.0\", [v_framed]]]);\no += \">A box with a frame that follows a signal.</p><button id=\\\"frame\\\" class=\\\"mt-2 rounded bg-sky-700 px-3 py-1 text-white\\\"\";\no += b.on(\"e\", \"click\", \"0fe1a9ff.1\", [v_framed]);\no += \">frame</button></section></div>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

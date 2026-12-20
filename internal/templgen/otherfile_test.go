@@ -16,6 +16,9 @@ var (
 	// tableRefs matches the references into tables, whose keys follow the
 	// file names.
 	tableRefs = regexp.MustCompile(`([0-9a-f]{8})\.([0-9]+)`)
+	// stateSites matches the sites of State calls, which follow the
+	// package's import path, so its directory (statekeys.go seedSite).
+	stateSites = regexp.MustCompile(`[0-9a-f]{8}:([0-9]+)`)
 	// registrations matches the key and the source of a table, or of a
 	// view, as the file's init registers it.
 	registrations = regexp.MustCompile(`templstackui\.Register(Script|View)\(("[^"]*"), ("(?:[^"\\]|\\.)*")`)
@@ -36,11 +39,11 @@ func tableKey(src []byte) string {
 
 // registered returns the sources the generated file src registers, each
 // reference KEY.N into a table written KEY.(N+shift[KEY]); a key that
-// shift lacks is written KEY.
+// shift lacks is written KEY. A State's site HASH:N is written SITE:N.
 func registered(src []byte, shift map[string]int) []string {
 	var out []string
 	for _, m := range registrations.FindAllSubmatch(src, -1) {
-		out = append(out, tableRefs.ReplaceAllStringFunc(string(m[3]), func(ref string) string {
+		out = append(out, tableRefs.ReplaceAllStringFunc(stateSites.ReplaceAllString(string(m[3]), "SITE:$1"), func(ref string) string {
 			key, n, _ := strings.Cut(ref, ".")
 			i, _ := strconv.Atoi(n)
 			return "KEY." + strconv.Itoa(i+shift[key])

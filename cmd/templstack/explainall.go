@@ -43,13 +43,17 @@ type explainedPage struct {
 	Verdict   string          `json:"verdict"`
 	Reason    string          `json:"reason"`
 	Stops     []templgen.Stop `json:"stops"`
+	// RenderKeys are the render keys the page's template declares; the
+	// member is left out for a page without any.
+	RenderKeys []templgen.RenderKey `json:"renderKeys,omitempty"`
 }
 
 // explainAll prints, for each route tree generated, each page with its
 // verdict, as -explain does, and below it every stop of the page: CLASS
 // TEXT (at FILE:L:C), with the components of other files and packages
-// that hold it; then how many pages each class stops. With asJSON it
-// prints one explainedPage per line instead.
+// that hold it, and the page's render keys (printRenderKeys); then how
+// many pages each class stops. With asJSON it prints one explainedPage per
+// line instead.
 func (c *command) explainAll(w io.Writer, asJSON bool) {
 	verdicts := c.gen.Verdicts()
 	for _, tree := range c.gen.Trees() {
@@ -59,7 +63,7 @@ func (c *command) explainAll(w io.Writer, asJSON bool) {
 		var r rule
 		pages := map[string]int{}
 		for _, p := range tree.Pages {
-			page := explainedPage{c.rel(tree.Root), p.Pattern, p.Component, pageVerdict(p, verdicts), p.Reason, c.pageStops(p, verdicts)}
+			page := explainedPage{c.rel(tree.Root), p.Pattern, p.Component, pageVerdict(p, verdicts), p.Reason, c.pageStops(p, verdicts), c.renderKeys(p.Component)}
 			r.count(p, page.Verdict)
 			classes := map[string]bool{}
 			for _, s := range page.Stops {
@@ -84,6 +88,7 @@ func (c *command) explainAll(w io.Writer, asJSON bool) {
 				}
 				fmt.Fprintln(w)
 			}
+			printRenderKeys(w, page.RenderKeys)
 		}
 		if asJSON {
 			continue

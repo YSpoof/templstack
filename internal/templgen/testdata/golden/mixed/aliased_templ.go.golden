@@ -33,7 +33,7 @@ func Aliased() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		n := r.State(ctx, 1)
+		n := templstackref.SeedKeys(r.State(ctx, 1), "1eef0e40:0")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()

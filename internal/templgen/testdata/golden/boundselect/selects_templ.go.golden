@@ -36,8 +36,8 @@ func Options(choices []string, n int) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		color := State(ctx, "green")
-		extra := State(ctx, "x")
+		color := templstackref.SeedKeys(State(ctx, "green"), "e8c8b828:0")
+		extra := templstackref.SeedKeys(State(ctx, "x"), "e8c8b828:1")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -546,7 +546,9 @@ func Options(choices []string, n int) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = Made(choices).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -672,8 +674,8 @@ func Rows() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		rows := State(ctx, []Row{{Key: 1, Kind: "film"}})
-		profile := State(ctx, Profile{Color: "blue"})
+		rows := templstackref.SeedKeys(State(ctx, []Row{{Key: 1, Kind: "film"}}), "3b384e4b:0")
+		profile := templstackref.SeedKeys(State(ctx, Profile{Color: "blue"}), "3b384e4b:1")
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "314770eb.0", rows); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -996,8 +998,8 @@ func Texts() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		note := State(ctx, "a < b")
-		profile := State(ctx, Profile{Note: "n"})
+		note := templstackref.SeedKeys(State(ctx, "a < b"), "babf0e52:0")
+		profile := templstackref.SeedKeys(State(ctx, Profile{Note: "n"}), "babf0e52:1")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -1467,7 +1469,7 @@ func Unbound(initial string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		color := State(ctx, "red")
+		color := templstackref.SeedKeys(State(ctx, "red"), "8fb1cacb:0")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 100, "<select name=\"plain\"><option")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

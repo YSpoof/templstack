@@ -36,8 +36,8 @@ func Note() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		draft := State(ctx, "")
-		saved := State(ctx, false)
+		draft := templstackref.SeedKeys(State(ctx, ""), "98d8b39a:0")
+		saved := templstackref.SeedKeys(State(ctx, false), "98d8b39a:1")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()

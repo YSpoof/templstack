@@ -104,6 +104,70 @@ a GET form (name="q"), which renders the page again`).
 `docs/migrationrecipes.md` 3.3 holds a search in a GET form beside a pager,
 and a paginated list whose title follows the page.
 
+A `State` seeded from a key counts as a read the browser does not follow,
+even when an `Effect` sets that `State` from the same value later: the
+generator does not match effects to seeds. Its `Set` and `Bind` warnings
+then name the two ways out of a seed (`… (v.Get() in Results, the seed of a
+State): … when an Effect keeps that State current, seed it with v.Peek(),
+which the browser does not follow; or seed it with a constant and show a
+Derived that chooses between the kept value and the live one`).
+
+### Seeding from the address without a render key
+
+`s.Peek()` reads what `s.Get()` reads but says that the read is not to be
+followed: it is no use that makes a render key, and in the browser it
+subscribes nothing. A dialog opened by its address seeds from the address at
+load and follows it in the browser itself:
+
+```templ
+{{ add := QueryFlag(ctx, "add") }}
+{{ rename := Query(ctx, "renameModel", "") }}
+{{ shown := State(ctx, shownDialog(add.Peek(), rename.Peek())) }}
+@Effect(shownDialog(add.Get(), rename.Get()), func(v string) { shown.Set(v) })
+<a href="?renameModel=7">Rename</a>
+<button { on.Click(func() { rename.Set(""); add.Set(false) })... }>Close</button>
+<p>{ shown.Get() }</p>
+```
+
+A link to `/?renameModel=7`, its close and back and forward set the keys
+without rendering the page again; nothing shows a later change of a peeked
+value unless an `Effect` (or a handler) writes it. A search whose results
+keep the last settled view does the same:
+
+```templ
+{{ q := Query(ctx, "q", "") }}
+{{ v := Derived(ctx, find.Get(ctx, q.Get())) }}
+<input { Bind(q, Debounce(300*time.Millisecond))... }/>
+{{ shown := State(ctx, v.Peek()) }}
+@Effect(v.Get(), func(x Found) {
+	if !x.Loading {
+		shown.Set(x)
+	}
+})
+```
+
+or, without `Peek`, seeds `shown` with a constant (`State(ctx, Found{})`)
+and shows `Derived(ctx, settled(shown.Get(), v.Get()))`, a function of its
+package that chooses between the kept value and the live one. Do not peek a key
+that a whole list follows (a filter, a page number): let it be a render key,
+whose navigation renders the page as a fresh load shows it, or read it in a
+block. `Peek` stands in a `{{ }}` statement outside every block and in a
+function literal (a handler, an `Effect`'s function); in markup and inside a
+block the generator refuses it (`s.Peek() reads the value without following
+it, which a {{ }} statement outside every block (…) and a function literal
+(…) are for; in markup and inside a block, which the browser renders again
+from what they read, read it with Get`).
+
+### What the generator says
+
+After each package with render keys, `templstack generate` prints one note
+(the exit status and the warnings stay): `app: note: 23 keys of URL state in
+7 templates are render keys: a link, a GET form or a history move that
+changes one renders the whole page again; templstack generate -explain lists
+each with the use that makes it one`; `templstack dev` prints it on its first
+generation and then only when the package's render keys change. `-explain` lists, under each page, a
+line per render key with the use that makes it one (`docs/reference.md`).
+
 ## Presence flags
 
 ```templ

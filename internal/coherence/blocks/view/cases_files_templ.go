@@ -41,6 +41,7 @@ func Files(s string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		shown := State(ctx, s != "x")
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "035817cc.2", shown, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -127,7 +128,9 @@ func Files(s string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = kit.FileCard(s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -177,12 +180,16 @@ func Files(s string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			for _, n := range []string{"one", "two"} {
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = kit.KeyedFileCard(n).Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</ul>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -193,6 +200,7 @@ func Files(s string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -204,7 +212,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of cases_files.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("035817cc", "[[() => (b, v_title) => {\nlet o = \"\";\no += \"<figure><img src=\\\"\";\no += b.esc(b.url(($.file(\"fb6d532c204824e4\"))));\no += \"\\\" alt=\\\"\";\no += b.esc(((title) => title)(v_title));\no += \"\\\"><figcaption>\";\no += b.esc(((title) => title)(v_title));\no += \"</figcaption></figure>\";\nreturn o;\n}, []], [() => (b, v_title) => {\nlet o = \"\";\no += \"<li data-templstack-key=\\\"\";\no += b.esc(((title) => (($.file(\"2f9d9b0f3e24510c\") + \"#\") + title))(v_title));\no += \"\\\">\";\no += b.esc(((title) => title)(v_title));\no += \"</li>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<img src=\\\"\";\n  o += b.esc(b.url(($.file(\"55e9f580fd4b2e6a\"))));\n  o += \"\\\" alt=\\\"\";\n  o += b.esc(((s) => s)(c1));\n  o += \"\\\"><link rel=\\\"stylesheet\\\" href=\\\"\";\n  o += b.esc(b.url(($.file(\"0af30c737656734f\"))));\n  o += \"\\\"><a href=\\\"\";\n  o += b.esc(b.url(($.file(\"18db29c1af03f647\"))));\n  o += \"\\\">\";\n  o += b.esc(((s) => s)(c1));\n  o += \"</a> <img src=\\\"\";\n  o += b.esc(b.url(($.file(\"443d1829732f1856\"))));\n  o += \"\\\" alt=\\\"\\\">\";\n  o += b.component(\"035817cc.0\", ((s) => s)(c1));\n  o += \"<ul>\";\n  o += b.list();\n  {\n    const s2 = ([\"one\", \"two\"]);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_n = s2[i2];\n      b.row(o.length, ((n) => (($.file(\"55e9f580fd4b2e6a\") + \"#\") + n))(v_n));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((n) => (($.file(\"55e9f580fd4b2e6a\") + \"#\") + n))(v_n));\n      o += \"\\\">\";\n      o += b.esc(((n) => n)(v_n));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  o += \"</ul><ul>\";\n  {\n    const s2 = ([\"one\", \"two\"]);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_n_2 = s2[i2];\n      o += b.component(\"035817cc.1\", ((n) => n)(v_n_2));\n    }\n  }\no += \"</ul>\";\n} else {\no += \"<p>none</p>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]]]")
+	templstackui.RegisterScript("035817cc", "[[() => (b, v_title) => {\nlet o = \"\";\no += \"<figure><img src=\\\"\";\no += b.esc(b.url(($.file(\"fb6d532c204824e4\"))));\no += \"\\\" alt=\\\"\";\no += b.esc(((title) => title)(v_title));\no += \"\\\"><figcaption>\";\no += b.esc(((title) => title)(v_title));\no += \"</figcaption></figure>\";\nreturn o;\n}, []], [() => (b, v_title) => {\nlet o = \"\";\no += \"<li data-templstack-key=\\\"\";\no += b.esc(((title) => (($.file(\"2f9d9b0f3e24510c\") + \"#\") + title))(v_title));\no += \"\\\">\";\no += b.esc(((title) => title)(v_title));\no += \"</li>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<img src=\\\"\";\n  o += b.esc(b.url(($.file(\"55e9f580fd4b2e6a\"))));\n  o += \"\\\" alt=\\\"\";\n  o += b.esc(((s) => s)(c1));\n  o += \"\\\"><link rel=\\\"stylesheet\\\" href=\\\"\";\n  o += b.esc(b.url(($.file(\"0af30c737656734f\"))));\n  o += \"\\\"><a href=\\\"\";\n  o += b.esc(b.url(($.file(\"18db29c1af03f647\"))));\n  o += \"\\\">\";\n  o += b.esc(((s) => s)(c1));\n  o += \"</a> <img src=\\\"\";\n  o += b.esc(b.url(($.file(\"443d1829732f1856\"))));\n  o += \"\\\" alt=\\\"\\\">\";\n  b.vary(1);\n  o += b.component(\"035817cc.0\", ((s) => s)(c1));\n  b.vary(-1);\n  o += \"<ul>\";\n  o += b.list();\n  {\n    const s2 = ([\"one\", \"two\"]);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_n = s2[i2];\n      b.row(o.length, ((n) => (($.file(\"55e9f580fd4b2e6a\") + \"#\") + n))(v_n));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((n) => (($.file(\"55e9f580fd4b2e6a\") + \"#\") + n))(v_n));\n      o += \"\\\">\";\n      o += b.esc(((n) => n)(v_n));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  o += \"</ul><ul>\";\n  b.vary(1);\n  {\n    const s2 = ([\"one\", \"two\"]);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_n_2 = s2[i2];\n      b.vary(1);\n      o += b.component(\"035817cc.1\", ((n) => n)(v_n_2));\n      b.vary(-1);\n    }\n  }\n  b.vary(-1);\no += \"</ul>\";\n} else {\no += \"<p>none</p>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]]]")
 	templstackref.RegisterCaptures("035817cc", [][]string{{}, {}, {"sb", "t"}})
 	templstackui.RegisterUses("035817cc", map[int][]string{}, map[string]string{"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.FileCard": "9ce14c78", "github.com/yspoof/templstack/internal/coherence/blocks/view/kit.KeyedFileCard": "e8f7741f"})
 }

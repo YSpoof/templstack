@@ -46,7 +46,9 @@ func Items() templ.Component {
 			}
 		}
 		it := items.Get(ctx)
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = kit.Relay(it).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -107,7 +109,9 @@ func Spots() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = kit.RelayPlace(n.Get()).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -121,7 +125,7 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("bfd62969", "[[(n) => () => { n.set((n.get() + \"a\")); }, [\"st\"]]]")
 	templstackref.RegisterCaptures("bfd62969", [][]string{{"st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee.Items", "(() => {\nconst k0 = () => (b, v_it) => {\nlet o = \"\";\no += \"<i>\";\no += b.esc(((it_Note) => it_Note)(v_it[\"Note\"]));\no += \"</i>\";\nreturn o;\n};\nconst k1 = () => (b, v_it) => {\nlet o = \"\";\no += \"<p>\";\no += b.esc(((it_Title) => it_Title)(v_it[\"Title\"]));\no += \"</p>\";\nreturn o;\n};\nconst k2 = () => (b, v_it) => {\nlet o = \"\";\no += b.component(k0, ((it) => it)(v_it));\no += b.component(k1, ((it) => it)(v_it));\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_it = ((items) => items.get())(c0);\no += b.component(k2, ((it) => it)(v_it));\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"items"}, func() []any { return []any{items} })
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee.Spots", "(() => {\nconst k0 = () => (b, v_n) => {\nlet o = \"\";\no += \"<div>\";\no += b.island(\"component\", \"nestedcallee.spot\", [((n) => n)(v_n)], null);\no += \"</div>\";\nreturn o;\n};\nconst k1 = () => (b, v_n) => {\nlet o = \"\";\no += b.component(k0, ((n) => n)(v_n));\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nconst v_n = b.state(\"t\", (\"a\"));\no += \"<button\";\no += b.on(\"e\", \"click\", \"bfd62969.0\", [v_n]);\no += \">more</button>\";\nb.enter(\"c0\");\no += b.component(k1, ((n) => n.get())(v_n));\nb.leave();\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
-	templstackui.RegisterUses("bfd62969", map[int][]string{}, map[string]string{"github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee/base.Show": "3193c9eb", "github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee/kit.Place": "c47dd81f", "github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee/kit.Relay": "9e7b1c94", "github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee/kit.RelayPlace": "fcbd53cd", "github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee/kit.ShowNote": "6f9f741a"})
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee.Items", "(() => {\nconst k0 = () => (b, v_it) => {\nlet o = \"\";\no += \"<i>\";\no += b.esc(((it_Note) => it_Note)(v_it[\"Note\"]));\no += \"</i>\";\nreturn o;\n};\nconst k1 = () => (b, v_it) => {\nlet o = \"\";\no += \"<p>\";\no += b.esc(((it_Title) => it_Title)(v_it[\"Title\"]));\no += \"</p>\";\nreturn o;\n};\nconst k2 = () => (b, v_it) => {\nlet o = \"\";\nb.vary(1);\no += b.component(k0, ((it) => it)(v_it));\nb.vary(-1);\nb.vary(1);\no += b.component(k1, ((it) => it)(v_it));\nb.vary(-1);\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_it = ((items) => items.get())(c0);\nb.vary(1);\no += b.component(k2, ((it) => it)(v_it));\nb.vary(-1);\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"items"}, func() []any { return []any{items} })
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee.Spots", "(() => {\nconst k0 = () => (b, v_n) => {\nlet o = \"\";\no += \"<div>\";\no += b.island(\"component\", \"nestedcallee.spot\", [((n) => n)(v_n)], null);\no += \"</div>\";\nreturn o;\n};\nconst k1 = () => (b, v_n) => {\nlet o = \"\";\nb.vary(1);\no += b.component(k0, ((n) => n)(v_n));\nb.vary(-1);\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nconst v_n = $.seed(b.state(\"t\", (\"a\")), null);\no += \"<button\";\no += b.on(\"e\", \"click\", \"bfd62969.0\", [v_n]);\no += \">more</button>\";\nb.vary(1);\nb.enter(\"c0\");\no += b.component(k1, ((n) => n.get())(v_n));\nb.leave();\nb.vary(-1);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterUses("bfd62969", map[int][]string{}, map[string]string{"github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee/base.Show": "3193c9eb", "github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee/kit.Place": "c47dd81f", "github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee/kit.Relay": "43e343eb", "github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee/kit.RelayPlace": "ba7810e3", "github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee/kit.ShowNote": "6f9f741a"})
 }

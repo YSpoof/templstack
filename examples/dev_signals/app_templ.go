@@ -45,8 +45,8 @@ func Signals() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		count := State(ctx, 2)
-		name := State(ctx, "Ada")
+		count := templstackref.SeedKeys(State(ctx, 2), "ac954090:0")
+		name := templstackref.SeedKeys(State(ctx, "Ada"), "ac954090:1")
 		double := templstackref.DerivedRef(ctx, "b86f0adf.0", count.Get()*2, count)
 		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -160,5 +160,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("b86f0adf", "[[(count) => $.mul(count.get(), 2n), [\"si\"]], [(count) => () => { count.set($.add(count.get(), 1n)); }, [\"si\"]], [(name) => name.get(), [\"st\"]], [(count) => count.get(), [\"si\"]], [(double) => double.get(), [\"si\"]]]")
 	templstackref.RegisterCaptures("b86f0adf", [][]string{{"si"}, {"si"}, {"st"}, {"si"}, {"si"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/dev_signals.Signals", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_count = b.state(\"i\", (2n));\nconst v_name = b.state(\"t\", (\"Ada\"));\nconst v_double = b.derived(\"b86f0adf.0\", [v_count]);\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Development signals</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Development signals</h1><p><button class=\\\"plus\\\"\";\no += b.on(\"e\", \"click\", \"b86f0adf.1\", [v_count]);\no += \">+ 1</button> <input type=\\\"text\\\" class=\\\"name\\\"\";\no += b.bind(\"value\", ((name) => name)(v_name), null, \"\");\no += \"></p><p>Hello, \";\no += b.text(\"b86f0adf.2\", [v_name]);\no += \": \";\no += b.text(\"b86f0adf.3\", [v_count]);\no += \" and \";\no += b.text(\"b86f0adf.4\", [v_double]);\no += \".</p>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/dev_signals.Signals", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_count = $.seed(b.state(\"i\", (2n)), [], \"ac954090:0\");\nconst v_name = $.seed(b.state(\"t\", (\"Ada\")), [], \"ac954090:1\");\nconst v_double = b.derived(\"b86f0adf.0\", [v_count]);\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Development signals</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Development signals</h1><p><button class=\\\"plus\\\"\";\no += b.on(\"e\", \"click\", \"b86f0adf.1\", [v_count]);\no += \">+ 1</button> <input type=\\\"text\\\" class=\\\"name\\\"\";\no += b.bind(\"value\", ((name) => name)(v_name), null, \"\");\no += \"></p><p>Hello, \";\no += b.text(\"b86f0adf.2\", [v_name]);\no += \": \";\no += b.text(\"b86f0adf.3\", [v_count]);\no += \" and \";\no += b.text(\"b86f0adf.4\", [v_double]);\no += \".</p>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

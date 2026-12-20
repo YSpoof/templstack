@@ -47,6 +47,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
   };
   let queued = false;
   let loading = false; // the next request is a load or a poll (ctx.loadFetch)
+  let loadUnderWay = false; // the request under way is one, or a ride that took one over
   let waiting = false; // a debounced change waits for its request
   const overLimit = new Set(); // the limits reported since the last request that fit
   let refusedReported = false;
@@ -141,6 +142,9 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     // fetched pages, as a render again does (ctx.loadFetch).
     const fetch = through ?? (loading ? ctx.loadFetch : ctx.fetch);
     const counted = through !== undefined || !loading; // a load or a poll leaves the page's busy mark
+    // A ride that takes over a load or a poll, queued or under way, stands
+    // for it: what it leaves to the instance goes out as one (finally).
+    const load = loading || (through !== undefined && controller !== null && loadUnderWay);
     loading = false;
     if (ctx.owner.disposed) return;
     // A newer request carries newer values; the older answer is not wanted.
@@ -150,6 +154,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     riding = null;
     controller?.abort();
     const mine = (controller = new AbortController());
+    loadUnderWay = load;
     // Superseded, or the shard's owner was released: the answer sets
     // nothing and nothing is reported.
     const superseded = () => controller !== mine || mine.signal.aborted;
@@ -302,9 +307,13 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
         // the instance's content for the current values or sends them: one
         // that showed nothing (released, failed, not put in place) leaves
         // that change to a request of the instance's own (queue merges it
-        // with one a refresh asks for).
+        // with one a refresh asks for). A released owner sends nothing, so
+        // nothing is scheduled for it.
         const shown = replaced || (ok && status === 204);
-        if (riding !== null && rideCovered && !shown) timing.now();
+        if (riding !== null && rideCovered && !shown && !ctx.owner.disposed) {
+          loading ||= load;
+          timing.now();
+        }
         riding = null;
       }
       update();
@@ -375,14 +384,19 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
    * ride sends the instance's next request inside a mutation's
    * (shardRefresh.js): it ends with the entry land gives, as its own answer
    * would, or as it was with release. null when the instance sends nothing
-   * now: released, a lazy one not loaded, over a limit.
+   * now: released, a lazy one not loaded, over a limit, or a ride
+   * { name, text, digest } that fits() refuses (over the mutation's room).
    */
-  const ride = () => {
+  const ride = (fits = () => true) => {
     // The work the ride takes over: a request queued, a debounced change
     // waiting, a request under way (an earlier ride's too). The ride covers
     // it as it covers a change made while it runs.
     const owed = queued || waiting || controller !== null;
-    if (ctx.owner.disposed || !timing.ride()) return null;
+    if (ctx.owner.disposed) return null;
+    // One that will not ride takes over nothing: what it owes keeps its own
+    // schedule.
+    const text = JSON.stringify(requestBody());
+    if (!fits({ name, text, digest: digest.sendWith(text) }) || !timing.ride()) return null;
     const { promise, resolve } = Promise.withResolvers();
     let sent = null;
     let landedAt = null; // the stamp of the entry's landing
@@ -424,6 +438,8 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     underWay: () => controller !== null,
     // failedNext(fn): fn runs when the next request fails or is refused.
     failedNext: (fn) => (onFailure = fn),
+    // A cancelled ride that took over a debounced wait sends nothing: the
+    // content kept stands for its answer, as for a cancelled request.
     cancel: () => {
       cancelled = controller;
       sentArgs = null;

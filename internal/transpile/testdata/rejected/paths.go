@@ -39,6 +39,8 @@ var (
 	popts *FieldOptions
 	eptr  EmbeddedPointer
 	psize *Size
+	// peekRows are signals a Peek's receiver would index.
+	peekRows []rx.Signal[int]
 )
 
 func options() FieldOptions { return opts }
@@ -46,6 +48,8 @@ func options() FieldOptions { return opts }
 // Paths lists field paths that cannot be captured.
 var Paths = []any{
 	func() string { return popts.Value.Get() },                          // want "reading popts.Value through a pointer is not supported in a reactive expression; pass the struct by value, or the field itself as a parameter"
+	func() int { return peekRows[count.Get()].Peek() },                  // want "indexing a []rx.Signal[int] is not supported in a reactive expression"
+	func() string { return popts.Value.Peek() },                         // want "reading popts.Value through a pointer is not supported in a reactive expression; pass the struct by value, or the field itself as a parameter"
 	func() string { return opts.Ptr.Name },                              // want "reading opts.Ptr.Name through a pointer"
 	func() bool { return opts.Nested == opts.Nested },                   // want "capturing opts.Nested of type rejected.Nested with the field Form of type ui.Form[struct{Email string}] is not supported in a reactive expression; read a field of it"
 	func() any { return opts.Form },                                     // want "using the form opts.Form except to read Error, Pending, Failed, Progress, Sent or Total"

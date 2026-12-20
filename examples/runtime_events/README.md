@@ -66,7 +66,7 @@ A click from the keyboard (`e.detail` 0) has no press to protect and passes.
   `browser/e2e/shardhold_e2e_test.go`, which presses the ticker's button
   with a real pointer and runs this `events.js`.
 
-Read `docs/reference.md` (Events, `data-templstack-busy`), `docs/shards.md`
+Read `docs/reference.md` (Events, `data-templstack-busy`), `docs/shardstate.md`
 (Scripts and shards) and `docs/server.md` (Failing with a status). After
 editing, regenerate:
 `go run ./cmd/templstack generate examples/runtime_events`.

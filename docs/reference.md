@@ -218,8 +218,23 @@ in its package as var X = ui.NewShardN("name", Component, options), or assign
 it so once in a func init`;
 `multiplies floating-point values: a page's view does not change the Go of the
 page`; `the view builder failed here (a defect: please report): ...`.
+Under each page, one line per render key its template declares
+(`docs/urlstate.md`, "Render keys"): `render key "KEY" (at FILE:L:C): USE
+(at FILE:L:C): a link, a GET form or a history move that changes it renders
+the page again`, USE being the use the browser does not follow as written
+and what it is (`page.Get(), a read in a statement`; `v.Get() in Results,
+the seed of State shown`; `an argument of helper F`; `an argument of
+component C`; `the seed of State shown, through d, a Derived of it`; `given
+to C, which the generator does not read (...)`; `a read in a block that
+stops, which the server alone renders`); the keys of a component that is no
+page are under its line in the section of its package. Every run prints,
+after each package with render keys, `DIR: note: N keys of URL state in N
+templates are render keys: a link, a GET form or a history move that
+changes one renders the whole page again; templstack generate -explain lists
+each with the use that makes it one` on standard error; the exit status and
+the warnings stay.
 
-`-explain=all` lists, under each page, every stop instead of the first:
+`-explain=all` lists, under each page, every stop instead of the first, and its render keys:
 `CLASS  WHAT (at FILE:L:C)`, with `in A > B` for a stop in the body of a
 component of another file or package of the module the page calls (each
 followed once; one of another module is not; the arguments and children of
@@ -228,7 +243,9 @@ a call that stops are followed too, marked pages as others), then, per tree,
 class stands. `-explain=all -json` prints one JSON object per page instead:
 `tree`, `pattern`, `component`, `verdict`, `reason` (the words after the
 page's `//templstack:server`) and `stops`, each with `class`, `text`,
-`file`, `line`, `col`, `calls` (the component a call names) and `under`. `-json` without `-explain=all` is a usage error (exit status 2, nothing
+`file`, `line`, `col`, `calls` (the component a call names) and `under`,
+and, for a page with render keys, `renderKeys`, each with `key`, `file`,
+`line`, `col`, `use`, `useFile`, `useLine` and `useCol`. `-json` without `-explain=all` is a usage error (exit status 2, nothing
 generated). Names, reasons and messages are printed with control characters as
 `\u00XX` and invalid bytes as `\xXX` (`docs/dev.md`). The classes are in `internal/templgen/pagestops.go`: `callee` (a
 call of a component of another file or package whose body stops; the

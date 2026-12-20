@@ -45,8 +45,8 @@ func Bar(at float64, queue []track) templ.Component {
 		templ_7745c5c3_Var1 := templ.GetChildren(ctx)
 		ctx = templ.ClearChildren(ctx)
 		pos := LiveState(ctx, at)
-		playing := LiveState(ctx, true)
-		role := State(ctx, "guest")
+		playing := templstackref.SeedKeys(LiveState(ctx, true), "1a89e078:1")
+		role := templstackref.SeedKeys(State(ctx, "guest"), "1a89e078:2")
 		left := templstackref.DerivedRef(ctx, "dbd46c04.0", 300-pos.Get(), pos)
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
@@ -210,6 +210,7 @@ func Bar(at float64, queue []track) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "dbd46c04.10", pos, queue, role); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -218,6 +219,7 @@ func Bar(at float64, queue []track) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -270,6 +272,7 @@ func Bar(at float64, queue []track) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -278,6 +281,7 @@ func Bar(at float64, queue []track) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -297,6 +301,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of bar.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("dbd46c04", "[[(pos) => (300 - pos.get()), [\"sf\"]], [(pos) => (pos.get() > 200), [\"sf\"]], [(pos) => $.text(pos.get()), [\"sf\"]], [(pos) => pos.get(), [\"sf\"]], [(left) => left.get(), [\"sf\"]], [(role, pos) => ((role.get() + \" at \") + $.text(pos.get())), [\"st\", \"sf\"]], [(pos) => pos.get(), [\"sf\"]], [(playing) => () => { playing.set((!playing.get())); }, [\"sb\"]], [(seen) => seen.get(), [\"sb\"]], [(role) => role.get(), [\"st\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((pos) => (pos.get() > 100))(c0)) {\n  b.enter(\"i0b0\");\n  o += \"<ol>\";\n  b.enter(\"l1\");\n  o += b.list();\n  {\n    const s2 = ((queue) => queue)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_t = s2[i2];\n      b.row(o.length, ((t_ID) => t_ID)(v_t[\"ID\"]));\n      const v_seen = b.state(\"b\", (false));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((t_ID) => t_ID)(v_t[\"ID\"]));\n      o += \"\\\">\";\n      o += b.esc(((t_Title) => t_Title)(v_t[\"Title\"]));\n      o += \" \";\n      o += b.text(\"dbd46c04.8\", [v_seen]);\n      o += \" \";\n      o += b.text(\"dbd46c04.9\", [c2]);\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  o += \"</ol>\";\n  b.leave();\n}\nreturn o;\n}, [\"sf\", \"[{ID:t,Title:t}]\", \"st\"]]]")
+	templstackui.RegisterScript("dbd46c04", "[[(pos) => (300 - pos.get()), [\"sf\"]], [(pos) => (pos.get() > 200), [\"sf\"]], [(pos) => $.text(pos.get()), [\"sf\"]], [(pos) => pos.get(), [\"sf\"]], [(left) => left.get(), [\"sf\"]], [(role, pos) => ((role.get() + \" at \") + $.text(pos.get())), [\"st\", \"sf\"]], [(pos) => pos.get(), [\"sf\"]], [(playing) => () => { playing.set((!playing.get())); }, [\"sb\"]], [(seen) => seen.get(), [\"sb\"]], [(role) => role.get(), [\"st\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((pos) => (pos.get() > 100))(c0)) {\n  b.enter(\"i0b0\");\n  o += \"<ol>\";\n  b.vary(1);\n  b.enter(\"l1\");\n  o += b.list();\n  {\n    const s2 = ((queue) => queue)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_t = s2[i2];\n      b.row(o.length, ((t_ID) => t_ID)(v_t[\"ID\"]));\n      const v_seen = $.seed(b.state(\"b\", (false)), null);\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((t_ID) => t_ID)(v_t[\"ID\"]));\n      o += \"\\\">\";\n      o += b.esc(((t_Title) => t_Title)(v_t[\"Title\"]));\n      o += \" \";\n      o += b.text(\"dbd46c04.8\", [v_seen]);\n      o += \" \";\n      o += b.text(\"dbd46c04.9\", [c2]);\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  b.vary(-1);\n  o += \"</ol>\";\n  b.leave();\n}\nreturn o;\n}, [\"sf\", \"[{ID:t,Title:t}]\", \"st\"]]]")
 	templstackref.RegisterCaptures("dbd46c04", [][]string{{"sf"}, {"sf"}, {"sf"}, {"sf"}, {"sf"}, {"st", "sf"}, {"sf"}, {"sb"}, {"sb"}, {"st"}, {"sf", "[{ID:t,Title:t}]", "st"}})
 }

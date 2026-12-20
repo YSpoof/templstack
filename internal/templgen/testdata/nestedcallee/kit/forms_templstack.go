@@ -11,8 +11,8 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 func init() {
 	templstackui.RegisterForms(map[string]string{
 		"github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee/kit.Place":      "c47dd81f",
-		"github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee/kit.Relay":      "9e7b1c94",
-		"github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee/kit.RelayPlace": "fcbd53cd",
+		"github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee/kit.Relay":      "43e343eb",
+		"github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee/kit.RelayPlace": "ba7810e3",
 		"github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee/kit.ShowNote":   "6f9f741a",
 	})
 }

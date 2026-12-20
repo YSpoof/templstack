@@ -45,9 +45,9 @@ func Hooks() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		flashes := State(ctx, 0)
-		failures := State(ctx, 0)
-		leaves := State(ctx, 0)
+		flashes := templstackref.SeedKeys(State(ctx, 0), "43770f77:0")
+		failures := templstackref.SeedKeys(State(ctx, 0), "43770f77:1")
+		leaves := templstackref.SeedKeys(State(ctx, 0), "43770f77:2")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -168,5 +168,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("534288d0", "[[(flashes, seen) => async (_) => { flashes.set($.add(flashes.get(), 1n)); (await seen.call(\"flash\")); }, [\"si\", \"p\"]], [(failures, seen) => async (_) => { failures.set($.add(failures.get(), 1n)); (await seen.call(\"failure\")); }, [\"si\", \"p\"]], [(leaves, seen) => async () => { leaves.set($.add(leaves.get(), 1n)); (await seen.call(\"leave\")); }, [\"si\", \"p\"]], [(flashes) => flashes.get(), [\"si\"]], [(failures) => failures.get(), [\"si\"]], [(leaves) => leaves.get(), [\"si\"]], [(cheer) => async () => { (await cheer.call()); }, [\"p\"]], [(broken) => async () => { (await broken.call()); }, [\"p\"]]]")
 	templstackref.RegisterCaptures("534288d0", [][]string{{"si", "p"}, {"si", "p"}, {"si", "p"}, {"si"}, {"si"}, {"si"}, {"p"}, {"p"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/browsercases.Hooks", "(() => {\nreturn [(c0, c1, c2) => (b) => {\nlet o = \"\";\nconst v_flashes = b.state(\"i\", (0n));\nconst v_failures = b.state(\"i\", (0n));\nconst v_leaves = b.state(\"i\", (0n));\no += \"<section id=\\\"hooks\\\"\";\no += b.on(\"t\", \"flash\", \"534288d0.0\", [v_flashes, c0]);\no += b.on(\"t\", \"failure\", \"534288d0.1\", [v_failures, c0]);\no += b.on(\"t\", \"leave\", \"534288d0.2\", [v_leaves, c0]);\no += \"><p>Flashes <output id=\\\"flashes\\\">\";\no += b.text(\"534288d0.3\", [v_flashes]);\no += \"</output></p><p>Failures <output id=\\\"failures\\\">\";\no += b.text(\"534288d0.4\", [v_failures]);\no += \"</output></p><p>Leaves <output id=\\\"leaves\\\">\";\no += b.text(\"534288d0.5\", [v_leaves]);\no += \"</output></p><button type=\\\"button\\\" id=\\\"cheer\\\"\";\no += b.on(\"e\", \"click\", \"534288d0.6\", [c1]);\no += \">Cheer</button> <button type=\\\"button\\\" id=\\\"break\\\"\";\no += b.on(\"e\", \"click\", \"534288d0.7\", [c2]);\no += \">Break</button></section>\";\nreturn o;\n}, [\"p\", \"p\", \"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"seen", "cheer", "broken"}, func() []any { return []any{seen, cheer, broken} })
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/browsercases.Hooks", "(() => {\nreturn [(c0, c1, c2) => (b) => {\nlet o = \"\";\nconst v_flashes = $.seed(b.state(\"i\", (0n)), [], \"43770f77:0\");\nconst v_failures = $.seed(b.state(\"i\", (0n)), [], \"43770f77:1\");\nconst v_leaves = $.seed(b.state(\"i\", (0n)), [], \"43770f77:2\");\no += \"<section id=\\\"hooks\\\"\";\no += b.on(\"t\", \"flash\", \"534288d0.0\", [v_flashes, c0]);\no += b.on(\"t\", \"failure\", \"534288d0.1\", [v_failures, c0]);\no += b.on(\"t\", \"leave\", \"534288d0.2\", [v_leaves, c0]);\no += \"><p>Flashes <output id=\\\"flashes\\\">\";\no += b.text(\"534288d0.3\", [v_flashes]);\no += \"</output></p><p>Failures <output id=\\\"failures\\\">\";\no += b.text(\"534288d0.4\", [v_failures]);\no += \"</output></p><p>Leaves <output id=\\\"leaves\\\">\";\no += b.text(\"534288d0.5\", [v_leaves]);\no += \"</output></p><button type=\\\"button\\\" id=\\\"cheer\\\"\";\no += b.on(\"e\", \"click\", \"534288d0.6\", [c1]);\no += \">Cheer</button> <button type=\\\"button\\\" id=\\\"break\\\"\";\no += b.on(\"e\", \"click\", \"534288d0.7\", [c2]);\no += \">Break</button></section>\";\nreturn o;\n}, [\"p\", \"p\", \"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"seen", "cheer", "broken"}, func() []any { return []any{seen, cheer, broken} })
 }

@@ -34,9 +34,9 @@ func Page() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		qty := State(ctx, 2)
-		size := State(ctx, "m")
-		changes := State(ctx, 0)
+		qty := templstackref.SeedKeys(State(ctx, 2), "9f65cccf:0")
+		size := templstackref.SeedKeys(State(ctx, "m"), "9f65cccf:1")
+		changes := templstackref.SeedKeys(State(ctx, 0), "9f65cccf:2")
 		total := templstackref.DerivedRef(ctx, "a7723981.0", qty.Get()*3, qty)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p>")
 		if templ_7745c5c3_Err != nil {

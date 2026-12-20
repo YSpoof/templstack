@@ -54,24 +54,32 @@ func ZeroHandles(s string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "62b9aa88:0")
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = busyOptions(BusyOptions{Form: Signups, Save: Rename, Label: s}).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "20779fce.9", shown, Signups, panelShard, Rename, noQuote, s, noSignups, noShard, noRename); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = busyRow(Signups, panelShard, Rename, noQuote, s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = busyRow(noSignups, noShard, noRename, noQuote, s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -269,6 +277,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of cases_zerohandles.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("20779fce", "[[(o_Form, o_Rows, o_Save, o_Quote) => (((o_Form.pending() || o_Rows.pending()) || o_Save.pending()) || o_Quote.pending()), [\"F\", \"h\", \"p\", \"q\"]], [(f, sh, p, q) => (((f.pending() || sh.pending()) || p.pending()) || q.pending()), [\"F\", \"h\", \"p\", \"q\"]], [(f, sh, p, q) => (((f.failed() + sh.failed()) + p.failed()) + q.failed()), [\"F\", \"h\", \"p\", \"q\"]], [(f) => f.error(\"\"), [\"F\"]], [(f) => f.error(\"Email\"), [\"F\"]], [(f) => f.progress(), [\"F\"]], [(f) => f.sent(), [\"F\"]], [(f) => f.total(), [\"F\"]], [() => (b, v_f, v_sh, v_p, v_q, v_s) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.attr(\"disabled\", false, \"20779fce.1\", [v_f, v_sh, v_p, v_q]);\no += \">\";\no += b.esc(((s) => s)(v_s));\no += \"</button><p\";\no += b.attr(\"title\", false, \"20779fce.2\", [v_f, v_sh, v_p, v_q]);\no += \">\";\no += b.text(\"20779fce.3\", [v_f]);\no += \"|\";\no += b.text(\"20779fce.4\", [v_f]);\no += \"|\";\no += b.text(\"20779fce.5\", [v_f]);\no += \"|\";\no += b.text(\"20779fce.6\", [v_f]);\no += \"|\";\no += b.text(\"20779fce.7\", [v_f]);\no += \"</p>\";\nreturn o;\n}, []], [(c0, c1, c2, c3, c4, c5, c6, c7, c8) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.component(\"20779fce.8\", c1, c2, c3, c4, ((s) => s)(c5));\n  o += b.component(\"20779fce.8\", c6, c7, c8, c4, ((s) => s)(c5));\n}\nreturn o;\n}, [\"sb\", \"F\", \"h\", \"p\", \"q\", \"t\", \"F\", \"h\", \"p\"]]]")
+	templstackui.RegisterScript("20779fce", "[[(o_Form, o_Rows, o_Save, o_Quote) => (((o_Form.pending() || o_Rows.pending()) || o_Save.pending()) || o_Quote.pending()), [\"F\", \"h\", \"p\", \"q\"]], [(f, sh, p, q) => (((f.pending() || sh.pending()) || p.pending()) || q.pending()), [\"F\", \"h\", \"p\", \"q\"]], [(f, sh, p, q) => (((f.failed() + sh.failed()) + p.failed()) + q.failed()), [\"F\", \"h\", \"p\", \"q\"]], [(f) => f.error(\"\"), [\"F\"]], [(f) => f.error(\"Email\"), [\"F\"]], [(f) => f.progress(), [\"F\"]], [(f) => f.sent(), [\"F\"]], [(f) => f.total(), [\"F\"]], [() => (b, v_f, v_sh, v_p, v_q, v_s) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.attr(\"disabled\", false, \"20779fce.1\", [v_f, v_sh, v_p, v_q]);\no += \">\";\no += b.esc(((s) => s)(v_s));\no += \"</button><p\";\no += b.attr(\"title\", false, \"20779fce.2\", [v_f, v_sh, v_p, v_q]);\no += \">\";\no += b.text(\"20779fce.3\", [v_f]);\no += \"|\";\no += b.text(\"20779fce.4\", [v_f]);\no += \"|\";\no += b.text(\"20779fce.5\", [v_f]);\no += \"|\";\no += b.text(\"20779fce.6\", [v_f]);\no += \"|\";\no += b.text(\"20779fce.7\", [v_f]);\no += \"</p>\";\nreturn o;\n}, []], [(c0, c1, c2, c3, c4, c5, c6, c7, c8) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.vary(1);\n  o += b.component(\"20779fce.8\", c1, c2, c3, c4, ((s) => s)(c5));\n  b.vary(-1);\n  b.vary(1);\n  o += b.component(\"20779fce.8\", c6, c7, c8, c4, ((s) => s)(c5));\n  b.vary(-1);\n}\nreturn o;\n}, [\"sb\", \"F\", \"h\", \"p\", \"q\", \"t\", \"F\", \"h\", \"p\"]]]")
 	templstackref.RegisterCaptures("20779fce", [][]string{{"F", "h", "p", "q"}, {"F", "h", "p", "q"}, {"F", "h", "p", "q"}, {"F"}, {"F"}, {"F"}, {"F"}, {"F"}, {}, {"sb", "F", "h", "p", "q", "t", "F", "h", "p"}})
 }

@@ -46,8 +46,8 @@ func EffectsReads() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		n := State(ctx, 2)
-		out := State(ctx, "")
+		n := templstackref.SeedKeys(State(ctx, 2), "292df6fc:0")
+		out := templstackref.SeedKeys(State(ctx, ""), "292df6fc:1")
 		templ_7745c5c3_Err = templstackref.EffectRef("da7afed6.0", "da7afed6.1", func() any { return len(Rows.Get(templstackref.Consumed(ctx), n.Get())) }, func(k int) { out.Set(strconv.Itoa(k)) }, []any{Rows, n}, []any{out}).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -96,5 +96,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("da7afed6", "[[(Rows, n) => $.length(Rows.get(n.get())), [\"q\", \"si\"]], [(out) => (k) => { out.set($.itoa(k)); }, [\"st\"]], [(out, Count) => (out.get() !== $.itoa(Count.get())), [\"st\", \"q\"]], [(out) => out.get(), [\"st\"]]]")
 	templstackref.RegisterCaptures("da7afed6", [][]string{{"q", "si"}, {"st"}, {"st", "q"}, {"st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.EffectsReads", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_n = b.state(\"i\", (2n));\nconst v_out = b.state(\"t\", (\"\"));\no += b.effect(\"da7afed6.0\", \"da7afed6.1\", [c0, v_n], [v_out]);\no += \"<form\";\no += b.guard(\"da7afed6.2\", [v_out, c1], (\"Discard your changes?\"));\no += \"><p>\";\no += b.text(\"da7afed6.3\", [v_out]);\no += \"</p></form>\";\nreturn o;\n}, [\"q\", \"q\"]];\n})()", "($q) => {\nconst v_n = ((v) => ({ get: () => v }))((2n));\nreturn [[0, [((n) => n.get())(v_n)]], [1, []]];\n}", []string{"Rows", "Count"}, func() []any { return []any{Rows, Count} })
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.EffectsReads", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_n = $.seed(b.state(\"i\", (2n)), [], \"292df6fc:0\");\nconst v_out = $.seed(b.state(\"t\", (\"\")), [], \"292df6fc:1\");\no += b.effect(\"da7afed6.0\", \"da7afed6.1\", [c0, v_n], [v_out]);\no += \"<form\";\no += b.guard(\"da7afed6.2\", [v_out, c1], (\"Discard your changes?\"));\no += \"><p>\";\no += b.text(\"da7afed6.3\", [v_out]);\no += \"</p></form>\";\nreturn o;\n}, [\"q\", \"q\"]];\n})()", "($q) => {\nconst v_n = ((v) => ({ get: () => v }))((2n));\nreturn [[0, [((n) => n.get())(v_n)]], [1, []]];\n}", []string{"Rows", "Count"}, func() []any { return []any{Rows, Count} })
 }

@@ -28,6 +28,6 @@ the page's would.
 - `keep_test.go`: the page and each answer carry the marks with a token; the count
   changes from one answer to the next.
 
-Read `docs/shards.md` (Elements that keep the visitor's version) and
+Read `docs/shardstate.md` (Elements that keep the visitor's version) and
 `docs/security.md` (Kept elements). After editing, regenerate:
 `go run ./cmd/templstack generate examples/keep`.

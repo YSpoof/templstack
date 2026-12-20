@@ -113,7 +113,7 @@ func TestRegionState(t *testing.T) {
 	if id.Instance != RegionInstance {
 		t.Fatalf("identity %v", id)
 	}
-	rc.HoldState(id, &fakeSignal{id: id})
+	rc.HoldState(id, &fakeSignal{id: id}, nil)
 	if rc.SignalTable() != "" {
 		t.Error("a region signal was held")
 	}
@@ -135,7 +135,7 @@ func TestFrameTable(t *testing.T) {
 	regionShard := &fakeSignal{id: ID{Key: 2, Instance: "0.1", N: 0}}
 	layoutShard := &fakeSignal{id: ID{Key: 3, Instance: "1", N: 0}}
 	held := &fakeSignal{id: ID{Key: 4, Instance: "1", N: 1}}
-	rc.HoldState(held.id, held)
+	rc.HoldState(held.id, held, nil)
 	payloadOf(t, rc, layout, layoutShard, FormCapture{Name: "search"}, FormCapture{Name: "both"})
 	_ = InRegion(ctx, func() error {
 		payloadOf(t, rc, region, regionShard, layout, FormCapture{Name: "contact"}, FormCapture{Name: "both"})

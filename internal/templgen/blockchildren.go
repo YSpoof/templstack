@@ -69,14 +69,24 @@ func (bb *blockBuilder) childrenExpr(n *parser.ChildrenExpression) {
 
 // writeChildrenCall writes the call b.component(args..., CHILDREN) of a
 // component whose form takes children: the children's function, built
-// here with the caller's builder, or noChildren.
-func (bb *blockBuilder) writeChildrenCall(args []string, children []parser.Node) {
+// here with the caller's builder, or noChildren. The children of a varied
+// call (varied) take back b.vary while they render, as the server's do
+// (varyEdits).
+func (bb *blockBuilder) writeChildrenCall(args []string, children []parser.Node, varied bool) {
 	bb.allow("children")
 	if len(children) == 0 {
 		bb.write("b.component(" + strings.Join(append(args, noChildren), ", ") + ")")
 		return
 	}
-	bb.writeWith("b.component("+strings.Join(args, ", ")+", ", func() { bb.nodes(children, nil, false) })
+	bb.writeWith("b.component("+strings.Join(args, ", ")+", ", func() {
+		if varied {
+			bb.line("b.vary(-1);")
+		}
+		bb.nodes(children, nil, false)
+		if varied {
+			bb.line("b.vary(1);")
+		}
+	})
 }
 
 // writeWith writes o += HEAD(b) => { let o = ""; ...; return o; });, the

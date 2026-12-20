@@ -15,6 +15,8 @@ import (
 	"github.com/yspoof/templstack/ui"
 )
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 // Layout guards every page under /staff: without ?as= the status is 401, and
 // for a name other than the lead 403. Nothing of the page is in the answer:
 // the error page renders with the status, outside this layout, so the guard
@@ -47,6 +49,7 @@ func Layout() templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		templ_7745c5c3_Var1 := templ.GetChildren(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		switch ui.Request(ctx).URL.Query().Get("as") {
 		case "":
 			templ_7745c5c3_Err = ui.Fail(http.StatusUnauthorized).Render(ctx, templ_7745c5c3_Buffer)
@@ -72,6 +75,7 @@ func Layout() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }

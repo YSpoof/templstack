@@ -38,7 +38,7 @@ func Page() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		raw := State(ctx, "")
+		raw := templstackref.SeedKeys(State(ctx, ""), "c1571dfb:0")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()

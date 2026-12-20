@@ -38,7 +38,7 @@ func Language(lang string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		chosen := State(ctx, lang)
-		done := State(ctx, false)
+		done := templstackref.SeedKeys(State(ctx, false), "c96f59fc:1")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()

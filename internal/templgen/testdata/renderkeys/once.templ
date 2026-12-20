@@ -1,0 +1,31 @@
+package renderkeys
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/renderkeys/kit"
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Once reads its key in the function ui.OncePerRequest runs during the
+// render, in a statement: a render key.
+//
+//templstack:page
+templ Once() {
+	{{ page := Query(ctx, "once", 1) }}
+	{{ n := ui.OncePerRequest(ctx, "once", func() int { return page.Get() }) }}
+	<p>{ strconv.Itoa(n) }</p>
+}
+
+// Typed binds a field to a key it also gives to a component of another
+// package, which the generator does not read: a render key, and the field
+// warns with what the author can do.
+//
+//templstack:page
+templ Typed() {
+	{{ tq := Query(ctx, "tq", "") }}
+	<input { Bind(tq)... }/>
+	@kit.SearchBox(tq)
+}

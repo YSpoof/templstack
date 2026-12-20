@@ -13,6 +13,8 @@ import { holdScoped, inScope, redeclaration } from "./wire.js";
 import { releaseTable } from "./signalTable.js";
 import { readShardMarker } from "./shardMarker.js";
 import { bindTableKeys } from "./urlState.js";
+import { carryKept, keptSignals, viewStates } from "./regionState.js";
+export { keepsState } from "./regionState.js"; // for runtime.js, whose imports stay those of before
 
 /**
  * regionMarker is the kind of the region's comments; regionScope the scope
@@ -24,9 +26,10 @@ const regionScope = "0";
 
 /**
  * regions holds, per document, the region of the page on screen: { start,
- * end, owner, parent, top, count }, parent the context of the layouts
- * around it, top the owner of the whole page, count the regions its page
- * holds. Only a page with exactly one has a region (regionOf).
+ * end, owner, parent, top, count, states }, parent the context of the
+ * layouts around it, top the owner of the whole page, count the regions
+ * its page holds, states its States (regionState.js), null when unknown.
+ * Only a page with exactly one has a region (regionOf).
  */
 const regions = new WeakMap();
 
@@ -116,7 +119,7 @@ export const bindRegion = (start, ctx, walk) => {
     return start;
   }
   const inner = regionContext(ctx);
-  regions.set(document, { start, end, owner: inner.owner, parent: ctx, top, count });
+  regions.set(document, { start, end, owner: inner.owner, parent: ctx, top, count, states: ctx.signalTable?.keep ?? null });
   bindTableKeys(inner, true); // the region's render keys go with it (urlState.js)
   walk(nextSibling(start), end, inner);
   return end;
@@ -144,16 +147,23 @@ export const prepareRegion = (document, token, signalTable) =>
  * visitor tag is visitor (refreshKept). With view, { prepared, live }, the
  * region was rendered in the browser (blockNavigate.js renderView): it binds
  * with the prepared context, whose signals move into the registry, and the
- * live values its markers name. It returns the new region's owner.
+ * live values its markers name. With keep (regionState.js noteKeep), a
+ * navigation that changes a render key, the old region's States whose
+ * values the new one keeps stay in the registry, where the new markers find
+ * them as a shard's new content finds its own (wire.js decodeSignal), or
+ * give their values to the view's. It returns the new region's owner.
  */
-export const startRegion = (document, { start, end, next, signalTable, visitor, view = null }, token, walk) => {
+export const startRegion = (document, { start, end, next, signalTable, visitor, view = null, keep = null }, token, walk) => {
   const old = regionOf(document);
+  const states = view === null ? (signalTable.keep ?? null) : viewStates(view.prepared.signals);
+  const kept = keptSignals(keep, states);
   old.owner.dispose();
-  dropScope(old.parent.signals, regionScope);
+  dropScope(old.parent.signals, regionScope, kept);
+  if (view !== null) carryKept(view.prepared, kept);
   // The region's bindings over a layout's signal whose browser value moved
   // since the destination was rendered write on their first run.
   const inner = view === null ? regionContext(old.parent, { token, signalTable, redeclaration: redeclaration(regionScope, {}, true) }) : adopted(old.parent.signals, view);
-  regions.set(document, { start, end, owner: inner.owner, parent: old.parent, top: old.top, count: 1 });
+  regions.set(document, { start, end, owner: inner.owner, parent: old.parent, top: old.top, count: 1, states });
   if (view === null) bindTableKeys(inner, true);
   walk(nextSibling(start), end, inner);
   // The region's shard state no marker referred to is held, and sent back.
@@ -297,10 +307,10 @@ const shardIn = (next, token, { name, instance }) => {
 
 /**
  * dropScope removes from the registry signals the identities declared in
- * the scope instance or in a shard nested in it.
+ * the scope instance or in a shard nested in it, but those of kept.
  */
-const dropScope = (signals, instance) => {
+const dropScope = (signals, instance, kept) => {
   for (const key of [...signals.keys()]) {
-    if (inScope(JSON.parse(key), instance)) signals.delete(key);
+    if (inScope(JSON.parse(key), instance) && !kept.has(key)) signals.delete(key);
   }
 };

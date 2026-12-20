@@ -38,7 +38,7 @@ func Buttons() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		count := State(ctx, 1)
+		count := templstackref.SeedKeys(State(ctx, 1), "9020b392:0")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()

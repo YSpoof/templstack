@@ -38,14 +38,17 @@ func ArgState(s string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		open := State(ctx, true)
+		open := templstackref.SeedKeys(State(ctx, true), "234d85ea:0")
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "436e37c2.2", open, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if open.Get() {
 			size := State(ctx, len(s))
 			shown := State(ctx, s)
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = argNote(size.Get()).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -62,6 +65,7 @@ func ArgState(s string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -112,6 +116,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of cases_argstate.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("436e37c2", "[[(shown) => shown.get(), [\"st\"]], [() => (b, v_n) => {\nlet o = \"\";\no += \"<small>\";\no += b.esc(((n) => $.itoa(n))(v_n));\no += \"</small>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  b.enter(\"i0b0\");\n  const v_size = b.state(\"i\", ((s) => $.len(s))(c1));\n  const v_shown = b.state(\"t\", ((s) => s)(c1));\n  b.enter(\"c1\");\n  o += b.component(\"436e37c2.1\", ((size) => size.get())(v_size));\n  b.leave();\n  o += \"<p>\";\n  o += b.text(\"436e37c2.0\", [v_shown]);\n  o += \"</p>\";\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"t\"]]]")
+	templstackui.RegisterScript("436e37c2", "[[(shown) => shown.get(), [\"st\"]], [() => (b, v_n) => {\nlet o = \"\";\no += \"<small>\";\no += b.esc(((n) => $.itoa(n))(v_n));\no += \"</small>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  b.enter(\"i0b0\");\n  const v_size = $.seed(b.state(\"i\", ((s) => $.len(s))(c1)), null);\n  const v_shown = $.seed(b.state(\"t\", ((s) => s)(c1)), null);\n  b.vary(1);\n  b.enter(\"c1\");\n  o += b.component(\"436e37c2.1\", ((size) => size.get())(v_size));\n  b.leave();\n  b.vary(-1);\n  o += \"<p>\";\n  o += b.text(\"436e37c2.0\", [v_shown]);\n  o += \"</p>\";\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"t\"]]]")
 	templstackref.RegisterCaptures("436e37c2", [][]string{{"st"}, {}, {"sb", "t"}})
 }

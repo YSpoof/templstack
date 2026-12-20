@@ -57,6 +57,7 @@ func Docs(lang *string) templ.Component {
 		if lang != nil {
 			code = *lang
 		}
+		templstackref.VaryIn(ctx)
 		if greeting(code) != "" {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 class=\"docs\">")
 			if templ_7745c5c3_Err != nil {
@@ -94,6 +95,7 @@ func Docs(lang *string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }
@@ -141,5 +143,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of docs.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/params.Docs", "(() => {\nconst k0 = () => (b, v_code) => {\nlet o = \"\";\no += \"<h1 class=\\\"missing\\\">Not found</h1><p>The docs have no language <code>\";\no += b.esc(((code) => code)(v_code));\no += \"</code>.</p>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nlet v_code = (\"en\");\nif (((lang) => (lang !== null))(c0)) {\n  [v_code] = ((code, lang) => { code = $.deref(lang); return [code]; })(v_code, c0);\n}\nif (((code$1) => { const greeting = (code) => { { let switch$ = code; switch (true) { case (switch$ === \"en\"): { return \"Hello\"; } break; case (switch$ === \"pt\"): { return \"Ol\\u00e1\"; } break; } } return \"\"; }; return (greeting(code$1) !== \"\"); })(v_code)) {\n  o += \"<h1 class=\\\"docs\\\">\";\n  o += b.esc(((code$1) => { const greeting = (code) => { { let switch$ = code; switch (true) { case (switch$ === \"en\"): { return \"Hello\"; } break; case (switch$ === \"pt\"): { return \"Ol\\u00e1\"; } break; } } return \"\"; }; return greeting(code$1); })(v_code));\n  o += \"</h1><p>Language: <code>\";\n  o += b.esc(((code) => code)(v_code));\no += \"</code></p>\";\n} else {\n  o += b.component(k0, ((code) => code)(v_code));\n}\nreturn o;\n}, [\"?t\"]];\n})()", "(c0, $q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/params.Docs", "(() => {\nconst k0 = () => (b, v_code) => {\nlet o = \"\";\no += \"<h1 class=\\\"missing\\\">Not found</h1><p>The docs have no language <code>\";\no += b.esc(((code) => code)(v_code));\no += \"</code>.</p>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nlet v_code = (\"en\");\nif (((lang) => (lang !== null))(c0)) {\n  [v_code] = ((code, lang) => { code = $.deref(lang); return [code]; })(v_code, c0);\n}\nb.vary(1);\nif (((code$1) => { const greeting = (code) => { { let switch$ = code; switch (true) { case (switch$ === \"en\"): { return \"Hello\"; } break; case (switch$ === \"pt\"): { return \"Ol\\u00e1\"; } break; } } return \"\"; }; return (greeting(code$1) !== \"\"); })(v_code)) {\n  o += \"<h1 class=\\\"docs\\\">\";\n  o += b.esc(((code$1) => { const greeting = (code) => { { let switch$ = code; switch (true) { case (switch$ === \"en\"): { return \"Hello\"; } break; case (switch$ === \"pt\"): { return \"Ol\\u00e1\"; } break; } } return \"\"; }; return greeting(code$1); })(v_code));\n  o += \"</h1><p>Language: <code>\";\n  o += b.esc(((code) => code)(v_code));\no += \"</code></p>\";\n} else {\n  b.vary(1);\n  o += b.component(k0, ((code) => code)(v_code));\n  b.vary(-1);\n}\nb.vary(-1);\nreturn o;\n}, [\"?t\"]];\n})()", "(c0, $q) => {\nreturn [];\n}", nil, nil)
 }

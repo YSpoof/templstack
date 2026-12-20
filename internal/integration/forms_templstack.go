@@ -10,14 +10,14 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 // the blocks and views of other packages that copied them check at start-up.
 func init() {
 	templstackui.RegisterForms(map[string]string{
-		"github.com/yspoof/templstack/internal/integration.Counter":         "aa5883fa",
+		"github.com/yspoof/templstack/internal/integration.Counter":         "8467f494",
 		"github.com/yspoof/templstack/internal/integration.Counters":        "1af8efb2",
-		"github.com/yspoof/templstack/internal/integration.Search":          "6574399c",
-		"github.com/yspoof/templstack/internal/integration.Searching":       "c1453676",
-		"github.com/yspoof/templstack/internal/integration.Stream":          "3eb6e342",
-		"github.com/yspoof/templstack/internal/integration.Styled":          "4ce856d4",
-		"github.com/yspoof/templstack/internal/integration.Todos":           "198123f1",
-		"github.com/yspoof/templstack/internal/integration.signInWithACall": "c584ffd7",
+		"github.com/yspoof/templstack/internal/integration.Search":          "7e6b89e1",
+		"github.com/yspoof/templstack/internal/integration.Searching":       "3c4e06e4",
+		"github.com/yspoof/templstack/internal/integration.Stream":          "762ec1a5",
+		"github.com/yspoof/templstack/internal/integration.Styled":          "53687272",
+		"github.com/yspoof/templstack/internal/integration.Todos":           "8d2af27b",
+		"github.com/yspoof/templstack/internal/integration.signInWithACall": "83a72249",
 		"github.com/yspoof/templstack/internal/integration.slowMatches":     "f8c2cd7d",
 	})
 	templstackui.RegisterHandles(map[string]any{

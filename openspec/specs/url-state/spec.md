@@ -400,7 +400,14 @@ read it during the render and it makes no render key, unless a statement
 calls the variable too (`{{ h() }}`), which runs it; a use of a value `Derived` from the key that is one
 of these, also through a second `Derived`; a read inside a block that stops (a block the browser does
 not render again, which only the server renders); and a title computed from
-such a value, which is one more use of it. The generator SHALL write a render
+such a value, which is one more use of it. A `Peek` of the signal, or of a value
+`Derived` from it, SHALL be no use that makes a render key, in a `State`'s
+seed, a helper's argument or a `Derived`'s expression alike, and a `Derived`
+that only peeks follows nothing: a key whose every other use is followed is no
+render key. Only the signal `Peek` is called on is not followed: what its
+receiver reads on the way (`rows[p.Get()].Peek()`) is an ordinary use
+(requirement "Peek reads a value without following it"). The
+generator SHALL write a render
 key's `Query` or `QueryFlag` call in the server's generated code as
 `templstackref.RenderKey(...)`, whose signal's binding carries the member
 `"render"` after the initial value (after `"flag"` for a presence flag), and
@@ -432,12 +439,20 @@ the initial value are as for any key) but SHALL NOT be one of the keys whose
 change alone is "a change of URL state alone": wherever these specifications
 say a navigation changes only URL state or only the page's URL-state keys, a
 render key is not counted. A navigation that changes a render key is a
-navigation in place, so it resets what a fresh load resets: the page's
-`State`, an open dialog, a half-typed field that is not bound and the focus;
-a change of a key whose every use is followed keeps them. These limits stand: a
+navigation in place that shows the page as a fresh load shows it: the page's
+`State`, refs, effects, `on.Mount`, an open dialog or popover, a half-typed
+field that is not bound, the focus and the `State` of the shards inside the
+page start again, as on a fresh load. Keeping the page's `State` and what goes
+with it is behind an internal switch that is off in every released application
+(requirement "A navigation that changes a render key keeps the page's
+`State`"); a change of a key whose every use is followed keeps everything.
+These limits stand: a
 signal given to a component of another package is conservatively a render key;
 `Set` or `Bind` of the signal inside a component that received it does not
-warn; a statement of a layout read with a reused frame is not rendered again;
+warn; a `State` seeded from a key with `Get` (also through a `Derived`, or in
+a component that is given it) makes it a render key, even when an `Effect`
+keeps that `State` current, as the generator does not match effects to seeds;
+a statement of a layout read with a reused frame is not rendered again;
 and a field bound to a render key leaves the reads of statements stale until a
 navigation (the generator warns of it, requirement "The generator warns of a
 field bound to a render key"); a component that calls a function parameter
@@ -471,6 +486,26 @@ handler).
 #### Scenario: Uses the browser follows
 - **WHEN** a page gives `shown` to a component that shows it in a text, `card` to a shard placement, and reads a value `Derived` from `f` in a text only
 - **THEN** none of the three is a render key (`internal/templgen` `TestRenderKeyUses`: `Passed` and `Derive` of `testdata/renderkeys/uses.templ`)
+
+#### Scenario: Keys that are peeked
+- **WHEN** a page peeks `p1` in a `State`'s seed, `p3` in a helper's argument there and `p4` in a `Derived` read in a statement, and reads `p2` with `Peek` in a seed and with `Get` in a statement
+- **THEN** of these four only `p2` is written with `templstackref.RenderKey` on the server and listed as a render key, with the use `p2.Get(), a read in a statement`; the `Set` of `p2` warns and those of `p1`, `p3` and `p4` do not (`internal/templgen` `TestRenderKeyPeek`, `TestRenderKeys`, `testdata/renderkeys/peek.templ`: `Peeked`, `renderkeys.golden`)
+
+#### Scenario: A peeked receiver's own reads
+- **WHEN** a page seeds `s5` with `rows[p5.Get()].Peek()` and `s6` with `pick(rows, p6.Peek()).Peek()`, `rows` being a slice of `State` signals, and a handler calls `p5.Set(1)` and `p6.Set(0)`
+- **THEN** `p5` is written with `templstackref.RenderKey` and listed with the use `p5.Get(), the seed of State s5`, and its `Set` warns with the way out of a seed; `p6` is no render key and its `Set` does not warn (`internal/templgen` `TestRenderKeyPeek`, `TestRenderKeys`, `testdata/renderkeys/peek.templ`: `Peeked`, `renderkeys.golden`)
+
+#### Scenario: A dialog opened by its address
+- **WHEN** a page seeds `shown` with `shownDialog(add.Peek(), rename.Peek())` from the keys `add` (a presence flag) and `renameModel`, and an `Effect` over `rename.Get()` sets `shown`, and a handler calls `rename.Set("")` and `add.Set(false)`
+- **THEN** neither key is a render key, no `Set` warns, and no key is listed for the page (`internal/templgen` `TestRenderKeyPeek`, `testdata/renderkeys/peek.templ`: `Dialog`)
+
+#### Scenario: A search that keeps the last settled view
+- **WHEN** a page binds a field to `Query(ctx, "search", "")` with `Bind`, derives `v` from a resource read of the key, and gives `v` to `Results`, which seeds a `State` with `v.Get()` and keeps it current with an `Effect`
+- **THEN** `search` is a render key, listed with the use `v.Get() in Results, the seed of State shown, through v, a Derived of it` at the seed's place, and the field's `Bind` warns with the way out of a seed (requirement "The generator warns of a field bound to a render key"); the same page whose `PeekResults` seeds with `v.Peek()` has no render key and no warning (`internal/templgen` `TestRenderKeyPeek`, `testdata/renderkeys/peek.templ`: `Search`, `PeekSearch`, `renderkeys.golden`)
+
+#### Scenario: A function that OncePerRequest runs
+- **WHEN** a page reads `page.Get()` in the function it gives to `ui.OncePerRequest` in a statement
+- **THEN** the key is a render key (`internal/templgen` `TestRenderKeyOncePerRequest`, `testdata/renderkeys/once.templ`: `Once`)
 
 #### Scenario: A search in a GET form beside a pager
 - **WHEN** the page of recipe 3.3 reads `rq` (a search term) and `rpage` in statements, with a search in a GET form and a pager
@@ -523,7 +558,10 @@ page SHALL show its page in place, not load a document, and a change of URL
 state alone after the write SHALL end a navigation under way. Both drivers
 SHALL behave alike. The page so shown SHALL be what a fresh load of the
 address shows in its region text, title, current-link marks and field values,
-whether the server renders the navigation (the default) or the page's view
+and in the page's own `State`, which starts again as on a fresh load (keeping it
+is behind an internal switch that is off in every released application;
+requirement "A navigation that changes a render key keeps the page's `State`",
+which says what the switch on keeps), and what shows it, whether the server renders the navigation (the default) or the page's view
 does (`ui.ServerNavigation(false)`), also after back and forward, the
 default-value link of a key read only in statements included (requirement
 "Which links are current" in capability `client-navigation`). A write of the
@@ -548,8 +586,8 @@ takes to be on screen and so the entries that are its own do not change.
 - **THEN** the first is one request to `/a?page=3` whose reads get the query `page=3` and the page shows `3`; the second makes no request, shows `new` for `sort` and announces `swap` `none` (`browser/test/blockIsland.renderKey.test.mjs`: `a view's render key: a navigation that changes it renders the page again for the new address; a followed key changes alone`)
 
 #### Scenario: A fresh load of each step
-- **WHEN** a visitor arrives by clicks at `/list` (`page` and `q` read in a statement), follows the pager to 2 and to 3, goes back and forward, searches with a GET form, follows the pager of the search and goes back, loads `/list?page=1` as a document, follows the pager to 2 and writes the order select (a `Query` key read in markup) to `za`; at `/wizard` (`step` read in a statement) follows steps 2, 3, goes back, forward and follows step 1; and at `/mixed` (`v` read in a text and in a statement) follows `b`, `c`, goes back, forward and follows `a`, in both navigation modes
-- **THEN** after each step the region text, the title, the current-link marks and the field values equal those of a fresh load of the address, in a tab of its own browser context (`browser/e2e/freshload` `TestFreshLoad`: `server` and `views`, pages `list`, `wizard` and `mixed`, steps `arrive again`, `pager 2`, `pager 3`, `back`, `forward`, `search e`, the GET form, `pager 2 of the search`, `back to the search`, `load page 1`, `pager 2 after the load`, `order Z to A`, `step 2`, `step 3`, `step 1`, `b`, `c`, `a`: every step compared, none skipped)
+- **WHEN** a visitor arrives by clicks at `/list` (`page` and `q` read in a statement), adds to the page's counter, types a note, opens a panel and expands a row, follows the pager to 2 and to 3, goes back and forward, searches with a GET form, follows the pager of the search and goes back, loads `/list?page=1` as a document, follows the pager to 2 and writes the order select (a `Query` key read in markup) to `za`; at `/wizard` (`step` read in a statement) follows steps 2, 3, goes back, forward and follows step 1; and at `/mixed` (`v` read in a text and in a statement) follows `b`, `c`, goes back, forward and follows `a`, in both navigation modes
+- **THEN** after each step the region text, the title, the current-link marks and the field values, but for the elements marked `data-local`, which show the page's `State`, which the switch on keeps (`TestFreshLoad` turns it on; with it off they equal a fresh load's too: scenario "Nothing is kept with the switch off"), equal those of a fresh load of the address, in a tab of its own browser context (`browser/e2e/freshload` `TestFreshLoad`: `server` and `views`, pages `list`, `wizard` and `mixed`, steps `arrive again`, `more`, `type a list note`, `open the panel`, `expand row 2`, `pager 2`, `pager 3`, `back`, `forward`, `search e`, the GET form, `pager 2 of the search`, `back to the search`, `load page 1`, `pager 2 after the load`, `order Z to A`, `step 2`, `step 3`, `step 1`, `b`, `c`, `a`: every step compared, none skipped)
 
 #### Scenario: A write the browser refuses
 - **WHEN** a page declares `page` (followed) and `sort` (a render key), a visitor follows a link to `/a?page=2`, `replaceState` then throws a `SecurityError`, `sort` is set and its write falls due, `replaceState` works again, and the visitor goes back
@@ -584,8 +622,14 @@ not follow it, NAME being given to COMPONENT, which the generator does not read
 address changes but the page is not rendered again; give that component the
 values it shows, read from NAME in this page, instead of the signal, or link to
 the address (a link, a GET form or ui.Go render the page for it)`, COMPONENT
-being the component as written. Generation SHALL still succeed. A `Set` of a
-key whose every use is followed SHALL NOT warn.
+being the component as written. When that use is a read in the seed of a
+`State` (directly, through a `Derived` or a helper, or in a component), READ
+SHALL be that read (`v.Get()`, followed by `in COMPONENT` for a read in a component) and `, the seed of a State`, and the warning SHALL
+end instead with `when an Effect keeps that State current, seed it with PEEK,
+which the browser does not follow; or seed it with a constant and show a
+Derived that chooses between the kept value and the live one`, PEEK being that
+read written with `Peek` (`v.Peek()`). Generation SHALL still succeed. A `Set` of a
+key whose every use is followed, a `Peek` being none, SHALL NOT warn.
 
 #### Scenario: A handler sets a render key
 - **WHEN** a page reads `page.Get()` in a statement and a text and a handler calls `page.Set(2)`
@@ -690,10 +734,323 @@ NAME being given to COMPONENT, which the generator does not read (a component
 of another package or module, a method or a component value): typing changes
 the address but the page is not rendered again; give that component the values
 it shows, read from NAME in this page, instead of the signal, or submit the
-field in a GET form (name="KEY"), which renders the page again`. Generation
-SHALL still succeed. A field bound to a key whose every use is followed SHALL
-NOT warn.
+field in a GET form (name="KEY"), which renders the page again`. When that use
+is a read in the seed of a `State` (directly, through a `Derived` or a helper,
+or in a component), READ SHALL be that read (`v.Get()`, followed by `in COMPONENT` for a read in a
+component) and `, the seed of a State`, and the warning SHALL end instead with `when an Effect keeps that State
+current, seed it with PEEK, which the browser does not follow; or seed it with
+a constant and show a Derived that chooses between the kept value and the live
+one`, PEEK being that read written with `Peek` (`v.Peek()`). Generation SHALL still succeed. A field
+bound to a key whose every use is followed, a `Peek` being none, SHALL NOT
+warn.
 
 #### Scenario: A field bound to a key read in a statement
 - **WHEN** a page binds a field with `<input { Bind(q)... }/>` and reads `{{ term := q.Get() }}`, `q` being `Query(ctx, "bq", "")`
 - **THEN** the warning at the `Bind` is `uses.templ:107:11: q is bound to a field, and URL state "bq" is read where the browser does not follow it (q.Get()): typing changes the address but the page is not rendered again, so that read keeps the old value; read q where the browser follows it, or submit the field in a GET form (name="bq"), which renders the page again` (`internal/templgen` `TestRenderKeys`, `testdata/renderkeys/renderkeys.golden`)
+
+#### Scenario: A field bound to a key that seeds a State
+- **WHEN** a page binds a field to `q`, `Query(ctx, "search", "")`, whose `Derived` `v` seeds the `State` of `Results` with `v.Get()`
+- **THEN** the warning at the `Bind` is `peek.templ:61:11: q is bound to a field, and URL state "search" is read where the browser does not follow it (v.Get() in Results, the seed of a State): typing changes the address but the page is not rendered again, so that read keeps the old value; when an Effect keeps that State current, seed it with v.Peek(), which the browser does not follow; or seed it with a constant and show a Derived that chooses between the kept value and the live one` (`internal/templgen` `TestRenderKeys`, `testdata/renderkeys/renderkeys.golden`, `testdata/renderkeys/peek.templ`: `Search`)
+
+#### Scenario: A field bound to a key given to a component the generator does not read
+- **WHEN** a page binds a field to `tq`, `Query(ctx, "tq", "")`, and gives `tq` to `kit.SearchBox`, a component of another package
+- **THEN** the warning at the `Bind` is `once.templ:29:11: tq is bound to a field, and URL state "tq" counts as read where the browser does not follow it, tq being given to kit.SearchBox, which the generator does not read (a component of another package or module, a method or a component value): typing changes the address but the page is not rendered again; give that component the values it shows, read from tq in this page, instead of the signal, or submit the field in a GET form (name="tq"), which renders the page again` (`internal/templgen` `TestRenderKeys`, `testdata/renderkeys/renderkeys.golden`, `testdata/renderkeys/once.templ`: `Typed`)
+
+### Requirement: Peek reads a value without following it
+`Peek()` on a `Signal` and on a `Computed` SHALL read the value `Get()` reads
+and say that the read is not to be followed (capability `reactive-expressions`,
+requirement "Signals"). The generator SHALL count a `Peek` as no use of the
+signal it is called on: of a key of URL state, it is no use that makes a render
+key; of state, no read that a declaration from state or a `Derived` follows.
+What the `Peek`'s receiver reads on the way is an ordinary read
+(`rows[p.Get()].Peek()` reads `p`, `pick(rows, q.Peek()).Peek()` follows
+nothing of `q`). `Peek` SHALL stand in a `{{ }}` statement outside every block
+(a `State`'s seed, a helper's argument, the expression of a `Derived`), in a
+function literal the template keeps for later (a handler, an `Effect`'s
+function, a component's argument). The generator SHALL refuse it, as an error at the call, in
+markup (a text, an attribute, a condition, a component's argument, an
+`Effect`'s watched value), anywhere inside a block, and in a function literal
+that markup or a block RUNS (one called in place, given to a helper, or a local
+literal named there), with `CALL reads the value without following it, which a
+{{ }} statement outside every block (a State's seed, a value computed once) and
+a function literal (a handler, an Effect's function) are for; in markup and
+inside a block, which the browser renders again from what they read, read it
+with Get`, CALL being the call as written (`n.Peek()`); the error for a call in
+a literal that markup or a block runs SHALL end with ` (it runs from USE at
+FILE:LINE:COL)`, USE being the call or the name that runs it as written
+(`f()`) and the place its own. A key that a page only peeks, in a `State`'s seed that an `Effect` over the key keeps
+current, SHALL be no render key: a link, a back or a forward to another address
+sets it without rendering the page again, and nothing shows a later change of a peeked value
+unless an `Effect` or a handler writes it.
+
+#### Scenario: Where a Peek is refused
+- **WHEN** a template writes `n.Peek()` in a text, in an attribute, in the condition of an `if`, inside an `if` block in a statement, in a function literal called in place in a block's markup, in a local literal `f` that markup calls, in a component's argument and in an `Effect`'s watched value, and also in a `State`'s seed, in a handler's literal inside a block, in an `Effect`'s function and in a handler
+- **THEN** generation fails with the message above at each of the first eight, the literal called in place with `(it runs from (func() int literal)() at peek.templ:25:21)` and the local literal `f` with `(it runs from f() at peek.templ:30:40)` at its own body, and the others are not reported (`internal/templgen` `TestErrors` case `peek`, `testdata/errors/peek/errors`)
+
+### Requirement: The generator notes the render keys of a package
+After each package it generated that has render keys, `templstack generate`
+SHALL print one note line on standard error, after the package's warnings:
+`DIR: note: N keys of URL state in M templates are render keys: a link, a GET
+form or a history move that changes one renders the whole page again;
+templstack generate -explain lists each with the use that makes it one`, DIR
+being the package's directory from the working directory, N the number of its
+render keys and M the number of templates that declare them (`1 key` and `is a
+render key` for one, `1 template` for one). The note SHALL change neither the
+exit status nor the number of warnings, and a package without a render key SHALL
+get none. It SHALL be printed in the write phase, for a package the run wrote
+only, so that a package a failed tree leaves unwritten gets none; `templstack
+generate -mark` SHALL print it once, from the generation that follows its
+marks. `templstack dev` SHALL print a package's note on the first generation of
+the run and afterwards only when the package's set of render keys (its sorted
+page and key pairs) changed, with the counts as they are then.
+
+#### Scenario: A note for a package with render keys
+- **WHEN** `templstack generate a b` runs over a package `a` with a key read in a statement and a key that seeds a `State` with `Get`, in one template, and a package `b` whose key seeds a `State` with `Peek` and is followed by an `Effect`
+- **THEN** the exit status is 0 and standard error holds the one line `a: note: 2 keys of URL state in 1 template are render keys: a link, a GET form or a history move that changes one renders the whole page again; templstack generate -explain lists each with the use that makes it one` (`cmd/templstack` `TestRenderKeysNote`)
+
+#### Scenario: The note in development
+- **WHEN** `templstack dev` generates a package with one render key twice with no change, and then again after a second key became a render key
+- **THEN** standard error holds the note for `1 key` once, and after the third generation the note for `2 keys` (`cmd/templstack` `TestDevRenderKeysNoteOnChange`)
+
+#### Scenario: A tree left unwritten
+- **WHEN** `templstack generate` runs over a route tree in which one package has a render key and another fails with `undefined: missing`
+- **THEN** the exit status is 1, standard error holds the error and no note (`cmd/templstack` `TestRenderKeysNoteOnlyWritten`)
+
+#### Scenario: Marking
+- **WHEN** `templstack generate -mark` runs over a module with a page that has a render key
+- **THEN** the exit status is 0 and the note is printed once, after `generating again` (`cmd/templstack` `TestMarkRenderKeysNoteOnce`)
+
+### Requirement: A navigation that changes a render key keeps the page's State
+KEEPING THE PAGE'S STATE IS NOT ACTIVE. It SHALL be behind an internal switch,
+`render.KeepState` (`internal/render/keepstate.go`), that is OFF in every
+released application: with it off the server SHALL write no member `k` in a
+page's signal table and no `data-templstack-keepstate` mark on the framework's
+script element, and the runtime SHALL keep nothing. A navigation that changes a
+render key then renders the page again, rendered by the server or by the page's
+view, and the page's `State`, its refs, open dialogs and popovers and its focus
+start again as on a fresh load (the behaviour before the feature): a page whose
+script element carries no mark SHALL keep nothing even when its table holds
+member `k`, a shard given a `State` SHALL ask nothing, and the page rendered by
+a server with the switch off and one with it on SHALL differ by member `k` and
+the mark alone. Only this repository's tests turn the switch on
+(`render.SwitchKeepState`). The rest of this requirement says what the switch on
+does; it is NOT released behaviour.
+
+With the switch on, a navigation that changes a render key and stays on the
+same page SHALL keep the value of each `State` and `LiveState` of the page
+region that moves only from that `State` to ITSELF in the render it shows: a
+region swap that is not a refresh (`ui.RefreshPage` SHALL be as it was) between
+two addresses that are equal once every `Query` key the page binds is left out
+and in which the value of some such key differs, under both drivers, rendered
+by the server or by the page's view. THE INVARIANT: a value moves only from a
+`State` to itself. THE PREFIX RULE: the region's list of `State` calls (member
+`k` of the server's table, `$.seed` in a view) SHALL be walked from its first
+position together with the list of the last render, and keeping SHALL stop at
+the first position where the old and the new entry differ in identity, site,
+type or keepable-ness (their keys a list or `null`), or where the old list ends:
+nothing at or after that position SHALL be kept, so that two instances of one
+component after a condition, which shift together, never give the first's value
+to the second. Before that position the value SHALL be kept only when the entry
+is keepable (its keys a list, not `null`), none of the new entry's keys changed
+in the navigation, and the type is one the wire carries (not `"?"`); an unknown
+entry, which agrees on both sides, starts again from its seed and the walk goes
+on, and it neither gives its value to another `State` nor takes one. Whatever is
+not kept SHALL start again from its seed, as a fresh load shows it. A site SHALL name the place of the call in the program, written `HASH:N`: eight
+hexadecimal digits of the FNV-1a hash of the package's import path and the name
+of the template the call stands in, and the order N of the call among that
+template's `State` calls, the same on the server and in the view; two packages
+of the same name SHALL have different sites, and no two `State` of a package
+SHALL share one.
+
+A `State` or `LiveState` call SHALL be keepable only when the generator judges
+ALL of these, and unknown otherwise (the server then leaves the call as it is,
+member `k` lists it with `null` keys, and a view declares it `$.seed(..., null)`):
+
+- its call stands directly in a template's body, with the template's own `ctx`: a `State` made by a Go function, of a `.templ` or a `.go` file (one call for every caller, at any place and in any loop), and one made in a function literal, SHALL never be kept;
+- it is not under an `if`, `else`, `for`, `switch` or type switch of a template, nor under Go control flow of a `{{ }}` statement (an `if`, `for`, `switch`, `select` or function literal), at any depth of components, children or component values: the generated code of the server and of the view SHALL say so to the render around each such template structure that holds a `State`, a component call, the children or a component value (`templstackref.VaryIn` and `VaryOut` on the server, `b.vary(1)` and `b.vary(-1)` in a view), and a `State` made while that runs SHALL be unknown, whatever its seed;
+- what a component VALUE renders (`@c`, `c` being a value of code) is unknown, since it is not known where it is rendered which component it is: the render is told so around it, wherever the value was made; and a component CALL is unknown territory, with the `State` it declares at any depth, unless every argument is render-invariant (a literal, a constant, a package-level variable, or a call of a package-level function on such values) or a `State` or `Query` signal given whole: a call given data (a value read from a key, an expression over it) SHALL be wrapped as a structure is, while the children of a call SHALL be judged where they are written, the render taking back, while they render, what it said around the call (`VaryOut`, then a deferred `VaryIn`);
+- no `return` written in a `{{ }}` statement of its template stands before its call (a `return` of a Go function's or of a function literal's own does not count): a `State` after one exists on one render and not on another, and SHALL be unknown;
+- every use of its variable is one the browser follows, as the generator judges the uses of a render key (requirement "Render keys"): a `State` read in a `{{ }}` statement, directly or through a `Derived` read so, a statement-level resource read or a helper's argument, a block that stops, or given to a component that reads it so or one the generator does not follow, SHALL be unknown, as the server's render read it from the seed, which would show beside the kept value;
+- its seed is CONSTANT (literals, constants, package-level variables and calls of package-level functions on such values, reading no state, parameter or local), which SHALL be kept, or KEYED (it reads declared `Query` or `QueryFlag` keys with a constant key, with `Get` or `Peek`, directly or through a `Derived`, and otherwise only what a constant seed reads), which SHALL be kept unless one of its keys changed in the navigation, and then start again from the new seed; a `Peek` of a key SHALL count as a read of it here. Any other seed (a component's parameter, a local, a resource's value, a helper given `ctx`, a `State`'s `Peek`) SHALL be unknown.
+
+The generator SHALL write a keepable call as `templstackref.SeedKeys(call, SITE,
+KEYS...)` on the server and `$.seed(b.state(...), [KEYS...], SITE)` in a view,
+and an unknown one as it is on the server and `$.seed(b.state(...), null)` in a
+view. With the switch on, a render with a render key SHALL list every `State` of the page region
+once in member `k` of its signal table, in render order, as `[ID, TYPE, SITE,
+KEYS]`: its identity, its type, its site (`""` when the generator did not
+classify it), and the keys its seed reads (`[]` for a constant seed, `null` for
+an unknown one); URL state, which takes an identity too, and the `State` of the
+layouts and of the shards SHALL NOT be listed, a `State` of no wire type SHALL
+be listed with the type `"?"`; a render without a render key SHALL write no
+member `k`, and one with the switch off none either. The browser SHALL read member `k` whole, and refuse the table (a
+console error) for an identity twice, one not of the page region, an empty type,
+a site or a key that is not a string, an entry of another length, and a member
+that is not a list. A view SHALL list the same `State` in the same order with
+the same types, sites and keys as the server does. In development the console
+SHALL say once per page, for the first `State` that differs from the one at its
+position in the last render, `templstack: the State ID of the page PATH is the
+first that differs from the State at its place in the last render (a State
+declared under a condition before it came or went, or another component there):
+it and every State after it start again from their seeds across a navigation
+that changes a render key; declare the States under a condition after the
+others`, ID being the identity of that `State`.
+
+The kept values SHALL be in place before the new region binds: a value equal to
+the seed the new render wrote SHALL be left as it is, so that no effect runs
+for a kept or a restarted value, and an effect, a reference and `on.Mount` SHALL
+be made anew; the text of a field that is not bound and the `State` of the
+shards inside the page SHALL start again. A shard placed in the new page region
+SHALL ask the server once for its content only when the value of one of its
+arguments, a kept `State`, DIFFERS from the one the region rendered it with; a
+shard whose argument was kept at the seed's value, started again or was not
+kept SHALL ask nothing, a deferred or lazy instance SHALL ask nothing on its
+first run (its own load carries the values it has), and a shard rendered again
+SHALL ask by its own follow-up. On a page its view rendered, an island that is
+given a `State` SHALL load once, with the values it shows, kept or not. Besides
+the `State`, the open dialogs and popovers, by `id`, and the focus and its
+selection, by `id`, SHALL stay as they are on a refresh; the scroll SHALL go to
+the top unless the link says `data-templstack-noscroll`. A navigation to another
+page SHALL keep none of it. After a write of URL state (`page.Set(2)` writes the
+address and renders nothing) the address the navigation changes SHALL be
+compared with the address as written.
+
+#### Scenario: Nothing is kept with the switch off
+- **WHEN** with the switch off, as in every release, a page with a render key, `State`, a dialog, a popover and a field is rendered with the switch off and on, and a visitor increments the counter, opens the flag, the dialog and the popover, focuses the field and follows a link that changes the render key, under both drivers and in a view; and, in a browser, a visitor of the list page sets its counter and opens its panel and follows the pager
+- **THEN** the bytes with the switch off hold no member `k` and no `data-templstack-keepstate` mark and equal those with the switch on but for the two; the counter, the flag, the dialog, the popover, the focus and the panel are at their seeds after the link as on a fresh load, a shard given the counter asks nothing, and every render of the view's page is the browser's (`internal/coherence/pages` `TestKeepStateOff`; `browser/test/navigate.keepState.off.test.mjs`: `History: without the server's mark a render-key navigation keeps nothing`, `Navigation API: ...`, `View: without the server's mark a render-key navigation keeps nothing`; `browser/e2e/freshload` `TestFreshLoadKeepStateOff`)
+
+#### Scenario: The State is kept, and started again from a key that changed
+- **WHEN** with the switch on a page region holds a counter and an open flag of constant seeds and a draft seeded from `q`, a visitor increments the counter and opens the flag, follows a link to `?page=2` and `?page=3`, then one to `?q=e`, goes back and forward, increments again, follows a link to another page and goes back, under both drivers
+- **THEN** the counter and the flag keep their values over the pager links, the draft shows `e` after `q` changed and `""` after back, as a fresh load shows, no effect runs for a kept or a restarted value and one runs for the next change, another page shows the seeds, and no console error is made (`browser/test/navigate.keepState.test.mjs`: `History: a render-key navigation keeps the region's State, and starts again a State seeded from a key it changed`, and `Navigation API: ...`)
+
+#### Scenario: A view renders the navigation
+- **WHEN** with the switch on the same page is rendered by its view in the browser and the same steps are followed
+- **THEN** the shown values are the same, every render is the browser's and no console error is made (`browser/test/navigate.keepState.view.test.mjs`: `a view's render-key navigation keeps the region's State, and starts again a State seeded from a key it changed`)
+
+#### Scenario: A peeked key
+- **WHEN** with the switch on a `State` is seeded from `page.Peek()` through a helper, `page` being a render key, it is bumped, and a link changes `page`, then another changes only `q`
+- **THEN** it starts again after the first link and keeps its value after the second, as a `State` seeded with `Get` does, on a page the server rendered and on one its view rendered (`browser/test/navigate.keepState.test.mjs`: `History: a State seeded from a peeked render key starts again when that key changes, and is kept when another does`, and `Navigation API: ...`; `browser/test/navigate.keepState.view.test.mjs`: `a view's State seeded from a peeked render key starts again when that key changes, and is kept when another does`)
+
+#### Scenario: Nothing lands on another State
+- **WHEN** with the switch on a note is typed in a component under `if mode == "notes"` whose `else` declares a search `State` at the same position, a row's open `State` in a loop through a component is set, and the counter at the top level is incremented, and the visitor follows the tab link and a link to another page of rows, on a page the server rendered and one its view rendered
+- **THEN** the search field shows nothing typed in the note, no row is open on the other page of rows and the counter is kept (`browser/test/navigate.keepState.places.test.mjs`: `History: nothing lands on another State: a branch's or a row's starts again, the top level's is kept`, `Navigation API: ...`, `a view: ...`)
+
+#### Scenario: A component value that declares another State
+- **WHEN** with the switch on code chooses between two component values that each declare a `State`, and a navigation changes the choice
+- **THEN** the `State` of the other component starts again, not the text in it, and the counter at the top level, before it, is kept; the render says that what a value renders is unknown (`VaryIn` and `VaryOut` around `@c`, `b.vary` in a view) and the console says it once in development, naming that `State` (`the State 0:3 of the page /a is the first that differs`) (`browser/test/navigate.keepState.places.test.mjs`: `History: a component value chosen by code declares its State at another site: that State starts again, the counter is kept, said once in development`, `Navigation API: ...`, `a view: ...`)
+
+#### Scenario: States that moved
+- **WHEN** with the switch on a link brings a `State` under a condition that comes before the others, and a later link takes it away, then a link goes to an address with the same `State` as at first
+- **THEN** after each of the first two navigations the counter, whose position held another `State`, starts again (`0`) with every `State` from the first that differs, the console says it once for both (`the State 0:N of the page /a is the first that differs`, with `a State declared under a condition`), and after the third the values are kept again (`browser/test/navigate.keepState.test.mjs`: `History: when the region's States moved every State from the first that differs starts again, said once in development`, `Navigation API: ...`; `browser/test/navigate.keepState.view.test.mjs`: `a view's region whose States moved starts every State from the first that differs again, said once in development`)
+
+#### Scenario: A note under a condition never gives its text to a search
+- **WHEN** with the switch on the old list of a region's `State` is a note's (a note `State` under a condition, then a search at the top level) and the new one a list's (the search, then a `State` under a condition), and then the reverse
+- **THEN** nothing is kept either way: the first position differs, the search starts again and the note's text lands nowhere (`browser/test/navigate.keepState.entries.test.mjs`: `a note under a condition before a search does not give its value to the search after a render key's change`)
+
+#### Scenario: Each position is judged alone
+- **WHEN** with the switch on the old list holds, in order, a keepable `State`, an unknown one, a keepable one seeded from `q`, a keepable one and a last keepable one, and the new list is the same but for the site of the fourth (another `State` there); then the same with the `q` `State`'s key changed by the navigation; then with the first `State`'s type changed
+- **THEN** each position before the first that differs is judged alone, by its keys: the first list keeps the first and the `q` `State` (the unknown one, the same on both sides, starts again and the walk goes on; the fourth, where the lists differ, and the fifth, after it, start again); the second keeps only the first (a seed that reads a changed key starts again); the third keeps nothing (the first position differs) (`browser/test/navigate.keepState.entries.test.mjs`: `before the first difference each keepable State is judged by its keys; at and after it nothing is kept`)
+
+#### Scenario: A list of another length
+- **WHEN** with the switch on the old list holds a keepable `State`, an unknown one, a keepable one seeded from `q`, and two more, and the new list is the first three, then the old list is the first three and the new one all five
+- **THEN** the shorter new list keeps the first and the `q` `State`; with the longer one the positions after the old list's end start again and the first and the `q` `State` are kept (same test)
+
+#### Scenario: Two instances of one component after a condition
+- **WHEN** with the switch on a page declares a `State` under a condition (a pinned panel) before two instances of one component that each declare a toggle (`Details`, `History`), `Details` is opened on a pinned document, a link goes to an unpinned one, `Details` is opened, a link goes to another unpinned one and then back to a pinned one, under both drivers and in a view
+- **THEN** after the first link the pinned panel is gone and neither `Details` nor `History` is open (the first position differs: nothing after it is kept); after the link between two unpinned documents `Details` stays open, the same `State` in the same order; after the link back to a pinned one nothing is kept; the console says once that the `State` `0:1` of the page `/a` is the first that differs, and every render is the browser's (`browser/test/navigate.keepState.prefix.test.mjs`: `History: two instances of one component after a condition shift together: nothing after the first difference is kept`, `Navigation API: ...`, `a view: ...`; `browser/test/navigate.keepState.entries.test.mjs`: `two instances of one component after a condition: nothing after the first difference is kept`)
+
+#### Scenario: The note names the State whose place moved
+- **WHEN** in development with the switch on a list differs from the old one at its first `State`, the same navigation is judged twice, and a navigation to the same list follows
+- **THEN** the console says once, for the page, `the State 0:1 of the page /doc is the first that differs` and nothing for the same list (`browser/test/navigate.keepState.entries.test.mjs`: `development says once per page which State was the first to differ`)
+
+#### Scenario: A write, then a link
+- **WHEN** with the switch on a handler sets the render key `page` to 2 (the address is written, nothing is rendered) and a link then goes to `?page=1`
+- **THEN** the key changed from the written 2, so the page's `State` is kept (`browser/test/navigate.keepState.test.mjs`: `History: after a write of a render key to the address, a link back to the rendered value is a render-key navigation`, and `Navigation API: ...`)
+
+#### Scenario: Dialogs, popovers, focus and scroll
+- **WHEN** with the switch on a dialog is open as a modal, a popover is open and a field with a selection has the focus, the window is scrolled, and a link to the same page changes a render key, then one with `data-templstack-noscroll` does, then a link goes to another page
+- **THEN** the dialog, the popover, the focus and the selection are as before after each of the first two; the scroll is at the top after the first and where it was after the second; the other page keeps none (`browser/test/navigate.keepState.carry.test.mjs`: `History: a render-key navigation keeps the open dialog and popover and the focus, not the scroll`, and `Navigation API: ...`)
+
+#### Scenario: A shard whose argument is kept
+- **WHEN** with the switch on two shard instances in the region are given the counter and the draft, the counter was incremented, and links change `page`, then `q`, then go to another page
+- **THEN** the first asks for its content once, for the kept counter; after the `q` link one request is made, the counter's, and the draft's shard, whose draft started again, asks nothing; after the last none is made (`browser/test/navigate.keepState.shard.test.mjs`: `History: a shard whose argument is a kept State asks once for its value`, and `Navigation API: ...`)
+
+#### Scenario: A shard asks only for a value that differs from the one it was rendered with
+- **WHEN** with the switch on two shard instances in the region are given the counter and the open flag, and a visitor follows a link that changes `page`, toggles the flag twice (back to its seed's value) and follows another, increments the counter and sets the flag, follows a link and another
+- **THEN** the first link asks nothing; the second asks nothing, the flag kept at its seed's value; the third makes one request for each shard, with the counter's kept value `1` and the flag `true`; the fourth makes both again, as the content shown still follows the seed (`browser/test/navigate.keepState.shardArgs.test.mjs`: `History: a shard asks once only for arguments that differ from those the server rendered it with`, and `Navigation API: ...`)
+
+#### Scenario: An island of a view loads once
+- **WHEN** with the switch on a page rendered by its view holds a `Component` island given the counter and is followed to, a link changes `page` with the counter at its seed's value, the counter is incremented and another link changes `page`
+- **THEN** each load makes one request with the values shown (`0`, then `0`, then the kept `1`) and every render is the browser's (`browser/test/navigate.keepState.shardArgs.test.mjs`: `a view's island loads once, with the values it shows, whether its argument was kept or not`)
+
+#### Scenario: Every State of the list, as the generator classifies it
+- **WHEN** `testdata/statekeys` declares in `Seeds` a `State` of a constant seed (`count`), one of a constant function of a constant (`shown`), one seeded from `q.Get()` (`draft`), a `LiveState` from a `Derived` of `q` and `page` (`both`), one from a local read from a key (`local`), one from `q.Peek()` (`peeked`), one from the `Peek` of another `State` (`again`); in `Helper` one from a helper given `ctx` (`hint`), one from a `Derived` that peeks `page` (`ahead`) and one under Go control flow of a statement (`flow`); in `Places` one at the top level (`top`) and one under an `if` (`inIf`); and in a component of the page one of a constant seed (`open`) and one seeded from its parameter (`n`)
+- **THEN** the server writes `templstackref.SeedKeys(call, SITE, KEYS...)` for `count`, `shown`, `draft` (`"q"`), `both` (`"page","q"`), `peeked` (`"q"`), `ahead` (`"page"`), `open` and `top`, with no key for a constant seed, and leaves `hint`, `local`, `again`, `n`, `inIf` and `flow` as they are; the view's `$.seed` agrees (`null` for the unclassified, except those no view translates: `hint`, `ahead`, `flow`) with the same site, and no two `State` share a site (`internal/templgen` `TestStateSeedKeys`, `testdata/statekeys`: `Seeds`, `Helper`, `Places`, `Panel`, `Counter`)
+
+#### Scenario: A State made by a Go function or in a function literal
+- **WHEN** a template (`Made`) makes a `State` by `newOpen(ctx)`, a Go function of its file that returns `State(ctx, false)`, by `goOpen(ctx)` of a `.go` file, in a loop by the same function, and in a function literal of a statement
+- **THEN** the generated code of `Made` and of `newOpen` has no `SeedKeys`: each of these `State` is unknown, the same call for every caller; no view translates a Go function, so the page has none (`internal/templgen` `TestStateMadeByGo`, `testdata/statekeys`: `Made`)
+
+#### Scenario: The site names the package by its import path
+- **WHEN** two packages of the same name, `testdata/statekeys` and `testdata/statekeystwin`, each declare a page `Seeds` whose first `State` is `count`
+- **THEN** the two sites of `count` differ (`internal/templgen` `TestStateSiteByImportPath`)
+
+#### Scenario: A State used where the browser does not follow it
+- **WHEN** a template declares `State` of constant seeds and uses one by `Bind`, one in a text, one given to a component that shows it (all followed), one in a statement passed to a function, one through a `Derived` that a statement reads, one given to a component that reads it in a statement, and one in a helper's argument
+- **THEN** the first three are written with `SeedKeys`, in the server's code and in the view's `$.seed`, and the other four are not, on either side (`internal/templgen` `TestStateUsesFollowed`, `testdata/statekeys/uses.templ`: `Uses`)
+
+#### Scenario: Structures that vary
+- **WHEN** a template (`Places`) holds a `State` under an `if` with a component under its `else`, and a loop over plain markup; another (`Rows`) calls a component that declares a `State` in a `for`, given the loop's data; another (`Kinds`) calls a component in a case of a type switch; another (`Valued`) renders a component value and a component; another (`Seeds`) calls a component given a read of a key; another (`Helper`) has no such structure
+- **THEN** the generated code of `Places`, `Kinds` and `Valued` says `templstackref.VaryIn(ctx)` before and `templstackref.VaryOut(ctx)` after the whole `if` with its `else`, the whole type switch and the component value, once each, and none around the loop of plain markup nor `Valued`'s call of a component without arguments; that of `Rows` says it twice (the `for` and the call given data), that of `Seeds` once (the call), that of `Helper` never; the view says `b.vary(1)` as often as `b.vary(-1)` and at least once (`internal/templgen` `TestVaryingStructures`, `testdata/statekeys`: `Places`, `Rows`, `Kinds`, `Valued`, `Seeds`, `Helper`)
+
+#### Scenario: A component call given data
+- **WHEN** a page (`Calls`) calls a component with a value read from a key (`Editor(title)`), with an expression over it (`Labeled(title + "!")`), with that value and children that declare a `State` (`Framed(title)`), with a constant, with a package-level function of a constant, and with a `State` signal given whole (`Toggle(open)`)
+- **THEN** the first three are wrapped in `templstackref.VaryIn(ctx)` and `VaryOut(ctx)`, the other three are not; the children of `Framed` take the wrapping back while they render (`VaryOut`, then a deferred `VaryIn`) so that their `State`, the caller's, keeps its `SeedKeys` form (`internal/templgen` `TestVaryingCalls`, `testdata/statekeys/calls.templ`)
+
+#### Scenario: A State after a return
+- **WHEN** a template (`Early`) declares a `State` before a `return` written in a `{{ }}` statement, one after a function literal's own `return`, and one after the statement's `return`
+- **THEN** the first two keep their `SeedKeys` form and the third is unknown (`internal/templgen` `TestStateAfterReturn`, `testdata/statekeys/early.templ`)
+
+#### Scenario: Member k of a render
+- **WHEN** with the switch on a render of `/?q=e&page=2` with the render key `page` makes a `State` of constant seed, a `LiveState` seeded from `q`, one the generator did not classify, one of a map type, one of a nil interface, then, between `VaryIn` and `VaryOut`, one `State`, a nested `VaryIn` and `VaryOut` and another, and after the `VaryOut` one more; a `State` of the layouts and a `Query` of the region are also made
+- **THEN** the table ends with `"k":[["0:1","i","a1b2c3d4:0",[]],["0:2","t","a1b2c3d4:1",["q"]],["0:3","b","",null],["0:4","?","",null],["0:5","?","",null],["0:6","i","a1b2c3d4:2",null],["0:7","i","a1b2c3d4:3",null],["0:8","i","a1b2c3d4:4",[]]]`, and without a render key, or with the switch off, the table holds no `"k":` (`rx/ref` `TestSeedKeysMember`)
+
+#### Scenario: Member k is read whole
+- **WHEN** a table's member `k` lists an identity twice, an entry whose identity is a number or of a shard (`1:0`), an empty type, a site that is a number, a key that is a number, an entry of three items, or is an object, and one lists `[]`, or three well-formed entries
+- **THEN** the server's reader and the browser's refuse the first seven and the object, and accept the others, which the browser reads as `{ id, typeText, site, keys }` and a table without `k` as no list (`internal/render` `TestKeepMemberRead`; `browser/test/navigate.keepState.table.test.mjs`: `member k is read whole, or the table refused`)
+
+#### Scenario: A view marks its State
+- **WHEN** with the switch on a view declares `$.seed(state, ["q"], "a1b2c3d4:0")` and `$.seed(state, null)`
+- **THEN** the call returns the signal and the registry holds the keys and the site for the first, `null` keys and `""` for the second (`browser/test/navigate.keepState.table.test.mjs`: `$.seed marks a view's State with its seed's keys and its site and returns it`)
+
+#### Scenario: A State of no wire type
+- **WHEN** with the switch on a region lists a `State` with the type `"?"` and one with `i`, and a navigation changes `page`
+- **THEN** only the second is kept (`browser/test/navigate.keepState.table.test.mjs`: `a State listed with the type "?" (no wire type, or nil) is never kept; the others are`)
+
+#### Scenario: The view's list is the server's
+- **WHEN** with the switch on the page `KeepSites`, with a render key, a `State` at the top level, one seeded from the key, one under an `if`, a component under that `if`, one in the children of a component and a component at the top level, is rendered by the server and by its view at `/keepsites?page=2`
+- **THEN** member `k` of the server's table and the view's list are equal (`internal/coherence/pages` `TestPagesCoherence`, `/keepsites?page=2`, `view/keepsites.templ`)
+
+#### Scenario: Which States of KeepSites are keepable
+- **WHEN** with the switch on `KeepSites` is rendered at `/keepsites?page=2` in development: two `State` at the top level; under an `if`, an `else if`, an `else`, a `for` (two rows) and a `switch` case a `State` of its own, a component's, a component value's and the children's; then the top level's children, a component value and a component; then a component given data (`keepCard(n)`) with children that declare a `State`, one given a `State` signal whole and one given a constant
+- **THEN** member `k` lists the first two keepable, each `State` made under a condition unknown, the top level's children keepable, its component value's unknown and its component keepable, the component given data unknown, its children's `State` keepable, and the other two components' keepable (`kk`, then unknown ones, `k-k`, then `-kkk`) (`internal/coherence/pages` `TestKeepSitesEntries`)
+
+#### Scenario: Which States of KeepServer are keepable
+- **WHEN** with the switch on `KeepServer`, which the server alone renders, is rendered at `/keepserver?page=2`: a `State` at the top level, two made by Go functions (of the `.templ` file and of a `.go` file), a component's in a case of a type switch, two rows' `State`, a shard's own `State` and a component's at the top level
+- **THEN** member `k` lists the top level's keepable, the two Go-made ones unknown, the type switch case's unknown, the rows' unknown, none of the shard's, and the last keepable (`internal/coherence/pages` `TestKeepServerEntries`)
+
+#### Scenario: A fresh load of a list page's State
+- **WHEN** with the switch on a visitor at `/list` adds to the counter, types a note in a bound field, opens a panel of a component in another file, expands a row, follows the pager, goes back and forward, searches `e`, follows the pager of the search and goes back, and then loads `/list?page=1` as a document, in both navigation modes
+- **THEN** after each navigation that changes `page` or `q` the counter, the note and the panel are as they were, the draft, seeded from `q`, and the one seeded from `q.Peek()` show `e` after the search and nothing before; a row opened on page 1 is not open on page 2; a `State` seeded from the page's parameter shows what a fresh load shows; after the document load all start from their seeds (`browser/e2e/freshload` `TestFreshLoad`, page `list`: its `check`)
+
+#### Scenario: A note before a search, in a clicked-through page
+- **WHEN** with the switch on a visitor at `/docs` (`id` read in a statement; a note, odd `id`, declares its note `State` under an `if` before the search `State` at the top level, a list, even `id`, declares its pick `State` under an `if` after it) types a note, follows the link to the list, types a search, follows the link to a note, types a search and a note, and follows the link to another note, in both navigation modes
+- **THEN** the note's text never lands in the search: after the link to the list the search is empty (its place moved) and no pick shows a text, after the link back to the note the note and the search are empty, and between two notes the search keeps its text and the note starts again (`browser/e2e/freshload` `TestFreshLoad`, page `docs`: its `check`, the steps `type a note`, `to the list`, `type a search`, `to the note`, `type a search and a note`, `to another note`)
+
+#### Scenario: Rows whose State a Go function makes
+- **WHEN** with the switch on a visitor at `/shelf` (rows listed by `page`, each row binding a note `State` made by a Go function, the page kept on the server) types in row 2, follows the pager to 2 and back to 1
+- **THEN** the text shows in row 2 after typing, and no row carries a note after either link, as a fresh load shows (`browser/e2e/freshload` `TestFreshLoad`, page `shelf`: its `check`, the steps `type in row 2`, `pager 2`, `pager 1`)
+
+#### Scenario: A detail page: keeping stops at a pinned panel
+- **WHEN** with the switch on a visitor arrives by clicks at `/detail` (`id` read in a statement; a pinned document, odd `id`, shows a `Collapsible` panel, `Pin`, under an `if` before two other instances of it, `Details` and `History`, each with its own open `State`, and an editor given the document, with a draft), opens `Details`, types a draft, follows the link to document 2 (unpinned), opens `Details` and types a draft again, and follows the link to document 4, in both navigation modes
+- **THEN** after the link to document 2 nothing is open and the draft is empty (keeping stops at the pinned panel, the first `State` that differs); after the link to document 4 `Details` is still open, `History` is closed and the draft is empty, the `Editor`, given the document, starting its draft again (`browser/e2e/freshload` `TestFreshLoad`, page `detail`: its `check`, the steps `open Details`, `type a draft`, `to document 2`, `open Details again`, `type a draft again`, `to document 4`)

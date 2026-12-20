@@ -13,6 +13,26 @@ export { readFlag, readQuery } from "./urlState.js";
 export const query = (b, key, typeText, initial, render = false) => b.query(key, typeText, initial, render);
 export const queryFlag = (b, key, render = false) => b.queryFlag(key, render);
 import { documentLoadPending } from "./documentLoad.js";
+import { untracked } from "./reactive.js";
+
+/**
+ * peek is s.Peek() translated: what s.get() reads, an optimistic layer
+ * included, without subscribing the effect, computed or block that runs it.
+ */
+export const peek = (s) => untracked(() => s.get());
+import { seedKeys } from "./wire.js";
+
+/**
+ * seed marks s, the signal of a State a page view declares, with the keys
+ * of URL state its seed reads: an array, empty for a constant seed, or null
+ * for a seed the generator could not classify; and with site, the place of
+ * its call, "" for the latter (internal/templgen statekeys.go). It returns
+ * s.
+ */
+export const seed = (s, keys, site = "") => {
+  seedKeys.set(s, { keys, site });
+  return s;
+};
 
 /**
  * forms holds the forms and raw HTML of renders in the browser

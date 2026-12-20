@@ -45,7 +45,7 @@ func ReadsHandler() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		out := State(ctx, "")
+		out := templstackref.SeedKeys(State(ctx, ""), "3732ead4:0")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -90,5 +90,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("961dcf46", "[[(out, Count) => async (e$, run$) => { out.set($.itoa((await Count.fetch(run$)))); }, [\"st\", \"q\"]], [(out) => out.get(), [\"st\"]]]")
 	templstackref.RegisterCaptures("961dcf46", [][]string{{"st", "q"}, {"st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ReadsHandler", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_out = b.state(\"t\", (\"\"));\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"961dcf46.0\", [v_out, c0]);\no += \">count</button><p>\";\no += b.text(\"961dcf46.1\", [v_out]);\no += \"</p>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"Count"}, func() []any { return []any{Count} })
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ReadsHandler", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_out = $.seed(b.state(\"t\", (\"\")), [], \"3732ead4:0\");\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"961dcf46.0\", [v_out, c0]);\no += \">count</button><p>\";\no += b.text(\"961dcf46.1\", [v_out]);\no += \"</p>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"Count"}, func() []any { return []any{Count} })
 }

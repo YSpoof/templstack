@@ -11,7 +11,7 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 func init() {
 	templstackui.RegisterForms(map[string]string{
 		"github.com/yspoof/templstack/internal/browsercases.Home":  "1bce2140",
-		"github.com/yspoof/templstack/internal/browsercases.Hooks": "9be2f4a6",
+		"github.com/yspoof/templstack/internal/browsercases.Hooks": "bb73af9e",
 		"github.com/yspoof/templstack/internal/browsercases.Raw":   "452fd647",
 	})
 	templstackui.RegisterHandles(map[string]any{

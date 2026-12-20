@@ -17,6 +17,8 @@ import (
 	. "github.com/yspoof/templstack/rx"
 )
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 // feed is registered with options after its component, which the generator
 // still finds: structure over its argument gets no warning.
 var feed = ui.NewShard1("templgenTest.feed", Feed, ui.Debounce(300*time.Millisecond), ui.Every(5*time.Second))
@@ -66,7 +68,7 @@ func Wall() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		filter := State(ctx, "")
+		filter := templstackref.SeedKeys(State(ctx, ""), "21a3bc01:0")
 		templ_7745c5c3_Err = feed.Lazy(filter, Skeleton()).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

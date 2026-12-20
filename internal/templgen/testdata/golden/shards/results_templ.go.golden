@@ -40,7 +40,7 @@ func Results(query Signal[string], limit int) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		likes := State(ctx, 0)
+		likes := templstackref.SeedKeys(State(ctx, 0), "2fb7a921:0")
 		size := templstackref.DerivedRef(ctx, "1989860f.0", len(query.Get()), query)
 		liked := templstackref.DerivedRef(ctx, "1989860f.1", likes.Get() > 0, likes)
 		if query.Get() != "" {
@@ -251,7 +251,7 @@ func Host() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		query := State(ctx, "")
+		query := templstackref.SeedKeys(State(ctx, ""), "8fe3b6c3:0")
 		inline := ui.NewShard1("templgenTest.inline", Inline)
 		templ_7745c5c3_Err = inline.Component(query).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
@@ -282,6 +282,7 @@ func Inline(q Signal[string]) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		if q.Get() != "" {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<p>")
 			if templ_7745c5c3_Err != nil {
@@ -296,6 +297,7 @@ func Inline(q Signal[string]) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }

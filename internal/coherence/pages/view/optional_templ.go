@@ -96,7 +96,9 @@ func Optional(lang *string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = optionalLinks(lang).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -168,5 +170,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("bc40423f", "[[(shown) => shown.get(), [\"st\"]]]")
 	templstackref.RegisterCaptures("bc40423f", [][]string{{"st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.Optional", "(() => {\nconst k0 = () => (b, v_lang) => {\nlet o = \"\";\nif (((lang) => (lang !== null))(v_lang)) {\n  o += \"<a href=\\\"\";\n  o += b.esc(((lang) => $.url((\"/optional/\" + $.pathEscape($.deref(lang)))))(v_lang));\no += \"\\\">this</a> \";\n}\no += \"<a href=\\\"/optional\\\">all</a>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_shown = b.state(\"t\", ((lang$1) => { const langOr = (lang, def) => { if ((lang === null)) { return def; } return $.deref(lang); }; return langOr(lang$1, \"all\"); })(c0));\nif (((lang) => (lang === null))(c0)) {\n  b.enter(\"i0b0\");\n  o += \"<h1>all languages</h1>\";\n  b.leave();\n} else {\n  b.enter(\"i0b1\");\n  o += \"<h1 title=\\\"\";\n  o += b.esc(((lang) => $.deref(lang))(c0));\n  o += \"\\\">\";\n  o += b.esc(((lang) => $.deref(lang))(c0));\n  o += \"</h1>\";\n  b.leave();\n}\no += \"<p>\";\no += b.text(\"bc40423f.0\", [v_shown]);\no += \"</p>\";\nb.enter(\"c1\");\no += b.component(k0, ((lang) => lang)(c0));\nb.leave();\nb.enter(\"c2\");\no += b.component(k0, null);\nb.leave();\nreturn o;\n}, [\"?t\"]];\n})()", "(c0, $q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.Optional", "(() => {\nconst k0 = () => (b, v_lang) => {\nlet o = \"\";\nif (((lang) => (lang !== null))(v_lang)) {\n  o += \"<a href=\\\"\";\n  o += b.esc(((lang) => $.url((\"/optional/\" + $.pathEscape($.deref(lang)))))(v_lang));\no += \"\\\">this</a> \";\n}\no += \"<a href=\\\"/optional\\\">all</a>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_shown = $.seed(b.state(\"t\", ((lang$1) => { const langOr = (lang, def) => { if ((lang === null)) { return def; } return $.deref(lang); }; return langOr(lang$1, \"all\"); })(c0)), null);\nif (((lang) => (lang === null))(c0)) {\n  b.enter(\"i0b0\");\n  o += \"<h1>all languages</h1>\";\n  b.leave();\n} else {\n  b.enter(\"i0b1\");\n  o += \"<h1 title=\\\"\";\n  o += b.esc(((lang) => $.deref(lang))(c0));\n  o += \"\\\">\";\n  o += b.esc(((lang) => $.deref(lang))(c0));\n  o += \"</h1>\";\n  b.leave();\n}\no += \"<p>\";\no += b.text(\"bc40423f.0\", [v_shown]);\no += \"</p>\";\nb.vary(1);\nb.enter(\"c1\");\no += b.component(k0, ((lang) => lang)(c0));\nb.leave();\nb.vary(-1);\nb.enter(\"c2\");\no += b.component(k0, null);\nb.leave();\nreturn o;\n}, [\"?t\"]];\n})()", "(c0, $q) => {\nreturn [];\n}", nil, nil)
 }

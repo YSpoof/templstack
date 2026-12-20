@@ -1,0 +1,17 @@
+package staledecl
+
+import . "github.com/yspoof/templstack/rx"
+
+// Peeked declares a value from a peek of state and shows it in a block the
+// browser renders again: the author said not to follow it, so nothing
+// warns.
+//
+//templstack:page
+templ Peeked() {
+	{{ open := State(ctx, false) }}
+	{{ count := State(ctx, 0) }}
+	{{ peeked := count.Peek() }}
+	if open.Get() {
+		<p>{ peeked }</p>
+	}
+}

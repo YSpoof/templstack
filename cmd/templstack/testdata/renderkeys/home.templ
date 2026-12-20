@@ -1,0 +1,25 @@
+package renderkeys
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Home reads its key in a statement, and Filter declares one it reads the
+// same way: two render keys.
+//
+//templstack:page
+templ Home() {
+	{{ page := Query(ctx, "page", 1) }}
+	{{ n := page.Get() }}
+	<p>{ strconv.Itoa(n) }</p>
+	@Filter()
+}
+
+// Filter is a component that declares a key of its own.
+templ Filter() {
+	{{ tag := Query(ctx, "tag", "") }}
+	{{ shown := tag.Get() }}
+	<a href="?tag=go">{ shown }</a>
+}

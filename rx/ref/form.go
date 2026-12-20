@@ -101,7 +101,9 @@ func FormError(ctx context.Context, form any, field string) string {
 // (render.FormOutcome.NotePassword). A hidden input gets neither aria attributes nor the marker: kind
 // "hidden" writes its value as "value" does, kind "name" (one with its own
 // value) the name alone. It panics, naming the form, for a path that is no
-// field of the input.
+// field of the input, and, on a page that shows a failed submission, for a
+// field written both as a password input and as a control that shows what
+// was sent (render.FormOutcome.NoteShown).
 func FormField(ctx context.Context, form any, path, kind string, own any) templ.Attributer {
 	name, key := formName(form, "ref.FormField")
 	if !render.KnownField(name, path) {
@@ -109,10 +111,19 @@ func FormField(ctx context.Context, form any, path, kind string, own any) templ.
 	}
 	id := render.FormErrorID(name, key, path)
 	attrs := templ.OrderedAttributes{{Key: "name", Value: path}}
-	if kind == "select" || kind == "textarea" {
-		formBound(ctx, render.FormOutcomeOf(ctx, name, key), path)
+	o := render.FormOutcomeOf(ctx, name, key)
+	if o != nil {
+		switch kind {
+		case "value", "hidden", "checked", "select", "textarea":
+			o.NoteShown(path)
+		case "password":
+			o.NotePassword(path)
+		}
 	}
-	if o := render.FormOutcomeOf(ctx, name, key); o != nil {
+	if kind == "select" || kind == "textarea" {
+		formBound(ctx, o, path)
+	}
+	if o != nil {
 		switch kind {
 		case "value", "hidden":
 			if text := o.FieldText(path); text != "" {
@@ -122,14 +133,12 @@ func FormField(ctx context.Context, form any, path, kind string, own any) templ.
 			if o.FieldChecked(path, fmt.Sprint(own)) {
 				attrs = append(attrs, templ.KeyValue[string, any]{Key: "checked", Value: true})
 			}
-		case "password":
-			o.NotePassword(path)
 		}
 	}
 	if kind == "hidden" || kind == "name" {
 		return attrs
 	}
-	if o := render.FormOutcomeOf(ctx, name, key); o != nil {
+	if o != nil {
 		if _, invalid := o.Errors[path]; invalid {
 			attrs = append(attrs, templ.KeyValue[string, any]{Key: "aria-invalid", Value: "true"}, templ.KeyValue[string, any]{Key: "aria-describedby", Value: id})
 		}
@@ -147,7 +156,9 @@ func FormField(ctx context.Context, form any, path, kind string, own any) templ.
 
 // formBound records, for the options of a select and the content of a
 // textarea (render.Context.Bound), the text the failed submission o sent
-// for path, or that the render knows none without one.
+// for path, whatever the field's type (render.FormOutcome.FieldSent), or
+// that the render knows none: without one, or for a field it did not send,
+// whose select keeps the author's selected (OptionInitialRef).
 func formBound(ctx context.Context, o *render.FormOutcome, path string) {
 	rc := render.From(ctx)
 	switch {
@@ -155,7 +166,7 @@ func formBound(ctx context.Context, o *render.FormOutcome, path string) {
 	case o == nil:
 		rc.Bound("", false)
 	default:
-		rc.Bound(o.FieldText(path), true)
+		rc.Bound(o.FieldSent(path))
 	}
 }
 

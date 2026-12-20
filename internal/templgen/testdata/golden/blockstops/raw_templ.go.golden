@@ -15,6 +15,8 @@ import (
 	. "github.com/yspoof/templstack/rx"
 )
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 func RawStops(err error) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -33,18 +35,22 @@ func RawStops(err error) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		n := State(ctx, 0)
+		templstackref.VaryIn(ctx)
 		if n.Get() > 1 {
 			templ_7745c5c3_Err = templ.Raw(fmt.Sprint(n.Get())).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
+		templstackref.VaryIn(ctx)
 		if n.Get() > 2 {
 			templ_7745c5c3_Err = templ.Raw("<b>", err).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }

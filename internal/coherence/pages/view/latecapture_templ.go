@@ -45,7 +45,7 @@ func LateCapture() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		done := State(ctx, false)
+		done := templstackref.SeedKeys(State(ctx, false), "006c2be3:0")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -90,5 +90,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("16559262", "[[(done, lateAdd) => async () => { done.set((await lateAdd.call())); }, [\"sb\", \"p\"]], [(done) => $.cond(done.get(), \"added\", \"\"), [\"sb\"]]]")
 	templstackref.RegisterCaptures("16559262", [][]string{{"sb", "p"}, {"sb"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.LateCapture", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_done = b.state(\"b\", (false));\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"16559262.0\", [v_done, c0]);\no += \">add</button><p>\";\no += b.text(\"16559262.1\", [v_done]);\no += \"</p>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"lateAdd"}, func() []any { return []any{lateAdd} })
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.LateCapture", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_done = $.seed(b.state(\"b\", (false)), [], \"006c2be3:0\");\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"16559262.0\", [v_done, c0]);\no += \">add</button><p>\";\no += b.text(\"16559262.1\", [v_done]);\no += \"</p>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"lateAdd"}, func() []any { return []any{lateAdd} })
 }

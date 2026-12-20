@@ -106,9 +106,10 @@ func TestRowLists(t *testing.T) {
 	if !strings.Contains(src, `b.row(o.length, ((id) => id)(v_id))`) {
 		t.Errorf("the row after a declaration is not keyed by its element:\n%s", src[strings.Index(src, "RegisterScript"):])
 	}
-	// The list's rows are an <li> and the component's <em>, unkeyed.
+	// The list's rows are an <li> and the component's <em>, unkeyed; the
+	// component, given data, is varied (statekeys.go varyComponent).
 	table := src[strings.Index(src, "RegisterScript"):]
-	for _, row := range []string{`b.row(o.length, String(i2));\n      o += \"<li>\"`, `b.row(o.length, String(i2));\n      o += b.component(`} {
+	for _, row := range []string{`b.row(o.length, String(i2));\n      o += \"<li>\"`, `b.row(o.length, String(i2));\n      b.vary(1);\n      o += b.component(`} {
 		if !strings.Contains(table, row) {
 			t.Errorf("no row %s in\n%s", row, table)
 		}

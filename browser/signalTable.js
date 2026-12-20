@@ -11,7 +11,9 @@
 // page's view: blockPage.js; d the descriptors of the forms a render in
 // the browser writes, each [NAME, MULTIPART, LIMIT, FIELDS, SENSITIVE,
 // SHARDS, RESOURCES]: formRender.js; o the failed submission a 422 page
-// shows, [[NAME, KEY, TEXTS, INPUT]]: form.js), and
+// shows, [[NAME, KEY, TEXTS, INPUT]]: form.js; k, on a render that has a
+// render key, each State of the page region, [ID, TYPE, SITE, KEYS]:
+// regionState.js), and
 // the markers refer to them, a signal or derived value as [id], a form
 // by its name, an instance of a form with a key (ui.Form.At) as [NAME, KEY],
 // whose entry is [NAME, KEY, ERRORS]. A page holds its table before the body's end tag, a shard
@@ -183,6 +185,24 @@ const checkLive = (entries) => {
 };
 
 /**
+ * checkKeep reads member k, each State of the page region in render order:
+ * [ID, TYPE, SITE, KEYS], an identity "0:N" once, a type, the place of its
+ * call ("" for none), KEYS the keys of URL state its seed reads or null for
+ * a seed of no known keys. It returns [{ id, typeText, site, keys }], or
+ * null without the member.
+ */
+const checkKeep = (entries) => {
+  if (entries === undefined) return null;
+  const ids = new Set();
+  return entries.map((entry) => {
+    const ok = Array.isArray(entry) && entry.length === 4 && isIdentity(entry[0]) && /^0:/.test(entry[0]) && !ids.has(entry[0]) && typeof entry[1] === "string" && entry[1] !== "" && typeof entry[2] === "string";
+    if (!ok || (entry[3] !== null && !(Array.isArray(entry[3]) && entry[3].every((key) => typeof key === "string")))) throw new Error(`malformed State entry ${JSON.stringify(entry)}`);
+    ids.add(entry[0]);
+    return { id: entry[0], typeText: entry[1], site: entry[2], keys: entry[3] };
+  });
+};
+
+/**
  * parseView reads member v, the page's view, which the server writes in
  * development for a page that has one: [FILE, PAYLOAD, READS], the name of
  * the view's module, the payload of its captures as a marker's, and the
@@ -229,13 +249,14 @@ const parseOutcome = (entries) => {
 
 /**
  * parseTable reads the JSON of a table and checks it whole: members s, f,
- * m, r, l, v, d and o only, arrays; each signal or derived entry well formed, each
+ * m, r, l, v, d, o and k only, arrays; each signal or derived entry well formed, each
  * identity once; each form entry [NAME, ERRORS] or [NAME, KEY, ERRORS], each
  * name and key once, keyed by instanceKey; each code module name well
  * formed; each resource entry well formed, each name and arguments (keyOf)
  * once; the live resources' generations (checkLive); the page's view
  * (parseView), null without one; the forms' descriptors
- * (parseDescriptors); the outcome (parseOutcome). It throws for a
+ * (parseDescriptors); the outcome (parseOutcome); the page region's States
+ * (checkKeep). It throws for a
  * table that fails any check. The values are checked when a reference
  * decodes them, against the type the expression expects, and a resource's
  * when the cache is filled.
@@ -244,7 +265,7 @@ export const parseTable = (text) => {
   const table = JSON.parse(text);
   if (table === null || typeof table !== "object" || Array.isArray(table)) throw new Error("a signal table is an object");
   for (const member of Object.keys(table)) {
-    if (!["s", "f", "m", "r", "l", "v", "d", "o"].includes(member)) throw new Error(`unknown member ${JSON.stringify(member)}`);
+    if (!["s", "f", "m", "r", "l", "v", "d", "o", "k"].includes(member)) throw new Error(`unknown member ${JSON.stringify(member)}`);
     if (!Array.isArray(table[member])) throw new Error(`member ${member} is not an array`);
   }
   const signals = new Map();
@@ -268,7 +289,7 @@ export const parseTable = (text) => {
   const resources = checkResources(table.r ?? []);
   const live = checkLive(table.l ?? []);
   const view = table.v === undefined ? null : parseView(table.v);
-  return { signals, forms, code, resources, live, view, descriptors: parseDescriptors(table.d ?? []), outcome: parseOutcome(table.o ?? []) };
+  return { signals, forms, code, resources, live, view, descriptors: parseDescriptors(table.d ?? []), outcome: parseOutcome(table.o ?? []), keep: checkKeep(table.k) };
 };
 
 /**
@@ -310,7 +331,7 @@ export const dropTable = (nodes, token) => {
  * whole, reported once.
  */
 export const takeTable = (nodes, token) => {
-  const state = { signals: null, forms: null, resources: null, live: null, view: null, descriptors: null, outcome: null, problem: "missing", reported: false };
+  const state = { signals: null, forms: null, resources: null, live: null, view: null, descriptors: null, outcome: null, keep: null, problem: "missing", reported: false };
   const [node, rest] = dropTable(nodes, token);
   if (node === null) return [state, rest];
   try {

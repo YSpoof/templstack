@@ -44,7 +44,8 @@ func ReadsBranch() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		open := State(ctx, true)
+		open := templstackref.SeedKeys(State(ctx, true), "a8e407a8:0")
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "954afdc7.1", open, Count); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -62,6 +63,7 @@ func ReadsBranch() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -75,5 +77,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("954afdc7", "[[(Count) => $.itoa(Count.get()), [\"q\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  o += \"<p>\";\n  o += b.text(\"954afdc7.0\", [c1]);\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"q\"]]]")
 	templstackref.RegisterCaptures("954afdc7", [][]string{{"q"}, {"sb", "q"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ReadsBranch", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_open = b.state(\"b\", (true));\no += b.block(\"954afdc7.1\", [v_open, c0]);\nreturn o;\n}, [\"q\"]];\n})()", "null", []string{"Count"}, func() []any { return []any{Count} })
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ReadsBranch", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_open = $.seed(b.state(\"b\", (true)), [], \"a8e407a8:0\");\nb.vary(1);\no += b.block(\"954afdc7.1\", [v_open, c0]);\nb.vary(-1);\nreturn o;\n}, [\"q\"]];\n})()", "null", []string{"Count"}, func() []any { return []any{Count} })
 }

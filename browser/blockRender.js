@@ -10,7 +10,7 @@ import { url } from "./format.js";
 import { attributeText, mayBind, safeStyleValue } from "./bind.js";
 import { browserRefId, decodeRef, refIdentity } from "./refs.js";
 import { computed, isNotYet, signal, untracked } from "./reactive.js";
-import { encodeArgument, encodeValue, lookup, parseValueType, registryKey, signalInfo } from "./wire.js";
+import { encodeArgument, encodeValue, lookup, parseValueType, registryKey, signalInfo, varied } from "./wire.js";
 import { resourceName } from "./resource.js";
 
 /**
@@ -289,20 +289,25 @@ export const renderContext = (ctx, slots, flat = false) => {
     optionText: (v) => (chosen(text(v).split(/[\t\n\f\r ]+/).filter((part) => part !== "").join(" ")) ? " selected" : ""),
     /**
      * optionInitial writes OptionInitialRef: selected, the author's on an
-     * option of a form's select, when on and the select marks nothing.
+     * option of a form's select, when on and the select marks nothing: no
+     * value was sent for its field.
      */
     optionInitial: (on) => (on && !marking() ? " selected" : ""),
-    /** boundText is BoundTextRef: the value of a bound textarea's binding. */
-    boundText: () => choice.value,
+    /**
+     * boundText is BoundTextRef: the value of a bound textarea's binding,
+     * with one \n in front of a value that starts with a line break.
+     */
+    boundText: () => (/^[\n\r]/.test(choice.value) ? `\n${choice.value}` : choice.value),
     /**
      * formBound records, for the select or textarea of f.Field(path), the
-     * first text the failed submission the page shows sent for path, as
-     * FormField of kind select or textarea does: with sent false, a field
-     * of a bool or a slice, "".
+     * first text the failed submission the page shows sent for path,
+     * whatever the field's type, or that it knows none for a field not
+     * sent, as FormField of kind select or textarea does
+     * (FormOutcome.FieldSent).
      */
-    formBound(form, path, sent) {
-      const outcome = form.outcome();
-      bound(outcome == null || !sent ? "" : (outcome.texts[path]?.[0] ?? ""), outcome != null);
+    formBound(form, path) {
+      const sent = form.outcome()?.texts[path] ?? [];
+      bound(sent[0] ?? "", sent.length > 0);
     },
     /** effect writes EffectRef's comment. */
     effect(computeRef, applyRef, computeCaptures, applyCaptures) {
@@ -348,6 +353,13 @@ export const renderContext = (ctx, slots, flat = false) => {
     },
     /** state, enter and leave: the body's State (blockState). */
     state: (typeText, initial) => slots.state(typeText, initial),
+    /**
+     * vary is the start (1) or the end (-1) of a body of an if, an else, a
+     * for or a switch case that holds a State, a component call or the
+     * children (internal/templgen/statekeys.go markVarying): a page view's
+     * render counts them (pageSlots).
+     */
+    vary: (by) => slots.vary?.(by),
     /**
      * derived is the body's Derived: the value of the expression ref over
      * captures, recomputed as a server's derived entry is (wire.js
@@ -442,13 +454,16 @@ const makeState = (ctx, id, typeText, initial) => {
  * State, Ref and Derived call, of the page, a block or a row, takes the
  * next identity of the page region's scope in render order, "0:N" from 0,
  * as the server's region numbers them (internal/render/scope.go), so a
- * region the view renders binds as the server's does. enter and leave do
- * nothing; ids returns the identities of the State and Ref calls so far,
+ * region the view renders binds as the server's does; a State made inside
+ * a body of an if, a for or a switch case (vary) is varied (wire.js), as
+ * the server's member k lists it unknown. enter and leave do nothing; ids
+ * returns the identities of the State and Ref calls so far,
  * those a block's end comment lists.
  */
 export const pageSlots = (ctx) => {
   const ids = [];
   let count = 0;
+  let varying = 0; // the bodies of an if, a for or a switch case under way (vary)
   const next = () => `0:${count++}`;
   const listed = () => {
     const id = next();
@@ -456,7 +471,12 @@ export const pageSlots = (ctx) => {
     return id;
   };
   return {
-    state: (typeText, initial) => makeState(ctx, listed(), typeText, initial),
+    state(typeText, initial) {
+      const s = makeState(ctx, listed(), typeText, initial);
+      if (varying > 0) varied.add(s);
+      return s;
+    },
+    vary: (by) => (varying += by),
     ref: listed,
     derived: next,
     enter() {},

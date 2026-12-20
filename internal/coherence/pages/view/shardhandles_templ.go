@@ -52,8 +52,8 @@ func PageShardHandles() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		q := State(ctx, "go & <b>")
-		n := State(ctx, 1)
+		q := templstackref.SeedKeys(State(ctx, "go & <b>"), "289d36db:0")
+		n := templstackref.SeedKeys(State(ctx, 1), "289d36db:1")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -142,6 +142,7 @@ func PageShardHandles() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "9ccb3738.10", n, later); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -181,6 +182,7 @@ func PageShardHandles() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -317,7 +319,7 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("9ccb3738", "[[(echoes) => (!echoes.pending()), [\"h\"]], [(later, echoes, initShard) => () => { later.refresh(); echoes.refresh(); initShard.refresh(); }, [\"h\", \"h\", \"h\"]], [(echoes) => echoes.failed(), [\"h\"]], [(initShard) => initShard.failed(), [\"h\"]], [(later) => $.formatBool(later.pending()), [\"h\"]], [(later) => later.failed(), [\"h\"]], [(s) => $.formatBool(s.pending()), [\"h\"]], [(s) => s.failed(), [\"h\"]], [(echoes) => (!echoes.pending()), [\"h\"]], [(echoes) => () => { echoes.refresh(); }, [\"h\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 0n))(c0)) {\n  o += \"<i\";\n  o += b.attr(\"aria-busy\", false, \"9ccb3738.4\", [c1]);\n  o += \">\";\n  o += b.text(\"9ccb3738.5\", [c1]);\no += \"</i>\";\n}\nreturn o;\n}, [\"si\", \"h\"]]]")
 	templstackref.RegisterCaptures("9ccb3738", [][]string{{"h"}, {"h", "h", "h"}, {"h"}, {"h"}, {"h"}, {"h"}, {"h"}, {"h"}, {"h"}, {"h"}, {"si", "h"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageShardHandles", "(() => {\nconst k0 = () => (b, v_what) => {\nlet o = \"\";\no += \"<p>waiting for \";\no += b.esc(((what) => what)(v_what));\no += \"</p>\";\nreturn o;\n};\nconst k1 = () => (b, v_s, v_label) => {\nlet o = \"\";\no += \"<b\";\no += b.attr(\"aria-busy\", false, \"9ccb3738.6\", [v_s]);\no += \">\";\no += b.esc(((label) => label)(v_label));\no += \" \";\no += b.text(\"9ccb3738.7\", [v_s]);\no += \"</b>\";\nreturn o;\n};\nconst k2 = () => (b, v_echoes) => {\nlet o = \"\";\no += \"<em\";\no += b.attr(\"hidden\", false, \"9ccb3738.8\", [v_echoes]);\no += b.on(\"e\", \"click\", \"9ccb3738.9\", [v_echoes]);\no += \">spinner</em>\";\nreturn o;\n};\nconst k3 = () => (b, v_feed) => {\nlet o = \"\";\no += \"<p\";\no += b.attr(\"aria-busy\", false, \"5e31e88b.0\", [v_feed]);\no += b.on(\"e\", \"click\", \"5e31e88b.1\", [v_feed]);\no += \">\";\no += b.text(\"5e31e88b.2\", [v_feed]);\no += \"</p>\";\nreturn o;\n};\nreturn [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nconst v_q = b.state(\"t\", (\"go & <b>\"));\nconst v_n = b.state(\"i\", (1n));\no += \"<span\";\no += b.attr(\"hidden\", false, \"9ccb3738.0\", [c0]);\no += \">loading</span> <button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"9ccb3738.1\", [c1, c0, c2]);\no += \">again</button>\";\no += b.island(\"defer\", [\"pages.echoes\", \"debounce=250\", \"live\"], [((q) => q)(v_q), (2n)], (b) => {\n  let o = \"\";\n  b.enter(\"c0\");\n  o += b.component(k0, (\"echoes\"));\n  b.leave();\n  return o;\n});\no += b.island(\"component\", \"pages.later\", [], null);\no += \"<p class=\\\"failed\\\">\";\no += b.text(\"9ccb3738.2\", [c0]);\no += \" \";\no += b.text(\"9ccb3738.3\", [c2]);\no += \"</p>\";\nb.enter(\"c1\");\no += b.component(k1, c0, (\"busy & <b>\"));\nb.leave();\nb.enter(\"c2\");\no += b.component(k2, c0);\nb.leave();\no += b.block(\"9ccb3738.10\", [v_n, c1]);\nb.enter(\"c3\");\no += b.component(k3, c3);\nb.leave();\nreturn o;\n}, [\"h\", \"h\", \"h\", \"h\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"pages.echoes", "pages.later", "pages.initShard", "kit.feed"}, func() []any {
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageShardHandles", "(() => {\nconst k0 = () => (b, v_what) => {\nlet o = \"\";\no += \"<p>waiting for \";\no += b.esc(((what) => what)(v_what));\no += \"</p>\";\nreturn o;\n};\nconst k1 = () => (b, v_s, v_label) => {\nlet o = \"\";\no += \"<b\";\no += b.attr(\"aria-busy\", false, \"9ccb3738.6\", [v_s]);\no += \">\";\no += b.esc(((label) => label)(v_label));\no += \" \";\no += b.text(\"9ccb3738.7\", [v_s]);\no += \"</b>\";\nreturn o;\n};\nconst k2 = () => (b, v_echoes) => {\nlet o = \"\";\no += \"<em\";\no += b.attr(\"hidden\", false, \"9ccb3738.8\", [v_echoes]);\no += b.on(\"e\", \"click\", \"9ccb3738.9\", [v_echoes]);\no += \">spinner</em>\";\nreturn o;\n};\nconst k3 = () => (b, v_feed) => {\nlet o = \"\";\no += \"<p\";\no += b.attr(\"aria-busy\", false, \"5e31e88b.0\", [v_feed]);\no += b.on(\"e\", \"click\", \"5e31e88b.1\", [v_feed]);\no += \">\";\no += b.text(\"5e31e88b.2\", [v_feed]);\no += \"</p>\";\nreturn o;\n};\nreturn [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nconst v_q = $.seed(b.state(\"t\", (\"go & <b>\")), [], \"289d36db:0\");\nconst v_n = $.seed(b.state(\"i\", (1n)), [], \"289d36db:1\");\no += \"<span\";\no += b.attr(\"hidden\", false, \"9ccb3738.0\", [c0]);\no += \">loading</span> <button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"9ccb3738.1\", [c1, c0, c2]);\no += \">again</button>\";\no += b.island(\"defer\", [\"pages.echoes\", \"debounce=250\", \"live\"], [((q) => q)(v_q), (2n)], (b) => {\n  let o = \"\";\n  b.enter(\"c0\");\n  o += b.component(k0, (\"echoes\"));\n  b.leave();\n  return o;\n});\no += b.island(\"component\", \"pages.later\", [], null);\no += \"<p class=\\\"failed\\\">\";\no += b.text(\"9ccb3738.2\", [c0]);\no += \" \";\no += b.text(\"9ccb3738.3\", [c2]);\no += \"</p>\";\nb.enter(\"c1\");\no += b.component(k1, c0, (\"busy & <b>\"));\nb.leave();\nb.enter(\"c2\");\no += b.component(k2, c0);\nb.leave();\nb.vary(1);\no += b.block(\"9ccb3738.10\", [v_n, c1]);\nb.vary(-1);\nb.enter(\"c3\");\no += b.component(k3, c3);\nb.leave();\nreturn o;\n}, [\"h\", \"h\", \"h\", \"h\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"pages.echoes", "pages.later", "pages.initShard", "kit.feed"}, func() []any {
 		return []any{"pages.echoes", "pages.later", "pages.initShard", templstackui.Handle("github.com/yspoof/templstack/internal/coherence/pages/view/kit.feed")}
 	})
 	templstackui.RegisterUses("9ccb3738", map[int][]string{}, map[string]string{"5e31e88b": "0cb47694", "github.com/yspoof/templstack/internal/coherence/pages/view/kit.Feed": "ab6bc75a"})

@@ -100,7 +100,8 @@ func Spreads(s string, n int, f float64, on bool) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "dc57642d:0")
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "f1a70623.1", shown, s, on, n, f); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -158,11 +159,15 @@ func Spreads(s string, n int, f float64, on bool) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = spreadTarget(templ.Attributes{"href": s, "data-on": on}, s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = spreadTarget(local, "twice").Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -193,6 +198,7 @@ func Spreads(s string, n int, f float64, on bool) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -204,6 +210,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of cases_spreads.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("f1a70623", "[[() => (b, v_attrs, v_s) => {\nlet o = \"\";\no += \"<a title=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\"\";\no += v_attrs;\no += \">link</a>\";\nreturn o;\n}, []], [(c0, c1, c2, c3, c4) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<div\";\n  o += ((a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15) => \" HREF=\\\"\" + b.esc(b.url(a10)) + \"\\\"\" + (a15 ? \" action=\\\"\" + b.esc(b.url(a14)) + \"\\\"\" : \"\") + \" aria-label=\\\"\" + b.esc(a0) + \"\\\"\" + \" data-f=\\\"\" + b.esc(b.float(a3)) + \"\\\"\" + \" data-src=\\\"\" + b.esc(b.url(a8)) + \"\\\"\" + \" data-title=\\\"\" + b.esc(a11) + \"\\\"\" + (a4 ? \" hidden\" : \"\") + \" href=\\\"\" + b.esc(b.url(a7)) + \"\\\"\" + \" imgurl=\\\"\" + b.esc(b.url(a12)) + \"\\\"\" + (a1 ? \" required\" : \"\") + (a6 ? \" role=\\\"\" + b.esc(a5) + \"\\\"\" : \"\") + \" src=\\\"\" + b.esc(a13) + \"\\\"\" + \" tabindex=\\\"\" + b.esc(String(a2)) + \"\\\"\" + \" xlink:href=\\\"\" + b.esc(b.url(a9)) + \"\\\"\")(((s) => s)(c1), ((on) => on)(c2), ((n) => n)(c3), ((f) => f)(c4), (false), ((s) => s)(c1), ((on) => on)(c2), ((s) => s)(c1), ((s) => s)(c1), ((s) => s)(c1), ((s) => s)(c1), ((s) => s)(c1), ((s) => s)(c1), (\"/x?a=1&b=2\"), ((s) => s)(c1), ((on) => (!on))(c2));\n  o += \"></div>\";\n  const v_local = ((a0, a1) => \" B=\\\"\" + b.esc(String(a1)) + \"\\\"\" + \" data-x=\\\"\" + b.esc(a0) + \"\\\"\")(((s) => s)(c1), ((n) => n)(c3));\n  o += \"<p\";\n  o += v_local;\n  o += \"></p>\";\n  o += b.component(\"f1a70623.0\", ((a0, a1) => (a1 ? \" data-on\" : \"\") + \" href=\\\"\" + b.esc(b.url(a0)) + \"\\\"\")(((s) => s)(c1), ((on) => on)(c2)), ((s) => s)(c1));\n  o += b.component(\"f1a70623.0\", v_local, (\"twice\"));\n  o += \"<i\";\n  o += (\"\");\no += \"></i>\";\n}\nreturn o;\n}, [\"sb\", \"t\", \"b\", \"i\", \"f\"]]]")
+	templstackui.RegisterScript("f1a70623", "[[() => (b, v_attrs, v_s) => {\nlet o = \"\";\no += \"<a title=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\"\";\no += v_attrs;\no += \">link</a>\";\nreturn o;\n}, []], [(c0, c1, c2, c3, c4) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<div\";\n  o += ((a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15) => \" HREF=\\\"\" + b.esc(b.url(a10)) + \"\\\"\" + (a15 ? \" action=\\\"\" + b.esc(b.url(a14)) + \"\\\"\" : \"\") + \" aria-label=\\\"\" + b.esc(a0) + \"\\\"\" + \" data-f=\\\"\" + b.esc(b.float(a3)) + \"\\\"\" + \" data-src=\\\"\" + b.esc(b.url(a8)) + \"\\\"\" + \" data-title=\\\"\" + b.esc(a11) + \"\\\"\" + (a4 ? \" hidden\" : \"\") + \" href=\\\"\" + b.esc(b.url(a7)) + \"\\\"\" + \" imgurl=\\\"\" + b.esc(b.url(a12)) + \"\\\"\" + (a1 ? \" required\" : \"\") + (a6 ? \" role=\\\"\" + b.esc(a5) + \"\\\"\" : \"\") + \" src=\\\"\" + b.esc(a13) + \"\\\"\" + \" tabindex=\\\"\" + b.esc(String(a2)) + \"\\\"\" + \" xlink:href=\\\"\" + b.esc(b.url(a9)) + \"\\\"\")(((s) => s)(c1), ((on) => on)(c2), ((n) => n)(c3), ((f) => f)(c4), (false), ((s) => s)(c1), ((on) => on)(c2), ((s) => s)(c1), ((s) => s)(c1), ((s) => s)(c1), ((s) => s)(c1), ((s) => s)(c1), ((s) => s)(c1), (\"/x?a=1&b=2\"), ((s) => s)(c1), ((on) => (!on))(c2));\n  o += \"></div>\";\n  const v_local = ((a0, a1) => \" B=\\\"\" + b.esc(String(a1)) + \"\\\"\" + \" data-x=\\\"\" + b.esc(a0) + \"\\\"\")(((s) => s)(c1), ((n) => n)(c3));\n  o += \"<p\";\n  o += v_local;\n  o += \"></p>\";\n  b.vary(1);\n  o += b.component(\"f1a70623.0\", ((a0, a1) => (a1 ? \" data-on\" : \"\") + \" href=\\\"\" + b.esc(b.url(a0)) + \"\\\"\")(((s) => s)(c1), ((on) => on)(c2)), ((s) => s)(c1));\n  b.vary(-1);\n  b.vary(1);\n  o += b.component(\"f1a70623.0\", v_local, (\"twice\"));\n  b.vary(-1);\n  o += \"<i\";\n  o += (\"\");\no += \"></i>\";\n}\nreturn o;\n}, [\"sb\", \"t\", \"b\", \"i\", \"f\"]]]")
 	templstackref.RegisterCaptures("f1a70623", [][]string{{}, {"sb", "t", "b", "i", "f"}})
 }

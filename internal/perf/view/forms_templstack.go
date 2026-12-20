@@ -10,7 +10,7 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 // the blocks and views of other packages that copied them check at start-up.
 func init() {
 	templstackui.RegisterForms(map[string]string{
-		"github.com/yspoof/templstack/internal/perf/view.RichTable": "f9e82097",
+		"github.com/yspoof/templstack/internal/perf/view.RichTable": "481a980b",
 		"github.com/yspoof/templstack/internal/perf/view.richRow":   "a3e422b9",
 	})
 }

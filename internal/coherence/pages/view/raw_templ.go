@@ -41,6 +41,7 @@ func RawCase() templ.Component {
 			}
 		}
 		rows := Rows.Get(ctx, 4)
+		templstackref.VaryIn(ctx)
 		for _, r := range rows {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<li id=\"")
 			if templ_7745c5c3_Err != nil {
@@ -68,6 +69,7 @@ func RawCase() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -88,5 +90,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of raw.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.RawCase", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_rows = ((Rows) => Rows.get(4n))(c0);\n{\n  const s1 = ((rows) => rows)(v_rows);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_r = s1[i1];\n    o += \"<li id=\\\"\";\n    o += b.esc(((r_ID) => r_ID)(v_r[\"ID\"]));\n    o += \"\\\">\";\n    o += b.raw(((r_Title) => r_Title)(v_r[\"Title\"]));\n  o += \"</li>\";\n  }\n}\no += \"<p>\";\no += b.raw((\"&amp;&nbsp;<!-- c --><br><b>open\"));\no += \" after</p>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, [(4n)]]];\n}", []string{"Rows"}, func() []any { return []any{Rows} })
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.RawCase", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_rows = ((Rows) => Rows.get(4n))(c0);\nb.vary(1);\n{\n  const s1 = ((rows) => rows)(v_rows);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_r = s1[i1];\n    o += \"<li id=\\\"\";\n    o += b.esc(((r_ID) => r_ID)(v_r[\"ID\"]));\n    o += \"\\\">\";\n    o += b.raw(((r_Title) => r_Title)(v_r[\"Title\"]));\n  o += \"</li>\";\n  }\n}\nb.vary(-1);\no += \"<p>\";\no += b.raw((\"&amp;&nbsp;<!-- c --><br><b>open\"));\no += \" after</p>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, [(4n)]]];\n}", []string{"Rows"}, func() []any { return []any{Rows} })
 }

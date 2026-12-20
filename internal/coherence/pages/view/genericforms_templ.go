@@ -317,6 +317,7 @@ func fieldHelper[T any](f ui.Form[T], o HelperOptions) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "a06dafa3.3", f); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -334,6 +335,7 @@ func fieldHelper[T any](f ui.Form[T], o HelperOptions) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -347,7 +349,7 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("a06dafa3", "[[(f, o_Name) => f.error(o_Name), [\"F\", \"t\"]], [(f) => f.pending(), [\"F\"]], [(f) => f.failed(), [\"F\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((f) => (f.failed() !== \"\"))(c0)) {\n  o += \"<i>\";\n  o += b.text(\"a06dafa3.2\", [c0]);\no += \"</i>\";\n}\nreturn o;\n}, [\"F\"]]]")
 	templstackref.RegisterCaptures("a06dafa3", [][]string{{"F", "t"}, {"F"}, {"F"}, {"F"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageGenericForms", "(() => {\nconst k0 = () => (b, v_f, v_o) => {\nlet o = \"\";\no += \"<label>\";\no += b.esc(((o_Label) => o_Label)(v_o[\"Label\"]));\no += \"</label><p\";\no += b.errorFor(v_f, ((o_Name) => o_Name)(v_o[\"Name\"]), false);\no += \">\";\no += b.text(\"a06dafa3.0\", [v_f, v_o[\"Name\"]]);\no += \"</p><button\";\no += b.attr(\"disabled\", false, \"a06dafa3.1\", [v_f]);\no += \">save</button> \";\no += b.block(\"a06dafa3.3\", [v_f]);\nreturn o;\n};\nconst k1 = () => (b, v_f, v_path) => {\nlet o = \"\";\no += \"<input type=\\\"password\\\"\";\no += b.formField(v_f, ((path) => path)(v_path), \"password\", \"\");\no += \">\";\nreturn o;\n};\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\no += \"<form\";\no += b.formAttrs(c0);\no += \"><input type=\\\"text\\\"\";\no += b.formField(c0, (\"Name\"), \"value\", \"\");\no += \">\";\no += b.component(k0, c0, (({Name: \"Name\", Label: \"Name & <b>\"})));\no += b.component(k0, c0, (({Name: \"Role\", Label: \"Role\"})));\no += \"</form><form\";\no += b.formAttrs(c1);\no += \"><input type=\\\"text\\\"\";\no += b.formField(c1, (\"Plan\"), \"value\", \"\");\no += \">\";\no += b.component(k0, c1, (({Name: \"Plan\", Label: \"Plan\"})));\no += b.component(k1, c1, (\"Code\"));\no += \"</form>\";\nreturn o;\n}, [\"F\", \"F\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"Profiles", "Plans"}, func() []any { return []any{Profiles, Plans} })
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageGenericForms", "(() => {\nconst k0 = () => (b, v_f, v_o) => {\nlet o = \"\";\no += \"<label>\";\no += b.esc(((o_Label) => o_Label)(v_o[\"Label\"]));\no += \"</label><p\";\no += b.errorFor(v_f, ((o_Name) => o_Name)(v_o[\"Name\"]), false);\no += \">\";\no += b.text(\"a06dafa3.0\", [v_f, v_o[\"Name\"]]);\no += \"</p><button\";\no += b.attr(\"disabled\", false, \"a06dafa3.1\", [v_f]);\no += \">save</button> \";\nb.vary(1);\no += b.block(\"a06dafa3.3\", [v_f]);\nb.vary(-1);\nreturn o;\n};\nconst k1 = () => (b, v_f, v_path) => {\nlet o = \"\";\no += \"<input type=\\\"password\\\"\";\no += b.formField(v_f, ((path) => path)(v_path), \"password\", \"\");\no += \">\";\nreturn o;\n};\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\no += \"<form\";\no += b.formAttrs(c0);\no += \"><input type=\\\"text\\\"\";\no += b.formField(c0, (\"Name\"), \"value\", \"\");\no += \">\";\no += b.component(k0, c0, (({Name: \"Name\", Label: \"Name & <b>\"})));\no += b.component(k0, c0, (({Name: \"Role\", Label: \"Role\"})));\no += \"</form><form\";\no += b.formAttrs(c1);\no += \"><input type=\\\"text\\\"\";\no += b.formField(c1, (\"Plan\"), \"value\", \"\");\no += \">\";\no += b.component(k0, c1, (({Name: \"Plan\", Label: \"Plan\"})));\no += b.component(k1, c1, (\"Code\"));\no += \"</form>\";\nreturn o;\n}, [\"F\", \"F\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"Profiles", "Plans"}, func() []any { return []any{Profiles, Plans} })
 }
 
 // init registers the fields that the templates of genericforms.templ write as password inputs, by the type of their form's input,

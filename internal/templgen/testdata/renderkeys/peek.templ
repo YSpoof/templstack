@@ -1,0 +1,97 @@
+package renderkeys
+
+import (
+	"strconv"
+	"time"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Peeked peeks its keys: p1 in a State's seed, p3 in a helper's argument
+// there, p4 in a Derived read in a statement, which then follows nothing:
+// no render keys; p2 is peeked in a seed and read with Get in a statement:
+// a render key, and its Set warns. Only the signal Peek is called on is not
+// followed: p5, read with Get in the receiver's index, is a render key (its
+// Set warns); p6, peeked in the receiver's argument, is not.
+//
+//templstack:page
+templ Peeked() {
+	{{ p1 := Query(ctx, "p1", 1) }}
+	{{ p2 := Query(ctx, "p2", 1) }}
+	{{ p3 := Query(ctx, "p3", 1) }}
+	{{ p4 := Query(ctx, "p4", 1) }}
+	{{ s1 := State(ctx, p1.Peek()) }}
+	{{ s2 := State(ctx, p2.Peek()) }}
+	{{ n2 := p2.Get() }}
+	{{ s3 := State(ctx, plusOne(p3.Peek())) }}
+	{{ d4 := Derived(ctx, p4.Peek()*2) }}
+	{{ n4 := d4.Get() }}
+	{{ p5 := Query(ctx, "p5", 0) }}
+	{{ p6 := Query(ctx, "p6", 1) }}
+	{{ rows := []Signal[int]{State(ctx, 1), State(ctx, 2)} }}
+	{{ s5 := State(ctx, rows[p5.Get()].Peek()) }}
+	{{ s6 := State(ctx, pick(rows, p6.Peek()).Peek()) }}
+	<p>{ strconv.Itoa(s1.Get()) } { strconv.Itoa(s2.Get()) } { strconv.Itoa(n2) } { strconv.Itoa(s3.Get()) } { strconv.Itoa(n4) } { strconv.Itoa(s5.Get()) } { strconv.Itoa(s6.Get()) }</p>
+	<button { on.Click(func() { p1.Set(2); p2.Set(2); p3.Set(2); p4.Set(2); p5.Set(1); p6.Set(0) })... }>two</button>
+}
+
+// Dialog opens a dialog by its address: the keys seed shown with Peek and
+// an Effect follows them: no render keys, and the Sets do not warn.
+//
+//templstack:page
+templ Dialog() {
+	{{ add := QueryFlag(ctx, "add") }}
+	{{ rename := Query(ctx, "renameModel", "") }}
+	{{ shown := State(ctx, shownDialog(add.Peek(), rename.Peek())) }}
+	@Effect(rename.Get(), func(v string) { shown.Set(v) })
+	<p>{ shown.Get() }</p>
+	<a href="?renameModel=1">rename</a>
+	<button { on.Click(func() { rename.Set(""); add.Set(false) })... }>close</button>
+}
+
+// Search keeps the last settled view of a search bound to its key: v is
+// Derived from a resource read of the key, and Results seeds a State with
+// v.Get(): a render key, whose binding warns with the way out of a seed.
+//
+//templstack:page
+templ Search() {
+	{{ q := Query(ctx, "search", "") }}
+	{{ v := Derived(ctx, found.Get(ctx, q.Get())) }}
+	<input { Bind(q, Debounce(300*time.Millisecond))... }/>
+	@Results(v)
+}
+
+// Results keeps the last settled view: an Effect keeps the seeded State
+// current.
+templ Results(v Computed[string]) {
+	{{ shown := State(ctx, v.Get()) }}
+	@Effect(v.Get(), func(x string) {
+		if x != "" {
+			shown.Set(x)
+		}
+	})
+	<p>{ shown.Get() }</p>
+}
+
+// PeekSearch is Search whose results seed with Peek: no render key, no
+// warning.
+//
+//templstack:page
+templ PeekSearch() {
+	{{ q := Query(ctx, "psearch", "") }}
+	{{ v := Derived(ctx, found.Get(ctx, q.Get())) }}
+	<input { Bind(q, Debounce(300*time.Millisecond))... }/>
+	@PeekResults(v)
+}
+
+// PeekResults is Results with the seed peeked.
+templ PeekResults(v Computed[string]) {
+	{{ shown := State(ctx, v.Peek()) }}
+	@Effect(v.Get(), func(x string) {
+		if x != "" {
+			shown.Set(x)
+		}
+	})
+	<p>{ shown.Get() }</p>
+}

@@ -41,7 +41,7 @@ func Layout() templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		templ_7745c5c3_Var1 := templ.GetChildren(ctx)
 		ctx = templ.ClearChildren(ctx)
-		user := State(ctx, "ann")
+		user := templstackref.SeedKeys(State(ctx, "ann"), "a132f69d:0")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Framed</title>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

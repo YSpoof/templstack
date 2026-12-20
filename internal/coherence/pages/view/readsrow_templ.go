@@ -44,6 +44,7 @@ func ReadsRow() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "7aa19415.1", Rows); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -77,6 +78,7 @@ func ReadsRow() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -97,5 +99,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("7aa19415", "[[(Rows, r_N) => $.itoa($.length(Rows.get(r_N))), [\"q\", \"i\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((Rows) => Rows.get(2n))(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_r = s1[i1];\n    b.row(o.length, String(i1));\n    o += \"<li>\";\n    o += b.esc(((r_Title) => r_Title)(v_r[\"Title\"]));\n    o += \" \";\n    o += b.text(\"7aa19415.0\", [c0, v_r[\"N\"]]);\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"q\"]]]")
 	templstackref.RegisterCaptures("7aa19415", [][]string{{"q", "i"}, {"q"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ReadsRow", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<ul>\";\no += b.block(\"7aa19415.1\", [c0]);\no += \"</ul>\";\nreturn o;\n}, [\"q\"]];\n})()", "null", []string{"Rows"}, func() []any { return []any{Rows} })
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ReadsRow", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<ul>\";\nb.vary(1);\no += b.block(\"7aa19415.1\", [c0]);\nb.vary(-1);\no += \"</ul>\";\nreturn o;\n}, [\"q\"]];\n})()", "null", []string{"Rows"}, func() []any { return []any{Rows} })
 }

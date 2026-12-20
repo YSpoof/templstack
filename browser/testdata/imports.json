@@ -227,7 +227,9 @@
       "device.js",
       "format.js",
       "urlState.js",
-      "documentLoad.js"
+      "documentLoad.js",
+      "reactive.js",
+      "wire.js"
     ],
     "dynamic": []
   },
@@ -476,6 +478,7 @@
       "navigateSwap.js",
       "navigateRefresh.js",
       "region.js",
+      "regionState.js",
       "navigateFetch.js",
       "regionScroll.js",
       "transition.js",
@@ -621,7 +624,9 @@
       "wire.js",
       "signalTable.js",
       "shardMarker.js",
-      "urlState.js"
+      "urlState.js",
+      "regionState.js",
+      "regionState.js"
     ],
     "dynamic": []
   },
@@ -629,6 +634,16 @@
     "static": [
       "dom.js",
       "region.js"
+    ],
+    "dynamic": []
+  },
+  "regionState.js": {
+    "static": [
+      "bind.js",
+      "carryView.js",
+      "reactive.js",
+      "urlState.js",
+      "wire.js"
     ],
     "dynamic": []
   },

@@ -46,9 +46,9 @@ func Layout() templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		templ_7745c5c3_Var1 := templ.GetChildren(ctx)
 		ctx = templ.ClearChildren(ctx)
-		clicks := State(ctx, 0)
-		search := State(ctx, "")
-		seconds := State(ctx, 0)
+		clicks := templstackref.SeedKeys(State(ctx, 0), "031a5c37:0")
+		search := templstackref.SeedKeys(State(ctx, ""), "031a5c37:1")
+		seconds := templstackref.SeedKeys(State(ctx, 0), "031a5c37:2")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Layouts</title><link rel=\"icon\" href=\"data:,\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

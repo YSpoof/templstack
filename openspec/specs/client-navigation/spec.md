@@ -527,6 +527,10 @@ answer's), 200 for a page rendered by its view, the status of the page it
 changes for a change of URL state alone, the answer's status again for back or
 forward, which fetch again, and for the first page, loaded as a document, the
 `responseStatus` of Navigation Timing, or 200 where the browser gives none.
+Only a page shown puts a status anew: a back or forward within URL state (which
+shows no page and fires no event), a navigation that failed and one a newer
+navigation or a change of URL state alone aborted SHALL leave the status of the
+page on screen, which the next event reports.
 After a refresh of the page the detail SHALL carry one more member,
 `refresh: true`.
 
@@ -561,6 +565,18 @@ After a refresh of the page the detail SHALL carry one more member,
 #### Scenario: A change of URL state keeps the status
 - **WHEN** a visitor changes URL state alone of a page that answered 200, follows a link to a page that answers 404, and changes URL state alone of that page
 - **THEN** the events report `status` 200 with `swap` `"none"`, 404 with `swap` `"body"`, and 404 with `swap` `"none"` (`browser/test/navigate.status.test.mjs`: `history: a change of URL state alone keeps the status of the page it changes`, and `api: ...`)
+
+#### Scenario: The status after a back within URL state
+- **WHEN** a visitor on `/missing`, a page that answered 404 and declares `page`, follows `/missing?page=2`, goes back to `/missing`, and follows `/missing?page=3`
+- **THEN** the back fires no event, and the events report `swap` `"none"` with `status` 404 for `?page=2` and for `?page=3`; if the visitor follows `/b` after the back instead, the event reports `"body"` with `status` 200, its own (`browser/test/pins.statusAfterBack.test.mjs`: `history: after a back within URL state the next event reports the status of the page`, `history: a page shown after a back within URL state reports its own status`, and `api: ...`)
+
+#### Scenario: A navigation that failed
+- **WHEN** the navigation to `/offline` from `/missing` fails without an answer and the visitor then follows `/missing?page=2`
+- **THEN** the page `/offline` is loaded as a document, and the next event reports `swap` `"none"` with `status` 404 (`browser/test/pins.statusAfterBack.test.mjs`: `history: a navigation that failed leaves the status of the page on screen`, and `api: ...`)
+
+#### Scenario: A navigation that was aborted
+- **WHEN** a navigation to `/broken`, which never answers, is aborted by a navigation to `/b`, and then `/b?page=2` is followed; or is aborted by a change of URL state alone to `/missing?page=2`
+- **THEN** the events report `"body"` with `status` 200 for `/b` and `"none"` with 200 for `/b?page=2`; or `"none"` with 404 for `/missing?page=2` (`browser/test/pins.statusAfterBack.test.mjs`: `history: a navigation aborted by a newer one leaves the status; the newer reports its own`, `history: a navigation aborted by a change of URL state alone leaves the status of the page on screen`, and `api: ...`)
 
 #### Scenario: The loaded page's status
 - **WHEN** the page was loaded as a document that answered 404, the browser reports `responseStatus` 404, and a link changes URL state alone
@@ -1083,8 +1099,9 @@ attribute changed. On a first load and on a body swap the walk SHALL hold its
 marks back and mark every link of the document once at the end, in one pass,
 once every key of the page is bound (the page's and the region's held render
 keys, requirement "Render keys" of `url-state`), as a region swap and
-`RefreshPage` mark them, the links inside a wholly kept element included on a
-first load. A start that throws half way SHALL still end its hold on the
+`RefreshPage` mark them. The links inside a wholly kept element (`Keep()`)
+SHALL be marked too, on a first load and after a body swap, a region swap and a
+refresh in place alike. A start that throws half way SHALL still end its hold on the
 marks and mark the links of what is bound, in a `finally`, so that the
 contexts copied from the page's (a shard's answer, a row, a block, a region)
 mark theirs as they arrive; an error thrown by that marking is logged
@@ -1145,6 +1162,18 @@ links are marked at the next navigation or shard render.
 #### Scenario: One pass per change
 - **WHEN** a visitor follows a link that changes URL state alone
 - **THEN** the body's links were queried once (`browser/test/current.query.test.mjs`: `history: a change of URL state by a link marks the links in one pass`, and `api: ...`)
+
+#### Scenario: A link inside a kept element
+- **WHEN** a layout holds a wholly kept element with a link to `/a`, and `/a` is loaded, then left by a body swap to `/c` and a region swap to `/b` and reached again by each, and `/a` is refreshed in place
+- **THEN** the link is marked after the first load, loses the mark away from `/a`, is marked again after the swap back, the element being the same one, and is marked after the refresh (`browser/test/pins.keptLinkMarked.test.mjs`: `a link inside a kept element is marked after a fresh load of its page`, `... is unmarked away from its page and marked back after a body swap`, `... after a page swap`, `... is marked after a refresh in place of its page`)
+
+#### Scenario: A handler's Set of a followed key
+- **WHEN** the page `/a` declares the URL state `page`, followed, holds links to `/a?page=1` and `/a?page=2`, and a handler calls `page.Set(2)`, then one calls `page.Set(1)`, under both drivers
+- **THEN** the links are not marked anew before the address is written; once its debounce ended the address is `/a?page=2` and the link to `/a?page=2` is marked, the other not; after the second write the address is `/a` and the link to `/a?page=1` is marked (`browser/test/pins.handlerSetMarks.test.mjs`: `history: a handler's Set of a followed key marks the links for the address once it is written`, and `api: ...`)
+
+#### Scenario: The application's own pushState and replaceState
+- **WHEN** the application calls `history.pushState`, or `history.replaceState`, to `/a?page=2` on a page that declares `page` and holds links to `/a?page=1` to `/a?page=3`, and a visitor then follows the link to `/a?page=3`, under both drivers
+- **THEN** the address is `/a?page=2` and the marks are those of before (only the link to `/a?page=1`); after the visitor's navigation only the link to `/a?page=3` is marked (`browser/test/pins.appHistoryMarks.test.mjs`: `history: the application's pushState of ?page=2 leaves the marks of before; ...`, `... replaceState ...`, and `api: ...`)
 
 ### Requirement: Which links are current
 A link SHALL be current when it is an `a` or `area` with `href`, of the

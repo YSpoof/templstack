@@ -6,6 +6,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 )
@@ -14,7 +15,7 @@ import (
 // derived value and form that the render's markers capture is written once,
 // in one comment the render places at its end,
 //
-//	<!--ts= TOKEN {"s":[ENTRY,...],"f":[[NAME,ERRORS],...],"m":[MODULE,...],"r":[RESULT,...],"l":[[NAME,GEN],...],"v":[FILE,PAYLOAD,[RESULT,...]],"d":[DESCRIPTOR,...],"o":[OUTCOME]}-->
+//	<!--ts= TOKEN {"s":[ENTRY,...],"f":[[NAME,ERRORS],...],"m":[MODULE,...],"r":[RESULT,...],"l":[[NAME,GEN],...],"v":[FILE,PAYLOAD,[RESULT,...]],"d":[DESCRIPTOR,...],"o":[OUTCOME],"k":[[ID,TYPE,SITE,KEYS],...]}-->
 //
 // (m names the code modules whose expressions the markers use, which the
 // browser loads before it binds them: UseCode), and its markers refer to
@@ -26,7 +27,9 @@ import (
 // only, the page view the page region recorded and the region's reads, for
 // the browser's development check (RecordView); d, the descriptors of the
 // forms a render in the browser writes (formdesc.go); o, the failed
-// submission a 422 page shows (formoutcome.go). A signal entry is
+// submission a 422 page shows (formoutcome.go); k, with KeepState on, on
+// a render that has a render key, every State of the page region
+// (keepMember). A signal entry is
 // [id, TYPE, value] (with the binding of URL state, a snapshot or a storage
 // signal as a fourth member), a derived entry [id, "=", REF,
 // PAYLOAD] whose payload refers to the entries it captures. Each entry holds
@@ -78,6 +81,13 @@ type table struct {
 	// usedForms are the names of the forms UseForm noted, sorted
 	// (formdesc.go).
 	usedForms []string
+	// states are the States created in the page region, in render order;
+	// seeds the site and the keys of each classified one, by identity text
+	// (SeedKeys); renderKey says that the render has a render key
+	// (HoldRenderKey). They make member k (keepMember).
+	states    []regionState
+	seeds     map[string]seed
+	renderKey bool
 }
 
 // UseCode records that a marker of the render uses a table of the code
@@ -127,12 +137,94 @@ func (rc *Context) PauseTable() (resume func()) {
 // HoldState notes signal c, of identity id, which State just created, for
 // the render's table: a signal of a shard scope that no marker captures is
 // written at the table's end, so the browser holds it and a shard request
-// sends it back. A page signal, a render without a table and a paused one
-// note nothing.
-func (rc *Context) HoldState(id ID, c any) {
+// sends it back; one of the page region is listed in member k
+// (keepMember) with typ, the type State declares it of. A page signal, a
+// render without a table and a paused one note nothing.
+func (rc *Context) HoldState(id ID, c any, typ reflect.Type) {
 	if id.InShard() {
 		rc.Hold(c)
 	}
+	if t := rc.recording(); t != nil && id.Instance == RegionInstance {
+		t.states = append(t.states, regionState{id, c, typ, rc.varying > 0})
+	}
+}
+
+// regionState is a State of the page region, for member k: its identity,
+// its signal, the type it is declared of, and whether it was made while an
+// if, a for or a switch of a template ran (Vary).
+type regionState struct {
+	id      ID
+	c       any
+	typ     reflect.Type
+	varying bool
+}
+
+// seed is what the generator says of a State's call: its site, "HASH:N",
+// the place of the call in the program, and the keys of URL state its
+// seed reads.
+type seed struct {
+	site string
+	keys []string
+}
+
+// SeedKeys records that the State of identity id was declared at site and
+// that its seed reads the keys of URL state keys, none for a constant seed
+// (rx/ref SeedKeys).
+func (rc *Context) SeedKeys(id ID, site string, keys []string) {
+	if t := rc.recording(); t != nil {
+		if t.seeds == nil {
+			t.seeds = map[string]seed{}
+		}
+		t.seeds[id.Text()] = seed{site, append([]string{}, keys...)}
+	}
+}
+
+// HoldRenderKey is Hold for URL state that is a render key (rx/ref
+// RenderKey): the render then lists the page region's States in member k.
+func (rc *Context) HoldRenderKey(c any) {
+	if t := rc.recording(); t != nil {
+		t.renderKey = true
+	}
+	rc.Hold(c)
+}
+
+// keepMember returns the entries of member k: on a render that has a
+// render key, [ID, TYPE, SITE, KEYS] for each State of the page region, in
+// render order, SITE its call's place (SeedKeys; "" for one the generator
+// did not classify), KEYS the keys its seed reads ([] for a constant seed) or null for
+// a seed the generator did not classify or a State made in a body of an
+// if, a for or a switch case (Vary): only one declared at the same place,
+// reached the same way, once, is the same State on another render. A navigation that changes a render
+// key keeps their values by this list (browser/regionState.js). A State of
+// a type no entry can carry is listed with the type "?", which the browser
+// never keeps: the view lists it too. nil otherwise, and always with
+// KeepState off.
+func (t *table) keepMember() []jsontext.Value {
+	if !KeepState || !t.renderKey {
+		return nil
+	}
+	var entries []jsontext.Value
+	for _, st := range t.states {
+		if BindingOf(st.c) != nil {
+			continue // URL state, a snapshot, a storage signal: not a State's
+		}
+		d := "?"
+		if st.typ != nil {
+			if text, err := Descriptor(st.typ); err == nil {
+				d = text
+			}
+		}
+		sd, known := t.seeds[st.id.Text()]
+		entry := []any{st.id.Wire(), d, sd.site, sd.keys}
+		if !known || st.varying {
+			entry[3] = nil
+		}
+		raw, err := json.Marshal(entry, json.Deterministic(true))
+		if err == nil {
+			entries = append(entries, raw)
+		}
+	}
+	return entries
 }
 
 // Hold notes signal c for the render's table whatever its scope: written
@@ -238,14 +330,15 @@ func (rc *Context) FrameTable() string {
 // the code modules it used, the results of its consumer reads of resources
 // and the generations of the live ones (liveGenEntries), in development
 // mode its page view (viewMember), the descriptors of its forms (formMember)
-// and the failed submission it shows (outcomeMember).
+// and the failed submission it shows (outcomeMember), and the page
+// region's States on a render that has a render key (keepMember).
 func (rc *Context) tableComment(signals []jsontext.Value) string {
-	forms, resources, live, view, descriptors, outcome := rc.table.formEntries, rc.resourceEntries(false), rc.liveGenEntries(), rc.viewMember(), rc.formMember(), rc.outcomeMember()
+	forms, resources, live, view, descriptors, outcome, keep := rc.table.formEntries, rc.resourceEntries(false), rc.liveGenEntries(), rc.viewMember(), rc.formMember(), rc.outcomeMember(), rc.table.keepMember()
 	var code []jsontext.Value
 	for _, name := range rc.table.code {
 		code = append(code, jsontext.Value(`"`+name+`"`)) // code-HEX.js: nothing to escape
 	}
-	if len(signals)+len(forms)+len(code)+len(resources)+len(view)+len(descriptors)+len(outcome) == 0 {
+	if len(signals)+len(forms)+len(code)+len(resources)+len(view)+len(descriptors)+len(outcome)+len(keep) == 0 {
 		return ""
 	}
 	var b strings.Builder
@@ -263,6 +356,7 @@ func (rc *Context) tableComment(signals []jsontext.Value) string {
 	writeMember(&b, &sep, "v", view)
 	writeMember(&b, &sep, "d", descriptors)
 	writeMember(&b, &sep, "o", outcome)
+	writeMember(&b, &sep, "k", keep)
 	b.WriteString("}-->")
 	return b.String()
 }

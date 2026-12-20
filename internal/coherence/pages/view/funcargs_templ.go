@@ -55,23 +55,31 @@ func PageFuncArgs() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "6746b647.1", page, base); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if page.Get() > 0 {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = kit.Pager(5, page.Get(), listLink).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = kit.Pager(3, page.Get(), func(p int) string { return base + "&<b>\"page=" + strconv.Itoa(p) }).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = kit.FramedPager(2, func(p int) string { return base + "/" + strconv.Itoa(p) }).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -86,8 +94,8 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of funcargs.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("6746b647", "[[() => (b, v_count, v_current, v_link) => {\nlet o = \"\";\no += \"<nav>\";\n{\n  let v_p;\n  [v_p] = (() => { let p = 1n; return [p]; })();\n  for (let i1 = 0; ((p, count) => (p <= count))(v_p, v_count); i1++, [v_p] = ((p) => { p = $.add(p, 1n); return [p]; })(v_p)) {\n    o += \"<a href=\\\"\";\n    o += b.esc(((link, p) => link(p))(v_link, v_p));\n    o += \"\\\" title=\\\"\";\n    o += b.esc(((link, p) => link(p))(v_link, v_p));\n    o += \"\\\" aria-current=\\\"\";\n    o += b.esc(((p, current) => $.cond((p === current), \"page\", \"false\"))(v_p, v_current));\n    o += \"\\\">\";\n    o += b.esc(((p) => $.itoa(p))(v_p));\n  o += \"</a>\";\n  }\n}\no += \"</nav>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((page) => (page.get() > 0n))(c0)) {\n  o += b.component(\"6746b647.0\", (5n), ((page) => page.get())(c0), (() => { const listLink = (p) => { return (\"/list?page=\" + $.itoa(p)); }; return listLink; })());\n  o += b.component(\"6746b647.0\", (3n), ((page) => page.get())(c0), ((base) => (p) => { return ((base + \"&<b>\\\"page=\") + $.itoa(p)); })(c1));\n}\nreturn o;\n}, [\"si\", \"t\"]]]")
+	templstackui.RegisterScript("6746b647", "[[() => (b, v_count, v_current, v_link) => {\nlet o = \"\";\no += \"<nav>\";\n{\n  let v_p;\n  [v_p] = (() => { let p = 1n; return [p]; })();\n  for (let i1 = 0; ((p, count) => (p <= count))(v_p, v_count); i1++, [v_p] = ((p) => { p = $.add(p, 1n); return [p]; })(v_p)) {\n    o += \"<a href=\\\"\";\n    o += b.esc(((link, p) => link(p))(v_link, v_p));\n    o += \"\\\" title=\\\"\";\n    o += b.esc(((link, p) => link(p))(v_link, v_p));\n    o += \"\\\" aria-current=\\\"\";\n    o += b.esc(((p, current) => $.cond((p === current), \"page\", \"false\"))(v_p, v_current));\n    o += \"\\\">\";\n    o += b.esc(((p) => $.itoa(p))(v_p));\n  o += \"</a>\";\n  }\n}\no += \"</nav>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((page) => (page.get() > 0n))(c0)) {\n  b.vary(1);\n  o += b.component(\"6746b647.0\", (5n), ((page) => page.get())(c0), (() => { const listLink = (p) => { return (\"/list?page=\" + $.itoa(p)); }; return listLink; })());\n  b.vary(-1);\n  b.vary(1);\n  o += b.component(\"6746b647.0\", (3n), ((page) => page.get())(c0), ((base) => (p) => { return ((base + \"&<b>\\\"page=\") + $.itoa(p)); })(c1));\n  b.vary(-1);\n}\nreturn o;\n}, [\"si\", \"t\"]]]")
 	templstackref.RegisterCaptures("6746b647", [][]string{{}, {"si", "t"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageFuncArgs", "(() => {\nconst k0 = () => (b, v_count, v_link) => {\nlet o = \"\";\no += \"<section>\";\no += b.component(\"6746b647.0\", ((count) => count)(v_count), (1n), ((link) => link)(v_link));\no += \"</section>\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nconst v_page = $.query(b, (\"page\"), \"i\", (2n));\nconst v_base = ((\"/list?n=\" + $.itoa(7n)));\no += b.component(\"6746b647.0\", (4n), (1n), (() => { const listLink = (p) => { return (\"/list?page=\" + $.itoa(p)); }; return listLink; })());\no += b.block(\"6746b647.1\", [v_page, v_base]);\no += b.component(k0, (2n), ((base) => (p) => { return ((base + \"/\") + $.itoa(p)); })(v_base));\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
-	templstackui.RegisterUses("6746b647", map[int][]string{}, map[string]string{"github.com/yspoof/templstack/internal/coherence/pages/view/kit.FramedPager": "1690671c", "github.com/yspoof/templstack/internal/coherence/pages/view/kit.Pager": "f1ea28e0"})
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageFuncArgs", "(() => {\nconst k0 = () => (b, v_count, v_link) => {\nlet o = \"\";\no += \"<section>\";\nb.vary(1);\no += b.component(\"6746b647.0\", ((count) => count)(v_count), (1n), ((link) => link)(v_link));\nb.vary(-1);\no += \"</section>\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nconst v_page = $.query(b, (\"page\"), \"i\", (2n));\nconst v_base = ((\"/list?n=\" + $.itoa(7n)));\no += b.component(\"6746b647.0\", (4n), (1n), (() => { const listLink = (p) => { return (\"/list?page=\" + $.itoa(p)); }; return listLink; })());\nb.vary(1);\no += b.block(\"6746b647.1\", [v_page, v_base]);\nb.vary(-1);\nb.vary(1);\no += b.component(k0, (2n), ((base) => (p) => { return ((base + \"/\") + $.itoa(p)); })(v_base));\nb.vary(-1);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterUses("6746b647", map[int][]string{}, map[string]string{"github.com/yspoof/templstack/internal/coherence/pages/view/kit.FramedPager": "57d0e990", "github.com/yspoof/templstack/internal/coherence/pages/view/kit.Pager": "f1ea28e0"})
 }

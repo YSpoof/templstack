@@ -11,9 +11,9 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import . "github.com/yspoof/templstack/rx"
 
-// Disclosure reads state only where it stays as templ writes it: an if
-// header, a class and a style. Its generated file is what templ generates.
-func Disclosure() templ.Component {
+// Disclosure reads state only where it stays as templ writes it, its State
+// seeded from a parameter (statekeys.go): its file is templ's own.
+func Disclosure(initial bool) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -30,7 +30,7 @@ func Disclosure() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		open := State(ctx, false)
+		open := State(ctx, initial)
 		if open.Get() {
 			{
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer

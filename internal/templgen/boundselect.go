@@ -245,11 +245,19 @@ func (p *implicitPass) textMark(n *parser.Element) (parser.Attribute, bool) {
 	return nil, false
 }
 
+// inputStream normalises newlines and NULs as the browser's input stream
+// and attribute value states do.
+var inputStream = strings.NewReplacer("\r\n", "\n", "\r", "\n", "\x00", "\uFFFD")
+
 // attrValue returns the text of the attribute value raw as the browser
 // reads it: html.UnescapeString's, but for the rule of attributes, by which
 // a named reference without its ; followed by = or an ASCII letter or digit
-// stays as written (&copy=2, &copy2, &notit;).
+// stays as written (&copy=2, &copy2, &notit;). The input stream's CRLF and
+// CR are LF and a NUL is U+FFFD before that, as in the browser's tokenizer.
+// A numeric reference out of Unicode's range (&#4294967361;) may decode
+// otherwise than in browsers: left as Go's decoder reads it.
 func attrValue(raw string) string {
+	raw = inputStream.Replace(raw)
 	var b strings.Builder
 	for i := 0; i < len(raw); i++ {
 		if raw[i] != '&' {

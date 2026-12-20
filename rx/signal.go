@@ -97,7 +97,7 @@ func State[T any](ctx context.Context, initial T) Signal[T] {
 		initial = sent.Interface().(T)
 	}
 	s := Signal[T]{state: &signalState[T]{id: id, rc: rc, value: initial}}
-	rc.HoldState(id, s)
+	rc.HoldState(id, s, reflect.TypeFor[T]())
 	return s
 }
 
@@ -119,6 +119,24 @@ func LiveState[T any](ctx context.Context, initial T) Signal[T] {
 
 // Get returns the current value.
 func (s Signal[T]) Get() T {
+	return s.state.value
+}
+
+// Peek returns the current value, as Get does, but says that the read is not
+// to be followed: in the browser it subscribes nothing, and for
+// `templstack generate` it is no use that makes a key of URL state a render
+// key (docs/urlstate.md). It seeds state from the address once, and an
+// Effect follows the key:
+//
+//	{{ shown := State(ctx, rename.Peek()) }}
+//	@Effect(rename.Get(), func(v string) { shown.Set(v) })
+//
+// Nothing shows a later change of a peeked value unless you write it, as
+// that Effect does. Peek stands in a {{ }} statement outside every block
+// and in a function literal (a handler, an Effect's function); the
+// generator refuses it in markup and inside a block, which the browser
+// renders again from what they read.
+func (s Signal[T]) Peek() T {
 	return s.state.value
 }
 

@@ -35,8 +35,8 @@ func Edit(changes int) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		dirty := State(ctx, false)
-		name := State(ctx, "")
+		dirty := templstackref.SeedKeys(State(ctx, false), "5ed4bd63:0")
+		name := templstackref.SeedKeys(State(ctx, ""), "5ed4bd63:1")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()

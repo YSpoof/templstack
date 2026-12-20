@@ -78,7 +78,7 @@ for it. Resources: [below](#resources).
   or other wait, run before the shard's new content lands. Statements after
   that second wait run when it ends, against the new content, as for any
   handler whose part of the page was replaced
-  ([shards.md](shards.md#updated-in-place)). A statement after the
+  ([shards.md](shardstate.md#updated-in-place)). A statement after the
   call that writes a signal the shard takes as an argument makes it ask
   again: a second request, as before; its entry is then not shown.
 - Policies: `Drop` sends nothing, so nothing rides; `Latest` aborts the

@@ -10,8 +10,8 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 // the blocks and views of other packages that copied them check at start-up.
 func init() {
 	templstackui.RegisterForms(map[string]string{
-		"github.com/yspoof/templstack/internal/coherence/blocks/view/kvshapes.Dot":      "7521cec9",
-		"github.com/yspoof/templstack/internal/coherence/blocks/view/kvshapes.Explicit": "e357dc91",
-		"github.com/yspoof/templstack/internal/coherence/blocks/view/kvshapes.Plain":    "17853e4d",
+		"github.com/yspoof/templstack/internal/coherence/blocks/view/kvshapes.Dot":      "2da50c72",
+		"github.com/yspoof/templstack/internal/coherence/blocks/view/kvshapes.Explicit": "6550e866",
+		"github.com/yspoof/templstack/internal/coherence/blocks/view/kvshapes.Plain":    "29f98c2c",
 	})
 }

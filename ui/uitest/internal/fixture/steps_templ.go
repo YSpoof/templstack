@@ -161,7 +161,7 @@ func pair() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		note := State(ctx, "pair")
+		note := templstackref.SeedKeys(State(ctx, "pair"), "3e1ab46f:0")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<p class=\"note\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

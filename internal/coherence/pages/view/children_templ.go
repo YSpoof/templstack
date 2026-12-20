@@ -62,6 +62,7 @@ func shell(title string, n int) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		for i := range n {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<div data-i=\"")
 			if templ_7745c5c3_Err != nil {
@@ -89,6 +90,7 @@ func shell(title string, n int) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</section>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -168,7 +170,7 @@ func chip(s string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		on := State(ctx, true)
+		on := templstackref.SeedKeys(State(ctx, true), "7fea71ad:0")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<b>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -220,7 +222,9 @@ func slot(c templ.Component) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = c.Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -298,7 +302,7 @@ func PageChildren() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		first := State(ctx, 1)
+		first := templstackref.SeedKeys(State(ctx, 1), "d7bed9db:0")
 		templ_7745c5c3_Var12 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
@@ -311,7 +315,7 @@ func PageChildren() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			inner := State(ctx, "in")
+			inner := templstackref.SeedKeys(State(ctx, "in"), "d7bed9db:1")
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -384,7 +388,7 @@ func PageChildren() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			never := State(ctx, "never")
+			never := templstackref.SeedKeys(State(ctx, "never"), "d7bed9db:2")
 			templ_7745c5c3_Err = templstackref.TextRef("91871b47.5", never.Get(), never).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -407,7 +411,7 @@ func PageChildren() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			relayed := State(ctx, 5)
+			relayed := templstackref.SeedKeys(State(ctx, 5), "d7bed9db:3")
 			templ_7745c5c3_Err = templstackref.TextRef("91871b47.6", relayed.Get(), relayed).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -419,7 +423,9 @@ func PageChildren() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		c := chip("value")
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = slot(c).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -427,7 +433,9 @@ func PageChildren() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = c.Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -439,7 +447,7 @@ func PageChildren() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		last := State(ctx, 9)
+		last := templstackref.SeedKeys(State(ctx, 9), "d7bed9db:4")
 		templ_7745c5c3_Err = templstackref.TextRef("91871b47.7", last.Get(), last).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -454,5 +462,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("91871b47", "[[(own) => own.get(), [\"si\"]], [(on) => on.get(), [\"sb\"]], [(inner) => inner.get(), [\"st\"]], [(first) => first.get(), [\"si\"]], [(first) => () => { first.set($.add(first.get(), 1n)); }, [\"si\"]], [(never) => never.get(), [\"st\"]], [(relayed) => relayed.get(), [\"si\"]], [(last) => last.get(), [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((first) => (first.get() > 0n))(c0)) {\n  o += \"<button type=\\\"button\\\"\";\n  o += b.on(\"e\", \"click\", \"91871b47.4\", [c0]);\no += \">+</button>\";\n}\nreturn o;\n}, [\"si\"]]]")
 	templstackref.RegisterCaptures("91871b47", [][]string{{"si"}, {"sb"}, {"st"}, {"si"}, {"si"}, {"st"}, {"si"}, {"si"}, {"si"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageChildren", "(() => {\nconst k0 = () => (b, v_title, v_n, ch) => {\nlet o = \"\";\nconst v_own = b.state(\"i\", ((n) => n)(v_n));\no += \"<section title=\\\"\";\no += b.esc(((title) => title)(v_title));\no += \"\\\">\";\no += b.text(\"91871b47.0\", [v_own]);\no += \" \";\nb.enter(\"l0\");\n{\n  const s1 = ((n) => n)(v_n);\n  for (let i1 = 0n; i1 < s1; i1++) {\n    const v_i = i1;\n    b.enter(\"r\" + String(i1));\n    o += \"<div data-i=\\\"\";\n    o += b.esc(String(((i) => i)(v_i)));\n    o += \"\\\">\";\n    b.enter(\"c1\");\n    o += ch(b);\n    b.leave();\n    o += \"</div>\";\n    b.leave();\n  }\n}\nb.leave();\no += \"</section>\";\nreturn o;\n};\nconst k1 = () => (b, ch) => {\nlet o = \"\";\nb.enter(\"c0\");\no += b.component(k0, (\"relay\"), (1n), (b) => {\n  let o = \"\";\n  o += \"<em>\";\n  b.enter(\"c1\");\n  o += ch(b);\n  b.leave();\n  o += \"</em>\";\n  return o;\n});\nb.leave();\nreturn o;\n};\nconst k2 = () => (b, v_s) => {\nlet o = \"\";\nconst v_on = b.state(\"b\", (true));\no += \"<b>\";\no += b.esc(((s) => s)(v_s));\no += \" \";\no += b.text(\"91871b47.1\", [v_on]);\no += \"</b>\";\nreturn o;\n};\nconst k3 = () => (b, v_c) => {\nlet o = \"\";\no += \"<span>\";\nb.enter(\"c0\");\no += v_c(b);\nb.leave();\no += \"</span>\";\nreturn o;\n};\nconst k4 = () => (b, v_label, v_v) => {\nlet o = \"\";\no += \"<s>\";\no += b.esc(((label) => label)(v_label));\no += \"</s>\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nconst v_first = b.state(\"i\", (1n));\nb.enter(\"c0\");\no += b.component(k0, (\"twice\"), (2n), (b) => {\n  let o = \"\";\n  const v_inner = b.state(\"t\", (\"in\"));\n  o += \"<p>\";\n  o += b.text(\"91871b47.2\", [v_inner]);\n  o += \" \";\n  o += b.text(\"91871b47.3\", [v_first]);\n  o += \"</p>\";\n  o += b.block(\"91871b47.8\", [v_first]);\n  return o;\n});\nb.leave();\nb.enter(\"c1\");\no += b.component(k0, (\"none\"), (0n), (b) => {\n  let o = \"\";\n  const v_never = b.state(\"t\", (\"never\"));\n  o += b.text(\"91871b47.5\", [v_never]);\n  return o;\n});\nb.leave();\nb.enter(\"c2\");\no += b.component(k1, (b) => {\n  let o = \"\";\n  const v_relayed = b.state(\"i\", (5n));\n  o += b.text(\"91871b47.6\", [v_relayed]);\n  return o;\n});\nb.leave();\nconst v_c = ((a0) => (b) => b.component(k2, a0))((\"value\"));\nb.enter(\"c3\");\no += b.component(k3, v_c);\nb.leave();\nb.enter(\"c4\");\no += b.component(k3, ((a0) => (b) => b.component(k2, a0))((\"inline\")));\nb.leave();\nb.enter(\"c5\");\no += v_c(b);\nb.leave();\nb.enter(\"c6\");\no += b.component(k4, (\"int\"), (1n));\nb.leave();\nb.enter(\"c7\");\no += b.component(k4, (\"string\"), (\"x\"));\nb.leave();\nconst v_last = b.state(\"i\", (9n));\no += b.text(\"91871b47.7\", [v_last]);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageChildren", "(() => {\nconst k0 = () => (b, v_title, v_n, ch) => {\nlet o = \"\";\nconst v_own = $.seed(b.state(\"i\", ((n) => n)(v_n)), null);\no += \"<section title=\\\"\";\no += b.esc(((title) => title)(v_title));\no += \"\\\">\";\no += b.text(\"91871b47.0\", [v_own]);\no += \" \";\nb.vary(1);\nb.enter(\"l0\");\n{\n  const s1 = ((n) => n)(v_n);\n  for (let i1 = 0n; i1 < s1; i1++) {\n    const v_i = i1;\n    b.enter(\"r\" + String(i1));\n    o += \"<div data-i=\\\"\";\n    o += b.esc(String(((i) => i)(v_i)));\n    o += \"\\\">\";\n    b.enter(\"c1\");\n    o += ch(b);\n    b.leave();\n    o += \"</div>\";\n    b.leave();\n  }\n}\nb.leave();\nb.vary(-1);\no += \"</section>\";\nreturn o;\n};\nconst k1 = () => (b, ch) => {\nlet o = \"\";\nb.enter(\"c0\");\no += b.component(k0, (\"relay\"), (1n), (b) => {\n  let o = \"\";\n  o += \"<em>\";\n  b.enter(\"c1\");\n  o += ch(b);\n  b.leave();\n  o += \"</em>\";\n  return o;\n});\nb.leave();\nreturn o;\n};\nconst k2 = () => (b, v_s) => {\nlet o = \"\";\nconst v_on = $.seed(b.state(\"b\", (true)), [], \"7fea71ad:0\");\no += \"<b>\";\no += b.esc(((s) => s)(v_s));\no += \" \";\no += b.text(\"91871b47.1\", [v_on]);\no += \"</b>\";\nreturn o;\n};\nconst k3 = () => (b, v_c) => {\nlet o = \"\";\no += \"<span>\";\nb.vary(1);\nb.enter(\"c0\");\no += v_c(b);\nb.leave();\nb.vary(-1);\no += \"</span>\";\nreturn o;\n};\nconst k4 = () => (b, v_label, v_v) => {\nlet o = \"\";\no += \"<s>\";\no += b.esc(((label) => label)(v_label));\no += \"</s>\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nconst v_first = $.seed(b.state(\"i\", (1n)), [], \"d7bed9db:0\");\nb.enter(\"c0\");\no += b.component(k0, (\"twice\"), (2n), (b) => {\n  let o = \"\";\n  const v_inner = $.seed(b.state(\"t\", (\"in\")), [], \"d7bed9db:1\");\n  o += \"<p>\";\n  o += b.text(\"91871b47.2\", [v_inner]);\n  o += \" \";\n  o += b.text(\"91871b47.3\", [v_first]);\n  o += \"</p>\";\n  o += b.block(\"91871b47.8\", [v_first]);\n  return o;\n});\nb.leave();\nb.enter(\"c1\");\no += b.component(k0, (\"none\"), (0n), (b) => {\n  let o = \"\";\n  const v_never = $.seed(b.state(\"t\", (\"never\")), [], \"d7bed9db:2\");\n  o += b.text(\"91871b47.5\", [v_never]);\n  return o;\n});\nb.leave();\nb.enter(\"c2\");\no += b.component(k1, (b) => {\n  let o = \"\";\n  const v_relayed = $.seed(b.state(\"i\", (5n)), [], \"d7bed9db:3\");\n  o += b.text(\"91871b47.6\", [v_relayed]);\n  return o;\n});\nb.leave();\nconst v_c = ((a0) => (b) => b.component(k2, a0))((\"value\"));\nb.vary(1);\nb.enter(\"c3\");\no += b.component(k3, v_c);\nb.leave();\nb.vary(-1);\nb.enter(\"c4\");\no += b.component(k3, ((a0) => (b) => b.component(k2, a0))((\"inline\")));\nb.leave();\nb.vary(1);\nb.enter(\"c5\");\no += v_c(b);\nb.leave();\nb.vary(-1);\nb.enter(\"c6\");\no += b.component(k4, (\"int\"), (1n));\nb.leave();\nb.enter(\"c7\");\no += b.component(k4, (\"string\"), (\"x\"));\nb.leave();\nconst v_last = $.seed(b.state(\"i\", (9n)), [], \"d7bed9db:4\");\no += b.text(\"91871b47.7\", [v_last]);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

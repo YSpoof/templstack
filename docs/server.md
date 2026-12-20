@@ -54,7 +54,7 @@ A handler calls `p.Call(args)` and waits for the result; the statements after
 it run when the result has arrived, and other handlers may run meanwhile.
 They run also when the handler's part of the page rendered again meanwhile (a
 refreshed or live shard, a poll), against the page as it is then
-(`docs/shards.md`, Updated in place); the handler stops at the call only when
+(`docs/shardstate.md`, Updated in place); the handler stops at the call only when
 the call fails, redirects, is dropped or replaced by its policy, or the page
 is left.
 `examples/procedures/app.templ`:

@@ -39,8 +39,8 @@ func Waits() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		id := State(ctx, "a")
-		note := State(ctx, 0.0)
+		id := templstackref.SeedKeys(State(ctx, "a"), "1229e541:0")
+		note := templstackref.SeedKeys(State(ctx, 0.0), "1229e541:1")
 		cost := templstackref.DerivedRef(ctx, "8fc014f7.0", price.Get(templstackref.Consumed(ctx), id.Get()), price, id)
 		twice := templstackref.DerivedRef(ctx, "8fc014f7.1", float64(cost.Get()*2), cost)
 		shown := templstackref.DerivedRef(ctx, "8fc014f7.2", price.Get(templstackref.Consumed(ctx), "b"), price)
@@ -244,12 +244,16 @@ func Waits() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = List(posts.Get(ctx, 1)).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		rows := posts.Get(ctx, 2)
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = List(rows).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

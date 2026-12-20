@@ -33,10 +33,10 @@ func Details(field string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		more := State(ctx, true)
-		shown := State(ctx, Shown(false))
-		panel := State(ctx, Panel{Title: "a"})
-		rows := State(ctx, []Row{{Key: 1}})
+		more := templstackref.SeedKeys(State(ctx, true), "f7de274d:0")
+		shown := templstackref.SeedKeys(State(ctx, Shown(false)), "f7de274d:1")
+		panel := templstackref.SeedKeys(State(ctx, Panel{Title: "a"}), "f7de274d:2")
+		rows := templstackref.SeedKeys(State(ctx, []Row{{Key: 1}}), "f7de274d:3")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()

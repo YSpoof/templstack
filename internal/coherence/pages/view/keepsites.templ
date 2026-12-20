@@ -1,0 +1,119 @@
+package view
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// KeepSites reads its URL state page in a statement (a render key), so its
+// table lists the States of its region (member k): at the top level, seeded
+// from the key, and under every structure the generator marks: an if, an
+// else if chain and its else, a for, a switch on a value; in each a State
+// of its own, a component that declares one, a component value and
+// children that declare one; and the same at the top level. Its view lists
+// the same ones, with the same sites and keys: a State under a structure
+// unknown on both sides. Last, a component given data (keepCard(n)), whose
+// State starts again while its children's State, the caller's, is kept;
+// one given a signal whole and one given a constant, both kept. (A type switch and a State a Go function makes
+// keep a page on the server: keepserver.templ.)
+//
+//templstack:page
+templ KeepSites() {
+	{{ page := Query(ctx, "page", 1) }}
+	{{ n := page.Get() }}
+	{{ top := State(ctx, 0) }}
+	{{ fromPage := State(ctx, page.Get()) }}
+	<p>{ strconv.Itoa(n) } { strconv.Itoa(top.Get()) } { strconv.Itoa(fromPage.Get()) }</p>
+	if top.Get() == 0 {
+		{{ inIf := State(ctx, "x") }}
+		<p>{ inIf.Get() }</p>
+		@keepBox()
+		{{ inIfValue := keepBox() }}
+		@inIfValue
+		@keepFrame() {
+			{{ inIfChildren := State(ctx, 1) }}
+			<i>{ strconv.Itoa(inIfChildren.Get()) }</i>
+		}
+	}
+	if top.Get() > 5 {
+		<p>high</p>
+	} else if top.Get() > 2 {
+		{{ inElseIf := State(ctx, 2) }}
+		<p>{ strconv.Itoa(inElseIf.Get()) }</p>
+		@keepBox()
+	} else {
+		{{ inElse := State(ctx, 3) }}
+		<p>{ strconv.Itoa(inElse.Get()) }</p>
+		{{ inElseValue := keepBox() }}
+		@inElseValue
+		@keepFrame() {
+			{{ inElseChildren := State(ctx, true) }}
+			<i>{ strconv.FormatBool(inElseChildren.Get()) }</i>
+		}
+	}
+	for _, i := range []int{1, 2} {
+		<li data-templstack-key={ strconv.Itoa(i) }>
+			{{ inRow := State(ctx, i) }}
+			{ strconv.Itoa(inRow.Get()) }
+			@keepBox()
+			{{ inRowValue := keepBox() }}
+			@inRowValue
+			@keepFrame() {
+				{{ inRowChildren := State(ctx, "r") }}
+				<i>{ inRowChildren.Get() }</i>
+			}
+		</li>
+	}
+	switch top.Get() {
+		case 0:
+			{{ inCase := State(ctx, 4) }}
+			<p>{ strconv.Itoa(inCase.Get()) }</p>
+			@keepBox()
+			{{ inCaseValue := keepBox() }}
+			@inCaseValue
+		default:
+			@keepFrame() {
+				{{ inDefaultChildren := State(ctx, 5) }}
+				<i>{ strconv.Itoa(inDefaultChildren.Get()) }</i>
+			}
+	}
+	@keepFrame() {
+		{{ inChildren := State(ctx, false) }}
+		<i>{ strconv.FormatBool(inChildren.Get()) }</i>
+	}
+	{{ value := keepBox() }}
+	@value
+	@keepBox()
+	@keepCard(strconv.Itoa(n)) {
+		{{ inCardChildren := State(ctx, 7) }}
+		<i>{ strconv.Itoa(inCardChildren.Get()) }</i>
+	}
+	@keepToggle(top)
+	@keepCard("fixed") {
+		<i>fixed</i>
+	}
+}
+
+// keepCard declares its own State and renders its children once.
+templ keepCard(title string) {
+	{{ shut := State(ctx, false) }}
+	<section title={ title }>{ strconv.FormatBool(shut.Get()) } { children... }</section>
+}
+
+// keepToggle declares its own State beside the signal it is given whole.
+templ keepToggle(s Signal[int]) {
+	{{ own := State(ctx, 0) }}
+	<b>{ strconv.Itoa(s.Get() + own.Get()) }</b>
+}
+
+// keepBox declares its own State at its top level.
+templ keepBox() {
+	{{ open := State(ctx, false) }}
+	<b>{ strconv.FormatBool(open.Get()) }</b>
+}
+
+// keepFrame renders its children once.
+templ keepFrame() {
+	<div>{ children... }</div>
+}

@@ -43,8 +43,8 @@ func Edit() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		text := State(ctx, "")
-		saved := State(ctx, "")
+		text := templstackref.SeedKeys(State(ctx, ""), "ea215ac2:0")
+		saved := templstackref.SeedKeys(State(ctx, ""), "ea215ac2:1")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -154,5 +154,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("def4a087", "[[(text, saved) => (text.get() !== saved.get()), [\"st\", \"st\"]], [(saved, text) => () => { saved.set(text.get()); }, [\"st\", \"st\"]], [(text, saved) => $.cond((text.get() === saved.get()), \"Saved\", \"Not saved\"), [\"st\", \"st\"]]]")
 	templstackref.RegisterCaptures("def4a087", [][]string{{"st", "st"}, {"st", "st"}, {"st", "st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/integration/notes.Edit", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_text = b.state(\"t\", (\"\"));\nconst v_saved = b.state(\"t\", (\"\"));\no += \"<form class=\\\"note\\\"\";\no += b.guard(\"def4a087.0\", [v_text, v_saved], (\"Discard your unsaved note?\"));\no += \"><textarea class=\\\"text\\\"\";\no += b.bind(\"content\", ((text) => text)(v_text), null, \"\");\no += \">\";\no += b.esc(b.boundText());\no += \"</textarea> <button type=\\\"button\\\" class=\\\"save\\\"\";\no += b.on(\"e\", \"click\", \"def4a087.1\", [v_saved, v_text]);\no += \">Save</button> <span class=\\\"state\\\">\";\no += b.text(\"def4a087.2\", [v_text, v_saved]);\no += \"</span></form>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/integration/notes.Edit", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_text = $.seed(b.state(\"t\", (\"\")), [], \"ea215ac2:0\");\nconst v_saved = $.seed(b.state(\"t\", (\"\")), [], \"ea215ac2:1\");\no += \"<form class=\\\"note\\\"\";\no += b.guard(\"def4a087.0\", [v_text, v_saved], (\"Discard your unsaved note?\"));\no += \"><textarea class=\\\"text\\\"\";\no += b.bind(\"content\", ((text) => text)(v_text), null, \"\");\no += \">\";\no += b.esc(b.boundText());\no += \"</textarea> <button type=\\\"button\\\" class=\\\"save\\\"\";\no += b.on(\"e\", \"click\", \"def4a087.1\", [v_saved, v_text]);\no += \">Save</button> <span class=\\\"state\\\">\";\no += b.text(\"def4a087.2\", [v_text, v_saved]);\no += \"</span></form>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

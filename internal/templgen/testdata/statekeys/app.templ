@@ -1,0 +1,124 @@
+package statekeys
+
+import (
+	"context"
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Seeds declares a State of each class; a Peek of a key reads it as Get
+// does, and one of a State is unknown as its Get is.
+//
+//templstack:page
+templ Seeds() {
+	{{ q := Query(ctx, "q", "") }}
+	{{ page := Query(ctx, "page", 1) }}
+	{{ label := Derived(ctx, q.Get()+"!") }}
+	{{ count := State(ctx, 0) }}
+	{{ shown := State(ctx, double(start)) }}
+	{{ draft := State(ctx, q.Get()) }}
+	{{ both := LiveState(ctx, label.Get()+strconv.Itoa(page.Get())) }}
+	{{ n := page.Get() }}
+	{{ local := State(ctx, n) }}
+	{{ peeked := State(ctx, q.Peek()) }}
+	{{ again := State(ctx, count.Peek()) }}
+	<p>{ strconv.Itoa(count.Get()) } { strconv.Itoa(shown.Get()) } { draft.Get() } { both.Get() } { strconv.Itoa(local.Get()) }</p>
+	<p>{ peeked.Get() } { strconv.Itoa(again.Get()) }</p>
+	@Panel()
+	@Counter(page.Get())
+}
+
+// Helper seeds a State from a helper given ctx, which no view translates,
+// one from a Derived that peeks a key: keyed on it, and one under Go
+// control flow of a statement: unknown.
+//
+//templstack:page
+templ Helper() {
+	{{ page := Query(ctx, "page", 1) }}
+	{{ hint := State(ctx, fromContext(ctx)) }}
+	{{ next := Derived(ctx, page.Peek()+1) }}
+	{{ ahead := State(ctx, next.Get()) }}
+	{{ var flow Signal[int] }}
+	{{ if page.Get() > 2 {
+	flow = State(ctx, 1)
+} }}
+	{{ _ = flow }}
+	<p>{ hint.Get() } { strconv.Itoa(page.Get()) } { strconv.Itoa(ahead.Get()) }</p>
+}
+
+// Places declares States at the top level, under an if and, through a
+// component, under its else: the if says so to the render; the plain
+// loop says nothing.
+//
+//templstack:page
+templ Places() {
+	{{ top := State(ctx, 0) }}
+	if top.Get() > 1 {
+		{{ inIf := State(ctx, 0) }}
+		<p>{ strconv.Itoa(inIf.Get()) }</p>
+	} else {
+		@Panel()
+	}
+	<p>{ strconv.Itoa(top.Get()) }</p>
+	for _, i := range []int{1, 2} {
+		<i>{ strconv.Itoa(i) }</i>
+	}
+}
+
+// Rows calls, in a for, a component that declares a State: the loop's
+// body says so to the render. A row's State keeps the page on the server
+// (rowState): no view.
+//
+//templstack:page
+templ Rows() {
+	for _, i := range []int{1, 2} {
+		@Counter(i)
+	}
+}
+
+// Valued renders a component value, then Panel: what a value renders is
+// not known where it is rendered (another component, or the same with
+// other data, on another render), so the render says so around it.
+//
+//templstack:page
+templ Valued() {
+	{{ c := Panel() }}
+	@c
+	@Panel()
+}
+
+// Kinds calls, in a case of a type switch, a component that declares a
+// State: the switch says so to the render, as an if does.
+//
+//templstack:page
+templ Kinds() {
+	switch k := kind.(type) {
+		case int:
+			@Panel()
+		case string:
+			<p>{ k }</p>
+	}
+}
+
+// Made makes States by Go functions, one of this file and one of data.go,
+// at the top level and in a loop, and one in a function literal: none is a
+// template's own State call reached once, so each is unknown on both
+// sides, and each call is left as it is.
+//
+//templstack:page
+templ Made() {
+	{{ made := newOpen(ctx) }}
+	{{ fromGo := goOpen(ctx) }}
+	{{ inLit := func() Signal[int] { return State(ctx, 1) }() }}
+	for _, i := range []int{1, 2} {
+		{{ open := newOpen(ctx) }}
+		<p>{ strconv.Itoa(i) } { strconv.FormatBool(open.Get()) }</p>
+	}
+	<p>{ strconv.FormatBool(made.Get()) } { strconv.FormatBool(fromGo.Get()) } { strconv.Itoa(inLit.Get()) }</p>
+}
+
+// newOpen makes a State of a constant seed: a Go function's.
+func newOpen(ctx context.Context) Signal[bool] {
+	return State(ctx, false)
+}

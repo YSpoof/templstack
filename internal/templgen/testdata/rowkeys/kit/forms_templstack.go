@@ -11,12 +11,12 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 func init() {
 	templstackui.RegisterForms(map[string]string{
 		"github.com/yspoof/templstack/internal/templgen/testdata/rowkeys/kit.Card":            "1409022d",
-		"github.com/yspoof/templstack/internal/templgen/testdata/rowkeys/kit.Counter":         "b55e7e12",
-		"github.com/yspoof/templstack/internal/templgen/testdata/rowkeys/kit.CounterForward":  "bd8849c2",
-		"github.com/yspoof/templstack/internal/templgen/testdata/rowkeys/kit.Forward":         "9c44df5c",
+		"github.com/yspoof/templstack/internal/templgen/testdata/rowkeys/kit.Counter":         "11f32c80",
+		"github.com/yspoof/templstack/internal/templgen/testdata/rowkeys/kit.CounterForward":  "d6b42fd9",
+		"github.com/yspoof/templstack/internal/templgen/testdata/rowkeys/kit.Forward":         "eb485afd",
 		"github.com/yspoof/templstack/internal/templgen/testdata/rowkeys/kit.Framed":          "27493f38",
 		"github.com/yspoof/templstack/internal/templgen/testdata/rowkeys/kit.IDCard":          "75b04bff",
 		"github.com/yspoof/templstack/internal/templgen/testdata/rowkeys/kit.LocalKey":        "d01e599c",
-		"github.com/yspoof/templstack/internal/templgen/testdata/rowkeys/kit.LocalKeyCounter": "87615dca",
+		"github.com/yspoof/templstack/internal/templgen/testdata/rowkeys/kit.LocalKeyCounter": "10d6ac8b",
 	})
 }

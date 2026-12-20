@@ -35,7 +35,7 @@ func Watch(items Signal[[]int]) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		seen := State(ctx, 0)
+		seen := templstackref.SeedKeys(State(ctx, 0), "915d0b47:0")
 		if len(items.Get()) > 0 {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p class=\"some\">some</p>")
 			if templ_7745c5c3_Err != nil {

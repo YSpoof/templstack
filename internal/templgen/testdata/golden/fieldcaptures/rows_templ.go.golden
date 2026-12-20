@@ -54,8 +54,8 @@ func Rows(rows []Row) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		pick := State(ctx, 0)
-		owner := State(ctx, "")
+		pick := templstackref.SeedKeys(State(ctx, 0), "5dc532da:0")
+		owner := templstackref.SeedKeys(State(ctx, ""), "5dc532da:1")
 		for _, r := range rows {
 			{
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
@@ -124,7 +124,7 @@ func ByHand(rows []Row) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		pick := State(ctx, 0)
+		pick := templstackref.SeedKeys(State(ctx, 0), "7e7a261f:0")
 		for _, r := range rows {
 			id := r.ID
 			{
@@ -260,7 +260,7 @@ func Stamps(items []Stamped) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		pick := State(ctx, 0)
+		pick := templstackref.SeedKeys(State(ctx, 0), "cf95c647:0")
 		for _, s := range items {
 			{
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer

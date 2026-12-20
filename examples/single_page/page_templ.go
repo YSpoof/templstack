@@ -37,7 +37,7 @@ func Hello() templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		name := ui.Request(ctx).URL.Query().Get("name")
-		count := State(ctx, 0)
+		count := templstackref.SeedKeys(State(ctx, 0), "709dc9f2:0")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A single page</title><link rel=\"icon\" href=\"data:,\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

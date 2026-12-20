@@ -164,11 +164,12 @@ digest.
   `Memory`, client-only state a layout and its pages share until the document loads again (`docs/storedstate.md`);
   `NewMemoryState`, `NewLocalState` and `NewSessionState`, a `StoredHandle` of one of the three declared once at package level, whose `Use(ctx)` is the direct call (`docs/storedstate.md`, "State a layout and its pages share");
   `Keep`, an element that keeps the visitor's version, in a shard or in a
-  block's rows (`docs/shards.md`, `docs/scripts.md` "What a block keeps
+  block's rows (`docs/shardstate.md`, `docs/scripts.md` "What a block keeps
   when it renders again", `docs/navigation.md`); `ParseInt` and `ParseDecimal`, which read a decimal
   `int` and a decimal text times 10^places into a `ParsedInt` (`Value`, `OK`)
   (`docs/functions.md`).
-  `Signal` has `Get`, `Set` and, in handlers, `SetOptimistic`
+  `Signal` has `Get`, `Peek` (the value, not followed: `docs/urlstate.md`),
+  `Set` and, in handlers, `SetOptimistic`; `Computed` has `Get` and `Peek`
   (`docs/reactivity.md`).
   A reactive expression may also call `strings.HasPrefix`, `HasSuffix`,
   `Contains`, `Index`, `ReplaceAll`, `Split`, `TrimSpace`, `Join`,

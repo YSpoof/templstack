@@ -60,12 +60,12 @@ the page.
   a new element does (content replaced when the update in place fails, the
   elements of a page reached in place, by a link or by back and forward).
   The mount follows the node, not the item: a row the answer adds runs it
-  only when rows have a unique `data-templstack-key` (`docs/shards.md`);
+  only when rows have a unique `data-templstack-key` (`docs/shardstate.md`);
   without keys, or with a repeated key, rows match by position, so a row
   added at the top takes the old first node and the mount runs on the last
   row, an old item. An element released or removed before the run does not
   run it; an element on or inside an element kept whole with `Keep()` is
-  never bound, on any page, so never runs it (`docs/shards.md`, Elements that
+  never bound, on any page, so never runs it (`docs/shardstate.md`, Elements that
   keep the visitor's version). A page restored from the back-forward cache
   (`pageshow` with `persisted`) is not bound again, so nothing runs. Unlike
   `on.Visible` with `on.Once`, it waits for no viewport and does not run

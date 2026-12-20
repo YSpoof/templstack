@@ -49,6 +49,9 @@ type Context struct {
 	// regionDepth counts the renders of the page region under way
 	// (InRegion).
 	regionDepth int
+	// varying counts the bodies of a template's if, else, for and switch
+	// cases under way around the render's position (Vary).
+	varying int
 	// opaque counts the opaque spans under way (Opaque); cuts are the
 	// spans the frame digest leaves out (frame.go).
 	opaque int
@@ -225,3 +228,17 @@ func (o Outcome) Ended() bool { return o.Redirected || o.Failed }
 // decides: the recorded Outcome is, also when a component swallowed the
 // error.
 var ErrEnded = errors.New("templstack: the render ended early")
+
+// Vary raises (by 1) or lowers (by -1) the count of the bodies of a
+// template's if, else, for and switch cases under way, which the generated
+// code says at the start and the end of each body that holds a State, a
+// component call, the children or a component value (rx/ref VaryIn,
+// VaryOut). A State made while it is above zero is the same one on another
+// render only by chance (another branch, another row, the same component
+// elsewhere): member k lists it unknown, never kept (keepMember). A body
+// left early, by an error, leaves the count raised: the safe direction.
+func (rc *Context) Vary(by int) {
+	if rc != nil {
+		rc.varying += by
+	}
+}

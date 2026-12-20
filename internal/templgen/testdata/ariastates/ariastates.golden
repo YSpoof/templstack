@@ -7,7 +7,7 @@ testdata/ariastates.Home: stop= navigation=
 (() => {
 return [(c0) => (b) => {
 let o = "";
-const v_current = b.state("i", (1n));
+const v_current = $.seed(b.state("i", (1n)), [], "15ebdaaa:0");
 b.enter("l0");
 {
   const s1 = (3n);
@@ -39,4 +39,4 @@ return [];
 });
 == app_templ.go
 if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/ariastates.Home", "ariastates.results"); templ_7745c5c3_Err != nil {
-templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/ariastates.Home", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_current = b.state(\"i\", (1n));\nb.enter(\"l0\");\n{\n  const s1 = (3n);\n  for (let i1 = 0n; i1 < s1; i1++) {\n    const v_n = i1;\n    b.enter(\"r\" + String(i1));\n    o += \"<a href=\\\"#\\\"\";\n    o += b.attr(\"aria-current\", false, \"8c245b0b.0\", [v_n, v_current]);\n    o += b.on(\"e\", \"click\", \"8c245b0b.1\", [v_current, v_n]);\n    o += \">\";\n    o += b.esc(((n) => $.itoa(n))(v_n));\n    o += \"</a>\";\n    b.leave();\n  }\n}\nb.leave();\no += \"<section\";\no += b.attr(\"aria-busy\", false, \"8c245b0b.2\", [c0]);\no += \">\";\no += b.island(\"component\", \"ariastates.results\", [], null);\no += \"</section><b\";\no += b.attr(\"aria-busy\", false, \"8c245b0b.3\", [c0]);\no += \">old</b>\";\nreturn o;\n}, [\"h\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"ariastates.results"}, func() []any { return []any{"ariastates.results"} })
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/ariastates.Home", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_current = $.seed(b.state(\"i\", (1n)), [], \"15ebdaaa:0\");\nb.enter(\"l0\");\n{\n  const s1 = (3n);\n  for (let i1 = 0n; i1 < s1; i1++) {\n    const v_n = i1;\n    b.enter(\"r\" + String(i1));\n    o += \"<a href=\\\"#\\\"\";\n    o += b.attr(\"aria-current\", false, \"8c245b0b.0\", [v_n, v_current]);\n    o += b.on(\"e\", \"click\", \"8c245b0b.1\", [v_current, v_n]);\n    o += \">\";\n    o += b.esc(((n) => $.itoa(n))(v_n));\n    o += \"</a>\";\n    b.leave();\n  }\n}\nb.leave();\no += \"<section\";\no += b.attr(\"aria-busy\", false, \"8c245b0b.2\", [c0]);\no += \">\";\no += b.island(\"component\", \"ariastates.results\", [], null);\no += \"</section><b\";\no += b.attr(\"aria-busy\", false, \"8c245b0b.3\", [c0]);\no += \">old</b>\";\nreturn o;\n}, [\"h\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"ariastates.results"}, func() []any { return []any{"ariastates.results"} })

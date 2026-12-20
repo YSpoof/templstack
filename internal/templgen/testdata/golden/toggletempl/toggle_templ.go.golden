@@ -34,7 +34,7 @@ func Toggle() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		open := State(ctx, false)
+		open := templstackref.SeedKeys(State(ctx, false), "2c367e0c:0")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()

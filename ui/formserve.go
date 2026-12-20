@@ -388,9 +388,15 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 		input = shown
 	}
 	outcome := &render.FormOutcome{Name: name, Key: r.URL.Query().Get(formKeyQuery), Input: render.Shown(input, f.fields), Errors: errs}
-	// The controls show what was sent (Field), unless an Again replaced it.
+	// The controls show what was sent (Field); after an Again, the value
+	// of each field sent, zero included.
 	if !shown.IsValid() {
 		outcome.Texts = values.Texts
+	} else {
+		outcome.Sent = map[string]bool{}
+		for path := range values.Texts {
+			outcome.Sent[path] = true
+		}
 	}
 	return r.WithContext(render.WithFormOutcome(r.Context(), outcome)), false
 }

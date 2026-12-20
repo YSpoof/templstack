@@ -48,20 +48,24 @@ func PageStructComponents() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		n := State(ctx, 2)
+		n := templstackref.SeedKeys(State(ctx, 2), "395413c1:0")
 		templ_7745c5c3_Err = kit.Card(kit.CardOptions{Title: "t & <b>", Actions: cardAction("ok"), Footer: templ.NopComponent}).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "dd617172.5", n); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if n.Get() > 0 {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = kit.Card(kit.CardOptions{Footer: kit.Note("note"), Title: "in a block", Count: n.Get(), Actions: cardAction(strconv.Itoa(n.Get()))}).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -111,8 +115,8 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of structs.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("dd617172", "[[() => (b, v_c) => {\nlet o = \"\";\no += \"<div>\";\nb.enter(\"c0\");\no += v_c(b);\nb.leave();\no += \"</div>\";\nreturn o;\n}, []], [() => (b, v_o) => {\nlet o = \"\";\no += \"<footer>\";\nb.enter(\"c0\");\no += v_o[\"Footer\"](b);\nb.leave();\no += \"</footer>\";\nreturn o;\n}, []], [() => (b, v_o) => {\nlet o = \"\";\no += \"<article title=\\\"\";\no += b.esc(((o_Title) => o_Title)(v_o[\"Title\"]));\no += \"\\\"><h3>\";\no += b.esc(((o_Title) => o_Title)(v_o[\"Title\"]));\no += \" \";\no += b.esc(((o_Count) => $.itoa(o_Count))(v_o[\"Count\"]));\no += \"</h3>\";\nb.enter(\"c0\");\no += v_o[\"Actions\"](b);\nb.leave();\nb.enter(\"c1\");\no += b.component(\"dd617172.0\", v_o[\"Footer\"]);\nb.leave();\nb.enter(\"c2\");\no += b.component(\"dd617172.1\", v_o);\nb.leave();\no += \"</article>\";\nreturn o;\n}, []], [() => (b, v_s) => {\nlet o = \"\";\no += \"<small title=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</small>\";\nreturn o;\n}, []], [() => (b, v_label) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\">\";\no += b.esc(((label) => label)(v_label));\no += \"</button>\";\nreturn o;\n}, []], [(c0) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 0n))(c0)) {\n  b.enter(\"i0b0\");\n  b.enter(\"c1\");\n  o += b.component(\"dd617172.2\", ({\"Footer\": ((a0) => (b) => b.component(\"dd617172.3\", a0))((\"note\")), \"Title\": (\"in a block\"), \"Count\": ((n) => n.get())(c0), \"Actions\": ((a0) => (b) => b.component(\"dd617172.4\", a0))(((n) => $.itoa(n.get()))(c0))}));\n  b.leave();\n  b.leave();\n}\nreturn o;\n}, [\"si\"]]]")
+	templstackui.RegisterScript("dd617172", "[[() => (b, v_c) => {\nlet o = \"\";\no += \"<div>\";\nb.vary(1);\nb.enter(\"c0\");\no += v_c(b);\nb.leave();\nb.vary(-1);\no += \"</div>\";\nreturn o;\n}, []], [() => (b, v_o) => {\nlet o = \"\";\no += \"<footer>\";\nb.vary(1);\nb.enter(\"c0\");\no += v_o[\"Footer\"](b);\nb.leave();\nb.vary(-1);\no += \"</footer>\";\nreturn o;\n}, []], [() => (b, v_o) => {\nlet o = \"\";\no += \"<article title=\\\"\";\no += b.esc(((o_Title) => o_Title)(v_o[\"Title\"]));\no += \"\\\"><h3>\";\no += b.esc(((o_Title) => o_Title)(v_o[\"Title\"]));\no += \" \";\no += b.esc(((o_Count) => $.itoa(o_Count))(v_o[\"Count\"]));\no += \"</h3>\";\nb.vary(1);\nb.enter(\"c0\");\no += v_o[\"Actions\"](b);\nb.leave();\nb.vary(-1);\nb.vary(1);\nb.enter(\"c1\");\no += b.component(\"dd617172.0\", v_o[\"Footer\"]);\nb.leave();\nb.vary(-1);\nb.vary(1);\nb.enter(\"c2\");\no += b.component(\"dd617172.1\", v_o);\nb.leave();\nb.vary(-1);\no += \"</article>\";\nreturn o;\n}, []], [() => (b, v_s) => {\nlet o = \"\";\no += \"<small title=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</small>\";\nreturn o;\n}, []], [() => (b, v_label) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\">\";\no += b.esc(((label) => label)(v_label));\no += \"</button>\";\nreturn o;\n}, []], [(c0) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 0n))(c0)) {\n  b.enter(\"i0b0\");\n  b.vary(1);\n  b.enter(\"c1\");\n  o += b.component(\"dd617172.2\", ({\"Footer\": ((a0) => (b) => b.component(\"dd617172.3\", a0))((\"note\")), \"Title\": (\"in a block\"), \"Count\": ((n) => n.get())(c0), \"Actions\": ((a0) => (b) => b.component(\"dd617172.4\", a0))(((n) => $.itoa(n.get()))(c0))}));\n  b.leave();\n  b.vary(-1);\n  b.leave();\n}\nreturn o;\n}, [\"si\"]]]")
 	templstackref.RegisterCaptures("dd617172", [][]string{{}, {}, {}, {}, {}, {"si"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageStructComponents", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_n = b.state(\"i\", (2n));\nb.enter(\"c0\");\no += b.component(\"dd617172.2\", ({\"Title\": (\"t & <b>\"), \"Actions\": ((a0) => (b) => b.component(\"dd617172.4\", a0))((\"ok\")), \"Footer\": ((b) => \"\"), \"Count\": 0n}));\nb.leave();\no += b.block(\"dd617172.5\", [v_n]);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
-	templstackui.RegisterUses("dd617172", map[int][]string{}, map[string]string{"github.com/yspoof/templstack/internal/coherence/pages/view/kit.Card": "42db18a1", "github.com/yspoof/templstack/internal/coherence/pages/view/kit.Note": "8d8ea96e", "github.com/yspoof/templstack/internal/coherence/pages/view/kit.cardFooter": "a02a7e1f", "github.com/yspoof/templstack/internal/coherence/pages/view/kit.cardFrame": "ccb10d5e"})
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageStructComponents", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_n = $.seed(b.state(\"i\", (2n)), [], \"395413c1:0\");\nb.enter(\"c0\");\no += b.component(\"dd617172.2\", ({\"Title\": (\"t & <b>\"), \"Actions\": ((a0) => (b) => b.component(\"dd617172.4\", a0))((\"ok\")), \"Footer\": ((b) => \"\"), \"Count\": 0n}));\nb.leave();\nb.vary(1);\no += b.block(\"dd617172.5\", [v_n]);\nb.vary(-1);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterUses("dd617172", map[int][]string{}, map[string]string{"github.com/yspoof/templstack/internal/coherence/pages/view/kit.Card": "4617d139", "github.com/yspoof/templstack/internal/coherence/pages/view/kit.Note": "8d8ea96e", "github.com/yspoof/templstack/internal/coherence/pages/view/kit.cardFooter": "40dc4bb1", "github.com/yspoof/templstack/internal/coherence/pages/view/kit.cardFrame": "3fecdf2f"})
 }

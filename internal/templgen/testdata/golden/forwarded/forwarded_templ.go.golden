@@ -41,27 +41,37 @@ func Page() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		count := State(ctx, 0)
-		open := State(ctx, false)
+		count := templstackref.SeedKeys(State(ctx, 0), "4eb762e1:0")
+		open := templstackref.SeedKeys(State(ctx, false), "4eb762e1:1")
 		dlg := Ref(ctx)
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = kit.Button(templstackref.OnRef(ctx, "click", "548ad52a.0", func() { count.Set(count.Get() + 1) }, count), "Add").Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = Box(templstackref.OnWindowRef(ctx, "keydown", "548ad52a.1", func(e Event) { open.Set(e.Key() == "Escape") }, open)).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = Box((templstackref.TriggerRef(ctx, "mount", "548ad52a.2", 0, nil, func() { count.Set(1) }, count))).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = kit.Dialog(Join(dlg.Attr(), templstackref.OnRef(ctx, "close", "548ad52a.3", func() { open.Set(false) }, open), templstackref.AttrRef(ctx, "title", "548ad52a.4", count.Get(), count))).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templstackref.VaryOut(ctx)
+			defer templstackref.VaryIn(ctx)
 			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
 			if !templ_7745c5c3_IsBuffer {
 				defer func() {
@@ -78,11 +88,15 @@ func Page() templ.Component {
 			}
 			return nil
 		})
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = Box(templstackref.TriggerRef(ctx, "visible", "548ad52a.5", 0, templstackref.Options(on.Once), func() { dlg.ShowModal() }, dlg)).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = Relay(templstackref.HandlerRef(ctx, "e", "dblclick", "548ad52a.6", templstackref.Options(on.Prevent), func() { count.Set(0) }, count)).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -191,7 +205,9 @@ func Relay(attrs templ.Attributer) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = kit.Button(attrs, "Relay").Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -219,7 +235,7 @@ func Busy(attrs templ.Attributer) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		busy := State(ctx, false)
+		busy := templstackref.SeedKeys(State(ctx, false), "ada4557f:0")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()

@@ -1,0 +1,43 @@
+package freshload
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Docs shows the document of URL state id, read in a statement (a render
+// key): a note (odd id) declares its note State under an if, before the
+// search State at the top level; a list (even id) declares its pick State
+// under an if after it. A value moves only from a State to itself: a link
+// from a note to a list starts the search again (its place moved), and the
+// note's text never lands in it; one from a note to another note keeps the
+// search and starts the note again.
+//
+//templstack:page
+templ Docs() {
+	{{ id := Query(ctx, "id", 1) }}
+	{{ n := id.Get() }}
+	{{ kind := docKind(n) }}
+	@ui.Head() {
+		<title>{ "Docs · " + kind + " " + strconv.Itoa(n) }</title>
+	}
+	<h1>{ "Docs · " + kind }</h1>
+	if kind == "note" {
+		{{ note := State(ctx, "") }}
+		<input id="docNote" data-local { Bind(note)... }/>
+	}
+	{{ search := State(ctx, "") }}
+	<input id="docSearch" type="search" data-local { Bind(search)... }/>
+	if kind == "list" {
+		{{ pick := State(ctx, "") }}
+		<input id="docPick" data-local { Bind(pick)... }/>
+	}
+	<nav class="docs">
+		<a id="docOne" href="/docs?id=1">Note 1</a>
+		<a id="docTwo" href="/docs?id=2">List 2</a>
+		<a id="docThree" href="/docs?id=3">Note 3</a>
+	</nav>
+}

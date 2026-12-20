@@ -245,10 +245,19 @@ an `<optgroup>` and the children given to a component:
   its select marks the option whose value the select holds`). A select
   without a binding keeps the `selected` you write.
 - A select with `f.Field` keeps the `selected` its options write, the form's
-  initial value (an edit form's), while nothing was sent; after a failed
-  submission exactly the option sent is selected and yours are not, so a
-  second submission sends what the visitor picked; a text no option holds
-  marks none, and the select shows its first option. Options a block
+  initial value (an edit form's), while nothing was sent for its field;
+  after a failed submission that sent a text for the field, exactly the
+  option that holds it, as sent, is selected, whatever the field's type (a
+  `bool` field's `<option value="false">` when `false` was sent), and yours
+  are not, so a second submission sends what the visitor picked. A field the
+  submission did not send keeps yours: a placeholder,
+  `<option disabled selected>Choose…</option>`, which the browser leaves out
+  of the form's data, still shows after a failure on another field. A text
+  sent that no option holds (an option removed since the page loaded, or a
+  forged request) marks none, yours neither, and the browser shows the
+  first enabled option. After `ui.Again` the field's value counts as sent
+  when the submission sent the field, the zero value too (`false`, `0`),
+  and a field it did not send keeps yours. Options a block
   inside the select renders (an `if` or a `for` over state there) are the
   exception: after a failed submission they show the author's initial
   option, not the one sent; put the whole select inside the block, or keep

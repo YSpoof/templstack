@@ -26,7 +26,13 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 // the search are URL state, read in a statement (render keys); the title
 // names the page; a GET form searches; the pager links carry the query. The
 // order is URL state read in markup alone, written by a bound select: a
-// change of it alone keeps the page.
+// change of it alone keeps the page. Its own State (a counter, a bound
+// note, Panel's open in another file) is kept across a pager link, back and
+// forward; the draft, seeded from the search, starts again from it when the
+// search changes, and so does picked, seeded from a Peek of it; Seeded's,
+// seeded from a parameter, shows what a fresh load shows; a row's open
+// State (ListRow, in a loop) is another one on each page of rows: never
+// kept.
 //
 //templstack:page
 func List() templ.Component {
@@ -55,6 +61,10 @@ func List() templ.Component {
 		page := templstackref.RenderKey(Query(ctx, "page", 1))
 		sort := Query(ctx, "sort", "az")
 		list := recipes.Get(ctx, q.Get(), page.Get())
+		count := templstackref.SeedKeys(State(ctx, 0), "8d52c2ee:0")
+		note := templstackref.SeedKeys(State(ctx, ""), "8d52c2ee:1")
+		draft := templstackref.SeedKeys(State(ctx, q.Get()), "8d52c2ee:2", "q")
+		picked := templstackref.SeedKeys(State(ctx, q.Peek()), "8d52c2ee:3", "q")
 		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
@@ -74,7 +84,7 @@ func List() templ.Component {
 			var templ_7745c5c3_Var3 string
 			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs("Recipes · page " + strconv.Itoa(list.Page))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `browser/e2e/freshload/list.templ`, Line: 25, Col: 55}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `browser/e2e/freshload/list.templ`, Line: 36, Col: 55}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 			if templ_7745c5c3_Err != nil {
@@ -97,7 +107,7 @@ func List() templ.Component {
 		var templ_7745c5c3_Var4 string
 		templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression(list.Q).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `browser/e2e/freshload/list.templ`, Line: 29, Col: 46}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `browser/e2e/freshload/list.templ`, Line: 40, Col: 46}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
 		if templ_7745c5c3_Err != nil {
@@ -199,6 +209,7 @@ func List() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		for _, r := range list.Rows {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<li data-templstack-key=\"")
 			if templ_7745c5c3_Err != nil {
@@ -207,7 +218,7 @@ func List() templ.Component {
 			var templ_7745c5c3_Var5 string
 			templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(r).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `browser/e2e/freshload/list.templ`, Line: 39, Col: 30}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `browser/e2e/freshload/list.templ`, Line: 50, Col: 30}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
 			if templ_7745c5c3_Err != nil {
@@ -217,12 +228,9 @@ func List() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var6 string
-			templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(r)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `browser/e2e/freshload/list.templ`, Line: 39, Col: 36}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
+			templstackref.VaryIn(ctx)
+			templ_7745c5c3_Err = ListRow(r).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -231,56 +239,147 @@ func List() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</ul><nav class=\"pager\" data-templstack-noscroll>")
+		templstackref.VaryOut(ctx)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</ul>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<button id=\"listMore\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "8811e749.1", func() { count.Set(count.Get() + 1) }, count))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, ">More</button> <span id=\"listCount\" data-local>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("8811e749.2", "count "+strconv.Itoa(count.Get()), count).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</span> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<input id=\"listNote\" data-local")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "input", templstackref.BindRef(ctx, note))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "> <span id=\"listDraft\" data-local>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("8811e749.3", "draft "+draft.Get(), draft).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</span> <span id=\"listPicked\" data-local>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("8811e749.4", "picked "+picked.Get(), picked).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</span>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = Panel().Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templstackref.VaryIn(ctx)
+		templ_7745c5c3_Err = Seeded(list.Page).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<nav class=\"pager\" data-templstack-noscroll>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for n := 1; n <= list.Pages; n++ {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<a id=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<a id=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var6 string
+			templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression("page" + strconv.Itoa(n)).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `browser/e2e/freshload/list.templ`, Line: 64, Col: 35}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "\" href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var7 string
-			templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression("page" + strconv.Itoa(n)).Resolve(ctx)
+			templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.URL("/list?q=" + url.QueryEscape(list.Q) + "&page=" + strconv.Itoa(n))).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `browser/e2e/freshload/list.templ`, Line: 44, Col: 35}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `browser/e2e/freshload/list.templ`, Line: 64, Col: 121}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "\" href=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var8 string
-			templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.URL("/list?q=" + url.QueryEscape(list.Q) + "&page=" + strconv.Itoa(n))).ResolveURL(ctx)
+			templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(strconv.Itoa(n))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `browser/e2e/freshload/list.templ`, Line: 44, Col: 121}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `browser/e2e/freshload/list.templ`, Line: 64, Col: 141}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\">")
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var9 string
-			templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(strconv.Itoa(n))
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `browser/e2e/freshload/list.templ`, Line: 44, Col: 141}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "</a>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "</a>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</nav>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "</nav>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -292,7 +391,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of list.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("8811e749", "[[(sort) => (\"order \" + sort.get()), [\"st\"]]]")
-	templstackref.RegisterCaptures("8811e749", [][]string{{"st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/browser/e2e/freshload.List", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_q = $.query(b, (\"q\"), \"t\", (\"\"), true);\nconst v_page = $.query(b, (\"page\"), \"i\", (1n), true);\nconst v_sort = $.query(b, (\"sort\"), \"t\", (\"az\"));\nconst v_list = ((recipes, q, page) => recipes.get(q.get(), page.get()))(c0, v_q, v_page);\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>\";\n    o += b.esc(((list_Page) => (\"Recipes \\u00b7 page \" + $.itoa(list_Page)))(v_list[\"Page\"]));\n    o += \"</title>\";\n    hd.push([\"title\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Recipes</h1><form id=\\\"search\\\"><input type=\\\"search\\\" name=\\\"q\\\" value=\\\"\";\no += b.esc(((list_Q) => list_Q)(v_list[\"Q\"]));\no += \"\\\"> <button>Search</button></form><select id=\\\"sort\\\"\";\no += b.bind(\"content\", ((sort) => sort)(v_sort), null, \"\");\no += \">\";\nb.openSelect();\no += \"<option value=\\\"az\\\"\";\no += b.optionSelected((\"az\"));\no += \">A to Z</option> <option value=\\\"za\\\"\";\no += b.optionSelected((\"za\"));\no += \">Z to A</option>\";\nb.closeSelect();\no += \"</select><p id=\\\"sorted\\\">\";\no += b.text(\"8811e749.0\", [v_sort]);\no += \"</p><ul>\";\n{\n  const s1 = ((list_Rows) => list_Rows)(v_list[\"Rows\"]);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_r = s1[i1];\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((r) => r)(v_r));\n    o += \"\\\">\";\n    o += b.esc(((r) => r)(v_r));\n  o += \"</li>\";\n  }\n}\no += \"</ul><nav class=\\\"pager\\\" data-templstack-noscroll>\";\n{\n  let v_n;\n  [v_n] = (() => { let n = 1n; return [n]; })();\n  for (let i1 = 0; ((n, list_Pages) => (n <= list_Pages))(v_n, v_list[\"Pages\"]); i1++, [v_n] = ((n) => { n = $.add(n, 1n); return [n]; })(v_n)) {\n    o += \"<a id=\\\"\";\n    o += b.esc(((n) => (\"page\" + $.itoa(n)))(v_n));\n    o += \"\\\" href=\\\"\";\n    o += b.esc(((list_Q, n) => $.url((((\"/list?q=\" + $.queryEscape(list_Q)) + \"&page=\") + $.itoa(n))))(v_list[\"Q\"], v_n));\n    o += \"\\\">\";\n    o += b.esc(((n) => $.itoa(n))(v_n));\n  o += \"</a>\";\n  }\n}\no += \"</nav>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nconst v_q = ((v) => ({ get: () => v }))($.readQuery($q, \"q\", \"t\", (\"\")));\nconst v_page = ((v) => ({ get: () => v }))($.readQuery($q, \"page\", \"i\", (1n)));\nreturn [[0, [((q) => q.get())(v_q), ((page) => page.get())(v_page)]]];\n}", []string{"recipes"}, func() []any { return []any{recipes} })
+	templstackui.RegisterScript("8811e749", "[[(sort) => (\"order \" + sort.get()), [\"st\"]], [(count) => () => { count.set($.add(count.get(), 1n)); }, [\"si\"]], [(count) => (\"count \" + $.itoa(count.get())), [\"si\"]], [(draft) => (\"draft \" + draft.get()), [\"st\"]], [(picked) => (\"picked \" + picked.get()), [\"st\"]]]")
+	templstackref.RegisterCaptures("8811e749", [][]string{{"st"}, {"si"}, {"si"}, {"st"}, {"st"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/browser/e2e/freshload.List", "(() => {\nconst k0 = () => (b, v_name) => {\nlet o = \"\";\nconst v_open = $.seed(b.state(\"b\", (false)), [], \"0074aac2:0\");\no += \"<button class=\\\"row\\\"\";\no += b.on(\"e\", \"click\", \"38b2cefc.3\", [v_open]);\no += \">\";\no += b.esc(((name) => name)(v_name));\no += \"</button> <span>\";\no += b.text(\"38b2cefc.4\", [v_open]);\no += \"</span>\";\nreturn o;\n};\nconst k1 = () => (b) => {\nlet o = \"\";\nconst v_open = $.seed(b.state(\"b\", (false)), [], \"e564c830:0\");\no += \"<button id=\\\"panelToggle\\\"\";\no += b.on(\"e\", \"click\", \"38b2cefc.0\", [v_open]);\no += \">Panel</button> <span id=\\\"panelOpen\\\" data-local>\";\no += b.text(\"38b2cefc.1\", [v_open]);\no += \"</span>\";\nreturn o;\n};\nconst k2 = () => (b, v_from) => {\nlet o = \"\";\nconst v_n = $.seed(b.state(\"i\", ((from) => from)(v_from)), null);\no += \"<span id=\\\"seeded\\\">\";\no += b.text(\"38b2cefc.2\", [v_n]);\no += \"</span>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_q = $.query(b, (\"q\"), \"t\", (\"\"), true);\nconst v_page = $.query(b, (\"page\"), \"i\", (1n), true);\nconst v_sort = $.query(b, (\"sort\"), \"t\", (\"az\"));\nconst v_list = ((recipes, q, page) => recipes.get(q.get(), page.get()))(c0, v_q, v_page);\nconst v_count = $.seed(b.state(\"i\", (0n)), [], \"8d52c2ee:0\");\nconst v_note = $.seed(b.state(\"t\", (\"\")), [], \"8d52c2ee:1\");\nconst v_draft = $.seed(b.state(\"t\", ((q) => q.get())(v_q)), [\"q\"], \"8d52c2ee:2\");\nconst v_picked = $.seed(b.state(\"t\", ((q) => $.peek(q))(v_q)), [\"q\"], \"8d52c2ee:3\");\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>\";\n    o += b.esc(((list_Page) => (\"Recipes \\u00b7 page \" + $.itoa(list_Page)))(v_list[\"Page\"]));\n    o += \"</title>\";\n    hd.push([\"title\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Recipes</h1><form id=\\\"search\\\"><input type=\\\"search\\\" name=\\\"q\\\" value=\\\"\";\no += b.esc(((list_Q) => list_Q)(v_list[\"Q\"]));\no += \"\\\"> <button>Search</button></form><select id=\\\"sort\\\"\";\no += b.bind(\"content\", ((sort) => sort)(v_sort), null, \"\");\no += \">\";\nb.openSelect();\no += \"<option value=\\\"az\\\"\";\no += b.optionSelected((\"az\"));\no += \">A to Z</option> <option value=\\\"za\\\"\";\no += b.optionSelected((\"za\"));\no += \">Z to A</option>\";\nb.closeSelect();\no += \"</select><p id=\\\"sorted\\\">\";\no += b.text(\"8811e749.0\", [v_sort]);\no += \"</p><ul>\";\nb.vary(1);\nb.enter(\"l0\");\n{\n  const s1 = ((list_Rows) => list_Rows)(v_list[\"Rows\"]);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_r = s1[i1];\n    b.enter(\"r\" + ((r) => r)(v_r));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((r) => r)(v_r));\n    o += \"\\\">\";\n    b.vary(1);\n    b.enter(\"c1\");\n    o += b.component(k0, ((r) => r)(v_r));\n    b.leave();\n    b.vary(-1);\n    o += \"</li>\";\n    b.leave();\n  }\n}\nb.leave();\nb.vary(-1);\no += \"</ul><button id=\\\"listMore\\\"\";\no += b.on(\"e\", \"click\", \"8811e749.1\", [v_count]);\no += \">More</button> <span id=\\\"listCount\\\" data-local>\";\no += b.text(\"8811e749.2\", [v_count]);\no += \"</span> <input id=\\\"listNote\\\" data-local\";\no += b.bind(\"value\", ((note) => note)(v_note), null, \"\");\no += \"> <span id=\\\"listDraft\\\" data-local>\";\no += b.text(\"8811e749.3\", [v_draft]);\no += \"</span> <span id=\\\"listPicked\\\" data-local>\";\no += b.text(\"8811e749.4\", [v_picked]);\no += \"</span>\";\nb.enter(\"c2\");\no += b.component(k1);\nb.leave();\nb.vary(1);\nb.enter(\"c3\");\no += b.component(k2, ((list_Page) => list_Page)(v_list[\"Page\"]));\nb.leave();\nb.vary(-1);\no += \"<nav class=\\\"pager\\\" data-templstack-noscroll>\";\nb.enter(\"l4\");\n{\n  let v_n;\n  [v_n] = (() => { let n = 1n; return [n]; })();\n  for (let i1 = 0; ((n, list_Pages) => (n <= list_Pages))(v_n, v_list[\"Pages\"]); i1++, [v_n] = ((n) => { n = $.add(n, 1n); return [n]; })(v_n)) {\n    b.enter(\"r\" + ((n) => (\"page\" + $.itoa(n)))(v_n));\n    o += \"<a id=\\\"\";\n    o += b.esc(((n) => (\"page\" + $.itoa(n)))(v_n));\n    o += \"\\\" href=\\\"\";\n    o += b.esc(((list_Q, n) => $.url((((\"/list?q=\" + $.queryEscape(list_Q)) + \"&page=\") + $.itoa(n))))(v_list[\"Q\"], v_n));\n    o += \"\\\">\";\n    o += b.esc(((n) => $.itoa(n))(v_n));\n    o += \"</a>\";\n    b.leave();\n  }\n}\nb.leave();\no += \"</nav>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nconst v_q = ((v) => ({ get: () => v }))($.readQuery($q, \"q\", \"t\", (\"\")));\nconst v_page = ((v) => ({ get: () => v }))($.readQuery($q, \"page\", \"i\", (1n)));\nreturn [[0, [((q) => q.get())(v_q), ((page) => page.get())(v_page)]]];\n}", []string{"recipes"}, func() []any { return []any{recipes} })
 }

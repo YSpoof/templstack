@@ -44,7 +44,7 @@ func List(rows []ListRow) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		pick := State(ctx, 0)
+		pick := templstackref.SeedKeys(State(ctx, 0), "b463493c:0")
 		for _, r := range rows {
 			{
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer

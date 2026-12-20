@@ -3,7 +3,9 @@
 const k0 = () => (b) => {
 let o = "";
 const v_playing = b.stored("m", ("playing"), "t", (""));
+b.vary(1);
 o += b.block("eee59660.8", [v_playing]);
+b.vary(-1);
 return o;
 };
 return [() => (b) => {
@@ -26,7 +28,9 @@ const v_s = b.stored("t", ("seen"), "b", (false));
 o += "<button type=\"button\"";
 o += b.on("e", "click", "eee59660.5", [v_s, v_tags]);
 o += ">seen</button> ";
+b.vary(1);
 o += b.block("eee59660.9", [v_s, v_tags]);
+b.vary(-1);
 return o;
 }, []];
 })();
@@ -46,7 +50,9 @@ return o;
 const k1 = () => (b) => {
 let o = "";
 const v_playing = b.stored("m", ("playing"), "t", (""));
+b.vary(1);
 o += b.block("eee59660.8", [v_playing]);
+b.vary(-1);
 return o;
 };
 return [() => (b) => {
@@ -70,7 +76,9 @@ o += "</p><ul>";
   }
 }
 o += "</ul>";
+b.vary(1);
 o += b.component(k0, ((playing) => playing)(v_playing));
+b.vary(-1);
 o += b.component(k1);
 return o;
 }, []];

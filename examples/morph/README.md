@@ -26,5 +26,5 @@ match by position, and a note stays at its place while the row moves.
 
 The update in place is the browser's, so the server test checks what makes it
 possible: the field is in every answer and every row has its key. Read
-`docs/shards.md` (Updated in place). After editing, regenerate:
+`docs/shardstate.md` (Updated in place). After editing, regenerate:
 `go run ./cmd/templstack generate examples/morph`.

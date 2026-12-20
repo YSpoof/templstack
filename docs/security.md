@@ -25,6 +25,20 @@ covers. A guarded page's answers tell no more than that list: they are a
 path's that names no page (`docs/securityanswers.md`). [`internal/render/payload.go`,
 `table.go`, `ui/assets.go`]
 
+The page echoes parts of the request in its signal table even where no markup
+shows them: the value of a `Query` key that is a render key
+(`docs/urlstate.md`, "Render keys") is written there although no marker reads
+it, and so is a `State` whose initial value comes from the request (a query
+value, a path parameter, a header) once a marker captures it or a shard
+makes it; a test that searches the whole response body for a query value
+finds it there. It cannot break out: the table is JSON (`encoding/json/v2`,
+which escapes `"`, `\` and the control characters U+0000 to U+001F, and
+writes invalid UTF-8 as U+FFFD) inside one comment `<!--ts= ...-->`, and
+`render.CommentEscaper` then writes every `-`, `<`, `>` and `&` as `\u002d`,
+`\u003c`, `\u003e` and `\u0026`, so no `-->`, `--!>`, `<!--` or `</script>`
+can occur in it; U+2028 and U+2029 stay as they are, harmless in a comment
+that `JSON.parse` reads.
+
 A block, an `if`, `for` or `switch` the browser renders again
 (`docs/structure.md`), publishes two things. Its code, in the expression table
 of its file: the markup and constants of its body, of every branch and of the
@@ -530,7 +544,7 @@ for that value. Use them only for text you wrote or sanitized yourself.
   address; `eval`, script text and `src`, and inline handler attributes get
   nothing from it. An element with an inline handler (`onclick="..."`) is
   replaced, not kept, when an update changes its handler
-  (`docs/shards.md`); a page whose `<html>` element's inline handlers
+  (`docs/shardstate.md`); a page whose `<html>` element's inline handlers
   differ from those of the page on screen loads as a document. A script of yours that uses a Trusted Types sink needs
   a policy of its own, its name added to `trusted-types`. A `trusted-types`
   list without `templstack` refuses the policy: one console error names the
@@ -707,7 +721,7 @@ for a name, `examples/form_rows` bounds its rows and amounts [`ui/cookie.go`,
 
 ## Kept elements
 
-`docs/shards.md`, "Kept elements and content from user data"
+`docs/shardstate.md`, "Kept elements and content from user data"
 [`browser/keep.js`, `browser/keepPage.js`].
 
 A `data-templstack-keep` counts only with the token of the render it came with,

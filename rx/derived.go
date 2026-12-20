@@ -61,6 +61,13 @@ func (c Computed[T]) Get() T {
 	return c.state.value
 }
 
+// Peek returns the current value, as Get does, without following it: see
+// Signal.Peek. Nothing shows a later change of a peeked value unless you
+// write it, with an Effect.
+func (c Computed[T]) Peek() T {
+	return c.state.value
+}
+
 func (c Computed[T]) owner() *render.Context { return c.state.rc }
 
 // derivedCapture is implemented by every Computed[T], so that the payload

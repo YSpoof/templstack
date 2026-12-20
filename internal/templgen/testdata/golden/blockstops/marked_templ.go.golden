@@ -11,6 +11,8 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import . "github.com/yspoof/templstack/rx"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 // serverOnly renders on the server only.
 //
 //templstack:server
@@ -70,12 +72,16 @@ func MarkedStops() templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		n := State(ctx, 0)
+		templstackref.VaryIn(ctx)
 		if n.Get() > 1 {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = serverOnly(1, 2, 3, n.Get()).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }

@@ -44,7 +44,7 @@ func Rows(n int) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		sel := State(ctx, 0)
+		sel := templstackref.SeedKeys(State(ctx, 0), "80a2ba30:0")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<table class=\"rows\"><thead><tr><th>ID</th><th>Name</th><th>Owner</th><th>Amount</th><th>Due</th><th>Status</th><th>Link</th><th>Active</th><th>Action</th></tr></thead> <tbody>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

@@ -93,7 +93,7 @@ type resourceResult struct {
 var codeModuleName = regexp.MustCompile(`^code-[0-9a-f]{24}\.js$`)
 
 // parseTable reads a table's JSON by the checks of the browser's
-// parseTable: an object of the members s, f, m, r, l, v, d and o only, arrays; each
+// parseTable: an object of the members s, f, m, r, l, v, d, o and k only, arrays; each
 // signal entry [id, TYPE, value] or with a binding, each derived entry
 // [id, "=", REF, PAYLOAD], each identity once; each form entry
 // [NAME, ERRORS] or [NAME, KEY, ERRORS] with a name, a key and string
@@ -104,8 +104,9 @@ var codeModuleName = regexp.MustCompile(`^code-[0-9a-f]{24}\.js$`)
 // development render, v, [FILE,
 // PAYLOAD, READS] with a view module's name, an array, and an array of
 // resource entries as r's; each form descriptor of d well formed, each name
-// once (formDescriptorsOK); the outcome of o (formOutcomesOK). A repeated member counts last, as JSON.parse
-// keeps it.
+// once (formDescriptorsOK); the outcome of o (formOutcomesOK); the page
+// region's States of k (keepEntriesOK). A repeated member counts last, as
+// JSON.parse keeps it.
 func parseTable(text string) (parsedTable, bool) {
 	var members map[string]jsontext.Value
 	if json.Unmarshal([]byte(text), &members, jsontext.AllowDuplicateNames(true)) != nil || members == nil {
@@ -114,7 +115,7 @@ func parseTable(text string) (parsedTable, bool) {
 	lists := map[string][]jsontext.Value{}
 	for name, v := range members {
 		var list []jsontext.Value
-		if !slices.Contains([]string{"s", "f", "m", "r", "l", "v", "d", "o"}, name) || v.Kind() != '[' || json.Unmarshal(v, &list) != nil {
+		if !slices.Contains([]string{"s", "f", "m", "r", "l", "v", "d", "o", "k"}, name) || v.Kind() != '[' || json.Unmarshal(v, &list) != nil {
 			return parsedTable{}, false
 		}
 		lists[name] = list
@@ -151,10 +152,31 @@ func parseTable(text string) (parsedTable, bool) {
 	if view, has := lists["v"]; has && !viewMemberOK(view) {
 		return parsedTable{}, false
 	}
-	if !formDescriptorsOK(lists["d"]) || !formOutcomesOK(lists["o"]) {
+	if !formDescriptorsOK(lists["d"]) || !formOutcomesOK(lists["o"]) || !keepEntriesOK(lists["k"]) {
 		return parsedTable{}, false
 	}
 	return tbl, true
+}
+
+// keepEntriesOK reports whether the entries of member k are well formed:
+// [ID, TYPE, SITE, KEYS] with an identity of the page region's scope, each
+// once, a type that is not empty, a site, and KEYS null or an array of keys
+// (checkKeep in browser/signalTable.js).
+func keepEntriesOK(list []jsontext.Value) bool {
+	seen := map[string]bool{}
+	for _, e := range list {
+		var m []jsontext.Value
+		var id, typ, site string
+		var keys []string
+		if e.Kind() != '[' || json.Unmarshal(e, &m) != nil || len(m) != 4 || json.Unmarshal(m[0], &id) != nil || !strings.HasPrefix(id, RegionInstance+":") || seen[id] {
+			return false
+		}
+		if _, ok := IdentityKey(m[0]); !ok || json.Unmarshal(m[1], &typ) != nil || typ == "" || m[2].Kind() != '"' || json.Unmarshal(m[2], &site) != nil || m[3].Kind() != 'n' && (m[3].Kind() != '[' || json.Unmarshal(m[3], &keys) != nil) {
+			return false
+		}
+		seen[id] = true
+	}
+	return true
 }
 
 // liveEntries reads the entries of member l, [NAME, GEN] with a name that

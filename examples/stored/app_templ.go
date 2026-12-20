@@ -326,7 +326,9 @@ func Products() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = Heart(all[0].ID).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -334,6 +336,7 @@ func Products() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		for _, p := range all {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<li class=\"card\">")
 			if templ_7745c5c3_Err != nil {
@@ -352,11 +355,15 @@ func Products() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = Heart(p.ID).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = Seen(p.ID).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -365,6 +372,7 @@ func Products() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</ul>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -450,5 +458,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("63f7bfba", "[[(closed) => closed.get(), [\"sb\"]], [(closed) => () => { closed.set(true); }, [\"sb\"]], [(playing) => playing.get(), [\"st\"]], [(playing) => () => { playing.set(\"p3\"); }, [\"st\"]], [(favs, id$1) => { const toggle = (ids, id) => { for (let range$ = ids, for$ = 0n; for$ < range$.length; for$++) { let i = for$; let x = range$[for$]; { if ((x === id)) { return $.remove(ids, i); } } } return $.append(ids, [id]); }; return () => { favs.set(toggle(favs.get(), id$1)); }; }, [\"s[t]\", \"t\"]], [(favs, id$1) => { const has = (ids, id) => { for (let range$ = ids, for$ = 0n; for$ < range$.length; for$++) { let x = range$[for$]; { if ((x === id)) { return true; } } } return false; }; return has(favs.get(), id$1); }, [\"s[t]\", \"t\"]], [(favs, id$2) => { const pressed = (ids, id) => { if (has(ids, id)) { return \"true\"; } return \"false\"; }; const has = (ids$1, id$1) => { for (let range$ = ids$1, for$ = 0n; for$ < range$.length; for$++) { let x = range$[for$]; { if ((x === id$1)) { return true; } } } return false; }; return pressed(favs.get(), id$2); }, [\"s[t]\", \"t\"]], [(seen) => () => { seen.set(true); }, [\"sb\"]], [(seen) => $.cond(seen.get(), \"Seen\", \"Mark seen\"), [\"sb\"]]]")
 	templstackref.RegisterCaptures("63f7bfba", [][]string{{"sb"}, {"sb"}, {"st"}, {"st"}, {"s[t]", "t"}, {"s[t]", "t"}, {"s[t]", "t"}, {"sb"}, {"sb"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/stored.Products", "(() => {\nconst k0 = () => (b, v_id) => {\nlet o = \"\";\nconst v_favs = b.stored(\"l\", (\"favorites\"), \"[t]\", ([]));\no += \"<button type=\\\"button\\\" data-id=\\\"\";\no += b.esc(((id) => id)(v_id));\no += \"\\\"\";\no += b.on(\"e\", \"click\", \"63f7bfba.4\", [v_favs, v_id]);\no += b.classes(\"heart\", [[\"on\", \"63f7bfba.5\", [v_favs, v_id]]]);\no += b.attr(\"aria-pressed\", false, \"63f7bfba.6\", [v_favs, v_id]);\no += \">\\u2665</button>\";\nreturn o;\n};\nconst k1 = () => (b, v_id) => {\nlet o = \"\";\nconst v_seen = b.stored(\"t\", ((id) => (\"stored:seen:\" + id))(v_id), \"b\", (false));\no += \"<button type=\\\"button\\\" class=\\\"seen\\\" data-id=\\\"\";\no += b.esc(((id) => id)(v_id));\no += \"\\\"\";\no += b.on(\"e\", \"click\", \"63f7bfba.7\", [v_seen]);\no += \">\";\no += b.text(\"63f7bfba.8\", [v_seen]);\no += \"</button>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_all = ((catalogue) => catalogue.get())(c0);\no += \"<h1>Products</h1><p class=\\\"featured\\\">Featured: \";\no += b.esc(((all) => $.index(all, 0n).Name)(v_all));\no += \" \";\no += b.component(k0, ((all) => $.index(all, 0n).ID)(v_all));\no += \"</p><ul class=\\\"cards\\\">\";\n{\n  const s1 = ((all) => all)(v_all);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_p = s1[i1];\n    o += \"<li class=\\\"card\\\">\";\n    o += b.esc(((p_Name) => p_Name)(v_p[\"Name\"]));\n    o += \" \";\n    o += b.component(k0, ((p_ID) => p_ID)(v_p[\"ID\"]));\n    o += b.component(k1, ((p_ID) => p_ID)(v_p[\"ID\"]));\n  o += \"</li>\";\n  }\n}\no += \"</ul>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"catalogue"}, func() []any { return []any{catalogue} })
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/stored.Products", "(() => {\nconst k0 = () => (b, v_id) => {\nlet o = \"\";\nconst v_favs = b.stored(\"l\", (\"favorites\"), \"[t]\", ([]));\no += \"<button type=\\\"button\\\" data-id=\\\"\";\no += b.esc(((id) => id)(v_id));\no += \"\\\"\";\no += b.on(\"e\", \"click\", \"63f7bfba.4\", [v_favs, v_id]);\no += b.classes(\"heart\", [[\"on\", \"63f7bfba.5\", [v_favs, v_id]]]);\no += b.attr(\"aria-pressed\", false, \"63f7bfba.6\", [v_favs, v_id]);\no += \">\\u2665</button>\";\nreturn o;\n};\nconst k1 = () => (b, v_id) => {\nlet o = \"\";\nconst v_seen = b.stored(\"t\", ((id) => (\"stored:seen:\" + id))(v_id), \"b\", (false));\no += \"<button type=\\\"button\\\" class=\\\"seen\\\" data-id=\\\"\";\no += b.esc(((id) => id)(v_id));\no += \"\\\"\";\no += b.on(\"e\", \"click\", \"63f7bfba.7\", [v_seen]);\no += \">\";\no += b.text(\"63f7bfba.8\", [v_seen]);\no += \"</button>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_all = ((catalogue) => catalogue.get())(c0);\no += \"<h1>Products</h1><p class=\\\"featured\\\">Featured: \";\no += b.esc(((all) => $.index(all, 0n).Name)(v_all));\no += \" \";\nb.vary(1);\no += b.component(k0, ((all) => $.index(all, 0n).ID)(v_all));\nb.vary(-1);\no += \"</p><ul class=\\\"cards\\\">\";\nb.vary(1);\n{\n  const s1 = ((all) => all)(v_all);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_p = s1[i1];\n    o += \"<li class=\\\"card\\\">\";\n    o += b.esc(((p_Name) => p_Name)(v_p[\"Name\"]));\n    o += \" \";\n    b.vary(1);\n    o += b.component(k0, ((p_ID) => p_ID)(v_p[\"ID\"]));\n    b.vary(-1);\n    b.vary(1);\n    o += b.component(k1, ((p_ID) => p_ID)(v_p[\"ID\"]));\n    b.vary(-1);\n  o += \"</li>\";\n  }\n}\nb.vary(-1);\no += \"</ul>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"catalogue"}, func() []any { return []any{catalogue} })
 }

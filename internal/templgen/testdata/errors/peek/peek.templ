@@ -1,0 +1,34 @@
+package peek
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+templ Show(n int) {
+	<i>{ strconv.Itoa(n) }</i>
+}
+
+templ Peeks() {
+	{{ n := State(ctx, 1) }}
+	{{ seed := State(ctx, n.Peek()) }}
+	<p>{ strconv.Itoa(n.Peek()) }</p>
+	<p title={ strconv.Itoa(n.Peek()) }></p>
+	if n.Peek() > 1 {
+		<b>big</b>
+	}
+	if n.Get() > 2 {
+		{{ m := n.Peek() }}
+		<i>{ strconv.Itoa(m) }</i>
+		<i>{ strconv.Itoa(func() int { return n.Peek() }()) }</i>
+		<button { on.Click(func() { seed.Set(n.Peek()) })... }>peek in a block</button>
+	}
+	{{ f := func() int { return n.Peek() } }}
+	{{ g := f() }}
+	<i>{ strconv.Itoa(g) } { strconv.Itoa(f()) }</i>
+	@Show(n.Peek())
+	@Effect(n.Peek(), func(v int) { seed.Set(v + n.Peek()) })
+	<button { on.Click(func() { seed.Set(n.Peek()) })... }>peek</button>
+}

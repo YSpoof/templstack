@@ -67,7 +67,8 @@ func ShardHandles(s string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "8bbd0ce0:0")
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "76851624.10", shown, panelShard, s, laterShard); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -162,7 +163,9 @@ func ShardHandles(s string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = shardBusy(panelShard, s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -171,6 +174,7 @@ func ShardHandles(s string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -309,6 +313,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of cases_shards.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("76851624", "[[(panelShard) => $.formatBool(panelShard.pending()), [\"h\"]], [(panelShard) => panelShard.failed(), [\"h\"]], [(panelShard, laterShard) => () => { panelShard.refresh(); laterShard.refresh(); }, [\"h\", \"h\"]], [(sh) => $.formatBool(sh.pending()), [\"h\"]], [(sh) => sh.failed(), [\"h\"]], [(panelShard) => (!panelShard.pending()), [\"h\"]], [(panelShard) => () => { panelShard.refresh(); }, [\"h\"]], [(laterShard) => laterShard.failed(), [\"h\"]], [() => (b, v_sh, v_s) => {\nlet o = \"\";\no += \"<b\";\no += b.attr(\"aria-busy\", false, \"76851624.3\", [v_sh]);\no += \">\";\no += b.esc(((s) => s)(v_s));\no += \" \";\no += b.text(\"76851624.4\", [v_sh]);\no += \"</b>\";\nreturn o;\n}, []], [() => (b, v_panelShard, v_laterShard) => {\nlet o = \"\";\no += \"<em\";\no += b.attr(\"hidden\", false, \"76851624.5\", [v_panelShard]);\no += b.on(\"e\", \"click\", \"76851624.6\", [v_panelShard]);\no += \">\";\no += b.text(\"76851624.7\", [v_laterShard]);\no += \"</em>\";\nreturn o;\n}, []], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p\";\n  o += b.attr(\"aria-busy\", false, \"76851624.0\", [c1]);\n  o += \" title=\\\"\";\n  o += b.esc(((s) => s)(c2));\n  o += \"\\\">\";\n  o += b.text(\"76851624.1\", [c1]);\n  o += \"</p><button type=\\\"button\\\"\";\n  o += b.on(\"e\", \"click\", \"76851624.2\", [c1, c3]);\n  o += \">\";\n  o += b.esc(((s) => s)(c2));\n  o += \"</button>\";\n  o += b.component(\"76851624.8\", c1, ((s) => s)(c2));\n  o += b.component(\"76851624.9\", c1, c3);\n}\nreturn o;\n}, [\"sb\", \"h\", \"t\", \"h\"]]]")
+	templstackui.RegisterScript("76851624", "[[(panelShard) => $.formatBool(panelShard.pending()), [\"h\"]], [(panelShard) => panelShard.failed(), [\"h\"]], [(panelShard, laterShard) => () => { panelShard.refresh(); laterShard.refresh(); }, [\"h\", \"h\"]], [(sh) => $.formatBool(sh.pending()), [\"h\"]], [(sh) => sh.failed(), [\"h\"]], [(panelShard) => (!panelShard.pending()), [\"h\"]], [(panelShard) => () => { panelShard.refresh(); }, [\"h\"]], [(laterShard) => laterShard.failed(), [\"h\"]], [() => (b, v_sh, v_s) => {\nlet o = \"\";\no += \"<b\";\no += b.attr(\"aria-busy\", false, \"76851624.3\", [v_sh]);\no += \">\";\no += b.esc(((s) => s)(v_s));\no += \" \";\no += b.text(\"76851624.4\", [v_sh]);\no += \"</b>\";\nreturn o;\n}, []], [() => (b, v_panelShard, v_laterShard) => {\nlet o = \"\";\no += \"<em\";\no += b.attr(\"hidden\", false, \"76851624.5\", [v_panelShard]);\no += b.on(\"e\", \"click\", \"76851624.6\", [v_panelShard]);\no += \">\";\no += b.text(\"76851624.7\", [v_laterShard]);\no += \"</em>\";\nreturn o;\n}, []], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p\";\n  o += b.attr(\"aria-busy\", false, \"76851624.0\", [c1]);\n  o += \" title=\\\"\";\n  o += b.esc(((s) => s)(c2));\n  o += \"\\\">\";\n  o += b.text(\"76851624.1\", [c1]);\n  o += \"</p><button type=\\\"button\\\"\";\n  o += b.on(\"e\", \"click\", \"76851624.2\", [c1, c3]);\n  o += \">\";\n  o += b.esc(((s) => s)(c2));\n  o += \"</button>\";\n  b.vary(1);\n  o += b.component(\"76851624.8\", c1, ((s) => s)(c2));\n  b.vary(-1);\n  o += b.component(\"76851624.9\", c1, c3);\n}\nreturn o;\n}, [\"sb\", \"h\", \"t\", \"h\"]]]")
 	templstackref.RegisterCaptures("76851624", [][]string{{"h"}, {"h"}, {"h", "h"}, {"h"}, {"h"}, {"h"}, {"h"}, {"h"}, {}, {}, {"sb", "h", "t", "h"}})
 }

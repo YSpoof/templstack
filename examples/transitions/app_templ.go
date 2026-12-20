@@ -94,7 +94,7 @@ func Search() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		query := State(ctx, "")
+		query := templstackref.SeedKeys(State(ctx, ""), "b51b2a68:0")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<h1>View transitions</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -190,5 +190,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of app.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/transitions.Search", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_query = b.state(\"t\", (\"\"));\no += \"<h1>View transitions</h1><input type=\\\"search\\\" class=\\\"query\\\" placeholder=\\\"Search the words\\\"\";\no += b.bind(\"value\", ((query) => query)(v_query), null, \"\");\no += \"><section data-templstack-transition>\";\no += b.island(\"component\", \"transitions.results\", [((query) => query)(v_query)], null);\no += \"</section>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/transitions.Search", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_query = $.seed(b.state(\"t\", (\"\")), [], \"b51b2a68:0\");\no += \"<h1>View transitions</h1><input type=\\\"search\\\" class=\\\"query\\\" placeholder=\\\"Search the words\\\"\";\no += b.bind(\"value\", ((query) => query)(v_query), null, \"\");\no += \"><section data-templstack-transition>\";\no += b.island(\"component\", \"transitions.results\", [((query) => query)(v_query)], null);\no += \"</section>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

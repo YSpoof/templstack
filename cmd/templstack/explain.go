@@ -13,7 +13,8 @@ import (
 // by pattern, PATTERN  COMPONENT  VERDICT (pageVerdict), and then how many
 // pages have each mode. A page whose view navigates in the browser gets a
 // note line for each resource read its view evaluates itself
-// (Verdict.Notes), whose whole result then reaches the browser.
+// (Verdict.Notes), whose whole result then reaches the browser; every page
+// a line for each of its render keys (printRenderKeys).
 func (c *command) explain(w io.Writer) {
 	verdicts := c.gen.Verdicts()
 	var total rule
@@ -36,6 +37,7 @@ func (c *command) explain(w io.Writer) {
 					fmt.Fprintf(w, "  note: the view reads %s: its whole result and every branch that depends on it reach the browser on a navigation\n", note)
 				}
 			}
+			printRenderKeys(w, c.renderKeys(p.Component))
 		}
 		fmt.Fprintf(w, "pages: %d; SSR+CSR: %d (%d navigate through the server); ssr=false: %d; csr=false: %d; server: %d (views navigate after ui.ServerNavigation(false) only); "+
 			"marked //templstack:server: %d (todo: %d); not universal: %d\n",
@@ -55,14 +57,15 @@ func (c *command) explain(w io.Writer) {
 // explainComponents prints, for each package generated, whether blocks
 // and pages' views of other packages render each of its components in the
 // browser: NAME  browser, with "(views only: has a block)" for one that
-// renders a block of its own, or NAME  server: STOP (at PLACE); then how
-// many render in the browser.
+// renders a block of its own, or NAME  server: STOP (at PLACE), and below
+// a component that is not a page its render keys (a page's are under the
+// page); then how many render in the browser.
 func (c *command) explainComponents(w io.Writer) {
 	split := func(v templgen.ComponentVerdict) (pkg, name string) {
 		i := strings.LastIndexByte(v.Component, '.')
 		return v.Component[:i], v.Component[i+1:]
 	}
-	verdicts := c.gen.ComponentVerdicts()
+	verdicts, pages := c.gen.ComponentVerdicts(), c.gen.Verdicts()
 	for i := 0; i < len(verdicts); {
 		pkg, _ := split(verdicts[i])
 		fmt.Fprintf(w, "components of %s\n", pkg)
@@ -76,13 +79,16 @@ func (c *command) explainComponents(w io.Writer) {
 			switch v := verdicts[i]; {
 			case v.Stop != "":
 				fmt.Fprintf(w, "%s  server: %s\n", name, v.Stop)
-				continue
 			case v.ViewsOnly:
 				fmt.Fprintf(w, "%s  browser (views only: has a block)\n", name)
+				browser++
 			default:
 				fmt.Fprintf(w, "%s  browser\n", name)
+				browser++
 			}
-			browser++
+			if _, page := pages[verdicts[i].Component]; !page {
+				printRenderKeys(w, c.renderKeys(verdicts[i].Component))
+			}
 		}
 		fmt.Fprintf(w, "components rendered in the browser: %d of %d\n", browser, n)
 	}

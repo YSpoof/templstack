@@ -48,7 +48,7 @@ func Search() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		query := State(ctx, "")
+		query := templstackref.SeedKeys(State(ctx, ""), "1e611257:0")
 		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
@@ -176,12 +176,14 @@ func Results(query Signal[string], limit int) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		if query.Get() == "fail" {
 			templ_7745c5c3_Err = ui.Fail(http.StatusBadGateway).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<ul class=\"matches\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -219,5 +221,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("034caf03", "[[(results) => (!results.pending()), [\"h\"]], [(results) => results.failed(), [\"h\"]]]")
 	templstackref.RegisterCaptures("034caf03", [][]string{{"h"}, {"h"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/shards.Search", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_query = b.state(\"t\", (\"\"));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Shards</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Search</h1><input type=\\\"text\\\" class=\\\"query\\\" placeholder=\\\"Search the words\\\"\";\no += b.bind(\"value\", ((query) => query)(v_query), null, \"\");\no += \"> <span class=\\\"spinner\\\"\";\no += b.attr(\"hidden\", false, \"034caf03.0\", [c0]);\no += \">searching\\u2026</span> <span class=\\\"failed\\\">\";\no += b.text(\"034caf03.1\", [c0]);\no += \"</span><div class=\\\"first\\\">\";\no += b.island(\"component\", \"shards.results\", [((query) => query)(v_query), (5n)], null);\no += \"</div><div class=\\\"second\\\">\";\no += b.island(\"component\", \"shards.results\", [((query) => query)(v_query), (2n)], null);\no += \"</div>\";\nreturn o;\n}, [\"h\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"shards.results"}, func() []any { return []any{"shards.results"} })
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/shards.Search", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_query = $.seed(b.state(\"t\", (\"\")), [], \"1e611257:0\");\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Shards</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Search</h1><input type=\\\"text\\\" class=\\\"query\\\" placeholder=\\\"Search the words\\\"\";\no += b.bind(\"value\", ((query) => query)(v_query), null, \"\");\no += \"> <span class=\\\"spinner\\\"\";\no += b.attr(\"hidden\", false, \"034caf03.0\", [c0]);\no += \">searching\\u2026</span> <span class=\\\"failed\\\">\";\no += b.text(\"034caf03.1\", [c0]);\no += \"</span><div class=\\\"first\\\">\";\no += b.island(\"component\", \"shards.results\", [((query) => query)(v_query), (5n)], null);\no += \"</div><div class=\\\"second\\\">\";\no += b.island(\"component\", \"shards.results\", [((query) => query)(v_query), (2n)], null);\no += \"</div>\";\nreturn o;\n}, [\"h\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"shards.results"}, func() []any { return []any{"shards.results"} })
 }

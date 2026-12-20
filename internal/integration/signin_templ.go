@@ -136,7 +136,9 @@ func SignIn() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = signInWithACall(v.Next).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -164,9 +166,9 @@ func signInWithACall(next string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		name := State(ctx, "")
-		password := State(ctx, "")
-		wrong := State(ctx, false)
+		name := templstackref.SeedKeys(State(ctx, ""), "80b51ccd:0")
+		password := templstackref.SeedKeys(State(ctx, ""), "80b51ccd:1")
+		wrong := templstackref.SeedKeys(State(ctx, false), "80b51ccd:2")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<section class=\"card\" id=\"signinCall\"><h2>Sign in with a call</h2>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

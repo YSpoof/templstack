@@ -640,7 +640,7 @@ the block removes the mark, because the morph makes the row equal to its render.
   adds does not show; write the mark as a `data-*` name when the render also changes `class`.
 
 A library that moves rows or adds elements of its own inside them (drag and drop) is kept in a shard
-(`docs/shards.md`). The rules, and what they cost: `docs/scripts.md`, "What a block keeps when it renders again".
+(`docs/shardstate.md`). The rules, and what they cost: `docs/scripts.md`, "What a block keeps when it renders again".
 
 ### 3.23 Client-only state a layout and its pages share
 

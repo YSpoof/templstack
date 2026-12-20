@@ -33,6 +33,7 @@ func pageToggle(open bool, start int) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		if open {
 			n := State(ctx, start)
 			{
@@ -70,6 +71,7 @@ func pageToggle(open bool, start int) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }
@@ -114,15 +116,17 @@ func PageSiblings() templ.Component {
 		y0 := qy.Get()
 		n0 := qn.Get()
 		editing := qe.Get()
-		shown := State(ctx, true)
-		a := State(ctx, qa.Get())
-		b := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "54e707f7:0")
+		a := templstackref.SeedKeys(State(ctx, qa.Get()), "54e707f7:1", "a")
+		b := templstackref.SeedKeys(State(ctx, true), "54e707f7:2")
 		todo := State(ctx, RowNames.Get(ctx, qt.Get()))
 		done := State(ctx, RowNames.Get(ctx, qd.Get()))
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "2ef6cbd0.6", shown, a, b, y0, todo, editing, done, n0); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
+			templstackref.VaryIn(ctx)
 			if a.Get() {
 				x := State(ctx, 1)
 				{
@@ -160,10 +164,12 @@ func PageSiblings() templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, " ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			if b.Get() {
 				y := State(ctx, y0)
 				{
@@ -201,10 +207,12 @@ func PageSiblings() templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, " <ul>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -275,6 +283,7 @@ func PageSiblings() templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -282,6 +291,7 @@ func PageSiblings() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -352,6 +362,7 @@ func PageSiblings() templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -359,15 +370,20 @@ func PageSiblings() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = pageToggle(a.Get(), 30).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = pageToggle(true, n0).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -379,7 +395,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of siblings.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("2ef6cbd0", "[[(n) => n.get(), [\"si\"]], [(x) => x.get(), [\"si\"]], [(y) => y.get(), [\"si\"]], [(on) => on.get(), [\"sb\"]], [(on) => on.get(), [\"sb\"]], [() => (b, v_open, v_start) => {\nlet o = \"\";\nif (((open) => open)(v_open)) {\n  b.enter(\"i0b0\");\n  const v_n = b.state(\"i\", ((start) => start)(v_start));\n  o += \"<input type=\\\"number\\\"\";\n  o += b.bind(\"value\", ((n) => n)(v_n), null, \"\");\n  o += \"> <em>\";\n  o += b.text(\"2ef6cbd0.0\", [v_n]);\n  o += \"</em>\";\n  b.leave();\n}\nreturn o;\n}, []], [(c0, c1, c2, c3, c4, c5, c6, c7) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  if (((a) => a.get())(c1)) {\n    b.enter(\"i1b0\");\n    const v_x = b.state(\"i\", (1n));\n    o += \"<input type=\\\"number\\\"\";\n    o += b.bind(\"value\", ((x) => x)(v_x), null, \"\");\n    o += \"> <i>\";\n    o += b.text(\"2ef6cbd0.1\", [v_x]);\n    o += \"</i>\";\n    b.leave();\n  }\n  o += \" \";\n  if (((b) => b.get())(c2)) {\n    b.enter(\"i2b0\");\n    const v_y = b.state(\"i\", ((y0) => y0)(c3));\n    o += \"<input type=\\\"number\\\"\";\n    o += b.bind(\"value\", ((y) => y)(v_y), null, \"\");\n    o += \"> <u>\";\n    o += b.text(\"2ef6cbd0.2\", [v_y]);\n    o += \"</u>\";\n    b.leave();\n  }\n  o += \" <ul>\";\n  b.enter(\"l3\");\n  o += b.list();\n  {\n    const s2 = ((todo) => todo.get())(c4);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_k = s2[i2];\n      b.row(o.length, ((k) => k)(v_k));\n      o += \"<li id=\\\"\";\n      o += b.esc(((k) => (\"t-\" + k))(v_k));\n      o += \"\\\" data-templstack-key=\\\"\";\n      o += b.esc(((k) => k)(v_k));\n      o += \"\\\">\";\n      const v_on = b.state(\"b\", ((k, editing) => (k === editing))(v_k, c5));\n      o += \"<input type=\\\"checkbox\\\"\";\n      o += b.bind(\"checked\", ((on) => on)(v_on), null, \"\");\n      o += \"> \";\n      o += b.text(\"2ef6cbd0.3\", [v_on]);\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  o += \"</ul><ol>\";\n  b.enter(\"l4\");\n  o += b.list();\n  {\n    const s2 = ((done) => done.get())(c6);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_k_2 = s2[i2];\n      b.row(o.length, ((k) => k)(v_k_2));\n      o += \"<li id=\\\"\";\n      o += b.esc(((k) => (\"d-\" + k))(v_k_2));\n      o += \"\\\" data-templstack-key=\\\"\";\n      o += b.esc(((k) => k)(v_k_2));\n      o += \"\\\">\";\n      const v_on_2 = b.state(\"b\", (false));\n      o += \"<input type=\\\"checkbox\\\"\";\n      o += b.bind(\"checked\", ((on) => on)(v_on_2), null, \"\");\n      o += \"> \";\n      o += b.text(\"2ef6cbd0.4\", [v_on_2]);\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  o += \"</ol>\";\n  b.enter(\"c5\");\n  o += b.component(\"2ef6cbd0.5\", ((a) => a.get())(c1), (30n));\n  b.leave();\n  b.enter(\"c6\");\n  o += b.component(\"2ef6cbd0.5\", (true), ((n0) => n0)(c7));\n  b.leave();\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"sb\", \"sb\", \"i\", \"s[t]\", \"t\", \"s[t]\", \"i\"]]]")
+	templstackui.RegisterScript("2ef6cbd0", "[[(n) => n.get(), [\"si\"]], [(x) => x.get(), [\"si\"]], [(y) => y.get(), [\"si\"]], [(on) => on.get(), [\"sb\"]], [(on) => on.get(), [\"sb\"]], [() => (b, v_open, v_start) => {\nlet o = \"\";\nb.vary(1);\nif (((open) => open)(v_open)) {\n  b.enter(\"i0b0\");\n  const v_n = $.seed(b.state(\"i\", ((start) => start)(v_start)), null);\n  o += \"<input type=\\\"number\\\"\";\n  o += b.bind(\"value\", ((n) => n)(v_n), null, \"\");\n  o += \"> <em>\";\n  o += b.text(\"2ef6cbd0.0\", [v_n]);\n  o += \"</em>\";\n  b.leave();\n}\nb.vary(-1);\nreturn o;\n}, []], [(c0, c1, c2, c3, c4, c5, c6, c7) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  b.vary(1);\n  if (((a) => a.get())(c1)) {\n    b.enter(\"i1b0\");\n    const v_x = $.seed(b.state(\"i\", (1n)), null);\n    o += \"<input type=\\\"number\\\"\";\n    o += b.bind(\"value\", ((x) => x)(v_x), null, \"\");\n    o += \"> <i>\";\n    o += b.text(\"2ef6cbd0.1\", [v_x]);\n    o += \"</i>\";\n    b.leave();\n  }\n  b.vary(-1);\n  o += \" \";\n  b.vary(1);\n  if (((b) => b.get())(c2)) {\n    b.enter(\"i2b0\");\n    const v_y = $.seed(b.state(\"i\", ((y0) => y0)(c3)), null);\n    o += \"<input type=\\\"number\\\"\";\n    o += b.bind(\"value\", ((y) => y)(v_y), null, \"\");\n    o += \"> <u>\";\n    o += b.text(\"2ef6cbd0.2\", [v_y]);\n    o += \"</u>\";\n    b.leave();\n  }\n  b.vary(-1);\n  o += \" <ul>\";\n  b.vary(1);\n  b.enter(\"l3\");\n  o += b.list();\n  {\n    const s2 = ((todo) => todo.get())(c4);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_k = s2[i2];\n      b.row(o.length, ((k) => k)(v_k));\n      o += \"<li id=\\\"\";\n      o += b.esc(((k) => (\"t-\" + k))(v_k));\n      o += \"\\\" data-templstack-key=\\\"\";\n      o += b.esc(((k) => k)(v_k));\n      o += \"\\\">\";\n      const v_on = $.seed(b.state(\"b\", ((k, editing) => (k === editing))(v_k, c5)), null);\n      o += \"<input type=\\\"checkbox\\\"\";\n      o += b.bind(\"checked\", ((on) => on)(v_on), null, \"\");\n      o += \"> \";\n      o += b.text(\"2ef6cbd0.3\", [v_on]);\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  b.vary(-1);\n  o += \"</ul><ol>\";\n  b.vary(1);\n  b.enter(\"l4\");\n  o += b.list();\n  {\n    const s2 = ((done) => done.get())(c6);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_k_2 = s2[i2];\n      b.row(o.length, ((k) => k)(v_k_2));\n      o += \"<li id=\\\"\";\n      o += b.esc(((k) => (\"d-\" + k))(v_k_2));\n      o += \"\\\" data-templstack-key=\\\"\";\n      o += b.esc(((k) => k)(v_k_2));\n      o += \"\\\">\";\n      const v_on_2 = $.seed(b.state(\"b\", (false)), null);\n      o += \"<input type=\\\"checkbox\\\"\";\n      o += b.bind(\"checked\", ((on) => on)(v_on_2), null, \"\");\n      o += \"> \";\n      o += b.text(\"2ef6cbd0.4\", [v_on_2]);\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  b.vary(-1);\n  o += \"</ol>\";\n  b.vary(1);\n  b.enter(\"c5\");\n  o += b.component(\"2ef6cbd0.5\", ((a) => a.get())(c1), (30n));\n  b.leave();\n  b.vary(-1);\n  b.vary(1);\n  b.enter(\"c6\");\n  o += b.component(\"2ef6cbd0.5\", (true), ((n0) => n0)(c7));\n  b.leave();\n  b.vary(-1);\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"sb\", \"sb\", \"i\", \"s[t]\", \"t\", \"s[t]\", \"i\"]]]")
 	templstackref.RegisterCaptures("2ef6cbd0", [][]string{{"si"}, {"si"}, {"si"}, {"sb"}, {"sb"}, {}, {"sb", "sb", "sb", "i", "s[t]", "t", "s[t]", "i"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageSiblings", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_qa = $.query(b, (\"a\"), \"b\", (true), true);\nconst v_qy = $.query(b, (\"y\"), \"i\", (2n), true);\nconst v_qn = $.query(b, (\"n\"), \"i\", (40n), true);\nconst v_qt = $.query(b, (\"todo\"), \"t\", (\"5 6\"), true);\nconst v_qd = $.query(b, (\"done\"), \"t\", (\"\"), true);\nconst v_qe = $.query(b, (\"editing\"), \"t\", (\"\"), true);\nconst v_y0 = ((qy) => qy.get())(v_qy);\nconst v_n0 = ((qn) => qn.get())(v_qn);\nconst v_editing = ((qe) => qe.get())(v_qe);\nconst v_shown = b.state(\"b\", (true));\nconst v_a = b.state(\"b\", ((qa) => qa.get())(v_qa));\nconst v_b = b.state(\"b\", (true));\nconst v_todo = b.state(\"[t]\", ((RowNames, qt) => RowNames.get(qt.get()))(c0, v_qt));\nconst v_done = b.state(\"[t]\", ((RowNames, qd) => RowNames.get(qd.get()))(c0, v_qd));\no += b.block(\"2ef6cbd0.6\", [v_shown, v_a, v_b, v_y0, v_todo, v_editing, v_done, v_n0]);\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nconst v_qt = ((v) => ({ get: () => v }))($.readQuery($q, \"todo\", \"t\", (\"5 6\")));\nconst v_qd = ((v) => ({ get: () => v }))($.readQuery($q, \"done\", \"t\", (\"\")));\nreturn [[0, [((qt) => qt.get())(v_qt)]], [0, [((qd) => qd.get())(v_qd)]]];\n}", []string{"RowNames"}, func() []any { return []any{RowNames} })
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageSiblings", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_qa = $.query(b, (\"a\"), \"b\", (true), true);\nconst v_qy = $.query(b, (\"y\"), \"i\", (2n), true);\nconst v_qn = $.query(b, (\"n\"), \"i\", (40n), true);\nconst v_qt = $.query(b, (\"todo\"), \"t\", (\"5 6\"), true);\nconst v_qd = $.query(b, (\"done\"), \"t\", (\"\"), true);\nconst v_qe = $.query(b, (\"editing\"), \"t\", (\"\"), true);\nconst v_y0 = ((qy) => qy.get())(v_qy);\nconst v_n0 = ((qn) => qn.get())(v_qn);\nconst v_editing = ((qe) => qe.get())(v_qe);\nconst v_shown = $.seed(b.state(\"b\", (true)), [], \"54e707f7:0\");\nconst v_a = $.seed(b.state(\"b\", ((qa) => qa.get())(v_qa)), [\"a\"], \"54e707f7:1\");\nconst v_b = $.seed(b.state(\"b\", (true)), [], \"54e707f7:2\");\nconst v_todo = $.seed(b.state(\"[t]\", ((RowNames, qt) => RowNames.get(qt.get()))(c0, v_qt)), null);\nconst v_done = $.seed(b.state(\"[t]\", ((RowNames, qd) => RowNames.get(qd.get()))(c0, v_qd)), null);\nb.vary(1);\no += b.block(\"2ef6cbd0.6\", [v_shown, v_a, v_b, v_y0, v_todo, v_editing, v_done, v_n0]);\nb.vary(-1);\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nconst v_qt = ((v) => ({ get: () => v }))($.readQuery($q, \"todo\", \"t\", (\"5 6\")));\nconst v_qd = ((v) => ({ get: () => v }))($.readQuery($q, \"done\", \"t\", (\"\")));\nreturn [[0, [((qt) => qt.get())(v_qt)]], [0, [((qd) => qd.get())(v_qd)]]];\n}", []string{"RowNames"}, func() []any { return []any{RowNames} })
 }

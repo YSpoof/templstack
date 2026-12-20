@@ -48,8 +48,8 @@ func ServerEvents() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		toast := State(ctx, "")
-		open := State(ctx, true)
+		toast := templstackref.SeedKeys(State(ctx, ""), "953b9515:0")
+		open := templstackref.SeedKeys(State(ctx, true), "953b9515:1")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -154,5 +154,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("80364ac7", "[[(toast) => (e) => { toast.set(e.detail()); }, [\"st\"]], [(toast) => toast.get(), [\"st\"]], [(toast) => (e) => { toast.set((\"late \" + e.detail())); }, [\"st\"]], [(toast) => (e) => { toast.set(\"again\"); }, [\"st\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  o += \"<p\";\n  o += b.on(\"w\", \"pages:arrived/once,throttle:1000,server\", \"80364ac7.3\", [c1]);\no += \">open</p>\";\n}\nreturn o;\n}, [\"sb\", \"st\"]]]")
 	templstackref.RegisterCaptures("80364ac7", [][]string{{"st"}, {"st"}, {"st"}, {"st"}, {"sb", "st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ServerEvents", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_toast = b.state(\"t\", (\"\"));\nconst v_open = b.state(\"b\", (true));\no += \"<p class=\\\"toast\\\"\";\no += b.on(\"w\", \"pages:arrived/server\", \"80364ac7.0\", [v_toast]);\no += \">\";\no += b.text(\"80364ac7.1\", [v_toast]);\no += \"</p><p\";\no += b.on(\"w\", \"pages:late/debounce:250,server\", \"80364ac7.2\", [v_toast]);\no += \"></p>\";\no += b.block(\"80364ac7.4\", [v_open, v_toast]);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ServerEvents", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_toast = $.seed(b.state(\"t\", (\"\")), [], \"953b9515:0\");\nconst v_open = $.seed(b.state(\"b\", (true)), [], \"953b9515:1\");\no += \"<p class=\\\"toast\\\"\";\no += b.on(\"w\", \"pages:arrived/server\", \"80364ac7.0\", [v_toast]);\no += \">\";\no += b.text(\"80364ac7.1\", [v_toast]);\no += \"</p><p\";\no += b.on(\"w\", \"pages:late/debounce:250,server\", \"80364ac7.2\", [v_toast]);\no += \"></p>\";\no += b.block(\"80364ac7.4\", [v_open, v_toast]);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

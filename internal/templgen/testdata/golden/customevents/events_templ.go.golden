@@ -36,7 +36,7 @@ func Media() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		n := State(ctx, 1)
+		n := templstackref.SeedKeys(State(ctx, 1), "ec3c54b0:0")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()

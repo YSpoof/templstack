@@ -37,7 +37,7 @@ func Lists(names []string, s string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		on := State(ctx, true)
+		on := templstackref.SeedKeys(State(ctx, true), "821cb297:0")
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "7d3d0fb2.0", on, names, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

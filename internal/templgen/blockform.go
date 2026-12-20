@@ -60,8 +60,8 @@ func (bb *blockBuilder) formSpread(call *ast.CallExpr, sel *ast.SelectorExpr, re
 		bb.write("b.formField(" + form + ", " + path + ", " + transpile.Quote(kind) + ", " + own + ")")
 		if k := bb.r.fields[call].kind; k == "select" || k == "textarea" {
 			// What the options and the content show (boundselect.go): the
-			// text sent, none for a field FieldText gives none of.
-			bb.line("b.formBound(" + form + ", " + path + ", " + strconv.FormatBool(kind != "") + ");")
+			// text sent, whatever the field's type.
+			bb.line("b.formBound(" + form + ", " + path + ");")
 		}
 	case "ErrorFor":
 		bb.pathStop(call, recv, at)

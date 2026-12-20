@@ -358,7 +358,11 @@ either side, and as the page starts the runtime SHALL leave such a select and
 its signal as they are; after the start a value no option holds SHALL be
 written to the select like any other. A bound `<textarea>` whose template
 leaves it empty, or white space only, SHALL get the bound value as its
-content, as text, on both sides; content the author writes SHALL stay.
+content, as text, on both sides; content the author writes SHALL stay. A bound
+value that starts with a line break (`\n` or `\r`) SHALL be written with one
+more line feed in front, alike on the server and in the browser, because HTML
+drops the first line break after `<textarea>`, so that the textarea holds the
+value whole and a submission sends it again as it was.
 `<select multiple>` SHALL stay unbound.
 
 #### Scenario: Without JavaScript
@@ -388,6 +392,10 @@ content, as text, on both sides; content the author writes SHALL stay.
 #### Scenario: Text area content
 - **WHEN** a template writes `<textarea { Bind(note)... }></textarea>`, one with only white space between its tags, and one whose content is `{ note.Get() }`
 - **THEN** the first two get the bound value as their content and the third keeps its own (`rx/ref` `TestBoundTextRef`; `browser` `boundSelect.test.mjs`, "a bound textarea's content is the value of its binding"; `internal/templgen` `TestGolden` case `boundselect`)
+
+#### Scenario: A value that starts with a line break
+- **WHEN** a bound empty `<textarea>` holds `\nfoo`, `\r\nfoo`, `\n\n`, `\rx`, `a\n` and `""`
+- **THEN** its content is `\n\nfoo`, `\n\r\nfoo`, `\n\n\n`, `\n\rx`, `a\n` and `""`, the server's `BoundTextRef` and the browser's `boundText` alike (`rx/ref` `TestBoundTextRefKeepsTheFirstLineBreak`; `browser/test/boundSelect.test.mjs`: `a textarea's content that starts with a line break gets one \n in front, as BoundTextRef writes it`)
 
 #### Scenario: A select with multiple
 - **WHEN** a template writes `<select multiple { Bind(color)... }>` with an option that has `selected`
@@ -440,11 +448,19 @@ never contain the server's panic text.
 ### Requirement: Derived value that reads no state
 A `Derived` whose expression reads no signal, derived value or procedure
 state SHALL be reported as a warning at the expression and SHALL stay a
-constant on the page. Generation SHALL NOT fail.
+constant on the page. A read with `Peek` is no read of state here, as it
+subscribes nothing, and the warning of a `Derived` that reads state only through
+`Peek` SHALL say so: `this derived value reads state only through Peek, which
+it does not follow, so it never changes; its value is computed once, as a
+plain {{ x := expr }} computes it`. Generation SHALL NOT fail.
 
 #### Scenario: Constant derived value
 - **WHEN** a template writes `{{ fixed := Derived(ctx, start * 2) }}` with `start` a parameter
 - **THEN** generation succeeds with a warning that the derived value never changes, and the page carries it as a constant
+
+#### Scenario: A derived value that only peeks
+- **WHEN** a template writes `{{ d4 := Derived(ctx, p4.Peek()*2) }}` with `p4` a `Query` signal
+- **THEN** generation succeeds with the warning `this derived value reads state only through Peek, which it does not follow, so it never changes; its value is computed once, as a plain {{ x := expr }} computes it` at the expression, and `p4` is no render key (`internal/templgen` `TestRenderKeys`, `testdata/renderkeys/renderkeys.golden`, `testdata/renderkeys/peek.templ`: `Peeked`)
 
 ### Requirement: Effect function and watched value
 The function given to `Effect` SHALL be a function literal, and its watched
@@ -1847,7 +1863,8 @@ browser reads an attribute's character references, on the server's mark, in
 the browser's block and in the control alike: a reference complete with its
 `;` is decoded, and a legacy named reference without the `;` (`&copy`) is
 decoded unless an ASCII letter, a digit or `=` follows it, in which case it
-stays as written (`value="?a=1&copy=2&amp;b"` is the text `?a=1&copy=2&b`). An option without a `value` attribute SHALL be compared by
+stays as written (`value="?a=1&copy=2&amp;b"` is the text `?a=1&copy=2&b`); before the references the input stream's newlines and NULs are read as the browser's
+tokenizer reads them, a CRLF and a lone CR as an LF and a NUL as U+FFFD, but not those a numeric reference writes (`&#13;`, `&#0;`). An option without a `value` attribute SHALL be compared by
 its text, stripped and collapsed as HTML does. An `int` SHALL compare by its
 text form. When two options hold the value, the first SHALL be marked. The
 generator SHALL rewrite the options it can see inside the bound select,
@@ -1861,6 +1878,10 @@ component, so a template writes plain options.
 #### Scenario: A reference in a constant value
 - **WHEN** a select is bound to `?a=1&copy=2&b` and an option writes `value="?a=1&copy=2&amp;b"`
 - **THEN** that option is marked on the server and in the browser's block, and the text read is `?a=1&copy=2&b`; `&copy=2` and `&copy2` stay as written, `&copy;` and `&copy ` give `©`, `&amp;=` gives `&=`, `&notit;` stays and `&not;it` gives `¬it` (`internal/templgen` `TestBoundSelectAttrValue`, `TestGolden` case `boundselect`, the option `legacy`; `internal/coherence/blocks` `TestBlocksCoherence`, case `BoundSelects`, the value `?a=1&copy=2&b`)
+
+#### Scenario: Newlines and NULs in a constant value
+- **WHEN** a constant `value` is `a`, a CRLF, `b`; `a`, a CR, `b`; `a`, a CR, a CRLF, `b`; `a`, a NUL, `b`; `&#13;` then a CRLF; and `&#0;`
+- **THEN** the text read is `a`, an LF, `b`; `a`, an LF, `b`; `a`, two LFs, `b`; `a`, U+FFFD, `b`; a CR (the reference's) then an LF (the CRLF's); and U+FFFD (`internal/templgen` `TestBoundSelectAttrValue`)
 
 #### Scenario: A text as HTML reads it
 - **WHEN** a select is bound to `sky blue` and an option without a `value` has the text `\n sky\n\t blue `

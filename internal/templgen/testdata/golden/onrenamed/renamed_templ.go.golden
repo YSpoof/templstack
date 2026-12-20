@@ -36,7 +36,7 @@ func Renamed() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		n := rx.State(ctx, 1)
+		n := templstackref.SeedKeys(rx.State(ctx, 1), "03d731d9:0")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()

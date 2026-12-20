@@ -44,7 +44,7 @@ func PageFormats() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		n := State(ctx, 1734444309000)
+		n := templstackref.SeedKeys(State(ctx, 1734444309000), "d5d261b4:0")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -140,6 +140,7 @@ func PageFormats() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "9e9555ce.7", n); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -205,6 +206,7 @@ func PageFormats() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -218,5 +220,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("9e9555ce", "[[(n) => $.date(n.get(), \"dateLongPT\", 0n), [\"si\"]], [(n) => $.number(n.get(), \"en\"), [\"si\"]], [(n) => $.decimal(n.get(), 3n, \"pt\"), [\"si\"]], [(n) => $.money(n.get(), \"usd\"), [\"si\"]], [(n) => $.fixed(($.float(n.get()) / 7), 2n, \"pt\"), [\"si\"]], [(n) => $.plural(n.get(), \"item\", \"itens\"), [\"si\"]], [(n) => $.upperFirst($.date(n.get(), \"weekdayPT\", (-180n))), [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 0n))(c0)) {\n  o += \"<p>\";\n  o += b.text(\"9e9555ce.0\", [c0]);\n  o += \" \";\n  o += b.text(\"9e9555ce.1\", [c0]);\n  o += \" \";\n  o += b.text(\"9e9555ce.2\", [c0]);\n  o += \" \";\n  o += b.text(\"9e9555ce.3\", [c0]);\n  o += \" \";\n  o += b.text(\"9e9555ce.4\", [c0]);\n  o += \" \";\n  o += b.text(\"9e9555ce.5\", [c0]);\n  o += \" \";\n  o += b.text(\"9e9555ce.6\", [c0]);\no += \"</p>\";\n}\nreturn o;\n}, [\"si\"]]]")
 	templstackref.RegisterCaptures("9e9555ce", [][]string{{"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageFormats", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_n = b.state(\"i\", (1734444309000n));\no += \"<p>\";\no += b.esc(($.date(1734444309000n, \"dmyHM\", (-180n))));\no += \" \";\no += b.esc(($.number(1234567n, \"pt\")));\no += \" \";\no += b.esc(($.decimal((-123456n), 2n, \"en\")));\no += \" \";\no += b.esc(($.money(123456n, \"brl\")));\no += \" \";\no += b.esc(($.fixed(3.14159, 3n, \"plain\")));\no += \" \";\no += b.esc(($.plural(1n, \"item\", \"itens\")));\no += \" \";\no += b.esc(($.upperFirst(\"\\u00e7\\u00e3o\")));\no += \"</p>\";\no += b.block(\"9e9555ce.7\", [v_n]);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageFormats", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_n = $.seed(b.state(\"i\", (1734444309000n)), [], \"d5d261b4:0\");\no += \"<p>\";\no += b.esc(($.date(1734444309000n, \"dmyHM\", (-180n))));\no += \" \";\no += b.esc(($.number(1234567n, \"pt\")));\no += \" \";\no += b.esc(($.decimal((-123456n), 2n, \"en\")));\no += \" \";\no += b.esc(($.money(123456n, \"brl\")));\no += \" \";\no += b.esc(($.fixed(3.14159, 3n, \"plain\")));\no += \" \";\no += b.esc(($.plural(1n, \"item\", \"itens\")));\no += \" \";\no += b.esc(($.upperFirst(\"\\u00e7\\u00e3o\")));\no += \"</p>\";\nb.vary(1);\no += b.block(\"9e9555ce.7\", [v_n]);\nb.vary(-1);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

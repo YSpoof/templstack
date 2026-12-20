@@ -48,12 +48,16 @@ func ArgState() templ.Component {
 			}
 		}
 		size := State(ctx, 2)
-		shown := State(ctx, "x")
+		shown := templstackref.SeedKeys(State(ctx, "x"), "c23814e6:1")
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = kit.Badge(size.Get()).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = rowCount(size.Get()).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -87,7 +91,7 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("235938bf", "[[(shown) => shown.get(), [\"st\"]], [(Rows) => $.itoa($.length(Rows.get(1n))), [\"q\"]]]")
 	templstackref.RegisterCaptures("235938bf", [][]string{{"st"}, {"q"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ArgState", "(() => {\nconst k0 = () => (b, v_badge, v_n) => {\nlet o = \"\";\no += \"<span>\";\no += b.text(\"a443f649.0\", [v_badge, v_n]);\no += \"</span>\";\nreturn o;\n};\nconst k1 = () => (b, v_Rows, v_n) => {\nlet o = \"\";\no += \"<p>\";\no += b.text(\"2aac8e55.2\", [v_Rows, v_n]);\no += \" rows</p>\";\nreturn o;\n};\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_size = b.state(\"i\", (2n));\nconst v_shown = b.state(\"t\", (\"x\"));\nb.enter(\"c0\");\no += b.component(k0, c0, ((size) => size.get())(v_size));\nb.leave();\nb.enter(\"c1\");\no += b.component(k1, c1, ((size) => size.get())(v_size));\nb.leave();\no += \"<p>\";\no += b.text(\"235938bf.0\", [v_shown]);\no += \" \";\no += b.text(\"235938bf.1\", [c1]);\no += \"</p>\";\nreturn o;\n}, [\"q\", \"q\"]];\n})()", "($q) => {\nconst v_size = ((v) => ({ get: () => v }))((2n));\nreturn [...((v_badge, v_n, $q) => {\nreturn [[v_badge, [((n) => n)(v_n)]]];\n})(0, ((size) => size.get())(v_size), $q), ...((v_Rows, v_n, $q) => {\nreturn [[v_Rows, [((n) => n)(v_n)]]];\n})(1, ((size) => size.get())(v_size), $q), [1, [(1n)]]];\n}", []string{"kit.badge", "Rows"}, func() []any {
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ArgState", "(() => {\nconst k0 = () => (b, v_badge, v_n) => {\nlet o = \"\";\no += \"<span>\";\no += b.text(\"a443f649.0\", [v_badge, v_n]);\no += \"</span>\";\nreturn o;\n};\nconst k1 = () => (b, v_Rows, v_n) => {\nlet o = \"\";\no += \"<p>\";\no += b.text(\"2aac8e55.2\", [v_Rows, v_n]);\no += \" rows</p>\";\nreturn o;\n};\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_size = $.seed(b.state(\"i\", (2n)), null);\nconst v_shown = $.seed(b.state(\"t\", (\"x\")), [], \"c23814e6:1\");\nb.vary(1);\nb.enter(\"c0\");\no += b.component(k0, c0, ((size) => size.get())(v_size));\nb.leave();\nb.vary(-1);\nb.vary(1);\nb.enter(\"c1\");\no += b.component(k1, c1, ((size) => size.get())(v_size));\nb.leave();\nb.vary(-1);\no += \"<p>\";\no += b.text(\"235938bf.0\", [v_shown]);\no += \" \";\no += b.text(\"235938bf.1\", [c1]);\no += \"</p>\";\nreturn o;\n}, [\"q\", \"q\"]];\n})()", "($q) => {\nconst v_size = ((v) => ({ get: () => v }))((2n));\nreturn [...((v_badge, v_n, $q) => {\nreturn [[v_badge, [((n) => n)(v_n)]]];\n})(0, ((size) => size.get())(v_size), $q), ...((v_Rows, v_n, $q) => {\nreturn [[v_Rows, [((n) => n)(v_n)]]];\n})(1, ((size) => size.get())(v_size), $q), [1, [(1n)]]];\n}", []string{"kit.badge", "Rows"}, func() []any {
 		return []any{templstackui.Handle("github.com/yspoof/templstack/internal/coherence/pages/view/kit.badge"), Rows}
 	})
 	templstackui.RegisterUses("235938bf", map[int][]string{}, map[string]string{"a443f649": "e6340fd9", "github.com/yspoof/templstack/internal/coherence/pages/view/kit.Badge": "2eeef4cf"})

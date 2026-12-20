@@ -24,7 +24,7 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 // Plans is the page for /plans: the team's plan and members, a live shard
 // that every window renders again when one of them changes something. A
 // handler that waits for its call while that happens runs on to its end
-// against the new content (docs/shards.md, Updated in place).
+// against the new content (docs/shardstate.md, Updated in place).
 //
 //templstack:page
 func Plans() templ.Component {
@@ -108,6 +108,7 @@ func Board() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		if stopping.Load() {
 			templ_7745c5c3_Err = ui.Redirect("/stopped").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
@@ -366,6 +367,7 @@ func Board() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }

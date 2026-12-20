@@ -69,16 +69,48 @@ test("a bound textarea's content is the value of its binding", () => {
   assert.equal(b.boundText(), "a < b");
 });
 
+test("a textarea's content that starts with a line break gets one \\n in front, as BoundTextRef writes it", () => {
+  for (const [v, want] of [
+    ["\nfoo", "\n\nfoo"],
+    ["\r\nfoo", "\n\r\nfoo"],
+    ["\n\n", "\n\n\n"],
+    ["\rx", "\n\rx"],
+    ["a\n", "a\n"],
+    ["", ""],
+  ]) {
+    const { b, s } = builder(v);
+    b.bind("content", s, null, "");
+    assert.equal(b.boundText(), want, JSON.stringify(v));
+  }
+});
+
 test("a form's select shows the first text a failed submission sent, none without one", () => {
   const { b } = builder("");
   const form = (outcome) => ({ outcome: () => outcome });
-  b.formBound(form({ texts: { Plan: ["pro", "x"] } }), "Plan", true);
+  b.formBound(form({ texts: { Plan: ["pro", "x"] } }), "Plan");
   b.openSelect();
   assert.deepEqual(options(b, "free", "pro"), [` value="free"`, ` value="pro" selected`]);
-  b.formBound(form(null), "Plan", true);
+  b.formBound(form(null), "Plan");
   b.openSelect();
   assert.deepEqual(options(b, "free", "pro"), [` value="free"`, ` value="pro"`]);
   assert.equal(b.boundText(), "");
+});
+
+test("a form's select over a bool or an int marks the option of the text sent, as sent", () => {
+  const form = (outcome) => ({ outcome: () => outcome });
+  for (const [sent, want] of [
+    ["false", ["", " selected", ""]],
+    ["on", ["", "", " selected"]],
+  ]) {
+    const { b } = builder("");
+    b.formBound(form({ texts: { Yes: [sent] } }), "Yes");
+    b.openSelect();
+    assert.deepEqual(["true", "false", "on"].map((v) => b.optionInitial(v === "true") + b.optionSelected(v)), want, sent);
+  }
+  const { b } = builder("");
+  b.formBound(form({ texts: { Count: ["2"] } }), "Count");
+  b.openSelect();
+  assert.deepEqual(options(b, 1n, 2n), [` value="1"`, ` value="2" selected`]);
 });
 
 /** page binds a select with options to a signal that holds value. */
@@ -129,9 +161,26 @@ test("a form's select keeps the author's selected while nothing was sent, the se
     [{ texts: { Plan: ["gold"] } }, ["", "", ""]],
   ]) {
     const { b } = builder("");
-    b.formBound(form(outcome), "Plan", true);
+    b.formBound(form(outcome), "Plan");
     b.openSelect();
     const got = [["pro", false], ["free", true], ["team", false]].map(([v, initial]) => b.optionInitial(initial) + b.optionSelected(v));
     assert.deepEqual(got, want, JSON.stringify(outcome));
+  }
+});
+
+test("a form's select keeps the author's selected for a field not sent; a sent text no option holds marks none", () => {
+  const form = (outcome) => ({ outcome: () => outcome });
+  // A disabled placeholder, the author's initial, then two options.
+  for (const [texts, want] of [
+    [{ Other: ["x"] }, [" selected", "", ""]],
+    [{ Plan: [""] }, ["", "", ""]],
+    [{ Plan: ["pro"] }, ["", "", " selected"]],
+    [{ Plan: ["Choose…"] }, [" selected", "", ""]],
+    [{ Plan: ["gold"] }, ["", "", ""]],
+  ]) {
+    const { b } = builder("");
+    b.formBound(form({ texts }), "Plan");
+    b.openSelect();
+    assert.deepEqual([["Choose…", true], ["free", false], ["pro", false]].map(([v, initial]) => b.optionInitial(initial) + b.optionText(v)), want, JSON.stringify(texts));
   }
 });

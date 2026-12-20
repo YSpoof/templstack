@@ -51,7 +51,7 @@ dialog, `RequestFullscreen` refused); the rest of the handler runs. Development 
 once per ref and method: `templstack: ref 2: <p> has no method showModal`,
 `templstack: ref 2: showModal failed: InvalidStateError`. In a shard rendered
 again the ref names the element of the new content. A handler that goes on
-after its shard rendered again (`docs/shards.md`, Updated in place) acts on
+after its shard rendered again (`docs/shardstate.md`, Updated in place) acts on
 the element its own render bound while the update keeps it, and does
 nothing once it is gone, never on another row's element that now has the
 ref's identity. A ref names one element:

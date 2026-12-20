@@ -37,7 +37,7 @@ func Forwarded() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		count := State(ctx, 0)
+		count := templstackref.SeedKeys(State(ctx, 0), "886458b0:0")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -64,15 +64,21 @@ func Forwarded() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = FwdButton("forwarded", templstackref.OnRef(ctx, "click", "427e8eba.1", func() { count.Set(count.Get() + 1) }, count)).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = FwdBoth(templstackref.OnRef(ctx, "click", "427e8eba.2", func() { count.Set(5) }, count)).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = FwdIgnore(templstackref.OnRef(ctx, "click", "427e8eba.3", func() { count.Set(9) }, count)).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -172,7 +178,7 @@ func FwdBoth(attrs templ.Attributer) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		own := State(ctx, 0)
+		own := templstackref.SeedKeys(State(ctx, 0), "ef9821b2:0")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -252,7 +258,9 @@ func FwdShard(n Signal[int]) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = FwdButton("inShard", templstackref.OnRef(ctx, "click", "427e8eba.5", func() { n.Set(n.Get() + 1) }, n)).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -279,8 +287,10 @@ func FwdNote(show bool) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		note := State(ctx, "private note")
+		note := templstackref.SeedKeys(State(ctx, "private note"), "9e3ea94d:0")
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = FwdMaybe(show, templstackref.OnRef(ctx, "click", "427e8eba.6", func() { note.Set("read") }, note)).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -357,7 +367,9 @@ func FwdForeign(other Signal[int]) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = FwdButton("foreign", templstackref.OnRef(ctx, "click", "427e8eba.7", func() { other.Set(2) }, other)).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -383,7 +395,7 @@ func FwdBusy(id string, attrs templ.Attributer) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		busy := State(ctx, false)
+		busy := templstackref.SeedKeys(State(ctx, false), "e49c5d90:0")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -462,7 +474,7 @@ func FwdStyled(attrs templ.Attributer) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		wide := State(ctx, false)
+		wide := templstackref.SeedKeys(State(ctx, false), "3435cc06:0")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -516,12 +528,16 @@ func FwdBusyCaller() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		count := State(ctx, 0)
+		count := templstackref.SeedKeys(State(ctx, 0), "bb096c67:0")
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = FwdBusy("busyClick", templstackref.OnRef(ctx, "click", "427e8eba.10", func() { count.Set(count.Get() + 1) }, count)).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = FwdBusy("busyJoin", Join(templstackref.OnRef(ctx, "click", "427e8eba.11", func() { count.Set(2) }, count), templ.Attributes{"title": "t"})).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -548,7 +564,7 @@ func FwdNoted(attrs templ.Attributer) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		busy := State(ctx, false)
+		busy := templstackref.SeedKeys(State(ctx, false), "45a44b8b:0")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()

@@ -25,7 +25,7 @@ shows as a toast: only the account's visible pages show it
 The `/plans` page shows a team's plan, saves and members in a live shard,
 `board`, which each change renders again in every window, often before the
 call that made it has answered (`plans.go`). The handlers run to their end
-all the same (`docs/shards.md`, Updated in place): a refused plan shows the
+all the same (`docs/shardstate.md`, Updated in place): a refused plan shows the
 reason and checks the plan before again, Save shows "Saved" for a second,
 and Remove gives the focus back to its button, which does nothing once the
 row is gone.

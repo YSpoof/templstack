@@ -49,10 +49,12 @@ func GenericRows(xs []Line, tags []Tag, scores []Score) templ.Component {
 		lines := State(ctx, xs)
 		labels := State(ctx, tags)
 		notes := State(ctx, scores)
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "a539d6ed.2", lines, labels, notes); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if len(lines.Get())+len(labels.Get())+len(notes.Get()) >= 0 {
+			templstackref.VaryIn(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -74,15 +76,21 @@ func GenericRows(xs []Line, tags []Tag, scores []Score) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = RowInput(lines, l.Key, "Note").Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = RowInput(lines, l.Key, "Qty").Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = RowCheck(lines, l.Key, "Done").Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -91,9 +99,11 @@ func GenericRows(xs []Line, tags []Tag, scores []Score) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -115,7 +125,9 @@ func GenericRows(xs []Line, tags []Tag, scores []Score) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = RowInput(labels, t.Key, "Label").Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -124,9 +136,11 @@ func GenericRows(xs []Line, tags []Tag, scores []Score) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -148,7 +162,9 @@ func GenericRows(xs []Line, tags []Tag, scores []Score) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = RowInput(notes, s.Key, "Note").Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -157,10 +173,12 @@ func GenericRows(xs []Line, tags []Tag, scores []Score) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -286,6 +304,7 @@ func GenericRowsEmpty(xs []Line, scores []Score) templ.Component {
 		ctx = templ.ClearChildren(ctx)
 		lines := State(ctx, xs)
 		notes := State(ctx, scores)
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "a539d6ed.3", lines, notes); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -306,6 +325,7 @@ func GenericRowsEmpty(xs []Line, scores []Score) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -327,11 +347,15 @@ func GenericRowsEmpty(xs []Line, scores []Score) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = RowInput(lines, l.Key, "Note").Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = RowCheck(lines, l.Key, "Done").Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -340,9 +364,11 @@ func GenericRowsEmpty(xs []Line, scores []Score) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -364,7 +390,9 @@ func GenericRowsEmpty(xs []Line, scores []Score) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = RowInput(notes, s.Key, "Note").Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -373,10 +401,12 @@ func GenericRowsEmpty(xs []Line, scores []Score) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -404,7 +434,9 @@ func GenericRowsNamed(xs []Line, field string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		lines := State(ctx, xs)
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = RowInput(lines, 1, field).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -416,6 +448,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of cases_genericbindat.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("a539d6ed", "[[() => (b, v_rows, v_key, v_field) => {\nlet o = \"\";\no += \"<input\";\no += b.bindAt(\"field\", v_rows, v_key, ((field) => field)(v_field), \"\");\no += \">\";\nreturn o;\n}, []], [() => (b, v_rows, v_key, v_field) => {\nlet o = \"\";\no += \"<input type=\\\"checkbox\\\"\";\no += b.bindAt(\"field\", v_rows, ((key) => key)(v_key), ((field) => field)(v_field), \"\");\no += \">\";\nreturn o;\n}, []], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((lines, labels, notes) => ($.add($.add($.length(lines.get()), $.length(labels.get())), $.length(notes.get())) >= 0n))(c0, c1, c2)) {\n  o += b.list();\n  {\n    const s2 = ((lines) => lines.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_l = s2[i2];\n      b.row(o.length, String(((l_Key) => l_Key)(v_l[\"Key\"])));\n      o += \"<p data-templstack-key=\\\"\";\n      o += b.esc(String(((l_Key) => l_Key)(v_l[\"Key\"])));\n      o += \"\\\">\";\n      o += b.component(\"a539d6ed.0\", ((lines) => lines)(c0), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Note\"));\n      o += b.component(\"a539d6ed.0\", ((lines) => lines)(c0), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Qty\"));\n      o += b.component(\"a539d6ed.1\", ((lines) => lines)(c0), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Done\"));\n      o += \"</p>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  o += b.list();\n  {\n    const s2 = ((labels) => labels.get())(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_t = s2[i2];\n      b.row(o.length, ((t_Key) => t_Key)(v_t[\"Key\"]));\n      o += \"<p data-templstack-key=\\\"\";\n      o += b.esc(((t_Key) => t_Key)(v_t[\"Key\"]));\n      o += \"\\\">\";\n      o += b.component(\"a539d6ed.0\", ((labels) => labels)(c1), ((t_Key) => t_Key)(v_t[\"Key\"]), (\"Label\"));\n      o += \"</p>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  o += b.list();\n  {\n    const s2 = ((notes) => notes.get())(c2);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_s = s2[i2];\n      b.row(o.length, String(((s_Key) => s_Key)(v_s[\"Key\"])));\n      o += \"<p data-templstack-key=\\\"\";\n      o += b.esc(String(((s_Key) => s_Key)(v_s[\"Key\"])));\n      o += \"\\\">\";\n      o += b.component(\"a539d6ed.0\", ((notes) => notes)(c2), ((s_Key) => s_Key)(v_s[\"Key\"]), (\"Note\"));\n      o += \"</p>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n}\nreturn o;\n}, [\"s[{Key:i,Note:t,Qty:i,Done:b}]\", \"s[{Key:t,Label:t}]\", \"s[{Key:i,Note:i}]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((lines, notes) => ($.add($.length(lines.get()), $.length(notes.get())) >= 0n))(c0, c1)) {\n  o += b.component(\"a539d6ed.0\", ((lines) => lines)(c0), (0n), (\"Note\"));\n  o += b.component(\"a539d6ed.0\", ((lines) => lines)(c0), (0n), (\"Qty\"));\n  o += b.component(\"a539d6ed.1\", ((lines) => lines)(c0), (0n), (\"Done\"));\n  o += b.component(\"a539d6ed.0\", ((notes) => notes)(c1), (0n), (\"Note\"));\n  o += b.list();\n  {\n    const s2 = ((lines) => lines.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_l = s2[i2];\n      b.row(o.length, String(((l_Key) => l_Key)(v_l[\"Key\"])));\n      o += \"<p data-templstack-key=\\\"\";\n      o += b.esc(String(((l_Key) => l_Key)(v_l[\"Key\"])));\n      o += \"\\\">\";\n      o += b.component(\"a539d6ed.0\", ((lines) => lines)(c0), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Note\"));\n      o += b.component(\"a539d6ed.1\", ((lines) => lines)(c0), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Done\"));\n      o += \"</p>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  o += b.list();\n  {\n    const s2 = ((notes) => notes.get())(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_s = s2[i2];\n      b.row(o.length, String(((s_Key) => s_Key)(v_s[\"Key\"])));\n      o += \"<p data-templstack-key=\\\"\";\n      o += b.esc(String(((s_Key) => s_Key)(v_s[\"Key\"])));\n      o += \"\\\">\";\n      o += b.component(\"a539d6ed.0\", ((notes) => notes)(c1), ((s_Key) => s_Key)(v_s[\"Key\"]), (\"Note\"));\n      o += \"</p>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n}\nreturn o;\n}, [\"s[{Key:i,Note:t,Qty:i,Done:b}]\", \"s[{Key:i,Note:i}]\"]]]")
+	templstackui.RegisterScript("a539d6ed", "[[() => (b, v_rows, v_key, v_field) => {\nlet o = \"\";\no += \"<input\";\no += b.bindAt(\"field\", v_rows, v_key, ((field) => field)(v_field), \"\");\no += \">\";\nreturn o;\n}, []], [() => (b, v_rows, v_key, v_field) => {\nlet o = \"\";\no += \"<input type=\\\"checkbox\\\"\";\no += b.bindAt(\"field\", v_rows, ((key) => key)(v_key), ((field) => field)(v_field), \"\");\no += \">\";\nreturn o;\n}, []], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((lines, labels, notes) => ($.add($.add($.length(lines.get()), $.length(labels.get())), $.length(notes.get())) >= 0n))(c0, c1, c2)) {\n  b.vary(1);\n  o += b.list();\n  {\n    const s2 = ((lines) => lines.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_l = s2[i2];\n      b.row(o.length, String(((l_Key) => l_Key)(v_l[\"Key\"])));\n      o += \"<p data-templstack-key=\\\"\";\n      o += b.esc(String(((l_Key) => l_Key)(v_l[\"Key\"])));\n      o += \"\\\">\";\n      b.vary(1);\n      o += b.component(\"a539d6ed.0\", ((lines) => lines)(c0), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Note\"));\n      b.vary(-1);\n      b.vary(1);\n      o += b.component(\"a539d6ed.0\", ((lines) => lines)(c0), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Qty\"));\n      b.vary(-1);\n      b.vary(1);\n      o += b.component(\"a539d6ed.1\", ((lines) => lines)(c0), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Done\"));\n      b.vary(-1);\n      o += \"</p>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.vary(-1);\n  b.vary(1);\n  o += b.list();\n  {\n    const s2 = ((labels) => labels.get())(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_t = s2[i2];\n      b.row(o.length, ((t_Key) => t_Key)(v_t[\"Key\"]));\n      o += \"<p data-templstack-key=\\\"\";\n      o += b.esc(((t_Key) => t_Key)(v_t[\"Key\"]));\n      o += \"\\\">\";\n      b.vary(1);\n      o += b.component(\"a539d6ed.0\", ((labels) => labels)(c1), ((t_Key) => t_Key)(v_t[\"Key\"]), (\"Label\"));\n      b.vary(-1);\n      o += \"</p>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.vary(-1);\n  b.vary(1);\n  o += b.list();\n  {\n    const s2 = ((notes) => notes.get())(c2);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_s = s2[i2];\n      b.row(o.length, String(((s_Key) => s_Key)(v_s[\"Key\"])));\n      o += \"<p data-templstack-key=\\\"\";\n      o += b.esc(String(((s_Key) => s_Key)(v_s[\"Key\"])));\n      o += \"\\\">\";\n      b.vary(1);\n      o += b.component(\"a539d6ed.0\", ((notes) => notes)(c2), ((s_Key) => s_Key)(v_s[\"Key\"]), (\"Note\"));\n      b.vary(-1);\n      o += \"</p>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.vary(-1);\n}\nreturn o;\n}, [\"s[{Key:i,Note:t,Qty:i,Done:b}]\", \"s[{Key:t,Label:t}]\", \"s[{Key:i,Note:i}]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((lines, notes) => ($.add($.length(lines.get()), $.length(notes.get())) >= 0n))(c0, c1)) {\n  o += b.component(\"a539d6ed.0\", ((lines) => lines)(c0), (0n), (\"Note\"));\n  o += b.component(\"a539d6ed.0\", ((lines) => lines)(c0), (0n), (\"Qty\"));\n  o += b.component(\"a539d6ed.1\", ((lines) => lines)(c0), (0n), (\"Done\"));\n  o += b.component(\"a539d6ed.0\", ((notes) => notes)(c1), (0n), (\"Note\"));\n  b.vary(1);\n  o += b.list();\n  {\n    const s2 = ((lines) => lines.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_l = s2[i2];\n      b.row(o.length, String(((l_Key) => l_Key)(v_l[\"Key\"])));\n      o += \"<p data-templstack-key=\\\"\";\n      o += b.esc(String(((l_Key) => l_Key)(v_l[\"Key\"])));\n      o += \"\\\">\";\n      b.vary(1);\n      o += b.component(\"a539d6ed.0\", ((lines) => lines)(c0), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Note\"));\n      b.vary(-1);\n      b.vary(1);\n      o += b.component(\"a539d6ed.1\", ((lines) => lines)(c0), ((l_Key) => l_Key)(v_l[\"Key\"]), (\"Done\"));\n      b.vary(-1);\n      o += \"</p>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.vary(-1);\n  b.vary(1);\n  o += b.list();\n  {\n    const s2 = ((notes) => notes.get())(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_s = s2[i2];\n      b.row(o.length, String(((s_Key) => s_Key)(v_s[\"Key\"])));\n      o += \"<p data-templstack-key=\\\"\";\n      o += b.esc(String(((s_Key) => s_Key)(v_s[\"Key\"])));\n      o += \"\\\">\";\n      b.vary(1);\n      o += b.component(\"a539d6ed.0\", ((notes) => notes)(c1), ((s_Key) => s_Key)(v_s[\"Key\"]), (\"Note\"));\n      b.vary(-1);\n      o += \"</p>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.vary(-1);\n}\nreturn o;\n}, [\"s[{Key:i,Note:t,Qty:i,Done:b}]\", \"s[{Key:i,Note:i}]\"]]]")
 	templstackref.RegisterCaptures("a539d6ed", [][]string{{}, {}, {"s[{Key:i,Note:t,Qty:i,Done:b}]", "s[{Key:t,Label:t}]", "s[{Key:i,Note:i}]"}, {"s[{Key:i,Note:t,Qty:i,Done:b}]", "s[{Key:i,Note:i}]"}})
 }

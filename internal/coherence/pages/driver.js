@@ -5,7 +5,7 @@
 // page's view as the browser's development check does (blockPage.js): a
 // context of its own, its resource cache filled with the reads of member v
 // alone, the captures decoded from v's payload. It prints one JSON line:
-// { html, server, ids, shown, reads, listed } or { error }: html the view's
+// { html, server, ids, shown, reads, listed, keep } or { error }: html the view's
 // markup and server the region's, ids the state identities the view took
 // and shown those its markers capture, the islands set aside on both
 // (islandsAside); reads are the sets the view
@@ -14,7 +14,8 @@
 // the captures, in order, each once, as a navigation sends them, or null;
 // head, for a page with before and after, the parts of its frame
 // document's head region, the region the browser merges from them and the
-// view's ui.Head blocks (viewHead.js mergeHead). A page whose table carries
+// view's ui.Head blocks (viewHead.js mergeHead); keep the region's States as
+// member k lists them (regionState.js viewStates). A page whose table carries
 // forms is rendered at its address, with that table taken as the page's
 // (the forms' descriptors, the failed submission it shows), as a first
 // load takes it.
@@ -26,6 +27,7 @@ const { createOwner } = await import(urls.reactive);
 const { fillResources, resourceCache } = await import(urls.resource);
 const { headKey, mergeHead } = await import(urls.head);
 const { evaluateDeferred } = await import(new URL("blockPage.js", urls.render));
+const { viewStates } = await import(new URL("regionState.js", urls.render));
 // The builder's methods of field bindings and the leave guard, which a
 // module of generated code that calls them imports (ui/assets.go builderImports).
 await import(new URL("blockMarkers.js", urls.render));
@@ -139,7 +141,8 @@ for (const page of plan) {
       gather(b.live[Number(m[1] ?? m[2] ?? m[3])], 4);
       signals.push([...own].sort());
     }
-    console.log(JSON.stringify({ html: aside, server: islandsAside(page.region), head, ids: slots.ids(), shown: [...shown], signals, reads: [...reads].sort(), listed }));
+    const keep = viewStates(ctx.signals).map(({ id, typeText, site, keys }) => [id, typeText, site, keys]);
+    console.log(JSON.stringify({ html: aside, server: islandsAside(page.region), head, ids: slots.ids(), shown: [...shown], signals, reads: [...reads].sort(), listed, keep }));
   } catch (error) {
     console.log(JSON.stringify({ error: String(error?.stack ?? error) }));
   } finally {

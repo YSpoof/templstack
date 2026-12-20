@@ -1,0 +1,34 @@
+package freshload
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Panel is a component of its own file with its own State, of a constant
+// seed: a navigation that changes a render key of the page keeps it.
+templ Panel() {
+	{{ open := State(ctx, false) }}
+	<button id="panelToggle" { on.Click(func() { open.Set(!open.Get()) })... }>Panel</button>
+	<span id="panelOpen" data-local>{ "panel " + strconv.FormatBool(open.Get()) }</span>
+}
+
+// Seeded starts its State from its parameter, which the generator does
+// not classify: a navigation that changes a render key starts it again, as
+// a fresh load shows it.
+templ Seeded(from int) {
+	{{ n := State(ctx, from) }}
+	<span id="seeded">{ "seeded " + strconv.Itoa(n.Get()) }</span>
+}
+
+// ListRow is a row of the list with its own State, declared in a loop
+// through this component: each row's is another State, which a pager link
+// does not keep.
+templ ListRow(name string) {
+	{{ open := State(ctx, false) }}
+	<button class="row" { on.Click(func() { open.Set(!open.Get()) })... }>{ name }</button>
+	<span>{ "open " + strconv.FormatBool(open.Get()) }</span>
+}

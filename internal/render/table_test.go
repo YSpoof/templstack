@@ -292,10 +292,10 @@ func TestTableHeldState(t *testing.T) {
 	broken := &fakeSignal{id: ID{Key: 4, Instance: "1", N: 2}}
 	discarded := &fakeSignal{id: ID{Key: 5, Instance: "1", N: 3}}
 	for _, s := range []*fakeSignal{page, first, shown, nested, broken} {
-		rc.HoldState(s.id, s)
+		rc.HoldState(s.id, s, nil)
 	}
 	resume := rc.PauseTable()
-	rc.HoldState(discarded.id, discarded)
+	rc.HoldState(discarded.id, discarded, nil)
 	resume()
 	if got := payloadOf(t, rc, shown); got != `[["1:1"]]` {
 		t.Errorf("payload %s", got)
@@ -312,12 +312,12 @@ func TestTableHeldState(t *testing.T) {
 		t.Errorf("shown table %s, want %s", got, shown)
 	}
 	inline := &Context{}
-	inline.HoldState(first.id, first)
+	inline.HoldState(first.id, first, nil)
 	if inline.SignalTable() != "" {
 		t.Error("a render without a table wrote one")
 	}
 	only := tableRender(t)
-	only.HoldState(first.id, first)
+	only.HoldState(first.id, first, nil)
 	if got := only.SignalTable(); got != `<!--ts= {"s":[["1:0","i","5"]]}-->` || only.ShownTable() != "" {
 		t.Errorf("a table of held state only: %s, shown %q", got, only.ShownTable())
 	}

@@ -145,6 +145,9 @@ type Generator struct {
 	// generated that the others must agree with, by module root, kind and
 	// key (storedhandle.go).
 	stored map[string]storedDecl
+	// renderKeys are the render keys of the templates of the packages
+	// generated, by template file (renderkeyrewrite.go).
+	renderKeys map[string][]RenderKey
 }
 
 // viewText is a page's view as the generator registers it: its source and

@@ -38,8 +38,8 @@ func Watch() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		qty := State(ctx, 1)
-		seen := State(ctx, 0)
+		qty := templstackref.SeedKeys(State(ctx, 1), "c0803575:0")
+		seen := templstackref.SeedKeys(State(ctx, 0), "c0803575:1")
 		templ_7745c5c3_Err = templstackref.EffectRef("d4f14ae0.0", "d4f14ae0.1", func() any { return qty.Get() * limits.Step }, func(q int) { seen.Set(q) }, []any{qty}, []any{seen}).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

@@ -46,7 +46,7 @@ func Steps() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		name := State(ctx, "")
+		name := templstackref.SeedKeys(State(ctx, ""), "b6592570:0")
 		kept := lastStep.Get(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>New item</h1>")
 		if templ_7745c5c3_Err != nil {
@@ -133,5 +133,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("14d944e6", "[[(keepStep, name) => async () => { (await keepStep.call(name.get())); }, [\"p\", \"st\"]]]")
 	templstackref.RegisterCaptures("14d944e6", [][]string{{"p", "st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/leave.Steps", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_name = b.state(\"t\", (\"\"));\nconst v_kept = ((lastStep) => lastStep.get())(c0);\no += \"<h1>New item</h1>\";\nif (((kept) => (kept !== \"\"))(v_kept)) {\n  b.enter(\"i0b0\");\n  o += \"<p class=\\\"kept\\\">Continue the kept creation? \";\n  o += b.esc(((kept) => kept)(v_kept));\n  o += \"</p>\";\n  b.leave();\n}\no += \"<form class=\\\"step\\\"\";\no += b.on(\"t\", \"leave/beforeFetch\", \"14d944e6.0\", [c1, v_name]);\no += \"><input class=\\\"name\\\"\";\no += b.bind(\"value\", ((name) => name)(v_name), null, \"\");\no += \"></form><a class=\\\"again\\\" href=\\\"/steps\\\">Start again</a>\";\nreturn o;\n}, [\"q\", \"p\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"lastStep", "keepStep"}, func() []any { return []any{lastStep, keepStep} })
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/leave.Steps", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_name = $.seed(b.state(\"t\", (\"\")), [], \"b6592570:0\");\nconst v_kept = ((lastStep) => lastStep.get())(c0);\no += \"<h1>New item</h1>\";\nif (((kept) => (kept !== \"\"))(v_kept)) {\n  b.enter(\"i0b0\");\n  o += \"<p class=\\\"kept\\\">Continue the kept creation? \";\n  o += b.esc(((kept) => kept)(v_kept));\n  o += \"</p>\";\n  b.leave();\n}\no += \"<form class=\\\"step\\\"\";\no += b.on(\"t\", \"leave/beforeFetch\", \"14d944e6.0\", [c1, v_name]);\no += \"><input class=\\\"name\\\"\";\no += b.bind(\"value\", ((name) => name)(v_name), null, \"\");\no += \"></form><a class=\\\"again\\\" href=\\\"/steps\\\">Start again</a>\";\nreturn o;\n}, [\"q\", \"p\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"lastStep", "keepStep"}, func() []any { return []any{lastStep, keepStep} })
 }

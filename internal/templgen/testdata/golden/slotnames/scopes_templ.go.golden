@@ -34,6 +34,7 @@ func frame(open bool) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		templ_7745c5c3_Var1 := templ.GetChildren(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		if open {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header>")
 			if templ_7745c5c3_Err != nil {
@@ -48,6 +49,7 @@ func frame(open bool) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<footer>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -118,13 +120,15 @@ func Scopes(mode0 int) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "99ee778f:0")
 		mode := State(ctx, mode0)
-		on := State(ctx, true)
+		on := templstackref.SeedKeys(State(ctx, true), "99ee778f:2")
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "e6c3729e.7", shown, on, mode); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
+			templstackref.VaryIn(ctx)
 			if on.Get() {
 				a := State(ctx, "a")
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<i>")
@@ -154,10 +158,12 @@ func Scopes(mode0 int) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, " ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			switch mode.Get() {
 			case 1:
 				s := State(ctx, "s")
@@ -179,12 +185,15 @@ func Scopes(mode0 int) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, " ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			templ_7745c5c3_Var4 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 				templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+				templstackref.VaryOut(ctx)
+				defer templstackref.VaryIn(ctx)
 				templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
 				if !templ_7745c5c3_IsBuffer {
 					defer func() {
@@ -210,12 +219,16 @@ func Scopes(mode0 int) templ.Component {
 				}
 				return nil
 			})
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = frame(on.Get()).Render(templ.WithChildren(ctx, templ_7745c5c3_Var4), templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			v := counter(5)
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = v.Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -224,6 +237,7 @@ func Scopes(mode0 int) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -235,6 +249,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of scopes.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("e6c3729e", "[[(n) => n.get(), [\"si\"]], [(a) => a.get(), [\"st\"]], [(e) => e.get(), [\"st\"]], [(s) => s.get(), [\"st\"]], [(c) => c.get(), [\"si\"]], [() => (b, v_open, ch) => {\nlet o = \"\";\nif (((open) => open)(v_open)) {\n  b.enter(\"i0b0\");\n  o += \"<header>\";\n  b.enter(\"c1\");\n  o += ch(b);\n  b.leave();\n  o += \"</header>\";\n  b.leave();\n}\no += \"<footer>\";\nb.enter(\"c2\");\no += ch(b);\nb.leave();\no += \"</footer>\";\nreturn o;\n}, []], [() => (b, v_start) => {\nlet o = \"\";\nconst v_n = b.state(\"i\", ((start) => start)(v_start));\no += \"<em>\";\no += b.text(\"e6c3729e.0\", [v_n]);\no += \"</em>\";\nreturn o;\n}, []], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  if (((on) => on.get())(c1)) {\n    b.enter(\"i1b0\");\n    const v_a = b.state(\"t\", (\"a\"));\n    o += \"<i>\";\n    o += b.text(\"e6c3729e.1\", [v_a]);\n    o += \"</i>\";\n    b.leave();\n  } else if (((mode) => (mode.get() > 2n))(c2)) {\n    b.enter(\"i1b1\");\n    const v_e = b.state(\"t\", (\"e\"));\n    o += \"<i>\";\n    o += b.text(\"e6c3729e.2\", [v_e]);\n    o += \"</i>\";\n    b.leave();\n  }\n  o += \" \";\n  {\n    const t2 = ((mode) => mode.get())(c2);\n    if ((t2 === (1n))) {\n      b.enter(\"s2b0\");\n      const v_s = b.state(\"t\", (\"s\"));\n      o += \"<s>\";\n      o += b.text(\"e6c3729e.3\", [v_s]);\n      o += \"</s>\";\n      b.leave();\n    } else {\n      b.enter(\"s2b1\");\n      o += \"<p>none</p>\";\n      b.leave();\n    }\n  }\n  o += \" \";\n  b.enter(\"c3\");\n  o += b.component(\"e6c3729e.5\", ((on) => on.get())(c1), (b) => {\n    let o = \"\";\n    const v_c = b.state(\"i\", (0n));\n    o += \"<b>\";\n    o += b.text(\"e6c3729e.4\", [v_c]);\n    o += \"</b>\";\n    return o;\n  });\n  b.leave();\n  const v_v = ((a0) => (b) => b.component(\"e6c3729e.6\", a0))((5n));\n  b.enter(\"c4\");\n  o += v_v(b);\n  b.leave();\n  b.enter(\"c5\");\n  o += b.component(\"e6c3729e.6\", (6n));\n  b.leave();\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"sb\", \"si\"]]]")
+	templstackui.RegisterScript("e6c3729e", "[[(n) => n.get(), [\"si\"]], [(a) => a.get(), [\"st\"]], [(e) => e.get(), [\"st\"]], [(s) => s.get(), [\"st\"]], [(c) => c.get(), [\"si\"]], [() => (b, v_open, ch) => {\nlet o = \"\";\nb.vary(1);\nif (((open) => open)(v_open)) {\n  b.enter(\"i0b0\");\n  o += \"<header>\";\n  b.enter(\"c1\");\n  o += ch(b);\n  b.leave();\n  o += \"</header>\";\n  b.leave();\n}\nb.vary(-1);\no += \"<footer>\";\nb.enter(\"c2\");\no += ch(b);\nb.leave();\no += \"</footer>\";\nreturn o;\n}, []], [() => (b, v_start) => {\nlet o = \"\";\nconst v_n = $.seed(b.state(\"i\", ((start) => start)(v_start)), null);\no += \"<em>\";\no += b.text(\"e6c3729e.0\", [v_n]);\no += \"</em>\";\nreturn o;\n}, []], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  b.vary(1);\n  if (((on) => on.get())(c1)) {\n    b.enter(\"i1b0\");\n    const v_a = $.seed(b.state(\"t\", (\"a\")), null);\n    o += \"<i>\";\n    o += b.text(\"e6c3729e.1\", [v_a]);\n    o += \"</i>\";\n    b.leave();\n  } else if (((mode) => (mode.get() > 2n))(c2)) {\n    b.enter(\"i1b1\");\n    const v_e = $.seed(b.state(\"t\", (\"e\")), null);\n    o += \"<i>\";\n    o += b.text(\"e6c3729e.2\", [v_e]);\n    o += \"</i>\";\n    b.leave();\n  }\n  b.vary(-1);\n  o += \" \";\n  b.vary(1);\n  {\n    const t2 = ((mode) => mode.get())(c2);\n    if ((t2 === (1n))) {\n      b.enter(\"s2b0\");\n      const v_s = $.seed(b.state(\"t\", (\"s\")), null);\n      o += \"<s>\";\n      o += b.text(\"e6c3729e.3\", [v_s]);\n      o += \"</s>\";\n      b.leave();\n    } else {\n      b.enter(\"s2b1\");\n      o += \"<p>none</p>\";\n      b.leave();\n    }\n  }\n  b.vary(-1);\n  o += \" \";\n  b.vary(1);\n  b.enter(\"c3\");\n  o += b.component(\"e6c3729e.5\", ((on) => on.get())(c1), (b) => {\n    let o = \"\";\n    b.vary(-1);\n    const v_c = $.seed(b.state(\"i\", (0n)), null);\n    o += \"<b>\";\n    o += b.text(\"e6c3729e.4\", [v_c]);\n    o += \"</b>\";\n    b.vary(1);\n    return o;\n  });\n  b.leave();\n  b.vary(-1);\n  const v_v = ((a0) => (b) => b.component(\"e6c3729e.6\", a0))((5n));\n  b.vary(1);\n  b.enter(\"c4\");\n  o += v_v(b);\n  b.leave();\n  b.vary(-1);\n  b.enter(\"c5\");\n  o += b.component(\"e6c3729e.6\", (6n));\n  b.leave();\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"sb\", \"si\"]]]")
 	templstackref.RegisterCaptures("e6c3729e", [][]string{{"si"}, {"st"}, {"st"}, {"st"}, {"si"}, {}, {}, {"sb", "sb", "si"}})
 }

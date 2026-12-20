@@ -10,11 +10,11 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 // the blocks and views of other packages that copied them check at start-up.
 func init() {
 	templstackui.RegisterForms(map[string]string{
-		"github.com/yspoof/templstack/internal/templgen/testdata/staledeclnested/kit.RelayBase": "21b986ae",
-		"github.com/yspoof/templstack/internal/templgen/testdata/staledeclnested/kit.RelayDeep": "74739918",
-		"github.com/yspoof/templstack/internal/templgen/testdata/staledeclnested/kit.RelaySeed": "430f7cba",
-		"github.com/yspoof/templstack/internal/templgen/testdata/staledeclnested/kit.RelayShow": "1fd629ef",
-		"github.com/yspoof/templstack/internal/templgen/testdata/staledeclnested/kit.Seed":      "700b5e25",
-		"github.com/yspoof/templstack/internal/templgen/testdata/staledeclnested/kit.Show":      "a8535afb",
+		"github.com/yspoof/templstack/internal/templgen/testdata/staledeclnested/kit.RelayBase": "6153f12d",
+		"github.com/yspoof/templstack/internal/templgen/testdata/staledeclnested/kit.RelayDeep": "477cdb50",
+		"github.com/yspoof/templstack/internal/templgen/testdata/staledeclnested/kit.RelaySeed": "ff45d190",
+		"github.com/yspoof/templstack/internal/templgen/testdata/staledeclnested/kit.RelayShow": "00b8530e",
+		"github.com/yspoof/templstack/internal/templgen/testdata/staledeclnested/kit.Seed":      "ccfe826a",
+		"github.com/yspoof/templstack/internal/templgen/testdata/staledeclnested/kit.Show":      "e1883f4d",
 	})
 }

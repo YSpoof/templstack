@@ -48,7 +48,7 @@ func PageBindSearch() templ.Component {
 			}
 		}
 		q := Query(ctx, "q", "")
-		out := State(ctx, "")
+		out := templstackref.SeedKeys(State(ctx, ""), "8491f3ab:0")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -157,5 +157,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("6b5600d1", "[[(out, Rename, q) => async () => { out.set((await Rename.call(q.get()))); }, [\"st\", \"p\", \"st\"]], [(q) => (q.get() !== \"\"), [\"st\"]], [(out) => out.get(), [\"st\"]]]")
 	templstackref.RegisterCaptures("6b5600d1", [][]string{{"st", "p", "st"}, {"st"}, {"st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageBindSearch", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_q = $.query(b, (\"q\"), \"t\", (\"\"));\nconst v_out = b.state(\"t\", (\"\"));\no += \"<form\";\no += b.on(\"e\", \"submit/prevent\", \"6b5600d1.0\", [v_out, c0, v_q]);\no += \"><input id=\\\"searchInput\\\" type=\\\"search\\\" name=\\\"q\\\" maxlength=\\\"200\\\" autocomplete=\\\"off\\\"\";\no += b.bind(\"value\", ((q) => q)(v_q), null, \"debounce:300\");\no += \"></form><div\";\no += b.attr(\"hidden\", false, \"6b5600d1.1\", [v_q]);\no += \"><p>type to search</p></div>\";\no += b.island(\"defer\", [\"pages.echoes\", \"debounce=250\", \"live\"], [((q) => q)(v_q), (1n)], null);\no += b.island(\"lazy\", [\"pages.echoes\", \"debounce=250\", \"live\"], [((q) => q)(v_q), (2n)], null);\no += \"<p>\";\no += b.text(\"6b5600d1.2\", [v_out]);\no += \"</p>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"Rename"}, func() []any { return []any{Rename} })
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageBindSearch", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_q = $.query(b, (\"q\"), \"t\", (\"\"));\nconst v_out = $.seed(b.state(\"t\", (\"\")), [], \"8491f3ab:0\");\no += \"<form\";\no += b.on(\"e\", \"submit/prevent\", \"6b5600d1.0\", [v_out, c0, v_q]);\no += \"><input id=\\\"searchInput\\\" type=\\\"search\\\" name=\\\"q\\\" maxlength=\\\"200\\\" autocomplete=\\\"off\\\"\";\no += b.bind(\"value\", ((q) => q)(v_q), null, \"debounce:300\");\no += \"></form><div\";\no += b.attr(\"hidden\", false, \"6b5600d1.1\", [v_q]);\no += \"><p>type to search</p></div>\";\no += b.island(\"defer\", [\"pages.echoes\", \"debounce=250\", \"live\"], [((q) => q)(v_q), (1n)], null);\no += b.island(\"lazy\", [\"pages.echoes\", \"debounce=250\", \"live\"], [((q) => q)(v_q), (2n)], null);\no += \"<p>\";\no += b.text(\"6b5600d1.2\", [v_out]);\no += \"</p>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"Rename"}, func() []any { return []any{Rename} })
 }

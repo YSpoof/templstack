@@ -53,6 +53,7 @@ o += b.cls([[((class$) => class$)(v_class), true]]);
 o += "><progress max=\"1\"";
 o += b.attr("value", false, "1103fa4d.0", [v_f]);
 o += "></progress> ";
+b.vary(1);
 if (((f) => (f.total() > 0n))(v_f)) {
   o += "<span>";
   o += b.text("1103fa4d.1", [v_f]);
@@ -60,6 +61,7 @@ if (((f) => (f.total() > 0n))(v_f)) {
   o += b.text("1103fa4d.2", [v_f]);
 o += " KiB</span> ";
 }
+b.vary(-1);
 o += "<button type=\"button\"";
 o += b.on("e", "click", "1103fa4d.3", [v_f]);
 o += ">Cancel</button> <i>";
@@ -108,7 +110,7 @@ templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testda
 == at_templ.go
 == kitpage_templ.go
 if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/genericuploads.Kit", photos, docs); templ_7745c5c3_Err != nil {
-templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/genericuploads.Kit", "(() => {\nconst k0 = () => (b, v_f, v_class) => {\nlet o = \"\";\no += \"<p\";\no += b.cls([[((class$) => class$)(v_class), true]]);\no += \"><progress max=\\\"1\\\"\";\no += b.attr(\"value\", false, \"1103fa4d.0\", [v_f]);\no += \"></progress> \";\nif (((f) => (f.total() > 0n))(v_f)) {\n  o += \"<span>\";\n  o += b.text(\"1103fa4d.1\", [v_f]);\n  o += \" of \";\n  o += b.text(\"1103fa4d.2\", [v_f]);\no += \" KiB</span> \";\n}\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"1103fa4d.3\", [v_f]);\no += \">Cancel</button> <i>\";\no += b.text(\"1103fa4d.4\", [v_f]);\no += \"</i></p>\";\nreturn o;\n};\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\no += \"<form\";\no += b.formAttrs(c0);\no += \">\";\no += b.component(k0, c0, (\"photo\"));\no += \"</form><form\";\no += b.formAttrs(c1);\no += \">\";\no += b.component(k0, c1, (\"doc\"));\no += \"</form>\";\nreturn o;\n}, [\"F\", \"F\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"photos", "docs"}, func() []any { return []any{photos, docs} })
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/genericuploads.Kit", "(() => {\nconst k0 = () => (b, v_f, v_class) => {\nlet o = \"\";\no += \"<p\";\no += b.cls([[((class$) => class$)(v_class), true]]);\no += \"><progress max=\\\"1\\\"\";\no += b.attr(\"value\", false, \"1103fa4d.0\", [v_f]);\no += \"></progress> \";\nb.vary(1);\nif (((f) => (f.total() > 0n))(v_f)) {\n  o += \"<span>\";\n  o += b.text(\"1103fa4d.1\", [v_f]);\n  o += \" of \";\n  o += b.text(\"1103fa4d.2\", [v_f]);\no += \" KiB</span> \";\n}\nb.vary(-1);\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"1103fa4d.3\", [v_f]);\no += \">Cancel</button> <i>\";\no += b.text(\"1103fa4d.4\", [v_f]);\no += \"</i></p>\";\nreturn o;\n};\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\no += \"<form\";\no += b.formAttrs(c0);\no += \">\";\no += b.component(k0, c0, (\"photo\"));\no += \"</form><form\";\no += b.formAttrs(c1);\no += \">\";\no += b.component(k0, c1, (\"doc\"));\no += \"</form>\";\nreturn o;\n}, [\"F\", \"F\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"photos", "docs"}, func() []any { return []any{photos, docs} })
 == reset_templ.go
 if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/genericuploads.Reset", photos); templ_7745c5c3_Err != nil {
 templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/genericuploads.Reset", "(() => {\nconst k0 = () => (b, v_f) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"5b0ae71a.0\", [v_f]);\no += \">Reset</button>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\no += b.component(k0, c0);\nreturn o;\n}, [\"F\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"photos"}, func() []any { return []any{photos} })

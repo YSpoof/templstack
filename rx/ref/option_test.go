@@ -138,6 +138,19 @@ func TestBoundTextRef(t *testing.T) {
 	}
 }
 
+// A textarea's content that starts with a line break gets one "\n" in
+// front, which HTML drops after <textarea>: the value shows, and is sent
+// again, whole.
+func TestBoundTextRefKeepsTheFirstLineBreak(t *testing.T) {
+	for v, want := range map[string]string{"\nfoo": "\n\nfoo", "\r\nfoo": "\n\r\nfoo", "\n\n": "\n\n\n", "\rx": "\n\rx", "a\n": "a\n", "": ""} {
+		ctx := ui.NewContext(context.Background())
+		attrsText(t, ctx, "textarea", ref.BindContentRef(ctx, rx.State(ctx, v)))
+		if got := ref.BoundTextRef(ctx); got != want {
+			t.Errorf("%q: %q, want %q", v, got, want)
+		}
+	}
+}
+
 // kindRow is a keyed row with a string field, for BindAt on a select.
 type kindRow struct {
 	Key  int

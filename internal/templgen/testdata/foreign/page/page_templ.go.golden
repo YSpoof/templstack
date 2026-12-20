@@ -38,7 +38,8 @@ func Names(names []string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "21593452:0")
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0629102a.3", shown, names); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -47,17 +48,22 @@ func Names(names []string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			for _, n := range names {
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = kit.Row(n).Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</ul>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -84,7 +90,8 @@ func Badges() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "382a6b5a:0")
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0629102a.5", shown); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -94,6 +101,7 @@ func Badges() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -121,12 +129,14 @@ func Greeting() templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		shown := State(ctx, true)
+		templstackref.VaryIn(ctx)
 		if shown.Get() {
 			templ_7745c5c3_Err = kit.Greet().Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }
@@ -150,12 +160,14 @@ func GoBadges() templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		shown := State(ctx, true)
+		templstackref.VaryIn(ctx)
 		if shown.Get() {
 			templ_7745c5c3_Err = kit.GoBadge().Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }
@@ -180,14 +192,20 @@ func People(people []kit.Person) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		shown := State(ctx, true)
+		templstackref.VaryIn(ctx)
 		if shown.Get() {
+			templstackref.VaryIn(ctx)
 			for _, p := range people {
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = kit.PersonName(p).Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }
@@ -211,18 +229,24 @@ func Contacts(people []kit.Person) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "cf75153f:0")
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0629102a.7", shown, people); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
+			templstackref.VaryIn(ctx)
 			for _, p := range people {
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = kit.PersonCard(p).Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -249,11 +273,13 @@ func Favs(ids []string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "2963f754:0")
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0629102a.9", shown, ids, favorite); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
+			templstackref.VaryIn(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -275,7 +301,9 @@ func Favs(ids []string) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = kit.Fav(favorite, id).Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -284,10 +312,12 @@ func Favs(ids []string) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -356,7 +386,8 @@ func Framed(names []string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "cb9eadb9:0")
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0629102a.13", shown, names); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -369,17 +400,22 @@ func Framed(names []string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			for _, n := range names {
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = kit.Plain(n).Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</ul>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -391,8 +427,8 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of page.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("0629102a", "[[() => (b, v_name) => (((name) => name)(v_name)), []], [() => (b, v_s) => {\nlet o = \"\";\no += \"<span title=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</span>\";\nreturn o;\n}, []], [() => (b, v_name) => {\nlet o = \"\";\no += \"<li data-templstack-key=\\\"\";\no += b.esc(((name) => name)(v_name));\no += \"\\\">\";\nconst v_clicks = b.state(\"i\", (0n));\nb.enter(\"c0\");\no += b.component(\"0629102a.1\", ((name) => name)(v_name));\nb.leave();\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"65b579c4.0\", [v_clicks]);\no += \">\";\no += b.text(\"65b579c4.1\", [v_clicks]);\no += \"</button></li>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  o += \"<ul>\";\n  b.enter(\"l1\");\n  {\n    const s2 = ((names) => names)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_n = s2[i2];\n      b.enter(\"r\" + b.component(\"0629102a.0\", ((n) => n)(v_n)));\n      b.enter(\"c2\");\n      o += b.component(\"0629102a.2\", ((n) => n)(v_n));\n      b.leave();\n      b.leave();\n    }\n  }\n  b.leave();\n  o += \"</ul>\";\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"[t]\"]], [() => (b, v_s) => {\nlet o = \"\";\no += \"<b class=\\\"badge\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</b>\";\nreturn o;\n}, []], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.component(\"0629102a.4\", (\"new\"));\n}\nreturn o;\n}, [\"sb\"]], [() => (b, v_p) => {\nlet o = \"\";\no += \"<b>\";\no += b.esc(((p_Name) => p_Name)(v_p[\"Name\"]));\no += \"</b> <i>\";\no += b.esc(((p_Email) => p_Email)(v_p[\"Email\"]));\no += \"</i>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  {\n    const s2 = ((people) => people)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_p = s2[i2];\n      o += b.component(\"0629102a.6\", ((p) => p)(v_p));\n    }\n  }\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t}]\"]], [() => (b, v_fav, v_id) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"65b579c4.2\", [v_fav, v_id]);\no += \">fav \";\no += b.esc(((id) => id)(v_id));\no += \"</button>\";\nreturn o;\n}, []], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.list();\n  {\n    const s2 = ((ids) => ids)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_id = s2[i2];\n      b.row(o.length, ((id) => id)(v_id));\n      o += \"<p data-templstack-key=\\\"\";\n      o += b.esc(((id) => id)(v_id));\n      o += \"\\\">\";\n      o += b.component(\"0629102a.8\", c2, ((id) => id)(v_id));\n      o += \"</p>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n}\nreturn o;\n}, [\"sb\", \"[t]\", \"p\"]], [() => (b, v_c) => {\nlet o = \"\";\no += \"<section>\";\nb.enter(\"c0\");\no += v_c(b);\nb.leave();\no += \"</section>\";\nreturn o;\n}, []], [() => (b, v_name) => (((name) => name)(v_name)), []], [() => (b, v_name) => {\nlet o = \"\";\no += \"<li data-templstack-key=\\\"\";\no += b.esc(((name) => name)(v_name));\no += \"\\\">\";\no += b.esc(((name) => name)(v_name));\no += \"</li>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  b.enter(\"c1\");\n  o += b.component(\"0629102a.10\", ((a0) => (b) => b.component(\"0629102a.4\", a0))((\"framed\")));\n  b.leave();\n  o += \"<ul>\";\n  b.enter(\"l2\");\n  {\n    const s2 = ((names) => names)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_n = s2[i2];\n      b.enter(\"r\" + b.component(\"0629102a.11\", ((n) => n)(v_n)));\n      b.enter(\"c3\");\n      o += b.component(\"0629102a.12\", ((n) => n)(v_n));\n      b.leave();\n      b.leave();\n    }\n  }\n  b.leave();\n  o += \"</ul>\";\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"[t]\"]]]")
+	templstackui.RegisterScript("0629102a", "[[() => (b, v_name) => (((name) => name)(v_name)), []], [() => (b, v_s) => {\nlet o = \"\";\no += \"<span title=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</span>\";\nreturn o;\n}, []], [() => (b, v_name) => {\nlet o = \"\";\no += \"<li data-templstack-key=\\\"\";\no += b.esc(((name) => name)(v_name));\no += \"\\\">\";\nconst v_clicks = $.seed(b.state(\"i\", (0n)), [], \"07b4f4db:0\");\nb.vary(1);\nb.enter(\"c0\");\no += b.component(\"0629102a.1\", ((name) => name)(v_name));\nb.leave();\nb.vary(-1);\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"65b579c4.0\", [v_clicks]);\no += \">\";\no += b.text(\"65b579c4.1\", [v_clicks]);\no += \"</button></li>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  o += \"<ul>\";\n  b.vary(1);\n  b.enter(\"l1\");\n  {\n    const s2 = ((names) => names)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_n = s2[i2];\n      b.enter(\"r\" + b.component(\"0629102a.0\", ((n) => n)(v_n)));\n      b.vary(1);\n      b.enter(\"c2\");\n      o += b.component(\"0629102a.2\", ((n) => n)(v_n));\n      b.leave();\n      b.vary(-1);\n      b.leave();\n    }\n  }\n  b.leave();\n  b.vary(-1);\n  o += \"</ul>\";\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"[t]\"]], [() => (b, v_s) => {\nlet o = \"\";\no += \"<b class=\\\"badge\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</b>\";\nreturn o;\n}, []], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.component(\"0629102a.4\", (\"new\"));\n}\nreturn o;\n}, [\"sb\"]], [() => (b, v_p) => {\nlet o = \"\";\no += \"<b>\";\no += b.esc(((p_Name) => p_Name)(v_p[\"Name\"]));\no += \"</b> <i>\";\no += b.esc(((p_Email) => p_Email)(v_p[\"Email\"]));\no += \"</i>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.vary(1);\n  {\n    const s2 = ((people) => people)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_p = s2[i2];\n      b.vary(1);\n      o += b.component(\"0629102a.6\", ((p) => p)(v_p));\n      b.vary(-1);\n    }\n  }\n  b.vary(-1);\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t}]\"]], [() => (b, v_fav, v_id) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"65b579c4.2\", [v_fav, v_id]);\no += \">fav \";\no += b.esc(((id) => id)(v_id));\no += \"</button>\";\nreturn o;\n}, []], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.vary(1);\n  o += b.list();\n  {\n    const s2 = ((ids) => ids)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_id = s2[i2];\n      b.row(o.length, ((id) => id)(v_id));\n      o += \"<p data-templstack-key=\\\"\";\n      o += b.esc(((id) => id)(v_id));\n      o += \"\\\">\";\n      b.vary(1);\n      o += b.component(\"0629102a.8\", c2, ((id) => id)(v_id));\n      b.vary(-1);\n      o += \"</p>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.vary(-1);\n}\nreturn o;\n}, [\"sb\", \"[t]\", \"p\"]], [() => (b, v_c) => {\nlet o = \"\";\no += \"<section>\";\nb.vary(1);\nb.enter(\"c0\");\no += v_c(b);\nb.leave();\nb.vary(-1);\no += \"</section>\";\nreturn o;\n}, []], [() => (b, v_name) => (((name) => name)(v_name)), []], [() => (b, v_name) => {\nlet o = \"\";\no += \"<li data-templstack-key=\\\"\";\no += b.esc(((name) => name)(v_name));\no += \"\\\">\";\no += b.esc(((name) => name)(v_name));\no += \"</li>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  b.enter(\"c1\");\n  o += b.component(\"0629102a.10\", ((a0) => (b) => b.component(\"0629102a.4\", a0))((\"framed\")));\n  b.leave();\n  o += \"<ul>\";\n  b.vary(1);\n  b.enter(\"l2\");\n  {\n    const s2 = ((names) => names)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_n = s2[i2];\n      b.enter(\"r\" + b.component(\"0629102a.11\", ((n) => n)(v_n)));\n      b.vary(1);\n      b.enter(\"c3\");\n      o += b.component(\"0629102a.12\", ((n) => n)(v_n));\n      b.leave();\n      b.vary(-1);\n      b.leave();\n    }\n  }\n  b.leave();\n  b.vary(-1);\n  o += \"</ul>\";\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"[t]\"]]]")
 	templstackref.RegisterCaptures("0629102a", [][]string{{}, {}, {}, {"sb", "[t]"}, {}, {"sb"}, {}, {"sb", "[{Name:t,Email:t}]"}, {}, {"sb", "[t]", "p"}, {}, {}, {}, {"sb", "[t]"}})
 	templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/foreign/page.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<ul>\";\nb.enter(\"c0\");\no += b.component(\"0629102a.2\", (\"home\"));\nb.leave();\no += \"</ul>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
-	templstackui.RegisterUses("0629102a", map[int][]string{3: {"65b579c4"}, 9: {"65b579c4"}}, map[string]string{"65b579c4": "b792e326", "github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.Badge": "52ecef9d", "github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.Fav": "77fda242", "github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.Frame": "4cfa0f8f", "github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.PersonCard": "06313443", "github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.Plain": "58c5b35a", "github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.Row": "7da9909c", "github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.label": "4b486fb6"})
+	templstackui.RegisterUses("0629102a", map[int][]string{3: {"65b579c4"}, 9: {"65b579c4"}}, map[string]string{"65b579c4": "b792e326", "github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.Badge": "52ecef9d", "github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.Fav": "77fda242", "github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.Frame": "1cfc7112", "github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.PersonCard": "06313443", "github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.Plain": "58c5b35a", "github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.Row": "34deac3c", "github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit.label": "4b486fb6"})
 }

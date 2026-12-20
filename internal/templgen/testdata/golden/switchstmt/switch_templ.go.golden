@@ -36,10 +36,10 @@ func Page() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		nick := State(ctx, "")
-		name := State(ctx, "")
-		mode := State(ctx, "list")
-		seen := State(ctx, 0)
+		nick := templstackref.SeedKeys(State(ctx, ""), "2adf5f3b:0")
+		name := templstackref.SeedKeys(State(ctx, ""), "2adf5f3b:1")
+		mode := templstackref.SeedKeys(State(ctx, "list"), "2adf5f3b:2")
+		seen := templstackref.SeedKeys(State(ctx, 0), "2adf5f3b:3")
 		next := func() {
 			switch m := mode.Get(); m {
 			case "list":

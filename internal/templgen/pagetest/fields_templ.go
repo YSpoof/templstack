@@ -36,9 +36,9 @@ func Fields() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		status := State(ctx, "active")
-		q := State(ctx, "go")
-		news := State(ctx, true)
+		status := templstackref.SeedKeys(State(ctx, "active"), "55e1de61:0")
+		q := templstackref.SeedKeys(State(ctx, "go"), "55e1de61:1")
+		news := templstackref.SeedKeys(State(ctx, true), "55e1de61:2")
 		custom := false
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer

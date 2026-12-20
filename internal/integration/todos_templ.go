@@ -46,8 +46,8 @@ func Todos() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		title := State(ctx, "")
-		answer := State(ctx, "")
+		title := templstackref.SeedKeys(State(ctx, ""), "958c9a35:0")
+		answer := templstackref.SeedKeys(State(ctx, ""), "958c9a35:1")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section class=\"card\" id=\"todos\"><h1>Todos</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -272,5 +272,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("5af1feea", "[[(answer, addTask, title) => async () => { answer.set((await addTask.call(title.get()))); if ((answer.get() === \"\")) { title.set(\"\"); } }, [\"st\", \"p\", \"st\"]], [(title, addTask) => ((title.get() === \"\") || addTask.pending()), [\"st\", \"p\"]], [(answer) => answer.get(), [\"st\"]], [(addTask) => addTask.failed(), [\"p\"]], [(toggleTask, item_ID, todoList) => async () => { (await toggleTask.call(item_ID)); todoList.refresh(); }, [\"p\", \"i\", \"h\"]]]")
 	templstackref.RegisterCaptures("5af1feea", [][]string{{"st", "p", "st"}, {"st", "p"}, {"st"}, {"p"}, {"p", "i", "h"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/integration.Todos", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_title = b.state(\"t\", (\"\"));\nconst v_answer = b.state(\"t\", (\"\"));\no += \"<section class=\\\"card\\\" id=\\\"todos\\\"><h1>Todos</h1><input type=\\\"text\\\" class=\\\"title\\\" placeholder=\\\"Something to do\\\"\";\no += b.bind(\"value\", ((title) => title)(v_title), null, \"\");\no += \"> <button class=\\\"add\\\"\";\no += b.on(\"e\", \"click\", \"5af1feea.0\", [v_answer, c0, v_title]);\no += b.attr(\"disabled\", false, \"5af1feea.1\", [v_title, c0]);\no += \">Add</button><p class=\\\"answer\\\">\";\no += b.text(\"5af1feea.2\", [v_answer]);\no += \"</p><p class=\\\"failed\\\">\";\no += b.text(\"5af1feea.3\", [c0]);\no += \"</p><div class=\\\"list\\\">\";\no += b.island(\"component\", \"integration.todos\", [], null);\no += \"</div><p data-templstack-reload><a class=\\\"print\\\" href=\\\"/print\\\">The list on a page for printing</a></p></section>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"addTask"}, func() []any { return []any{addTask} })
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/integration.Todos", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_title = $.seed(b.state(\"t\", (\"\")), [], \"958c9a35:0\");\nconst v_answer = $.seed(b.state(\"t\", (\"\")), [], \"958c9a35:1\");\no += \"<section class=\\\"card\\\" id=\\\"todos\\\"><h1>Todos</h1><input type=\\\"text\\\" class=\\\"title\\\" placeholder=\\\"Something to do\\\"\";\no += b.bind(\"value\", ((title) => title)(v_title), null, \"\");\no += \"> <button class=\\\"add\\\"\";\no += b.on(\"e\", \"click\", \"5af1feea.0\", [v_answer, c0, v_title]);\no += b.attr(\"disabled\", false, \"5af1feea.1\", [v_title, c0]);\no += \">Add</button><p class=\\\"answer\\\">\";\no += b.text(\"5af1feea.2\", [v_answer]);\no += \"</p><p class=\\\"failed\\\">\";\no += b.text(\"5af1feea.3\", [c0]);\no += \"</p><div class=\\\"list\\\">\";\no += b.island(\"component\", \"integration.todos\", [], null);\no += \"</div><p data-templstack-reload><a class=\\\"print\\\" href=\\\"/print\\\">The list on a page for printing</a></p></section>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"addTask"}, func() []any { return []any{addTask} })
 }

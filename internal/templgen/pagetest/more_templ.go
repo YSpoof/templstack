@@ -35,8 +35,8 @@ func Pairs() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		hidden := State(ctx, true)
-		title := State(ctx, "hi")
+		hidden := templstackref.SeedKeys(State(ctx, true), "95a5f1b1:0")
+		title := templstackref.SeedKeys(State(ctx, "hi"), "95a5f1b1:1")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()

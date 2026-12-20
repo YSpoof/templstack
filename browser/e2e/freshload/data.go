@@ -121,3 +121,28 @@ var touch = ui.NewForm("freshload.touch", func(cx *ui.Cx, in Touch) error {
 	cx.Redirect("/edit?saved=1")
 	return nil
 })
+
+// docKind is the kind of the document id: a note for an odd id, a list
+// for an even one.
+func docKind(id int) string {
+	if id%2 == 0 {
+		return "list"
+	}
+	return "note"
+}
+
+// shelfRows are the three rows of a page of the shelf.
+func shelfRows(page int) []string {
+	return []string{"shelf" + strconv.Itoa(page) + "a", "shelf" + strconv.Itoa(page) + "b", "shelf" + strconv.Itoa(page) + "c"}
+}
+
+// DetailDoc is a document of the detail page.
+type DetailDoc struct {
+	Title  string
+	Pinned bool
+}
+
+// detailDoc is the document id: pinned for an odd id.
+func detailDoc(id int) DetailDoc {
+	return DetailDoc{Title: "Document " + strconv.Itoa(id), Pinned: id%2 == 1}
+}

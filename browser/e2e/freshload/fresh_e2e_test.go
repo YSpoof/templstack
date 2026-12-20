@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yspoof/templstack/internal/render"
 	"github.com/yspoof/templstack/ui"
 )
 
@@ -74,6 +75,10 @@ func history(way, wait string) freshStep {
 // freshPages is the table: per page, what the click path does.
 var freshPages = []freshPage{
 	{name: "list", link: "toList", steps: []freshStep{
+		{name: "more", act: `document.getElementById("listMore").click()`, wait: "local"},
+		{name: "type a list note", act: `freshType("#listNote", "kept")`, wait: "local"},
+		{name: "open the panel", act: `document.getElementById("panelToggle").click()`, wait: "local"},
+		{name: "expand row 2", act: `document.querySelectorAll("main li button.row")[1].click()`, wait: "local"},
 		click("pager 2", "page2"),
 		click("pager 3", "page3"),
 		history("back", "event"),
@@ -87,6 +92,30 @@ var freshPages = []freshPage{
 		{name: "load page 1", load: "/list?page=1"},
 		click("pager 2 after the load", "page2"),
 		{name: "order Z to A", act: `const s = document.getElementById("sort"); s.value = "za"; s.dispatchEvent(new Event("input", { bubbles: true })); s.dispatchEvent(new Event("change", { bubbles: true }))`, wait: "content"},
+	}, check: func(t *testing.T, shots map[string]freshShot) {
+		// A navigation that changes a render key keeps the page's State,
+		// but a State seeded from a key it changed, read or peeked
+		// (docs/urlstate.md, "Render keys"); a load starts them all again.
+		kept := func(draft string) []string {
+			return []string{"listCount count 1", "listNote kept", strings.TrimSpace("listDraft draft " + draft), strings.TrimSpace("listPicked picked " + draft), "panelOpen panel true"}
+		}
+		for name, want := range map[string][]string{
+			"open the panel": kept(""), "expand row 2": kept(""), "pager 2": kept(""), "pager 3": kept(""), "back": kept(""), "forward": kept(""),
+			"search e": kept("e"), "pager 2 of the search": kept("e"), "back to the search": kept("e"),
+			"load page 1": {"listCount count 0", "listNote ", "listDraft draft", "listPicked picked", "panelOpen panel false"},
+		} {
+			if got := shots[name].Locals; !slices.Equal(got, want) {
+				t.Errorf("after %s the local state is %q, want %q", name, got, want)
+			}
+		}
+		// A row's open State, in a loop, is never kept: page 2 shows no row
+		// open (the fresh load's comparison says the same).
+		if got := shots["expand row 2"].Region; strings.Count(got, "open true") != 1 {
+			t.Errorf("after expand row 2 the region is %q, want one row open", got)
+		}
+		if got := shots["pager 2"].Region; strings.Contains(got, "open true") {
+			t.Errorf("after pager 2 the region is %q, want no row open", got)
+		}
 	}},
 	{name: "filter", link: "toFilter", steps: []freshStep{
 		{name: "type a note", act: `freshType("#note", "kept")`, wait: "local"},
@@ -134,6 +163,74 @@ var freshPages = []freshPage{
 			}
 		}
 	}},
+	{name: "docs", link: "toDocs", steps: []freshStep{
+		{name: "type a note", act: `freshType("#docNote", "draft")`, wait: "local"},
+		click("to the list", "docTwo"),
+		{name: "type a search", act: `freshType("#docSearch", "find")`, wait: "local"},
+		click("to the note", "docOne"),
+		{name: "type a search and a note", act: `freshType("#docSearch", "find"); freshType("#docNote", "mine")`, wait: "local"},
+		click("to another note", "docThree"),
+	}, check: func(t *testing.T, shots map[string]freshShot) {
+		// A value moves only from a State to itself (docs/urlstate.md,
+		// "Render keys"): the note under an if before the search never
+		// gives its text to the search; the search whose place moved
+		// starts again; between two notes the search keeps its text.
+		for name, want := range map[string][]string{
+			"type a note":              {"docNote draft", "docSearch "},
+			"to the list":              {"docSearch ", "docPick "},
+			"type a search":            {"docSearch find", "docPick "},
+			"to the note":              {"docNote ", "docSearch "},
+			"type a search and a note": {"docNote mine", "docSearch find"},
+			"to another note":          {"docNote ", "docSearch find"},
+		} {
+			if got := shots[name].Locals; !slices.Equal(got, want) {
+				t.Errorf("after %s the local state is %q, want %q", name, got, want)
+			}
+		}
+	}},
+	{name: "shelf", link: "toShelf", steps: []freshStep{
+		{name: "type in row 2", act: `freshType("main li:nth-child(2) input.rowNote", "typed")`, wait: "local"},
+		click("pager 2", "shelf2"),
+		click("pager 1", "shelf1"),
+	}, check: func(t *testing.T, shots map[string]freshShot) {
+		// A row's note State made by a Go function is never kept: no row
+		// shows a note after the pager (the fresh load's comparison says
+		// the same).
+		if got := shots["type in row 2"].Fields; !slices.Contains(got, "shelf1b typed") {
+			t.Errorf("after type in row 2 the fields are %q, want shelf1b typed", got)
+		}
+		for _, name := range []string{"pager 2", "pager 1"} {
+			for _, f := range shots[name].Fields {
+				if strings.HasSuffix(f, " typed") {
+					t.Errorf("after %s the fields are %q, want every note empty", name, shots[name].Fields)
+				}
+			}
+		}
+	}},
+	{name: "detail", link: "toDetail", steps: []freshStep{
+		{name: "open Details", act: `document.getElementById("toggleDetails").click()`, wait: "local"},
+		{name: "type a draft", act: `freshType("#draft", "mine")`, wait: "local"},
+		click("to document 2", "detail2"),
+		{name: "open Details again", act: `document.getElementById("toggleDetails").click()`, wait: "local"},
+		{name: "type a draft again", act: `freshType("#draft", "again")`, wait: "local"},
+		click("to document 4", "detail4"),
+	}, check: func(t *testing.T, shots map[string]freshShot) {
+		// From a pinned document to an unpinned one keeping stops at the
+		// pinned panel, the first State that differs: nothing is open and
+		// the draft is empty. Between two unpinned documents Details is the
+		// same panel and stays open; the Editor, given the document,
+		// starts its draft again (docs/urlstate.md, "Render keys").
+		for name, want := range map[string][]string{
+			"type a draft":       {"openPin Pin false", "openDetails Details true", "openHistory History false", "draft mine"},
+			"to document 2":      {"openDetails Details false", "openHistory History false", "draft "},
+			"type a draft again": {"openDetails Details true", "openHistory History false", "draft again"},
+			"to document 4":      {"openDetails Details true", "openHistory History false", "draft "},
+		} {
+			if got := shots[name].Locals; !slices.Equal(got, want) {
+				t.Errorf("after %s the local state is %q, want %q", name, got, want)
+			}
+		}
+	}},
 	{name: "mixed", link: "toMixed", steps: []freshStep{
 		click("b", "vB"),
 		click("c", "vC"),
@@ -161,7 +258,38 @@ func arrival(link string) []freshStep {
 // and field values equal those of the address loaded fresh in a tab of its
 // own browser context. Both with navigations rendered by the server (the
 // default) and by the pages' views (ui.ServerNavigation(false)).
+// It checks the feature render.KeepState turns on, off in every release:
+// a navigation that changes a render key keeps the page's State.
 func TestFreshLoad(t *testing.T) {
+	t.Cleanup(render.SwitchKeepState(true))
+	freshModes(t, freshPages)
+}
+
+// With render.KeepState off, as in every release, a navigation that
+// changes a render key keeps nothing: the list's counter and panel, set
+// before a pager link, are back at their seeds after it, as a fresh load
+// shows them.
+func TestFreshLoadKeepStateOff(t *testing.T) {
+	t.Cleanup(render.SwitchKeepState(false))
+	freshModes(t, []freshPage{{name: "list", link: "toList", steps: []freshStep{
+		{name: "more", act: `document.getElementById("listMore").click()`, wait: "local"},
+		{name: "open the panel", act: `document.getElementById("panelToggle").click()`, wait: "local"},
+		click("pager 2", "page2"),
+	}, check: func(t *testing.T, shots map[string]freshShot) {
+		for name, want := range map[string][]string{
+			"open the panel": {"listCount count 1", "listNote ", "listDraft draft", "listPicked picked", "panelOpen panel true"},
+			"pager 2":        {"listCount count 0", "listNote ", "listDraft draft", "listPicked picked", "panelOpen panel false"},
+		} {
+			if got := shots[name].Locals; !slices.Equal(got, want) {
+				t.Errorf("after %s the local state is %q, want %q", name, got, want)
+			}
+		}
+	}}})
+}
+
+// freshModes runs the click path of each of pages, with navigations
+// rendered by the server and by the pages' views.
+func freshModes(t *testing.T, pages []freshPage) {
 	for _, mode := range []struct {
 		name   string
 		server bool
@@ -174,7 +302,7 @@ func TestFreshLoad(t *testing.T) {
 			defer srv.Close()
 			b := startBrowser(t, 80*time.Second)
 			fresh := b.isolated(t)
-			for _, page := range freshPages {
+			for _, page := range pages {
 				t.Run(page.name, func(t *testing.T) {
 					clicks := b.open(t, "", freshDriver)
 					defer clicks.close(t)

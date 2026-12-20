@@ -24,7 +24,7 @@ const k2 = () => (b, v_f, v_name) => {
 let o = "";
 o += "<select";
 o += b.formField(v_f, ((name) => name)(v_name), "select", "");
-b.formBound(v_f, ((name) => name)(v_name), true);
+b.formBound(v_f, ((name) => name)(v_name));
 o += ">";
 b.openSelect();
 o += "<option value=\"free\"";
@@ -38,7 +38,7 @@ const k3 = () => (b, v_f, v_name) => {
 let o = "";
 o += "<textarea";
 o += b.formField(v_f, ((name) => name)(v_name), "textarea", "");
-b.formBound(v_f, ((name) => name)(v_name), true);
+b.formBound(v_f, ((name) => name)(v_name));
 o += ">";
 o += b.esc(b.boundText());
 o += "</textarea>";
@@ -62,4 +62,4 @@ return [];
 });
 == app_templ.go
 if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/genericfields.Home", accounts); templ_7745c5c3_Err != nil {
-templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/genericfields.Home", "(() => {\nconst k0 = () => (b, v_f, v_name) => {\nlet o = \"\";\no += \"<input type=\\\"password\\\"\";\no += b.formField(v_f, ((name) => name)(v_name), \"password\", \"\");\no += \">\";\nreturn o;\n};\nconst k1 = () => (b, v_f, v_name) => {\nlet o = \"\";\no += \"<input type=\\\"hidden\\\" value=\\\"fixed\\\"\";\no += b.formField(v_f, ((name) => name)(v_name), \"name\", \"\");\no += \">\";\nreturn o;\n};\nconst k2 = () => (b, v_f, v_name) => {\nlet o = \"\";\no += \"<select\";\no += b.formField(v_f, ((name) => name)(v_name), \"select\", \"\");\nb.formBound(v_f, ((name) => name)(v_name), true);\no += \">\";\nb.openSelect();\no += \"<option value=\\\"free\\\"\";\no += b.optionSelected((\"free\"));\no += \">free</option>\";\nb.closeSelect();\no += \"</select>\";\nreturn o;\n};\nconst k3 = () => (b, v_f, v_name) => {\nlet o = \"\";\no += \"<textarea\";\no += b.formField(v_f, ((name) => name)(v_name), \"textarea\", \"\");\nb.formBound(v_f, ((name) => name)(v_name), true);\no += \">\";\no += b.esc(b.boundText());\no += \"</textarea>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<form\";\no += b.formAttrs(c0);\no += \">\";\no += b.component(k0, c0, (\"Password\"));\no += b.component(k1, c0, (\"Token\"));\no += b.component(k2, c0, (\"Plan\"));\no += b.component(k3, c0, (\"Note\"));\no += \"</form>\";\nreturn o;\n}, [\"F\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"accounts"}, func() []any { return []any{accounts} })
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/genericfields.Home", "(() => {\nconst k0 = () => (b, v_f, v_name) => {\nlet o = \"\";\no += \"<input type=\\\"password\\\"\";\no += b.formField(v_f, ((name) => name)(v_name), \"password\", \"\");\no += \">\";\nreturn o;\n};\nconst k1 = () => (b, v_f, v_name) => {\nlet o = \"\";\no += \"<input type=\\\"hidden\\\" value=\\\"fixed\\\"\";\no += b.formField(v_f, ((name) => name)(v_name), \"name\", \"\");\no += \">\";\nreturn o;\n};\nconst k2 = () => (b, v_f, v_name) => {\nlet o = \"\";\no += \"<select\";\no += b.formField(v_f, ((name) => name)(v_name), \"select\", \"\");\nb.formBound(v_f, ((name) => name)(v_name));\no += \">\";\nb.openSelect();\no += \"<option value=\\\"free\\\"\";\no += b.optionSelected((\"free\"));\no += \">free</option>\";\nb.closeSelect();\no += \"</select>\";\nreturn o;\n};\nconst k3 = () => (b, v_f, v_name) => {\nlet o = \"\";\no += \"<textarea\";\no += b.formField(v_f, ((name) => name)(v_name), \"textarea\", \"\");\nb.formBound(v_f, ((name) => name)(v_name));\no += \">\";\no += b.esc(b.boundText());\no += \"</textarea>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<form\";\no += b.formAttrs(c0);\no += \">\";\no += b.component(k0, c0, (\"Password\"));\no += b.component(k1, c0, (\"Token\"));\no += b.component(k2, c0, (\"Plan\"));\no += b.component(k3, c0, (\"Note\"));\no += \"</form>\";\nreturn o;\n}, [\"F\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"accounts"}, func() []any { return []any{accounts} })

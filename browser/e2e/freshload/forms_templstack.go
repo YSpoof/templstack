@@ -10,12 +10,19 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 // the blocks and views of other packages that copied them check at start-up.
 func init() {
 	templstackui.RegisterForms(map[string]string{
-		"github.com/yspoof/templstack/browser/e2e/freshload.Edit":   "9d79455b",
-		"github.com/yspoof/templstack/browser/e2e/freshload.Filter": "55af6515",
-		"github.com/yspoof/templstack/browser/e2e/freshload.Home":   "9c2f85b7",
-		"github.com/yspoof/templstack/browser/e2e/freshload.List":   "ba98a17f",
-		"github.com/yspoof/templstack/browser/e2e/freshload.Mixed":  "6e1204dc",
-		"github.com/yspoof/templstack/browser/e2e/freshload.Wizard": "00dcfb3d",
+		"github.com/yspoof/templstack/browser/e2e/freshload.Collapsible":  "647e1edb",
+		"github.com/yspoof/templstack/browser/e2e/freshload.Detail":       "7f86c786",
+		"github.com/yspoof/templstack/browser/e2e/freshload.DetailEditor": "5e3f309b",
+		"github.com/yspoof/templstack/browser/e2e/freshload.Docs":         "3e078094",
+		"github.com/yspoof/templstack/browser/e2e/freshload.Edit":         "9d79455b",
+		"github.com/yspoof/templstack/browser/e2e/freshload.Filter":       "cddf4c9b",
+		"github.com/yspoof/templstack/browser/e2e/freshload.Home":         "9c2f85b7",
+		"github.com/yspoof/templstack/browser/e2e/freshload.List":         "e63a56c4",
+		"github.com/yspoof/templstack/browser/e2e/freshload.ListRow":      "8c63f059",
+		"github.com/yspoof/templstack/browser/e2e/freshload.Mixed":        "6e1204dc",
+		"github.com/yspoof/templstack/browser/e2e/freshload.Panel":        "ef8b3c0f",
+		"github.com/yspoof/templstack/browser/e2e/freshload.Seeded":       "c1587f7b",
+		"github.com/yspoof/templstack/browser/e2e/freshload.Wizard":       "00dcfb3d",
 	})
 	templstackui.RegisterHandles(map[string]any{
 		"github.com/yspoof/templstack/browser/e2e/freshload.draft":   &draft,

@@ -44,6 +44,7 @@ func Thing(name string) templ.Component {
 			}
 		}
 		found := thing.Get(ctx, name)
+		templstackref.VaryIn(ctx)
 		if found == "" {
 			templ_7745c5c3_Err = ui.NotFound(noThing(name)).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
@@ -68,6 +69,7 @@ func Thing(name string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }
@@ -114,5 +116,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of thing.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/statuses/thing.Thing", "(() => {\nconst k0 = () => (b, v_name) => {\nlet o = \"\";\no += \"<h1 class=\\\"noThing\\\">No thing called \";\no += b.esc(((name) => name)(v_name));\no += \"</h1>\";\nreturn o;\n};\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_found = ((thing, name) => thing.get(name))(c1, c0);\nif (((found) => (found === \"\"))(v_found)) {\n  o += b.component(k0, ((name) => name)(c0));\n} else {\n  o += \"<h1 class=\\\"thing\\\">\";\n  o += b.esc(((found) => found)(v_found));\no += \"</h1>\";\n}\nreturn o;\n}, [\"t\", \"q\"]];\n})()", "(c0, $q) => {\nreturn [[1, [((name) => name)(c0)]]];\n}", []string{"thing"}, func() []any { return []any{thing} })
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/statuses/thing.Thing", "(() => {\nconst k0 = () => (b, v_name) => {\nlet o = \"\";\no += \"<h1 class=\\\"noThing\\\">No thing called \";\no += b.esc(((name) => name)(v_name));\no += \"</h1>\";\nreturn o;\n};\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_found = ((thing, name) => thing.get(name))(c1, c0);\nb.vary(1);\nif (((found) => (found === \"\"))(v_found)) {\n  b.vary(1);\n  o += b.component(k0, ((name) => name)(c0));\n  b.vary(-1);\n} else {\n  o += \"<h1 class=\\\"thing\\\">\";\n  o += b.esc(((found) => found)(v_found));\no += \"</h1>\";\n}\nb.vary(-1);\nreturn o;\n}, [\"t\", \"q\"]];\n})()", "(c0, $q) => {\nreturn [[1, [((name) => name)(c0)]]];\n}", []string{"thing"}, func() []any { return []any{thing} })
 }

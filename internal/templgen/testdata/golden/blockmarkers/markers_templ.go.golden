@@ -39,7 +39,7 @@ func Markers(c Car, parts []Part) templ.Component {
 		ctx = templ.ClearChildren(ctx)
 		car := State(ctx, c)
 		rows := State(ctx, parts)
-		dirty := State(ctx, false)
+		dirty := templstackref.SeedKeys(State(ctx, false), "ed909db5:2")
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "5b061d8a.4", car, dirty, c.Model); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

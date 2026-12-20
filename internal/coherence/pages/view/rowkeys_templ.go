@@ -50,15 +50,19 @@ func PageRowKeys() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "dad3ddaa.2", RowNames, n); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for _, s := range RowNames.Get(templstackref.Consumed(ctx), n.Get()) {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = kit.KeyedRow(s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -66,15 +70,19 @@ func PageRowKeys() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "dad3ddaa.5", RowNames, n); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for _, s := range RowNames.Get(templstackref.Consumed(ctx), n.Get()) {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = kit.ForwardRow(s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -82,15 +90,19 @@ func PageRowKeys() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "dad3ddaa.7", RowNames, n); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for _, s := range RowNames.Get(templstackref.Consumed(ctx), n.Get()) {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = kit.IDRow(s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -106,8 +118,8 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of rowkeys.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("dad3ddaa", "[[() => (b, v_s) => (((s) => s)(v_s)), []], [() => (b, v_s) => {\nlet o = \"\";\no += \"<li data-templstack-key=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\nconst v_n = b.state(\"i\", ((s) => $.len(s))(v_s));\no += \"<input type=\\\"text\\\">\";\no += b.esc(((s) => s)(v_s));\no += \" \";\no += b.text(\"3693e152.0\", [v_n]);\no += \"</li>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nb.enter(\"l0\");\n{\n  const s1 = ((RowNames, n) => RowNames.get(n.get()))(c0, c1);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_s = s1[i1];\n    b.enter(\"r\" + b.component(\"dad3ddaa.0\", ((s) => s)(v_s)));\n    b.enter(\"c1\");\n    o += b.component(\"dad3ddaa.1\", ((s) => s)(v_s));\n    b.leave();\n    b.leave();\n  }\n}\nb.leave();\nreturn o;\n}, [\"q\", \"st\"]], [() => (b, v_s) => {\nlet o = \"\";\no += \"<li data-templstack-key=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\"><input type=\\\"text\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</li>\";\nreturn o;\n}, []], [() => (b, v_s) => {\nlet o = \"\";\no += b.component(\"dad3ddaa.3\", ((s) => s)(v_s));\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((RowNames, n) => RowNames.get(n.get()))(c0, c1);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_s = s1[i1];\n    o += b.component(\"dad3ddaa.4\", ((s) => s)(v_s));\n  }\n}\nreturn o;\n}, [\"q\", \"st\"]], [() => (b, v_s) => {\nlet o = \"\";\no += \"<li id=\\\"\";\no += b.esc(((s) => (\"row-\" + s))(v_s));\no += \"\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</li>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((RowNames, n) => RowNames.get(n.get()))(c0, c1);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_s = s1[i1];\n    o += b.component(\"dad3ddaa.6\", ((s) => s)(v_s));\n  }\n}\nreturn o;\n}, [\"q\", \"st\"]]]")
+	templstackui.RegisterScript("dad3ddaa", "[[() => (b, v_s) => (((s) => s)(v_s)), []], [() => (b, v_s) => {\nlet o = \"\";\no += \"<li data-templstack-key=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\nconst v_n = $.seed(b.state(\"i\", ((s) => $.len(s))(v_s)), null);\no += \"<input type=\\\"text\\\">\";\no += b.esc(((s) => s)(v_s));\no += \" \";\no += b.text(\"3693e152.0\", [v_n]);\no += \"</li>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nb.enter(\"l0\");\n{\n  const s1 = ((RowNames, n) => RowNames.get(n.get()))(c0, c1);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_s = s1[i1];\n    b.enter(\"r\" + b.component(\"dad3ddaa.0\", ((s) => s)(v_s)));\n    b.vary(1);\n    b.enter(\"c1\");\n    o += b.component(\"dad3ddaa.1\", ((s) => s)(v_s));\n    b.leave();\n    b.vary(-1);\n    b.leave();\n  }\n}\nb.leave();\nreturn o;\n}, [\"q\", \"st\"]], [() => (b, v_s) => {\nlet o = \"\";\no += \"<li data-templstack-key=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\"><input type=\\\"text\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</li>\";\nreturn o;\n}, []], [() => (b, v_s) => {\nlet o = \"\";\nb.vary(1);\no += b.component(\"dad3ddaa.3\", ((s) => s)(v_s));\nb.vary(-1);\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((RowNames, n) => RowNames.get(n.get()))(c0, c1);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_s = s1[i1];\n    b.vary(1);\n    o += b.component(\"dad3ddaa.4\", ((s) => s)(v_s));\n    b.vary(-1);\n  }\n}\nreturn o;\n}, [\"q\", \"st\"]], [() => (b, v_s) => {\nlet o = \"\";\no += \"<li id=\\\"\";\no += b.esc(((s) => (\"row-\" + s))(v_s));\no += \"\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</li>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((RowNames, n) => RowNames.get(n.get()))(c0, c1);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_s = s1[i1];\n    b.vary(1);\n    o += b.component(\"dad3ddaa.6\", ((s) => s)(v_s));\n    b.vary(-1);\n  }\n}\nreturn o;\n}, [\"q\", \"st\"]]]")
 	templstackref.RegisterCaptures("dad3ddaa", [][]string{{}, {}, {"q", "st"}, {}, {}, {"q", "st"}, {}, {"q", "st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageRowKeys", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_n = $.query(b, (\"n\"), \"t\", (\"a b c\"));\no += \"<ul>\";\no += b.block(\"dad3ddaa.2\", [c0, v_n]);\no += \"</ul><ul>\";\no += b.block(\"dad3ddaa.5\", [c0, v_n]);\no += \"</ul><ol>\";\no += b.block(\"dad3ddaa.7\", [c0, v_n]);\no += \"</ol>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nconst v_n = ((v) => ({ get: () => v }))($.readQuery($q, \"n\", \"t\", (\"a b c\")));\nreturn [[0, [((n) => n.get())(v_n)]], [0, [((n) => n.get())(v_n)]], [0, [((n) => n.get())(v_n)]]];\n}", []string{"RowNames"}, func() []any { return []any{RowNames} })
-	templstackui.RegisterUses("dad3ddaa", map[int][]string{2: {"3693e152"}}, map[string]string{"3693e152": "c2e497c2", "github.com/yspoof/templstack/internal/coherence/pages/view/kit.ForwardRow": "b83a5cfa", "github.com/yspoof/templstack/internal/coherence/pages/view/kit.IDRow": "5dabac0a", "github.com/yspoof/templstack/internal/coherence/pages/view/kit.KeyedRow": "25ff3766", "github.com/yspoof/templstack/internal/coherence/pages/view/kit.PlainRow": "074d372e"})
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageRowKeys", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_n = $.query(b, (\"n\"), \"t\", (\"a b c\"));\no += \"<ul>\";\nb.vary(1);\no += b.block(\"dad3ddaa.2\", [c0, v_n]);\nb.vary(-1);\no += \"</ul><ul>\";\nb.vary(1);\no += b.block(\"dad3ddaa.5\", [c0, v_n]);\nb.vary(-1);\no += \"</ul><ol>\";\nb.vary(1);\no += b.block(\"dad3ddaa.7\", [c0, v_n]);\nb.vary(-1);\no += \"</ol>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nconst v_n = ((v) => ({ get: () => v }))($.readQuery($q, \"n\", \"t\", (\"a b c\")));\nreturn [[0, [((n) => n.get())(v_n)]], [0, [((n) => n.get())(v_n)]], [0, [((n) => n.get())(v_n)]]];\n}", []string{"RowNames"}, func() []any { return []any{RowNames} })
+	templstackui.RegisterUses("dad3ddaa", map[int][]string{2: {"3693e152"}}, map[string]string{"3693e152": "c2e497c2", "github.com/yspoof/templstack/internal/coherence/pages/view/kit.ForwardRow": "1c2985c0", "github.com/yspoof/templstack/internal/coherence/pages/view/kit.IDRow": "5dabac0a", "github.com/yspoof/templstack/internal/coherence/pages/view/kit.KeyedRow": "a33d4438", "github.com/yspoof/templstack/internal/coherence/pages/view/kit.PlainRow": "074d372e"})
 }

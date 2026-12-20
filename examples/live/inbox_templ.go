@@ -49,8 +49,8 @@ func Inbox() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		toast := State(ctx, "")
-		percent := State(ctx, 0)
+		toast := templstackref.SeedKeys(State(ctx, ""), "9eac6196:0")
+		percent := templstackref.SeedKeys(State(ctx, 0), "9eac6196:1")
 		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
@@ -328,6 +328,7 @@ func Messages() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		if stopping.Load() {
 			templ_7745c5c3_Err = ui.Redirect("/stopped").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
@@ -370,6 +371,7 @@ func Messages() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }
@@ -380,5 +382,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("feb7a976", "[[(signOut) => async () => { (await signOut.call()); }, [\"p\"]], [(send) => async () => { (await send.call(\"ann\")); }, [\"p\"]], [(send) => async () => { (await send.call(\"bob\")); }, [\"p\"]], [(toast) => (e) => { toast.set(e.detail()); }, [\"st\"]], [(toast) => toast.get(), [\"st\"]], [(progress, percent) => async () => { (await progress.each((p) => { percent.set(p); })); }, [\"p\", \"si\"]], [(percent) => $.itoa(percent.get()), [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((accountNames) => accountNames.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_account = s1[i1];\n    b.row(o.length, String(i1));\n    o += \"<option value=\\\"\";\n    o += b.esc(((account) => account)(v_account));\n    o += \"\\\">\";\n    o += b.esc(((account) => account)(v_account));\n    o += \"</option>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"q\"]]]")
 	templstackref.RegisterCaptures("feb7a976", [][]string{{"p"}, {"p"}, {"p"}, {"st"}, {"st"}, {"p", "si"}, {"si"}, {"q"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/live.Inbox", "(() => {\nreturn [(c0, c1, c2, c3, c4) => (b) => {\nlet o = \"\";\nconst v_toast = b.state(\"t\", (\"\"));\nconst v_percent = b.state(\"i\", (0n));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Inbox</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Inbox</h1><form\";\no += b.formAttrs(c0);\no += \"><select name=\\\"Account\\\">\";\no += b.block(\"feb7a976.7\", [c1]);\no += \"</select> <button class=\\\"sign-in\\\">Sign in</button></form><button class=\\\"sign-out\\\"\";\no += b.on(\"e\", \"click\", \"feb7a976.0\", [c2]);\no += \">Sign out</button> <button class=\\\"send-ann\\\"\";\no += b.on(\"e\", \"click\", \"feb7a976.1\", [c3]);\no += \">Send to ann</button> <button class=\\\"send-bob\\\"\";\no += b.on(\"e\", \"click\", \"feb7a976.2\", [c3]);\no += \">Send to bob</button><div class=\\\"inbox\\\">\";\no += b.island(\"component\", [\"live.inbox\", \"live\"], [], null);\no += \"</div><p class=\\\"toast\\\" role=\\\"status\\\"\";\no += b.on(\"w\", \"live:arrived/server\", \"feb7a976.3\", [v_toast]);\no += \">\";\no += b.text(\"feb7a976.4\", [v_toast]);\no += \"</p><p class=\\\"progress\\\"\";\no += b.on(\"t\", \"mount\", \"feb7a976.5\", [c4, v_percent]);\no += \">Job: \";\no += b.text(\"feb7a976.6\", [v_percent]);\no += \"%</p>\";\nreturn o;\n}, [\"F\", \"q\", \"p\", \"p\", \"p\"]];\n})()", "($q) => {\nreturn [[1, []]];\n}", []string{"signIn", "accountNames", "signOut", "send", "progress"}, func() []any { return []any{signIn, accountNames, signOut, send, progress} })
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/live.Inbox", "(() => {\nreturn [(c0, c1, c2, c3, c4) => (b) => {\nlet o = \"\";\nconst v_toast = $.seed(b.state(\"t\", (\"\")), [], \"9eac6196:0\");\nconst v_percent = $.seed(b.state(\"i\", (0n)), [], \"9eac6196:1\");\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Inbox</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Inbox</h1><form\";\no += b.formAttrs(c0);\no += \"><select name=\\\"Account\\\">\";\no += b.block(\"feb7a976.7\", [c1]);\no += \"</select> <button class=\\\"sign-in\\\">Sign in</button></form><button class=\\\"sign-out\\\"\";\no += b.on(\"e\", \"click\", \"feb7a976.0\", [c2]);\no += \">Sign out</button> <button class=\\\"send-ann\\\"\";\no += b.on(\"e\", \"click\", \"feb7a976.1\", [c3]);\no += \">Send to ann</button> <button class=\\\"send-bob\\\"\";\no += b.on(\"e\", \"click\", \"feb7a976.2\", [c3]);\no += \">Send to bob</button><div class=\\\"inbox\\\">\";\no += b.island(\"component\", [\"live.inbox\", \"live\"], [], null);\no += \"</div><p class=\\\"toast\\\" role=\\\"status\\\"\";\no += b.on(\"w\", \"live:arrived/server\", \"feb7a976.3\", [v_toast]);\no += \">\";\no += b.text(\"feb7a976.4\", [v_toast]);\no += \"</p><p class=\\\"progress\\\"\";\no += b.on(\"t\", \"mount\", \"feb7a976.5\", [c4, v_percent]);\no += \">Job: \";\no += b.text(\"feb7a976.6\", [v_percent]);\no += \"%</p>\";\nreturn o;\n}, [\"F\", \"q\", \"p\", \"p\", \"p\"]];\n})()", "($q) => {\nreturn [[1, []]];\n}", []string{"signIn", "accountNames", "signOut", "send", "progress"}, func() []any { return []any{signIn, accountNames, signOut, send, progress} })
 }

@@ -1,0 +1,54 @@
+package statekeys
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Calls calls components: one given data (a value read from its key, an
+// expression over it) starts its States again, the render says so around
+// it; one given constants, a package-level function of them, or a signal
+// whole keeps them. Framed is given data and renders its children: the
+// children's own State is the caller's, judged where it is written, so the
+// render takes back, while the children render, what it said around the
+// call.
+//
+//templstack:page
+templ Calls() {
+	{{ id := Query(ctx, "id", 1) }}
+	{{ title := docTitle(id.Get()) }}
+	{{ open := State(ctx, false) }}
+	@Editor(title)
+	@Labeled("notes")
+	@Labeled(strconv.Itoa(start))
+	@Toggle(open)
+	@Labeled(title + "!")
+	@Framed(title) {
+		{{ inner := State(ctx, "") }}
+		<i>{ inner.Get() }</i>
+	}
+}
+
+// Editor holds a draft of its own.
+templ Editor(title string) {
+	{{ draft := State(ctx, "") }}
+	<h2>{ title }</h2>
+	<textarea { Bind(draft)... }></textarea>
+}
+
+// Labeled shows its label.
+templ Labeled(label string) {
+	<b>{ label }</b>
+}
+
+// Toggle shows its signal.
+templ Toggle(s Signal[bool]) {
+	<i>{ strconv.FormatBool(s.Get()) }</i>
+}
+
+// Framed renders its children once, under its title.
+templ Framed(title string) {
+	{{ shut := State(ctx, false) }}
+	<section title={ title } hidden?={ shut.Get() }>{ children... }</section>
+}

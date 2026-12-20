@@ -44,7 +44,7 @@ func Greeting() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		name := State(ctx, "world")
+		name := templstackref.SeedKeys(State(ctx, "world"), "5a188381:0")
 		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
@@ -126,7 +126,7 @@ func Card(name Signal[string]) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		likes := State(ctx, 0)
+		likes := templstackref.SeedKeys(State(ctx, 0), "c0290948:0")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<div class=\"card\"><p class=\"greeting\">Hello, ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -183,5 +183,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("65f8d5aa", "[[(name) => name.get(), [\"st\"]], [(likes) => () => { likes.set($.add(likes.get(), 1n)); }, [\"si\"]], [(likes) => likes.get(), [\"si\"]]]")
 	templstackref.RegisterCaptures("65f8d5aa", [][]string{{"st"}, {"si"}, {"si"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/shard_state.Greeting", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_name = b.state(\"t\", (\"world\"));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>State inside a shard</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>State inside a shard</h1><label>Name <input type=\\\"text\\\" class=\\\"name\\\"\";\no += b.bind(\"value\", ((name) => name)(v_name), null, \"\");\no += \"></label>\";\no += b.island(\"component\", \"shardstate.card\", [((name) => name)(v_name)], null);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/shard_state.Greeting", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_name = $.seed(b.state(\"t\", (\"world\")), [], \"5a188381:0\");\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>State inside a shard</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>State inside a shard</h1><label>Name <input type=\\\"text\\\" class=\\\"name\\\"\";\no += b.bind(\"value\", ((name) => name)(v_name), null, \"\");\no += \"></label>\";\no += b.island(\"component\", \"shardstate.card\", [((name) => name)(v_name)], null);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

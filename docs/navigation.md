@@ -638,7 +638,7 @@ A page, a procedure, a shard or a form that redirects is followed in place;
 ## Kept elements
 
 `Keep()`, the mark that keeps an element through a shard's
-update (`docs/shards.md`), also keeps it across a navigation in place
+update (`docs/shardstate.md`), also keeps it across a navigation in place
 (`browser/keepPage.js`; isolated: `examples/keep_nav/`). The classic case, a
 player in the layout that keeps playing from page to page:
 
@@ -701,7 +701,7 @@ hand, keeps nothing.
   The content of a `Defer` or `Lazy` shard is no part of the page a
   navigation shows, the server's or the browser's: an element inside it is
   not kept across a navigation, and a later answer of the shard keeps it
-  only as a shard's update does (`docs/shards.md`). `templstack generate`
+  only as a shard's update does (`docs/shardstate.md`). `templstack generate`
   cannot see into a shard's content, so it does not refuse such a page: put
   an element that must survive navigations in a `Component` shard or
   outside the shards.

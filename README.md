@@ -92,7 +92,7 @@ Experimental. What works, each with its guide and its example
 - The leave event, `on.Leave`: `docs/navigation.md`, `docs/triggers.md`;
   `leave`.
 - Runtime events for the page's own scripts (`templstack:ready` among them), and the busy mark:
-  `docs/shards.md`, `docs/server.md`, `docs/reference.md`; `runtime_events`.
+  `docs/shardstate.md`, `docs/server.md`, `docs/reference.md`; `runtime_events`.
 - State in the address (`Query`, `QueryFlag`) and state kept with a history
   entry (`Snapshot`): `docs/urlstate.md`, `docs/navigation.md`,
   `docs/reactivity.md`; `url_state`, `snapshots`.
@@ -117,7 +117,7 @@ Experimental. What works, each with its guide and its example
   universal rule"; `universal`. Moving an application to it:
   `docs/migration.md`.
 - Shards, their state, refresh, updates in place with keyed rows:
-  `docs/shards.md`; `shards`, `shard_state`, `refresh`, `morph`.
+  `docs/shards.md`, `docs/shardstate.md`; `shards`, `shard_state`, `refresh`, `morph`.
 - One round trip for a mutation that refreshes shards (`ui.Refreshes`): the
   call's or the stay's answer carries their new content:
   `docs/singleflight.md`; `refresh`, `forms`.
@@ -132,7 +132,7 @@ Experimental. What works, each with its guide and its example
 - Server events, a toast or a dialog the server starts from any goroutine
   for every page or one audience (`ui.NewEvent`, `ui.Emit`, `ui.EmitFor`,
   `on.Window(on.Event(ev, ...))`): `docs/serverevents.md`; `live`.
-- Keep through a shard's update (`Keep()`): `docs/shards.md`; `keep`.
+- Keep through a shard's update (`Keep()`): `docs/shardstate.md`; `keep`.
 - Scripts of your own: what a block keeps of their marks (`Keep` in a
   block) and one event when content is on screen (`templstack:content`):
   `docs/scripts.md`.
@@ -230,7 +230,7 @@ own (`unshare`).
 
 ## More
 
-- `docs/templates.md`, `bindings.md`, `reactivity.md`, `handlers.md`, `shards.md`, `server.md`,
+- `docs/templates.md`, `bindings.md`, `reactivity.md`, `handlers.md`, `shards.md`, `shardstate.md`, `server.md`,
   `routing.md`, `trees.md`, `navigation.md`, `dev.md`: templates; fields bound to signals and
   shared field components; derived values, effects,
   toggles; handlers and events; re-rendering parts of a page; procedures; URLs; route trees, what

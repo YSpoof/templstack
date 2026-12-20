@@ -426,11 +426,13 @@ func (bb *blockBuilder) node(n, next parser.Node) {
 			bb.write("b.esc(" + text + ")")
 		}
 	case *parser.IfExpression, *parser.ForExpression, *parser.SwitchExpression:
-		if bb.page && bb.r.f.candidates[n] != nil {
-			bb.pageBlock(n, next)
-			return
-		}
-		bb.structure(n, next)
+		bb.varyAround(n.(parser.CompositeNode), func() {
+			if bb.page && bb.r.f.candidates[n] != nil {
+				bb.pageBlock(n, next)
+				return
+			}
+			bb.structure(n, next)
+		})
 	case *parser.GoCode:
 		bb.declaration(n)
 	case *parser.TemplElementExpression:

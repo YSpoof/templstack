@@ -9,7 +9,7 @@ event that tells the script that content is on screen. Loading a script:
 
 ## What a block keeps when it renders again
 
-A block morphs its new markup into the page, as a shard does (`docs/shards.md`),
+A block morphs its new markup into the page, as a shard does (`docs/shardstate.md`),
 so what a script of yours set on an element is gone unless it is kept:
 
 | An element of a block when it renders again | Result |
@@ -24,7 +24,7 @@ so what a script of yours set on an element is gone unless it is kept:
 
 The element needs a key, `data-templstack-key` or `id`, equal to its row's key;
 without one it is not kept, and development mode reports it. `Keep` may name only
-presentation attributes (`docs/shards.md`, "Elements that keep the visitor's version"),
+presentation attributes (`docs/shardstate.md`, "Elements that keep the visitor's version"),
 not `style`. `Keep("class")` keeps the whole `class`: a class the render adds later
 does not show on that element; to follow the render in `class`, keep a `data-*` mark
 and style `[data-playing]`. Rows of a loop without a key are matched by position:
@@ -48,7 +48,7 @@ player.addEventListener("play", (e) => document.querySelector(`[data-templstack-
 
 What `Keep` does not solve: a library that moves rows or adds elements of its own
 inside a block's rows (a drag-and-drop list). Keep such a list in a shard, with
-`Keep()` on its container (`docs/shards.md`), which then no longer follows its render.
+`Keep()` on its container (`docs/shardstate.md`), which then no longer follows its render.
 A script that must set up or mark elements again after a block rendered listens
 for `templstack:content` (below); marks that must survive without a script's help go
 through `Keep` or through state (`runtime.blockKeep.test.mjs`,
@@ -96,7 +96,7 @@ A row the browser renders again gets the render's attributes: a class or
 `data-*` the script wrote on it is gone, and the row is listed, so the
 script marks it again. A mark that must outlive a render without the
 script is kept with `{ Keep("class")... }` on the element instead
-(`docs/shards.md`, Elements that keep the visitor's version): `Keep` for
+(`docs/shardstate.md`, Elements that keep the visitor's version): `Keep` for
 marks, the event for setting up. The listener may change the elements: the
 runtime does not watch the page, so nothing renders again because of it;
 moving rows of a loop is the block's to do.

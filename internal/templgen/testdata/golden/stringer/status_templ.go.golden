@@ -11,6 +11,8 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import . "github.com/yspoof/templstack/rx"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 // Status prints as its String method writes it, which the browser cannot
 // run, so expressions of this type stay with templ.
 type Status int
@@ -34,7 +36,7 @@ func Panel() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		s := State(ctx, Status(1))
+		s := templstackref.SeedKeys(State(ctx, Status(1)), "e79d3456:0")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p title=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

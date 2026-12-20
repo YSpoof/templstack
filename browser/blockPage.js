@@ -31,11 +31,12 @@ const refuse = () => Promise.reject(new Error("templstack: the check of a page's
  * scratchOf returns a context for the view's render beside ctx, the page's,
  * which it shares nothing of that a render changes: signals, procedures,
  * owner and resource cache are its own, the cache filled with reads alone.
- * The view's entry is in its table under key.
+ * The view's entry is in its table under key; its address is address
+ * (formRender.js formAttrs).
  */
-const scratchOf = (ctx, owner, key, entry, reads) => {
+const scratchOf = (ctx, owner, key, entry, reads, address) => {
   const signalTable = { problem: null, signals: new Map(), forms: new Map(), resources: reads, view: null };
-  const scratch = { ...ctx, table: { ...ctx.table, [key]: [entry] }, signals: owner.signals, owner, page: owner, procedures: new Map(), shards: new Map(), forms: new Map(), resources: resourceCache(owner, ctx.root, refuse), signalTable };
+  const scratch = { ...ctx, location: address, table: { ...ctx.table, [key]: [entry] }, signals: owner.signals, owner, page: owner, procedures: new Map(), shards: new Map(), forms: new Map(), resources: resourceCache(owner, ctx.root, refuse), signalTable };
   fillResources(scratch, signalTable);
   return scratch;
 };
@@ -68,12 +69,15 @@ export const evaluateDeferred = (owner, live) => {
  * islands' tokens, generations and Component content aside.
  */
 export const checkPage = async (ctx, { view: { file, payload, reads }, start, server }, importView) => {
-  const label = `page ${ctx.view?.location.pathname ?? ""}`;
+  // The address the page was shown at: the view renders once its module is
+  // loaded, when an in-place navigation may have left the page already.
+  const address = ctx.view === undefined ? undefined : new URL(ctx.view.location.href);
+  const label = `page ${address?.pathname ?? ""}`;
   const owner = createOwner(new Map());
   try {
     const { default: entry } = await importView(file);
     const key = file.slice("view-".length, -".js".length);
-    const scratch = scratchOf(ctx, owner, key, entry, reads);
+    const scratch = scratchOf(ctx, owner, key, entry, reads, address);
     const [fn, captures] = resolve(`${key}.0`, payload, scratch);
     const [, types] = lookup(`${key}.0`, scratch.table);
     // Each read of a captured resource is noted, by its set.
@@ -87,7 +91,7 @@ export const checkPage = async (ctx, { view: { file, payload, reads }, start, se
     let html;
     try {
       // URL state starts from the page's query, as the server's render did.
-      const b = renderContext(scratch, viewSlots(scratch, ctx.view?.location ?? null), true);
+      const b = renderContext(scratch, viewSlots(scratch, address ?? null), true);
       html = fn(...watched)(b);
       evaluateDeferred(owner, b.live);
     } catch (error) {

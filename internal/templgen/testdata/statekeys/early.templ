@@ -1,0 +1,30 @@
+package statekeys
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// earlyOne is a Go function before Early: its return is its own.
+func earlyOne() int {
+	return 1
+}
+
+// Early returns early from a statement on some renders: the States
+// declared after the return exist on one render and not on another, so
+// they are unknown; the one before it, and one after a function literal's
+// own return, keep their form.
+//
+//templstack:page
+templ Early() {
+	{{ page := Query(ctx, "page", 1) }}
+	{{ before := State(ctx, earlyOne()) }}
+	{{ twice := func(n int) int { return 2 * n }(3) }}
+	{{ afterLit := State(ctx, 1) }}
+	{{ if page.Get() > 3 {
+	return nil
+} }}
+	{{ after := State(ctx, 0) }}
+	<p>{ strconv.Itoa(twice + before.Get() + afterLit.Get() + after.Get()) }</p>
+}

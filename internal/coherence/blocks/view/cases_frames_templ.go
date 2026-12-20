@@ -41,7 +41,9 @@ func stepFramed(c templ.Component) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = kit.Frame(c).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -67,9 +69,10 @@ func SiblingFrames(a0, b0 bool, y0 int) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "c152de11:0")
 		a := State(ctx, a0)
 		b := State(ctx, b0)
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "48227714.10", shown, a, b, y0); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -78,23 +81,30 @@ func SiblingFrames(a0, b0 bool, y0 int) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			if a.Get() {
 				templ_7745c5c3_Err = kit.Frame(stepCounter(10)).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, " ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			if b.Get() {
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = kit.Frame(stepCounter(y0)).Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -120,8 +130,9 @@ func SiblingWrapped(a0 bool, y0 int) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "352b8580:0")
 		a := State(ctx, a0)
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "48227714.12", shown, a, y0); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -130,21 +141,26 @@ func SiblingWrapped(a0 bool, y0 int) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			if a.Get() {
 				templ_7745c5c3_Err = stepFramed(stepCounter(10)).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, " ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = stepFramed(stepCounter(y0)).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -170,8 +186,9 @@ func SiblingParts(a0 bool, y0 int) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "c2de72a7:0")
 		a := State(ctx, a0)
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "48227714.14", shown, a, y0); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -180,21 +197,26 @@ func SiblingParts(a0 bool, y0 int) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			if a.Get() {
 				templ_7745c5c3_Err = kit.Slots(kit.Parts{Body: stepCounter(10)}).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, " ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = kit.Slots(kit.Parts{Body: stepCounter(y0)}).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -220,8 +242,9 @@ func SiblingBoxes(a0 bool, y0 int) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "67eb1f70:0")
 		a := State(ctx, a0)
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "48227714.16", shown, a, y0); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -230,6 +253,7 @@ func SiblingBoxes(a0 bool, y0 int) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			if a.Get() {
 				templ_7745c5c3_Var6 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 					templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -254,6 +278,7 @@ func SiblingBoxes(a0 bool, y0 int) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, " ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -270,7 +295,9 @@ func SiblingBoxes(a0 bool, y0 int) templ.Component {
 					}()
 				}
 				ctx = templ.InitializeContext(ctx)
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = stepCounter(y0).Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -281,6 +308,7 @@ func SiblingBoxes(a0 bool, y0 int) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -307,6 +335,7 @@ func stepEach(items []string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		templ_7745c5c3_Var8 := templ.GetChildren(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		for _, s := range items {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<p>")
 			if templ_7745c5c3_Err != nil {
@@ -330,6 +359,7 @@ func stepEach(items []string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }
@@ -352,6 +382,7 @@ func stepEachValue(items []string, c templ.Component) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		for _, s := range items {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<p>")
 			if templ_7745c5c3_Err != nil {
@@ -366,7 +397,9 @@ func stepEachValue(items []string, c templ.Component) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = c.Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -375,6 +408,7 @@ func stepEachValue(items []string, c templ.Component) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }
@@ -397,7 +431,7 @@ func stepShown() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		n := State(ctx, 0)
+		n := templstackref.SeedKeys(State(ctx, 0), "dd72436a:0")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<em>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -433,8 +467,9 @@ func UnkeyedGiven(items0 []string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "0c9a8657:0")
 		items := State(ctx, items0)
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "48227714.20", shown, items); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -445,6 +480,8 @@ func UnkeyedGiven(items0 []string) templ.Component {
 			}
 			templ_7745c5c3_Var14 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 				templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+				templstackref.VaryOut(ctx)
+				defer templstackref.VaryIn(ctx)
 				templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
 				if !templ_7745c5c3_IsBuffer {
 					defer func() {
@@ -470,15 +507,20 @@ func UnkeyedGiven(items0 []string) templ.Component {
 				}
 				return nil
 			})
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = stepEach(items.Get()).Render(templ.WithChildren(ctx, templ_7745c5c3_Var14), templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = stepEachValue(items.Get(), stepShown()).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -505,12 +547,14 @@ func SiblingElseIfs(mode0, x0 int) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "8a55b1aa:0")
 		mode := State(ctx, mode0)
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "48227714.21", shown, mode, x0); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
+			templstackref.VaryIn(ctx)
 			if mode.Get() == 1 {
 				x := State(ctx, x0)
 				{
@@ -620,7 +664,9 @@ func SiblingElseIfs(mode0, x0 int) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -647,13 +693,15 @@ func SiblingNested(groups0, items0 []string, pick string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "61950898:0")
 		groups := State(ctx, groups0)
 		items := State(ctx, items0)
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "48227714.22", shown, groups, items, pick); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
+			templstackref.VaryIn(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -675,6 +723,7 @@ func SiblingNested(groups0, items0 []string, pick string) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+				templstackref.VaryIn(ctx)
 				for _, k := range items.Get() {
 					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "<p data-templstack-key=\"")
 					if templ_7745c5c3_Err != nil {
@@ -751,15 +800,18 @@ func SiblingNested(groups0, items0 []string, pick string) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				}
+				templstackref.VaryOut(ctx)
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "</div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -786,9 +838,10 @@ func SiblingRowSwitch(keys []string, mode0 int) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "7877c045:0")
 		mode := State(ctx, mode0)
 		list := State(ctx, keys)
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "48227714.23", shown, list, mode); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -797,6 +850,7 @@ func SiblingRowSwitch(keys []string, mode0 int) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -818,6 +872,7 @@ func SiblingRowSwitch(keys []string, mode0 int) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+				templstackref.VaryIn(ctx)
 				switch mode.Get() {
 				case 1:
 					s := State(ctx, k)
@@ -848,11 +903,13 @@ func SiblingRowSwitch(keys []string, mode0 int) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				}
+				templstackref.VaryOut(ctx)
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "</li>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -861,6 +918,7 @@ func SiblingRowSwitch(keys []string, mode0 int) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -872,7 +930,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of cases_frames.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("48227714", "[[(n) => n.get(), [\"si\"]], [(n) => n.get(), [\"si\"]], [(x) => x.get(), [\"si\"]], [(y) => y.get(), [\"si\"]], [(z) => z.get(), [\"si\"]], [(on) => on.get(), [\"sb\"]], [(s) => s.get(), [\"st\"]], [(t) => t.get(), [\"st\"]], [() => (b, v_c) => {\nlet o = \"\";\no += \"<section>\";\nb.enter(\"c0\");\no += v_c(b);\nb.leave();\no += \"</section>\";\nreturn o;\n}, []], [() => (b, v_start) => {\nlet o = \"\";\nconst v_n = b.state(\"i\", ((start) => start)(v_start));\no += \"<input type=\\\"number\\\"\";\no += b.bind(\"value\", ((n) => n)(v_n), null, \"\");\no += \"> <b>\";\no += b.text(\"057817c0.5\", [v_n]);\no += \"</b>\";\nreturn o;\n}, []], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  o += \"frames \";\n  if (((a) => a.get())(c1)) {\n    b.enter(\"i1b0\");\n    b.enter(\"c2\");\n    o += b.component(\"48227714.8\", ((a0) => (b) => b.component(\"48227714.9\", a0))((10n)));\n    b.leave();\n    b.leave();\n  }\n  o += \" \";\n  if (((b) => b.get())(c2)) {\n    b.enter(\"i3b0\");\n    b.enter(\"c4\");\n    o += b.component(\"48227714.8\", ((a0) => (b) => b.component(\"48227714.9\", a0))(((y0) => y0)(c3)));\n    b.leave();\n    b.leave();\n  }\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"sb\", \"sb\", \"i\"]], [() => (b, v_c) => {\nlet o = \"\";\nb.enter(\"c0\");\no += b.component(\"48227714.8\", v_c);\nb.leave();\nreturn o;\n}, []], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  o += \"wrapped \";\n  if (((a) => a.get())(c1)) {\n    b.enter(\"i1b0\");\n    b.enter(\"c2\");\n    o += b.component(\"48227714.11\", ((a0) => (b) => b.component(\"48227714.9\", a0))((10n)));\n    b.leave();\n    b.leave();\n  }\n  o += \" \";\n  b.enter(\"c3\");\n  o += b.component(\"48227714.11\", ((a0) => (b) => b.component(\"48227714.9\", a0))(((y0) => y0)(c2)));\n  b.leave();\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"sb\", \"i\"]], [() => (b, v_p) => {\nlet o = \"\";\no += \"<div>\";\nb.enter(\"c0\");\no += v_p[\"Body\"](b);\nb.leave();\no += \"</div>\";\nreturn o;\n}, []], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  o += \"parts \";\n  if (((a) => a.get())(c1)) {\n    b.enter(\"i1b0\");\n    b.enter(\"c2\");\n    o += b.component(\"48227714.13\", ({\"Body\": ((a0) => (b) => b.component(\"48227714.9\", a0))((10n))}));\n    b.leave();\n    b.leave();\n  }\n  o += \" \";\n  b.enter(\"c3\");\n  o += b.component(\"48227714.13\", ({\"Body\": ((a0) => (b) => b.component(\"48227714.9\", a0))(((y0) => y0)(c2))}));\n  b.leave();\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"sb\", \"i\"]], [() => (b, ch) => {\nlet o = \"\";\no += \"<aside>\";\nb.enter(\"c0\");\no += ch(b);\nb.leave();\no += \"</aside>\";\nreturn o;\n}, []], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  o += \"boxes \";\n  if (((a) => a.get())(c1)) {\n    b.enter(\"i1b0\");\n    b.enter(\"c2\");\n    o += b.component(\"48227714.15\", (b) => {\n      let o = \"\";\n      b.enter(\"c3\");\n      o += b.component(\"48227714.9\", (10n));\n      b.leave();\n      return o;\n    });\n    b.leave();\n    b.leave();\n  }\n  o += \" \";\n  b.enter(\"c4\");\n  o += b.component(\"48227714.15\", (b) => {\n    let o = \"\";\n    b.enter(\"c5\");\n    o += b.component(\"48227714.9\", ((y0) => y0)(c2));\n    b.leave();\n    return o;\n  });\n  b.leave();\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"sb\", \"i\"]], [() => (b, v_items, ch) => {\nlet o = \"\";\nb.enter(\"l0\");\n{\n  const s1 = ((items) => items)(v_items);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_s = s1[i1];\n    b.enter(\"r\" + String(i1));\n    o += \"<p>\";\n    o += b.esc(((s) => s)(v_s));\n    b.enter(\"c1\");\n    o += ch(b);\n    b.leave();\n    o += \"</p>\";\n    b.leave();\n  }\n}\nb.leave();\nreturn o;\n}, []], [() => (b, v_items, v_c) => {\nlet o = \"\";\nb.enter(\"l0\");\n{\n  const s1 = ((items) => items)(v_items);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_s = s1[i1];\n    b.enter(\"r\" + String(i1));\n    o += \"<p>\";\n    o += b.esc(((s) => s)(v_s));\n    b.enter(\"c1\");\n    o += v_c(b);\n    b.leave();\n    o += \"</p>\";\n    b.leave();\n  }\n}\nb.leave();\nreturn o;\n}, []], [() => (b) => {\nlet o = \"\";\nconst v_n = b.state(\"i\", (0n));\no += \"<em>\";\no += b.text(\"48227714.0\", [v_n]);\no += \"</em>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  o += \"unkeyed\";\n  b.enter(\"c1\");\n  o += b.component(\"48227714.17\", ((items) => items.get())(c1), (b) => {\n    let o = \"\";\n    const v_n = b.state(\"i\", (0n));\n    o += \"<i>\";\n    o += b.text(\"48227714.1\", [v_n]);\n    o += \"</i>\";\n    return o;\n  });\n  b.leave();\n  b.enter(\"c2\");\n  o += b.component(\"48227714.18\", ((items) => items.get())(c1), (() => (b) => b.component(\"48227714.19\"))());\n  b.leave();\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"s[t]\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  if (((mode) => (mode.get() === 1n))(c1)) {\n    b.enter(\"i1b0\");\n    const v_x = b.state(\"i\", ((x0) => x0)(c2));\n    o += \"<input type=\\\"number\\\"\";\n    o += b.bind(\"value\", ((x) => x)(v_x), null, \"\");\n    o += \"> <i>\";\n    o += b.text(\"48227714.2\", [v_x]);\n    o += \"</i>\";\n    b.leave();\n  } else if (((mode) => (mode.get() === 2n))(c1)) {\n    b.enter(\"i1b1\");\n    const v_y = b.state(\"i\", (2n));\n    o += \"<input type=\\\"number\\\"\";\n    o += b.bind(\"value\", ((y) => y)(v_y), null, \"\");\n    o += \"> <u>\";\n    o += b.text(\"48227714.3\", [v_y]);\n    o += \"</u>\";\n    b.leave();\n  } else {\n    b.enter(\"i1b2\");\n    const v_z = b.state(\"i\", (3n));\n    o += \"<input type=\\\"number\\\"\";\n    o += b.bind(\"value\", ((z) => z)(v_z), null, \"\");\n    o += \"> <s>\";\n    o += b.text(\"48227714.4\", [v_z]);\n    o += \"</s>\";\n    b.leave();\n  }\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"si\", \"i\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  b.enter(\"l1\");\n  o += b.list();\n  {\n    const s2 = ((groups) => groups.get())(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_g = s2[i2];\n      b.row(o.length, ((g) => g)(v_g));\n      o += \"<div data-templstack-key=\\\"\";\n      o += b.esc(((g) => g)(v_g));\n      o += \"\\\">\";\n      b.enter(\"l2\");\n      {\n        const s4 = ((items) => items.get())(c2);\n        for (let i4 = 0; i4 < s4.length; i4++) {\n          const v_k = s4[i4];\n          b.enter(\"r\" + ((k) => k)(v_k));\n          o += \"<p data-templstack-key=\\\"\";\n          o += b.esc(((k) => k)(v_k));\n          o += \"\\\">\";\n          const v_on = b.state(\"b\", ((g, k, pick) => ((g + k) === pick))(v_g, v_k, c3));\n          o += \"<input type=\\\"checkbox\\\"\";\n          o += b.bind(\"checked\", ((on) => on)(v_on), null, \"\");\n          o += \"> \";\n          o += b.esc(((g) => g)(v_g));\n          o += b.esc(((k) => k)(v_k));\n          o += \" \";\n          o += b.text(\"48227714.5\", [v_on]);\n          o += \"</p>\";\n          b.leave();\n        }\n      }\n      b.leave();\n      o += \"</div>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"s[t]\", \"s[t]\", \"t\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  o += \"<ul>\";\n  b.enter(\"l1\");\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_k = s2[i2];\n      b.row(o.length, ((k) => k)(v_k));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((k) => k)(v_k));\n      o += \"\\\">\";\n      {\n        const t4 = ((mode) => mode.get())(c2);\n        if ((t4 === (1n))) {\n          b.enter(\"s2b0\");\n          const v_s = b.state(\"t\", ((k) => k)(v_k));\n          o += \"<i>\";\n          o += b.text(\"48227714.6\", [v_s]);\n          o += \"</i>\";\n          b.leave();\n        } else {\n          b.enter(\"s2b1\");\n          const v_t = b.state(\"t\", ((k) => (k + \"!\"))(v_k));\n          o += \"<b>\";\n          o += b.text(\"48227714.7\", [v_t]);\n          o += \"</b>\";\n          b.leave();\n        }\n      }\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  o += \"</ul>\";\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"s[t]\", \"si\"]]]")
+	templstackui.RegisterScript("48227714", "[[(n) => n.get(), [\"si\"]], [(n) => n.get(), [\"si\"]], [(x) => x.get(), [\"si\"]], [(y) => y.get(), [\"si\"]], [(z) => z.get(), [\"si\"]], [(on) => on.get(), [\"sb\"]], [(s) => s.get(), [\"st\"]], [(t) => t.get(), [\"st\"]], [() => (b, v_c) => {\nlet o = \"\";\no += \"<section>\";\nb.vary(1);\nb.enter(\"c0\");\no += v_c(b);\nb.leave();\nb.vary(-1);\no += \"</section>\";\nreturn o;\n}, []], [() => (b, v_start) => {\nlet o = \"\";\nconst v_n = $.seed(b.state(\"i\", ((start) => start)(v_start)), null);\no += \"<input type=\\\"number\\\"\";\no += b.bind(\"value\", ((n) => n)(v_n), null, \"\");\no += \"> <b>\";\no += b.text(\"057817c0.5\", [v_n]);\no += \"</b>\";\nreturn o;\n}, []], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  o += \"frames \";\n  b.vary(1);\n  if (((a) => a.get())(c1)) {\n    b.enter(\"i1b0\");\n    b.enter(\"c2\");\n    o += b.component(\"48227714.8\", ((a0) => (b) => b.component(\"48227714.9\", a0))((10n)));\n    b.leave();\n    b.leave();\n  }\n  b.vary(-1);\n  o += \" \";\n  b.vary(1);\n  if (((b) => b.get())(c2)) {\n    b.enter(\"i3b0\");\n    b.vary(1);\n    b.enter(\"c4\");\n    o += b.component(\"48227714.8\", ((a0) => (b) => b.component(\"48227714.9\", a0))(((y0) => y0)(c3)));\n    b.leave();\n    b.vary(-1);\n    b.leave();\n  }\n  b.vary(-1);\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"sb\", \"sb\", \"i\"]], [() => (b, v_c) => {\nlet o = \"\";\nb.vary(1);\nb.enter(\"c0\");\no += b.component(\"48227714.8\", v_c);\nb.leave();\nb.vary(-1);\nreturn o;\n}, []], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  o += \"wrapped \";\n  b.vary(1);\n  if (((a) => a.get())(c1)) {\n    b.enter(\"i1b0\");\n    b.enter(\"c2\");\n    o += b.component(\"48227714.11\", ((a0) => (b) => b.component(\"48227714.9\", a0))((10n)));\n    b.leave();\n    b.leave();\n  }\n  b.vary(-1);\n  o += \" \";\n  b.vary(1);\n  b.enter(\"c3\");\n  o += b.component(\"48227714.11\", ((a0) => (b) => b.component(\"48227714.9\", a0))(((y0) => y0)(c2)));\n  b.leave();\n  b.vary(-1);\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"sb\", \"i\"]], [() => (b, v_p) => {\nlet o = \"\";\no += \"<div>\";\nb.vary(1);\nb.enter(\"c0\");\no += v_p[\"Body\"](b);\nb.leave();\nb.vary(-1);\no += \"</div>\";\nreturn o;\n}, []], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  o += \"parts \";\n  b.vary(1);\n  if (((a) => a.get())(c1)) {\n    b.enter(\"i1b0\");\n    b.enter(\"c2\");\n    o += b.component(\"48227714.13\", ({\"Body\": ((a0) => (b) => b.component(\"48227714.9\", a0))((10n))}));\n    b.leave();\n    b.leave();\n  }\n  b.vary(-1);\n  o += \" \";\n  b.vary(1);\n  b.enter(\"c3\");\n  o += b.component(\"48227714.13\", ({\"Body\": ((a0) => (b) => b.component(\"48227714.9\", a0))(((y0) => y0)(c2))}));\n  b.leave();\n  b.vary(-1);\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"sb\", \"i\"]], [() => (b, ch) => {\nlet o = \"\";\no += \"<aside>\";\nb.enter(\"c0\");\no += ch(b);\nb.leave();\no += \"</aside>\";\nreturn o;\n}, []], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  o += \"boxes \";\n  b.vary(1);\n  if (((a) => a.get())(c1)) {\n    b.enter(\"i1b0\");\n    b.enter(\"c2\");\n    o += b.component(\"48227714.15\", (b) => {\n      let o = \"\";\n      b.enter(\"c3\");\n      o += b.component(\"48227714.9\", (10n));\n      b.leave();\n      return o;\n    });\n    b.leave();\n    b.leave();\n  }\n  b.vary(-1);\n  o += \" \";\n  b.enter(\"c4\");\n  o += b.component(\"48227714.15\", (b) => {\n    let o = \"\";\n    b.vary(1);\n    b.enter(\"c5\");\n    o += b.component(\"48227714.9\", ((y0) => y0)(c2));\n    b.leave();\n    b.vary(-1);\n    return o;\n  });\n  b.leave();\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"sb\", \"i\"]], [() => (b, v_items, ch) => {\nlet o = \"\";\nb.vary(1);\nb.enter(\"l0\");\n{\n  const s1 = ((items) => items)(v_items);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_s = s1[i1];\n    b.enter(\"r\" + String(i1));\n    o += \"<p>\";\n    o += b.esc(((s) => s)(v_s));\n    b.enter(\"c1\");\n    o += ch(b);\n    b.leave();\n    o += \"</p>\";\n    b.leave();\n  }\n}\nb.leave();\nb.vary(-1);\nreturn o;\n}, []], [() => (b, v_items, v_c) => {\nlet o = \"\";\nb.vary(1);\nb.enter(\"l0\");\n{\n  const s1 = ((items) => items)(v_items);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_s = s1[i1];\n    b.enter(\"r\" + String(i1));\n    o += \"<p>\";\n    o += b.esc(((s) => s)(v_s));\n    b.vary(1);\n    b.enter(\"c1\");\n    o += v_c(b);\n    b.leave();\n    b.vary(-1);\n    o += \"</p>\";\n    b.leave();\n  }\n}\nb.leave();\nb.vary(-1);\nreturn o;\n}, []], [() => (b) => {\nlet o = \"\";\nconst v_n = $.seed(b.state(\"i\", (0n)), [], \"dd72436a:0\");\no += \"<em>\";\no += b.text(\"48227714.0\", [v_n]);\no += \"</em>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  o += \"unkeyed\";\n  b.vary(1);\n  b.enter(\"c1\");\n  o += b.component(\"48227714.17\", ((items) => items.get())(c1), (b) => {\n    let o = \"\";\n    b.vary(-1);\n    const v_n = $.seed(b.state(\"i\", (0n)), null);\n    o += \"<i>\";\n    o += b.text(\"48227714.1\", [v_n]);\n    o += \"</i>\";\n    b.vary(1);\n    return o;\n  });\n  b.leave();\n  b.vary(-1);\n  b.vary(1);\n  b.enter(\"c2\");\n  o += b.component(\"48227714.18\", ((items) => items.get())(c1), (() => (b) => b.component(\"48227714.19\"))());\n  b.leave();\n  b.vary(-1);\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"s[t]\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  b.vary(1);\n  if (((mode) => (mode.get() === 1n))(c1)) {\n    b.enter(\"i1b0\");\n    const v_x = $.seed(b.state(\"i\", ((x0) => x0)(c2)), null);\n    o += \"<input type=\\\"number\\\"\";\n    o += b.bind(\"value\", ((x) => x)(v_x), null, \"\");\n    o += \"> <i>\";\n    o += b.text(\"48227714.2\", [v_x]);\n    o += \"</i>\";\n    b.leave();\n  } else if (((mode) => (mode.get() === 2n))(c1)) {\n    b.enter(\"i1b1\");\n    const v_y = $.seed(b.state(\"i\", (2n)), null);\n    o += \"<input type=\\\"number\\\"\";\n    o += b.bind(\"value\", ((y) => y)(v_y), null, \"\");\n    o += \"> <u>\";\n    o += b.text(\"48227714.3\", [v_y]);\n    o += \"</u>\";\n    b.leave();\n  } else {\n    b.enter(\"i1b2\");\n    const v_z = $.seed(b.state(\"i\", (3n)), null);\n    o += \"<input type=\\\"number\\\"\";\n    o += b.bind(\"value\", ((z) => z)(v_z), null, \"\");\n    o += \"> <s>\";\n    o += b.text(\"48227714.4\", [v_z]);\n    o += \"</s>\";\n    b.leave();\n  }\n  b.vary(-1);\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"si\", \"i\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  b.vary(1);\n  b.enter(\"l1\");\n  o += b.list();\n  {\n    const s2 = ((groups) => groups.get())(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_g = s2[i2];\n      b.row(o.length, ((g) => g)(v_g));\n      o += \"<div data-templstack-key=\\\"\";\n      o += b.esc(((g) => g)(v_g));\n      o += \"\\\">\";\n      b.vary(1);\n      b.enter(\"l2\");\n      {\n        const s4 = ((items) => items.get())(c2);\n        for (let i4 = 0; i4 < s4.length; i4++) {\n          const v_k = s4[i4];\n          b.enter(\"r\" + ((k) => k)(v_k));\n          o += \"<p data-templstack-key=\\\"\";\n          o += b.esc(((k) => k)(v_k));\n          o += \"\\\">\";\n          const v_on = $.seed(b.state(\"b\", ((g, k, pick) => ((g + k) === pick))(v_g, v_k, c3)), null);\n          o += \"<input type=\\\"checkbox\\\"\";\n          o += b.bind(\"checked\", ((on) => on)(v_on), null, \"\");\n          o += \"> \";\n          o += b.esc(((g) => g)(v_g));\n          o += b.esc(((k) => k)(v_k));\n          o += \" \";\n          o += b.text(\"48227714.5\", [v_on]);\n          o += \"</p>\";\n          b.leave();\n        }\n      }\n      b.leave();\n      b.vary(-1);\n      o += \"</div>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  b.vary(-1);\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"s[t]\", \"s[t]\", \"t\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  o += \"<ul>\";\n  b.vary(1);\n  b.enter(\"l1\");\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_k = s2[i2];\n      b.row(o.length, ((k) => k)(v_k));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((k) => k)(v_k));\n      o += \"\\\">\";\n      b.vary(1);\n      {\n        const t4 = ((mode) => mode.get())(c2);\n        if ((t4 === (1n))) {\n          b.enter(\"s2b0\");\n          const v_s = $.seed(b.state(\"t\", ((k) => k)(v_k)), null);\n          o += \"<i>\";\n          o += b.text(\"48227714.6\", [v_s]);\n          o += \"</i>\";\n          b.leave();\n        } else {\n          b.enter(\"s2b1\");\n          const v_t = $.seed(b.state(\"t\", ((k) => (k + \"!\"))(v_k)), null);\n          o += \"<b>\";\n          o += b.text(\"48227714.7\", [v_t]);\n          o += \"</b>\";\n          b.leave();\n        }\n      }\n      b.vary(-1);\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.leave();\n  b.vary(-1);\n  o += \"</ul>\";\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"s[t]\", \"si\"]]]")
 	templstackref.RegisterCaptures("48227714", [][]string{{"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"sb"}, {"st"}, {"st"}, {}, {}, {"sb", "sb", "sb", "i"}, {}, {"sb", "sb", "i"}, {}, {"sb", "sb", "i"}, {}, {"sb", "sb", "i"}, {}, {}, {}, {"sb", "s[t]"}, {"sb", "si", "i"}, {"sb", "s[t]", "s[t]", "t"}, {"sb", "s[t]", "si"}})
-	templstackui.RegisterUses("48227714", map[int][]string{}, map[string]string{"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Box": "89cbe2d8", "github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Frame": "4cfa0f8f", "github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Slots": "482bc168"})
+	templstackui.RegisterUses("48227714", map[int][]string{}, map[string]string{"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Box": "89cbe2d8", "github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Frame": "1cfc7112", "github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Slots": "ca72358b"})
 }

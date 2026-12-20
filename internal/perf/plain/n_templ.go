@@ -11,6 +11,8 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import "github.com/yspoof/templstack/internal/perf/view"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 // Plain is view.RichTable of n rows, no bindings.
 //
 //templstack:page
@@ -32,7 +34,9 @@ func Plain(n int) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = view.RichTable(view.MakeRows(n)).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

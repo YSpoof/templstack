@@ -39,8 +39,8 @@ func Panel(start int, label string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		count := State(ctx, start)
-		open := State(ctx, false)
-		price := State(ctx, 2.5)
+		open := templstackref.SeedKeys(State(ctx, false), "64dd1ee7:1")
+		price := templstackref.SeedKeys(State(ctx, 2.5), "64dd1ee7:2")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p class=\"count\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

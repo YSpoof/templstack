@@ -57,8 +57,9 @@ func renderOf(n navigation) string {
 // start as a document, navigates in place to target (the first navigation
 // to a route only loads its view module, so a warm-up navigation and a back
 // come first, in both modes alike: a link to target and one back to start), records the region, acts once and
-// records it again.
-func runPage(c *cdp, mode, start, target string) (o outcome) {
+// records it again. view is the target's view module (pages.js views), ""
+// for none; a browser run fails when it does not load.
+func runPage(c *cdp, mode, start, target, view string) (o outcome) {
 	c.t.Helper()
 	srv, err := startServer(c.t, mode, 2*time.Minute)
 	if err != nil {
@@ -86,7 +87,6 @@ func runPage(c *cdp, mode, start, target string) (o outcome) {
 		}
 		step(what+", settling", `differ.settle()`, nil)
 	}
-	var since float64
 	var warm, back navigation
 	step("driver", driverScript, nil)
 	if mode == "browser" {
@@ -95,16 +95,16 @@ func runPage(c *cdp, mode, start, target string) (o outcome) {
 		step("view navigation", `differ.installed()`, &installed)
 		o.steps = append(o.steps, fmt.Sprintf("navigateView.js %v", installed))
 	}
-	step("clock", `performance.now()`, &since)
 	srv.requests()
 	navigate("warm-up navigation to "+target, `differ.follow(`+strconv.Quote(target)+`)`, &warm)
 	o.steps = append(o.steps, fmt.Sprintf("warm-up %s/%s [%s]", renderOf(warm), warm.Swap, srv.requests()))
-	if mode == "browser" {
+	if mode == "browser" && view != "" {
 		var loaded bool
-		step("view module", `differ.viewLoaded(`+strconv.FormatFloat(since, 'f', -1, 64)+`)`, &loaded)
-		var modules []string
-		step("view modules", `performance.getEntriesByType("resource").filter((e) => e.name.includes("/view-")).map((e) => e.name.split("/").pop())`, &modules)
-		o.steps = append(o.steps, fmt.Sprintf("view module loaded %v %v", loaded, modules))
+		step("view module", `differ.viewLoaded(`+strconv.Quote(view)+`)`, &loaded)
+		o.steps = append(o.steps, fmt.Sprintf("view module %s loaded %v", view, loaded))
+		if !loaded && o.failure == "" {
+			o.failure = "the view module " + view + " of " + target + " did not load in 5 seconds"
+		}
 	}
 	navigate("back to "+start, `differ.follow(`+strconv.Quote(start)+`)`, &back)
 	o.steps = append(o.steps, fmt.Sprintf("back %s/%s [%s]", renderOf(back), back.Swap, srv.requests()))
@@ -115,7 +115,7 @@ func runPage(c *cdp, mode, start, target string) (o outcome) {
 		o.steps = append(o.steps, fmt.Sprintf("kept nodes %v", o.before.Kept))
 	}
 	if step("interaction", `differ.interact() ?? ""`, &o.acted) && o.acted != "" {
-		step("settling after the interaction", `differ.settle()`, nil)
+		step("settling after the interaction", `differ.settleInput()`, nil)
 		step("snapshot after the interaction", `differ.snapshot()`, &o.after)
 	}
 	if err := c.try(`differErrors`, &o.errors); err != nil && o.failure == "" {

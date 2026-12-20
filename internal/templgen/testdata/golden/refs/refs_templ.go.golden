@@ -43,7 +43,7 @@ func Page() templ.Component {
 		ctx = templ.ClearChildren(ctx)
 		field := Ref(ctx)
 		dialog := Ref(ctx)
-		open := State(ctx, false)
+		open := templstackref.SeedKeys(State(ctx, false), "545c052b:0")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -210,7 +210,7 @@ func ByID() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		show := State(ctx, false)
+		show := templstackref.SeedKeys(State(ctx, false), "3a2a4658:0")
 		refocus := func() { ElementByID("loadButton").Focus() }
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
@@ -351,8 +351,8 @@ func Calls() templ.Component {
 		ctx = templ.ClearChildren(ctx)
 		item := Ref(ctx)
 		stage := Ref(ctx)
-		x := State(ctx, 0)
-		status := State(ctx, "")
+		x := templstackref.SeedKeys(State(ctx, 0), "a36de689:0")
+		status := templstackref.SeedKeys(State(ctx, ""), "a36de689:1")
 		menu := Ref(ctx)
 		opener := Ref(ctx)
 		hold := func() { x.Set(1); ui.AfterKeyed("hold", 3*time.Second, func() { x.Set(0) }) }

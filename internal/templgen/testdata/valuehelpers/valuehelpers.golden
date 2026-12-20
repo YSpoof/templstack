@@ -47,7 +47,7 @@ return [];
 (() => {
 return [() => (b) => {
 let o = "";
-const v_open = b.state("b", (false));
+const v_open = $.seed(b.state("b", (false)), null);
 const v_label = ((open) => $.cond(open.get(), "open", "closed"))(v_open);
 o += "<p>";
 o += b.esc(((label) => label)(v_label));
@@ -65,4 +65,4 @@ if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstac
 templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/valuehelpers.Home", "(() => {\nconst k0 = () => (b, v_edit, v_n) => {\nlet o = \"\";\nconst v_verb = ((edit) => $.cond(edit, \"Atualizar\", \"Criar\"))(v_edit);\nconst v_count = ((n) => $.text(n))(v_n);\nconst v_items = ((n) => $.append([1n], [n]))(v_n);\nconst v_parsed = ($.parseInteger(\"12\"));\no += \"<p>\";\no += b.esc(((verb) => verb)(v_verb));\no += \" \";\no += b.esc(((count) => count)(v_count));\no += \" \";\no += b.esc(String(((items) => $.length(items))(v_items)));\no += \" \";\no += b.esc(String(((parsed_Value) => parsed_Value)(v_parsed[\"Value\"])));\no += \"</p><p>\";\no += b.esc(((edit) => $.cond(edit, \"a\", \"b\"))(v_edit));\no += \"</p>\";\nreturn o;\n};\nconst k1 = () => (b, v_edit) => {\nlet o = \"\";\nconst v_verb = ((edit) => $.cond(edit, \"Atualizar\", \"Criar\"))(v_edit);\no += \"<button type=\\\"submit\\\">\";\no += b.esc(((verb) => verb)(v_verb));\no += \"</button>\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\no += b.component(k0, (true), (3n));\no += b.component(k1, (false));\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 == over_templ.go
 if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/valuehelpers.Over"); templ_7745c5c3_Err != nil {
-templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/valuehelpers.Over", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_open = b.state(\"b\", (false));\nconst v_label = ((open) => $.cond(open.get(), \"open\", \"closed\"))(v_open);\no += \"<p>\";\no += b.esc(((label) => label)(v_label));\no += \"</p><button\";\no += b.on(\"e\", \"click\", \"b8748197.0\", [v_open]);\no += \">toggle</button>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/valuehelpers.Over", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_open = $.seed(b.state(\"b\", (false)), null);\nconst v_label = ((open) => $.cond(open.get(), \"open\", \"closed\"))(v_open);\no += \"<p>\";\no += b.esc(((label) => label)(v_label));\no += \"</p><button\";\no += b.on(\"e\", \"click\", \"b8748197.0\", [v_open]);\no += \">toggle</button>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)

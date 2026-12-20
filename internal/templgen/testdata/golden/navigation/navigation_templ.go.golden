@@ -38,7 +38,7 @@ func Links(id int) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		n := State(ctx, id)
-		done := State(ctx, false)
+		done := templstackref.SeedKeys(State(ctx, false), "4ff92e41:1")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()

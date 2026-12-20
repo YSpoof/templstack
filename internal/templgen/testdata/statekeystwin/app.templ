@@ -1,0 +1,16 @@
+package statekeys
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Seeds is named as testdata/statekeys' page, in a package of the same
+// name: its first State's site is another all the same.
+//
+//templstack:page
+templ Seeds() {
+	{{ count := State(ctx, 0) }}
+	<p>{ strconv.Itoa(count.Get()) }</p>
+}

@@ -38,20 +38,26 @@ func PackageComponents(s string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "7536a385:0")
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "17260678.2", shown, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = kit.Label(s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = kit.Counter(s).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -78,11 +84,13 @@ func PackageStruct(people []kit.Person) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "dabcbf1c:0")
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "17260678.4", shown, people); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
+			templstackref.VaryIn(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -104,7 +112,9 @@ func PackageStruct(people []kit.Person) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = kit.Card(p).Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -113,10 +123,12 @@ func PackageStruct(people []kit.Person) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -142,8 +154,9 @@ func PackageHandle(s string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "5fae9757:0")
 		out := State(ctx, s)
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "17260678.6", shown, Rename, out); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -153,6 +166,7 @@ func PackageHandle(s string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -180,14 +194,20 @@ func UnreadKit(people []kit.Person) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		shown := State(ctx, true)
+		templstackref.VaryIn(ctx)
 		if shown.Get() {
+			templstackref.VaryIn(ctx)
 			for _, p := range people {
+				templstackref.VaryIn(ctx)
 				templ_7745c5c3_Err = kit.Name(p).Render(ctx, templ_7745c5c3_Buffer)
+				templstackref.VaryOut(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }
@@ -196,7 +216,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of cases_kit.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("17260678", "[[() => (b, v_s) => {\nlet o = \"\";\no += \"<span title=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</span>\";\nreturn o;\n}, []], [() => (b, v_s) => {\nlet o = \"\";\nconst v_clicks = b.state(\"i\", ((s) => $.len(s))(v_s));\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"484daa44.0\", [v_clicks]);\no += \">\";\no += b.esc(((s) => s)(v_s));\no += \" \";\no += b.text(\"484daa44.1\", [v_clicks]);\no += \"</button>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  b.enter(\"c1\");\n  o += b.component(\"17260678.0\", ((s) => s)(c1));\n  b.leave();\n  b.enter(\"c2\");\n  o += b.component(\"17260678.1\", ((s) => s)(c1));\n  b.leave();\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"t\"]], [() => (b, v_p) => {\nlet o = \"\";\no += \"<b>\";\no += b.esc(((p_Name) => p_Name)(v_p[\"Name\"]));\no += \"</b> <i>\";\no += b.esc(((p_Email) => p_Email)(v_p[\"Email\"]));\no += \"</i>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.list();\n  {\n    const s2 = ((people) => people)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_p = s2[i2];\n      b.row(o.length, ((p_Name) => p_Name)(v_p[\"Name\"]));\n      o += \"<p data-templstack-key=\\\"\";\n      o += b.esc(((p_Name) => p_Name)(v_p[\"Name\"]));\n      o += \"\\\">\";\n      o += b.component(\"17260678.3\", ((p) => p)(v_p));\n      o += \"</p>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t}]\"]], [() => (b, v_p, v_out) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"484daa44.2\", [v_out, v_p]);\no += \">\";\no += b.text(\"484daa44.3\", [v_out]);\no += \"</button>\";\nreturn o;\n}, []], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.component(\"17260678.5\", c1, ((out) => out)(c2));\n}\nreturn o;\n}, [\"sb\", \"p\", \"st\"]]]")
+	templstackui.RegisterScript("17260678", "[[() => (b, v_s) => {\nlet o = \"\";\no += \"<span title=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</span>\";\nreturn o;\n}, []], [() => (b, v_s) => {\nlet o = \"\";\nconst v_clicks = $.seed(b.state(\"i\", ((s) => $.len(s))(v_s)), null);\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"484daa44.0\", [v_clicks]);\no += \">\";\no += b.esc(((s) => s)(v_s));\no += \" \";\no += b.text(\"484daa44.1\", [v_clicks]);\no += \"</button>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.enter(\"i0b0\");\n  b.vary(1);\n  b.enter(\"c1\");\n  o += b.component(\"17260678.0\", ((s) => s)(c1));\n  b.leave();\n  b.vary(-1);\n  b.vary(1);\n  b.enter(\"c2\");\n  o += b.component(\"17260678.1\", ((s) => s)(c1));\n  b.leave();\n  b.vary(-1);\n  b.leave();\n}\nreturn o;\n}, [\"sb\", \"t\"]], [() => (b, v_p) => {\nlet o = \"\";\no += \"<b>\";\no += b.esc(((p_Name) => p_Name)(v_p[\"Name\"]));\no += \"</b> <i>\";\no += b.esc(((p_Email) => p_Email)(v_p[\"Email\"]));\no += \"</i>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  b.vary(1);\n  o += b.list();\n  {\n    const s2 = ((people) => people)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_p = s2[i2];\n      b.row(o.length, ((p_Name) => p_Name)(v_p[\"Name\"]));\n      o += \"<p data-templstack-key=\\\"\";\n      o += b.esc(((p_Name) => p_Name)(v_p[\"Name\"]));\n      o += \"\\\">\";\n      b.vary(1);\n      o += b.component(\"17260678.3\", ((p) => p)(v_p));\n      b.vary(-1);\n      o += \"</p>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  b.vary(-1);\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t}]\"]], [() => (b, v_p, v_out) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"484daa44.2\", [v_out, v_p]);\no += \">\";\no += b.text(\"484daa44.3\", [v_out]);\no += \"</button>\";\nreturn o;\n}, []], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.component(\"17260678.5\", c1, ((out) => out)(c2));\n}\nreturn o;\n}, [\"sb\", \"p\", \"st\"]]]")
 	templstackref.RegisterCaptures("17260678", [][]string{{}, {}, {"sb", "t"}, {}, {"sb", "[{Name:t,Email:t}]"}, {}, {"sb", "p", "st"}})
-	templstackui.RegisterUses("17260678", map[int][]string{2: {"484daa44"}, 6: {"484daa44"}}, map[string]string{"484daa44": "a234b364", "github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Card": "06313443", "github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Counter": "598ec074", "github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Fav": "760254c8", "github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Label": "4b486fb6"})
+	templstackui.RegisterUses("17260678", map[int][]string{2: {"484daa44"}, 6: {"484daa44"}}, map[string]string{"484daa44": "a234b364", "github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Card": "06313443", "github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Counter": "75abda49", "github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Fav": "760254c8", "github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Label": "4b486fb6"})
 }

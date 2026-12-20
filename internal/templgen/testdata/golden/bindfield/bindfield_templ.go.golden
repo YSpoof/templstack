@@ -37,7 +37,7 @@ func Fields(field string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		car := State(ctx, Car{Model: "Golf", Year: 2020})
+		car := templstackref.SeedKeys(State(ctx, Car{Model: "Golf", Year: 2020}), "00830aa8:0")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()

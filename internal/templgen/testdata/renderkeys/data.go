@@ -15,5 +15,22 @@ var cards = ui.NewShard1("renderkeys.cards", Cards)
 // offset is a helper that reads the page's signal.
 func offset(page rx.Signal[int]) int { return (page.Get() - 1) * 10 }
 
+// found is a search's results, as one text.
+var found = ui.NewResource1("renderkeys.found", func(cx *ui.Cx, q string) (string, error) { return q, nil })
+
+// plusOne is a helper of a seed.
+func plusOne(n int) int { return n + 1 }
+
+// pick is a helper that returns one of rows.
+func pick(rows []rx.Signal[int], i int) rx.Signal[int] { return rows[i] }
+
+// shownDialog names the dialog the address opens.
+func shownDialog(add bool, rename string) string {
+	if add {
+		return "add"
+	}
+	return rename
+}
+
 // twice is a helper that calls f twice during the render.
 func twice(f func() int) int { return 2 * f() }

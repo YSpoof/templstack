@@ -38,8 +38,8 @@ func Row(title string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		heading := Ref(ctx)
-		count := State(ctx, 0)
-		words := State(ctx, "")
+		count := templstackref.SeedKeys(State(ctx, 0), "b4fe0003:0")
+		words := templstackref.SeedKeys(State(ctx, ""), "b4fe0003:1")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()

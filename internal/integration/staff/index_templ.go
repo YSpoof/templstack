@@ -40,8 +40,8 @@ func Index() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		name := State(ctx, "")
-		joined := State(ctx, false)
+		name := templstackref.SeedKeys(State(ctx, ""), "9f0b8605:0")
+		joined := templstackref.SeedKeys(State(ctx, false), "9f0b8605:1")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section class=\"card\" id=\"staff\"><h1>Staff</h1><ul class=\"team\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

@@ -105,6 +105,7 @@ func Results(q Signal[string], page Signal[int]) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		if q.Get() != "" {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<p>page ")
 			if templ_7745c5c3_Err != nil {
@@ -119,6 +120,7 @@ func Results(q Signal[string], page Signal[int]) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }

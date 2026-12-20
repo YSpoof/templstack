@@ -235,6 +235,25 @@ test("URL state starts from the page's query: a bound input, a condition and an 
   }
 });
 
+// The view renders once its module is loaded: a page left in place by then
+// (history.pushState) is checked at the address it was shown at.
+test("a page left while its view loads is checked at its own address", async (t) => {
+  const errors = captureErrors(t);
+  const shown = { default: [() => (b) => `<p>${b.esc(b.query("q", "t", "").get())}</p>`, []] };
+  const doc = makeDocument(h("html", {}, h("body", {}, comment("ts& page"), h("p", {}, "test"), comment("/ts&"), comment(`ts= ${JSON.stringify({ v: [file, [], []] })}`))));
+  const view = withWindow(doc, "https://site.test/search?q=test");
+  parsing(doc);
+  const importView = async () => {
+    view.location = new URL("https://site.test/");
+    return shown;
+  };
+  const fetch = () => Promise.reject(new Error("no network"));
+  start(doc, {}, { dev: true, importView, fetch, loadFetch: fetch });
+  await settle();
+  await settle();
+  assert.deepEqual(errors.map(([message]) => message), []);
+});
+
 test("no view, no region, or production: nothing is imported or rendered", async (t) => {
   const cases = [
     { data: { r: [listed] } }, // no member v

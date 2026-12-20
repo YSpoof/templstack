@@ -46,7 +46,7 @@ func Favorites() templ.Component {
 			}
 		}
 		favs := LocalStorage(ctx, "favorites", []string{})
-		saved := State(ctx, "")
+		saved := templstackref.SeedKeys(State(ctx, ""), "6e6a0122:0")
 		playing := Memory(ctx, "stored:playing", "")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>Favourites</h1><p class=\"pagePlaying\">")
 		if templ_7745c5c3_Err != nil {
@@ -187,6 +187,7 @@ func Grid(ids Signal[[]string]) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		for _, p := range chosen {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<li class=\"card\" data-id=\"")
 			if templ_7745c5c3_Err != nil {
@@ -218,7 +219,9 @@ func Grid(ids Signal[[]string]) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = Heart(p.ID).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -227,6 +230,7 @@ func Grid(ids Signal[[]string]) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</ul>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -241,5 +245,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("756275f0", "[[(playing) => playing.get(), [\"st\"]], [(saved, syncFavorites, favs) => async () => { saved.set((await syncFavorites.call(favs.get()))); favs.set([]); }, [\"st\", \"p\", \"s[t]\"]], [(favs) => ($.length(favs.get()) === 0n), [\"s[t]\"]], [() => () => { $.refreshPage(); }, []], [(saved) => saved.get(), [\"st\"]]]")
 	templstackref.RegisterCaptures("756275f0", [][]string{{"st"}, {"st", "p", "s[t]"}, {"s[t]"}, {}, {"st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/stored.Favorites", "(() => {\nconst k0 = () => (b) => {\nlet o = \"\";\no += \"<p class=\\\"loading\\\">Loading favourites\\u2026</p>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_favs = b.stored(\"l\", (\"favorites\"), \"[t]\", ([]));\nconst v_saved = b.state(\"t\", (\"\"));\nconst v_playing = b.stored(\"m\", (\"stored:playing\"), \"t\", (\"\"));\no += \"<h1>Favourites</h1><p class=\\\"pagePlaying\\\">\";\no += b.text(\"756275f0.0\", [v_playing]);\no += \"</p>\";\no += b.island(\"defer\", \"stored.grid\", [((favs) => favs)(v_favs)], (b) => {\n  let o = \"\";\n  b.enter(\"c0\");\n  o += b.component(k0);\n  b.leave();\n  return o;\n});\no += \"<button type=\\\"button\\\" class=\\\"sync\\\"\";\no += b.on(\"e\", \"click\", \"756275f0.1\", [v_saved, c0, v_favs]);\no += b.attr(\"disabled\", false, \"756275f0.2\", [v_favs]);\no += \">Save to my account</button> <button type=\\\"button\\\" class=\\\"refresh\\\"\";\no += b.on(\"e\", \"click\", \"756275f0.3\", []);\no += \">Refresh</button><p class=\\\"saved\\\">\";\no += b.text(\"756275f0.4\", [v_saved]);\no += \"</p>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"syncFavorites"}, func() []any { return []any{syncFavorites} })
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/stored.Favorites", "(() => {\nconst k0 = () => (b) => {\nlet o = \"\";\no += \"<p class=\\\"loading\\\">Loading favourites\\u2026</p>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_favs = b.stored(\"l\", (\"favorites\"), \"[t]\", ([]));\nconst v_saved = $.seed(b.state(\"t\", (\"\")), [], \"6e6a0122:0\");\nconst v_playing = b.stored(\"m\", (\"stored:playing\"), \"t\", (\"\"));\no += \"<h1>Favourites</h1><p class=\\\"pagePlaying\\\">\";\no += b.text(\"756275f0.0\", [v_playing]);\no += \"</p>\";\no += b.island(\"defer\", \"stored.grid\", [((favs) => favs)(v_favs)], (b) => {\n  let o = \"\";\n  b.enter(\"c0\");\n  o += b.component(k0);\n  b.leave();\n  return o;\n});\no += \"<button type=\\\"button\\\" class=\\\"sync\\\"\";\no += b.on(\"e\", \"click\", \"756275f0.1\", [v_saved, c0, v_favs]);\no += b.attr(\"disabled\", false, \"756275f0.2\", [v_favs]);\no += \">Save to my account</button> <button type=\\\"button\\\" class=\\\"refresh\\\"\";\no += b.on(\"e\", \"click\", \"756275f0.3\", []);\no += \">Refresh</button><p class=\\\"saved\\\">\";\no += b.text(\"756275f0.4\", [v_saved]);\no += \"</p>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"syncFavorites"}, func() []any { return []any{syncFavorites} })
 }

@@ -43,7 +43,7 @@ func FieldBinds(p Profile) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "c6fbe8a7:0")
 		profile := State(ctx, p)
 		field := "Name"
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "b8a5e302.8", shown, profile, field); templ_7745c5c3_Err != nil {
@@ -990,7 +990,7 @@ func Triggers(s string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "56037722:0")
 		last := State(ctx, s)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "b8a5e302.14", shown, last, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

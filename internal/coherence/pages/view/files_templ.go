@@ -47,7 +47,7 @@ func PageFiles() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		shown := State(ctx, true)
+		shown := templstackref.SeedKeys(State(ctx, true), "73126b3b:0")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<img src=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -130,7 +130,7 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("9342083d", "[[(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<img src=\\\"\";\n  o += b.esc(b.url(($.file(\"3a5213837f688c5a\"))));\no += \"\\\" alt=\\\"\\\">\";\n}\nreturn o;\n}, [\"sb\"]]]")
 	templstackref.RegisterCaptures("9342083d", [][]string{{"sb"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageFiles", "(() => {\nconst k0 = () => (b, v_title) => {\nlet o = \"\";\no += \"<figure><img src=\\\"\";\no += b.esc(b.url(($.file(\"fb6d532c204824e4\"))));\no += \"\\\" alt=\\\"\";\no += b.esc(((title) => title)(v_title));\no += \"\\\"><figcaption>\";\no += b.esc(((title) => title)(v_title));\no += \"</figcaption></figure>\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nconst v_shown = b.state(\"b\", (true));\no += \"<img src=\\\"\";\no += b.esc(b.url(($.file(\"55e9f580fd4b2e6a\"))));\no += \"\\\" alt=\\\"\\\"><link rel=\\\"stylesheet\\\" href=\\\"\";\no += b.esc(b.url(($.file(\"f9e5f59cf3ed2ca6\"))));\no += \"\\\"><a href=\\\"\";\no += b.esc(b.url(($.file(\"18db29c1af03f647\"))));\no += \"\\\">doc</a>\";\nb.enter(\"c0\");\no += b.component(k0, (\"card\"));\nb.leave();\no += b.block(\"9342083d.0\", [v_shown]);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageFiles", "(() => {\nconst k0 = () => (b, v_title) => {\nlet o = \"\";\no += \"<figure><img src=\\\"\";\no += b.esc(b.url(($.file(\"fb6d532c204824e4\"))));\no += \"\\\" alt=\\\"\";\no += b.esc(((title) => title)(v_title));\no += \"\\\"><figcaption>\";\no += b.esc(((title) => title)(v_title));\no += \"</figcaption></figure>\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nconst v_shown = $.seed(b.state(\"b\", (true)), [], \"73126b3b:0\");\no += \"<img src=\\\"\";\no += b.esc(b.url(($.file(\"55e9f580fd4b2e6a\"))));\no += \"\\\" alt=\\\"\\\"><link rel=\\\"stylesheet\\\" href=\\\"\";\no += b.esc(b.url(($.file(\"f9e5f59cf3ed2ca6\"))));\no += \"\\\"><a href=\\\"\";\no += b.esc(b.url(($.file(\"18db29c1af03f647\"))));\no += \"\\\">doc</a>\";\nb.enter(\"c0\");\no += b.component(k0, (\"card\"));\nb.leave();\no += b.block(\"9342083d.0\", [v_shown]);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 	templstackui.RegisterUses("9342083d", map[int][]string{}, map[string]string{"github.com/yspoof/templstack/internal/coherence/pages/view/kit.FileCard": "9ce14c78"})
 }
 

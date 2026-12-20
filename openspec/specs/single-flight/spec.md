@@ -97,7 +97,13 @@ marker SHALL stay as before.
 When a procedure that declares shards is sent, or a form that declares
 shards is submitted in place, the runtime SHALL send in the same request
 the request each live instance of a declared shard would send for itself,
-in document order, at most 16, within the body's limits. An instance sent so
+in document order, at most 16, within the body's limits. An instance whose
+request does not fit the room the call's body leaves (its limit less the
+arguments and the rides before it) SHALL NOT ride and SHALL take over nothing
+it owes: a change waiting in its debounce keeps its wait, a request of its own
+under way is not aborted, and the answer's refresh of the shard asks for the
+instance once after that, merged with what it owes, while an answer that
+refreshes nothing leaves the wait to end and send as it would. An instance sent so
 SHALL be pending from the send. Without an instance the body SHALL stay as
 before. An instance whose request waits to be sent again SHALL ride at once
 and its retry SHALL be dropped; one whose retry is in flight SHALL have it
@@ -115,6 +121,22 @@ sent: a change of an argument away and back after it SHALL send again.
 #### Scenario: Over the room
 - **WHEN** the instances' requests would take the call body over 1 MiB, or there are more than 16
 - **THEN** the call carries those that fit and the others are asked for after the answer
+
+#### Scenario: A debounced change over the room keeps its wait
+- **WHEN** `q` changed and its instance waits for its debounce of 300 ms, and a call whose arguments leave no room for a ride is sent and answered with a refresh of the shard
+- **THEN** the wait goes on during the call, nothing is sent at 250 ms, and after the answer the instance sends one request for the new value when its wait ends (`browser/test/shard.rideNotes.room.test.mjs`: `a debounced change over the room keeps its wait; the answer's refresh sends it once`)
+
+#### Scenario: A debounced change over the room, nothing refreshed
+- **WHEN** the same call is answered without a refresh of the shard
+- **THEN** nothing is sent at 299 ms and the request for the new value is sent at 300 ms (`browser/test/shard.rideNotes.room.test.mjs`: `a debounced change over the room is sent when its wait ends, the answer refreshing nothing`)
+
+#### Scenario: A request under way over the room
+- **WHEN** the instance's request for the new value is under way when a call that leaves it no room is sent
+- **THEN** that request is not aborted, and after the answer's refresh the instance sends one more (`browser/test/shard.rideNotes.room.test.mjs`: `a request under way over the room is not aborted; the answer's refresh follows it`)
+
+#### Scenario: An instance over the room that owes nothing
+- **WHEN** a call that leaves the instance no room is answered with a refresh of the shard
+- **THEN** the instance sends one request after the answer and none before (`browser/test/shard.rideNotes.room.test.mjs`: `an instance over the room that owes nothing is refreshed once after the answer`)
 
 #### Scenario: A ride while a retry waits
 - **WHEN** an instance's refresh fails without an answer and a call that declares it is made 50 ms later
@@ -634,7 +656,13 @@ covered a change SHALL either show the instance's content for the current
 values or send them: one whose entry lands but is not shown (a replace that
 throws, a view transition that is rejected, no entry for the instance) SHALL
 send the values after all, as one request of the instance's own (merged with
-one a refresh asks for). With two calls the second ride takes over the cover of
+one a refresh asks for). A ride that ends after its instance's owner was
+released SHALL schedule nothing: no timer, no task and no request. A load or a
+poll (a deferred shard's load, a polled shard's request) that a ride took over,
+queued or under way, and that shows nothing SHALL go out again as a load, through the
+fetch a load or a poll uses and not as a change of values. A `cancel` of a ride that
+took over a debounced wait sends nothing, as a cancelled request sends nothing,
+the content kept standing for the answer. With two calls the second ride takes over the cover of
 the first. A change to other values
 during the ride SHALL be sent as any change and the ride's entry SHALL NOT be
 shown over it. A change away from the ride's values and back after the ride
@@ -663,3 +691,19 @@ landed SHALL send, as the ride records no values sent.
 #### Scenario: A change to other values during the ride
 - **WHEN** `q` is set to `y` while the call is under way
 - **THEN** a request for `y` is sent, the ride's entry is not shown over it, and the page ends showing `y` (`browser/test/shard.rideCover.test.mjs`: `a change to other values while the ride runs is sent, and the ride's entry does not show over it`)
+
+#### Scenario: A request under way that the ride takes over
+- **WHEN** the instance's request for `x` is under way and a call that declares the shard is made, and the call's answer carries the instance's entry
+- **THEN** the request for `x` is aborted, the call carries `x` for the instance, no other shard request leaves, and the entry's content shows (`browser/test/pins.rideTakesOver.test.mjs`: `a ride that takes over a request under way shows its entry and sends nothing more`)
+
+#### Scenario: A ride that took over a request under way shows nothing
+- **WHEN** the same call fails, or is answered without an entry for the instance
+- **THEN** one request for `x` is sent after the call, and its answer shows, the aborted request being the only other (`browser/test/pins.rideTakesOver.test.mjs`: `a ride that took over a request under way and fails sends the values once`, and `... and shows nothing sends the values once`)
+
+#### Scenario: A released owner
+- **WHEN** `q.Set(x); save.Call()` rides one instance, the page's owner is released while the call is under way and the call fails
+- **THEN** the end of the ride schedules no timer and no task, and sends no request (`browser/test/shard.rideNotes.test.mjs`: `a covering ride of a released owner schedules nothing when it ends`)
+
+#### Scenario: A deferred load or a poll that a ride took over
+- **WHEN** the load of a deferred shard, or a poll of a shard with `every=1000`, is under way and a call that declares the shard is made and fails
+- **THEN** the load or poll is aborted by the ride and sent again once through the load fetch, and nothing is sent through the page's plain fetch (`browser/test/shard.rideNotes.test.mjs`: `a deferred load a ride took over and did not show goes out again as a load`, and `a poll a ride took over ...`)

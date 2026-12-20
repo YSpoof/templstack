@@ -15,6 +15,8 @@ import (
 	"github.com/yspoof/templstack/ui"
 )
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 // Layout guards every page under /account: a visitor who is not signed in
 // is redirected to /signin, which sends them back here once they are. The
 // page's HTML is never sent: the whole page is rendered into memory first,
@@ -40,6 +42,7 @@ func Layout() templ.Component {
 		templ_7745c5c3_Var1 := templ.GetChildren(ctx)
 		ctx = templ.ClearChildren(ctx)
 		name := SignedIn(ctx)
+		templstackref.VaryIn(ctx)
 		if name == "" {
 			templ_7745c5c3_Err = ui.Redirect(SignInLink(ReturnTo(ui.Request(ctx)))).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
@@ -98,6 +101,7 @@ func Layout() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }

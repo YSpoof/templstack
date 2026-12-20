@@ -1575,7 +1575,8 @@ the browser renders again reads, SHALL be a generation warning at the name
 declared: `x is declared from READ, which is state: where the browser renders
 x again it keeps the first render's value and does not follow READ; read READ
 where x is used, or declare x inside the block that uses it`, READ being the
-first read of state in the declaration. Generation SHALL still succeed. A
+first read of state in the declaration; a `Peek` is no read of state, its author
+saying it is not to be followed. Generation SHALL still succeed. A
 value read in a block counts only when the block builds in the browser: a
 block that stops renders on the server alone, which warns of it, and holds
 nothing stale. The warning SHALL NOT be made for a value that is read only in
@@ -1607,6 +1608,10 @@ package.
 #### Scenario: Values that stay as they were
 - **WHEN** a page declares `n := count.Get()`, `label := If(open.Get(), …)`, `doubled := twice(count.Get())`, `b := a + 1` from `a := count.Get()`, `text := q.Get()`, `total := posts.Get(ctx)` and `busy := save.Pending()`, and reads them in an `if`, in a `for` and in a binding
 - **THEN** generation succeeds with one warning at each name read there, as `app.templ:16:5: n is declared from count.Get(), which is state: where the browser renders n again it keeps the first render's value and does not follow count.Get(); read count.Get() where n is used, or declare n inside the block that uses it`, `a` having none, `b` naming `count.Get()` (`internal/templgen` `TestStaleDeclarations`, `testdata/staledecl/app.templ`)
+
+#### Scenario: A peeked value
+- **WHEN** a page declares `peeked := count.Peek()` and reads it in an `if` the browser renders again
+- **THEN** no warning is made for it (`internal/templgen` `TestStaleDeclarations`, `testdata/staledecl/peek.templ`: `Peeked`, no line in `staledecl.golden`)
 
 #### Scenario: A value given to a component in a block
 - **WHEN** a block calls `@Total(given)`, `Total` showing its parameter

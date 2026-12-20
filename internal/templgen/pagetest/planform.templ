@@ -12,3 +12,29 @@ templ PlanForm(initial string) {
 		<textarea { planForm.Field("Note")... }></textarea>
 	</form>
 }
+
+// ChoiceForm writes selects with a form's Field over a bool, an int, and
+// strings: one whose first option is a disabled placeholder, the author's
+// initial, one with an enabled option of the empty value.
+templ ChoiceForm() {
+	<form { choiceForm.Attrs()... }>
+		<select { choiceForm.Field("Yes")... }>
+			<option value="true" selected>yes</option>
+			<option value="false">no</option>
+			<option value="on">on</option>
+		</select>
+		<select { choiceForm.Field("Count")... }>
+			<option value="1">one</option>
+			<option value="2">two</option>
+		</select>
+		<select { choiceForm.Field("Plan")... }>
+			<option disabled selected>Choose…</option>
+			<option value="free">free</option>
+			<option value="pro">pro</option>
+		</select>
+		<select { choiceForm.Field("Tier")... }>
+			<option value="">None</option>
+			<option value="gold" selected>gold</option>
+		</select>
+	</form>
+}

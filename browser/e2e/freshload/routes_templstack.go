@@ -138,6 +138,12 @@ func templstackAsset(p string) bool {
 // Handler and Serves share: built on the first call, and read only after.
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
+	templstackPage(templstackMux, "GET /detail", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Detail()))
+	}, nil)))
+	templstackPage(templstackMux, "GET /docs", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Docs()))
+	}, nil)))
 	templstackPage(templstackMux, "GET /edit", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(Edit()))
 	}, nil)))
@@ -149,6 +155,9 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	}, nil)))
 	templstackPage(templstackMux, "GET /mixed", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(Mixed()))
+	}, nil)))
+	templstackPage(templstackMux, "GET /shelf", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Shelf()))
 	}, nil)))
 	templstackPage(templstackMux, "GET /wizard", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(Wizard()))
@@ -299,18 +308,24 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 	Package: "freshload",
 	Pages: []string{
 		"/",
+		"/detail",
+		"/docs",
 		"/edit",
 		"/filter",
 		"/list",
 		"/mixed",
+		"/shelf",
 		"/wizard",
 	},
 	Imports: []string{},
 	Views: map[string]string{
+		"/detail": "github.com/yspoof/templstack/browser/e2e/freshload.Detail",
+		"/docs":   "github.com/yspoof/templstack/browser/e2e/freshload.Docs",
 		"/edit":   "github.com/yspoof/templstack/browser/e2e/freshload.Edit",
 		"/filter": "github.com/yspoof/templstack/browser/e2e/freshload.Filter",
 		"/list":   "github.com/yspoof/templstack/browser/e2e/freshload.List",
 		"/mixed":  "github.com/yspoof/templstack/browser/e2e/freshload.Mixed",
+		"/shelf":  "github.com/yspoof/templstack/browser/e2e/freshload.Shelf",
 		"/wizard": "github.com/yspoof/templstack/browser/e2e/freshload.Wizard",
 		"/{$}":    "github.com/yspoof/templstack/browser/e2e/freshload.Home",
 	},

@@ -37,8 +37,8 @@ func TextSpaces(ok bool, k int, label string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		n := rx.State(ctx, 3)
-		m := rx.State(ctx, 4)
+		n := templstackref.SeedKeys(rx.State(ctx, 3), "7a5691b4:0")
+		m := templstackref.SeedKeys(rx.State(ctx, 4), "7a5691b4:1")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p id=\"after\">Total: ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -99,6 +99,7 @@ func TextSpaces(ok bool, k int, label string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		if ok {
 			templ_7745c5c3_Err = templstackref.TextRef("ab3171ca.6", n.Get(), n).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
@@ -109,10 +110,12 @@ func TextSpaces(ok bool, k int, label string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "items</p><p id=\"lastFor\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		for range 2 {
 			templ_7745c5c3_Err = templstackref.TextRef("ab3171ca.7", n.Get(), n).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
@@ -123,10 +126,12 @@ func TextSpaces(ok bool, k int, label string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "items</p><p id=\"lastCase\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		switch k {
 		case 1:
 			templ_7745c5c3_Err = templstackref.TextRef("ab3171ca.8", n.Get(), n).Render(ctx, templ_7745c5c3_Buffer)
@@ -138,10 +143,12 @@ func TextSpaces(ok bool, k int, label string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "items</p><p id=\"lastElse\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		if ok {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<i>x</i> ")
 			if templ_7745c5c3_Err != nil {
@@ -157,26 +164,32 @@ func TextSpaces(ok bool, k int, label string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<b>y</b></p><p id=\"lastInFor\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		for range 2 {
+			templstackref.VaryIn(ctx)
 			if ok {
 				templ_7745c5c3_Err = templstackref.TextRef("ab3171ca.10", n.Get(), n).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
+			templstackref.VaryOut(ctx)
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, " items")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</p><p id=\"lastBeforeText\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		if ok {
 			templ_7745c5c3_Err = templstackref.TextRef("ab3171ca.11", n.Get(), n).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
@@ -187,6 +200,7 @@ func TextSpaces(ok bool, k int, label string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		templ_7745c5c3_Err = templstackref.TextRef("ab3171ca.12", m.Get(), m).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -304,6 +318,7 @@ func TextSpaces(ok bool, k int, label string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		if ok {
 			templ_7745c5c3_Err = TextInner().Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
@@ -314,6 +329,7 @@ func TextSpaces(ok bool, k int, label string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		templ_7745c5c3_Err = templstackref.TextRef("ab3171ca.18", n.Get(), n).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -346,6 +362,7 @@ func TextSpaces(ok bool, k int, label string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		for range 2 {
 			if ok {
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "x")
@@ -362,6 +379,7 @@ func TextSpaces(ok bool, k int, label string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "</p><p id=\"afterSameLine\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -438,7 +456,7 @@ func TextTop(ok bool, label string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		n := rx.State(ctx, 3)
+		n := templstackref.SeedKeys(rx.State(ctx, 3), "9e60c13a:0")
 		if ok {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "<b>x</b> ")
 			if templ_7745c5c3_Err != nil {

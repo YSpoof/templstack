@@ -16,6 +16,8 @@ import (
 	"github.com/yspoof/templstack/ui"
 )
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 // Layout guards every page under /staff/admin: a visitor who is not signed
 // in gets 401, one who is signed in but is not the lead 403. Nothing of the
 // page is sent: the error page of staff renders with the status, above this
@@ -40,6 +42,7 @@ func Layout() templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		templ_7745c5c3_Var1 := templ.GetChildren(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		switch account.SignedIn(ctx) {
 		case "":
 			templ_7745c5c3_Err = ui.Fail(http.StatusUnauthorized).Render(ctx, templ_7745c5c3_Buffer)
@@ -65,6 +68,7 @@ func Layout() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }

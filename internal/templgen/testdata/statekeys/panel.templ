@@ -1,0 +1,21 @@
+package statekeys
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Panel's own open State, in a file of its own, of a constant seed: kept.
+templ Panel() {
+	{{ open := State(ctx, false) }}
+	<button { on.Click(func() { open.Set(!open.Get()) })... }>panel</button>
+	<p hidden?={ !open.Get() }>body</p>
+}
+
+// Counter starts from its parameter: unknown.
+templ Counter(from int) {
+	{{ n := State(ctx, from) }}
+	<span>{ strconv.Itoa(n.Get()) }</span>
+}

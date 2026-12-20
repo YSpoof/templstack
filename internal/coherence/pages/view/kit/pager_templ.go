@@ -15,6 +15,8 @@ import (
 	"github.com/yspoof/templstack/rx"
 )
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 // Pager links count pages, current marked, each by link(page), in the
 // default and the URL context.
 func Pager(count, current int, link func(page int) string) templ.Component {
@@ -126,7 +128,9 @@ func FramedPager(count int, link func(page int) string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = Pager(count, 1, link).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

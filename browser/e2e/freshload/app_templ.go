@@ -48,7 +48,7 @@ func Layout() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><nav class=\"bar\"><a id=\"toHome\" href=\"/\">Home</a> <a id=\"toList\" href=\"/list\">List</a> <a id=\"toFilter\" href=\"/filter\">Filter</a> <a id=\"toWizard\" href=\"/wizard\">Wizard</a> <a id=\"toEdit\" href=\"/edit\">Edit</a> <a id=\"toMixed\" href=\"/mixed\">Mixed</a> <a id=\"toListFirst\" href=\"/list?page=1\">List, page 1</a> <a id=\"toWizardFirst\" href=\"/wizard?step=1\">Wizard, step 1</a></nav>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><nav class=\"bar\"><a id=\"toHome\" href=\"/\">Home</a> <a id=\"toList\" href=\"/list\">List</a> <a id=\"toFilter\" href=\"/filter\">Filter</a> <a id=\"toWizard\" href=\"/wizard\">Wizard</a> <a id=\"toEdit\" href=\"/edit\">Edit</a> <a id=\"toMixed\" href=\"/mixed\">Mixed</a> <a id=\"toDocs\" href=\"/docs\">Docs</a> <a id=\"toShelf\" href=\"/shelf\">Shelf</a> <a id=\"toDetail\" href=\"/detail\">Detail</a> <a id=\"toListFirst\" href=\"/list?page=1\">List, page 1</a> <a id=\"toWizardFirst\" href=\"/wizard?step=1\">Wizard, step 1</a></nav>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -96,7 +96,7 @@ func Layout() templ.Component {
 			var templ_7745c5c3_Var4 string
 			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(text)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `browser/e2e/freshload/app.templ`, Line: 33, Col: 59}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `browser/e2e/freshload/app.templ`, Line: 36, Col: 59}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 			if templ_7745c5c3_Err != nil {

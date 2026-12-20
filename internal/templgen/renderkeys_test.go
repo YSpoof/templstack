@@ -1,6 +1,8 @@
 package templgen
 
 import (
+	"fmt"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -71,5 +73,44 @@ func TestRenderKeyUses(t *testing.T) {
 		if (m[2] != "") != slices.Contains(got, m[1]) {
 			t.Errorf("the view declares %s with render %v", m[1], m[2] != "")
 		}
+	}
+}
+
+// TestRenderKeyPeek generates testdata/renderkeys and reads peek.templ's
+// keys: a key peeked in a State's seed, in a helper's argument there or in
+// a Derived (which then follows nothing) is no render key, nor a key peeked
+// in the argument of a Peek's receiver, nor the keys of
+// a dialog opened by its address that an Effect follows; one also read with
+// Get in a statement is, and one read with Get in a Peek's receiver, and so
+// is a search's key whose Derived seeds a
+// State with Get in a component, whose binding warns with the way out of
+// a seed (renderkeys.golden). The generator lists each render key with
+// the use that makes it one (RenderKeys).
+func TestRenderKeyPeek(t *testing.T) {
+	g := NewRun()
+	files, _ := generateIn(t, g, "testdata/renderkeys/kit", "testdata/renderkeys")
+	src := string(files["peek_templ.go"])
+	var got []string
+	for _, m := range regexp.MustCompile(`templstackref\.RenderKey\((?:Query|QueryFlag)\(ctx, "(\w+)"`).FindAllStringSubmatch(src, -1) {
+		got = append(got, m[1])
+	}
+	if want := []string{"p2", "p5", "search"}; !slices.Equal(got, want) {
+		t.Errorf("render keys on the server: %v, want %v", got, want)
+	}
+	const pkg = "github.com/yspoof/templstack/internal/templgen/testdata/renderkeys"
+	keys := g.RenderKeys()
+	var listed []string
+	for _, page := range []string{"Peeked", "Dialog", "Search", "PeekSearch"} {
+		for _, k := range keys[pkg+"."+page] {
+			listed = append(listed, fmt.Sprintf("%s %s %s:%d:%d %s %s:%d:%d", page, k.Key, filepath.Base(k.File), k.Line, k.Col, k.Use, filepath.Base(k.UseFile), k.UseLine, k.UseCol))
+		}
+	}
+	want := []string{
+		"Peeked p2 peek.templ:21:11 p2.Get(), a read in a statement peek.templ:26:11",
+		"Peeked p5 peek.templ:30:11 p5.Get(), the seed of State s5 peek.templ:33:27",
+		"Search search peek.templ:59:10 v.Get() in Results, the seed of State shown, through v, a Derived of it peek.templ:68:25",
+	}
+	if !slices.Equal(listed, want) {
+		t.Errorf("render keys listed:\n%s\nwant\n%s", strings.Join(listed, "\n"), strings.Join(want, "\n"))
 	}
 }

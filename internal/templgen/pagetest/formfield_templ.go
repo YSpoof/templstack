@@ -33,7 +33,7 @@ func SignInForm() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		bound := State(ctx, "bound")
+		bound := templstackref.SeedKeys(State(ctx, "bound"), "138d5bb8:0")
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()

@@ -90,23 +90,21 @@ export const callBody = (argsText, rides, reads = "[]") => {
  * instance of the shards names on the page of ctx, in the order they joined
  * (document order), at most maxRiders, their text within room bytes as
  * measure counts them (UTF-8 by default); an
- * instance over the room is released at once and refreshed after the
- * answer. Each ride is { name, instance, text, digest, current(), land(entry, stamp),
+ * instance over the room does not ride, takes over nothing it owes (its
+ * ride checks the room first) and is refreshed after the answer. Each ride
+ * is { name, instance, text, digest, current(), land(entry, stamp),
  * release(), member }.
  */
 export const rideShards = (ctx, names, room, measure = (text) => utf8.encode(text).length) => {
   const byName = instances.get(ctx.shards);
   const rides = [];
+  let bytes = 0;
+  const fits = (ride) => (bytes = measure(`${riderText(ride)},`)) <= room;
   for (const name of names) {
     for (const member of [...(byName?.get(name) ?? [])]) {
       if (rides.length === maxRiders) return rides;
-      const ride = member.ride?.() ?? null;
+      const ride = member.ride?.(fits) ?? null;
       if (ride === null) continue;
-      const bytes = measure(`${riderText(ride)},`);
-      if (bytes > room) {
-        ride.release();
-        continue;
-      }
       room -= bytes;
       rides.push({ ...ride, member });
     }

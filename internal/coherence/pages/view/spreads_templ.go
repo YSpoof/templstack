@@ -91,7 +91,7 @@ func PageSpreads() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		n := State(ctx, 2)
+		n := templstackref.SeedKeys(State(ctx, 2), "42878d78:0")
 		odd := `javascript:alert("x") & <b>`
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
@@ -123,6 +123,7 @@ func PageSpreads() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "fc969a87.2", n, odd); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -158,11 +159,14 @@ func PageSpreads() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = linkTo(local).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -174,7 +178,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of spreads.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("fc969a87", "[[(n) => () => { n.set($.add(n.get(), 1n)); }, [\"si\"]], [() => (b, v_attrs) => {\nlet o = \"\";\no += \"<a\";\no += v_attrs;\no += \">to</a>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 1n))(c0)) {\n  const v_local = ((a0, a1) => \" aria-label=\\\"\" + b.esc(a0) + \"\\\"\" + \" tabindex=\\\"\" + b.esc(String(a1)) + \"\\\"\")(((odd) => odd)(c1), ((n) => n.get())(c0));\n  o += \"<button type=\\\"button\\\"\";\n  o += v_local;\n  o += b.on(\"e\", \"click\", \"fc969a87.0\", [c0]);\n  o += \">more</button>\";\n  o += b.component(\"fc969a87.1\", v_local);\n}\nreturn o;\n}, [\"si\", \"t\"]]]")
+	templstackui.RegisterScript("fc969a87", "[[(n) => () => { n.set($.add(n.get(), 1n)); }, [\"si\"]], [() => (b, v_attrs) => {\nlet o = \"\";\no += \"<a\";\no += v_attrs;\no += \">to</a>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 1n))(c0)) {\n  const v_local = ((a0, a1) => \" aria-label=\\\"\" + b.esc(a0) + \"\\\"\" + \" tabindex=\\\"\" + b.esc(String(a1)) + \"\\\"\")(((odd) => odd)(c1), ((n) => n.get())(c0));\n  o += \"<button type=\\\"button\\\"\";\n  o += v_local;\n  o += b.on(\"e\", \"click\", \"fc969a87.0\", [c0]);\n  o += \">more</button>\";\n  b.vary(1);\n  o += b.component(\"fc969a87.1\", v_local);\n  b.vary(-1);\n}\nreturn o;\n}, [\"si\", \"t\"]]]")
 	templstackref.RegisterCaptures("fc969a87", [][]string{{"si"}, {}, {"si", "t"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageSpreads", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_n = b.state(\"i\", (2n));\nconst v_odd = (\"javascript:alert(\\\"x\\\") & <b>\");\no += \"<div\";\no += ((a0, a1, a2, a3, a4, a5, a6, a7) => \" data-f=\\\"\" + b.esc(b.float(a3)) + \"\\\"\" + \" data-n=\\\"\" + b.esc(String(a2)) + \"\\\"\" + (a4 ? \" hidden\" : \"\") + \" href=\\\"\" + b.esc(b.url(a0)) + \"\\\"\" + (a5 ? \" open\" : \"\") + (a7 ? \" role=\\\"\" + b.esc(a6) + \"\\\"\" : \"\") + \" title=\\\"\" + b.esc(a1) + \"\\\"\")(((odd) => odd)(v_odd), ((odd) => odd)(v_odd), (7n), (0.3), (false), (true), (\"tab\"), (true));\no += \"></div>\";\nb.enter(\"c0\");\no += b.component(\"fc969a87.1\", ((a0, a1) => \" data-src=\\\"\" + b.esc(b.url(a1)) + \"\\\"\" + \" href=\\\"\" + b.esc(b.url(a0)) + \"\\\"\")((\"/a?b=1&c=2\"), (\"vbscript:x\")));\nb.leave();\no += b.block(\"fc969a87.2\", [v_n, v_odd]);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageSpreads", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_n = $.seed(b.state(\"i\", (2n)), [], \"42878d78:0\");\nconst v_odd = (\"javascript:alert(\\\"x\\\") & <b>\");\no += \"<div\";\no += ((a0, a1, a2, a3, a4, a5, a6, a7) => \" data-f=\\\"\" + b.esc(b.float(a3)) + \"\\\"\" + \" data-n=\\\"\" + b.esc(String(a2)) + \"\\\"\" + (a4 ? \" hidden\" : \"\") + \" href=\\\"\" + b.esc(b.url(a0)) + \"\\\"\" + (a5 ? \" open\" : \"\") + (a7 ? \" role=\\\"\" + b.esc(a6) + \"\\\"\" : \"\") + \" title=\\\"\" + b.esc(a1) + \"\\\"\")(((odd) => odd)(v_odd), ((odd) => odd)(v_odd), (7n), (0.3), (false), (true), (\"tab\"), (true));\no += \"></div>\";\nb.enter(\"c0\");\no += b.component(\"fc969a87.1\", ((a0, a1) => \" data-src=\\\"\" + b.esc(b.url(a1)) + \"\\\"\" + \" href=\\\"\" + b.esc(b.url(a0)) + \"\\\"\")((\"/a?b=1&c=2\"), (\"vbscript:x\")));\nb.leave();\nb.vary(1);\no += b.block(\"fc969a87.2\", [v_n, v_odd]);\nb.vary(-1);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }
