@@ -25,8 +25,9 @@ func (bb *blockBuilder) notFound(call *ast.CallExpr, at parser.Position) {
 	switch {
 	case isNil(bb.r.pkg.Info, arg):
 	case !ok:
-		// A component value: a local of the template (blockchildren.go).
-		bb.renderValue(arg)
+		// A component value: a local of the template (blockchildren.go),
+		// varied as the server varies ui.NotFound around it (givenVaries).
+		bb.varyComponent(arg, func() { bb.renderValue(arg) })
 	default:
 		bb.componentCall(inner, at)
 	}

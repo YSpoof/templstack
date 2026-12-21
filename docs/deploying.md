@@ -64,3 +64,24 @@ during an upload: Go closes the connection about half a second after such an
 answer, which on a link with a round trip above that can reach the browser
 before the answer, so the runtime shows `network` instead of reloading a
 stale page or showing `status 413`.
+
+## A small machine
+
+What the server keeps for an open page is little, and bounded:
+
+- A page without live content (no live shard or resource, no server event, no
+  restarting stream) costs the server its requests only: it opens no
+  connection (`browser/live.js`).
+- A page with live content holds one connection while it is visible, closed
+  while hidden (`docs/liveshards.md`, Visible pages only): its request's
+  goroutine, a timer and a ticker, the names it kept and at most 64 queued
+  event frames (`ui/liveserve.go`, `ui/livehub.go`). A program holds at most
+  1000; one more gets `503` with `Retry-After: 60`, which pages retry slowly.
+- A polled shard (`ui.Every`) holds no connection: each poll is one request,
+  and none goes out while the document is hidden (`docs/shardoptions.md`).
+- A session is a token in its cookie; its data lives in the application's
+  store under the session's id, not in the framework (`docs/sessions.md`).
+
+On a machine with little memory, Go's own `GOMEMLIMIT` environment variable
+sets a soft limit the garbage collector works to stay under. The
+`http.Server` timeouts above free the connections of slow or idle clients.

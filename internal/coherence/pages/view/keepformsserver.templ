@@ -1,0 +1,86 @@
+package view
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// KeepFormsServer holds the forms of control flow of KeepForms
+// (keepforms.templ) that keep a page on the server: a for of three clauses
+// without a condition and a for of nothing, which only a break in a
+// statement ends, and a type switch that binds its value and one that
+// binds nothing, each holding what each structure of KeepForms holds, all
+// unknown.
+//
+//templstack:page
+//templstack:server loops a break ends and type switches: member k of the server alone
+templ KeepFormsServer() {
+	{{ page := Query(ctx, "page", 1) }}
+	{{ n := page.Get() }}
+	{{ top := State(ctx, 0) }}
+	<p>{ strconv.Itoa(n) } { strconv.Itoa(top.Get()) }</p>
+	// a for of three clauses without a condition, twice
+	for i := 0; ; i++ {
+		<li data-templstack-key={ strconv.Itoa(i) }>
+			{{ s := State(ctx, 1) }}
+			<i>{ strconv.Itoa(s.Get()) }</i>
+			@keepBox()
+			{{ value := keepBox() }}
+			@value
+			@keepFrame() {
+				{{ c := State(ctx, 2) }}
+				<i>{ strconv.Itoa(c.Get()) }</i>
+			}
+		</li>
+		{{ if i == 1 { break } }}
+	}
+	// a for of nothing, twice
+	{{ j := 0 }}
+	for {
+		<li data-templstack-key={ strconv.Itoa(j) }>
+			{{ s := State(ctx, 1) }}
+			<i>{ strconv.Itoa(s.Get()) }</i>
+			@keepBox()
+			{{ value := keepBox() }}
+			@value
+			@keepFrame() {
+				{{ c := State(ctx, 2) }}
+				<i>{ strconv.Itoa(c.Get()) }</i>
+			}
+		</li>
+		{{ j++ }}
+		{{ if j == 2 { break } }}
+	}
+	// a type switch that binds its value
+	switch v := keepKind(n).(type) {
+		case int:
+			<p>{ strconv.Itoa(v) }</p>
+			{{ s := State(ctx, 1) }}
+			<i>{ strconv.Itoa(s.Get()) }</i>
+			@keepBox()
+			{{ value := keepBox() }}
+			@value
+			@keepFrame() {
+				{{ c := State(ctx, 2) }}
+				<i>{ strconv.Itoa(c.Get()) }</i>
+			}
+		case string:
+			<p>{ v }</p>
+	}
+	// a type switch that binds nothing
+	switch keepKind(n).(type) {
+		case int:
+			{{ s := State(ctx, 1) }}
+			<i>{ strconv.Itoa(s.Get()) }</i>
+			@keepBox()
+			{{ value := keepBox() }}
+			@value
+			@keepFrame() {
+				{{ c := State(ctx, 2) }}
+				<i>{ strconv.Itoa(c.Get()) }</i>
+			}
+		case string:
+			<p>text</p>
+	}
+}

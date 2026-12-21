@@ -191,7 +191,9 @@ func Framed() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = Badge().Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

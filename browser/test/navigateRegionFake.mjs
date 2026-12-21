@@ -178,7 +178,8 @@ export const page = (text) => {
  * test's own (a fakeFetch answer), undefined for the page. A shard request for the
  * menu answers with the menu of layout.menu, nothing while
  * layout.holdShard, or a failure of layout.shardStatus; patterns, the
- * page list (the default /, /{} and /{}/{}). live and names
+ * page list (the default /, /{} and /{}/{}); before(window), when given,
+ * sets up the fake window before anything runs on it. live and names
  * are the streamed requests of the live connection and of its names'
  * updates, which the test answers.
  */
@@ -187,6 +188,7 @@ export const setup = async (t, options = {}) => {
   Object.assign(layout, { guard: false, menu: "in", deferMenu: false, liveMenu: false, liveGen: 0, menuArgs: [], scroller: null, visitor: null, head: "head1", tableRegion: false, holdShard: false, shardStatus: 200, menuInput: false, menuStyle: null, holdLeave: false, extra: null, holdCalls: false, nestedLive: false, count: "0", parts: null, dev: false, keepState: false }, options);
   const own = options.answer ?? (() => undefined);
   const window = withOverflow(fakeWindow("/a"));
+  options.before?.(window);
   // The runtime finds a window's members on its prototype, as in browsers:
   // the live connection and window handlers listen there.
   Object.setPrototypeOf(window, { addEventListener: window.addEventListener, removeEventListener: window.removeEventListener, dispatchEvent: (event) => window.fire(event.type, event) });

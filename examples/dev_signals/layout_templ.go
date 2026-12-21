@@ -14,6 +14,8 @@ import (
 	"github.com/yspoof/templstack/ui"
 )
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 // Layout is the document of every page of the tree and where the development
 // list of signals stands: a development aid belongs in the layout, written
 // once, and lists the signals of whichever page is shown. Only development
@@ -54,7 +56,9 @@ func Layout() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = debug.Signals().Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -24,6 +24,17 @@ that pattern decides; a page with none SHALL fail as a page that cannot be compa
 The server run's navigation SHALL be rendered by `server` and the browser run's
 by `browser`, with the same swap; a browser run rendered by the server, or one
 the development check reports as different, SHALL be a difference.
+The browser run of a page that has a view in `pages.js` SHALL wait, after the
+warm-up navigation, for the module of that view (its name in `views`), at once
+when it was fetched already (a link of the start page to the route loads it
+when the view navigation is made), at most 5 seconds; a browser run whose view
+module does not load SHALL fail, naming the module and the page. A run SHALL
+count as settled only when no fetch is in flight and for 250 ms neither the
+document has changed nor a fetch has ended (the page reads and shows an answer
+after its fetch resolved), after 6 seconds at the latest; after the
+interaction it SHALL also wait out the delay with which the runtime writes the
+URL state the interaction changed (`queryWriteDelay` of `urlState.js`) and 200
+ms more, so that the address is read after the write.
 
 #### Scenario: A tree whose pages are equal
 - **WHEN** `TEMPLSTACK_DIFF=1` and the test of the tree `slash` runs, its list holding `/posts`, `/posts/{id}` and `/{$}`
@@ -131,9 +142,18 @@ compared again and which must then be equal, or `render`, that the browser run w
 rendered by the server, which excuses no markup. A page of the list SHALL pass
 while it differs in what its entry reads alone, and the difference SHALL be
 logged with its reason; a page of the list that is equal SHALL fail the test, with
-`is equal now: remove its entry`; a page of the list that differs in anything else
+`is equal now: remove its entry`, unless its entry is time-driven (below); a page of the list that differs in anything else
 (a difference beside what the entry reads, a render the entry does not excuse), or
-whose run failed, SHALL fail with the difference. A page that differs and is not on
+whose run failed, SHALL fail with the difference. An entry MAY say its difference
+is driven by time (`sometimes`: a clock, a ticker, the second a render falls
+in), so that how long each run took decides it and the two runs may coincide:
+a page of such an entry that is equal SHALL pass, the report SHALL list its row
+as `equal (time-driven known entry)` and keep the entry's reason, and the test
+SHALL log that the page was equal in this run; a page of it that differs SHALL
+be excused by what the entry reads and fail beyond it as for any entry. An
+entry without `sometimes` is strict, for its difference is by design, the same
+in every run, and its equal page fails. `streams /{$}`, `runtime_events /{$}`
+and `shard_options /{$}` SHALL be time-driven, and no other entry. A page that differs and is not on
 the list SHALL fail with the difference, the requests of both runs and the errors
 each reported. The list SHALL hold pages whose output changes from one render to
 the next, which two runs cannot make equal: `streams /{$}` (the time of its
@@ -157,6 +177,14 @@ SHALL be equal beyond their entries.
 #### Scenario: An entry of the render
 - **WHEN** the entry says only that the server answers the full page, and the runs are rendered by the server and differ in the markup
 - **THEN** the render is excused and the markup is not (`internal/differ` `TestKnownExcusesOnlyWhatItReads`)
+
+#### Scenario: A time-driven entry
+- **WHEN** a page whose entry is marked `sometimes` is equal, differs in what the entry reads, and differs beyond it; and a page of a strict entry is equal; and the report rows of an equal time-driven entry and of an equal strict entry are written
+- **THEN** the first two pass, the third fails with `differs beyond its entry "tree /b" of knownDifferences (a cause)`, the strict one fails with `remove its entry "tree /b" from knownDifferences`, and the rows end in `equal (time-driven known entry)` and `EQUAL: remove its known entry` (`internal/differ` `TestDifferTimeDrivenEntry`)
+
+#### Scenario: Which entries are time-driven
+- **WHEN** the entries of the list are read
+- **THEN** exactly `streams /{$}`, `runtime_events /{$}` and `shard_options /{$}` are marked `sometimes` (`internal/differ` `TestKnownTimeDrivenEntries`)
 
 #### Scenario: Every entry is narrow
 - **WHEN** the entries of the list are read

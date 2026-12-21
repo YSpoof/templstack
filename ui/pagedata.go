@@ -251,7 +251,8 @@ func namesOf(reads []resourceRead) []string {
 // and the request's cancellation, but no value or deadline of the page's
 // middleware. The list of the request's failures (collectFailures) is r's,
 // so the error hook hears a resource's failure after the answer, as from
-// the endpoint.
+// the endpoint; and when r is the runtime's prefetch, so is the endpoint
+// request (prefetchKey), as IsPrefetch reports in its resource's chain.
 //
 // The request record is the page's: a cookie or session a page's
 // middleware set in it is one the visitor would carry to the endpoint
@@ -269,6 +270,9 @@ func endpointRequest(r, in *http.Request, name string, sets []resourceRead) *htt
 	ctx := in.Context()
 	if fs, ok := r.Context().Value(failuresKey{}).(*failures); ok {
 		ctx = context.WithValue(ctx, failuresKey{}, fs)
+	}
+	if runtimePrefetch(r) {
+		ctx = context.WithValue(ctx, prefetchKey{}, true)
 	}
 	e, _ := http.NewRequestWithContext(ctx, http.MethodPost, resourcePath+name, bytes.NewReader(body)) // a path of ours: valid
 	e.Header = in.Header.Clone()

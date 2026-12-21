@@ -191,17 +191,16 @@ func leaveFirstRun(t *testing.T, c *cdp, mode, id, text string) string {
 		if saved < 0 || fetched < saved {
 			t.Errorf("%s: the server's order is %q, want the save before the page", text, log)
 		}
-	case mode == "plainHistory" && id == "other":
-		// Without the option the click takes the copy fetched ahead before
-		// the leave handler's call, which forgets the fetched pages, starts.
+	case id == "other":
+		// Without the option the navigation claims the copy fetched ahead
+		// for its destination as it begins, under both drivers: the leave
+		// handler's call forgets the other fetched pages, not that copy.
 		if fetched >= 0 {
 			t.Errorf("%s: the server's order is %q, want the prefetched copy used, no second request", text, log)
 		}
 	case fetched < 0 || (saved >= 0 && saved < fetched):
-		// Under the Navigation API a real click runs the leave handlers
-		// before the intercepted navigation fetches, as before the option
-		// existed: the call forgets the copy, and the page is requested again
-		// before the save completes.
+		// The page on screen is never fetched ahead: its own address is
+		// requested at the click, before the slow save completes.
 		t.Errorf("%s: the server's order is %q, want the page requested before the save", text, log)
 	}
 	return shown

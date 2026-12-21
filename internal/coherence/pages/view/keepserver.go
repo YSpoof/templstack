@@ -2,7 +2,10 @@ package view
 
 import (
 	"context"
+	"io"
 	"strconv"
+
+	"github.com/a-h/templ"
 
 	"github.com/yspoof/templstack/rx"
 	"github.com/yspoof/templstack/ui"
@@ -21,4 +24,18 @@ func keepKind(n int) any {
 		return n
 	}
 	return strconv.Itoa(n)
+}
+
+// keepFeed is a component written in Go that renders keepCard once for
+// each title of its list: the generator does not read what it renders, so
+// its call is wrapped, given no data as it is (keepserver.templ).
+func keepFeed() templ.Component {
+	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+		for _, title := range []string{"one", "two"} {
+			if err := keepCard(title).Render(ctx, w); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }

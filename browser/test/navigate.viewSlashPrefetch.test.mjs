@@ -1,9 +1,9 @@
 // Fetching ahead and file-like pages in a tree whose addresses end in a
 // slash (pages.js slash): a press on a link whose route has a view, in
-// either form of its address, fetches nothing, and the click sends the
-// view's page data request to the address with the slash; a link marked
-// hover is fetched ahead on hover, once, at the address the server answers
-// without a redirect, and the click takes that answer.
+// either form of its address, sends the view's page data request ahead to
+// the address with the slash, which the click takes; a link marked hover is
+// fetched ahead on hover, once, at the address the server answers without a
+// redirect, and the click takes that answer.
 // A page whose last segment is a name with a dot (/feed.xml) has no
 // address the browser can tell (addressOf): its link navigates through
 // the server, a GET, never a page data request.
@@ -41,11 +41,11 @@ const slashSetup = (t, options = {}) =>
 const press = (s, id) => s.doc.dispatchEvent({ type: "pointerdown", target: s.doc.getElementById(id), button: 0, pointerType: "mouse" });
 
 for (const [id, address] of [["to/x/", "/x/"], ["to/y", "/y/"]]) {
-  test(`a press on ${id}, whose route has a view, fetches nothing: the click sends the page data request to ${address}`, async (t) => {
+  test(`a press on ${id}, whose route has a view, sends the page data request to ${address} ahead: the click takes it`, async (t) => {
     const s = await slashSetup(t);
     press(s, id);
     await settle();
-    assert.deepEqual(s.methods(), []);
+    assert.deepEqual([s.methods(), prefetching(s).at(-1)], [[`POST ${address}`], true]);
     s.click(id);
     await settle();
     assert.deepEqual([s.methods(), s.renders, at(s)], [[`POST ${address}`], ["browser"], address]);
@@ -53,14 +53,14 @@ for (const [id, address] of [["to/x/", "/x/"], ["to/y", "/y/"]]) {
   });
 }
 
-test("a link with the slash marked hover is fetched once on hover; the click takes that answer, the server's page", async (t) => {
+test("a link with the slash marked hover is fetched once on hover, its page data request; the click takes that answer", async (t) => {
   const s = await slashSetup(t);
   s.doc.body.setAttribute("data-templstack-preload", "hover");
   await hover(s.doc, "to/x/");
-  assert.deepEqual([s.methods(), prefetching(s).at(-1)], [["GET /x/"], true]);
+  assert.deepEqual([s.methods(), prefetching(s).at(-1)], [["POST /x/"], true]);
   s.click("to/x/");
   await settle();
-  assert.deepEqual([s.methods(), s.renders, at(s)], [["GET /x/"], ["server"], "/x/"]);
+  assert.deepEqual([s.methods(), s.renders, at(s)], [["POST /x/"], ["browser"], "/x/"]);
 });
 
 // The prefetch asks for the address the server answers (navigateView.js
@@ -69,10 +69,10 @@ test("a link without the slash marked hover is fetched once on hover, at the add
   const s = await slashSetup(t);
   s.doc.body.setAttribute("data-templstack-preload", "hover");
   await hover(s.doc, "to/y");
-  assert.deepEqual([s.methods(), prefetching(s).at(-1)], [["GET /y/"], true]);
+  assert.deepEqual([s.methods(), prefetching(s).at(-1)], [["POST /y/"], true]);
   s.click("to/y");
   await settle();
-  assert.deepEqual([s.methods(), s.renders, at(s)], [["GET /y/"], ["server"], "/y/"]);
+  assert.deepEqual([s.methods(), s.renders, at(s)], [["POST /y/"], ["browser"], "/y/"]);
   assert.ok(!s.window.history.entries.some((entry) => new URL(entry.url).pathname === "/y"));
 });
 
@@ -95,23 +95,23 @@ test("outside a slash tree a link with the slash is fetched on hover without it;
   });
   s.doc.body.setAttribute("data-templstack-preload", "hover");
   await hover(s.doc, "to/x/");
-  assert.deepEqual([s.methods(), prefetching(s).at(-1)], [["GET /x"], true]);
+  assert.deepEqual([s.methods(), prefetching(s).at(-1)], [["POST /x"], true]);
   s.click("to/x/");
   await settle();
-  assert.deepEqual([s.methods(), s.renders, at(s)], [["GET /x"], ["server"], "/x"]);
+  assert.deepEqual([s.methods(), s.renders, at(s)], [["POST /x"], ["browser"], "/x"]);
 });
 
 test("a redirect the server answers a prefetch with is followed by the click, as before", async (t) => {
   const s = await slashSetup(t, {
-    answer: (path) => (path === "/z/" ? [204, "", "", "", { "X-Templstack-Redirect": "/x/" }] : undefined),
+    post: (path) => (path === "/z/" ? [204, "", "", "", { "X-Templstack-Redirect": "/x/" }] : undefined),
     extra: () => ({ layout: [h("a", { href: "/z/", id: "to/z/" })] }),
   });
   s.doc.body.setAttribute("data-templstack-preload", "hover");
   await hover(s.doc, "to/z/");
-  assert.deepEqual(s.methods(), ["GET /z/"]);
+  assert.deepEqual(s.methods(), ["POST /z/"]);
   s.click("to/z/");
   await settle();
-  assert.deepEqual([s.methods(), s.renders, at(s)], [["GET /z/", "POST /x/"], ["browser"], "/x/"]);
+  assert.deepEqual([s.methods(), s.renders, at(s)], [["POST /z/", "POST /x/"], ["browser"], "/x/"]);
 });
 
 test("a file-like page of a slash tree: the click navigates through the server, one GET of its address, no page data request", async (t) => {

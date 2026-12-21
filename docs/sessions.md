@@ -42,6 +42,47 @@ renders: a page renders for a prefetch too (on hover, on focus, for a link
 in view), without the visitor asking for anything (see "GET changes
 nothing" below).
 
+### A theme without a flash
+
+The theme has to be on `<html>` in the first bytes the browser paints, so the
+server writes it. The choice lives in a cookie, and the root layout reads it
+(a layout is exempt from the rule of universal pages, `docs/structure.md`, so
+it may read a cookie while the server renders):
+
+```templ
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en" data-theme={ theme(ctx) }>
+		<head>
+			@ui.Scripts()
+		</head>
+		<body>
+			{ children... }
+		</body>
+	</html>
+}
+```
+
+A form sets it, as `setTheme` above, or a procedure that sets the cookie and
+refreshes the page, as `examples/language/language.go` does for its language:
+
+```go
+var switchTheme = ui.NewProc1("app.theme", func(cx *ui.Cx, theme string) struct{} {
+	if theme == "light" || theme == "dark" {
+		ui.SetCookie(cx, "theme", theme, 365*24*time.Hour)
+		cx.RefreshPage()
+	}
+	return struct{}{}
+})
+```
+
+The refreshed page brings the new `<html>` attributes, which a navigation
+copies (`browser/navigateSwap.js`). Neither `rx.LocalStorage` nor a module
+script gives this: a stored signal is applied when the page is bound, after
+the first paint (`docs/storedstate.md`, How the page shows it), and a module
+script is deferred, so the page paints in the server's theme first.
+
 - `maxAge` 0: a cookie that ends with the browser session; negative: deletes
   the cookie; positive: its `Max-Age`, rounded up to whole seconds, at most
   400 days, the browsers' own cap (a longer one is sent as 400 days).
@@ -392,7 +433,8 @@ document.addEventListener("templstack:flash", (e) => {
 - While a flash waits in its cookie, no page is fetched ahead: a prefetch
   (`docs/navigation.md`) whose cookie holds a flash gets `204 No Content`
   with `Cache-Control: no-store`, the page not rendered and the cookie left
-  alone, and the runtime drops it. The click fetches the page, which shows
+  alone, and the runtime drops it. The page's middleware has run by then: a
+  cookie it set goes out with the `204` (`docs/middlewareruns.md`). The click fetches the page, which shows
   the flash once; a page never clicked takes nothing. A flash that no page
   reads keeps pages from being fetched ahead until its cookie ends, 60
   seconds after it was set. A cookie that holds no flash, whose tag is

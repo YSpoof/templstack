@@ -253,9 +253,14 @@ of the browser (`parameter page of links.PostsPost of type *int`).
 
 Only code that runs in the browser anyway may call them: a handler, an
 explicit reactive construct (`Derived`, `Effect`, a marker such as `Attr`),
-and a plain expression that reads state. A plain expression that reads no
+and a plain expression that reads state. Where that applies is the server's
+plain render, of markup outside any block and any page's view (a layout, a
+page marked `//templstack:server`): there a plain expression that reads no
 state is rendered by the server, as before, and its call is never translated.
-In a shard, so is an expression that reads only signal arguments: `<b>{
+Inside a block (`docs/structure.md`) or a page's view (`docs/pageviews.md`)
+every `{ expr }` is translated, whatever it reads: its call follows the rules
+above or is reported, and a function with a `switch` translates there as any
+other (above). In a shard, so is an expression that reads only signal arguments: `<b>{
 money.Format(total.Get()) }</b>` in `templ Cart(total Signal[int])` stays
 server-rendered and follows `total` by the shard's render
 (`internal/templgen/testdata/golden/crossshard`).

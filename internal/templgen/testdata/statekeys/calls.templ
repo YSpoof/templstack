@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
 )
 
 // Calls calls components: one given data (a value read from its key, an
@@ -51,4 +52,125 @@ templ Toggle(s Signal[bool]) {
 templ Framed(title string) {
 	{{ shut := State(ctx, false) }}
 	<section title={ title } hidden?={ shut.Get() }>{ children... }</section>
+}
+
+// GoCalls renders components no template writes, each wrapped whatever its
+// arguments, as what they render is not known where they are called:
+// goFeed (data.go) renders Editor once for each title of a list; goRepeat
+// renders its children twice, so their State stays unknown; inFile is
+// written in Go in this file; a method's; one of another module (templ).
+// A Derived value is computed from data: a template given it is wrapped;
+// one given a State or a key of URL state whole is not. A function of ui is
+// wrapped when a component it is given is: one given data, not one given
+// constants. Render-invariant are only literals, constants, and composite
+// literals and conversions of them: a template given a package-level
+// variable, or what a package-level function returns, is wrapped, as is a
+// component value of a package-level variable. A template given a
+// component's call that does not vary, or a handle whole, is not wrapped;
+// one given a component's call that varies is.
+//
+//templstack:page
+templ GoCalls() {
+	{{ id := Query(ctx, "id", 1) }}
+	{{ doc := Derived(ctx, docTitle(id.Get())) }}
+	{{ open := State(ctx, false) }}
+	@Viewer(doc)
+	@Toggle(open)
+	@Follow(id)
+	@ui.Wrap(Framed("outer"), Editor(docTitle(id.Get())))
+	@ui.Wrap(Framed("outer"), Labeled("inner"))
+	@Labeled(current)
+	@Labeled(defaultLabel())
+	@Labeled(string(plainName))
+	@Tagged(tag{Name: "a"})
+	@Tagged(tag{Name: current})
+	@plainBox
+	@Shown(Labeled("shown"))
+	@Shown(goFeed())
+	@Renamer(rename)
+	@goFeed()
+	@goRepeat() {
+		{{ again := State(ctx, 0) }}
+		<i>{ strconv.Itoa(again.Get()) }</i>
+	}
+	@inFile()
+	@books.Item()
+	@templ.Join(Labeled("joined"))
+	@Labeled("plain")
+}
+
+// Viewer holds a draft of its own beside the document it is given.
+templ Viewer(doc Computed[string]) {
+	{{ draft := State(ctx, "") }}
+	<h2>{ doc.Get() }</h2>
+	<textarea { Bind(draft)... }></textarea>
+}
+
+// Tagged shows its tag's name.
+templ Tagged(t tag) {
+	<b>{ t.Name }</b>
+}
+
+// Shown renders the component it is given.
+templ Shown(c templ.Component) {
+	<div>@c</div>
+}
+
+// Renamer calls the procedure it is given.
+templ Renamer(p ui.Proc1[string, string]) {
+	{{ out := State(ctx, "") }}
+	<button>{ out.Get() }</button>
+}
+
+// Follow shows the key it is given.
+templ Follow(id Signal[int]) {
+	<i>{ strconv.Itoa(id.Get()) }</i>
+}
+
+// inFile is a component written in Go in a template's file.
+func inFile() templ.Component {
+	return templ.Join(Editor("x"), Editor("y"))
+}
+
+// Rendered renders components in {{ }} statements, through a Go function
+// given one and by its Render method: each such statement is wrapped, as
+// what it renders, and how often, is not known. One that only makes a
+// component is not (the value is, where it is rendered), nor the case of
+// a template's switch, nor a State's own statement.
+//
+//templstack:page
+templ Rendered() {
+	{{ html := toHTML(ctx, Editor("a")) }}
+	{{ _ = Editor("b").Render(ctx, discard) }}
+	{{ made := Editor("c") }}
+	{{ kept := State(ctx, 0) }}
+	@templ.Raw(html)
+	@made
+	<i>{ strconv.Itoa(kept.Get()) }</i>
+	switch html {
+		case "":
+			<p>none</p>
+	}
+}
+
+// Gone renders ui.NotFound of a component value: what the value renders is
+// not known, so the server and the view wrap it alike.
+//
+//templstack:page
+templ Gone() {
+	{{ body := Labeled("gone") }}
+	@ui.NotFound(body)
+}
+
+// Helped calls a Go function given its ctx, which may render a component
+// with it, in a {{ }} statement, in a text and in templ.Raw's argument:
+// each is wrapped; a statement that calls only functions of rx is not.
+//
+//templstack:page
+templ Helped() {
+	{{ note := noteOf(ctx) }}
+	{{ q := Query(ctx, "q", "") }}
+	<p>{ note } { q.Get() }</p>
+	<i>{ noteOf(ctx) }</i>
+	@templ.Raw(noteOf(ctx))
 }

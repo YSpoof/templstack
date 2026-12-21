@@ -103,8 +103,9 @@ func TestDefaultPagesInTheBrowser(t *testing.T) {
 	if got := c.evaluate(`document.title`); got != `"About · Page modes"` {
 		t.Errorf("title: %s", got)
 	}
-	// The first navigation to a page goes through the server and loads its
-	// view module; the next one is the browser's.
+	// A press fetches a page's view module and data ahead, so these two
+	// navigations are the browser's too; going to About and back first
+	// makes sure both view modules are loaded when the requests are listed.
 	c.click(`#home`)
 	c.waitFor(`document.title === "Home · Page modes"`)
 	c.click(`#toAbout`)

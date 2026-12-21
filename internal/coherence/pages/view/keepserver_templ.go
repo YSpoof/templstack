@@ -23,8 +23,9 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 // KeepServer reads its URL state page in a statement (a render key), so its
 // table lists the States of its region (member k): one at the top level, a
 // component that declares one in each case of a type switch, States Go
-// functions make, of this file and of a .go file, and a shard with a State
-// of its own, which member k leaves out. A type switch and a Go
+// functions make, of this file and of a .go file, a component written in Go
+// that renders a component with a State once for each item of a list, and
+// a shard with a State of its own, which member k leaves out. A type switch and a Go
 // function's State keep the page on the server: no view to compare, so
 // keepsites_test.go reads its member k.
 //
@@ -50,8 +51,12 @@ func KeepServer() templ.Component {
 		page := templstackref.RenderKey(Query(ctx, "page", 1))
 		n := page.Get()
 		top := templstackref.SeedKeys(State(ctx, 0), "ff5eafc1:0")
+		templstackref.VaryIn(ctx)
 		made := newKeepOpen(ctx)
+		templstackref.VaryOut(ctx)
+		templstackref.VaryIn(ctx)
 		fromGo := goKeepOpen(ctx)
+		templstackref.VaryOut(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -59,7 +64,7 @@ func KeepServer() templ.Component {
 		var templ_7745c5c3_Var2 string
 		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(strconv.Itoa(n))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/keepserver.templ`, Line: 26, Col: 21}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/keepserver.templ`, Line: 27, Col: 21}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
 		if templ_7745c5c3_Err != nil {
@@ -108,7 +113,7 @@ func KeepServer() templ.Component {
 			var templ_7745c5c3_Var3 string
 			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(v)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/keepserver.templ`, Line: 31, Col: 9}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/keepserver.templ`, Line: 32, Col: 9}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 			if templ_7745c5c3_Err != nil {
@@ -126,7 +131,9 @@ func KeepServer() templ.Component {
 		templstackref.VaryOut(ctx)
 		templstackref.VaryIn(ctx)
 		for range 2 {
+			templstackref.VaryIn(ctx)
 			inRow := newKeepOpen(ctx)
+			templstackref.VaryOut(ctx)
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -141,6 +148,12 @@ func KeepServer() templ.Component {
 			}
 		}
 		templstackref.VaryOut(ctx)
+		templstackref.VaryIn(ctx)
+		templ_7745c5c3_Err = keepFeed().Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		templ_7745c5c3_Err = keepShard.Component().Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

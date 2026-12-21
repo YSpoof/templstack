@@ -88,7 +88,7 @@ export const page = (path) =>
  * it has precommit handlers; sourceElement whether its navigate event has
  * that property.
  */
-export const fakeApiWindow = (path, { precommit, sourceElement, site = origin }) => {
+export const fakeApiWindow = (path, { precommit, sourceElement, site = origin, checkpoint = false }) => {
   // The history: entries with a key and a URL; href is the current one's.
   let made = 0;
   const entries = [{ key: "k0", url: site + path }];
@@ -283,6 +283,9 @@ export const fakeApiWindow = (path, { precommit, sourceElement, site = origin })
       for (const listener of listeners) listener(event);
       if (ongoing !== null) await microtasks();
       if (event.defaultPrevented) return { intercepted: false, prevented: true };
+      // As Chrome: the microtasks the listeners queued run before the
+      // browser calls the handlers (checkpoint).
+      if (checkpoint && options !== null) await microtasks();
       const commit = (url) => {
         if (event.navigationType === "traverse") index = to;
         else if (event.navigationType === "push") pushEntry(url);
@@ -396,9 +399,12 @@ export const back = (window) => {
  * it when it chooses.
  * pageOf builds the document of a path in place of page; boot(doc), when
  * given, binds the first page before the driver is installed.
+ * checkpoint runs the microtasks the navigate event's listeners queued
+ * before the browser calls the handlers, as Chrome does; without it the
+ * handlers start in the listeners' turn.
  */
-export const setup = async (t, { path = "/a", precommit = true, sourceElement = true, answer, site, patterns = ["/", "/{}", "/{}/{}"], build = testBuild, start, ignoreAbort = false, pageOf = page, boot } = {}) => {
-  const window = fakeApiWindow(path, { precommit, sourceElement, site });
+export const setup = async (t, { path = "/a", precommit = true, sourceElement = true, answer, site, patterns = ["/", "/{}", "/{}/{}"], build = testBuild, start, ignoreAbort = false, pageOf = page, boot, checkpoint = false } = {}) => {
+  const window = fakeApiWindow(path, { precommit, sourceElement, site, checkpoint });
   const doc = pageOf(path);
   if (build === null) doc.querySelector("script").removeAttribute("data-templstack-build");
   doc.defaultView = window;

@@ -77,6 +77,9 @@ var paths = []string{
 	// A render key: the table lists the region's States, which the view's
 	// list equals (keepsites.templ).
 	"/keepsites?page=2",
+	// Every form of control flow a view runs, each holding States
+	// (keepforms.templ, keepsites_test.go keepForms).
+	"/keepforms?page=2",
 	// The reads of the components a page renders at page level, of its
 	// package and another, nested (compreads.templ).
 	"/compreads",

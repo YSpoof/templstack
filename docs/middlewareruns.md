@@ -168,16 +168,24 @@ its own answer:
 | browser's own prefetch of a link (`GET`, `Sec-Purpose: prefetch`) | false | false | false | true |
 | page data request (`POST`, `X-Templstack-Data: 1`) | true | false | false | false |
 | view navigation (that `POST` with `X-Templstack-Navigate` and `X-Templstack-Frame`) | true | true | false | false |
+| view navigation fetched ahead (that `POST` with `X-Templstack-Prefetch: 1`) | true | true | false | true |
+| a read of a data request fetched ahead, in its resource's chain | false | false | false | true |
+| any other `POST` with `X-Templstack-Prefetch: 1` | false | false | false | false |
 
 Every navigation in place is `ui.IsNavigation(r) || ui.IsViewNavigation(r)`.
 `ui.IsPrefetch(r)` is true for a request sent ahead of a navigation: the
-runtime's page fetched on hover, press or focus (its `GET` is a navigation
-too), and the browser's own prefetch or prerender of a link. It reads
+runtime's request fetched on press, hover, focus, touch or in view, the
+request its click would send (a page's `GET`, a navigation too, or, for a
+page the browser renders, the view navigation's data request), and the
+browser's own prefetch or prerender of a link. It reads
 `X-Templstack-Prefetch: 1` with or without `X-Templstack-Navigate`: the
 runtime sends both, and a test that sends the prefetch header alone reads
-true too. A view navigation is never one. The answer to a runtime prefetch is shown as the page when the
+true too; on a `POST` only for a page data request, and in the chain of each
+resource it reads, so a resource's middleware skips what the page's skips
+(`TestIsPrefetchInResourceChain`). The answer to a runtime prefetch is shown as the page when the
 visitor navigates, without a second request, so what a middleware skips for a
-prefetch does not run at the navigation either: a `GET` that changes state is
+prefetch does not run at the navigation either, for the data request as for
+the `GET`: a `GET` that changes state is
 wrong (`docs/navigation.md`); `ui.IsPrefetch` leaves out a counter or an
 analytics mark that the navigation should not double (`TestIsPrefetch`).
 `ui.IsNavigation` reads the method and a header alone, so it answers the same
@@ -192,6 +200,21 @@ is set. A test binary that does not apply the application's settings sees
 another answer than production: apply the same settings in the test, or have
 such a wrapper compare the header itself
 (`r.Method == http.MethodPost && r.Header.Get("X-Templstack-Data") == "1"`).
+`ui.IsPrefetch(r)` follows it there: for the runtime's `GET` prefetch it is
+true, for a page data request fetched ahead only while
+`ui.ServerNavigation(false)` is set, so the data request of an `ssr=false`
+page under the default counts as no prefetch in such a wrapper; ask in the
+tree's middleware instead (`TestIsPrefetchAroundHandler`). It is not widened
+on purpose: outside the tree a `POST` with those headers may be a form
+submission of a tree that ignores them, and a wrapper that skips work for a
+prefetch would skip it for a request that changes state, which a `GET` never
+is.
+
+A prefetch declined with `204` while a flash waits (`docs/sessions.md`,
+"Flash messages") is declined by the page's handler, after the page's chain:
+that chain ran, and what it set (a session's renewed cookie, any
+`ui.SetCookie`) goes out with the `204`. A middleware that must not do it for
+a prefetch asks `ui.IsPrefetch`.
 `ui.IsViewNavigation(r)` and `ui.ErrorPage(w, r, status)` need a request the
 tree is serving: for a request built by hand outside a route tree,
 `ui.IsViewNavigation` is false and `ui.ErrorPage` answers the plain status,

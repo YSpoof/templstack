@@ -150,17 +150,17 @@ test("a network error on the page data request: the navigation's GET, which a se
   assert.deepEqual([s.methods(), s.renders, s.window.loads], [["POST /a", "GET /a", "POST /b"], ["server", "browser"], []]);
 });
 
-test("a page fetched ahead (hover) is taken by the click: the server's navigation, no further request", async (t) => {
+test("a page fetched ahead (hover) is taken by the click: its page data request, rendered in the browser, no further request", async (t) => {
   const s = await setup(t);
   s.doc.body.setAttribute("data-templstack-preload", "hover");
   s.doc.dispatchEvent({ type: "pointerover", target: s.doc.getElementById("to/a") });
   await sleep(150);
-  assert.deepEqual(s.methods(), ["GET /a"]);
+  assert.deepEqual(s.methods(), ["POST /a"]);
   const sent = s.requests.length;
   s.click("to/a");
   await settle();
   assert.equal(s.requests.length, sent, "asked again");
-  serverPage(s, "/a");
+  assert.deepEqual([s.renders, text(s.doc, "viewHeading")], [["browser"], "a"]);
 });
 
 test("a view whose reads throw: server navigations, no page data request", async (t) => {

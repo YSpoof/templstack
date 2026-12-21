@@ -219,21 +219,21 @@ export const createPages = (document, startPage, driver, patterns, { views: view
         // pages.js, loaded already: whether the tree's addresses end in a slash.
         const [{ createViews }, { slash }] = await Promise.all([import("./navigateView.js"), importView("pages.js")]);
         const shown = () => ({ frame: shownFrame, visitor: shownVisitor, head: shownHead });
-        views = createViews(document, { list: pages, views: named, slash: slash === true, build, shown, pageStamp, readAnswer, regionSwap, prefetched, importView, dev });
+        views = createViews(document, { list: pages, views: named, slash: slash === true, build, shown, pageStamp, readAnswer, regionSwap, importView, dev });
       })
       .catch((error) => console.error("templstack: navigations render no page in the browser", error));
   }
 
-  /**
-   * take returns the prefetched page of url, or fetches it.
-   */
-  const { take, prefetched, cancel: cancelHover, rearm, reset: resetPrefetch } = createPrefetch(document, {
+  const { take, claim, release, cancel: cancelHover, rearm, reset: resetPrefetch } = createPrefetch(document, {
     active: activated.promise,
     linkOf,
     prefetchable: (link) => prefetches(link, location, list) && !stateOnly(new URL(link.href)),
-    pressable: (link) => views?.covers(new URL(link.href)) !== true,
     addressOf: (url) => views?.address(url) ?? url,
-    fetchPage,
+    fetchAhead: (url, signal, priority) => {
+      if (views === null) created?.then(() => views?.loadModule(url)); // a page's GET: its view loads, as a click's
+      return views?.ahead(url, signal, priority) ?? fetchPage(url, signal, priority);
+    },
+    fresh: (page) => views?.fresh(page) ?? true,
   });
 
   /**
@@ -259,6 +259,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     if (before !== null) {
       await untilAborted(before, signal);
       forgetPages(document);
+      release();
     }
     signal?.throwIfAborted();
     const left = untilAborted(all, signal);
@@ -361,7 +362,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
   const preparedPage = async (url, signal, inBrowser) => {
     let found;
     try {
-      found = await follow((target, signal) => (inBrowser ? views?.fetch(target, signal) : null) ?? take(target, signal), route, url, signal);
+      found = await follow((target, signal) => take(target, signal, (target, signal) => (inBrowser ? views?.fetch(target, signal) : null) ?? fetchPage(target, signal)), route, url, signal);
     } catch (error) {
       error.target ??= new URL(url);
       throw error;
@@ -454,6 +455,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     refreshing.abort();
     if (url !== null) refreshing.drop();
     cancelHover(); // nothing waiting is fetched ahead
+    if (url !== null) claim(new URL(url)); // its take finds it after the leave handlers' calls
     resumeGuard(document);
     if (pendingLink !== null) clearMark(pendingLink, pendingAttribute, "");
     pendingLink = link;
@@ -478,6 +480,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     leaving = false;
     askLayouts = false;
     leave = null;
+    release();
     resumeWrites(document);
     rearm(); // the links in view of a page that stays are fetched ahead again
     clearTimeout(pendingTimer);

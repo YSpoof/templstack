@@ -212,7 +212,9 @@ func Greet() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var9 string
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(viewer(ctx))
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templgen/testdata/foreign/kit/kit.templ`, Line: 30, Col: 17}
 		}

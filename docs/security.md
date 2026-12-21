@@ -352,8 +352,11 @@ middleware, as a form post does. A client that is not a browser passes. `//templ
 off. No other check of procedures applies [`ui/route.go`]. GET, HEAD and OPTIONS
 reach handlers from any site: an endpoint must not change state on a safe
 method, and lists its methods in the directive rather than switching on the
-method inside. One that upgrades a GET (WebSocket, event stream) must check
-`Origin` itself. Your job: authentication (the check is no login), validation of
+method inside. One that upgrades a GET (WebSocket, event stream) asks
+`ui.SameOrigin(r)` before upgrading and answers 403 when it is false: the
+same rules for any method, a client with neither `Sec-Fetch-Site` nor
+`Origin` (no browser) passing; the recipe is in `docs/routing.md`, Endpoints
+[`ui/sameorigin.go`]. Your job: authentication (the check is no login), validation of
 parameters and body, a size limit (`http.MaxBytesReader`), and the removal of
 the temporary files of a multipart body it parses (`docs/routing.md`, Endpoints). An `open` endpoint takes forged
 requests from any site: use a secret or token, not a cookie.

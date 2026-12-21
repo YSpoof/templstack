@@ -15,6 +15,13 @@ type known struct {
 	// render excuses the browser run's being rendered by the server, and
 	// nothing else.
 	render bool
+	// sometimes says the difference is driven by time (a clock, a ticker,
+	// the second a render falls in): how long each run took decides it, so
+	// the two runs may coincide, and a run in which the page is equal
+	// passes. Without it a page that is equal fails, for the entry is then
+	// stale. A page that differs is excused by reads and render as for any
+	// entry.
+	sometimes bool
 }
 
 // reading replaces what re matches by as ($1 and so on its groups).
@@ -30,12 +37,18 @@ type reading struct {
 // renders), which two runs cannot make equal. A page listed here passes
 // while it differs in what its entry reads alone: it fails once it is
 // equal, so the fix removes its entry, and it fails when it differs in
-// anything else, or a run of it fails.
+// anything else, or a run of it fails. The exception is an entry marked
+// sometimes, whose difference is driven by time: how long each run took
+// decides it, so the runs may coincide and an equal page passes (the
+// report lists it as equal and keeps the entry's reason). An entry is
+// strict, without sometimes, when its difference is by design: the same
+// in every run, whatever the time.
 var knownDifferences = map[string]known{
 	// The page shows the server's time from the clock stream
-	// (examples/streams/clock.go): the two runs render seconds apart. With
-	// the time read as HH:MM:SS, the regions are equal.
-	"streams /{$}": {why: "the page writes the time of its render: the two runs render seconds apart", reads: []reading{{regexp.MustCompile(`(<span class="now">(?:<!--[^>]*-->)?)[0-9]{2}:[0-9]{2}:[0-9]{2}`), "${1}HH:MM:SS"}}},
+	// (examples/streams/clock.go): the two runs render seconds apart, or in
+	// the same second when they ran quickly (sometimes). With the time read
+	// as HH:MM:SS, the regions are equal.
+	"streams /{$}": {why: "the page writes the time of its render: the two runs render seconds apart", reads: []reading{{regexp.MustCompile(`(<span class="now">(?:<!--[^>]*-->)?)[0-9]{2}:[0-9]{2}:[0-9]{2}`), "${1}HH:MM:SS"}}, sometimes: true},
 	// Loader counts its renders in a package variable (examples/refs
 	// shards.go) and writes the count as its button's key and text. The
 	// browser run renders it once more on the server: the development
@@ -48,10 +61,12 @@ var knownDifferences = map[string]known{
 	// node in both runs; the clock of examples/shard_options, which also
 	// renders again every second): the browser-rendered navigation loads the
 	// island with one more shard request, by design, so the count differs
-	// from run to run.
-	"runtime_events /{$}": {why: "its island counts its server renders: a browser-rendered navigation loads the island with one more request", reads: []reading{{regexp.MustCompile(`( title="set up at )[^"]*(")`), "${1}TIME${2}"}, {regexp.MustCompile(`>render [0-9]+</p>`), ">render N</p>"}, {regexp.MustCompile(`>tick [0-9]+, pressed`), ">tick N, pressed"}}},
+	// from run to run. The ticker of runtime_events and the clock of
+	// shard_options count with the time too, so their two runs may coincide
+	// (sometimes); keep's count differs by design.
+	"runtime_events /{$}": {why: "its island counts its server renders: a browser-rendered navigation loads the island with one more request", reads: []reading{{regexp.MustCompile(`( title="set up at )[^"]*(")`), "${1}TIME${2}"}, {regexp.MustCompile(`>render [0-9]+</p>`), ">render N</p>"}, {regexp.MustCompile(`>tick [0-9]+, pressed`), ">tick N, pressed"}}, sometimes: true},
 	"keep /{$}":           {why: "its island counts its server renders: a browser-rendered navigation loads the island with one more request", reads: []reading{renders, {regexp.MustCompile(`Badge of render [0-9]+\.`), "Badge of render N."}}},
-	"shard_options /{$}":  {why: "its island counts its server renders: a browser-rendered navigation loads the island with one more request; and a time-driven island", reads: []reading{renders}},
+	"shard_options /{$}":  {why: "its island counts its server renders: a browser-rendered navigation loads the island with one more request; and a time-driven island", reads: []reading{renders}, sometimes: true},
 	// The plain layout declares State(ctx, player.At()): its initial value
 	// changes with time, so does the frame digest, and every navigation
 	// between its pages replaces the body (examples/live_layout/README.md).

@@ -101,6 +101,32 @@ templ Kinds() {
 	}
 }
 
+// Headless holds structures without a header written in the template: a
+// tagless switch whose first clause is default, a for of three clauses
+// without a condition and a for of nothing at all: each says so to the
+// render, as any other.
+//
+//templstack:page
+templ Headless() {
+	{{ tab := Query(ctx, "tab", "a") }}
+	switch {
+		default:
+			@Panel()
+		case tab.Get() == "b":
+			@Panel()
+	}
+	for i := 0; ; i++ {
+		@Panel()
+		if i == 1 {
+			{{ break }}
+		}
+	}
+	for {
+		@Panel()
+		{{ break }}
+	}
+}
+
 // Made makes States by Go functions, one of this file and one of data.go,
 // at the top level and in a loop, and one in a function literal: none is a
 // template's own State call reached once, so each is unknown on both

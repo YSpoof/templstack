@@ -219,6 +219,12 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackPage(templstackMux, "GET /islands", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageIslands()))
 	}, nil)))
+	templstackPage(templstackMux, "GET /keepforms", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(KeepForms()))
+	}, nil)))
+	templstackPage(templstackMux, "GET /keepformsserver", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(KeepFormsServer()))
+	}, nil)))
 	templstackPage(templstackMux, "GET /keepserver", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(KeepServer()))
 	}, nil)))
@@ -564,6 +570,8 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/headtitle",
 		"/islandhidden",
 		"/islands",
+		"/keepforms",
+		"/keepformsserver",
 		"/keepserver",
 		"/keepsites",
 		"/latecapture",
@@ -630,6 +638,8 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/headtitle":                "github.com/yspoof/templstack/internal/coherence/pages/view.PageHeadTitle",
 		"/islandhidden":             "github.com/yspoof/templstack/internal/coherence/pages/view.PageIslandHidden",
 		"/islands":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageIslands",
+		"/keepforms":                "github.com/yspoof/templstack/internal/coherence/pages/view.KeepForms",
+		"/keepformsserver":          "github.com/yspoof/templstack/internal/coherence/pages/view.KeepFormsServer",
 		"/keepserver":               "github.com/yspoof/templstack/internal/coherence/pages/view.KeepServer",
 		"/keepsites":                "github.com/yspoof/templstack/internal/coherence/pages/view.KeepSites",
 		"/latecapture":              "github.com/yspoof/templstack/internal/coherence/pages/view.LateCapture",

@@ -95,28 +95,43 @@ const names = `[...document.querySelectorAll("#products article h2")].map((h) =>
 // (browser/navigateView.js viewsOf), from the module the runtime loaded.
 const views = `import(new URL("navigateView.js", document.querySelector('script[type="module"][src$="/runtime.js"]').src)).then((m) => m.viewsOf(document))`
 
-// viewsReady waits for the runtime's view navigation: before it, a press
-// on a link fetches the page ahead, and that navigation is the server's.
+// viewsReady waits for the runtime's view navigation: a link clicked by
+// script before it is the server's whatever the module state.
 func viewsReady(c *cdp) {
 	c.t.Helper()
 	c.evaluate(views + `.then(() => true)`)
 }
 
-// moduleLoaded waits for the load of the view module of path, which the
-// first navigation to it started, to settle (navigateView.js loadModule).
+// moduleLoaded waits for the load of the view module of path to settle
+// (navigateView.js loadModule): a click by script on a link to it is then
+// the browser's.
 func moduleLoaded(c *cdp, path string) {
 	c.t.Helper()
 	c.evaluate(views + `.then((v) => v.loadModule(new URL(` + quote(path) + `, location.href))).then(() => true)`)
 }
 
-// navigate clicks selector and waits for condition after one navigation,
-// which render ("server" or "browser") must have rendered; it returns the
-// requests the navigation made.
+// scriptClick clicks selector as element.click() does: no pointer press, so
+// nothing is fetched ahead.
+func scriptClick(c *cdp, selector string) {
+	c.t.Helper()
+	c.evaluate(`(document.querySelector(` + quote(selector) + `).click(), true)`)
+}
+
+// navigate presses and releases the mouse on selector (a click that fetches
+// ahead) and waits for condition after one navigation, which render
+// ("server" or "browser") must have rendered; it returns the requests the
+// navigation made.
 func navigate(t *testing.T, c *cdp, n *seen, selector, condition, render string) string {
+	t.Helper()
+	return navigateWith(t, c, n, c.click, selector, condition, render)
+}
+
+// navigateWith is navigate with click as the way the link is clicked.
+func navigateWith(t *testing.T, c *cdp, n *seen, click func(string), selector, condition, render string) string {
 	t.Helper()
 	c.evaluate(`e2eRenders.length = 0`)
 	n.reset()
-	c.click(selector)
+	click(selector)
 	c.waitFor(`e2eRenders.length === 1 && (` + condition + `)`)
 	if got := c.evaluate(`e2eRenders.join(",")`); got != quote(render) {
 		t.Errorf("navigation by %s rendered by %s, want %s", selector, got, render)
@@ -124,10 +139,10 @@ func navigate(t *testing.T, c *cdp, n *seen, selector, condition, render string)
 	return n.String()
 }
 
-// The list and the detail page, each rendered by the browser on the
-// navigations to it after the first: one request each, the view
-// navigation's, and one shard request for the detail's island; the title
-// follows. On the detail page the button focuses the name through the ref;
+// The list and the detail page, each rendered by the browser on every
+// navigation to it, the first included, as a press fetched the page's view
+// and its data ahead: one request each, the view navigation's, and one shard
+// request for the detail's island; the title follows. On the detail page the button focuses the name through the ref;
 // typing in the bound field changes the derived preview; the guard lets a
 // clean editor go and asks for a dirty one; Save's answer carries the
 // product and the list, so the page asks nothing more.
@@ -137,15 +152,11 @@ func TestPagesTheBrowserRenders(t *testing.T) {
 	if got := c.evaluate(`[document.title, ` + names + `].join("|")`); got != `"Products · The Tea Shop|Teapot,Kettle,Mug"` {
 		t.Fatalf("the list's first load: %s", got)
 	}
-	// The first navigation to each page is the server's and loads the
-	// page's view module; every later one is the browser's.
+	// A press fetches the page's view and data ahead: the first navigation
+	// to each page is the browser's already.
 	detail := `document.title === "Kettle · Products" && document.querySelector("#stock")?.textContent === "4 in stock"`
 	list := `document.title === "Products · The Tea Shop" && document.querySelector("#card6") !== null`
 	viewsReady(c)
-	navigate(t, c, n, `#card6 a.open`, detail, "server")
-	moduleLoaded(c, "/items/6")
-	navigate(t, c, n, `#back`, list, "server")
-	moduleLoaded(c, "/")
 	c.evaluate(`globalThis.e2eMark = "kept"`)
 
 	got := navigate(t, c, n, `#card6 a.open`, detail, "browser")
@@ -195,6 +206,28 @@ func TestPagesTheBrowserRenders(t *testing.T) {
 	}
 	if got := c.evaluate(`e2eConfirms.length`); got != "1" {
 		t.Errorf("the guard asked %s times in all, want once", got)
+	}
+	c.noErrors()
+}
+
+// A link clicked by script (element.click(): no press, so nothing fetched
+// ahead) goes to the server while the page's view module is not loaded, one
+// NAVIGATE GET (and the island's shard), which loads the module; once it is loaded the same click is
+// the browser's, one VIEW request.
+func TestScriptClickIsTheServersUntilTheModuleLoads(t *testing.T) {
+	srv, n := newServer(t)
+	c := openPageWith(t, srv.URL+"/", before)
+	detail := `document.title === "Kettle · Products" && document.querySelector("#stock")?.textContent === "4 in stock"`
+	list := `document.title === "Products · The Tea Shop" && document.querySelector("#card6") !== null`
+	viewsReady(c)
+	if got := navigateWith(t, c, n, func(s string) { scriptClick(c, s) }, `#card6 a.open`, detail, "server"); got != "NAVIGATE GET /items/6, SHARD universal.stock" {
+		t.Errorf("requests of the script click, module not loaded: %s, want NAVIGATE GET /items/6, SHARD universal.stock", got)
+	}
+	moduleLoaded(c, "/items/6")
+	navigateWith(t, c, n, func(s string) { scriptClick(c, s) }, `#back`, list, "server")
+	moduleLoaded(c, "/")
+	if got := navigateWith(t, c, n, func(s string) { scriptClick(c, s) }, `#card6 a.open`, detail, "browser"); got != "VIEW /items/6, SHARD universal.stock" {
+		t.Errorf("requests of the script click, module loaded: %s, want VIEW /items/6, SHARD universal.stock", got)
 	}
 	c.noErrors()
 }

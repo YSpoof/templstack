@@ -62,7 +62,7 @@ func init() {
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.Markers":             "7c880267",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.MemoryRows":          "ef701913",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.Named":               "65f30990",
-		"github.com/yspoof/templstack/internal/coherence/blocks/view.NotFound":            "41ac6b7b",
+		"github.com/yspoof/templstack/internal/coherence/blocks/view.NotFound":            "9baae081",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.Numbers":             "e470b81c",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.OtherFileComponents": "932aad21",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.OtherFileRows":       "8ede3399",

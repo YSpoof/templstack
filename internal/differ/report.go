@@ -45,6 +45,8 @@ func (r row) line(tree string) string {
 		verdict = "known difference"
 	case len(r.defects()) > 0:
 		verdict = "DIFFERENT"
+	case r.known != "" && r.sometimes:
+		verdict = "equal (time-driven known entry)"
 	case r.known != "":
 		verdict = "EQUAL: remove its known entry"
 	case r.listed != "":
@@ -71,7 +73,7 @@ func report(t *testing.T, tree string, rows []row, took time.Duration) {
 	w.Flush()
 	for _, r := range rows {
 		defects := r.defects()
-		if len(defects) == 0 && r.a.acted == "" && len(r.b.errors) == 0 {
+		if len(defects) == 0 && r.a.acted == "" && len(r.b.errors) == 0 && !r.sometimes {
 			continue
 		}
 		fmt.Fprintf(&out, "-- %s %s (%s -> %s)\n", tree, r.page, r.start, r.target)

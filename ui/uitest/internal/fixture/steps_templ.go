@@ -104,7 +104,9 @@ func stepper() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		step := State(ctx, firstStep(ctx))
+		templstackref.VaryOut(ctx)
 		visits := State(ctx, 0)
 		visits.Set(visits.Get() + 1)
 		n := visits.Get()

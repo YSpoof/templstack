@@ -175,9 +175,9 @@ func TestAnswerWithPageElsewhere(t *testing.T) {
 // and p) on the page's chain. The runtime's prefetch of a page, its
 // development check of a view navigation included, is a GET with
 // X-Templstack-Navigate and X-Templstack-Prefetch: a navigation too; the
-// prefetch header alone is a prefetch still. The request of a view
-// navigation sends no X-Templstack-Prefetch, and a
-// request that is not a GET or a HEAD is never a prefetch. The browser's
+// prefetch header alone is a prefetch still. A page the browser renders is
+// fetched ahead by its view navigation's request, a POST marked with
+// X-Templstack-Prefetch: a prefetch; no other POST is one. The browser's
 // own prefetch is a document load with Sec-Purpose; Purpose, the older
 // name, is not read.
 func TestIsPrefetch(t *testing.T) {
@@ -229,15 +229,37 @@ func TestIsPrefetch(t *testing.T) {
 			t.Errorf("%s: %d %v, want %s", c.name, rw.Code, seen, c.want)
 		}
 	}
-	// The POSTs: a view navigation, as the runtime sends it, and the same
-	// with both headers of a prefetch, which no runtime or browser sends.
-	for name, edit := range map[string]func(r *http.Request){
-		"view navigation":                       nil,
-		"view navigation with prefetch headers": headers(http.MethodPost, prefetchHeader, "1", "Sec-Purpose", "prefetch"),
+	// The POSTs: a view navigation, as the runtime sends it on a click and,
+	// marked X-Templstack-Prefetch, ahead of one; Sec-Purpose, which no
+	// browser sends on a POST, does not count.
+	for _, c := range []struct {
+		name string
+		edit func(r *http.Request)
+		want string
+	}{
+		{"view navigation", nil, "dv--"},
+		{"view navigation fetched ahead", headers(http.MethodPost, prefetchHeader, "1"), "dv-p"},
+		{"view navigation, prefetch header 0", headers(http.MethodPost, prefetchHeader, "0"), "dv--"},
+		{"view navigation with Sec-Purpose", headers(http.MethodPost, "Sec-Purpose", "prefetch"), "dv--"},
 	} {
 		seen = nil
-		if rw := postView(vh, "/posts/3", reads, frame, "", edit); rw.Code != http.StatusOK || len(seen) < 1 || seen[0] != "dv--" {
-			t.Errorf("%s: %d %v, want dv-- first", name, rw.Code, seen)
+		if rw := postView(vh, "/posts/3", reads, frame, "", c.edit); rw.Code != http.StatusOK || len(seen) < 1 || seen[0] != c.want {
+			t.Errorf("%s: %d %v, want %s first", c.name, rw.Code, seen, c.want)
 		}
+	}
+	// A page data request alone marked as one is a prefetch too; a POST of
+	// the application's, which no prefetch sends, never is.
+	seen = nil
+	if rw := postData(vh, "/posts/3", reads, headers(http.MethodPost, prefetchHeader, "1")); rw.Code != http.StatusOK || len(seen) < 1 || seen[0] != "d--p" {
+		t.Errorf("page data request fetched ahead: %d %v, want d--p first", rw.Code, seen)
+	}
+	seen = nil
+	application := func(r *http.Request) {
+		r.Header.Del(dataHeader)
+		r.Header.Set(navigateHeader, "1")
+		r.Header.Set(prefetchHeader, "1")
+	}
+	if postData(vh, "/posts/3", reads, application); len(seen) != 1 || seen[0] != "----" {
+		t.Errorf("an application's POST with the runtime's headers: %v, want ----", seen)
 	}
 }

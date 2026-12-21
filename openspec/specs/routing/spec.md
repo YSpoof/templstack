@@ -2287,36 +2287,62 @@ handler SHALL come behind the route's own chain.
 `ui.IsPrefetch(r)` SHALL be true for a `GET` or `HEAD` the runtime sent ahead
 of a navigation no visitor has asked to follow yet, with `X-Templstack-Prefetch:
 1`, with `X-Templstack-Navigate: 1` (then also `IsNavigation`, as the runtime
-sends it) or without, and for the
-browser's own prefetch or prerender of a link, a `GET` or `HEAD` with
+sends it) or without; for the page data request the runtime sent ahead with
+`X-Templstack-Prefetch: 1`, a view navigation's included (then also
+`IsDataRequest`), for a page the browser renders; in the chain of each
+resource such a data request reads, where `IsDataRequest` is false; and for
+the browser's own prefetch or prerender of a link, a `GET` or `HEAD` with
 `Sec-Purpose: prefetch`, possibly followed by `;prerender`, which is a
-document load. It SHALL be false for a view navigation, for a request that is
-not a `GET` or `HEAD`, for any other `Sec-Purpose`, `prerender` alone
-included, for `X-Templstack-Prefetch` of another value than `1`, and for the
-older `Purpose` header. The framework's own decline of a prefetch while a
-flash waits SHALL read the runtime's header as `IsPrefetch` does, and only
-it, not `Sec-Purpose`. It reads the method and headers,
-which any client sends, so it SHALL NOT decide access. The runtime SHALL send
-`X-Templstack-Prefetch: 1` with a page it fetches ahead, and its answer SHALL
-be the page the click shows, without a second request, within 30 seconds, so a
-middleware or page that skips something for a prefetch does not do it at the
-navigation either.
+document load. It SHALL be false for a view navigation a click sends, for a
+`POST` that is no page data request (a request to a resource's endpoint
+included), for any other method, for `Sec-Purpose` on a `POST`, for any other
+`Sec-Purpose`, `prerender` alone included, for `X-Templstack-Prefetch` of
+another value than `1`, and for the older `Purpose` header. In middleware
+wrapped around a tree's `Handler()`, which does not know the route, a page
+data request SHALL count only as `IsDataRequest` counts it there, while
+`ServerNavigation(false)` is set: outside the tree a `POST` with the
+framework's headers may be a form submission of a tree that ignores them. The
+framework's own decline of a prefetch while a flash waits SHALL read the
+runtime's header as `IsPrefetch` does, and only it, not `Sec-Purpose`; it
+SHALL cover the page data request and SHALL come after the page's chain, whose cookies go out with its `204`. It
+reads the method and headers, which any client sends, so it SHALL NOT decide
+access. The runtime SHALL send `X-Templstack-Prefetch: 1` with a page or a
+data request it fetches ahead, and its answer SHALL be what the click shows,
+without a second request, within 30 seconds, so a middleware or page that
+skips something for a prefetch, a resource's middleware included, does not do
+it at the navigation either.
 
 #### Scenario: Each kind of request
 - **WHEN** a middleware of a page's chain records `IsDataRequest`, `IsViewNavigation`, `IsNavigation` and `IsPrefetch` for a document load, a `GET` navigation, the runtime's prefetch as a `GET` and as a `HEAD`, a prefetch header of `0`, a prefetch header alone, `Sec-Purpose: prefetch` as a `GET` and as a `HEAD`, `Sec-Purpose: prefetch;prerender`, a navigation that also carries `Sec-Purpose: prefetch`, `Sec-Purpose: preview` and `Purpose: prefetch`
 - **THEN** the four answers are, in that order, none; `IsNavigation` alone; `IsNavigation` and `IsPrefetch`, twice; `IsNavigation` alone; `IsPrefetch` alone, four times; `IsNavigation` and `IsPrefetch`; none, twice (`ui` `TestIsPrefetch`)
 
 #### Scenario: A view navigation
-- **WHEN** a view navigation is sent as the runtime sends it, and again with `X-Templstack-Prefetch: 1` and `Sec-Purpose: prefetch`
+- **WHEN** a view navigation is sent as the runtime sends it for a click, and again with `X-Templstack-Prefetch: 0` or with `Sec-Purpose: prefetch`
 - **THEN** the page's chain sees `IsDataRequest` and `IsViewNavigation` and neither `IsNavigation` nor `IsPrefetch` (`ui` `TestIsPrefetch`)
 
+#### Scenario: A resource's middleware
+- **WHEN** a resource's middleware records `IsPrefetch` for a read of a page data request and of a view navigation, each fetched ahead and sent by a click, and for a request to the resource's endpoint with `X-Templstack-Prefetch: 1`
+- **THEN** it is true in the page's chain and the resource's for the two fetched ahead, false in both for the clicks, and false at the endpoint (`ui` `TestIsPrefetchInResourceChain`)
+
+#### Scenario: Around Handler()
+- **WHEN** a wrapper around a tree's `Handler()` records `IsPrefetch` for the runtime's `GET` prefetch and for data requests fetched ahead of a page not marked and of an `ssr=false` page, with the default `ServerNavigation(true)` and with `ServerNavigation(false)`
+- **THEN** it is true for the `GET`, false for both data requests under the default, the `ssr=false` page's being answered as one inside the tree, and true for both with `ServerNavigation(false)` (`ui/uitest` `TestIsPrefetchAroundHandler`)
+
+#### Scenario: A view navigation fetched ahead
+- **WHEN** a view navigation is sent as the runtime sends it for a prefetch, with `X-Templstack-Prefetch: 1`, and a page data request alone carries that header
+- **THEN** the page's chain sees `IsDataRequest` and `IsPrefetch`, and `IsViewNavigation` for the first only, never `IsNavigation` (`ui` `TestIsPrefetch`)
+
+#### Scenario: A POST of the application's
+- **WHEN** a `POST` that is no page data request, without `X-Templstack-Data`, carries `X-Templstack-Navigate: 1` and `X-Templstack-Prefetch: 1`
+- **THEN** the page's chain sees none of the four (`ui` `TestIsPrefetch`)
+
 #### Scenario: The runtime fetches ahead and the click uses it
-- **WHEN** a press on a link fetches its page, and the link is then clicked
-- **THEN** the one request carries `X-Templstack-Prefetch: 1`, the click sends none, and the navigation shows that answer (`browser/test/navigate.press.test.mjs`); a hover under `data-templstack-preload` is used by the click alike (`browser/test/navigate.prefetch.test.mjs`)
+- **WHEN** a press on a link to a page the server renders fetches its page, and the link is then clicked
+- **THEN** the one request carries `X-Templstack-Prefetch: 1`, the click sends none, and the navigation shows that answer (`browser/test/navigate.press.test.mjs`); a hover under `data-templstack-preload` is used by the click alike (`browser/test/navigate.prefetch.test.mjs`); for a page the browser renders the request is its page data request, which the click takes and the browser renders (`browser/test/prefetch.view.test.mjs`)
 
 #### Scenario: Too old
 - **WHEN** the click comes more than 30 seconds after the page was fetched ahead
-- **THEN** the page is fetched again (`browser/test/navigate.prefetch.test.mjs`)
+- **THEN** the page is fetched again (`browser/test/navigate.prefetch.test.mjs`); a page's data request is sent again (`browser/test/prefetch.view.test.mjs`: `an answer older than 30 seconds is dropped: the click asks again`)
 
 #### Scenario: The runtime's own headers
 - **WHEN** a `GET` carries `X-Templstack-Navigate: 1` and `X-Templstack-Prefetch: 1`, the names the runtime sends (also for the development check of a view navigation)
@@ -2328,4 +2354,29 @@ navigation either.
 
 #### Scenario: A flash declines the runtime's prefetch alone
 - **WHEN** a flash waits in its cookie and a `GET` carries `X-Templstack-Prefetch: 1` with `X-Templstack-Navigate: 1` or without, or `Sec-Purpose: prefetch` alone
-- **THEN** the first two get 204 without a render, the browser's prefetch is rendered (`ui` `TestDeclinePrefetchReadsTheRuntimeHeader`)
+- **THEN** the first two get 204 without a render, the browser's prefetch is rendered (`ui` `TestDeclinePrefetchReadsTheRuntimeHeader`); a middleware of the page's chain that read the flash ran before the 204 (`ui` `TestFlashPrefetchDeclinedAfterAMiddlewareRead`)
+
+#### Scenario: A flash declines a prefetched data request
+- **WHEN** a flash waits in its cookie and a page data request carries `X-Templstack-Prefetch: 1`, and then the click's request does not
+- **THEN** the first gets 204 without a render or a read and leaves the cookie, the second shows the page with the flash (`ui` `TestFlashPrefetchDeclinedDataRequest`)
+
+### Requirement: An endpoint that upgrades a GET checks its origin
+`ui.SameOrigin(r)` SHALL report whether `r` passes the cross-origin check a
+protected endpoint applies to a request with an unsafe method, by the same
+check, for any method of `r`: true for `Sec-Fetch-Site` `same-origin` or
+`none`; for another value, true only when `ui.TrustOrigin` admitted the
+`Origin`; without `Sec-Fetch-Site`, or with it empty, true when the `Origin`'s
+host is the request's `Host` (the scheme is not compared) or a trusted origin,
+false for any other `Origin`, `null` included; true for a request with neither
+header, a client that is no browser, whose authentication is the
+application's. It SHALL only report: it answers and logs nothing, and leaves
+`r` as it was. The framework SHALL still refuse only unsafe methods; an
+endpoint that upgrades a `GET` asks it before upgrading.
+
+#### Scenario: Each kind of origin
+- **WHEN** a `GET` with `Upgrade: websocket` and `Connection: Upgrade` carries no header, the same origin (with `Sec-Fetch-Site: same-origin` and from an old browser), the same host under another scheme, `Sec-Fetch-Site: none`, `cross-site`, `same-site`, a foreign `Origin`, `Origin: null`, an empty `Sec-Fetch-Site` with a foreign or the same `Origin`, or a trusted origin (cross-site and from an old browser)
+- **THEN** `SameOrigin` is true for no header, the same origin, the same host, `none`, the empty one with the same `Origin` and the trusted origin, false for the others; a `POST` with the same headers gets the same answers, which are those of the cross-origin check of an endpoint, and the request's method is unchanged (`ui` `TestSameOrigin`)
+
+#### Scenario: The refusal of unsafe methods is unchanged
+- **WHEN** a request with an unsafe method comes from another site at any address
+- **THEN** it gets the one refusal as before (`ui/uitest` `TestCrossSiteRefusalIsOneAnswer`, `ui` `TestEveryEndpointRefusesAlike`)

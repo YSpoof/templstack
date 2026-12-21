@@ -103,7 +103,8 @@ const caches = new WeakMap();
 /**
  * forgetPages empties the cache of fetched pages of document: a procedure
  * call or a shard request may change what the server renders (a sign-in, a
- * sign-out), so a page fetched before it must be asked for again. The
+ * sign-out), so a page fetched before it, or a page's data (navigateView.js
+ * ahead), must be asked for again. The
  * document becoming visible again does the same (createPrefetch).
  */
 export const forgetPages = (document) => caches.get(document)?.clear();
@@ -142,20 +143,25 @@ export const observeLink = (el, owner) => {
  * createPrefetch fetches links of document ahead and keeps what it fetched.
  * active resolves once links are followed in place at all; linkOf(target)
  * returns the link an event happened in, or null; prefetchable(link) whether
- * it may be fetched ahead; pressable(link) whether a press may fetch it, when
- * prefetchable (a link whose route the browser renders from a view is not:
- * a press is not asked for, and its click sends the view's request);
- * addressOf(url) the form of url the server answers without a redirect, as
- * the navigation asks for it (navigateView.js address): a link is fetched
- * and kept at that URL, where the click's take finds it; fetchPage(url,
- * signal, priority) fetches a page.
- * It returns take(url, signal), the prefetched page of url or else a fetch
- * of it; prefetched(url), whether take has a page of url fetched ahead,
- * under way or fresh; cancel(), for a navigation that starts: nothing waiting is fetched;
- * rearm(), for one that ended with the page still on screen; and reset(),
- * for a new page on screen.
+ * it may be fetched ahead; addressOf(url) the form of url the server answers
+ * without a redirect, as the navigation asks for it (navigateView.js
+ * address): a link is fetched and kept at that URL, where the click's take
+ * finds it; fetchAhead(url, signal, priority) sends ahead the request a
+ * navigation to url sends, marked a prefetch: the page's, or the page data
+ * request when the browser renders it (navigateView.js ahead); fresh(page)
+ * whether an answer it got may still be shown.
+ * It returns take(url, signal, fetch), the answer fetched ahead for url or
+ * else fetch(url, signal), the navigation's own request; claim(url), for a
+ * navigation to url that starts: what was fetched ahead for it is kept for
+ * its take, which a forgetting (forgetPages) does not drop: the leave
+ * handlers start before the take under the Navigation API, and a procedure
+ * they call forgets the fetched pages; release(), for one that ended or
+ * must not take a copy fetched before (leave work first): what it claimed
+ * is dropped; cancel(), for a navigation that starts: nothing waiting is
+ * fetched; rearm(), for one that ended with the page still on screen; and
+ * reset(), for a new page on screen.
  */
-export const createPrefetch = (document, { active, linkOf, prefetchable, pressable = () => true, addressOf = (url) => url, fetchPage }) => {
+export const createPrefetch = (document, { active, linkOf, prefetchable, addressOf = (url) => url, fetchAhead, fresh = () => true }) => {
   const window = get(document, "defaultView");
   const cache = createCache();
   caches.set(document, cache);
@@ -186,7 +192,6 @@ export const createPrefetch = (document, { active, linkOf, prefetchable, pressab
     if (url === null) return null;
     const link = { ...found, href: addressOf(url).href };
     if (!prefetchable(link)) return null;
-    if (trigger === "press" && !pressable(link)) return null;
     return triggersOf(link.preload, window.navigator.connection).includes(trigger) ? link : null;
   };
 
@@ -194,7 +199,7 @@ export const createPrefetch = (document, { active, linkOf, prefetchable, pressab
     const url = new URL(link.href);
     const key = withoutHash(url);
     const controller = new AbortController();
-    const page = fetchPage(url, controller.signal, visible ? "low" : "auto");
+    const page = fetchAhead(url, controller.signal, visible ? "low" : "auto");
     const entry = { page, key, visible, controller, taken: false };
     if (visible) visibleFetched.add(key);
     running.add(entry);
@@ -376,18 +381,46 @@ export const createPrefetch = (document, { active, linkOf, prefetchable, pressab
   });
 
   /**
-   * take returns the prefetched page of url, or else a fetch of it; a
-   * prefetch the server declined (fetchPage) is no page: the click fetches.
+   * mark sets whether the prefetch of page is one a navigation waits for:
+   * one that is keeps its slot and its time (start, fire). It returns page.
    */
-  const take = (url, signal) => {
-    const page = cache.take(withoutHash(url));
-    for (const entry of running) if (entry.page === page) entry.taken = true;
-    if (page === undefined) return fetchPage(url, signal);
-    return page.catch((error) => {
-      if (error.declined) return fetchPage(url, signal);
-      throw error;
-    });
+  const mark = (page, waited) => {
+    for (const entry of running) if (entry.page === page) entry.taken = waited;
+    return page;
+  };
+  const claimed = new Map(); // URL without its fragment -> its answer, for the navigation under way
+  const claim = (url) => {
+    for (const key of new Set([withoutHash(url), withoutHash(addressOf(url))])) {
+      const page = cache.take(key);
+      if (page !== undefined) claimed.set(key, mark(page, true));
+    }
+  };
+  /**
+   * release drops what was claimed and not taken: its prefetch gives its
+   * slot up again, at the stall's time or for a press.
+   */
+  const release = () => {
+    for (const page of claimed.values()) mark(page, false);
+    claimed.clear();
+  };
+  /**
+   * take returns the answer fetched ahead for url, or else fetch(url,
+   * signal); a prefetch the server declined (navigateFetch.js fetchPage)
+   * is no answer, nor is one that is not fresh: the click fetches.
+   */
+  const take = (url, signal, fetch) => {
+    const key = withoutHash(url);
+    const page = mark(claimed.get(key) ?? cache.take(key), true);
+    for (const [k, p] of claimed) if (p === page) claimed.delete(k); // its other form too
+    if (page === undefined) return fetch(url, signal);
+    return page.then(
+      (answer) => (fresh(answer) ? answer : fetch(url, signal)),
+      (error) => {
+        if (error.declined) return fetch(url, signal);
+        throw error;
+      },
+    );
   };
 
-  return { take, prefetched: (url) => cache.has(withoutHash(url)), cancel, rearm, reset };
+  return { take, claim, release, cancel, rearm, reset };
 };

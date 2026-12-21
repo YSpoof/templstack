@@ -60,35 +60,49 @@ func IsNavigation(r *http.Request) bool {
 }
 
 // IsPrefetch reports whether r is a request sent ahead of a navigation, that
-// no visitor has asked to follow yet: the runtime's fetch of a page on press,
-// hover, focus, touch or viewport (docs/navigation.md), a GET or HEAD with
-// X-Templstack-Prefetch: 1, which the runtime sends beside
-// X-Templstack-Navigate: 1 (IsNavigation too) and which counts without it,
-// and the browser's own prefetch or prerender of a link, a
-// GET or HEAD with Sec-Purpose: prefetch (possibly followed by
-// ";prerender"), which is a document load. Purpose, the older name, is not
-// read, and a view navigation (IsViewNavigation) is never one: the browser
-// renders its view and sends the request when the visitor navigates. A
-// middleware or page asks it to leave out what a GET does beyond answering
-// (marking something read, ending a first-run step, counting a view): the
-// request may never become a navigation. But the answer to a prefetch is
-// shown as the page when the visitor does navigate, within 30 seconds and
-// once, without a second request: what was skipped for it does not run at the
-// navigation either. A GET must be safe (docs/navigation.md); a change the
-// visitor causes is a procedure call or a form submission, which no prefetch
-// sends, and IsPrefetch is for the GET that has one anyway. It reads headers,
-// which any client can send: it never decides access.
+// no visitor has asked to follow yet: the runtime's fetch on press, hover,
+// focus, touch or viewport (docs/navigation.md) of the request the click
+// would send, marked X-Templstack-Prefetch: 1 (read with
+// X-Templstack-Navigate: 1 or without): for a page the server renders, a
+// GET or HEAD of the page (IsNavigation too); for one the browser renders
+// from its view, the page data request (IsDataRequest, IsViewNavigation
+// too), a POST that only reads, and in the chain of each resource it reads
+// (where IsDataRequest is false). No other POST is one. And the browser's own
+// prefetch or prerender of a link, a GET or HEAD with Sec-Purpose: prefetch
+// (possibly followed by ";prerender"), which is a document load; Purpose,
+// the older name, is not read. A middleware or page asks it to leave out
+// what a request does beyond answering (marking something read, ending a
+// first-run step, counting a view): the request may never become a
+// navigation. But the answer to a prefetch is shown as the page when the
+// visitor does navigate, within 30 seconds and once, without a second
+// request: what was skipped for it does not run at the navigation either,
+// for the data request as for the GET. A GET must be safe
+// (docs/navigation.md); a change the visitor causes is a procedure call or
+// a form submission, which no prefetch sends, and IsPrefetch is for the
+// request that has one anyway. In middleware wrapped around a tree's
+// Handler(), which does not know the route, a data request is one only
+// as IsDataRequest says there: while ServerNavigation(false) is set. It
+// reads headers, which any client can send: it never decides access.
 func IsPrefetch(r *http.Request) bool {
 	purpose, _, _ := strings.Cut(r.Header.Get("Sec-Purpose"), ";")
 	return runtimePrefetch(r) || isGetOrHead(r) && strings.TrimSpace(purpose) == "prefetch"
 }
 
-// runtimePrefetch reports whether r is the runtime's prefetch of a page: a
-// GET or HEAD with X-Templstack-Prefetch: 1, which the runtime sends beside
-// X-Templstack-Navigate: 1, read with it or without.
+// runtimePrefetch reports whether r is the runtime's prefetch: a GET or
+// HEAD of a page, or a page data request (IsDataRequest), with
+// X-Templstack-Prefetch: 1, which the runtime sends beside
+// X-Templstack-Navigate: 1, read with it or without; or the request a read
+// of such a data request runs with behind its resource's chain
+// (endpointRequest), which is no data request (prefetchKey).
 func runtimePrefetch(r *http.Request) bool {
-	return isGetOrHead(r) && r.Header.Get(prefetchHeader) == "1"
+	_, read := r.Context().Value(prefetchKey{}).(bool)
+	return read || r.Header.Get(prefetchHeader) == "1" && (isGetOrHead(r) || IsDataRequest(r))
 }
+
+// prefetchKey is the key of the context of a read's endpoint request
+// (endpointRequest) built from a page data request that runtimePrefetch
+// reports: so IsPrefetch is true behind the resource's chain too.
+type prefetchKey struct{}
 
 // isGetOrHead reports whether r is a GET or a HEAD.
 func isGetOrHead(r *http.Request) bool {

@@ -1562,7 +1562,9 @@ func GoWritten() templ.Component {
 		n := State(ctx, 0)
 		templstackref.VaryIn(ctx)
 		if n.Get() > 0 {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = written().Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1919,7 +1921,9 @@ func HandChildren() templ.Component {
 		shown := State(ctx, true)
 		templstackref.VaryIn(ctx)
 		if shown.Get() {
+			templstackref.VaryIn(ctx)
 			kids := templ.GetChildren(ctx)
+			templstackref.VaryOut(ctx)
 			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = kids.Render(ctx, templ_7745c5c3_Buffer)
 			templstackref.VaryOut(ctx)
@@ -2219,7 +2223,9 @@ func fieldComponent() templ.Component {
 		n := State(ctx, 0)
 		templstackref.VaryIn(ctx)
 		if n.Get() > 0 {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = shownOptions.Actions.Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

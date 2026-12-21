@@ -38,7 +38,7 @@ digest.
   `HostsFunc(next, allow)` and `PlainHTTPFunc(next, allow)`, both with the
   application's rule instead of a list (`docs/listeners.md`,
   `docs/security.md`),
-  `Shard0` to `Shard3`, `Styles` (`docs/styles.md`), `TrustOrigin`, `Value`,
+  `Shard0` to `Shard3`, `Styles` (`docs/styles.md`), `TrustOrigin`, `SameOrigin`, `Value`,
   `Wrap` (`docs/templates.md`).
   `Proc0` to `Proc3`, `Shard0` to `Shard3` and `Resource0` to `Resource3` have `Pending` and `Failed`,
   read in reactive expressions (`docs/reactivity.md`, `docs/shards.md`).
@@ -67,6 +67,9 @@ digest.
   endpoints: it admits a request whose `Origin` differs from its `Host`. For
   procedures and shards it never admits one the browser marks cross-site; a
   protected endpoint accepts that from a trusted origin.
+  `SameOrigin(r *http.Request) bool` reports whether `r` passes that check of
+  a protected endpoint, whatever its method: for an endpoint that upgrades a
+  `GET` (`docs/routing.md`, Endpoints).
   Redirects: `Redirect`, `Moved`, `Cx.Redirect`, `LocalPath` and
   `AllowRedirect(origin string) error` (`docs/server.md`, `docs/securityanswers.md`).
   `TrustOrigin` and `AllowRedirect` return an error for a malformed origin,

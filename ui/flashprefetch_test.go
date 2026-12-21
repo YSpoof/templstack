@@ -151,6 +151,44 @@ func TestFlashPrefetchDeclinedProduction(t *testing.T) {
 	}
 }
 
+// A page the browser renders is fetched ahead by its view navigation's
+// request, marked a prefetch: with a flash waiting it is declined as the
+// GET is, 204 No Content, nothing read and the page function not run, the
+// cookie left; the click's request, unmarked, shows the page with the
+// flash. Without a flash the prefetch gets the frame document.
+func TestFlashPrefetchDeclinedDataRequest(t *testing.T) {
+	setDev(t, true)
+	vh := viewNavHandler(t, nil)
+	local := func(r *http.Request) { r.Host = "localhost" }
+	_, frame := navigation(vh, "/posts/3", local)
+	reads := `[["uiResourceTest.how",["3"]]]`
+	ahead := func(cookie string) func(r *http.Request) {
+		return func(r *http.Request) {
+			local(r)
+			r.Header.Set(prefetchHeader, "1")
+			if cookie != "" {
+				r.Header.Set("Cookie", cookie)
+			}
+		}
+	}
+	pages, readRuns := viewPageRuns.Load(), resourceRuns.Load()
+	rw := postView(vh, "/posts/3", reads, frame, "", ahead(sealed("flash", "success%3ASaved")))
+	if rw.Code != http.StatusNoContent || rw.Body.Len() != 0 || len(setCookies(rw)) != 0 || rw.Header().Get(pageHeader) != "" ||
+		!slices.Equal(rw.Header().Values("Cache-Control"), []string{"no-store"}) || viewPageRuns.Load() != pages || resourceRuns.Load() != readRuns {
+		t.Errorf("prefetch with a flash: %d %v %q", rw.Code, rw.Header(), rw.Body)
+	}
+	click := func(r *http.Request) {
+		local(r)
+		r.Header.Set("Cookie", sealed("flash", "success%3ASaved"))
+	}
+	if rw := postView(vh, "/posts/3", reads, frame, "", click); rw.Code != http.StatusOK || !strings.Contains(rw.Body.String(), "<p>successSaved</p>") || len(setCookies(rw)) != 1 {
+		t.Errorf("click: %d %v\n%s", rw.Code, rw.Header(), rw.Body)
+	}
+	if rw := postView(vh, "/posts/3", reads, frame, "", ahead("")); rw.Code != http.StatusOK || rw.Header().Get(viewHeader) != "1" {
+		t.Errorf("prefetch without a flash: %d %v\n%s", rw.Code, rw.Header(), rw.Body)
+	}
+}
+
 // The decline reads the runtime's prefetch header as IsPrefetch does, with
 // the navigate header or without, and only it: the browser's own prefetch
 // (Sec-Purpose: prefetch) is rendered as any page request.

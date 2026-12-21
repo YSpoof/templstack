@@ -44,24 +44,34 @@ func NotFound(title string, n int) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if s.Get() > 0 {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = ui.NotFound(notFoundBody(title, s.Get())).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = ui.NotFound(notFoundBox(title)).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = ui.NotFound(genericLabel(title, s.Get())).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = ui.NotFound(genericLabel[string](title, "x")).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			body := notFoundBody(title, s.Get()+1)
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = ui.NotFound(body).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -185,6 +195,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of notfound.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("2cf0add7", "[[() => (b, v_title, v_n) => {\nlet o = \"\";\no += \"<p class=\\\"gone\\\">No \";\no += b.esc(((title) => title)(v_title));\no += \" of \";\no += b.esc(String(((n) => n)(v_n)));\no += \"</p>\";\nreturn o;\n}, []], [() => (b, v_title, ch) => {\nlet o = \"\";\no += \"<div class=\\\"box\\\" title=\\\"\";\no += b.esc(((title) => title)(v_title));\no += \"\\\">\";\nb.enter(\"c0\");\no += ch(b);\nb.leave();\no += \"</div>\";\nreturn o;\n}, []], [() => (b, v_label, v_v) => {\nlet o = \"\";\no += \"<i title=\\\"\";\no += b.esc(((label) => label)(v_label));\no += \"\\\">\";\no += b.esc(((label) => label)(v_label));\no += \"</i>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((s) => (s.get() > 0n))(c0)) {\n  b.vary(1);\n  o += b.component(\"2cf0add7.0\", ((title) => title)(c1), ((s) => s.get())(c0));\n  b.vary(-1);\n  b.vary(1);\n  o += b.component(\"2cf0add7.1\", ((title) => title)(c1), (b) => \"\");\n  b.vary(-1);\n  b.vary(1);\n  o += b.component(\"2cf0add7.2\", ((title) => title)(c1), ((s) => s.get())(c0));\n  b.vary(-1);\n  b.vary(1);\n  o += b.component(\"2cf0add7.2\", ((title) => title)(c1), (\"x\"));\n  b.vary(-1);\n  const v_body = ((a0, a1) => (b) => b.component(\"2cf0add7.0\", a0, a1))(((title) => title)(c1), ((s) => $.add(s.get(), 1n))(c0));\n  o += v_body(b);\n} else {\no += \"<p>none</p>\";\n}\nreturn o;\n}, [\"si\", \"t\"]]]")
+	templstackui.RegisterScript("2cf0add7", "[[() => (b, v_title, v_n) => {\nlet o = \"\";\no += \"<p class=\\\"gone\\\">No \";\no += b.esc(((title) => title)(v_title));\no += \" of \";\no += b.esc(String(((n) => n)(v_n)));\no += \"</p>\";\nreturn o;\n}, []], [() => (b, v_title, ch) => {\nlet o = \"\";\no += \"<div class=\\\"box\\\" title=\\\"\";\no += b.esc(((title) => title)(v_title));\no += \"\\\">\";\nb.enter(\"c0\");\no += ch(b);\nb.leave();\no += \"</div>\";\nreturn o;\n}, []], [() => (b, v_label, v_v) => {\nlet o = \"\";\no += \"<i title=\\\"\";\no += b.esc(((label) => label)(v_label));\no += \"\\\">\";\no += b.esc(((label) => label)(v_label));\no += \"</i>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((s) => (s.get() > 0n))(c0)) {\n  b.vary(1);\n  o += b.component(\"2cf0add7.0\", ((title) => title)(c1), ((s) => s.get())(c0));\n  b.vary(-1);\n  b.vary(1);\n  o += b.component(\"2cf0add7.1\", ((title) => title)(c1), (b) => \"\");\n  b.vary(-1);\n  b.vary(1);\n  o += b.component(\"2cf0add7.2\", ((title) => title)(c1), ((s) => s.get())(c0));\n  b.vary(-1);\n  b.vary(1);\n  o += b.component(\"2cf0add7.2\", ((title) => title)(c1), (\"x\"));\n  b.vary(-1);\n  const v_body = ((a0, a1) => (b) => b.component(\"2cf0add7.0\", a0, a1))(((title) => title)(c1), ((s) => $.add(s.get(), 1n))(c0));\n  b.vary(1);\n  o += v_body(b);\n  b.vary(-1);\n} else {\no += \"<p>none</p>\";\n}\nreturn o;\n}, [\"si\", \"t\"]]]")
 	templstackref.RegisterCaptures("2cf0add7", [][]string{{}, {}, {}, {"si", "t"}})
 }

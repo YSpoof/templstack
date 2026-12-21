@@ -136,10 +136,11 @@ type tab struct {
 }
 
 // open makes a blank tab in browserContext ("" for the default one) whose
-// every document runs script first.
+// every document runs script first, in a window of its own: headless
+// Chrome runs a tab behind another of its window at a few frames a second.
 func (b *browser) open(t *testing.T, browserContext, script string) *tab {
 	t.Helper()
-	params := map[string]any{"url": "about:blank"}
+	params := map[string]any{"url": "about:blank", "newWindow": true}
 	if browserContext != "" {
 		params["browserContextId"] = browserContext
 	}

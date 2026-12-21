@@ -46,7 +46,9 @@ func Thing(name string) templ.Component {
 		found := thing.Get(ctx, name)
 		templstackref.VaryIn(ctx)
 		if found == "" {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = ui.NotFound(noThing(name)).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

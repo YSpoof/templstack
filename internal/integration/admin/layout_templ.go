@@ -9,6 +9,8 @@ package admin
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 // Layout shows who RequireAdmin let in: the value it put in the request's
 // context reaches every component through ctx.
 //
@@ -36,7 +38,9 @@ func Layout() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var2 string
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(User(ctx))
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/integration/admin/layout.templ`, Line: 9, Col: 75}
 		}

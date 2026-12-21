@@ -130,9 +130,12 @@ layouts around an empty region with the reads' results (`X-Templstack-View:
 1`), which the view fills, or, for another frame or visitor, a failed read
 or a flash, the page as its `GET` navigation would. Anything the browser
 cannot do falls back on that `GET`. The first navigation to a page whose view
-module is not loaded yet (a page fetched ahead, or one made before the runtime
-read `pages.js`, too) is that `GET` and loads the module, so every later one
-is the browser's. `templstack:navigate`'s `detail.render`
+module is not loaded yet (or one made before the runtime read `pages.js`) is
+that `GET` and loads the module, so every later one is the browser's. A link
+to such a page fetched ahead (`docs/navigation.md`, on press, hover, focus,
+touch or in view) loads the module and sends this data request, marked
+`X-Templstack-Prefetch: 1` (`ui.IsPrefetch`), whose answer its click renders
+in the browser. `templstack:navigate`'s `detail.render`
 says which one rendered: `browser`, `server` or `none` (`docs/reference.md`).
 
 A view navigation is a `POST` to the page's URL: a middleware tells it from

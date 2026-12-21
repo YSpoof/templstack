@@ -4,7 +4,10 @@ package browsercases
 
 import (
 	"maps"
+	"net/http"
 	"net/http/httptest"
+	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -35,7 +38,8 @@ const views = `import(new URL("navigateView.js", document.querySelector('script[
 // with every render token written T.
 const region = `document.querySelector("main").innerHTML.replace(/[A-Z2-7]{26}/g, "T")`
 
-// navigate clicks selector and waits for condition after one navigation,
+// navigate presses and releases the mouse on selector (a click that fetches
+// the page's view and data ahead) and waits for condition after one navigation,
 // which render ("server" or "browser") must have rendered.
 func navigate(c *cdp, selector, condition, render string) {
 	c.t.Helper()
@@ -45,18 +49,6 @@ func navigate(c *cdp, selector, condition, render string) {
 	if got := c.evaluate(`e2eRenders.join(",")`); got != quote(render) {
 		c.t.Fatalf("navigation by %s rendered by %s, want %s", selector, got, render)
 	}
-}
-
-// warmUp navigates from / to the page of link and back, both rendered by
-// the server, loading both pages' view modules: every later navigation
-// between them is the browser's.
-func warmUp(c *cdp, link, path, condition string) {
-	c.t.Helper()
-	c.evaluate(views + `.then(() => true)`)
-	navigate(c, link, condition, "server")
-	c.evaluate(views + `.then((v) => v.loadModule(new URL(` + quote(path) + `, location.href))).then(() => true)`)
-	navigate(c, "#toHome", `document.querySelector("h1")?.textContent === "Home"`, "server")
-	c.evaluate(views + `.then((v) => v.loadModule(new URL("/", location.href))).then(() => true)`)
 }
 
 // waitSeen waits up to 5 seconds for the server to have counted want runs
@@ -91,7 +83,7 @@ func TestPageHooksOfABrowserRenderedPage(t *testing.T) {
 	srv := newServer(t)
 	c := openPageWith(t, srv.URL+"/", before)
 	hooks := `document.querySelector("#flashes")?.textContent === "0"`
-	warmUp(c, "#toHooks", "/hooks", hooks)
+	c.evaluate(views + `.then(() => true)`)
 	navigate(c, "#toHooks", hooks, "browser")
 	base := Seen()
 
@@ -112,6 +104,50 @@ func TestPageHooksOfABrowserRenderedPage(t *testing.T) {
 	waitSeen(t, base, map[string]int{"flash": 1, "failure": 1, "leave": 1}, "a flash and a failure after the page was left")
 }
 
+// A mouse press and its release with no gap between them on a link to a
+// page the browser renders, from /hooks, whose leave handler calls a
+// procedure (that call forgets the pages fetched ahead, and Chrome starts
+// the leave handlers before the navigation's handler takes the page): the
+// click takes the press's prefetch, whatever the gap. The server sees one
+// request for the page, the page data request marked a prefetch, and the
+// view renders it. Five times, each from a fresh document load, where the
+// page's view module is not loaded yet.
+func TestPressAndReleaseTakeThePrefetch(t *testing.T) {
+	ui.ServerNavigation(false)
+	t.Cleanup(func() { ui.ServerNavigation(true) })
+	var mu sync.Mutex
+	var seen []string
+	h := Handler()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" && (r.Header.Get("X-Templstack-Navigate") != "" || r.Header.Get("X-Templstack-Data") != "") {
+			mu.Lock()
+			seen = append(seen, r.Method+" / prefetch="+r.Header.Get("X-Templstack-Prefetch"))
+			mu.Unlock()
+		}
+		h.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	c := openPageWith(t, srv.URL+"/hooks", before)
+	for i := range 5 {
+		if i > 0 {
+			c.call("Page.navigate", map[string]any{"url": srv.URL + "/hooks"})
+			c.waitFor(`location.pathname === "/hooks" && document.documentElement?.dataset.templstack === "ready"`)
+		}
+		c.evaluate(views + `.then(() => true)`)
+		mu.Lock()
+		seen = nil
+		mu.Unlock()
+		navigate(c, "#toHome", `document.querySelector("h1")?.textContent === "Home"`, "browser")
+		time.Sleep(300 * time.Millisecond) // a late request would come by now
+		mu.Lock()
+		got := slices.Clone(seen)
+		mu.Unlock()
+		if want := []string{"POST / prefetch=1"}; !slices.Equal(got, want) {
+			t.Errorf("round %d: the server saw %q for the page, want %q", i+1, got, want)
+		}
+	}
+}
+
 // /raw writes a resource's raw HTML: its region is the same after a
 // document load, a server navigation and a navigation the browser
 // renders. Its script runs on the document load (the documented
@@ -130,12 +166,17 @@ func TestRawHTMLOfABrowserRenderedPage(t *testing.T) {
 
 	c := openPageWith(t, srv.URL+"/", before)
 	raw := `document.querySelector("#after") !== null`
+	// A press renders the page in the browser at once, so the server's
+	// render comes from a click by script (no press, nothing fetched
+	// ahead) before the page's view module is loaded, which is the server's.
 	c.evaluate(views + `.then(() => true)`)
-	navigate(c, "#toRaw", raw, "server")
+	c.evaluate(`(document.querySelector("#toRaw").click(), true)`)
+	c.waitFor(`e2eRenders.length === 1 && (` + raw + `)`)
+	if got := c.evaluate(`e2eRenders.join(",")`); got != `"server"` {
+		t.Fatalf("the click by script rendered by %s, want server", got)
+	}
 	byServer, ranByServer := c.evaluate(region), c.evaluate(ran)
-	c.evaluate(views + `.then((v) => v.loadModule(new URL("/raw", location.href))).then(() => true)`)
-	navigate(c, "#toHome", `document.querySelector("h1")?.textContent === "Home"`, "server")
-	c.evaluate(views + `.then((v) => v.loadModule(new URL("/", location.href))).then(() => true)`)
+	navigate(c, "#toHome", `document.querySelector("h1")?.textContent === "Home"`, "browser")
 	navigate(c, "#toRaw", raw, "browser")
 	byBrowser, ranByBrowser := c.evaluate(region), c.evaluate(ran)
 

@@ -4,6 +4,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -62,14 +63,17 @@ func TestKeepSitesEntries(t *testing.T) {
 // The States of KeepServer (keepserver.templ), which the server alone
 // renders: the top level's State keepable; those Go functions make, of
 // the .templ file and of a .go file, unknown; the component's in a case of
-// a type switch unknown, as under an if; the rows' unknown; a shard's own
+// a type switch unknown, as under an if; the rows' unknown; the two a
+// component written in Go renders, unknown though it is given no data: what
+// it renders, and how often, is not known where it is called; a shard's own
 // State left out (its scope is the shard's); the component's at the top
 // level keepable.
 func TestKeepServerEntries(t *testing.T) {
 	t.Cleanup(render.SwitchDev(true))
 	t.Cleanup(render.SwitchKeepState(true))
-	// top, made, fromGo, keepBox in the case, two rows, keepBox.
-	if got, want := keepMarks(t, "/keepserver?page=2"), "k"+"--"+"-"+"--"+"k"; got != want {
+	// top, made, fromGo, keepBox in the case, two rows, keepFeed's two
+	// keepCards, keepBox.
+	if got, want := keepMarks(t, "/keepserver?page=2"), "k"+"--"+"-"+"--"+"--"+"k"; got != want {
 		t.Errorf("member k: %s, want %s", got, want)
 	}
 }
@@ -96,5 +100,65 @@ func TestKeepStateOff(t *testing.T) {
 	}
 	if stripped := memberK.ReplaceAllString(strings.ReplaceAll(on, " data-templstack-keepstate", ""), "}-->"); stripped != off {
 		t.Errorf("on, without member k and the mark:\n%s\noff:\n%s", on, off)
+	}
+}
+
+// keepForms is one row for each form of control flow a template writes, in
+// the order KeepForms (keepforms.templ) and KeepFormsServer
+// (keepformsserver.templ) hold them, with what member k lists for the
+// States its body makes, once or once for each of two rows: its own, a
+// component's, a component value's and the children's, all unknown; and
+// whether its page has a view, whose list TestPagesCoherence finds equal.
+var keepForms = []struct {
+	page, form, marks string
+	view              bool
+}{
+	{"/keepforms", "if", "----", true},
+	{"/keepforms", "if with a statement before its condition", "----", true},
+	{"/keepforms", "else if", "----", true},
+	{"/keepforms", "else", "----", true},
+	{"/keepforms", "for over a range", "--------", true},
+	{"/keepforms", "for of three clauses", "--------", true},
+	{"/keepforms", "for with a condition alone", "--------", true},
+	{"/keepforms", "switch on a value", "----", true},
+	{"/keepforms", "tagless switch, default first", "----", true},
+	{"/keepforms", "tagless switch, default between cases", "----", true},
+	{"/keepforms", "tagless switch, default last", "----", true},
+	{"/keepforms", "tagless switch without default", "----", true},
+	// Only a break in a statement ends these loops, which a view cannot
+	// run; a type switch keeps a page on the server.
+	{"/keepformsserver", "for of three clauses without a condition", "--------", false},
+	{"/keepformsserver", "for of nothing", "--------", false},
+	{"/keepformsserver", "type switch that binds its value", "----", false},
+	{"/keepformsserver", "type switch that binds nothing", "----", false},
+}
+
+// The States of KeepForms and KeepFormsServer: the top level's keepable,
+// then those of each form of keepForms. A page with a view is among the
+// paths TestPagesCoherence compares, so its view lists the same; one
+// without has no view.
+func TestKeepFormsEntries(t *testing.T) {
+	t.Cleanup(render.SwitchDev(true))
+	t.Cleanup(render.SwitchKeepState(true))
+	want, views := map[string]string{}, map[string]bool{}
+	for _, f := range keepForms {
+		if want[f.page] == "" {
+			want[f.page] = "k"
+		}
+		want[f.page] += f.marks
+		views[f.page] = f.view
+	}
+	for page, marks := range want {
+		path := page + "?page=2"
+		if got := keepMarks(t, path); got != marks {
+			t.Errorf("%s: member k %s, want %s", path, got, marks)
+		}
+		hasView := false
+		for _, m := range tableRe.FindAllStringSubmatch(get(t, view.Handler(), path), -1) {
+			hasView = hasView || strings.Contains(m[2], `"v":`)
+		}
+		if hasView != views[page] || slices.Contains(paths, path) != views[page] {
+			t.Errorf("%s: a view %v, compared %v, want %v", path, hasView, slices.Contains(paths, path), views[page])
+		}
 	}
 }

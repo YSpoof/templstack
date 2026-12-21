@@ -7,7 +7,10 @@ browser whenever that state changes, unless the line before it is
 expression, so a tagless `switch { case v.Get() > 0: … }` follows state as
 the `if` chain does. Its cases are tried in order, the first true one
 renders, else `default`; a tag compares with Go's `==` (a struct field by
-field). Its header and body must translate: elements, text,
+field). Its header and body must translate, every `{ expr }` in them
+included, also one that reads no state: only outside any block and page view
+does the server alone render such an expression (`docs/functions.md`,
+"Functions of other packages"). They may hold: elements, text,
 `{ expr }`, attributes, nested `if`/`for`/`switch`, `{{ x := expr }}`,
 `{{ x := State(ctx, v) }}`, calls of components of the module (any file of
 the package, or another package of the same `go.mod`) that follow the same

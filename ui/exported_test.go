@@ -126,6 +126,7 @@ var exported = []string{
 	"Restart",
 	"Rule",
 	"Rules",
+	"SameOrigin",
 	"Script",
 	"Scripts",
 	"Secret",

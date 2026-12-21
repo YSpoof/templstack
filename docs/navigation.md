@@ -109,10 +109,17 @@ on release, 50 to 150 ms later for a mouse, and uses the page fetched meanwhile.
 A press that does not become a click (a drag, the pointer moved off the link, a
 handler that prevents the navigation) costs one request whose page is kept, as
 any prefetch, for 30 seconds. A touch start does not fetch by default: it cannot
-tell a tap from the start of a scroll. A link whose route the browser renders
-from a view (`views` in `pages.js`, experimental) is not fetched on press: its
-click sends the view's request, no `GET`. One marked `hover` or `visible` is
-fetched on those triggers (not on press), and its click takes that answer.
+tell a tap from the start of a scroll.
+
+Every trigger fetches the request the click would send. For a page the server
+renders that is the page's `GET`. For a page the browser renders from its view
+(`views` in `pages.js`, experimental; `docs/pageviews.md`) it is the view's
+page data request, the `POST` that returns the frame document and the results
+of the view's reads, no `GET`: its module loads first when it has not yet. The
+click takes that answer and the view renders the page in the browser. The
+answer was asked for the layouts and the visitor on screen then; when a
+navigation since changed either (another frame, a sign-in shown), the click
+drops it and sends the data request again.
 Once `pages.js` names views, a link written in the other form of its page's
 address (`/y` in a tree whose addresses end in a slash, `/x/` in another) is
 fetched ahead at the address the server answers, `/y/` or `/x`, where its click
@@ -124,10 +131,11 @@ click within 30 seconds uses it; nothing is fetched, on press either, when the
 visitor asked to save data. `data-templstack-preload="off"` on a link or any
 ancestor turns every prefetch off, the press's included (on `html` or `body`:
 for the whole page); a `hover` below it does not turn it on again. A procedure
-call or shard request empties the fetched pages, when sent and when answered,
+call or shard request empties the fetched pages and views' data, when sent and when answered,
 and so does the tab shown again (`visibilitychange`): a sign-in or sign-out,
 here or in another tab, is never hidden by a page fetched before it
-(`docs/sessions.md`).
+(`docs/sessions.md`), but for the destination of a navigation under way,
+whose copy it keeps: a leave handler's call (Leaving a page, below).
 
 `hover` also fetches when the keyboard gives the link focus and the link keeps
 it for 80 ms (`:focus-visible`; a focus a pointer gave does not count, its click
@@ -148,7 +156,7 @@ page on the server as a click would, so pages must be safe to fetch (`GET`), and
 list of results.
 
 A prefetch carries `X-Templstack-Prefetch: 1` beside `X-Templstack-Navigate: 1`,
-the press's included, so a server can leave it out of its analytics and rate
+the press's and a view's data request included, so a server can leave it out of its analytics and rate
 limits. Most mouse navigations now arrive as one: their click sends no second
 request, so a page view counted only without the header misses them. It
 must not answer it differently: a prefetched answer is shown as the page when
@@ -160,18 +168,21 @@ a prefetch while a flash message waits in its cookie (`docs/sessions.md`,
 The click then fetches the page, which shows the message. A prefetch that has not answered within 30 seconds is
 aborted.
 
-To the server a prefetch is the page's `GET` that the visitor may never
+To the server a prefetch is the page's request that the visitor may never
 follow; `ui.IsPrefetch(r)` tells it (and the browser's own `Sec-Purpose:
 prefetch` request for a link) from a navigation. It is true for a `GET` or
 `HEAD` that carries `X-Templstack-Prefetch: 1`, with
-`X-Templstack-Navigate: 1` (as the runtime sends it) or without, and for a
-`GET` or `HEAD` whose `Sec-Purpose` is `prefetch`, also with a parameter, as
-the browser's prerender sends it (`prefetch;prerender`). It is false for
-any other method, for `Sec-Purpose: prerender` alone, for the older
-`Purpose` header, and for a view navigation. Its answer is the page the
-click shows, once and without a second request, so what a middleware or page
-skips for a prefetch is not done at the click either: do not move a side effect
-to the click, drop it from `GET`.
+`X-Templstack-Navigate: 1` (as the runtime sends it) or without, for a page
+data request (`ui.IsDataRequest`, a view navigation's included) that carries
+it, in the middleware of each resource that request reads too, and for a `GET` or `HEAD` whose `Sec-Purpose` is `prefetch`, also with a
+parameter, as the browser's prerender sends it (`prefetch;prerender`). It is
+false for any other `POST` and any other method, for `Sec-Purpose: prerender`
+alone, for the older `Purpose` header, and for a view navigation sent by a
+click. Its answer is what the click shows, once and without a second request,
+the page or the view's data alike, so what a middleware or page skips for a
+prefetch is not done at the click either: do not move a side effect to the
+click, drop it from `GET`. The `204` decline of a prefetch while a flash
+waits covers the page data request too.
 
 A `GET` page must never change state: a prefetch runs it without a click, and
 with `visible` without any intent, and pages fetched ahead are kept for up to
@@ -407,8 +418,13 @@ browser's `pagehide` does not fire either.
   after the destination was requested (or its copy fetched ahead taken),
   and after the handler that navigated (`ui.Go("/x"); n.Set(1)`) returned.
   Under the Navigation API a link click starts them before the request, as
-  before the option existed; a procedure they call then forgets the copy
-  fetched ahead. A handler may read and write signals and call procedures;
+  before the option existed. Under both drivers the navigation keeps the
+  copy fetched ahead for its destination from the moment it starts: a
+  procedure a handler calls forgets the other pages fetched ahead, not that
+  copy, so the destination may show what the server rendered before the
+  call (a list from before `save.Call()`, a signed-in page before a
+  sign-out call). A destination that must be fetched after the handler's
+  call needs `on.BeforeFetch` (below). A handler may read and write signals and call procedures;
   it takes no event, and one option, `on.BeforeFetch` (below).
 - The destination is fetched at once; only the swap waits, until every leave
   handler has finished or 2 seconds have passed since the leave began,

@@ -11,6 +11,8 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import . "github.com/yspoof/templstack/rx"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 // Panel reads signals reached through a method and a slice in an if header
 // and a bool attribute.
 func Panel() templ.Component {
@@ -30,7 +32,9 @@ func Panel() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		s := newStore(ctx)
+		templstackref.VaryOut(ctx)
 		sigs := []Signal[int]{State(ctx, 2)}
 		if s.Count().Get() > 0 {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p>positive</p>")

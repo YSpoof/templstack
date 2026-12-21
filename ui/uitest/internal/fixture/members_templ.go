@@ -35,7 +35,9 @@ func Members() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		name := whoIs(ctx)
+		templstackref.VaryOut(ctx)
 		templstackref.VaryIn(ctx)
 		if name == "" {
 			templ_7745c5c3_Err = ui.Redirect("/signin").Render(ctx, templ_7745c5c3_Buffer)

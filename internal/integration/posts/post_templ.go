@@ -189,7 +189,9 @@ func Post(id int) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = ui.NotFound(missing(id)).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

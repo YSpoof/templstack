@@ -177,7 +177,9 @@ func Stats(refreshes Signal[int]) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var4 string
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(User(ctx))
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/middleware/admin/index.templ`, Line: 32, Col: 39}
 		}

@@ -10,8 +10,9 @@ import (
 // KeepServer reads its URL state page in a statement (a render key), so its
 // table lists the States of its region (member k): one at the top level, a
 // component that declares one in each case of a type switch, States Go
-// functions make, of this file and of a .go file, and a shard with a State
-// of its own, which member k leaves out. A type switch and a Go
+// functions make, of this file and of a .go file, a component written in Go
+// that renders a component with a State once for each item of a list, and
+// a shard with a State of its own, which member k leaves out. A type switch and a Go
 // function's State keep the page on the server: no view to compare, so
 // keepsites_test.go reads its member k.
 //
@@ -35,6 +36,7 @@ templ KeepServer() {
 		{{ inRow := newKeepOpen(ctx) }}
 		<p>{ strconv.FormatBool(inRow.Get()) }</p>
 	}
+	@keepFeed()
 	@keepShard.Component()
 	@keepBox()
 }

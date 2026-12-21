@@ -1,0 +1,201 @@
+package view
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// KeepForms holds one of each form of control flow a template writes but
+// those that keep a page on the server (keepformsserver.templ): an if, one
+// with a statement before its condition, an else if, an else; a for over a
+// range, one of three clauses, one with a condition alone; a switch on a
+// value, a tagless switch with its default first, between cases, last, and
+// none. It reads its URL state page in a statement (a render key), so its
+// table lists the States of its region (member k): one at the top level,
+// then, in each structure's body,
+// which runs (once, or twice for a for), a State of its own, a component
+// that declares one, a component value and children that declare one, all
+// unknown. Its view lists the same (TestPagesCoherence); keepsites_test.go
+// (TestKeepFormsEntries) lists what the table holds, form by form.
+//
+//templstack:page
+templ KeepForms() {
+	{{ page := Query(ctx, "page", 1) }}
+	{{ n := page.Get() }}
+	{{ top := State(ctx, 0) }}
+	<p>{ strconv.Itoa(n) } { strconv.Itoa(top.Get()) }</p>
+	// an if
+	if n > 0 {
+		{{ s := State(ctx, 1) }}
+		<i>{ strconv.Itoa(s.Get()) }</i>
+		@keepBox()
+		{{ value := keepBox() }}
+		@value
+		@keepFrame() {
+			{{ c := State(ctx, 2) }}
+			<i>{ strconv.Itoa(c.Get()) }</i>
+		}
+	}
+	// an if with a statement before its condition
+	if m := n + 1; m > 0 {
+		{{ s := State(ctx, 1) }}
+		<i>{ strconv.Itoa(s.Get()) }</i>
+		@keepBox()
+		{{ value := keepBox() }}
+		@value
+		@keepFrame() {
+			{{ c := State(ctx, 2) }}
+			<i>{ strconv.Itoa(c.Get()) }</i>
+		}
+	}
+	// an else if
+	if n < 0 {
+		<p>negative</p>
+	} else if n > 0 {
+		{{ s := State(ctx, 1) }}
+		<i>{ strconv.Itoa(s.Get()) }</i>
+		@keepBox()
+		{{ value := keepBox() }}
+		@value
+		@keepFrame() {
+			{{ c := State(ctx, 2) }}
+			<i>{ strconv.Itoa(c.Get()) }</i>
+		}
+	}
+	// an else
+	if n < 0 {
+		<p>negative</p>
+	} else {
+		{{ s := State(ctx, 1) }}
+		<i>{ strconv.Itoa(s.Get()) }</i>
+		@keepBox()
+		{{ value := keepBox() }}
+		@value
+		@keepFrame() {
+			{{ c := State(ctx, 2) }}
+			<i>{ strconv.Itoa(c.Get()) }</i>
+		}
+	}
+	// a for over a range, twice
+	for i := range 2 {
+		<li data-templstack-key={ strconv.Itoa(i) }>
+			{{ s := State(ctx, 1) }}
+			<i>{ strconv.Itoa(s.Get()) }</i>
+			@keepBox()
+			{{ value := keepBox() }}
+			@value
+			@keepFrame() {
+				{{ c := State(ctx, 2) }}
+				<i>{ strconv.Itoa(c.Get()) }</i>
+			}
+		</li>
+	}
+	// a for of three clauses, twice
+	for i := 0; i < 2; i++ {
+		<li data-templstack-key={ strconv.Itoa(i) }>
+			{{ s := State(ctx, 1) }}
+			<i>{ strconv.Itoa(s.Get()) }</i>
+			@keepBox()
+			{{ value := keepBox() }}
+			@value
+			@keepFrame() {
+				{{ c := State(ctx, 2) }}
+				<i>{ strconv.Itoa(c.Get()) }</i>
+			}
+		</li>
+	}
+	// a for with a condition alone, twice
+	{{ i := 0 }}
+	for i < 2 {
+		<li data-templstack-key={ strconv.Itoa(i) }>
+			{{ s := State(ctx, 1) }}
+			<i>{ strconv.Itoa(s.Get()) }</i>
+			@keepBox()
+			{{ value := keepBox() }}
+			@value
+			@keepFrame() {
+				{{ c := State(ctx, 2) }}
+				<i>{ strconv.Itoa(c.Get()) }</i>
+			}
+		</li>
+		{{ i++ }}
+	}
+	// a switch on a value
+	switch n {
+		case 2:
+			{{ s := State(ctx, 1) }}
+			<i>{ strconv.Itoa(s.Get()) }</i>
+			@keepBox()
+			{{ value := keepBox() }}
+			@value
+			@keepFrame() {
+				{{ c := State(ctx, 2) }}
+				<i>{ strconv.Itoa(c.Get()) }</i>
+			}
+		default:
+			<p>other</p>
+	}
+	// a tagless switch whose first clause is default
+	switch {
+		default:
+			{{ s := State(ctx, 1) }}
+			<i>{ strconv.Itoa(s.Get()) }</i>
+			@keepBox()
+			{{ value := keepBox() }}
+			@value
+			@keepFrame() {
+				{{ c := State(ctx, 2) }}
+				<i>{ strconv.Itoa(c.Get()) }</i>
+			}
+		case n < 0:
+			<p>negative</p>
+	}
+	// a tagless switch whose default stands between cases
+	switch {
+		case n < 0:
+			<p>negative</p>
+		default:
+			{{ s := State(ctx, 1) }}
+			<i>{ strconv.Itoa(s.Get()) }</i>
+			@keepBox()
+			{{ value := keepBox() }}
+			@value
+			@keepFrame() {
+				{{ c := State(ctx, 2) }}
+				<i>{ strconv.Itoa(c.Get()) }</i>
+			}
+		case n == 0:
+			<p>zero</p>
+	}
+	// a tagless switch whose last clause is default
+	switch {
+		case n < 0:
+			<p>negative</p>
+		default:
+			{{ s := State(ctx, 1) }}
+			<i>{ strconv.Itoa(s.Get()) }</i>
+			@keepBox()
+			{{ value := keepBox() }}
+			@value
+			@keepFrame() {
+				{{ c := State(ctx, 2) }}
+				<i>{ strconv.Itoa(c.Get()) }</i>
+			}
+	}
+	// a tagless switch without default
+	switch {
+		case n < 0:
+			<p>negative</p>
+		case n > 0:
+			{{ s := State(ctx, 1) }}
+			<i>{ strconv.Itoa(s.Get()) }</i>
+			@keepBox()
+			{{ value := keepBox() }}
+			@value
+			@keepFrame() {
+				{{ c := State(ctx, 2) }}
+				<i>{ strconv.Itoa(c.Get()) }</i>
+			}
+	}
+}

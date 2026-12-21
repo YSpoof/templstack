@@ -141,6 +141,7 @@ type row struct {
 	a, b          outcome
 	cmp           comparison
 	known         string // its entry in knownDifferences: why
+	sometimes     bool   // its entry says the difference is driven by time: an equal row passes
 	// beyond is what differs outside what the entry excuses: the runs'
 	// failures and the comparison of the runs as the entry reads them.
 	beyond []string
@@ -151,7 +152,7 @@ type row struct {
 func runRow(c *cdp, sc *scout, tree Tree, page Page) row {
 	r := row{page: page.Pattern, key: tree.Name + " " + page.Pattern, listed: page.Skip}
 	k, isKnown := knownDifferences[r.key]
-	r.known = k.why
+	r.known, r.sometimes = k.why, k.sometimes
 	r.target, r.skip = sc.target(page)
 	if r.skip != "" {
 		return r
@@ -197,8 +198,10 @@ func (r row) defects() []string {
 }
 
 // checkRow fails t for a difference knownDifferences does not list, for an
-// entry whose page is equal now or differs beyond what the entry excuses, for a page that could not be compared
-// without a Skip in the tree's list, and for a Skip whose page could.
+// entry whose page is equal now (unless the entry says the difference is
+// driven by time, when equal passes) or differs beyond what the entry
+// excuses, for a page that could not be compared without a Skip in the
+// tree's list, and for a Skip whose page could.
 func checkRow(t *testing.T, r row) {
 	t.Helper()
 	switch {
@@ -215,11 +218,13 @@ func checkRow(t *testing.T, r row) {
 	case len(defects) > 0 && r.known == "":
 		t.Errorf("%s -> %s differs:\n  %s\n  requests: server run [%s], browser run [%s]\n  server run errors: %s\n  browser run errors: %s", r.start, r.target,
 			strings.Join(defects, "\n  "), r.a.requests, r.b.requests, shortErrors(r.a.errors), shortErrors(r.b.errors))
-	case len(defects) == 0 && r.known != "":
+	case len(defects) == 0 && r.known != "" && !r.sometimes:
 		t.Errorf("%s is equal now: remove its entry %q from knownDifferences (internal/differ/known.go)", r.target, r.key)
 	case len(r.beyond) > 0:
 		t.Errorf("%s -> %s differs beyond its entry %q of knownDifferences (%s), which excuses only what it reads:\n  %s", r.start, r.target, r.key, r.known, strings.Join(r.beyond, "\n  "))
 	case len(defects) > 0:
 		t.Logf("known difference (%s):\n  %s", r.known, strings.Join(defects, "\n  "))
+	case r.known != "":
+		t.Logf("equal in this run; its entry %q lists the difference as time-driven (%s)", r.key, r.known)
 	}
 }

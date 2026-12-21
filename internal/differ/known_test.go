@@ -50,3 +50,14 @@ func TestKnownEntriesAreNarrow(t *testing.T) {
 		}
 	}
 }
+
+// The time-driven entries may be equal in a run; the entries whose
+// difference is by design stay strict.
+func TestKnownTimeDrivenEntries(t *testing.T) {
+	want := map[string]bool{"streams /{$}": true, "runtime_events /{$}": true, "shard_options /{$}": true}
+	for key, k := range knownDifferences {
+		if k.sometimes != want[key] {
+			t.Errorf("%s: sometimes is %t, want %t", key, k.sometimes, want[key])
+		}
+	}
+}

@@ -285,7 +285,30 @@ any other site. A client that is not a
 browser passes. No other check of procedures applies (`docs/security.md`). GET,
 HEAD and OPTIONS pass from any site, so an endpoint's code runs for them: it
 must not change state on a safe method. List the methods in the directive
-instead of switching on the method inside. For
+instead of switching on the method inside. An endpoint that upgrades a
+`GET` (a WebSocket, an event stream) gets no check from the framework: it asks
+`ui.SameOrigin(r)` first, which answers by the same rules for any method
+(this origin or a trusted one; a client that sends neither `Sec-Fetch-Site`
+nor `Origin`, no browser, passes: authenticate it), then who the visitor is:
+
+```go
+//templstack:handler GET
+func Terminal(w http.ResponseWriter, r *http.Request) {
+	if !ui.SameOrigin(r) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	if !signedIn(ui.Session(r.Context())) { // your store looks the id up
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	// upgrade with your WebSocket library: it takes the connection over
+}
+```
+
+The upgrade's answer carries no cookie: one set before the connection is
+taken over is not sent, one set after panics (`docs/sessions.md`); set
+cookies in an earlier request (`TestSameOrigin`, `TestCookieHijack`). For
 an endpoint that other sites may call, end the list with `open`: `//templstack:handler
 POST open` (`golden/realui/hook.go`). A bad list is refused (`testdata/errors/handlers`):
 `//templstack:handler takes HTTP methods in upper case, each once, and last the word

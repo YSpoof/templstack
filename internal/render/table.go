@@ -138,13 +138,14 @@ func (rc *Context) PauseTable() (resume func()) {
 // the render's table: a signal of a shard scope that no marker captures is
 // written at the table's end, so the browser holds it and a shard request
 // sends it back; one of the page region is listed in member k
-// (keepMember) with typ, the type State declares it of. A page signal, a
-// render without a table and a paused one note nothing.
+// (keepMember) with typ, the type State declares it of, while KeepState is
+// on. A page signal, a render without a table and a paused one note
+// nothing.
 func (rc *Context) HoldState(id ID, c any, typ reflect.Type) {
 	if id.InShard() {
 		rc.Hold(c)
 	}
-	if t := rc.recording(); t != nil && id.Instance == RegionInstance {
+	if t := rc.recording(); KeepState && t != nil && id.Instance == RegionInstance {
 		t.states = append(t.states, regionState{id, c, typ, rc.varying > 0})
 	}
 }
@@ -169,9 +170,9 @@ type seed struct {
 
 // SeedKeys records that the State of identity id was declared at site and
 // that its seed reads the keys of URL state keys, none for a constant seed
-// (rx/ref SeedKeys).
+// (rx/ref SeedKeys), for member k: nothing while KeepState is off.
 func (rc *Context) SeedKeys(id ID, site string, keys []string) {
-	if t := rc.recording(); t != nil {
+	if t := rc.recording(); KeepState && t != nil {
 		if t.seeds == nil {
 			t.seeds = map[string]seed{}
 		}

@@ -138,37 +138,37 @@ test("a press the server declines: the click fetches the page", async (t) => {
   assert.deepEqual(window.loads, []);
 });
 
-test("a press on a link whose route has a view fetches nothing: the click sends the page data request", async (t) => {
+test("a press on a link whose route has a view sends the page data request ahead: the click takes it", async (t) => {
   const s = await views.setup(t);
   s.doc.dispatchEvent({ type: "pointerdown", target: s.doc.getElementById("to/a"), button: 0, pointerType: "mouse" });
   await views.settle();
-  assert.deepEqual(s.methods(), []);
+  assert.deepEqual(s.methods(), ["POST /a"]);
   s.click("to/a");
   await views.settle();
-  assert.deepEqual(s.methods(), ["POST /a"]);
+  assert.deepEqual([s.methods(), s.renders], [["POST /a"], ["browser"]]);
 });
 
-test("a press on a link marked hover whose route has a view, not hovered yet, fetches nothing: the click sends the page data request", async (t) => {
+test("a pen's press on a link marked hover whose route has a view, not hovered yet, sends the page data request ahead: the click takes it", async (t) => {
   const s = await views.setup(t);
   s.doc.body.setAttribute("data-templstack-preload", "hover");
   s.doc.dispatchEvent({ type: "pointerdown", target: s.doc.getElementById("to/a"), button: 0, pointerType: "pen" });
   await views.settle();
-  assert.deepEqual(s.methods(), []);
+  assert.deepEqual(s.methods(), ["POST /a"]);
   s.click("to/a");
   await views.settle();
-  assert.deepEqual(s.methods(), ["POST /a"]);
+  assert.deepEqual([s.methods(), s.renders], [["POST /a"], ["browser"]]);
 });
 
-// What the author marked is fetched ahead also on a route with a view: the
-// click takes that answer, a server navigation.
+// What the author marked is fetched ahead also on a route with a view, as
+// its click asks for it: the click takes that answer, the browser's render.
 for (const value of ["hover", "visible"]) {
   test(`a link marked ${value} whose route has a view is fetched once on hover, and the click uses it`, async (t) => {
     const s = await views.setup(t);
     s.doc.body.setAttribute("data-templstack-preload", value);
     await hover(s.doc, "to/a");
-    assert.deepEqual(s.methods(), ["GET /a"]);
+    assert.deepEqual(s.methods(), ["POST /a"]);
     s.click("to/a");
     await views.settle();
-    assert.deepEqual(s.methods(), ["GET /a"], "asked again");
+    assert.deepEqual([s.methods(), s.renders], [["POST /a"], ["browser"]], "asked again");
   });
 }

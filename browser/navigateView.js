@@ -164,19 +164,26 @@ const readsOf = ({ reads, types, params: kinds, handles }, params, query) => {
  * build the program's, shown() the frame digest, visitor tag and head
  * digest of the page on screen ({ frame, visitor, head }), pageStamp and readAnswer
  * navigateFetch.js's, regionSwap(parsed, stamp) navigatePage.js's,
- * prefetched(url) prefetch.js's, importView(name) the import of a module
- * beside the runtime, dev whether failures are reported.
+ * importView(name) the import of a module beside the runtime, dev whether
+ * failures are reported.
  *
  * - fetch(url, signal) is null when the navigation to url goes through the
  *   server, else a promise of its answer as fetchPage gives one, which
  *   holds view { key, payload, pattern, listed, url } for a frame document to
  *   render, listed the sets the request named. Its module not loaded yet,
- *   it starts the load and goes to the server, as does one to a page
- *   fetched ahead (its module loads too); so does a navigation whose
+ *   it starts the load and goes to the server; so does a navigation whose
  *   parameter the browser does not read.
  *   A URL of any page in the other form of its address (address) is
  *   answered at once, without a request, as the server answers it: a
  *   redirect answer to the tree's form, which the navigation follows.
+ * - ahead(url, signal, priority), for a prefetch of url in the form
+ *   address gives, is null when the navigation to url goes through the
+ *   server, else fetch's request sent ahead, marked a prefetch: a page to
+ *   which the browser navigates is fetched ahead as its click asks for it.
+ *   Its module not loaded yet, the request waits for the load.
+ * - fresh(page) whether page, an answer of ahead's, may be shown now: it
+ *   was asked for the frame and visitor on screen. The click asks again
+ *   for one that is not.
  * - address(url) the form of url the server answers without a redirect,
  *   the URL a prefetch asks for (prefetch.js): the click finds it there.
  * - render(parsed, page, signal) renders page, a view answer, into parsed,
@@ -191,9 +198,6 @@ const readsOf = ({ reads, types, params: kinds, handles }, params, query) => {
  *   development, the first view navigation to each route of the document
  *   is checked against the server's render (navigateCheck.js, loaded
  *   then); nothing in production.
- * - covers(url) whether a navigation to url may be a view navigation, as
- *   fetch decides before it loads anything: links to it are not fetched
- *   ahead (navigatePage.js), since a page fetched ahead goes to the server.
  * - route(url) and loadModule(url): the pattern of url's view, and the
  *   load of its module, for the boot of an ssr=false page (bootView.js),
  *   and for a navigation made before the view navigation (navigatePage.js).
@@ -204,7 +208,7 @@ const readsOf = ({ reads, types, params: kinds, handles }, params, query) => {
  * throws an error marked viewFailed, on which navigatePage.js prepares the
  * same navigation by the server.
  */
-export const createViews = (document, { list, views, slash = false, build, shown, pageStamp, readAnswer, regionSwap, prefetched, importView, dev = false }) => {
+export const createViews = (document, { list, views, slash = false, build, shown, pageStamp, readAnswer, regionSwap, importView, dev = false }) => {
   const failed = new Set();
   // Each page pattern, with the page list where it alone is a page: a path
   // that list matches is one the pattern decides (navigateRules.js).
@@ -221,6 +225,9 @@ export const createViews = (document, { list, views, slash = false, build, shown
     if (dev) console.error(`templstack: ${error.message}`, cause ?? "");
     return error;
   };
+  // A prefetch's failure decides nothing: marked declined, it is dropped,
+  // and the click sends its own request (prefetch.js take).
+  const dropped = (pattern, why, cause) => Object.assign(serverOnce(pattern, why, cause), { declined: true });
 
   const loading = new Map(); // view name -> its load, settled once it ended
   /**
@@ -286,11 +293,43 @@ export const createViews = (document, { list, views, slash = false, build, shown
     }
     const found = viewOf(url);
     if (found === null) return null;
+    // A module not loaded yet starts its load: this navigation goes to the
+    // server, the next one there is the browser's.
     const [pattern, name] = found;
-    const module = ready(pattern, name);
-    // A page fetched ahead is the server's navigation, under way already;
-    // the module loads meanwhile for the next one.
-    if (module === null || prefetched(url)) return null;
+    return request(pattern, ready(pattern, name), url, signal, null);
+  };
+
+  /**
+   * ahead sends ahead, for a prefetch of url (prefetch.js) with priority,
+   * the request its click sends: the page data request, once the module of
+   * url's view loaded; null when the navigation to url goes through the
+   * server, whose page is fetched ahead instead. The page on screen may
+   * change while the module loads (a body swap to a page without a region,
+   * the route failed), so it is decided again then. Without a request it is
+   * dropped: the click sends its own. Given up while the module loads
+   * (signal), it ends at once, dropped, and sends nothing.
+   */
+  const ahead = (url, signal, priority) => {
+    const found = viewOf(url);
+    if (found === null) return null;
+    const [pattern, name] = found;
+    ready(pattern, name);
+    const given = Promise.withResolvers();
+    signal.addEventListener("abort", () => given.reject(dropped(pattern, "was given up while its view loaded")), { once: true });
+    const asked = loading.get(name).then(() => {
+      const sent = !signal.aborted && viewOf(url)?.[0] === pattern ? request(pattern, modules.get(name), url, signal, priority) : null;
+      return sent ?? Promise.reject(dropped(pattern, "is not fetched ahead"));
+    });
+    return Promise.race([asked, given.promise]);
+  };
+
+  /**
+   * request sends the page data request of a navigation to url, a page of
+   * pattern whose view's module is module (null while it loads), or returns
+   * null when the navigation goes to the server.
+   */
+  const request = (pattern, module, url, signal, priority) => {
+    if (module === null) return null;
     if (module.reads === null) {
       fail(pattern, "has a view whose reads are not known before rendering");
       return null;
@@ -307,25 +346,31 @@ export const createViews = (document, { list, views, slash = false, build, shown
       return null;
     }
     regionOf(document).parent.table[module.key] ??= [module.entry];
-    return post(url, signal, { key: module.key, payload: [...params, ...module.handles], pattern, listed: new Set(reads.keys()), url }, [...reads.values()]);
+    return post(url, signal, { key: module.key, payload: [...params, ...module.handles], pattern, listed: new Set(reads.keys()), url }, [...reads.values()], priority);
   };
 
   /**
    * post sends the page data request of a navigation to url with reads
-   * (design-views-navigate.md 2.1). An answer that is no page of this build
+   * (design-views-navigate.md 2.1), a prefetch's with priority not null
+   * (navigateFetch.js fetchPage). An answer that is no page of this build
    * (a refusal of a POST by middleware, a 404 of a route without a view)
-   * fails the view; any other is read as fetchPage reads a page's. A
-   * network error sends this navigation alone to the server.
+   * fails the view, but for the server's decline of a prefetch; any other
+   * is read as fetchPage reads a page's, with asked, the frame digest and
+   * visitor tag it was asked with (fresh). A network error sends this
+   * navigation alone to the server. A prefetch's refusal or network error
+   * is dropped: the click's own request decides (a rate limiter may refuse
+   * a burst of prefetches).
    */
-  const post = async (url, signal, view, reads) => {
+  const post = async (url, signal, view, reads, priority) => {
     const stamp = pageStamp();
     const { frame, visitor } = shown();
     let response;
     try {
       response = await fetch(url, {
         method: "POST",
+        priority: priority ?? "auto",
         headers: {
-          ...navigateHeaders(null),
+          ...navigateHeaders(priority),
           "Content-Type": "application/json",
           "X-Templstack-Request": "1",
           "X-Templstack-Data": "1",
@@ -341,14 +386,26 @@ export const createViews = (document, { list, views, slash = false, build, shown
     } catch (error) {
       // Offline, say: the GET, which a service worker may answer, follows.
       if (signal?.aborted) throw error;
-      throw serverOnce(view.pattern, "could not be asked for", error);
+      throw (priority === null ? serverOnce : dropped)(view.pattern, "could not be asked for", error);
     }
-    if (response.type !== "opaqueredirect" && response.headers.get("X-Templstack-Page") !== build) {
+    const declined = priority !== null && response.status === 204;
+    if (!declined && response.type !== "opaqueredirect" && response.headers.get("X-Templstack-Page") !== build) {
       response.body?.cancel()?.catch(() => {});
-      throw fail(view.pattern, `was refused (${response.status})`);
+      throw (priority === null ? fail : dropped)(view.pattern, `was refused (${response.status})`);
     }
-    const page = await readAnswer(response, url, null, stamp);
+    const page = { ...(await readAnswer(response, url, priority, stamp)), asked: { frame, visitor } };
     return response.headers.get("X-Templstack-View") === "1" && page.text !== undefined ? { ...page, view } : page;
+  };
+
+  /**
+   * fresh reports whether page, an answer ahead's request got, may be
+   * shown now: it was asked with the frame digest and the visitor tag of
+   * the page on screen, as the click's request would be. Any other answer
+   * is.
+   */
+  const fresh = ({ asked }) => {
+    const { frame, visitor } = shown();
+    return asked === undefined || (asked.frame === frame && asked.visitor === visitor);
   };
 
   const render = (parsed, page, signal) => {
@@ -383,13 +440,6 @@ export const createViews = (document, { list, views, slash = false, build, shown
   };
 
   /**
-   * covers reports whether a navigation to url may be a view navigation
-   * (viewOf). A route whose module is not loaded yet counts: its load has
-   * started or starts on a click.
-   */
-  const covers = (url) => viewOf(url) !== null;
-
-  /**
    * route returns the pattern of the view that decides a navigation to url,
    * null without one or when its route failed; loadModule(url) settles once
    * the module of that view loaded or failed (bootView.js).
@@ -402,7 +452,7 @@ export const createViews = (document, { list, views, slash = false, build, shown
     await loading.get(found[1]);
   };
 
-  const navigation = { fetch: fetchView, address, render, check, covers, route, loadModule };
+  const navigation = { fetch: fetchView, ahead, fresh, address, render, check, route, loadModule };
   createdOf(document).resolve(navigation);
   return navigation;
 };

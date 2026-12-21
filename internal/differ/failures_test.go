@@ -187,6 +187,35 @@ func TestDifferCheckRowFails(t *testing.T) {
 	}
 }
 
+// An entry marked sometimes lists a difference driven by time: its page
+// passes equal (the report says equal, and keeps the entry's reason) and
+// passes when it differs in what the entry reads, and fails when it
+// differs elsewhere. An entry without it still fails equal, as above.
+func TestDifferTimeDrivenEntry(t *testing.T) {
+	for _, name := range []string{"sometimesEqual", "sometimesKnown"} {
+		out, passed := runInner(t, "^TestDifferInner$/^"+name+"$")
+		if !passed || !strings.Contains(out, "--- PASS: TestDifferInner/"+name) {
+			t.Errorf("%s: passed %t:\n%s", name, passed, out)
+		}
+	}
+	out, passed := runInner(t, "^TestDifferInner$/^sometimesBeyond$")
+	if passed || !strings.Contains(out, `differs beyond its entry "tree /b" of knownDifferences (a cause)`) {
+		t.Errorf("sometimesBeyond: passed %t:\n%s", passed, out)
+	}
+	out, passed = runInner(t, "^TestDifferInner$/^knownEqual$")
+	if passed || !strings.Contains(out, `remove its entry "tree /b" from knownDifferences`) {
+		t.Errorf("a strict entry, equal: passed %t:\n%s", passed, out)
+	}
+	r := row{page: "/b", target: "/b", start: "/a", linked: true, known: "a cause", sometimes: true}
+	if got := r.line("tree"); !strings.HasSuffix(got, "\tequal (time-driven known entry)") {
+		t.Errorf("report row of an equal time-driven entry: %q", got)
+	}
+	r.sometimes = false
+	if got := r.line("tree"); !strings.HasSuffix(got, "\tEQUAL: remove its known entry") {
+		t.Errorf("report row of an equal strict entry: %q", got)
+	}
+}
+
 // scoutTree fails the test for a page whose view pages.js names and the
 // tree's list lacks: the drift tree's /stamp, left out of the list.
 func TestDifferScoutUnlisted(t *testing.T) {
@@ -201,7 +230,7 @@ func TestDifferScoutUnlisted(t *testing.T) {
 // only in their child.
 func TestDifferInner(t *testing.T) {
 	if os.Getenv(innerEnv) == "" {
-		t.Skip("runs in a child of TestDifferCheckRowFails and TestDifferSkipIsListed")
+		t.Skip("runs in a child of TestDifferCheckRowFails, TestDifferTimeDrivenEntry and TestDifferSkipIsListed")
 	}
 	equal := func() row {
 		r := row{page: "/b", start: "/a", target: "/b", key: "tree /b"}
@@ -227,6 +256,24 @@ func TestDifferInner(t *testing.T) {
 	t.Run("knownEqual", func(t *testing.T) {
 		r := equal()
 		r.known = "a cause"
+		checkRow(t, r)
+	})
+	t.Run("sometimesEqual", func(t *testing.T) {
+		r := equal()
+		r.known, r.sometimes = "a cause", true
+		checkRow(t, r)
+	})
+	t.Run("sometimesKnown", func(t *testing.T) {
+		r := equal()
+		r.known, r.sometimes = "a cause", true
+		r.cmp.markup = "at byte 3"
+		checkRow(t, r)
+	})
+	t.Run("sometimesBeyond", func(t *testing.T) {
+		r := equal()
+		r.known, r.sometimes = "a cause", true
+		r.cmp.markup = "at byte 3"
+		r.beyond = []string{"markup: at byte 12"}
 		checkRow(t, r)
 	})
 	t.Run("knownBeyond", func(t *testing.T) {

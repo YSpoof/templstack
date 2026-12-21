@@ -36,13 +36,13 @@ for (const pointerType of ["touch", "", "kinect", undefined]) {
   });
 }
 
-test("a press on a link marked visible whose route has a view, not in view yet, fetches nothing: the click sends the page data request", async (t) => {
+test("a press on a link marked visible whose route has a view, not in view yet, sends the page data request ahead: the click takes it", async (t) => {
   const s = await views.setup(t);
   s.doc.body.setAttribute("data-templstack-preload", "visible");
   s.doc.dispatchEvent({ type: "pointerdown", target: s.doc.getElementById("to/a"), button: 0, pointerType: "mouse" });
   await views.settle();
-  assert.deepEqual(s.methods(), []);
+  assert.deepEqual(s.methods(), ["POST /a"]);
   s.click("to/a");
   await views.settle();
-  assert.deepEqual(s.methods(), ["POST /a"]);
+  assert.deepEqual([s.methods(), s.renders], [["POST /a"], ["browser"]]);
 });

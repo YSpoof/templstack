@@ -88,6 +88,11 @@ session is fine. A resource's function
 cannot call another resource's `Get`: its context carries no render, so the
 call panics (`ui: resource "NAME": Get needs the ctx of a component; outside
 a render call its function`); share a Go function between the two.
+A resource's function also runs for a prefetch (a pointer resting on a link,
+a link in view, a press: `docs/navigation.md`), before any click and maybe
+for none, so it must be safe to run without the visitor acting: the page's
+middleware and the resource's own chain both tell that request by
+`ui.IsPrefetch` (`docs/middlewareruns.md`).
 
 ## Where Get may stand
 

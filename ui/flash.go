@@ -187,8 +187,9 @@ func sendFlash(h http.Header, status int, f render.FlashState, plain bool) {
 }
 
 // declinePrefetch answers r, when it fetches a page ahead (the runtime's
-// X-Templstack-Prefetch, read as IsPrefetch reads it; never the browser's
-// Sec-Purpose, whose prefetch is rendered) and its flash cookie
+// X-Templstack-Prefetch on the page's GET or its data request, read as
+// IsPrefetch reads it; never the browser's Sec-Purpose, whose prefetch is
+// rendered) and its flash cookie
 // holds a flash its tag vouches for, with 204 No Content and
 // Cache-Control: no-store, and reports whether it did. Such a page is not
 // fetched ahead: its render would show the flash on a page the visitor may

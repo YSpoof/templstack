@@ -41,7 +41,9 @@ func Layout() templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		templ_7745c5c3_Var1 := templ.GetChildren(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templstackref.VaryIn(ctx)
 		name := SignedIn(ctx)
+		templstackref.VaryOut(ctx)
 		templstackref.VaryIn(ctx)
 		if name == "" {
 			templ_7745c5c3_Err = ui.Redirect(SignInLink(ReturnTo(ui.Request(ctx)))).Render(ctx, templ_7745c5c3_Buffer)

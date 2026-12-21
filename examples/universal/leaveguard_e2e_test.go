@@ -23,10 +23,6 @@ func TestLeaveGuardOfABrowserRenderedPage(t *testing.T) {
 	detail := `document.title === "Kettle · Products" && document.querySelector("#stock")?.textContent === "4 in stock"`
 	list := `document.title === "Products · The Tea Shop" && document.querySelector("#card6") !== null`
 	viewsReady(c)
-	navigate(t, c, n, `#card6 a.open`, detail, "server")
-	moduleLoaded(c, "/items/6")
-	navigate(t, c, n, `#back`, list, "server")
-	moduleLoaded(c, "/")
 	navigate(t, c, n, `#card6 a.open`, detail, "browser")
 
 	if got := c.evaluate(unloadPrevented); got != "false" {

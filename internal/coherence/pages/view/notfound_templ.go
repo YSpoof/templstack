@@ -44,7 +44,9 @@ func NotFoundCase() templ.Component {
 		rows := Rows.Get(ctx, 4)
 		templstackref.VaryIn(ctx)
 		if len(rows) > 3 {
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = ui.NotFound(goneRow(rows[3].Title, len(rows))).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

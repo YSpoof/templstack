@@ -85,11 +85,11 @@ func TestFileURLsAfterBrowserNavigation(t *testing.T) {
 	if len(parts) != 3 || !strings.HasPrefix(parts[0], "/static/") || !strings.HasPrefix(parts[1], "/static/") || parts[2] != "true" {
 		t.Fatalf("the document load's image and link: %s", loaded)
 	}
-	// The first navigation to each page is the server's and loads the
-	// page's view module; the next one to Home is the browser's.
+	// Once the runtime has its view navigation, a press fetches the page's
+	// view and data ahead: both navigations are the browser's, the first to
+	// each page included (before it, a click is the server's).
 	c.evaluate(views + `.then(() => true)`)
-	navigate(t, c, `#about`, `document.title === "About · Files"`, "server")
-	c.evaluate(views + `.then((v) => v.loadModule(new URL("/", location.href))).then(() => true)`)
+	navigate(t, c, `#about`, `document.title === "About · Files"`, "browser")
 	navigate(t, c, `#home`, `document.title === "Files" && document.querySelector("#logo")?.complete`, "browser")
 	if got := c.evaluate(fileLinks); got != loaded {
 		t.Errorf("after the browser's navigation: %s, want %s", got, loaded)
@@ -100,7 +100,7 @@ func TestFileURLsAfterBrowserNavigation(t *testing.T) {
 	c.noErrors()
 }
 
-// navigate clicks selector and waits for condition after one navigation,
+// navigate presses and releases the mouse on selector and waits for condition after one navigation,
 // which render ("server" or "browser") must have rendered.
 func navigate(t *testing.T, c *cdp, selector, condition, render string) {
 	t.Helper()

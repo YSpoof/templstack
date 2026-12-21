@@ -9,6 +9,8 @@ package kit
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 // Comments renders on the server only: its body reads the request, which
 // the mark allows.
 //
@@ -35,7 +37,9 @@ func Comments(id string) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var2 string
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(viewer(ctx))
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templgen/testdata/servermarkforeign/kit/kit.templ`, Line: 8, Col: 17}
 		}
