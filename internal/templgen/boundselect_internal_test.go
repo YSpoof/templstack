@@ -76,7 +76,15 @@ func TestTwiceSafe(t *testing.T) {
 		{"len(s.N) > 0", false},
 		{"m[name()]", false},
 		{"<-ch", false},
+		{"a && <-ch", false},
+		{"<-ch || a", false},
+		{"n == <-chi", false},
+		{"string(rune(<-chi))", false},
 		{"func() bool { return a }()", false},
+		{"a && func() bool { return b }()", false},
+		{"!func() bool { return a }()", false},
+		{"func(x int) int { return x }(n) == 1", false},
+		{"m[func() string { return \"x\" }()]", false},
 		{"*ptr()", false},
 		{"F(nil)(a)", false},
 		{"string(rune(n)) == \"x\"", true},
@@ -107,6 +115,7 @@ var (
 	p    *bool
 	m    map[string]bool
 	ch   chan bool
+	chi  chan int
 )
 `
 	var b strings.Builder

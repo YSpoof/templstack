@@ -197,7 +197,7 @@ export const fakeApiWindow = (path, { precommit, sourceElement, site = origin, c
        * script, with info.
        */
       navigate(url, { history = "auto", info } = {}) {
-        return promised(window.go({ url, navigationType: history === "replace" ? "replace" : "push", info, sourceElement: null }));
+        return promised(window.go({ url, navigationType: history === "auto" ? undefined : history, info, sourceElement: null }));
       },
       /**
        * back plays navigation.back: a traversal to the entry before the
@@ -233,8 +233,8 @@ export const fakeApiWindow = (path, { precommit, sourceElement, site = origin, c
     async go(fields, controller = new AbortController()) {
       let options = null;
       const scrolls = [];
+      const url = new URL(fields.url, current().url).href;
       const event = {
-        navigationType: "push",
         canIntercept: true,
         hashChange: false,
         downloadRequest: null,
@@ -248,7 +248,11 @@ export const fakeApiWindow = (path, { precommit, sourceElement, site = origin, c
         preventDefault: () => (event.defaultPrevented = true),
         scroll: () => scrolls.push(window.document.body.getAttribute("class")),
         ...fields,
-        destination: { url: new URL(fields.url, current().url).href, key: "", index: -1 },
+        // As browsers: a navigation of no set history kind (a link's, or
+        // navigate's "auto") replaces the entry of the URL on screen, the
+        // fragment included, and adds one for any other URL.
+        navigationType: fields.navigationType ?? (url === current().url ? "replace" : "push"),
+        destination: { url, key: "", index: -1 },
       };
       /**
        * A traversal goes to an existing entry: the one with fields.key, or

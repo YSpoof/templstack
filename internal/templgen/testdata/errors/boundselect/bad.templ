@@ -19,5 +19,7 @@ templ Bad(on bool, price float64, next func() string, xs []string, i int) {
 		<option>{ next() }</option>
 		<option>{ xs[len(xs)-1] }</option>
 		<option>{ xs[i] }</option>
+		<option>{ "x" + next() }</option>
+		<option>{ string(rune(len(xs))) }</option>
 	</select>
 }

@@ -45,6 +45,9 @@ templ Bound() {
 	{{ plan := State(ctx, v.Plan) }}
 	<input id="bound" { signup.Field("Name")... } { Bind(name, Lazy)... }/>
 	<input type="hidden" { signup.Field("Name")... } { Bind(name)... }/>
+	<input type="hidden" { signup.Field("Name")... } { Attr("value", name.Get())... }/>
+	<input type="hidden" { signup.Field("Terms")... } { Bind(name)... }/>
+	<input type="hidden" { signup.Field("Terms")... } { Attr("value", name.Get())... }/>
 	<input type="checkbox" { signup.Field("Terms")... } { Bind(terms)... }/>
 	<input type="radio" { signup.Field("Plan")... } { BindGroup(plan, "free")... }/>
 	<input { signup.Field("Name")... } { Attr("value", name.Get())... }/>
@@ -53,6 +56,18 @@ templ Bound() {
 	<textarea { signup.Field("Plan")... } { Bind(plan)... }>{ v.Plan }</textarea>
 	<input type="password" { signup.Field("Password")... } { Bind(name)... }/>
 	<input { signup.Field("Name")... } { Bind(terms)... }/>
+}
+
+// Checked writes the initial value of a checkbox and of radios as
+// checked?={ cond } and as checked inside an if: with it, a failed
+// submission shows what was sent.
+templ Checked(on bool) {
+	<form { signup.Attrs()... }>
+		<input type="checkbox" checked?={ on } { signup.Field("Terms")... }/>
+		<input type="checkbox" if on { checked } { signup.Field("Terms")... }/>
+		<input type="radio" value="free" checked?={ on } { signup.Field("Plan")... }/>
+		<input type="radio" value="pro" if !on { checked } else { data-x="y" } { signup.Field("Plan")... }/>
+	</form>
 }
 
 // Instance writes a field of an instance passed to a component.

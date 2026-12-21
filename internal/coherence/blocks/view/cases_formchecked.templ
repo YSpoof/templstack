@@ -1,0 +1,19 @@
+package view
+
+import . "github.com/yspoof/templstack/rx"
+
+// FormChecked is a block of checkboxes and radios with a form's Field whose
+// author's checked is written checked?={ on } and inside an if
+// (formchecked_test.go): a first render shows it, a failed submission of
+// the form shows what was sent.
+templ FormChecked(on bool) {
+	{{ n := State(ctx, 0) }}
+	if n.Get() >= 0 {
+		<form { Choices.Attrs()... }>
+			<input type="checkbox" value="true" checked?={ on } { Choices.Field("Keep")... }/>
+			<input type="checkbox" value="true" if on { checked } { Choices.Field("Lock")... }/>
+			<input type="radio" value="free" checked?={ on } { Choices.Field("Plan")... }/>
+			<input type="radio" value="pro" if !on { checked } { Choices.Field("Plan")... }/>
+		</form>
+	}
+}

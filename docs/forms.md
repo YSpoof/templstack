@@ -628,6 +628,11 @@ and a failure is the page again with status 422. Without JavaScript two
 quick submissions can both arrive: a function that must not run twice keeps
 its own key (an order number in a hidden field).
 
+A page that should never load the runtime, such as a sign-in page a gate
+lets through, is marked `//templstack:page csr=false`: `f.Attrs`, `f.Field`,
+`f.Error` and `f.Values` work there as above (`docs/middlewarecode.md`, "A
+page a gate lets through").
+
 ## Not there
 
 Rows inside rows, structs, slices or files in a row, a `form:"name"` struct

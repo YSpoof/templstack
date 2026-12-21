@@ -43,7 +43,8 @@ screen that changes only its URL-state keys, none of them a render key (below),
 adds an entry (or replaces it) and
 sets the signals without a fetch, a pending mark or the leave guard's question;
 back and forward between such entries set them again at the entry's scroll
-position (`docs/navigation.md`). A redirect that answers a form, a procedure
+position (`docs/navigation.md`). A link that also adds a fragment is fetched,
+and adds an entry too under either driver: an entry is its address's text. A redirect that answers a form, a procedure
 or a shard is never such a change: it fetches its destination
 (`docs/redirects.md`).
 

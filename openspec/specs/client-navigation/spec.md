@@ -334,13 +334,33 @@ first SHALL be abandoned and only the second destination SHALL be shown.
 - **THEN** the page ends on the second destination
 
 ### Requirement: Link to the page already shown
-A click on a link to a listed page whose URL equals the current URL and has no
-fragment SHALL load that page again in place and replace the current history
-entry instead of adding one.
+A click on a link to a listed page whose URL equals the current URL as
+written, with no fragment, SHALL load that page again in place and replace the
+current history entry instead of adding one. A link to any other text SHALL
+add an entry, also when it names the same state (its pairs in another order, a
+URL-state key changed, a fragment added) and when a redirect brings it back to
+the address on screen: an entry is its address's text (capability
+`url-state`, requirement "Query pairs are compared by key").
 
 #### Scenario: Same URL twice
 - **WHEN** a visitor on `/about` clicks a link to a listed page to `/about` and then goes back
 - **THEN** the page is loaded again in place, history holds one entry for `/about`, and going back shows the page visited before `/about`
+
+#### Scenario: Another text of the same page
+- **WHEN** a visitor on `/a?j=0&k=1` follows a link to `/a?k=1&j=0`, to `/a?j=0&k=2#sec`, or to `/r`, which redirects to `/a?j=0&k=1`
+- **THEN** each adds a history entry, under both drivers (`browser/test/navigate.sameEntry.test.mjs`: the rows `history: a link to the same pairs in another order adds an entry`, `history: a link to a changed followed key and a fragment adds an entry`, `history: a link to an address a redirect brings back to the one on screen adds an entry`, and `api: ...`)
+
+#### Scenario: A link with an empty href
+- **WHEN** a visitor on `/a?j=0&k=1` follows a link with `href=""`
+- **THEN** it is taken over, fetched, and replaces the current entry: one entry, the same address, under both drivers (`browser/test/navigate.sameEntry.test.mjs`: `history: a link to an empty href (the address on screen) replaces the entry`, and `api: ...`)
+
+#### Scenario: A link with an empty href on an address with a fragment
+- **WHEN** a visitor on `/a?j=0&k=1#x` follows a link with `href=""`, which is the address without its fragment
+- **THEN** the runtime does not take it over, nothing is fetched and no entry is added by it: the browser loads it, under both drivers (`browser/test/navigate.sameEntry.test.mjs`: `history: at an address with a fragment, a link with an empty href is the browser's`, and `api: ...`)
+
+#### Scenario: A link with an href of a question mark
+- **WHEN** a visitor on `/a?j=0&k=1` follows a link with `href="?"`, which is `/a?`, another text than `/a`
+- **THEN** it is taken over and adds an entry, the address is `/a?` and, the same state being on screen, nothing is fetched, under both drivers (`browser/test/navigate.sameEntry.test.mjs`: `history: a link to an href of ? (an empty query, another text) adds an entry`, and `api: ...`)
 
 ### Requirement: Fragment links within a page
 A link that differs from the current URL only in its fragment, or that has a
@@ -2761,6 +2781,14 @@ A press SHALL make room, as a touch start does: when `visible` prefetches take e
 - **WHEN** two `visible` prefetches are under way, and an unmarked link is pressed
 - **THEN** the oldest `visible` prefetch is aborted and the pressed link is requested
 
+#### Scenario: A press does not take the slot of a claimed prefetch
+- **WHEN** two `visible` prefetches take every slot, a navigation claims the first, and an unmarked link is pressed
+- **THEN** the pressed link is requested and nothing is aborted (`browser/test/prefetch.claimRoom.test.mjs`: `a press does not take the slot of a prefetch a navigation claimed`)
+
+#### Scenario: A press makes room by aborting a prefetch whose claim was released
+- **WHEN** two `visible` prefetches take every slot, a navigation claims the first and releases the claim without a take, and an unmarked link is pressed
+- **THEN** the first prefetch is aborted and the pressed link is requested (`browser/test/prefetch.claimRoom.test.mjs`: `a press makes room by aborting a prefetch whose claim was released without a take`)
+
 ### Requirement: The triggers of each preload value
 The triggers that fetch a link SHALL be: for `hover`, a resting pointer, a press, a touch start and a keyboard focus; for `visible`, those and the viewport (on a connection the browser reports as `slow-2g` or `2g`, those without the viewport); for `off`, none; for any other value, empty or no value, the press only; and none whatever the value when the visitor asked to save data.
 
@@ -3264,3 +3292,7 @@ page data request if the module has loaded, else a server navigation in place.
 #### Scenario: A prefetch given up while its view's module loads
 - **WHEN** a link to `/b`, a page of a view whose module is held while it loads, is pressed, 30 seconds pass without an answer, the module then loads, and the link is clicked
 - **THEN** nothing is sent when the module loads, and the click sends its own `POST /b`, rendered by the browser (`browser/test/prefetch.viewClaim.test.mjs`: `a prefetch given up while its view's module loads ends at once and sends nothing: the click sends its own request`)
+
+#### Scenario: A claim finds the other address form
+- **WHEN** the server answers a link to `/c` at `/c/`, a press fetches `/c/` ahead, a navigation to `/c` claims it, the fetched pages are forgotten, and the navigation takes the answer for `/c/`
+- **THEN** the claim found the prefetch kept under the form the server answers, the take gets that answer after the forgetting and sends no request of its own, and the prefetch keeps its slot (`browser/test/prefetch.claimRoom.test.mjs`: `a claim finds the prefetch kept under the address the server answers; its take gets it after a forgetting and keeps its slot`)

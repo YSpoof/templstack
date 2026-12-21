@@ -240,7 +240,11 @@ prefers to carry `aria-invalid`, is the author's.
   `value="true"` or `value="false"`, the value the form carries, or a
   computed one as `value={ strconv.FormatBool(x) }`, which a failure
   leaves as it is (a hidden input over a `*bool` may go without one: `""`
-  is nil). A show-password toggle
+  is nil). A hidden input over a `bool` whose value is bound
+  (`{ Bind(s)... }` of a string signal) or reactive (`Attr("value", …)`) is
+  accepted: the value is the signal's, so keep it `true` or `false` (an empty
+  text is a field error, `is not yes or no`, on a control the visitor cannot
+  see). A show-password toggle
   is written in the explicit style, its `name` and `value` by hand. An input
   that gets its `type` from attributes passed in (`{ attrs... }`) cannot be
   seen at generation: only `ui.Sensitive` keeps its password out of the

@@ -471,7 +471,6 @@
       "rerender.js",
       "expr.js",
       "prefetch.js",
-      "guard.js",
       "snapshot.js",
       "urlState.js",
       "keepPage.js",
@@ -482,19 +481,34 @@
       "navigateFetch.js",
       "regionScroll.js",
       "transition.js",
-      "busy.js",
-      "leave.js",
       "navigateDocument.js",
-      "reactive.js",
-      "handlers.js",
+      "navigatePending.js",
       "navigateRules.js",
       "navigateSwap.js",
-      "navigateFetch.js"
+      "navigateFetch.js",
+      "navigatePending.js"
     ],
     "dynamic": [
       "frameParts.js",
       "navigateView.js"
     ]
+  },
+  "navigatePending.js": {
+    "static": [
+      "current.js",
+      "dom.js",
+      "prefetch.js",
+      "guard.js",
+      "urlState.js",
+      "navigateSwap.js",
+      "region.js",
+      "busy.js",
+      "leave.js",
+      "reactive.js",
+      "handlers.js",
+      "navigateRules.js"
+    ],
+    "dynamic": []
   },
   "navigateRefresh.js": {
     "static": [
@@ -629,19 +643,19 @@
     ],
     "dynamic": []
   },
+  "regionScroll.js": {
+    "static": [
+      "dom.js",
+      "region.js"
+    ],
+    "dynamic": []
+  },
   "regionState.js": {
     "static": [
       "carryView.js",
       "reactive.js",
       "urlState.js",
       "wire.js"
-    ],
-    "dynamic": []
-  },
-  "regionScroll.js": {
-    "static": [
-      "dom.js",
-      "region.js"
     ],
     "dynamic": []
   },

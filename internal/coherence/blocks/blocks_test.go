@@ -124,6 +124,7 @@ func cases() map[string][]templ.Component {
 	handleCases(c)
 	markerCases(c)
 	boundSelectCases(c)
+	optionTextCases(c)
 	return c
 }
 

@@ -2,37 +2,35 @@
 // (the rules of navigateRules.js), prefetch (prefetch.js), fetching and
 // checking a destination or rendering it by its view (navigateView.js),
 // swapping the page, and the navigation the page's expressions start
-// (serve). The drivers (navigateApi.js, navigateHistory.js) decide when
-// this runs and keep the history.
+// (serve). The navigation under way (its marks, leave and guard questions)
+// is navigatePending.js's. The drivers (navigateApi.js, navigateHistory.js)
+// decide when this runs and keep the history.
 
 import { readBuild, readDev, readFlashed, readFrame, readHead, readToken, readVisitor } from "./bind.js";
 import { parseReady } from "./parsePage.js";
-import { clearMark, markLinks, setMark, showing } from "./current.js";
+import { markLinks, showing } from "./current.js";
 import { call, elementNode, get, parseUrl, getAttribute, has, hasAttribute, nodeType } from "./dom.js";
 import { announceContent } from "./appEvents.js";
 import { between } from "./rerender.js";
 import { navigateWith } from "./expr.js";
-import { createPrefetch, forgetPages, preloadOf } from "./prefetch.js";
-import { mayLeave as leaveAllowed, resumeGuard } from "./guard.js";
+import { createPrefetch, preloadOf } from "./prefetch.js";
 import { adoptVisitor, createEntry, markTraversal } from "./snapshot.js";
-import { applyUrl, dropWrites, entryAddress, flushWrites, onlyUrlState, pauseWrites, resumeWrites, setAddressWriter, stateKeys, withoutUrlState } from "./urlState.js";
+import { applyUrl, dropWrites, entryAddress, flushWrites, onlyUrlState, setAddressWriter, stateKeys, withoutUrlState } from "./urlState.js";
 import { holdKept, keepReport, keptAcross, leaveKept } from "./keepPage.js";
-import { focusOutside, pageRegion, pendingAttribute, refocusKept, swapPage, swapRegion } from "./navigateSwap.js";
+import { focusOutside, pageRegion, refocusKept, swapPage, swapRegion } from "./navigateSwap.js";
 import { createRefresh } from "./navigateRefresh.js";
 import { regionOf } from "./region.js";
 import { noteKeep, restoreKept } from "./regionState.js";
 import { createFetch, follow } from "./navigateFetch.js";
 import { createRegionScroll } from "./regionScroll.js";
 import { aroundSwap } from "./transition.js";
-import { navigationMarked } from "./busy.js";
-import { createLeave } from "./leave.js";
 import { loadAsDocument } from "./navigateDocument.js";
-import { whenFlushed, within } from "./reactive.js";
-import { pendingWrites } from "./handlers.js";
-import { checkDestination, differsOnlyInFragment, followsInPlace, movesWithinPage, fragmentId, isPageList, matchesPage, namesViews, prefetches, shouldHandle } from "./navigateRules.js";
+import { createPending } from "./navigatePending.js";
+import { checkDestination, differsOnlyInFragment, followsInPlace, fragmentId, isPageList, matchesPage, namesViews, prefetches, shouldHandle } from "./navigateRules.js";
 
 export { copiesAttribute, headMarker, pendingAttribute, swapPage } from "./navigateSwap.js";
 export { maxRedirects } from "./navigateFetch.js";
+export { pendingDelay } from "./navigatePending.js";
 
 export const reloadAttribute = "data-templstack-reload";
 /**
@@ -59,11 +57,6 @@ export const remember = (map, key, value) => {
   map.set(key, value);
   if (map.size > maxAppEntries) map.delete(map.keys().next().value);
 };
-/**
- * pendingDelay is how long a navigation in place lasts before the html
- * element gets the pending mark (pendingAttribute, navigateSwap.js).
- */
-export const pendingDelay = 200; // ms
 
 // ---------------------------------------------------------------------------
 // Pages
@@ -224,7 +217,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
       .catch((error) => console.error("templstack: navigations render no page in the browser", error));
   }
 
-  const { take, claim, release, cancel: cancelHover, rearm, reset: resetPrefetch } = createPrefetch(document, {
+  const prefetch = createPrefetch(document, {
     active: activated.promise,
     linkOf,
     prefetchable: (link) => prefetches(link, location, list) && !stateOnly(new URL(link.href)),
@@ -235,80 +228,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     },
     fresh: (page) => views?.fresh(page) ?? true,
   });
-
-  /**
-   * prepare fetches url, or takes its prefetched page, follows the redirect
-   * answers it meets, parses the page and checks that it can be shown in
-   * place. address is the URL to show: url itself, with its own fragment (a
-   * prefetch may have been made for a link with another one), or the
-   * destination of the last redirect, with its own. redirected says whether
-   * it is the latter. An error that is to load a document holds the URL to
-   * load as target.
-   * The leave event (leave.js) fires here, before the fetch is requested,
-   * unless begin's microtask fired it already (see leave below); leave is
-   * null only when the navigation ended meanwhile. The swap waits for the
-   * leave handlers (add-leave-hook), and so does the document load a failed
-   * fetch falls back to; the fetch runs meanwhile. When the page asked for
-   * leave work first (add-leave-before-fetch), the handlers start here, the
-   * fetch waits for them, and the pages fetched before are forgotten: they
-   * may not show what the leave saved. An aborted navigation does not wait,
-   * and fetches nothing once aborted.
-   */
-  const prepare = async (url, signal) => {
-    const { before, all } = leave?.announce() ?? { before: null, all: null };
-    if (before !== null) {
-      await untilAborted(before, signal);
-      forgetPages(document);
-      release();
-    }
-    signal?.throwIfAborted();
-    const left = untilAborted(all, signal);
-    let prepared;
-    try {
-      prepared = await preparePage(url, signal);
-    } catch (error) {
-      // A destination that loads as a document replaces the layouts too.
-      if (!signal?.aborted && !error.refused && !error.declined) await Promise.all([left, leaveLayouts(url, signal)]);
-      else if (!signal?.aborted) await left;
-      throw error;
-    }
-    const layoutsLeft = prepared.region === null ? leaveLayouts(url, signal) : null;
-    await left;
-    await layoutsLeft;
-    signal?.throwIfAborted();
-    return prepared;
-  };
-
-  /**
-   * leaveLayouts leaves the layouts on screen, which the navigation to url
-   * replaces (a body swap or a document load): their guards ask, unless
-   * the question was skipped or asked already (askLayouts), and a visitor
-   * who stays ends the navigation as refused; then their leave handlers run
-   * and hold it as the region's do. Nothing without a region on screen.
-   */
-  const leaveLayouts = (url, signal) => {
-    if (regionOf(document) === null) return null;
-    if (askLayouts && !leaveAllowed(document, outsideRegion())) {
-      throw Object.assign(new Error(`${url} replaces the layouts, which the visitor kept`), { refused: true, target: new URL(url) });
-    }
-    askLayouts = false; // accepted, or nothing to ask: not again in this leave
-    return untilAborted(leave?.rest() ?? null, signal);
-  };
-
-  /**
-   * insideRegion returns what counts for the leave work and guards of a
-   * navigation in place, which replaces the page region at least: an owner
-   * inside the region on screen, or any owner when there is none.
-   * outsideRegion is the rest, the layouts'.
-   */
-  const insideRegion = () => {
-    const region = regionOf(document);
-    return region === null ? () => true : (owner) => within(owner, region.owner);
-  };
-  const outsideRegion = () => {
-    const region = regionOf(document);
-    return (owner) => region === null || !within(owner, region.owner);
-  };
+  const { take, reset: resetPrefetch } = prefetch;
 
   /**
    * regionSwap returns the page regions of the page on screen and of next,
@@ -326,20 +246,6 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     if (region === null || frame === null || frame !== shownFrame || visitor !== shownVisitor) return null;
     const coming = pageRegion(next, token);
     return coming === null ? null : { live: { start: region.start, end: region.end }, coming, stamp, visitor };
-  };
-
-  /**
-   * untilAborted returns a promise that settles with wait (a promise or
-   * null) or once signal aborts, whichever comes first: an aborted
-   * navigation does not wait for the leave work.
-   */
-  const untilAborted = (wait, signal) => {
-    if (wait === null || !signal) return wait;
-    const { promise, resolve } = Promise.withResolvers();
-    if (signal.aborted) resolve();
-    signal.addEventListener("abort", () => resolve(), { once: true });
-    wait.then(resolve);
-    return promise;
   };
 
   /**
@@ -381,121 +287,19 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     }
   };
 
-  // The pending marks of the navigation under way (design decision 3 of
-  // add-pending-state). begin(link, url) starts a navigation in place to
-  // url, from link or from none (null): link is marked at once, replacing
-  // the mark of an earlier navigation's link, and the html element
-  // pendingDelay ms after the first navigation that is still under way.
-  // end() removes both. A refresh of the page, begin(null, null), leaves
-  // nothing: no leave event, no wait. Any start aborts a refresh under way,
-  // and a navigation drops one the brake holds back.
-  let pendingLink = null;
-  // The leave under way (leave.js), from the first navigation of a leave
-  // until end(); a navigation that replaces one under way reuses it: one
-  // event and one run per leave. Where it starts:
-  // - the event: in prepare, before the fetch, or in begin's microtask when
-  //   that runs first (the Navigation API calls its handler after it on a
-  //   click);
-  // - the handlers, without leave work first: in begin's microtask, after
-  //   the code that navigated returned and the fetch was requested (on a
-  //   click under the Navigation API before the request: the browser runs
-  //   the microtask before it calls the handler);
-  // - the handlers, with leave work first: in prepare, with the event, and
-  //   begin's microtask finds them started.
-  let leave = null;
-  // Once the visitor accepted a leave guard's question, the page is left:
-  // until the navigation ends, a second click or a go is not asked again.
-  let leaving = false;
-  // Whether the layouts' guards ask once the answer shows a body swap: the
-  // navigation's question was asked (mayGo), not skipped, and it is no
-  // back or forward.
-  let askLayouts = false;
-  let pendingTimer = null;
-  /**
-   * typed makes the focused field's waiting write (Lazy, Debounce) and
-   * reports whether it held one. Only the focused field can: change, which a
-   * field gets when it loses the focus, makes its write.
-   */
-  const typed = () => has(document, "activeElement") && pendingWrites.get(get(document, "activeElement"))?.() === true;
-  /**
-   * typedFirst starts a back or forward: the focused field's waiting write
-   * is made first, so the effects of the state left see what was typed.
-   * Once they ran, the URL-state write they caused is dropped: the entry
-   * left keeps its address, and nothing is written to the entry reached.
-   * Then then runs, which shows the entry reached; without a waiting write,
-   * at once. Until then, through the flush of that write (a microtask
-   * later), the traversal wins: a navigation those effects start is not
-   * started (serve returns false). An effect that awaits anything first and
-   * then navigates is past that window: its navigation takes over and the
-   * back or forward is dropped (accepted; the page shown and the address
-   * agree on its destination).
-   */
-  let typing = false;
-  const typedFirst = (then) => {
-    if (!typed()) return then();
-    typing = true;
-    whenFlushed(() => {
-      typing = false;
-      // then runs whatever happens: the driver waits for it. dropWrites
-      // cannot throw, so an error of then hides none.
-      try {
-        dropWrites(document);
-      } finally {
-        then();
-      }
-    });
-  };
-  /**
-   * traversal: a back or forward (typedFirst), else the focused field's
-   * waiting write is made now, so the effects of the page that leaves see
-   * it before the swap.
-   */
-  const begin = (link, url, traversal = false) => {
-    if (!traversal) typed();
-    refreshing.abort();
-    if (url !== null) refreshing.drop();
-    cancelHover(); // nothing waiting is fetched ahead
-    if (url !== null) claim(new URL(url)); // its take finds it after the leave handlers' calls
-    resumeGuard(document);
-    if (pendingLink !== null) clearMark(pendingLink, pendingAttribute, "");
-    pendingLink = link;
-    if (link !== null) setMark(link, pendingAttribute, "");
-    pendingTimer ??= setTimeout(() => {
-      setMark(get(document, "documentElement"), pendingAttribute, "");
-      navigationMarked(document); // a redirect's busy mark ends now (busy.js)
-    }, pendingDelay);
-    // No URL-state write while the navigation is under way (until end).
-    const pause = () => pendingTimer !== null && pauseWrites(document);
-    if (traversal) typedFirst(pause);
-    else pause();
-    // The leave's start, in a microtask: the driver has started the
-    // navigation by then, so a listener or handler that navigates replaces
-    // one fully under way.
-    if (url !== null && leave === null) {
-      leave = createLeave(document, url, dev, insideRegion());
-      queueMicrotask(leave.start);
-    }
-  };
-  const end = () => {
-    leaving = false;
-    askLayouts = false;
-    leave = null;
-    release();
-    resumeWrites(document);
-    rearm(); // the links in view of a page that stays are fetched ahead again
-    clearTimeout(pendingTimer);
-    pendingTimer = null;
-    if (pendingLink !== null) clearMark(pendingLink, pendingAttribute, "");
-    pendingLink = null;
-    clearMark(get(document, "documentElement"), pendingAttribute, "");
-  };
-  // A page restored from the back-forward cache shows no navigation under
-  // way, whatever it was doing when it was left.
-  // Nor a suspended leave guard.
-  window.addEventListener("pageshow", (event) => {
-    if (!event.persisted) return;
-    end();
-    resumeGuard(document);
+  // The navigation under way: its marks, leave and guard questions, and
+  // prepare, which is preparePage with the leave's wait (navigatePending.js).
+  const { prepare, begin, end, typedFirst, typing, busy, mayGo, reload } = createPending(document, {
+    dev,
+    prefetch,
+    stopRefresh: (url) => {
+      refreshing.abort();
+      if (url !== null) refreshing.drop();
+    },
+    preparePage,
+    stateOnly: (url) => stateOnly(url),
+    traverses,
+    loadDocument: (url) => loadDocument(url),
   });
 
   /**
@@ -655,21 +459,8 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     loadAsDocument(document, url, replace);
   };
 
-  /**
-   * reload loads the page again as a document, a real reload (a page the
-   * application made cacheable is fetched again), after the leave guard's
-   * question unless ask is false (a development rebuild); the guard is then
-   * suspended, so the browser does not ask again. It returns whether the
-   * page goes: false when the visitor kept it.
-   */
-  const reload = ({ ask = true } = {}) => {
-    if (ask && !leaving && !(leaving = leaveAllowed(document))) return false;
-    loadDocument(null);
-    return true;
-  };
-
   const refreshing = createRefresh(document, {
-    busy: () => leave !== null,
+    busy,
     active: isActive,
     begin,
     end,
@@ -682,25 +473,6 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     announce,
     reload,
   });
-
-  /**
-   * mayGo reports whether a navigation to url may go ahead: a redirect
-   * (redirect true) and a move within the page are never asked; anything
-   * else asks the visitor when a leave guard is true. how is "inPlace" for
-   * a navigation in place, which asks the guards of the page region on
-   * screen (insideRegion), the layouts' later if they are replaced
-   * (leaveLayouts); "traverse" for a back or forward the browser lets the
-   * runtime cancel, and "document" for a document load, which ask every
-   * guard at once: the browser cannot wait for the answer before it
-   * decides a traversal. By default a page of the list is shown in place.
-   * Once the visitor let the page go (leaving), a second navigation of the
-   * same leave asks nothing, the layouts' guard included.
-   */
-  const mayGo = (url, redirect = false, how = traverses(url) ? "inPlace" : "document") => {
-    if (redirect || movesWithinPage(url, new URL(location.href)) || stateOnly(url) || leaving) return true;
-    askLayouts = how === "inPlace";
-    return (leaving = leaveAllowed(document, how === "inPlace" ? insideRegion() : undefined));
-  };
 
   /**
    * serve gives the page's expressions this navigation (expr.js
@@ -716,7 +488,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
   const serve = (inPlace, backIfAny) => {
     const go = async (to, { replace = false, external = false, redirect = false } = {}) => {
       // The page is leaving that state for a back or forward (typedFirst).
-      if (typing) return false;
+      if (typing()) return false;
       const found = route(to, { external });
       if (found === null) return false;
       // A waiting write of URL state first: the question and the choice
@@ -735,8 +507,9 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * render keys (stateKeys): the drivers then set the signals, fetch
    * nothing, set no pending mark and ask no leave guard. pageOf is the page
    * a URL names, for what the drivers fetch: without fragment and those
-   * keys; entry is an entry's address as written, for their decisions
-   * about entries (entryAddress). flush makes a waiting write before a
+   * keys; entry is an entry's address as written without its fragment, by
+   * which the History driver notes entries (entryAddress). flush makes a
+   * waiting write before a
    * navigation starts; drop forgets it on back and forward. A page whose
    * render got a flash has none (shownFlashed).
    */
@@ -757,7 +530,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     pageOf,
     keys,
     strip: (url, keys) => withoutUrlState(url, keys),
-    entry: (url, keys = []) => entryAddress(url, keys),
+    entry: (url) => entryAddress(url),
     apply: (url) => {
       applyUrl(document, url);
       markLinks(document);

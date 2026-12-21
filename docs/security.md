@@ -654,7 +654,10 @@ for a name, `examples/form_rows` bounds its rows and amounts [`ui/cookie.go`,
   (`ui.Redirect`, `ui.Fail`) does not cover it; the middleware of the form's
   package does: a form is attributed to that chain when it is created, as a
   procedure is, and a submission whose request did not run it is 404 before
-  its body is read, whatever page it was posted to.
+  its body is read, whatever page it was posted to. The page is not
+  checked: a gate that admits a public page by its path admits, at that
+  path, every form its chain covers (`docs/middlewarecode.md`, "A page a
+  gate lets through").
 - Reflection: errors and values are written by templ's escaping on the
   server and as text in the browser; the JSON answer holds only the
   messages, never submitted values. An `<input type="password">` never

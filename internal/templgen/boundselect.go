@@ -335,7 +335,7 @@ func (p *implicitPass) textMark(n *parser.Element) (parser.Attribute, bool) {
 		case *parser.StringExpression:
 			expr, start, end := p.goExpr(c.Expression)
 			if expr != nil && !twiceSafe(p.info, expr) {
-				p.errorAt(expr.Pos(), "an option of a bound select without a value attribute evaluates its text twice, for its mark and as text: write value={ … }, or as its text a variable, a field, a constant or an index of those")
+				p.errorAt(expr.Pos(), "an option of a bound select without a value attribute evaluates its text twice, for its mark and as text, so the text calls nothing: write {{ t := label(c) }} before the option and { t } as its text, or value={ … }")
 				return nil, false
 			}
 			if expr != nil && p.optionType(expr) {

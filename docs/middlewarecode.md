@@ -119,7 +119,9 @@ the visitor in the middleware for the code path too (a gate that passes
 framework paths by path passes the code); keep what must stay private under a
 deeper directory with its own guard; and put the sign-in page's interactive
 parts in a package outside the guarded tree (attached, or of no tree), so the
-page needs none of the root's code. The middleware runs for every fetch and
+page needs none of the root's code; or, for a page that is only forms, mark
+it `//templstack:page csr=false` ("A page a gate lets through", below). The
+middleware runs for every fetch and
 revalidation of a module: a logger logs it, a rate limit counts it, and a
 middleware that sets a cookie sets it on the code answer too.
 
@@ -159,6 +161,51 @@ middleware again. A module that fails
 to load (refused, network) reloads the page at start-up, loads the destination
 as a document in a navigation, and fails a shard's update (`Failed()` says
 `update failed`).
+
+## A page a gate lets through
+
+A root gate with a list of public pages (`/login`, `/setup`) admits those
+pages and refuses everything else, the code requests included. A sign-in
+page of forms alone still uses code: `{ f.Error("Email") }`, `f.Pending()`
+and `f.Failed()` are reactive texts, and a reactive text names its package's
+module as a handler does. In the default page mode such a page names the
+root's module, the gate refuses it, and the runtime reloads the document
+once for the module that failed (at most once a minute), after which the
+page shows without binding: the form still posts, as plain HTML, but every
+first visit loads twice.
+
+Mark such a page `//templstack:page csr=false` (`docs/pageviews.md`): it
+loads no runtime, names no module, opens no live connection and prefetches
+nothing. Its forms post as plain HTML, a failure is the page again with
+status 422, a success a 303, and a flash (`ui.Flash`, `ui.Flashed`) shows
+after either (`docs/forms.md`, "Without JavaScript"). The browser then asks
+for the document, the stylesheet (public, outside every middleware) and what
+the page's own markup links, so the gate's list names the page paths alone,
+compared with `r.URL.Path` (a form posts to `/login?_form=NAME`), and any
+file of the tree the public pages show (an endpoint of the tree is behind
+the gate too).
+
+Admitting a page's path admits every form its chain covers, not only the
+forms the page shows: a form is submitted to any page whose request ran the
+middleware of the form's package (`docs/forms.md`, "Declaring"), and with a
+gate at the root that is every form of the tree no deeper middleware guards.
+`POST /login?_form=account.close` reaches the function of a form of the
+signed-in pages, for a visitor who never signed in. So the gate decides a
+`POST` to a public path by its form as well: the names that page's own forms
+have, read from `r.URL.Query().Get("_form")`, and no `_upload` unless one of
+them takes direct uploads; anything else gets the gate's refusal. Or keep the
+signed-in pages in a directory with a middleware of its own (a
+`//templstack:group` directory adds no URL segment): their forms then answer
+404 at a public page, before the body is read. Either way a form's function
+checks what its visitor may do, as a procedure does: the framework never
+checks that the page shows the form.
+
+Give such a page a layout of its own (`//templstack:page bare csr=false`,
+or a `//templstack:group` directory whose layout is marked
+`//templstack:layout bare`, `docs/routing.md`): a shard of a guarded package
+placed in the root layout is rendered for every page that layout wraps, the
+public ones included, because the gate's chain ran for their request; only
+its later requests (a render again, its live name) are refused.
 
 ## Middleware that guards no code: publiccode
 

@@ -1216,7 +1216,9 @@ way that is always written, or writes an empty one, which would send `""`, no
 bool, on every submission (a hidden input over a `*bool`, where `""` is nil,
 may go without one); `ErrorFor` beside an `id`; and a constant path of either
 that names no field. A hidden input over a `bool` SHALL write `value="true"`,
-`value="false"` or `value={ expr }`, or be bound; none, a bare `value`,
+`value="false"` or `value={ expr }`, or have its value bound (`{ Bind(s)... }`
+of a string signal) or reactive (`{ Attr("value", …)... }`), the value then
+being the signal's, which the author keeps `true` or `false`; none, a bare `value`,
 `value=""`, one inside an `if` (the `else` branch's included) and
 `value?={ … }` SHALL be refused with `a hidden <input> with f.Field() over a
 bool needs a value written outside a condition: value="true" or
@@ -1257,6 +1259,18 @@ checkbox is its initial state").
 #### Scenario: A hidden input over a bool that writes its value
 - **WHEN** a hidden input over a `bool` writes `value="true"` or `value={ kind }`, and one over a `*bool` writes none
 - **THEN** generation accepts each (`internal/templgen` `TestErrors`, the case `formfields`: no error for its lines 30, 31 and 35)
+
+#### Scenario: A hidden input over a bool with an empty value
+- **WHEN** a template writes a hidden `{ signup.Field("Agree")... }` over a `bool` with `value=""`
+- **THEN** generation fails with the same message, at the position of the `Field` call (`internal/templgen` `TestErrors`, the case `formfields`, its line `bad.templ:38:34`)
+
+#### Scenario: A hidden input over a bool bound to a bool signal
+- **WHEN** a template writes a hidden `{ signup.Field("Agree")... }` over a `bool` beside `{ Bind(flag)... }` of a `bool` signal, which writes no `value`
+- **THEN** generation fails with the same message (`internal/templgen` `TestErrors`, the case `formfields`, its line `bad.templ:40:25`)
+
+#### Scenario: A hidden input whose value is bound or reactive
+- **WHEN** a hidden input over a `bool` `Terms` writes `{ Bind(name)... }` of a string signal, or `{ Attr("value", name.Get())... }`, beside `{ signup.Field("Terms")... }`
+- **THEN** generation accepts each and the value is the signal's (`internal/templgen` `TestGolden`, the case `formfields`, `testdata/golden/formfields/fields.templ`, `Bound`: the hidden inputs over `Terms`)
 
 ### Requirement: Field attributes follow errors in place
 In the browser `aria-invalid` and `aria-describedby` of a control written by
@@ -1877,7 +1891,8 @@ alone SHALL generate.
 - **THEN** it is refused with `choiceForm.Values of rejected.choiceInput, whose input has no JavaScript form (the field choiceInput.PurchaseOnly of type *bool)` followed by `: write its controls with f.Field, which gives back what was sent, and read their initial values from a resource whose result the browser holds, or mark the page //templstack:server` (`internal/transpile` `TestRejected`, `testdata/rejected/formvalues.go`, whose expectation names the form's input, the field and its type)
 
 ### Requirement: The author's checked on a radio is its initial state
-On a radio with `f.Field`, a `checked` the author writes SHALL be the radio group's initial state: it
+On a radio with `f.Field`, a `checked` the author writes (bare, `checked?={ cond }`
+or inside an `if`) SHALL be the radio group's initial state: it
 SHALL be written after `Field`'s attributes, and only while the render knows no
 text sent for the field. Once a failed submission sent a text for the field,
 only the radio whose own `value` equals it SHALL be checked, as sent whatever
@@ -1905,8 +1920,13 @@ SHALL write the same markup.
 - **WHEN** a document has two radios of one name both checked, and `/choose` is loaded, then a document submission checks the radio `buyYes` with a value no radio holds (`zz`), then one with the value `true`
 - **THEN** the browser shows only the last of the two checked radios of the document (`r2`); the first render checks the author's `buyNo`; after the failure no radio is checked for `zz`, and only `buyYes` for `true` (`browser/e2e/freshload` `TestSelectShowsTheLastSelected`, the subtests `values no option holds` and `a later and an earlier option`)
 
+#### Scenario: A radio written checked?={ cond } or inside an if
+- **WHEN** a block writes radios `free` with `checked?={ on }` and `pro` with `if !on { checked }`, both with `Choices.Field("Plan")`, for `on` true and false, rendered for no submission, for the failure of another form (`Email=a`), and for the failures that sent `Plan=pro`, `Plan=free`, `Plan=gold`, and `Yes=true` (a failure of this form that did not send `Plan`)
+- **THEN** the checked radio is the author's (`free` for `on`, else `pro`) for the first, second and last, `pro`, `free` and none for the others, and the browser's markup equals the server's each time (`internal/coherence/blocks` `TestFormCheckedCoherence`); the generator writes both forms (`internal/templgen` `TestGolden`, the case `formfields`, `testdata/golden/formfields/fields.templ` `Checked`)
+
 ### Requirement: The author's checked on a checkbox is its initial state
-On a checkbox with `f.Field`, a `checked` the author writes SHALL be written after `Field`'s attributes, and
+On a checkbox with `f.Field`, a `checked` the author writes (bare, `checked?={ cond }`
+or inside an `if`) SHALL be written after `Field`'s attributes, and
 only while the page shows no outcome of THIS form instance: a first render, or
 the failure of another form or another instance. Once the page shows one, a
 failed submission or `ui.Again`'s, `Field` alone SHALL decide the box, as sent:
@@ -1968,3 +1988,11 @@ checked when sent.
 #### Scenario: A box the visitor unchecked, in Chrome
 - **WHEN** `/choose` is loaded, whose `Keep` checkbox the author checks, the visitor unchecks it and submits the form, whose function refuses every submission on another field, and then submits again as the page shows it
 - **THEN** the first render has the box checked, the failure page has it unchecked, and neither submission sent `Keep` (`browser/e2e/freshload` `TestSelectShowsTheLastSelected`, the subtest `a checkbox the visitor unchecked stays unchecked`)
+
+#### Scenario: A checkbox written checked?={ cond } or inside an if
+- **WHEN** a block writes checkboxes `Keep` with `checked?={ on }` and `Lock` with `if on { checked }`, both with `Choices.Field(...)`, for `on` true and false, rendered for no submission, for the failure of another form (`Email=a`), for a failure that sent `Keep=true&Lock=true&Plan=pro`, one that sent `Plan=free` and one that sent `Keep=true&Plan=gold` (a failure of this form that sent only some of the fields)
+- **THEN** the boxes checked are, for `on` true, `Keep` and `Lock` for the first two renders and, for the failures, `Keep` and `Lock`, none and `Keep`; for `on` false, none for the first two and the same as for `on` true for the failures (the boxes sent); the browser's markup equals the server's each time (`internal/coherence/blocks` `TestFormCheckedCoherence`); the generator writes both forms (`internal/templgen` `TestGolden`, the case `formfields`, `testdata/golden/formfields/fields.templ` `Checked`)
+
+#### Scenario: A receive or a function literal inside an operand
+- **WHEN** the generator asks whether `a && <-ch`, `<-ch || a`, `n == <-chi`, `string(rune(<-chi))`, `a && func() bool { return b }()`, `!func() bool { return a }()`, `func(x int) int { return x }(n) == 1` and `m[func() string { return "x" }()]` may be evaluated twice
+- **THEN** it answers no for each, as for a receive or a call alone (`internal/templgen` `TestTwiceSafe`)

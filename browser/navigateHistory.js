@@ -260,13 +260,18 @@ export const installHistory = (document, startPage, patterns, options) => {
         if (key === null) {
           save();
           key = newKey();
-          // A link or form to the page on screen again is the same entry,
-          // as in a normal load, but only while that entry is the current
-          // one: during a pending back the current entry is another page's.
-          // ui.Go and a mutation's redirect push one (docs/redirects.md), as
-          // under the Navigation API.
-          const keys = pages.urlState.keys();
-          const sameEntry = link !== null && markOf(history.state)?.key === shownKey && pages.urlState.entry(address, keys) === pages.urlState.entry(location, keys);
+          // A link or form to the address on screen, as written, is the same
+          // entry, as in a normal load and under the Navigation API: an entry
+          // is its address's text, so one whose pairs, URL-state keys or
+          // fragment differ is another. The address the link asked for
+          // decides, not a redirect's (as for an HTTP redirect), and only
+          // while that entry is the current one: during a pending back the
+          // current entry is another page's. ui.Go and a mutation's redirect
+          // push one (docs/redirects.md), as under the Navigation API. One
+          // case still differs (pre-existing): while an entry the
+          // application pushed is the current one, a link to exactly its
+          // address pushes here and replaces under the Navigation API.
+          const sameEntry = link !== null && markOf(history.state)?.key === shownKey && url.href === location.href;
           index = replacing || sameEntry ? shownIndex : shownIndex + 1;
           if (replacing) replace({ templstack: { key, index } }, address.href);
           else if (sameEntry) remark({ key, index }, address.href);

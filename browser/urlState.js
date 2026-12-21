@@ -484,15 +484,14 @@ export const withoutUrlState = (url, keys) => {
 };
 
 /**
- * entryAddress returns url as a string without its fragment and without
- * the pairs of keys, its other pairs as text and in order: the address of
- * a history entry, for decisions about entries (push or replace). Two
- * addresses whose pairs differ in order are two entries.
+ * entryAddress returns url as a string without its fragment, its pairs as
+ * text and in order: the address of a history entry, by which the History
+ * driver notes the application's entries. Two addresses whose pairs differ
+ * in order are two entries.
  */
-export const entryAddress = (url, keys) => {
+export const entryAddress = (url) => {
   const page = new URL(url.href.replace(/#.*$/, ""));
   const query = pairs(page.search.slice(1))
-    .filter((pair) => !keys.includes(pair.key))
     .map((pair) => pair.text)
     .join("&");
   page.search = query === "" ? "" : `?${query}`;

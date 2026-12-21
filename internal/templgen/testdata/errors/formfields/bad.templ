@@ -35,4 +35,7 @@ templ Bad(kind string) {
 	<input type="hidden" value={ kind } { signup.Field("Agree")... }/>
 	<input type="hidden" value { signup.Field("Agree")... }/>
 	<input type="hidden" if kind != "" { value="true" } else { value="false" } { signup.Field("Agree")... }/>
+	<input type="hidden" value="" { signup.Field("Agree")... }/>
+	{{ flag := State(ctx, kind != "") }}
+	<input type="hidden" { signup.Field("Agree")... } { Bind(flag)... }/>
 }

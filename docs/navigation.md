@@ -67,7 +67,10 @@ or cut over at once (`docs/deploying.md`).
 A click fetches the destination and replaces the document's head region (its
 title and description) and body (the page region alone, when the layouts are the
 same: `docs/layouts.md`), when its head digest matches the current one. The address bar shows the destination, a
-history entry is added, and the markers in the new body (region) are bound as after a normal
+history entry is added (an entry is its address's text, as in a normal load: a link to the
+address on screen, as written, replaces the current entry; a link to any other text adds one, also
+when only the order of its pairs, URL-state keys or a fragment differ, and when a redirect brings
+it back to the address on screen), and the markers in the new body (region) are bound as after a normal
 load; those in the head are not bound again, and scripts in the destination's body
 do not run (such a page needs `data-templstack-reload` or another head; a script of
 the layout learns what was shown from `templstack:navigate`, whose `detail.status` is the

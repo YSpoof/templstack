@@ -10,6 +10,15 @@ type Row struct {
 	Kind string
 }
 
+// Cat is a category an option shows.
+type Cat struct {
+	Name string
+	Kind Kind
+}
+
+// Kind is a string of its own.
+type Kind string
+
 // Profile is a struct a signal holds.
 type Profile struct {
 	Color string

@@ -7,5 +7,7 @@ bad.templ:15:11: an option of a bound select writes its value once, outside a co
 bad.templ:16:19: the value of an option of a bound select has type float64: write a string or an int, whose text the binding compares
 bad.templ:17:3: an option of a bound select whose text is more than one text or one { expr } needs a value attribute: value="text" or value={ expr }
 bad.templ:18:13: the value of an option of a bound select has type float64: write a string or an int, whose text the binding compares
-bad.templ:19:13: an option of a bound select without a value attribute evaluates its text twice, for its mark and as text: write value={ … }, or as its text a variable, a field, a constant or an index of those
-bad.templ:20:13: an option of a bound select without a value attribute evaluates its text twice, for its mark and as text: write value={ … }, or as its text a variable, a field, a constant or an index of those
+bad.templ:19:13: an option of a bound select without a value attribute evaluates its text twice, for its mark and as text, so the text calls nothing: write {{ t := label(c) }} before the option and { t } as its text, or value={ … }
+bad.templ:20:13: an option of a bound select without a value attribute evaluates its text twice, for its mark and as text, so the text calls nothing: write {{ t := label(c) }} before the option and { t } as its text, or value={ … }
+bad.templ:22:13: an option of a bound select without a value attribute evaluates its text twice, for its mark and as text, so the text calls nothing: write {{ t := label(c) }} before the option and { t } as its text, or value={ … }
+bad.templ:23:13: an option of a bound select without a value attribute evaluates its text twice, for its mark and as text, so the text calls nothing: write {{ t := label(c) }} before the option and { t } as its text, or value={ … }

@@ -235,10 +235,12 @@ an `<optgroup>` and the children given to a component:
 - An option's value is its `value` attribute, `value="text"` or `value={ v }`
   of a `string` or an `int` (or a type based on one), compared as written:
   HTML strips no space from a `value`. Without one, its text, stripped and
-  collapsed as HTML does: one text, or one `{ v }` of a variable, a field, a
-  constant or an index of those, which is evaluated twice, for the mark and
-  as text. An option with other content and no `value` is refused at
-  generation.
+  collapsed as HTML does: one text, or one `{ v }` that calls nothing (a
+  variable, a field, a constant, an operator such as `prefix + c.Name`, an
+  index, `*p`, a conversion to a basic type), which is evaluated twice, for
+  the mark and as text. A call there (`{ label(c) }`) is refused: write
+  `{{ t := label(c) }}` before the option and `{ t }`, or `value={ label(c) }`.
+  An option with other content and no `value` is refused at generation.
 - Write no `selected` on an option of a select bound by `Bind`, `BindAt` or
   `BindField`, plain, `selected?={ … }` or inside a conditional attribute:
   generation refuses it (`remove selected from this option: the binding of

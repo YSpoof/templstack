@@ -1,0 +1,23 @@
+package view
+
+import . "github.com/yspoof/templstack/rx"
+
+// OptionTexts binds a select to a signal that holds v, with options whose
+// text is an expression that calls nothing and no value attribute: the
+// mark evaluates the text again, so the option whose text v is holds it,
+// on the server and in the browser alike (optiontext_test.go).
+templ OptionTexts(v, prefix string, cats []Cat, p *string) {
+	{{ shown := State(ctx, true) }}
+	{{ pick := State(ctx, v) }}
+	if shown.Get() {
+		<select { Bind(pick)... }>
+			for _, c := range cats {
+				<option>{ prefix + c.Name }</option>
+			}
+			<option>{ cats[0].Name }</option>
+			<option>{ *p }</option>
+			<option>{ string(cats[0].Kind) }</option>
+			<option>{ prefix + "-" + cats[1].Name }</option>
+		</select>
+	}
+}

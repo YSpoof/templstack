@@ -172,9 +172,8 @@ for (const driver of ["history", "api"]) {
 }
 
 // A link to the address on screen, as written, is fetched and is the same
-// entry under the History driver (as a normal load); the Navigation API
-// driver keeps the navigation's own type, which a browser makes replace
-// for the URL on screen and this fake leaves push.
+// entry under the History driver (as a normal load); under both drivers,
+// with followed keys: navigate.sameEntry.test.mjs.
 test("history: a link to the address on screen as written is fetched and replaces the entry", async (t) => {
   const s = await setupEntries(t, "history", false);
   await s.click("same");

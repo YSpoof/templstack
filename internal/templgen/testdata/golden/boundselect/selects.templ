@@ -44,6 +44,22 @@ templ Options(choices []string, n int) {
 	</select>
 }
 
+// Expressions writes options whose text is an expression without a call, which
+// the mark evaluates again: an operator, an index, a dereference, a
+// conversion to a basic type.
+templ Expressions(prefix string, names []string, i int, p *string, cats []Cat) {
+	{{ color := State(ctx, "x") }}
+	<select { Bind(color)... }>
+		for _, c := range cats {
+			<option>{ prefix + c.Name }</option>
+		}
+		<option>{ names[i] }</option>
+		<option>{ *p }</option>
+		<option>{ string(cats[i].Kind) }</option>
+		<option>{ prefix + "-" + names[i+1] }</option>
+	</select>
+}
+
 // Group writes its children.
 templ Group() {
 	{ children... }
