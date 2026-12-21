@@ -19,7 +19,7 @@ import (
 // form, a capture of type F: b.formAttrs(f), b.formField(f, PATH, KIND,
 // OWN) and b.errorFor(f, PATH, QUIET). KIND is what the server's FormField
 // writes for the element (formControl), as the browser writes it: a field
-// whose text the server never gives back, a bool or a slice, takes kind ""
+// whose text the server never gives back, a slice, takes kind ""
 // (or "name" for a hidden input, "password" for a password input), which
 // writes the same attributes. The
 // path of Field and of ErrorFor is one the generator checked against the
@@ -58,9 +58,9 @@ func (bb *blockBuilder) formSpread(call *ast.CallExpr, sel *ast.SelectorExpr, re
 		kind, own := bb.fieldKind(call, recv, at)
 		bb.allow("form")
 		bb.write("b.formField(" + form + ", " + path + ", " + transpile.Quote(kind) + ", " + own + ")")
-		if k := bb.r.fields[call].kind; k == "select" || k == "textarea" {
-			// What the options and the content show (boundselect.go): the
-			// text sent, whatever the field's type.
+		if k := bb.r.fields[call].kind; k == "select" || k == "textarea" || k == "checked" {
+			// What the options, the content and a radio's initial show
+			// (boundselect.go): the text sent, whatever the field's type.
 			bb.line("b.formBound(" + form + ", " + path + ");")
 		}
 	case "ErrorFor":
@@ -86,7 +86,7 @@ func (bb *blockBuilder) pathStop(call *ast.CallExpr, recv types.Type, at parser.
 		if stop := bb.r.pf.pathStops[call]; stop != "" {
 			bb.fail(at, stop)
 		}
-	case bb.fieldType(formInput(recv), call.Args[0]) == nil:
+	case bb.r.fieldType(formInput(recv), call.Args[0]) == nil:
 		bb.fail(at, fmt.Sprintf(stopFieldPath, types.ExprString(call)))
 	}
 }
@@ -119,16 +119,16 @@ func (bb *blockBuilder) fieldKind(call *ast.CallExpr, recv types.Type, at parser
 		bb.fail(at, stop) // genericforms.go
 		return "", `""`
 	}
-	t := bb.fieldType(formInput(recv), call.Args[0])
+	t := bb.r.fieldType(formInput(recv), call.Args[0])
 	if t == nil {
 		bb.fail(at, fmt.Sprintf(stopFieldPath, what))
 		return "", `""`
 	}
 	slice, isSlice := t.Underlying().(*types.Slice)
 	if field.kind != "checked" {
-		// FieldText gives no text for a bool or a slice.
+		// FieldText gives no text for a slice.
 		switch {
-		case !isSlice && !isBool(t):
+		case !isSlice:
 			return field.kind, `""`
 		case field.kind == "hidden":
 			return "name", `""`
@@ -137,6 +137,9 @@ func (bb *blockBuilder) fieldKind(call *ast.CallExpr, recv types.Type, at parser
 	}
 	if isSlice {
 		t = slice.Elem()
+	}
+	if p, ok := t.Underlying().(*types.Pointer); ok {
+		t = p.Elem() // a choice that may be not made: compared as its element
 	}
 	return "checked", bb.ownText(field, t, what, at)
 }
@@ -199,11 +202,11 @@ func ownCanonical(own string, basic *types.Basic) (string, bool) {
 // fieldType returns the type of the field that arg, the path of a form's
 // Field, names in input: a constant path, or f.Name(rows, i, field) with
 // constant rows and field; nil for any other.
-func (bb *blockBuilder) fieldType(input types.Type, arg ast.Expr) types.Type {
-	if path, ok := bb.r.constString(arg); ok {
+func (r *rewriter) fieldType(input types.Type, arg ast.Expr) types.Type {
+	if path, ok := r.constString(arg); ok {
 		return pathType(input, strings.Split(path, "."))
 	}
-	if path, ok := bb.r.namePath(arg); ok {
+	if path, ok := r.namePath(arg); ok {
 		return pathType(input, strings.Split(path, "."))
 	}
 	return nil

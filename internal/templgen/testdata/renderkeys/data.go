@@ -34,3 +34,9 @@ func shownDialog(add bool, rename string) string {
 
 // twice is a helper that calls f twice during the render.
 func twice(f func() int) int { return 2 * f() }
+
+// stepOptions are the options of a list of steps, the current one a signal.
+type stepOptions struct {
+	Step rx.Signal[int]
+	Edit bool
+}

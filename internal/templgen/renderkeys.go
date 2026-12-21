@@ -64,17 +64,20 @@ type useAt struct {
 var inStatement = useAt{what: "a read in a statement"}
 
 // signalVar is a signal the analysis traces in a template: a key of URL
-// state it declares (key set) in the template named template, a State it
-// declares (state set, statekeys.go), a value Derived from traced signals
-// (from those but States; state set when it is Derived from States
-// alone), or a signal parameter of a component; name is its variable.
+// state it writes (key set) in the template named template, declared in a
+// statement or written where it is used (a component's or a helper's
+// argument, a method's receiver), a State it declares (state set,
+// statekeys.go), a value Derived from traced signals (from those but
+// States; state set when it is Derived from States alone), or a signal
+// parameter of a component (param set); name is its variable, "" for a
+// key written where it is used.
 // read is its first use the browser does not follow, passes the
 // components it is given to, blocks the candidates that read it.
 // dependents are the Derived values of it.
 type signalVar struct {
 	key, name, template string
 	at                  position
-	state               bool
+	state, param        bool
 	read                *keyUse
 	from                []*signalVar
 	dependents          []*signalVar
@@ -108,12 +111,14 @@ type pendingWarn struct {
 }
 
 // renderKeyFile is what the analysis of a file leaves for the rewrite: its
-// declared keys and States, the signal parameters of its templates by
-// name, by index (nil for another parameter), and the warnings waiting on
-// the keys; and, for the walk itself, its statements outside every block
+// keys in source order, also by their Query or QueryFlag call, its
+// declared States, the signal parameters of its templates by name, by
+// index (nil for another parameter), and the warnings waiting on the keys;
+// and, for the walk itself, its statements outside every block
 // (refusePeeks).
 type renderKeyFile struct {
 	keys   []*signalVar
+	calls  map[*ast.CallExpr]*signalVar
 	states []*signalVar
 	params map[string][]*signalVar
 	warns  []pendingWarn
@@ -124,7 +129,7 @@ type renderKeyFile struct {
 // trace returns the analysis of the pass's file, made on first use.
 func (p *implicitPass) trace() *renderKeyFile {
 	if p.f.renderKeys == nil {
-		p.f.renderKeys = &renderKeyFile{params: map[string][]*signalVar{}}
+		p.f.renderKeys = &renderKeyFile{calls: map[*ast.CallExpr]*signalVar{}, params: map[string][]*signalVar{}}
 		p.vars = map[types.Object]*signalVar{}
 	}
 	return p.f.renderKeys
@@ -141,19 +146,21 @@ func (p *implicitPass) self() *types.Package {
 	return nil
 }
 
-// traceParams records the signal parameters of the template name.
+// traceParams records the signal parameters of the template name, and the
+// keys it writes (traceKeys).
 func (p *implicitPass) traceParams(name string) {
 	fd := findFunc([]*ast.File{p.ast}, name)
 	if fd == nil {
 		return
 	}
+	p.traceKeys(fd)
 	var params []*signalVar
 	found := false
 	for _, field := range fd.Type.Params.List {
 		for _, id := range field.Names {
 			var v *signalVar
 			if obj := p.info.Defs[id]; obj != nil && isNamed(obj.Type(), rxPath, "Signal", "Computed") {
-				v, found = &signalVar{}, true
+				v, found = &signalVar{name: id.Name, template: name, param: true}, true
 				p.trace()
 				p.vars[obj] = v
 			}
@@ -163,6 +170,58 @@ func (p *implicitPass) traceParams(name string) {
 	if found {
 		p.trace().params[name] = params
 	}
+}
+
+// traceKeys records each key of URL state the template function fd writes,
+// a Query or QueryFlag call with a constant key, wherever it stands: a
+// statement declares it (declares), or its signal is used where it is
+// written (keyCall).
+func (p *implicitPass) traceKeys(fd *ast.FuncDecl) {
+	ast.Inspect(fd.Body, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok || len(call.Args) < 2 {
+			return true
+		}
+		if name := rxCall(p.info, call); name != "Query" && name != "QueryFlag" {
+			return true
+		}
+		key := p.info.Types[call.Args[1]].Value
+		at, written := p.f.sourcePosition(p.tf.Position(call.Pos()))
+		if key == nil || key.Kind() != constant.String || !written {
+			return true
+		}
+		v, t := &signalVar{key: constant.StringVal(key), template: fd.Name.Name, at: at}, p.trace()
+		t.keys = append(t.keys, v)
+		t.calls[call] = v
+		return true
+	})
+}
+
+// keyCall returns the key x writes, a Query or QueryFlag call (traceKeys),
+// when no statement declares it: its signal is used where it is written.
+func (p *implicitPass) keyCall(x ast.Expr) *signalVar {
+	call, ok := ast.Unparen(x).(*ast.CallExpr)
+	if !ok || p.f.renderKeys == nil {
+		return nil
+	}
+	if v := p.f.renderKeys.calls[call]; v != nil && v.name == "" {
+		return v
+	}
+	return nil
+}
+
+// signalOf returns the traced signal x is: a traced variable, or a key
+// written where it is used (keyCall); nil for any other.
+func (p *implicitPass) signalOf(x ast.Expr) *signalVar {
+	if v := p.vars[p.info.Uses[identOf(x)]]; v != nil {
+		return v
+	}
+	return p.keyCall(x)
+}
+
+// tracing reports whether the file has signals to trace.
+func (p *implicitPass) tracing() bool {
+	return len(p.vars) > 0 || p.f.renderKeys != nil && len(p.f.renderKeys.calls) > 0
 }
 
 // statement records, for n, a {{ }} outside every block, the signals it
@@ -191,16 +250,19 @@ func (p *implicitPass) statement(n *parser.GoCode) {
 }
 
 // declares records the variables that x, a statement (:= or var), declares
-// with Query or QueryFlag and a constant key, with State or LiveState, or
-// with Derived from traced signals.
+// with Query or QueryFlag and a constant key (traceKeys), with State or
+// LiveState, or with Derived from traced signals, and those an assignment
+// (=) gives a key.
 func (p *implicitPass) declares(x ast.Node) {
 	var names []*ast.Ident
 	var values []ast.Expr
+	assigned := false
 	switch x := x.(type) {
 	case *ast.AssignStmt:
-		if x.Tok != token.DEFINE {
+		if x.Tok != token.DEFINE && x.Tok != token.ASSIGN {
 			return
 		}
+		assigned = x.Tok == token.ASSIGN
 		for _, lhs := range x.Lhs {
 			names = append(names, identOf(lhs))
 		}
@@ -221,6 +283,12 @@ func (p *implicitPass) declares(x ast.Node) {
 	}
 	for i, value := range values {
 		obj := p.info.Defs[names[i]]
+		if assigned { // q = Query(...) declares the key only
+			if v, obj := p.keyCall(value), p.info.Uses[names[i]]; v != nil && obj != nil {
+				v.name, p.vars[obj] = obj.Name(), v
+			}
+			continue
+		}
 		if lit, ok := ast.Unparen(value).(*ast.FuncLit); ok && obj != nil {
 			if p.lits == nil {
 				p.lits = map[types.Object]*ast.FuncLit{}
@@ -233,14 +301,10 @@ func (p *implicitPass) declares(x ast.Node) {
 		}
 		switch rxCall(p.info, call) {
 		case "Query", "QueryFlag":
-			key := p.info.Types[call.Args[1]].Value
-			if key == nil || key.Kind() != constant.String {
-				continue
+			if v := p.keyCall(call); v != nil {
+				v.name = obj.Name()
+				p.vars[obj] = v
 			}
-			at, _ := p.f.sourcePosition(p.tf.Position(call.Pos()))
-			v, t := &signalVar{key: constant.StringVal(key), name: obj.Name(), template: p.templateAt(call.Pos()), at: at}, p.trace()
-			t.keys = append(t.keys, v)
-			p.vars[obj] = v
 		case "State", "LiveState":
 			at, _ := p.f.sourcePosition(p.tf.Position(call.Pos()))
 			v, t := &signalVar{name: obj.Name(), at: at, state: true}, p.trace()
@@ -261,17 +325,6 @@ func (p *implicitPass) declares(x ast.Node) {
 	}
 }
 
-// templateAt returns the name of the function of the pass's file that
-// holds pos: the template whose statement it is in.
-func (p *implicitPass) templateAt(pos token.Pos) string {
-	for _, d := range p.ast.Decls {
-		if fd, ok := d.(*ast.FuncDecl); ok && fd.Pos() <= pos && pos < fd.End() {
-			return fd.Name.Name
-		}
-	}
-	return ""
-}
-
 // traced returns the traced signals x names, once each, outside function
 // literals, and those a call of each local literal it names (p.lits) may
 // read (called): x may call it.
@@ -290,8 +343,8 @@ func (p *implicitPass) called(lit *ast.FuncLit) []*signalVar {
 	return out
 }
 
-// collect adds to out the traced signals x names, once each, inside
-// function literals only when nested, and those of the body of each local
+// collect adds to out the traced signals x names or writes (keyCall),
+// once each, inside function literals only when nested, and those of the body of each local
 // literal it names, followed once (seen). A literal given to a call that
 // keeps it for later (keeps), written or named, is not followed: the call
 // does not run it. A Peek names no signal: it is not to be followed;
@@ -307,6 +360,9 @@ func (p *implicitPass) collect(x ast.Node, nested bool, out *[]*signalVar, seen 
 					p.collect(x, nested, out, seen)
 				}
 				return false
+			}
+			if v := p.keyCall(n); v != nil && !slices.Contains(*out, v) {
+				*out = append(*out, v)
 			}
 			if !p.keeps(n) {
 				return true
@@ -336,8 +392,11 @@ func (p *implicitPass) collect(x ast.Node, nested bool, out *[]*signalVar, seen 
 // signals each candidate for a block reads outside function literals: a
 // block that stops renders them once.
 func (p *implicitPass) blockUses() {
+	if !p.tracing() {
+		return
+	}
 	for n := range p.f.candidates {
-		if s := structureStatement(p.f, p.tf, p.ast, n); s != nil && len(p.vars) > 0 {
+		if s := structureStatement(p.f, p.tf, p.ast, n); s != nil {
 			for _, v := range p.traced(s) {
 				v.blocks = append(v.blocks, n)
 			}

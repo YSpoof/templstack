@@ -447,6 +447,22 @@ spreads X with a path the generator cannot follow: write a constant path, or f.N
 spreads X on a checkbox or radio whose value V its field reads as B: write value=B, as a failed submission writes it back
 ```
 
+A YES/NO SELECT THAT MUST BE CHOSEN: a `bool` field reads a disabled placeholder left chosen (nothing sent) as
+`false`, a silent "No". Make the field a `*bool` and refuse nil in the function; the select stays as it is:
+
+```go
+type Offer struct{ PurchaseOnly *bool }
+
+// in the form's function
+if in.PurchaseOnly == nil {
+	return ui.Invalid("PurchaseOnly", "choose one")
+}
+```
+
+The failure page shows the placeholder again (`docs/formfields.md`, "A choice that must be made"). A checkbox stays
+`bool`: unchecked, it sends nothing. A universal page that reads `f.Values` of such a form fails generation (a pointer does
+not travel to the browser): write the controls with `f.Field` alone, or mark the page `//templstack:server`.
+
 ### 3.15 A live shard that carries data
 
 It becomes a live resource and a universal component. `ui.Invalidate` and `ui.InvalidateFor` keep their names and

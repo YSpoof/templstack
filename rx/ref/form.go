@@ -95,7 +95,9 @@ func FormError(ctx context.Context, form any, field string) string {
 // element with its own value or checked, a binding among them; kind
 // "select" and "textarea" write none either, and record the text sent for
 // the path, which marks the option sent and fills an empty textarea
-// (OptionValueRef, BoundTextRef);
+// (OptionValueRef, BoundTextRef), as kind "checked" records it, and that
+// the instance shows an outcome, for the author's checked on a radio or a
+// checkbox (CheckedInitialRef, CheckboxInitialRef);
 // kind "password", for a password input, writes none either, and keeps
 // what was sent for the field out of the outcome the page's table carries
 // (render.FormOutcome.NotePassword). A hidden input gets neither aria attributes nor the marker: kind
@@ -120,7 +122,7 @@ func FormField(ctx context.Context, form any, path, kind string, own any) templ.
 			o.NotePassword(path)
 		}
 	}
-	if kind == "select" || kind == "textarea" {
+	if kind == "select" || kind == "textarea" || kind == "checked" {
 		formBound(ctx, o, path)
 	}
 	if o != nil {
@@ -167,6 +169,7 @@ func formBound(ctx context.Context, o *render.FormOutcome, path string) {
 		rc.Bound("", false)
 	default:
 		rc.Bound(o.FieldSent(path))
+		rc.BoundOutcome()
 	}
 }
 

@@ -151,7 +151,7 @@ func PageBindStorage() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, ">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, ">\n")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -228,5 +228,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of bindstorage.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageBindStorage", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_theme = b.stored(\"l\", (\"theme\"), \"t\", (\"light & \\\"dark\\\"\"));\nconst v_size = b.stored(\"t\", (\"size\"), \"i\", (3n));\nconst v_open = b.snapshot((\"open\"), \"b\", (true));\nconst v_word = $.seed(b.state(\"t\", ((theme) => ((\"\\u00e9 <\" + theme.get()) + \">\"))(v_theme)), null);\nconst v_count = $.seed(b.state(\"i\", ((size) => $.mul(size.get(), 2n))(v_size)), null);\no += \"<input\";\no += b.bind(\"value\", ((theme) => theme)(v_theme), null, \"\");\no += \"> <input type=\\\"number\\\"\";\no += b.bind(\"value\", ((size) => size)(v_size), null, \"debounce:100\");\no += \"> <input type=\\\"checkbox\\\"\";\no += b.bind(\"checked\", ((open) => open)(v_open), null, \"\");\no += \"> <textarea\";\no += b.bind(\"content\", ((word) => word)(v_word), null, \"\");\no += \">\";\no += b.esc(((word) => word.get())(v_word));\no += \"</textarea> <input\";\no += b.bind(\"value\", ((word) => word)(v_word), null, \"\");\no += \"> <input type=\\\"number\\\"\";\no += b.bind(\"value\", ((count) => count)(v_count), null, \"\");\no += \">\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageBindStorage", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_theme = b.stored(\"l\", (\"theme\"), \"t\", (\"light & \\\"dark\\\"\"));\nconst v_size = b.stored(\"t\", (\"size\"), \"i\", (3n));\nconst v_open = b.snapshot((\"open\"), \"b\", (true));\nconst v_word = $.seed(b.state(\"t\", ((theme) => ((\"\\u00e9 <\" + theme.get()) + \">\"))(v_theme)), null);\nconst v_count = $.seed(b.state(\"i\", ((size) => $.mul(size.get(), 2n))(v_size)), null);\no += \"<input\";\no += b.bind(\"value\", ((theme) => theme)(v_theme), null, \"\");\no += \"> <input type=\\\"number\\\"\";\no += b.bind(\"value\", ((size) => size)(v_size), null, \"debounce:100\");\no += \"> <input type=\\\"checkbox\\\"\";\no += b.bind(\"checked\", ((open) => open)(v_open), null, \"\");\no += \"> <textarea\";\no += b.bind(\"content\", ((word) => word)(v_word), null, \"\");\no += \">\\u000a\";\no += b.esc(((word) => word.get())(v_word));\no += \"</textarea> <input\";\no += b.bind(\"value\", ((word) => word)(v_word), null, \"\");\no += \"> <input type=\\\"number\\\"\";\no += b.bind(\"value\", ((count) => count)(v_count), null, \"\");\no += \">\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

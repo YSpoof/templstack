@@ -1,0 +1,16 @@
+package formcheckbox
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Bad(kind string, locked bool, held *bool) {
+	{{ show := State(ctx, false) }}
+	<input type="checkbox" value="true" checked if kind != "" { disabled } { prefs.Field("Keep")... }/>
+	<input type="checkbox" value="true" checked disabled?={ len(kind) > 0 } { prefs.Field("Keep")... }/>
+	<input type="checkbox" value="true" checked disabled?={ show.Get() } { prefs.Field("Keep")... }/>
+	<input type="checkbox" value="true" checked disabled { prefs.Field("Keep")... }/>
+	<input type="checkbox" value="true" checked disabled?={ locked } { prefs.Field("Keep")... }/>
+	<input type="checkbox" value="true" if locked { checked disabled } { prefs.Field("Keep")... }/>
+	<input type="checkbox" value="true" checked disabled?={ !locked || kind == "" } { prefs.Field("Keep")... }/>
+	<input type="checkbox" value="true" checked disabled?={ *held } { prefs.Field("Keep")... }/>
+	<input type="checkbox" value="true" checked disabled?={ can(ctx, "edit") } { prefs.Field("Keep")... }/>
+}

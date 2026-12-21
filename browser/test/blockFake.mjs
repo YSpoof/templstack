@@ -6,7 +6,8 @@
 // functions write. As the HTML parser, it makes <svg> and <math> and what
 // they hold elements of their namespace, and a foreignObject's content HTML
 // again; markup parsed in the context of an element of SVG or MathML
-// (fakeForeign.mjs) starts in its namespace.
+// (fakeForeign.mjs) starts in its namespace. As the HTML parser, it drops
+// the line feed right after <textarea>, <pre> and <listing>.
 
 import { Comment, Element, Text, svgNamespace } from "./fakeDom.mjs";
 
@@ -52,6 +53,7 @@ export const parseFake = (html, context = null) => {
       top().appendChild(el);
       if (!voids.has(el.localName)) stack.push(el);
       i += tag[0].length;
+      if (["textarea", "pre", "listing"].includes(el.localName) && namespace === htmlNamespace && html[i] === "\n") i++;
     } else {
       const end = html.indexOf("<", i) < 0 ? html.length : html.indexOf("<", i);
       top().appendChild(new Text(decode(html.slice(i, end))));

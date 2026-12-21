@@ -189,18 +189,24 @@ export const writeFlag = (query, key, on) => {
 
 /**
  * otherPairs returns the pairs of query (without "?") whose key is none of
- * keys, as text and in order, joined again.
+ * keys, as the server reads them (by key, the values of one key in their
+ * order): each decoded and encoded again, ordered by key, joined. Two
+ * queries that decode to the same pairs, in another order among keys or
+ * with other escapes, give the same text; a pair skipped by the rule keeps
+ * its own.
  */
 const otherPairs = (query, keys) =>
   pairs(query)
     .filter((pair) => !keys.includes(pair.key))
+    .map((pair) => (pair.key === null ? { key: pair.text, text: pair.text } : { key: encodeURIComponent(pair.key), text: `${encodeURIComponent(pair.key)}=${encodeURIComponent(pair.value)}` }))
+    .sort((a, b) => (a.key > b.key) - (a.key < b.key))
     .map((pair) => pair.text)
     .join("&");
 
 /**
  * onlyUrlState reports whether a navigation from current to destination
  * (URLs) changes only URL state of keys: the same origin and path, no
- * fragment, another URL, and the same other pairs, as text and in order.
+ * fragment, another URL, and the same other pairs (otherPairs).
  */
 export const onlyUrlState = (destination, current, keys) => {
   if (keys.length === 0 || destination.origin !== current.origin || destination.pathname !== current.pathname) return false;
@@ -467,12 +473,28 @@ export const dropWrites = (document) => {
 
 /**
  * withoutUrlState returns url as a string without its fragment and without
- * the pairs of keys: the page a URL names, whatever its URL state.
+ * the pairs of keys, its other pairs as otherPairs gives them: the page a
+ * URL names, whatever its URL state, for what is fetched and rendered.
  */
 export const withoutUrlState = (url, keys) => {
   const page = new URL(url.href.replace(/#.*$/, ""));
-  if (keys.length === 0) return page.href;
   const query = otherPairs(page.search.slice(1), keys);
+  page.search = query === "" ? "" : `?${query}`;
+  return page.href;
+};
+
+/**
+ * entryAddress returns url as a string without its fragment and without
+ * the pairs of keys, its other pairs as text and in order: the address of
+ * a history entry, for decisions about entries (push or replace). Two
+ * addresses whose pairs differ in order are two entries.
+ */
+export const entryAddress = (url, keys) => {
+  const page = new URL(url.href.replace(/#.*$/, ""));
+  const query = pairs(page.search.slice(1))
+    .filter((pair) => !keys.includes(pair.key))
+    .map((pair) => pair.text)
+    .join("&");
   page.search = query === "" ? "" : `?${query}`;
   return page.href;
 };

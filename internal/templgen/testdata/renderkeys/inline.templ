@@ -1,0 +1,45 @@
+package renderkeys
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/renderkeys/kit"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Inline writes its keys of URL state where they are used, in no
+// declaration: step given to a component that reads it in a statement,
+// shownInline to one that shows it in a text, read
+// read in a statement, helped given to a helper, boxed given to a
+// component of another package, fielded given to a struct's field, flagged
+// a presence flag read in a statement.
+//
+//templstack:page
+templ Inline() {
+	@inlineSteps(Query(ctx, "step", 1), false)
+	@Shown(Query(ctx, "shownInline", 1))
+	{{ n := Query(ctx, "read", 1).Get() }}
+	{{ off := offset(Query(ctx, "helped", 1)) }}
+	<p>{ strconv.Itoa(n + off) }</p>
+	@kit.SearchBox(Query(ctx, "boxed", ""))
+	{{ o := stepOptions{Step: Query(ctx, "fielded", 1)} }}
+	@stepsOf(o)
+	{{ open := QueryFlag(ctx, "flagged").Get() }}
+	<p>{ strconv.FormatBool(open) }</p>
+}
+
+// inlineSteps reads its parameter in a statement, which gives it to a
+// struct of options, and sets it in a handler.
+templ inlineSteps(step Signal[int], edit bool) {
+	{{ opts := stepOptions{Step: step, Edit: edit} }}
+	@stepsOf(opts)
+	<button { on.Click(func() { step.Set(2) })... }>Next</button>
+}
+
+// stepsOf shows the current step.
+templ stepsOf(o stepOptions) {
+	<p>{ strconv.Itoa(o.Step.Get()) }</p>
+}

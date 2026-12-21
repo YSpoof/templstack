@@ -15,7 +15,7 @@ import { navigateWith } from "./expr.js";
 import { createPrefetch, forgetPages, preloadOf } from "./prefetch.js";
 import { mayLeave as leaveAllowed, resumeGuard } from "./guard.js";
 import { adoptVisitor, createEntry, markTraversal } from "./snapshot.js";
-import { applyUrl, dropWrites, flushWrites, onlyUrlState, pauseWrites, resumeWrites, setAddressWriter, stateKeys, withoutUrlState } from "./urlState.js";
+import { applyUrl, dropWrites, entryAddress, flushWrites, onlyUrlState, pauseWrites, resumeWrites, setAddressWriter, stateKeys, withoutUrlState } from "./urlState.js";
 import { holdKept, keepReport, keptAcross, leaveKept } from "./keepPage.js";
 import { focusOutside, pageRegion, pendingAttribute, refocusKept, swapPage, swapRegion } from "./navigateSwap.js";
 import { createRefresh } from "./navigateRefresh.js";
@@ -734,10 +734,11 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * changes only the URL state of the page on screen, and none of its
    * render keys (stateKeys): the drivers then set the signals, fetch
    * nothing, set no pending mark and ask no leave guard. pageOf is the page
-   * a URL names, for the drivers' comparisons: without fragment and those
-   * keys. flush makes a waiting write before a navigation starts; drop
-   * forgets it on back and forward. A page whose render got a flash has
-   * none (shownFlashed).
+   * a URL names, for what the drivers fetch: without fragment and those
+   * keys; entry is an entry's address as written, for their decisions
+   * about entries (entryAddress). flush makes a waiting write before a
+   * navigation starts; drop forgets it on back and forward. A page whose
+   * render got a flash has none (shownFlashed).
    */
   const keys = () => (shownFlashed ? [] : stateKeys(document));
   const stateOnly = (url) => onlyUrlState(url, new URL(location.href), keys());
@@ -756,6 +757,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     pageOf,
     keys,
     strip: (url, keys) => withoutUrlState(url, keys),
+    entry: (url, keys = []) => entryAddress(url, keys),
     apply: (url) => {
       applyUrl(document, url);
       markLinks(document);

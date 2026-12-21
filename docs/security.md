@@ -635,9 +635,16 @@ for a name, `examples/form_rows` bounds its rows and amounts [`ui/cookie.go`,
 - Input: the URL-encoded body, or `multipart/form-data` for a form with a
   file field only (`docs/forms.md`), decoded strictly into the input type
   (`docs/formfields.md`, "Names and types");
-  every name must be a field, a single field given once, a bool one of three
-  values, UTF-8 throughout; 1 MiB, 1000 fields, 256-byte names. A refusal is
-  a plain 400 without the reason, which may hold what was sent.
+  every name must be a field, a single field given once, UTF-8 throughout;
+  1 MiB, 1000 fields, 256-byte names. A refusal is a plain 400 without the
+  reason, which may hold what was sent. A value of a declared field that
+  does not parse (a number, a bool other than `on`, `true` and `false`) is a
+  field error: 422, the function does not run. An absent field is its zero
+  value: an absent `bool` is `false`, which a forged request, or a select
+  left on a disabled placeholder, sends by sending nothing. A field that
+  decides something must not be a plain `bool` behind a select: make it a
+  `*bool` and refuse nil (`docs/formfields.md`, "A choice that must be
+  made").
 - The destination after success without `cx.Redirect` is the page's own URL,
   which the visitor wrote: its query is escaped as a redirect rule escapes
   one, and a URL that no destination can hold (over 4096 bytes) is a 414

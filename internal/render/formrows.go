@@ -12,7 +12,8 @@ import (
 // name to a row's field, and it checks the grammar first.
 
 // collectRow returns the leaves of the row struct t of the row field
-// rows, at depth: scalars and named scalars only, each named so that its
+// rows, at depth: scalars, named scalars and pointers to them only
+// (scalarKind), each named so that its
 // name with the index 999 fits FormNameBytes.
 func collectRow(t reflect.Type, rows string, depth int) (map[string]FormField, error) {
 	switch {
@@ -30,15 +31,14 @@ func collectRow(t reflect.Type, rows string, depth int) (map[string]FormField, e
 		if err := checkField(f, path); err != nil {
 			return nil, err
 		}
-		switch kind := f.Type.Kind(); kind {
-		case reflect.String, reflect.Int, reflect.Float64, reflect.Bool:
-			if n := len(rows) + len(".999.") + len(f.Name); n > FormNameBytes {
-				return nil, fmt.Errorf("field %s is named in %d bytes in row 999: a name is at most %d", path, n, FormNameBytes)
-			}
-			leaves[f.Name] = FormField{index: []int{i}, kind: kind, rows: rows}
-		default:
-			return nil, fmt.Errorf("field %s has type %s: a row's field is a string, int, float64 or bool, or a named type of one; a row holds no struct, slice or file%s", path, f.Type, convertClause(f.Type))
+		kind, pointer, ok := scalarKind(f.Type)
+		if !ok {
+			return nil, fmt.Errorf("field %s has type %s: a row's field is a string, int, float64 or bool, a pointer to an int, float64 or bool, or a named type of one; a row holds no struct, slice or file%s", path, f.Type, convertClause(f.Type))
 		}
+		if n := len(rows) + len(".999.") + len(f.Name); n > FormNameBytes {
+			return nil, fmt.Errorf("field %s is named in %d bytes in row 999: a name is at most %d", path, n, FormNameBytes)
+		}
+		leaves[f.Name] = FormField{index: []int{i}, kind: kind, pointer: pointer, rows: rows}
 	}
 	return leaves, nil
 }

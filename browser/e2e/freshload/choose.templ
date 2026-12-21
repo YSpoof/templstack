@@ -1,0 +1,53 @@
+package freshload
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Choose is a form of two selects with a form's Field: the first starts at
+// a disabled placeholder, the author's selected, the second ends with one;
+// and of two textareas with a form's Field and content of their own, the
+// first starting with a line break; of two radios, the later one checked
+// by its author; and of a checkbox its author checks. Every submission fails, so the page shows what
+// was sent. Below the form, a block the button renders again holds two
+// bound textareas whose content starts with a line break.
+//
+//templstack:page
+templ Choose() {
+	{{ v := choose.Values(Pick{Note: "\nfirst line"}) }}
+	@ui.Head() {
+		<title>Choose</title>
+	}
+	<form id="choose" { choose.Attrs()... }>
+		<select id="record" { choose.Field("Record")... }>
+			<option value="" disabled selected>Choose a record</option>
+			<option value="a">a</option>
+			<option value="b">b</option>
+		</select>
+		<select id="late" { choose.Field("Late")... }>
+			<option value="x">x</option>
+			<option value="" disabled selected>Choose one</option>
+		</select>
+		<textarea id="note" { choose.Field("Note")... }>{ v.Note }</textarea>
+		<textarea id="other" { choose.Field("Other")... }>second</textarea>
+		<input type="radio" id="buyYes" value="true" { choose.Field("Buy")... }/>
+		<input type="radio" id="buyNo" value="false" checked { choose.Field("Buy")... }/>
+		<input type="checkbox" id="keep" value="true" checked { choose.Field("Keep")... }/>
+		<span class="recordError" { choose.ErrorFor("Record")... }>{ choose.Error("Record") }</span>
+		<button>Save</button>
+	</form>
+	{{ round := State(ctx, 0) }}
+	{{ typed := State(ctx, "\nlead") }}
+	{{ kept := State(ctx, "\nlead") }}
+	<button type="button" id="again" { on.Click(func() { round.Set(round.Get() + 1) })... }>Again</button>
+	if round.Get() >= 0 {
+		<p id="round">{ strconv.Itoa(round.Get()) }</p>
+		<textarea id="typed" { Bind(typed)... }>{ "\nlead" }</textarea>
+		<textarea id="kept" { Bind(kept)... }>{ "\nlead" }</textarea>
+	}
+}

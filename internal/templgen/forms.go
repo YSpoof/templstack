@@ -231,6 +231,13 @@ func (r *rewriter) formControl(call *ast.CallExpr, sel *ast.SelectorExpr, recv t
 		return fieldSpread{}, false
 	}
 	switch typ = strings.ToLower(typ); {
+	case typ == "hidden" && (!el.fixed["value"] || el.values["value"] == `""`) && !bound["value"] && !reactive["value"] && isBool(r.fieldType(formInput(recv), call.Args[0])):
+		// Without a value written always, or with an empty one, it may
+		// send "", which no bool decodes: every submission would fail on
+		// a control the visitor cannot see. value?={ … } writes an empty
+		// value or none; if/else is not proven to write one.
+		r.errorAt(call.Pos(), `a hidden <input> with `+what+` over a bool needs a value written outside a condition: value="true" or value="false", the value the form carries, or for a computed one value={ strconv.FormatBool(x) } (with none, or an empty one, it sends "", which is no bool)`)
+		return fieldSpread{}, false
 	// A hidden input is no control a visitor fixes: no aria attributes.
 	case typ == "hidden" && (el.attrs["value"] || bound["value"] || reactive["value"]):
 		return fieldSpread{"name", "", el}, true

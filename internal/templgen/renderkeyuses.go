@@ -2,6 +2,7 @@ package templgen
 
 import (
 	"go/ast"
+	"go/token"
 	"go/types"
 	"strings"
 )
@@ -19,9 +20,10 @@ var seedFuncs = map[string]bool{"State": true, "LiveState": true}
 // every one but inside a function literal, a marker or a Peek (but what
 // a Peek's receiver reads on the way: peekedReads), and the
 // signal itself given to a component, which is judged by the component's
-// own uses (passes).
+// own uses (passes). A key written where it is used (keyCall) is used
+// there as a variable of it would be.
 func (p *implicitPass) uses(x ast.Node) {
-	if len(p.vars) == 0 {
+	if !p.tracing() {
 		return
 	}
 	p.usesAt(x, inStatement)
@@ -30,12 +32,20 @@ func (p *implicitPass) uses(x ast.Node) {
 // usesAt is uses, for x standing at where: inside the seed of a State,
 // the argument of a helper or of a component, which a use inside keeps.
 func (p *implicitPass) usesAt(x ast.Node, where useAt) {
-	seeds := map[ast.Expr]string{} // the State calls x assigns, with their variable
+	seeds := map[ast.Expr]string{}    // the State calls x assigns, with their variable
+	assigned := map[*ast.Ident]bool{} // the variables an assignment (=) sets: no read
 	ast.Inspect(x, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.FuncLit:
 			return false
+		case *ast.ExprStmt: // a key written alone, used nowhere
+			if p.keyCall(n.X) != nil {
+				return false
+			}
 		case *ast.AssignStmt:
+			for _, lhs := range n.Lhs {
+				assigned[identOf(lhs)] = n.Tok == token.ASSIGN
+			}
 			for i, rhs := range n.Rhs {
 				if len(n.Lhs) == len(n.Rhs) {
 					seeds[ast.Unparen(rhs)] = types.ExprString(n.Lhs[i])
@@ -58,8 +68,11 @@ func (p *implicitPass) usesAt(x ast.Node, where useAt) {
 			if _, marker := markers[name]; marker {
 				return false
 			}
+			if v := p.keyCall(n); v != nil {
+				p.read(v, types.ExprString(n), n, where)
+			}
 			if sel, ok := ast.Unparen(n.Fun).(*ast.SelectorExpr); ok {
-				if v := p.vars[p.info.Uses[identOf(sel.X)]]; v != nil {
+				if v := p.signalOf(sel.X); v != nil {
 					p.read(v, types.ExprString(n), n, where)
 					return false
 				}
@@ -88,7 +101,7 @@ func (p *implicitPass) usesAt(x ast.Node, where useAt) {
 				p.usesAt(n.Fun, where)
 			}
 			for i, arg := range n.Args {
-				if v := p.vars[p.info.Uses[identOf(arg)]]; isComponent && v != nil {
+				if v := p.signalOf(arg); isComponent && v != nil {
 					p.pass(v, n, i)
 				} else {
 					p.usesAt(arg, inner)
@@ -96,7 +109,7 @@ func (p *implicitPass) usesAt(x ast.Node, where useAt) {
 			}
 			return false
 		case *ast.Ident:
-			if v := p.vars[p.info.Uses[n]]; v != nil {
+			if v := p.vars[p.info.Uses[n]]; v != nil && !assigned[n] {
 				p.read(v, n.Name, n, where)
 			}
 		}

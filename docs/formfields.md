@@ -7,13 +7,15 @@ form itself, its answers and the runtime are in `docs/forms.md`.
 
 A field's name in the form is its Go field name; a field of a nested struct
 is `Outer.Inner` (`Address.City`). Field types: `string`, `int`, `float64`,
-`bool`, named types of these, slices of `string`, `int` or `float64` (every
+`bool`, named types of these, `*bool`, `*int` and `*float64` (a choice that
+may be not made: "A choice that must be made"), slices of `string`, `int` or `float64` (every
 value of a repeated name, in order), the file fields of "File uploads"
 (`docs/forms.md`), the stored files of `docs/directuploads.md`,
 slices of structs (the rows of "Rows", `Items.0.Description`), and structs of
 these, at most 8 levels.
 Fields are exported, named in ASCII and untagged; embedded fields, slices of
-bools and other types are refused at start, `int64` among them: an
+bools, `*string` and other pointers (to a struct, a slice, a pointer), and
+other types are refused at start, `int64` among them: an
 application whose ids are `int64` declares an `int` field and converts at the
 boundary (`int64(f.ID)`); `int` is 64 bits on the 64-bit platforms (amd64,
 arm64). Unsigned types, `uint64` among them, are refused too, and the start-up
@@ -27,15 +29,73 @@ Only the body gives values, never the query (the query belongs to the page).
 | `string` | the text as sent |
 | `int` | empty is 0; spaces trimmed, `-?[0-9]+` within 64 bits, `042` allowed |
 | `float64` | empty is 0; spaces trimmed, an HTML valid floating-point number, finite |
-| `bool` | `on` or `true`: true; `false` or absent: false |
+| `bool` | `on` or `true`: true; `false` or absent: false; any other text, the empty one too, does not parse |
+| `*bool`, `*int`, `*float64` | absent or empty (spaces trimmed for a number): nil; any other text by the rule of the type it points to, a bad one that type's field error |
 
-A number that does not parse is a field error, `is not a whole number` or
-`is not a number`, and the function does not run. Anything only a crafted
+A value that does not parse is a field error, `is not a whole number`,
+`is not a number` or `is not yes or no`, and the function does not run: the
+answer is 422, the form shown again with the error at the field and the
+text sent (a text-like input shows it as typed; a select whose options hold
+none of it keeps your `selected`), never coerced. Anything only a crafted
 request makes is 400 before it runs: a name that is no field, a single field
-given twice, a bool value other than the three, invalid UTF-8, a malformed
-body. A body is at most 1 MiB and 1000 fields (413), a name at most 256 bytes
+given twice, a row index that breaks the rule of "Rows" (`docs/forms.md`),
+text sent for a file field, invalid UTF-8, a malformed body. No control
+`Field` writes sends those; one idiom of hand-written forms does and is
+refused: a hidden input before a checkbox of the same name
+(`<input type="hidden" name="Terms" value="false"><input type="checkbox"
+name="Terms">`) sends the field twice, a 400. Write the checkbox alone over a
+`bool`: unchecked, it sends nothing, which is `false`. A body is at most 1 MiB and 1000 fields (413), a name at most 256 bytes
 (400). Only `application/x-www-form-urlencoded`, UTF-8; `multipart/form-data`
 is 415, unless the form has a file field ("File uploads").
+
+## A choice that must be made
+
+An absent `bool` is `false` and an absent number `0`: a select whose
+disabled placeholder is still chosen sends nothing, so a plain `bool` cannot
+tell "No" from "not chosen". A field that decides something (a yes/no that
+changes what is saved, a quantity) and must be chosen is a pointer, nil when
+nothing was chosen:
+
+```go
+type Offer struct{ PurchaseOnly *bool }
+
+var offer = ui.NewForm("shop.offer", func(cx *ui.Cx, in Offer) error {
+	if in.PurchaseOnly == nil {
+		return ui.Invalid("PurchaseOnly", "choose one")
+	}
+	save(*in.PurchaseOnly)
+	return nil
+})
+```
+
+```templ
+<select { offer.Field("PurchaseOnly")... }>
+	<option value="" disabled selected>Choose…</option>
+	<option value="true">Yes</option>
+	<option value="false">No</option>
+</select>
+<span { offer.ErrorFor("PurchaseOnly")... }>{ offer.Error("PurchaseOnly") }</span>
+```
+
+- After the failure the placeholder shows again, and so it does for a text
+  no option holds (`maybe` is `is not yes or no`).
+- A checkbox wants `bool`: an unchecked box sends nothing, which a `*bool`
+  reads as nil, never `false`. A select or a radio group that must be chosen
+  wants `*bool` (or `*int`, `*float64`).
+- After `ui.Again` a nil field shows nothing, as a field not sent: your
+  `selected`, `checked` or content stays; a pointer to a value shows that
+  value as its type writes it (`false`, `0`).
+- `*string` is refused: an empty text field sends `""`, which a `string`
+  already holds.
+- The browser holds no pointer: a universal page that reads such a form's
+  input (`f.Values`) fails `templstack generate` (`… whose input has no
+  JavaScript form (the field Offer.PurchaseOnly of type *bool): write its
+  controls with f.Field, which gives back what was sent, …`), as any
+  construct the browser cannot render. Write the controls with `Field`
+  alone, their initial values (`selected`, `checked`) from a resource, or
+  keep the page on the server with `//templstack:server`. `Field`,
+  `ErrorFor`, `Error` and `Attrs` of the form render in the browser as for
+  any form.
 
 ## Writing a control: `Field` and `ErrorFor`
 
@@ -54,15 +114,15 @@ instance that the page shows, what the visitor sent there:
 
 | Element | Writes |
 | --- | --- |
-| `<input>` of a text-like type (`text`, `email`, `number`, `hidden`, none...) | `value`: the text sent, as typed (`0`, `042`, and `abc` beside `is not a whole number`); nothing for a sensitive field |
-| `<input type="checkbox">`, `type="radio"` | `checked` when the field's name was sent with its own `value` (`on` without one); in a checkbox group over a slice, each box sent |
+| `<input>` of a text-like type (`text`, `email`, `number`, `hidden`, none...) | `value`: the text sent, as typed (`0`, `042`, `abc` beside `is not a whole number`, `maybe` beside `is not yes or no`); nothing for a sensitive field |
+| `<input type="checkbox">`, `type="radio"` | `checked` when the field's name was sent with its own `value` (`on` without one); in a checkbox group over a slice, each box sent. The `checked` your radio writes, the group's initial value, stays while nothing was sent for the field; once a text was sent only the radio that holds it is checked, none for a text no radio holds, so a second save sends nothing the visitor did not choose (over a `*bool`, nil). The `checked` your checkbox writes (a stored value, a default) stays while the page shows no outcome of its form (a first render, another form's failure); once it shows one the box shows what was sent: checked when it was, unchecked when it was not, so a box the visitor unchecked stays unchecked and the next save does not send it. A box written `disabled` (or `disabled?={ cond }` true in that render) sends nothing the visitor chose and keeps your `checked`. Generation reads a literal `disabled` and `disabled?={ cond }` whose `cond` calls nothing, which it evaluates again (`!s.Editable`, `a \|\| b`, `n == 0`, `*p`, an index, a conversion to a basic type); a call there (`can(ctx, "edit")`, `s.Locked()`) is an error: write `{{ ro := can(ctx, "edit") }}` before the element and `disabled?={ ro }`. A `disabled` inside an `if`, also the one that writes `checked`, is an error too, and a `disabled` from a spread is not seen: the box counts as enabled |
 | `<input type="password">`, `type="file"` | no value: a password is never written back, sensitive or not (below), and a file input always comes back empty |
-| `<select>` | `selected` on the first option whose value is the text sent, as sent, whatever the field's type (a `bool` field's `false`, `true` or `on`, an `int` field's text as typed), none when no option holds it. The `selected` your options write (`selected?={ c == initial.Plan }`: an edit form's initial value, or a disabled placeholder) holds while nothing was sent for the field, also after a failure that did not send it, and gives way to the option sent, or to none when the text sent matches no option (the browser then shows the first enabled one); options a block inside the select renders (an `if` or a `for` over state) keep the author's after a failure too: put the whole select inside the block, or keep the options outside one ("A bound select or textarea", `docs/bindings.md`) |
-| `<textarea>` | the text sent as its content, when the template leaves it empty; content you write (`{ v.Notes }` from `f.Values`) stays |
+| `<select>` | `selected` on the first option whose value is the text sent, as sent, whatever the field's type (a `bool` field's `false`, `true` or `on`, an `int` field's text as typed), none when no option holds it. The `selected` your options write (`selected?={ c == initial.Plan }`: an edit form's initial value, or a disabled placeholder) stays unless an earlier option holds the text sent: while nothing was sent for the field, after a failure that did not send it, and after one that sent a text no option holds (a record deleted since the page loaded, a forged id: the placeholder shows again, never the first enabled option, so a second save cannot move the record silently). An option after it that holds the text sent is selected too, and the browser shows the last selected option of a select (HTML's selectedness rule, also after `form.reset()`). All this outside a block: options a block inside the select renders (an `if` or a `for` over state) are the block's, never marked, and the `selected` their author writes is written as it is, after a failure too: put the whole select inside the block, or keep the options outside one ("A bound select or textarea", `docs/bindings.md`). A `<select multiple>` is not marked after a failure: its options keep the `selected` they write |
+| `<textarea>` | the text sent as its content, when the template leaves it empty; content you write (`{ v.Notes }` from `f.Values`) stays, whole: the generator writes one line feed before it, which HTML drops after `<textarea>`, so content that starts with a line break keeps it |
 
 After `ui.Again` the input is the function's, not what was sent, and the
 controls show its values: a text-like input the field's value (a number in
-its shortest form), a select the option of the field's value as the same
+its shortest form, a `bool` as `true` or `false`), a select the option of the field's value as the same
 form writes it (a `bool` field's `true` or `false`), a checkbox or radio
 checked when its own value decodes to the field's value. The zero value
 shows only for a field the submission sent (`0`, `false`: the visitor's
@@ -155,8 +215,9 @@ prefers to carry `aria-invalid`, is the author's.
   there (`Progress`, `Sent` and `Total` 0). Anything else, `f.Values`,
   `f.At` or `f.Name` in the helper's body included, stops the view or the
   block, naming what is allowed.
-- An element's own `value` (a text-like input) or `checked` wins: `Field`
-  writes none then. So do a binding spread on it (`Bind`, `BindAt`,
+- An element's own `value` (a text-like input) wins: `Field` writes none
+  then; a checkbox's or radio's own `checked` is the field's initial value
+  (the table above). So do a binding spread on it (`Bind`, `BindAt`,
   `BindField`, with or without `Lazy` or `Debounce`, and `BindGroup`) and a
   reactive `Attr("value", ...)` or `Attr("checked", ...)`: `Field` writes the
   name and the aria attributes only. An edit form writes `value={ v.Name }`
@@ -171,7 +232,15 @@ prefers to carry `aria-invalid`, is the author's.
   attribute (`Attr("type", ...)`), and the same for the `value` of a
   checkbox or radio; on an `<input>` whose binding or reactive `value` or
   `checked` is written inside a condition (`if edit { { Bind(s)... } }`);
-  and `ErrorFor` beside an `id`. A show-password toggle
+  and `ErrorFor` beside an `id`; and a hidden `<input>` over a `bool`
+  without a `value` of its own written outside a condition, or with an
+  empty one (a bare `value`, `value=""`; one inside an `if`, also one in
+  each branch of an `if`/`else`, or `value?={ … }`, may write none or an
+  empty one), which would send `""`, no bool, on every submission: write
+  `value="true"` or `value="false"`, the value the form carries, or a
+  computed one as `value={ strconv.FormatBool(x) }`, which a failure
+  leaves as it is (a hidden input over a `*bool` may go without one: `""`
+  is nil). A show-password toggle
   is written in the explicit style, its `name` and `value` by hand. An input
   that gets its `type` from attributes passed in (`{ attrs... }`) cannot be
   seen at generation: only `ui.Sensitive` keeps its password out of the

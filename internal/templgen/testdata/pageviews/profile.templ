@@ -20,7 +20,7 @@ templ ProfilePage() {
 		<input type="number" { profile.Field("Age")... }/>
 		<input type="checkbox" value="true" { profile.Field("Agree")... }/>
 		<input type="text" { profile.Field("Tags")... }/>
-		<input type="hidden" { profile.Field("Agree")... }/>
+		<input type="hidden" value="true" { profile.Field("Agree")... }/>
 		<input type="hidden" { profile.Field("Role")... }/>
 		<input type="checkbox" value="go" { profile.Field("Tags")... }/>
 		<input type="radio" value={ in.Role } { profile.Field("Role")... }/>

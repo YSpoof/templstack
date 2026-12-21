@@ -2,19 +2,24 @@ route tree cmd/templstack/testdata/renderkeys
 /dialog  github.com/yspoof/templstack/cmd/templstack/testdata/renderkeys.Dialog  SSR+CSR
 /home  github.com/yspoof/templstack/cmd/templstack/testdata/renderkeys.Home  SSR+CSR
   render key "page" (at cmd/templstack/testdata/renderkeys/home.templ:14:13): page.Get(), a read in a statement (at cmd/templstack/testdata/renderkeys/home.templ:15:10): a link, a GET form or a history move that changes it renders the page again
+/order  github.com/yspoof/templstack/cmd/templstack/testdata/renderkeys.Order  SSR: has an expression the browser cannot run: calling Query is not supported in a reactive expression (at order.templ:16:13)
+  render key "step" (at cmd/templstack/testdata/renderkeys/order.templ:16:13): step.Get() in orderBody, a read in a statement (at cmd/templstack/testdata/renderkeys/order.templ:21:10): a link, a GET form or a history move that changes it renders the page again
 /search  github.com/yspoof/templstack/cmd/templstack/testdata/renderkeys.Search  SSR+CSR
   render key "q" (at cmd/templstack/testdata/renderkeys/search.templ:14:10): v.Get() in Results, the seed of State shown, through v, a Derived of it (at cmd/templstack/testdata/renderkeys/search.templ:23:25): a link, a GET form or a history move that changes it renders the page again
-pages: 3; SSR+CSR: 3 (0 navigate through the server); ssr=false: 0; csr=false: 0; server: 0 (views navigate after ui.ServerNavigation(false) only); marked //templstack:server: 0 (todo: 0); not universal: 0
-universal rule: 3 of 3 pages universal; 0 marked //templstack:server (0 todo); 0 not universal; components marked //templstack:server: 0
+pages: 4; SSR+CSR: 3 (0 navigate through the server); ssr=false: 0; csr=false: 0; server: 1 (views navigate after ui.ServerNavigation(false) only); marked //templstack:server: 0 (todo: 0); not universal: 1
+universal rule: 3 of 4 pages universal; 0 marked //templstack:server (0 todo); 1 not universal; components marked //templstack:server: 0
 components of github.com/yspoof/templstack/cmd/templstack/testdata/renderkeys
 Dialog  browser
 Filter  browser
   render key "tag" (at cmd/templstack/testdata/renderkeys/home.templ:22:12): tag.Get(), a read in a statement (at cmd/templstack/testdata/renderkeys/home.templ:23:14): a link, a GET form or a history move that changes it renders the page again
 Home  browser
 Layout  server: writes a doctype (at cmd/templstack/testdata/renderkeys/app.templ:9:2)
+Order  server: has an expression the browser cannot run: calling Query is not supported in a reactive expression (at cmd/templstack/testdata/renderkeys/order.templ:16:13)
 Results  browser
 Search  browser
-components rendered in the browser: 5 of 6
+orderBody  browser
+components rendered in the browser: 6 of 8
 {"tree":"cmd/templstack/testdata/renderkeys","pattern":"/dialog","component":"github.com/yspoof/templstack/cmd/templstack/testdata/renderkeys.Dialog","verdict":"SSR+CSR","reason":"","stops":[]}
 {"tree":"cmd/templstack/testdata/renderkeys","pattern":"/home","component":"github.com/yspoof/templstack/cmd/templstack/testdata/renderkeys.Home","verdict":"SSR+CSR","reason":"","stops":[],"renderKeys":[{"key":"page","file":"cmd/templstack/testdata/renderkeys/home.templ","line":14,"col":13,"use":"page.Get(), a read in a statement","useFile":"cmd/templstack/testdata/renderkeys/home.templ","useLine":15,"useCol":10}]}
+{"tree":"cmd/templstack/testdata/renderkeys","pattern":"/order","component":"github.com/yspoof/templstack/cmd/templstack/testdata/renderkeys.Order","verdict":"SSR: has an expression the browser cannot run: calling Query is not supported in a reactive expression (at order.templ:16:13)","reason":"","stops":[{"class":"ctxRead","text":"has an expression the browser cannot run: calling Query is not supported in a reactive expression","file":"cmd/templstack/testdata/renderkeys/order.templ","line":16,"col":13}],"renderKeys":[{"key":"step","file":"cmd/templstack/testdata/renderkeys/order.templ","line":16,"col":13,"use":"step.Get() in orderBody, a read in a statement","useFile":"cmd/templstack/testdata/renderkeys/order.templ","useLine":21,"useCol":10}]}
 {"tree":"cmd/templstack/testdata/renderkeys","pattern":"/search","component":"github.com/yspoof/templstack/cmd/templstack/testdata/renderkeys.Search","verdict":"SSR+CSR","reason":"","stops":[],"renderKeys":[{"key":"q","file":"cmd/templstack/testdata/renderkeys/search.templ","line":14,"col":10,"use":"v.Get() in Results, the seed of State shown, through v, a Derived of it","useFile":"cmd/templstack/testdata/renderkeys/search.templ","useLine":23,"useCol":25}]}

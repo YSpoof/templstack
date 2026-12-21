@@ -74,8 +74,10 @@ component's argument outside every block (`@Pager(page.Get(), …)`), the
 signal given to a component that reads it that way (`@Pager(page)` whose
 `{{ cur := page.Get() }}` feeds `aria-current`), or to one the generator
 cannot read (of another package, a method, a component value), a value
-`Derived` from the key used that way, and a read inside a block that stops,
-which only the server renders. The generator decides, and a page the server
+`Derived` from the key used that way, and a key declared or read inside a block that stops,
+which only the server renders. A `Query` written where its signal is used
+(`@Pager(Query(ctx, "page", 1))`, `offset(Query(ctx, "page", 1))`) is
+judged by that use as a declared one is. The generator decides, and a page the server
 rendered and one the browser rendered treat a key alike (the server's entry
 and the view's declaration both carry `render`).
 
@@ -90,9 +92,11 @@ again from its seed (below, "The page's State across a render key"). Being a
 navigation, it resets the rest of what a fresh load resets: a half-typed field
 that is not bound, the refs, `on.Mount` and the effects (made anew), and the
 window scrolls to the top unless the link says `data-templstack-noscroll`. An
-open dialog or popover and the focus stay. A change of a key whose every use is
-followed keeps everything: a filter that must keep the page's state is read in
-markup.
+open dialog or popover and the focus stay. Two addresses whose pairs decode
+alike, in another order between keys or with other escapes, are the same
+state: a move between them fetches nothing. A change of a key whose every use
+is followed keeps everything: a filter that must keep the page's state is read
+in markup.
 
 `Set` of a render key, from a handler or a bound field, writes the address
 and renders nothing, as for any key, so a search field keeps its focus while

@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"go/ast"
 	"maps"
+	"path/filepath"
 	"slices"
+	"strings"
 )
 
 // The rewrite's side of render keys (renderkeys.go): once every file of the
@@ -47,11 +49,23 @@ func (g *Generator) RenderKeys() map[string][]RenderKey {
 // r, that the browser does not follow, through the Derived values of it
 // and the components it is given to, or nil when every use is followed.
 func (r *rewriter) renderReason(v *signalVar) *keyUse {
-	if v.resolved || v.resolving {
-		return v.use
+	use, _ := r.reason(v)
+	return use
+}
+
+// reason is renderReason, and whether its nil is partial: the walk met a
+// signal still resolving (components that pass it to each other), whose
+// own uses are not all known yet. A partial nil is not kept: the signal is
+// resolved again when asked once the cycle is done.
+func (r *rewriter) reason(v *signalVar) (use *keyUse, partial bool) {
+	if v.resolved {
+		return v.use, false
+	}
+	if v.resolving {
+		return nil, true
 	}
 	v.resolving = true
-	use := v.read
+	use = v.read
 	for _, n := range v.blocks {
 		if pb := r.pageBlocks[n]; use == nil && pb != nil && pb.stop != nil {
 			at := r.f.candidates[n].at
@@ -60,12 +74,16 @@ func (r *rewriter) renderReason(v *signalVar) *keyUse {
 	}
 	for _, to := range v.passes {
 		if use == nil {
-			use = r.passReason(to)
+			var cut bool
+			use, cut = r.passReason(to)
+			partial = partial || cut
 		}
 	}
 	for _, d := range v.dependents {
 		if use == nil {
-			use = r.renderReason(d)
+			var cut bool
+			use, cut = r.reason(d)
+			partial = partial || cut
 			if use != nil && use.what != "" {
 				through := *use
 				through.what += ", through " + d.name + ", a Derived of it"
@@ -73,31 +91,35 @@ func (r *rewriter) renderReason(v *signalVar) *keyUse {
 			}
 		}
 	}
-	v.resolving, v.resolved, v.use = false, true, use
-	return use
+	v.resolving = false
+	if use != nil || !partial {
+		v.resolved, v.use = true, use
+	}
+	return use, use == nil && partial
 }
 
 // passReason returns why a signal given to the component to is a render
 // key: the component's own first use of the parameter the browser does not
 // follow; or, conservatively, that the generator does not read the
 // component (one of another package or module, a method, a component
-// value), unread true.
-func (r *rewriter) passReason(to passedTo) *keyUse {
+// value), unread true. partial is reason's.
+func (r *rewriter) passReason(to passedTo) (*keyUse, bool) {
 	cannot := &keyUse{text: fmt.Sprintf("given to %s, which the generator does not read (a component of another package or module, a method or a component value)", to.text), at: to.at, unread: true}
 	owner := r.pf.owners[to.name]
 	if to.unread || to.other || owner == nil || owner.f.renderKeys == nil {
-		return cannot
+		return cannot, false
 	}
 	params := owner.f.renderKeys.params[to.name]
 	if to.index >= len(params) || params[to.index] == nil {
-		return cannot
+		return cannot, false
 	}
-	if use := owner.renderReason(params[to.index]); use != nil {
-		in := *use
-		in.text += " in " + to.name
-		return &in
+	use, partial := owner.reason(params[to.index])
+	if use == nil {
+		return nil, partial
 	}
-	return nil
+	in := *use
+	in.text += " in " + to.name
+	return &in, false
 }
 
 // renderKey reports whether call, a Query or QueryFlag call of the file,
@@ -137,20 +159,84 @@ func (r *rewriter) renderKeyEdits() []edit {
 		return true
 	})
 	for _, w := range r.f.renderKeys.warns {
-		use := r.renderReason(w.v)
-		switch {
-		case use == nil:
+		if !w.v.param {
+			r.warn(w, w.v.key, "", r.renderReason(w.v))
 			continue
-		case use.unread:
-			w.at.Msg = fmt.Sprintf(unreadFormats[w.format], w.name, w.v.key, use.text)
-		case use.peek != "":
-			w.at.Msg = fmt.Sprintf(seedFormats[w.format], w.name, w.v.key, use.text, use.peek)
-		default:
-			w.at.Msg = fmt.Sprintf(w.format, w.name, w.v.key, use.text)
 		}
-		r.warns = append(r.warns, w.at)
+		for _, k := range r.keysGiven(w.v) {
+			site := fmt.Sprintf("%s:%d:%d", filepath.Base(k.owner.f.templPath), k.v.at.line+1, k.v.at.col+1)
+			r.warn(w, k.v.key, site, k.owner.renderReason(k.v))
+		}
 	}
 	return edits
+}
+
+// warn adds the warning w for key, when use makes it a render key; site,
+// for a warning at a parameter, is where the key given to it is written.
+func (r *rewriter) warn(w pendingWarn, key, site string, use *keyUse) {
+	switch {
+	case use == nil:
+		return
+	case use.unread:
+		w.at.Msg = fmt.Sprintf(unreadFormats[w.format], w.name, key, use.text)
+	case use.peek != "":
+		w.at.Msg = fmt.Sprintf(seedFormats[w.format], w.name, key, use.text, use.peek)
+	default:
+		w.at.Msg = fmt.Sprintf(w.format, w.name, key, use.text)
+	}
+	if site != "" {
+		state := fmt.Sprintf("URL state %q", key)
+		w.at.Msg = strings.Replace(w.at.Msg, state, state+" (given at "+site+")", 1)
+	}
+	r.warns = append(r.warns, w.at)
+}
+
+// givenKey is a key of the package with the rewriter of its file.
+type givenKey struct {
+	v     *signalVar
+	owner *rewriter
+}
+
+// keysGiven returns the keys of the package given to param, a signal
+// parameter, directly or through the components that pass it on, in the
+// order of their templates' names and their source.
+func (r *rewriter) keysGiven(param *signalVar) []givenKey {
+	var out []givenKey
+	done := map[*rewriter]bool{}
+	for _, name := range slices.Sorted(maps.Keys(r.pf.owners)) {
+		o := r.pf.owners[name]
+		if done[o] || o.f.renderKeys == nil {
+			continue
+		}
+		done[o] = true
+		for _, k := range o.f.renderKeys.keys {
+			if r.reaches(k, param, map[*signalVar]bool{}) {
+				out = append(out, givenKey{k, o})
+			}
+		}
+	}
+	return out
+}
+
+// reaches reports whether v is given to param, directly or through the
+// components of the package that pass it on (seen once each).
+func (r *rewriter) reaches(v, param *signalVar, seen map[*signalVar]bool) bool {
+	for _, to := range v.passes {
+		owner := r.pf.owners[to.name]
+		if to.unread || to.other || owner == nil || owner.f.renderKeys == nil {
+			continue
+		}
+		params := owner.f.renderKeys.params[to.name]
+		if to.index >= len(params) || params[to.index] == nil || seen[params[to.index]] {
+			continue
+		}
+		next := params[to.index]
+		seen[next] = true
+		if next == param || r.reaches(next, param, seen) {
+			return true
+		}
+	}
+	return false
 }
 
 // recordRenderKeys replaces the render keys the generator holds for the

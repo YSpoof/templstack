@@ -4,8 +4,15 @@ import . "github.com/yspoof/templstack/rx"
 
 // FormSelects is a block of selects with a form's Field over a bool, an
 // int, and strings: one whose first option is a disabled placeholder, the
-// author's initial, one with an enabled option of the empty value; and a
-// textarea with a form's Field.
+// author's initial, one with an enabled option of the empty value, one
+// whose placeholder comes last, one over a *bool, with radios over it too,
+// the later one checked by its author; a multiple select, which is not
+// marked; a select over a *bool of a row; checkboxes their author checks,
+// one written disabled, and a group over a slice;
+// and textareas with a form's Field: one
+// empty, which shows what was sent, and two with content of their own, one
+// that starts with a line break, which the parser drops once after
+// <textarea>.
 templ FormSelects() {
 	{{ n := State(ctx, 0) }}
 	if n.Get() >= 0 {
@@ -28,7 +35,45 @@ templ FormSelects() {
 				<option value="">None</option>
 				<option value="gold" selected>gold</option>
 			</select>
+			<select { Choices.Field("Late")... }>
+				<option value="x">x</option>
+				<option selected disabled value="">Choose one</option>
+			</select>
+			<select { Choices.Field("Must")... }>
+				<option value="" disabled selected>Choose…</option>
+				<option value="true">yes</option>
+				<option value="false">no</option>
+			</select>
+			<select multiple { Choices.Field("Tags")... }>
+				<option value="a" selected>a</option>
+				<option value="b">b</option>
+			</select>
+			<select { Choices.Field(Choices.Name("Rows", 0, "Pick"))... }>
+				<option value="" disabled selected>Choose…</option>
+				<option value="true">yes</option>
+				<option value="false">no</option>
+			</select>
+			<input type="checkbox" value="true" checked { Choices.Field("Keep")... }/>
+			<input type="checkbox" value="true" disabled checked { Choices.Field("Lock")... }/>
+			<input type="checkbox" value="a" checked { Choices.Field("Picks")... }/>
+			<input type="checkbox" value="b" { Choices.Field("Picks")... }/>
+			<input type="radio" value="true" { Choices.Field("Must")... }/>
+			<input type="radio" value="false" checked { Choices.Field("Must")... }/>
 			<textarea { Choices.Field("Note")... }></textarea>
+			<textarea { Choices.Field("Note")... }>{ "\nlead" }</textarea>
+			<textarea { Choices.Field("Note")... }>plain</textarea>
+		</form>
+	}
+}
+
+// FormLocks is a block of a checkbox its author checks, written disabled
+// when s is not editable: disabled?={ !s.Editable }, which the box's
+// initial mark evaluates again.
+templ FormLocks(s Settings) {
+	{{ n := State(ctx, 0) }}
+	if n.Get() >= 0 {
+		<form { Choices.Attrs()... }>
+			<input type="checkbox" value="true" checked disabled?={ !s.Editable } { Choices.Field("Keep")... }/>
 		</form>
 	}
 }

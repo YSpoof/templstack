@@ -45,10 +45,12 @@ func TestFixtureRootsComplete(t *testing.T) {
 
 // plainRun is what the tests read of the in-memory run over one root
 // without collecting stops: the pages that break the universal rule, each
-// as its file and classes, the generated files, and the failure.
+// as its file and classes, the generated files, the render keys by
+// component (templgen.Generator.RenderKeys), and the failure.
 type plainRun struct {
 	violations []string
 	results    map[string]map[string][]byte
+	renderKeys map[string][]templgen.RenderKey
 	failure    string
 }
 
@@ -61,13 +63,12 @@ func violationLines(c *command) []string {
 	return lines
 }
 
-// fixtureRuns holds the plain run of each fixture root, made once for the
-// two tests that read it (a run type-checks the root's packages). It keeps
-// no command: a command holds its generator, with every package it loaded.
+// fixtureRuns holds the plain run of each root, made once for the tests
+// that read it (a run type-checks the root's packages). It keeps no
+// command: a command holds its generator, with every package it loaded.
 var fixtureRuns = map[string]plainRun{}
 
-// plainOf returns the plain run over root, kept when root is a fixture
-// root.
+// plainOf returns the plain run over root, made once.
 func plainOf(root string) plainRun {
 	if run, ok := fixtureRuns[root]; ok {
 		return run
@@ -75,12 +76,24 @@ func plainOf(root string) plainRun {
 	c, _, results, failure := inMemory(root)
 	run := plainRun{results: results, failure: failure}
 	if c != nil {
-		run.violations = violationLines(c)
+		run.violations, run.renderKeys = violationLines(c), c.gen.RenderKeys()
 	}
-	if slices.Contains(fixtureRoots, root) {
-		fixtureRuns[root] = run
-	}
+	fixtureRuns[root] = run
 	return run
+}
+
+// fixtureAndGeneratorRoots returns fixtureRoots and the generator's
+// fixtures (internal/templgen/testdata/*).
+func fixtureAndGeneratorRoots(t *testing.T) []string {
+	fixtures, err := filepath.Glob("../../internal/templgen/testdata/*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	roots := slices.Clone(fixtureRoots)
+	for _, f := range fixtures {
+		roots = append(roots, strings.TrimPrefix(filepath.ToSlash(f), "../../"))
+	}
+	return roots
 }
 
 // TestRepositoryUniversal fails for every page of the repository's route
@@ -120,15 +133,7 @@ func TestCollectingChangesNothing(t *testing.T) {
 		t.Fatal(failure)
 	}
 	sameResults(t, "examples, internal/integration", collected, results)
-	fixtures, err := filepath.Glob("../../internal/templgen/testdata/*")
-	if err != nil {
-		t.Fatal(err)
-	}
-	roots := slices.Clone(fixtureRoots)
-	for _, f := range fixtures {
-		roots = append(roots, strings.TrimPrefix(filepath.ToSlash(f), "../../"))
-	}
-	for _, root := range roots {
+	for _, root := range fixtureAndGeneratorRoots(t) {
 		plain := plainOf(root)
 		gen := templgen.NewRun()
 		gen.CollectStops()

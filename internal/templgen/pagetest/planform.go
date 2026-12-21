@@ -16,3 +16,12 @@ type Choice struct {
 }
 
 var choiceForm = ui.NewForm("pagetest.choice", func(*ui.Cx, Choice) error { return nil })
+
+// Must is the input of mustForm: a choice that must be made.
+type Must struct {
+	Buy          *bool
+	Keep, Locked bool
+	Picks        []string
+}
+
+var mustForm = ui.NewForm("pagetest.must", func(*ui.Cx, Must) error { return nil })

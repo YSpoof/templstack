@@ -289,25 +289,39 @@ export const renderContext = (ctx, slots, flat = false) => {
     optionText: (v) => (chosen(text(v).split(/[\t\n\f\r ]+/).filter((part) => part !== "").join(" ")) ? " selected" : ""),
     /**
      * optionInitial writes OptionInitialRef: selected, the author's on an
-     * option of a form's select, when on and the select marks nothing: no
-     * value was sent for its field.
+     * option of a form's select, when on and no earlier option holds the
+     * value sent for its field.
      */
-    optionInitial: (on) => (on && !marking() ? " selected" : ""),
+    optionInitial: (on) => (on && !(marking() && choice.matched) ? " selected" : ""),
+    /**
+     * checkedInitial writes CheckedInitialRef: checked, the author's on a
+     * radio of a form's Field, when on and no text was sent for its field.
+     */
+    checkedInitial: (on) => (on && !choice.known ? " checked" : ""),
+    /**
+     * checkboxInitial writes CheckboxInitialRef: checked, the author's on a
+     * checkbox of a form's Field, when on and the box is written disabled
+     * or the page shows no outcome of its form.
+     */
+    checkboxInitial: (on, disabled) => (on && (disabled || !choice.shown) ? " checked" : ""),
     /**
      * boundText is BoundTextRef: the value of a bound textarea's binding,
      * with one \n in front of a value that starts with a line break.
      */
     boundText: () => (/^[\n\r]/.test(choice.value) ? `\n${choice.value}` : choice.value),
     /**
-     * formBound records, for the select or textarea of f.Field(path), the
-     * first text the failed submission the page shows sent for path,
-     * whatever the field's type, or that it knows none for a field not
-     * sent, as FormField of kind select or textarea does
+     * formBound records, for the select, textarea, checkbox or radio of
+     * f.Field(path), the first text the failed submission the page shows
+     * sent for path, whatever the field's type, or that it knows none for a
+     * field not sent, and whether the page shows an outcome of the form, as
+     * FormField of kind select, textarea or checked does
      * (FormOutcome.FieldSent).
      */
     formBound(form, path) {
-      const sent = form.outcome()?.texts[path] ?? [];
+      const outcome = form.outcome();
+      const sent = outcome?.texts[path] ?? [];
       bound(sent[0] ?? "", sent.length > 0);
+      choice.shown = Boolean(outcome);
     },
     /** effect writes EffectRef's comment. */
     effect(computeRef, applyRef, computeCaptures, applyCaptures) {

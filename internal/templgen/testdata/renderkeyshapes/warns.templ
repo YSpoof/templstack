@@ -1,0 +1,74 @@
+package renderkeyshapes
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// The warnings at a signal parameter (TestRenderKeyParamWarnings).
+
+//templstack:page
+templ BindParam() {
+	@bindsParam(Query(ctx, "bindParam", ""))
+}
+
+templ bindsParam(s Signal[string]) {
+	{{ n := s.Get() }}
+	<input { Bind(s)... }/>
+	<p>{ n }</p>
+}
+
+//templstack:page
+templ BindGroupParam() {
+	@groupsParam(Query(ctx, "bindGroupParam", ""))
+}
+
+templ groupsParam(s Signal[string]) {
+	{{ n := s.Get() }}
+	<input type="radio" { BindGroup(s, "a")... }/>
+	<p>{ n }</p>
+}
+
+//templstack:page
+templ TwoKeys() {
+	@setsParam(Query(ctx, "twoKeysA", ""))
+	@setsParam(Query(ctx, "twoKeysB", ""))
+}
+
+templ setsParam(s Signal[string]) {
+	{{ n := s.Get() }}
+	<button { on.Click(func() { s.Set("x") })... }>{ n }</button>
+}
+
+//templstack:page
+templ SetChain() {
+	@setChain1(Query(ctx, "setChain", ""))
+}
+
+templ setChain1(s Signal[string]) {
+	@setChain2(s)
+}
+
+templ setChain2(s Signal[string]) {
+	@setChain3(s)
+}
+
+templ setChain3(s Signal[string]) {
+	{{ n := s.Get() }}
+	<button { on.Click(func() { s.Set("x") })... }>{ n }</button>
+}
+
+//templstack:page
+templ StatesOnly() {
+	{{ a := State(ctx, "") }}
+	{{ b := State(ctx, "") }}
+	@setsStates(a)
+	@setsStates(b)
+}
+
+templ setsStates(s Signal[string]) {
+	{{ n := s.Get() }}
+	<input { Bind(s)... }/>
+	<button { on.Click(func() { s.Set("x") })... }>{ n }</button>
+}

@@ -103,7 +103,7 @@ export const installHistory = (document, startPage, patterns, options) => {
   // Each note holds the page and its URL-state keys (add-url-state): the
   // entry's URL is compared without them, whatever page is on screen then.
   const notes = new Map(); // entry URL without fragment -> { page, keys }
-  const entryOf = (href) => pages.urlState.strip(new URL(href), []);
+  const entryOf = (href) => pages.urlState.entry(new URL(href));
   const note = (href) => remember(notes, entryOf(href), { page: shownUrl, keys: pages.urlState.keys() });
   const noted = (href) => notes.get(entryOf(href))?.page === shownUrl;
   /**
@@ -265,7 +265,8 @@ export const installHistory = (document, startPage, patterns, options) => {
           // one: during a pending back the current entry is another page's.
           // ui.Go and a mutation's redirect push one (docs/redirects.md), as
           // under the Navigation API.
-          const sameEntry = link !== null && markOf(history.state)?.key === shownKey && pages.urlState.pageOf(address) === shownUrl;
+          const keys = pages.urlState.keys();
+          const sameEntry = link !== null && markOf(history.state)?.key === shownKey && pages.urlState.entry(address, keys) === pages.urlState.entry(location, keys);
           index = replacing || sameEntry ? shownIndex : shownIndex + 1;
           if (replacing) replace({ templstack: { key, index } }, address.href);
           else if (sameEntry) remark({ key, index }, address.href);

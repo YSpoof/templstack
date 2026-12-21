@@ -105,9 +105,9 @@ type Context struct {
 // matched once one of them was marked and blocks, the blocks open around
 // the select.
 type choice struct {
-	value                string
-	known, open, matched bool
-	blocks               int
+	value                       string
+	known, open, matched, shown bool
+	blocks                      int
 }
 
 // Bound records value, the text form of the value of a binding that writes
@@ -145,6 +145,22 @@ func (rc *Context) Marking() bool {
 	c := &rc.choice
 	return c.open && c.known && len(rc.blocks) == c.blocks
 }
+
+// Matched reports whether an earlier option of the open bound select,
+// marking here, holds its value: the selected an author writes on a later
+// option gives way (OptionInitialRef).
+func (rc *Context) Matched() bool { return rc.Marking() && rc.choice.matched }
+
+// Sent reports whether the value Bound recorded last is known: a form's
+// field shows a text sent for it (CheckedInitialRef).
+func (rc *Context) Sent() bool { return rc.choice.known }
+
+// BoundOutcome records that the form of the field Bound recorded last
+// shows an outcome: a failed submission, or ui.Again's (CheckboxInitialRef).
+func (rc *Context) BoundOutcome() { rc.choice.shown = true }
+
+// ShowsOutcome reports what BoundOutcome recorded.
+func (rc *Context) ShowsOutcome() bool { return rc.choice.shown }
 
 // BoundText returns the value Bound recorded last, "" when it knows none.
 func (rc *Context) BoundText() string { return rc.choice.value }

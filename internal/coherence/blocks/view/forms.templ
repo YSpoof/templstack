@@ -17,7 +17,7 @@ templ Forms(key string, rows int) {
 			<input type="email" { Signups.Field("Email")... }/>
 			<p { Signups.ErrorFor("Email")... }>{ Signups.Error("Email") }</p>
 			<input type="checkbox" value="true" { Signups.Field("Agree")... }/>
-			<input type="hidden" { Signups.Field("Agree")... }/>
+			<input type="hidden" value="true" { Signups.Field("Agree")... }/>
 			<input type="text" { Signups.Field("Tags")... }/>
 			<input type="checkbox" value={ key } { Signups.Field("Tags")... }/>
 			for i := range n.Get() {

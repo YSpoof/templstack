@@ -50,19 +50,20 @@ func submitted(t *testing.T, values url.Values, sensitive ...string) *FormOutcom
 }
 
 // A field shows the text that was sent, not the decoded value: a 0 typed,
-// a number that did not parse, leading zeros.
+// a number that did not parse, leading zeros, a bool that is none of on,
+// true and false.
 func TestFieldTextSubmitted(t *testing.T) {
-	o := submitted(t, url.Values{"Name": {"Ann"}, "Age": {"0"}, "Price": {"abc"}, "Plan": {"042"}, "Items.0.Qty": {"3"}, "Items.1.Qty": {""}, "Address.City": {"Lisbon"}}, "Address.City")
+	o := submitted(t, url.Values{"Name": {"Ann"}, "Age": {"0"}, "Price": {"abc"}, "Plan": {"042"}, "Terms": {"maybe"}, "Items.0.Qty": {"3"}, "Items.1.Qty": {""}, "Address.City": {"Lisbon"}}, "Address.City")
 	for path, want := range map[string]string{
-		"Name": "Ann", "Age": "0", "Price": "abc", "Plan": "042", "Items.0.Qty": "3",
-		// Empty, not sent, a row not sent, no field, a sensitive field.
-		"Items.1.Qty": "", "Terms": "", "Items.2.Qty": "", "Nope": "", "Address.City": "",
+		"Name": "Ann", "Age": "0", "Price": "abc", "Plan": "042", "Terms": "maybe", "Items.0.Qty": "3",
+		// Empty, a row not sent, no field, a sensitive field.
+		"Items.1.Qty": "", "Items.2.Qty": "", "Nope": "", "Address.City": "",
 	} {
 		if got := o.FieldText(path); got != want {
 			t.Errorf("%s: %q, want %q", path, got, want)
 		}
 	}
-	if o.Errors["Price"] != NotNumber {
+	if o.Errors["Price"] != NotNumber || o.Errors["Terms"] != NotYesNo {
 		t.Errorf("errors: %v", o.Errors)
 	}
 }
@@ -74,9 +75,9 @@ func TestFieldTextOfAgain(t *testing.T) {
 	in.Items = append(in.Items, struct{ Qty int }{3}, struct{ Qty int }{0})
 	o := shownOutcome(t, in)
 	for path, want := range map[string]string{
-		"Name": "Ann", "Age": "42", "Price": "1.5", "Address.City": "Lisbon", "Items.0.Qty": "3",
-		// The zero value, a bool, a slice, a row not sent, no field: nothing.
-		"Plan": "", "Items.1.Qty": "", "Terms": "", "Tags": "", "Items.2.Qty": "", "Nope": "",
+		"Name": "Ann", "Age": "42", "Price": "1.5", "Terms": "true", "Address.City": "Lisbon", "Items.0.Qty": "3",
+		// The zero value, a slice, a row not sent, no field: nothing.
+		"Plan": "", "Items.1.Qty": "", "Tags": "", "Items.2.Qty": "", "Nope": "",
 	} {
 		if got := o.FieldText(path); got != want {
 			t.Errorf("%s: %q, want %q", path, got, want)

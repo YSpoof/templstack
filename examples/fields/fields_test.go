@@ -20,7 +20,7 @@ func TestStartAgrees(t *testing.T) {
 	page := answer.Clean()
 	for _, want := range []string{
 		`<input type="text" class="name" value="Ada">`,
-		`<textarea class="note">first line</textarea>`,
+		`<textarea class="note">` + "\n" + `first line</textarea>`,
 		`<input type="checkbox" class="news" checked>`,
 		`<input type="number" class="age" value="36">`,
 		`<input type="range" class="volume" min="0" max="1" step="0.25" value="0.5">`,

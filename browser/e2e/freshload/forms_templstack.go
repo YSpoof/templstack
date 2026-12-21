@@ -10,6 +10,7 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 // the blocks and views of other packages that copied them check at start-up.
 func init() {
 	templstackui.RegisterForms(map[string]string{
+		"github.com/yspoof/templstack/browser/e2e/freshload.Choose":       "c0103509",
 		"github.com/yspoof/templstack/browser/e2e/freshload.Collapsible":  "647e1edb",
 		"github.com/yspoof/templstack/browser/e2e/freshload.Detail":       "7f86c786",
 		"github.com/yspoof/templstack/browser/e2e/freshload.DetailEditor": "5e3f309b",
@@ -25,6 +26,7 @@ func init() {
 		"github.com/yspoof/templstack/browser/e2e/freshload.Wizard":       "00dcfb3d",
 	})
 	templstackui.RegisterHandles(map[string]any{
+		"github.com/yspoof/templstack/browser/e2e/freshload.choose":  &choose,
 		"github.com/yspoof/templstack/browser/e2e/freshload.draft":   &draft,
 		"github.com/yspoof/templstack/browser/e2e/freshload.recipes": &recipes,
 		"github.com/yspoof/templstack/browser/e2e/freshload.save":    &save,

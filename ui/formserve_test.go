@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/a-h/templ"
+	templruntime "github.com/a-h/templ/runtime"
 
 	"github.com/yspoof/templstack/rx/ref"
 	"github.com/yspoof/templstack/ui/internal/link"
@@ -322,4 +323,138 @@ func TestFormStalePage(t *testing.T) {
 		t.Errorf("document: %d, %d runs", rw.Code, formRuns.Load())
 	}
 	wantFailures(t, "stale", got())
+}
+
+type yesNoInput struct{ Yes, Agree bool }
+
+var formYesNo = NewForm("uiFormServe.yesNo", func(cx *Cx, in yesNoInput) error {
+	formRuns.Add(1)
+	return nil
+})
+
+// yesNoPage writes a select of formYesNo's Yes, whose first option is a
+// disabled placeholder its author selects, a text input of its Agree, and
+// both errors.
+func yesNoPage() http.Handler {
+	return Page(func(*http.Request) templ.Component {
+		return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+			if err := templruntime.RenderAttributes(ctx, w, w, "select", ref.FormField(ctx, formYesNo, "Yes", "select", "")); err != nil {
+				return err
+			}
+			ref.OpenSelectRef(ctx)
+			for _, v := range []string{"", "true", "false"} {
+				attrs := append(templ.OrderedAttributes{{Key: "value", Value: v}}, ref.OptionSelectedRef(ctx, v).Items()...)
+				if v == "" {
+					attrs = append(attrs, templ.KeyValue[string, any]{Key: "disabled", Value: true})
+				}
+				if err := templruntime.RenderAttributes(ctx, w, w, "option", append(attrs, ref.OptionInitialRef(ctx, v == "").Items()...)); err != nil {
+					return err
+				}
+			}
+			ref.CloseSelectRef(ctx)
+			if err := templruntime.RenderAttributes(ctx, w, w, "input", ref.FormField(ctx, formYesNo, "Agree", "value", "")); err != nil {
+				return err
+			}
+			_, err := io.WriteString(w, "<p>"+ref.FormError(ctx, formYesNo, "Yes")+"|"+ref.FormError(ctx, formYesNo, "Agree")+"</p>")
+			return err
+		})
+	})
+}
+
+// A bool sent with a value other than on, true and false is a field error,
+// as a number that does not parse: 422, the function does not run, the
+// form comes back with the error at the field and the text sent, never
+// coerced; a select whose options hold no such text keeps its author's
+// placeholder.
+func TestFormBoolNotYesNo(t *testing.T) {
+	for body, want := range map[string][]string{
+		"Yes=&Agree=maybe": {` value="" selected disabled`, `name="Agree" value="maybe"`, "<p>is not yes or no|is not yes or no</p>"},
+		"Yes=1&Agree=on":   {` value="" disabled selected`, "<p>is not yes or no|</p>"},
+		"Yes=true&Agree=1": {` value="true" selected`, `name="Agree" value="1"`, "<p>|is not yes or no</p>"},
+	} {
+		formRuns.Store(0)
+		rw := submit(yesNoPage(), "/yes?_form=uiFormServe.yesNo", body, false, nil)
+		got := rw.Body.String()
+		if rw.Code != http.StatusUnprocessableEntity || formRuns.Load() != 0 {
+			t.Errorf("%s: %d, %d runs", body, rw.Code, formRuns.Load())
+		}
+		for _, w := range want {
+			if !strings.Contains(got, w) {
+				t.Errorf("%s: no %s in %q", body, w, got)
+			}
+		}
+	}
+}
+
+type purchaseInput struct{ PurchaseOnly *bool }
+
+var (
+	purchaseSeen *bool
+	formPurchase = NewForm("uiFormServe.purchase", func(cx *Cx, in purchaseInput) error {
+		formRuns.Add(1)
+		if in.PurchaseOnly == nil {
+			return Invalid("PurchaseOnly", "choose one")
+		}
+		purchaseSeen = in.PurchaseOnly
+		return nil
+	})
+)
+
+// purchasePage writes a select of formPurchase's PurchaseOnly, whose first
+// option is a disabled placeholder its author selects, and its error.
+func purchasePage() http.Handler {
+	return Page(func(*http.Request) templ.Component {
+		return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+			if err := templruntime.RenderAttributes(ctx, w, w, "select", ref.FormField(ctx, formPurchase, "PurchaseOnly", "select", "")); err != nil {
+				return err
+			}
+			ref.OpenSelectRef(ctx)
+			for _, v := range []string{"", "true", "false"} {
+				attrs := append(templ.OrderedAttributes{{Key: "value", Value: v}}, ref.OptionSelectedRef(ctx, v).Items()...)
+				if v == "" {
+					attrs = append(attrs, templ.KeyValue[string, any]{Key: "disabled", Value: true})
+				}
+				if err := templruntime.RenderAttributes(ctx, w, w, "option", append(attrs, ref.OptionInitialRef(ctx, v == "").Items()...)); err != nil {
+					return err
+				}
+			}
+			ref.CloseSelectRef(ctx)
+			_, err := io.WriteString(w, "<p>"+ref.FormError(ctx, formPurchase, "PurchaseOnly")+"</p>")
+			return err
+		})
+	})
+}
+
+// Requirement "A choice that must be made": a *bool field is nil when the
+// select sends nothing (its disabled placeholder is chosen) or the empty
+// text, and the function's own error comes back at the field with the
+// placeholder shown; a choice reaches the function; a text that is no
+// bool is the bool's field error, and the function does not run.
+func TestFormChoiceThatMustBeMade(t *testing.T) {
+	for _, test := range []struct {
+		body   string
+		status int
+		runs   int64
+		want   []string
+	}{
+		{"", 422, 1, []string{` value="" disabled selected`, "<p>choose one</p>"}},
+		{"PurchaseOnly=", 422, 1, []string{` value="" selected disabled`, "<p>choose one</p>"}},
+		{"PurchaseOnly=maybe", 422, 0, []string{` value="" disabled selected`, "<p>is not yes or no</p>"}},
+		{"PurchaseOnly=false", 303, 1, nil},
+	} {
+		formRuns.Store(0)
+		purchaseSeen = nil
+		rw := submit(purchasePage(), "/buy?_form=uiFormServe.purchase", test.body, false, nil)
+		if rw.Code != test.status || formRuns.Load() != test.runs {
+			t.Errorf("%q: %d, %d runs; want %d, %d runs", test.body, rw.Code, formRuns.Load(), test.status, test.runs)
+		}
+		for _, w := range test.want {
+			if !strings.Contains(rw.Body.String(), w) {
+				t.Errorf("%q: no %s in %q", test.body, w, rw.Body)
+			}
+		}
+	}
+	if purchaseSeen == nil || *purchaseSeen {
+		t.Errorf("the function got %v, want false", purchaseSeen)
+	}
 }

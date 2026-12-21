@@ -63,7 +63,8 @@ var forms struct {
 //
 // The field rule: T is a struct whose fields are exported, named in ASCII,
 // untagged and not embedded, of type string, int, float64, bool (or a
-// named type of one), a slice of string, int or float64 (a name given
+// named type of one), *bool, *int or *float64 (nil when absent or sent
+// empty: a choice that may be not made), a slice of string, int or float64 (a name given
 // several times), a *multipart.FileHeader for a file input (nil without a
 // file) or a slice of them for one with multiple, a StoredFile or a slice
 // of them (below), a slice of structs, or a
@@ -73,7 +74,8 @@ var forms struct {
 // A slice of structs holds rows, such as the items of an order: a row's
 // field is named with the row's index, Items.0.Description (write it with
 // Name), from 0 to 999 without leading zeros. A row holds string, int,
-// float64 and bool fields and named types of them only: no struct, slice
+// float64 and bool fields, named types of them and pointers to the last
+// three only: no struct, slice
 // or file; and its names with the index 999 fit 256 bytes. The indexes of
 // a submission run from 0 without a gap, else it is a 400, and the slice
 // holds one row per index. Give each row a hidden key field, so that every

@@ -98,14 +98,16 @@ test("a form's select shows the first text a failed submission sent, none withou
 
 test("a form's select over a bool or an int marks the option of the text sent, as sent", () => {
   const form = (outcome) => ({ outcome: () => outcome });
+  // The author's selected on "true" comes before the option sent: it stays,
+  // and the browser keeps the last selected option.
   for (const [sent, want] of [
-    ["false", ["", " selected", ""]],
-    ["on", ["", "", " selected"]],
+    ["false", [" selected", " selected", ""]],
+    ["on", [" selected", "", " selected"]],
   ]) {
     const { b } = builder("");
     b.formBound(form({ texts: { Yes: [sent] } }), "Yes");
     b.openSelect();
-    assert.deepEqual(["true", "false", "on"].map((v) => b.optionInitial(v === "true") + b.optionSelected(v)), want, sent);
+    assert.deepEqual(["true", "false", "on"].map((v) => b.optionSelected(v) + b.optionInitial(v === "true")), want, sent);
   }
   const { b } = builder("");
   b.formBound(form({ texts: { Count: ["2"] } }), "Count");
@@ -153,34 +155,67 @@ test("an option of a block inside a bound select is not marked; a select inside 
   assert.match(html, / value="a"\| value="a" selected<!--/);
 });
 
-test("a form's select keeps the author's selected while nothing was sent, the sent option after a failure", () => {
+test("a form's select keeps the author's selected unless an earlier option holds the text sent", () => {
   const form = (outcome) => ({ outcome: () => outcome });
   for (const [outcome, want] of [
     [null, ["", " selected", ""]],
     [{ texts: { Plan: ["pro"] } }, [" selected", "", ""]],
-    [{ texts: { Plan: ["gold"] } }, ["", "", ""]],
+    [{ texts: { Plan: ["free"] } }, ["", " selected", ""]],
+    [{ texts: { Plan: ["team"] } }, ["", " selected", " selected"]],
+    [{ texts: { Plan: ["gold"] } }, ["", " selected", ""]],
   ]) {
     const { b } = builder("");
     b.formBound(form(outcome), "Plan");
     b.openSelect();
-    const got = [["pro", false], ["free", true], ["team", false]].map(([v, initial]) => b.optionInitial(initial) + b.optionSelected(v));
+    const got = [["pro", false], ["free", true], ["team", false]].map(([v, initial]) => b.optionSelected(v) + b.optionInitial(initial));
     assert.deepEqual(got, want, JSON.stringify(outcome));
   }
 });
 
-test("a form's select keeps the author's selected for a field not sent; a sent text no option holds marks none", () => {
+test("a form's select keeps the author's selected for a field not sent and for a sent text no option holds", () => {
   const form = (outcome) => ({ outcome: () => outcome });
   // A disabled placeholder, the author's initial, then two options.
   for (const [texts, want] of [
     [{ Other: ["x"] }, [" selected", "", ""]],
-    [{ Plan: [""] }, ["", "", ""]],
-    [{ Plan: ["pro"] }, ["", "", " selected"]],
+    [{ Plan: [""] }, [" selected", "", ""]],
+    [{ Plan: ["pro"] }, [" selected", "", " selected"]],
     [{ Plan: ["Choose…"] }, [" selected", "", ""]],
-    [{ Plan: ["gold"] }, ["", "", ""]],
+    [{ Plan: ["gold"] }, [" selected", "", ""]],
   ]) {
     const { b } = builder("");
     b.formBound(form({ texts }), "Plan");
     b.openSelect();
-    assert.deepEqual([["Choose…", true], ["free", false], ["pro", false]].map(([v, initial]) => b.optionInitial(initial) + b.optionText(v)), want, JSON.stringify(texts));
+    assert.deepEqual([["Choose…", true], ["free", false], ["pro", false]].map(([v, initial]) => b.optionText(v) + b.optionInitial(initial)), want, JSON.stringify(texts));
+  }
+});
+
+test("a form's radio keeps the author's checked while nothing was sent for its field", () => {
+  const form = (outcome) => ({ outcome: () => outcome });
+  for (const [outcome, want] of [
+    [null, " checked"],
+    [{ texts: { Other: ["x"] } }, " checked"],
+    [{ texts: { Plan: ["pro"] } }, ""],
+    [{ texts: { Plan: [""] } }, ""],
+  ]) {
+    const { b } = builder("");
+    b.formBound(form(outcome), "Plan");
+    assert.equal(b.checkedInitial(true), want, JSON.stringify(outcome));
+    assert.equal(b.checkedInitial(false), "");
+  }
+});
+
+test("a form's checkbox keeps the author's checked while the page shows no outcome of its form, or while written disabled", () => {
+  const form = (outcome) => ({ outcome: () => outcome });
+  for (const [outcome, disabled, want] of [
+    [null, false, " checked"],
+    [{ texts: {} }, false, ""],
+    [{ texts: { Terms: ["true"] } }, false, ""],
+    [null, true, " checked"],
+    [{ texts: {} }, true, " checked"],
+  ]) {
+    const { b } = builder("");
+    b.formBound(form(outcome), "Terms");
+    assert.equal(b.checkboxInitial(true, disabled), want, JSON.stringify([outcome, disabled]));
+    assert.equal(b.checkboxInitial(false, false), "");
   }
 });

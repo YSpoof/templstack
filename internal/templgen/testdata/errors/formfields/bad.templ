@@ -26,4 +26,13 @@ templ Bad(kind string) {
 	<input { signup.Field("Name")... } if kind != "" { { Bind(name)... } }/>
 	<input { signup.Field("Name")... } if kind != "" { { Attr("value", name.Get())... } }/>
 	<input type="checkbox" { signup.Field("Name")... } if kind != "" { { Attr("checked", show.Get())... } }/>
+	<input type="hidden" { signup.Field("Agree")... }/>
+	<input type="hidden" value="true" { signup.Field("Agree")... }/>
+	<input type="hidden" { signup.Field("Maybe")... }/>
+	<input type="hidden" { signup.Field(signup.Name("Rows", 0, "Done"))... }/>
+	<input type="hidden" { signup.Field("Agree")... } if kind != "" { value="true" }/>
+	<input type="hidden" value?={ kind != "" } { signup.Field("Agree")... }/>
+	<input type="hidden" value={ kind } { signup.Field("Agree")... }/>
+	<input type="hidden" value { signup.Field("Agree")... }/>
+	<input type="hidden" if kind != "" { value="true" } else { value="false" } { signup.Field("Agree")... }/>
 }

@@ -245,17 +245,22 @@ an `<optgroup>` and the children given to a component:
   its select marks the option whose value the select holds`). A select
   without a binding keeps the `selected` you write.
 - A select with `f.Field` keeps the `selected` its options write, the form's
-  initial value (an edit form's), while nothing was sent for its field;
-  after a failed submission that sent a text for the field, exactly the
-  option that holds it, as sent, is selected, whatever the field's type (a
-  `bool` field's `<option value="false">` when `false` was sent), and yours
-  are not, so a second submission sends what the visitor picked. A field the
-  submission did not send keeps yours: a placeholder,
+  initial value (an edit form's) or a placeholder, unless an earlier option
+  holds the text a failed submission sent for its field. The option that
+  holds it, as sent, is selected, whatever the field's type (a `bool`
+  field's `<option value="false">` when `false` was sent); yours on an
+  option after it gives way, yours on an option before it stays, and the
+  browser shows the last selected option of a select (also after
+  `form.reset()`), so a second submission sends what the visitor picked. A
+  field the submission did not send keeps yours: a placeholder,
   `<option disabled selected>Choose…</option>`, which the browser leaves out
   of the form's data, still shows after a failure on another field. A text
   sent that no option holds (an option removed since the page loaded, or a
-  forged request) marks none, yours neither, and the browser shows the
-  first enabled option. After `ui.Again` the field's value counts as sent
+  forged request) keeps yours too: the placeholder shows, never the first
+  enabled option, which a second submission would send unseen. Your
+  `selected` goes last among the option's attributes in what the generator
+  writes. A `<select multiple>` marks nothing: its options keep the
+  `selected` they write. After `ui.Again` the field's value counts as sent
   when the submission sent the field, the zero value too (`false`, `0`),
   and a field it did not send keeps yours. Options a block
   inside the select renders (an `if` or a `for` over state there) are the
@@ -303,7 +308,12 @@ templ ColorOptions(colors []string) {
 
 A bound `<textarea>` whose template leaves it empty (or white space only)
 gets the bound value as its content, once, as text; the binding keeps the
-field current from there. Content you write stays yours. Reactive text is
+field current from there. Content you write stays yours, whole: the
+generator writes one line feed before it, on the server and in the
+browser, which the HTML parser drops after `<textarea>`, so content that
+starts with a line break keeps it (a textarea with `f.Field` too; one with
+neither is plain templ, where the parser drops a leading line break of
+yours). Reactive text is
 not allowed between a textarea's tags, so do not read the signal there. A
 `<select multiple>` cannot be bound. In a keyed row:
 

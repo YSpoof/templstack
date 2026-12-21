@@ -38,3 +38,24 @@ templ ChoiceForm() {
 		</select>
 	</form>
 }
+
+// MustForm writes a select over a *bool, a choice that must be made, whose
+// first option is a disabled placeholder, the author's initial, radios
+// over it, the later one checked by its author, a checkbox its author
+// checks, one written disabled and checked, and a group over a slice whose
+// first box its author checks.
+templ MustForm() {
+	<form { mustForm.Attrs()... }>
+		<select { mustForm.Field("Buy")... }>
+			<option value="" disabled selected>Choose…</option>
+			<option value="true">yes</option>
+			<option value="false">no</option>
+		</select>
+		<input type="radio" value="true" { mustForm.Field("Buy")... }/>
+		<input type="radio" value="false" checked { mustForm.Field("Buy")... }/>
+		<input type="checkbox" value="true" checked { mustForm.Field("Keep")... }/>
+		<input type="checkbox" value="true" disabled checked { mustForm.Field("Locked")... }/>
+		<input type="checkbox" value="a" checked { mustForm.Field("Picks")... }/>
+		<input type="checkbox" value="b" { mustForm.Field("Picks")... }/>
+	</form>
+}

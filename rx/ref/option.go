@@ -39,12 +39,48 @@ func OptionTextRef[T ~string | ~int](ctx context.Context, v T) templ.Attributer 
 }
 
 // OptionInitialRef is what the generator writes for selected written by the
-// author on an option of a select with a form's Field, on its condition on:
-// the form's initial value, selected while the select marks nothing, that
-// is until a failed submission sent a value for the select's field.
+// author on an option of a select with a form's Field, on its condition on,
+// after the option's own mark: the form's initial value, or a placeholder,
+// selected unless an earlier option holds the value a failed submission
+// sent for the select's field. A later option that holds it is selected
+// too: the browser shows the last selected option of a select, so a value
+// no option holds (a record deleted meanwhile, a forged one) leaves the
+// author's option shown.
 func OptionInitialRef[T ~bool](ctx context.Context, on T) templ.Attributer {
 	rc := render.From(ctx)
-	return selected(bool(on) && (rc == nil || !rc.Marking()))
+	return selected(bool(on) && (rc == nil || !rc.Matched()))
+}
+
+// CheckedInitialRef is what the generator writes for checked written by
+// the author on a radio with a form's Field, on its condition on, after
+// Field's attributes: the initial value of the radio group, checked while
+// the render knows no text sent for the field (render.Context.Sent, which
+// that Field recorded). Once one was sent, Field checks the radio that
+// holds it alone, and none for a text no radio holds: a second submission
+// sends nothing the visitor did not choose.
+func CheckedInitialRef[T ~bool](ctx context.Context, on T) templ.Attributer {
+	rc := render.From(ctx)
+	if bool(on) && (rc == nil || !rc.Sent()) {
+		return templ.OrderedAttributes{{Key: "checked", Value: true}}
+	}
+	return templ.OrderedAttributes{}
+}
+
+// CheckboxInitialRef is what the generator writes for checked written by
+// the author on a checkbox with a form's Field, on its condition on, after
+// Field's attributes, disabled the condition of the box's own disabled:
+// checked while the page shows no outcome of the form instance (a first
+// render, another form's failure: render.Context.ShowsOutcome, which that
+// Field recorded). Once it shows one, Field alone checks the box as sent:
+// one the visitor unchecked sent nothing and stays unchecked, so a second
+// submission does not send it. A box written disabled sends nothing the
+// visitor chose: it keeps its author's checked.
+func CheckboxInitialRef[T, D ~bool](ctx context.Context, on T, disabled D) templ.Attributer {
+	rc := render.From(ctx)
+	if bool(on) && (bool(disabled) || rc == nil || !rc.ShowsOutcome()) {
+		return templ.OrderedAttributes{{Key: "checked", Value: true}}
+	}
+	return templ.OrderedAttributes{}
 }
 
 // selected returns the attribute selected when on, else none.

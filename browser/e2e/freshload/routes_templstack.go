@@ -138,6 +138,9 @@ func templstackAsset(p string) bool {
 // Handler and Serves share: built on the first call, and read only after.
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
+	templstackPage(templstackMux, "GET /choose", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Choose()))
+	}, nil)))
 	templstackPage(templstackMux, "GET /detail", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(Detail()))
 	}, nil)))
@@ -308,6 +311,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 	Package: "freshload",
 	Pages: []string{
 		"/",
+		"/choose",
 		"/detail",
 		"/docs",
 		"/edit",
@@ -319,6 +323,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 	},
 	Imports: []string{},
 	Views: map[string]string{
+		"/choose": "github.com/yspoof/templstack/browser/e2e/freshload.Choose",
 		"/detail": "github.com/yspoof/templstack/browser/e2e/freshload.Detail",
 		"/docs":   "github.com/yspoof/templstack/browser/e2e/freshload.Docs",
 		"/edit":   "github.com/yspoof/templstack/browser/e2e/freshload.Edit",

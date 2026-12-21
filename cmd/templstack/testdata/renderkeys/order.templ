@@ -1,0 +1,24 @@
+package renderkeys
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Order gives its key to a component where it writes it, as an argument;
+// the component reads it in a statement: a render key, listed at the call
+// with the parameter's read, and the component's Set of it warns.
+//
+//templstack:page
+templ Order() {
+	@orderBody(Query(ctx, "step", 1), false)
+}
+
+// orderBody reads its step in a statement and sets it in a handler.
+templ orderBody(step Signal[int], edit bool) {
+	{{ n := step.Get() }}
+	<p>{ strconv.Itoa(n) }</p>
+	<button { on.Click(func() { step.Set(n + 1) })... }>next</button>
+}

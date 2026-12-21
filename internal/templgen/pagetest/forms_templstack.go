@@ -10,7 +10,7 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 // the blocks and views of other packages that copied them check at start-up.
 func init() {
 	templstackui.RegisterForms(map[string]string{
-		"github.com/yspoof/templstack/internal/templgen/pagetest.ChoiceForm":    "201ccd6a",
+		"github.com/yspoof/templstack/internal/templgen/pagetest.ChoiceForm":    "5df4f87a",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.Counter":       "181c452b",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.Fields":        "c143ac34",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.Forwarded":     "dd5af5d4",
@@ -26,6 +26,7 @@ func init() {
 		"github.com/yspoof/templstack/internal/templgen/pagetest.FwdShard":      "c98874ec",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.FwdStyled":     "725a05dd",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.List":          "9079066f",
+		"github.com/yspoof/templstack/internal/templgen/pagetest.MustForm":      "911313f8",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.Page":          "617f5314",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.Pairs":         "b57563a6",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.PlanForm":      "164c6c7d",
@@ -39,6 +40,7 @@ func init() {
 	})
 	templstackui.RegisterHandles(map[string]any{
 		"github.com/yspoof/templstack/internal/templgen/pagetest.choiceForm": &choiceForm,
+		"github.com/yspoof/templstack/internal/templgen/pagetest.mustForm":   &mustForm,
 		"github.com/yspoof/templstack/internal/templgen/pagetest.planForm":   &planForm,
 		"github.com/yspoof/templstack/internal/templgen/pagetest.signIn":     &signIn,
 	})

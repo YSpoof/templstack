@@ -1,0 +1,218 @@
+package renderkeyshapes
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/renderkeys/kit"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+//templstack:page
+templ DeclMarkup() {
+	{{ q := Query(ctx, "declMarkup", "") }}
+	<p>{ q.Get() }</p>
+}
+
+//templstack:page
+templ DeclStatement() {
+	{{ q := Query(ctx, "declStatement", "") }}
+	{{ n := q.Get() }}
+	<p>{ n }</p>
+}
+
+//templstack:page
+templ SeedGet() {
+	{{ q := Query(ctx, "seedGet", "") }}
+	{{ s := State(ctx, q.Get()) }}
+	<p>{ s.Get() }</p>
+}
+
+//templstack:page
+templ SeedPeek() {
+	{{ q := Query(ctx, "seedPeek", "") }}
+	{{ s := State(ctx, q.Peek()) }}
+	<p>{ s.Get() }</p>
+}
+
+//templstack:page
+templ InlineMarkup() {
+	@shows(Query(ctx, "inlineMarkup", ""))
+}
+
+//templstack:page
+templ InlineStatement() {
+	@reads(Query(ctx, "inlineStatement", ""))
+}
+
+//templstack:page
+templ OtherPackage() {
+	@kit.SearchBox(Query(ctx, "otherPackage", ""))
+}
+
+//templstack:page
+templ MethodTemplate() {
+	@thing{}.Show(Query(ctx, "methodTemplate", ""))
+}
+
+//templstack:page
+templ GoFunction() {
+	@goShow(Query(ctx, "goFunction", ""))
+}
+
+//templstack:page
+templ StructField() {
+	{{ o := options{S: Query(ctx, "structField", "")} }}
+	@shows(o.S)
+}
+
+//templstack:page
+templ HelperArgument() {
+	{{ n := length(Query(ctx, "helperArgument", "")) }}
+	<p>{ strconv.Itoa(n) }</p>
+}
+
+//templstack:page
+templ GetInArgument() {
+	@plain(Query(ctx, "getInArgument", "").Get())
+}
+
+//templstack:page
+templ Children() {
+	@wrap() {
+		@reads(Query(ctx, "children", ""))
+	}
+}
+
+//templstack:page
+templ FuncLiteral() {
+	{{ n := func() string { return Query(ctx, "funcLiteral", "").Get() }() }}
+	<p>{ n }</p>
+}
+
+//templstack:page
+templ DeclaredInABlock() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		{{ q := Query(ctx, "declaredInABlock", "") }}
+		<p>{ q.Get() }</p>
+	}
+}
+
+//templstack:page
+templ BlockRead() {
+	{{ q := Query(ctx, "blockRead", "") }}
+	if q.Get() != "" {
+		<p>{ q.Get() }</p>
+	}
+}
+
+//templstack:page
+templ BlockStops() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		{{ q := Query(ctx, "blockStops", "") }}
+		<p>{ q.Get() }</p>
+		<script>console.log(1)</script>
+	}
+}
+
+//templstack:page
+templ TwoCallSites() {
+	{{ st := State(ctx, "") }}
+	@readsTwice(Query(ctx, "twoCallSites", ""))
+	@readsTwice(st)
+}
+
+//templstack:page
+templ Chain() {
+	@chain1(Query(ctx, "chain", ""))
+}
+
+//templstack:page
+templ Assigned() {
+	{{ var q Signal[string] }}
+	{{ q = Query(ctx, "assigned", "") }}
+	<p>{ q.Get() }</p>
+}
+
+//templstack:page
+templ AssignedRead() {
+	{{ var q Signal[string] }}
+	{{ q = Query(ctx, "assignedRead", "") }}
+	{{ n := q.Get() }}
+	<p>{ n }</p>
+}
+
+//templstack:page
+templ Bare() {
+	{{ Query(ctx, "bare", "") }}
+	<p>bare</p>
+}
+
+templ shows(s Signal[string]) {
+	<p>{ s.Get() }</p>
+}
+
+templ reads(s Signal[string]) {
+	{{ n := s.Get() }}
+	<p>{ n }</p>
+}
+
+templ readsTwice(s Signal[string]) {
+	{{ n := s.Get() }}
+	<p>{ n }</p>
+}
+
+templ plain(v string) {
+	<p>{ v }</p>
+}
+
+templ wrap() {
+	<div>{ children... }</div>
+}
+
+templ (t thing) Show(s Signal[string]) {
+	<p>{ s.Get() }</p>
+}
+
+templ chain1(s Signal[string]) {
+	@chain2(s)
+}
+
+templ chain2(s Signal[string]) {
+	@chain3(s)
+}
+
+templ chain3(s Signal[string]) {
+	{{ n := s.Get() }}
+	<p>{ n }</p>
+}
+
+// CycleFirst and CycleThroughB give keys to two components that pass their
+// signal to each other (never rendered: the recursion has no end, which the
+// generator does not judge); only cycleC reads it, in a statement.
+//
+//templstack:page
+templ CycleFirst() {
+	@cycleA(Query(ctx, "cycleFirst", ""))
+}
+
+//templstack:page
+templ CycleThroughB() {
+	@cycleB(Query(ctx, "cycleThroughB", ""))
+}
+
+templ cycleA(s Signal[string]) {
+	@cycleB(s)
+	@cycleC(s)
+}
+
+templ cycleB(s Signal[string]) {
+	@cycleA(s)
+}
+
+templ cycleC(s Signal[string]) {
+	{{ n := s.Get() }}
+	<p>{ n }</p>
+}

@@ -38,10 +38,11 @@ const (
 	formDepth = 8
 )
 
-// Field errors of values the visitor typed that do not parse.
+// Field errors of values the visitor sent that do not parse.
 const (
 	NotWholeNumber = "is not a whole number"
 	NotNumber      = "is not a number"
+	NotYesNo       = "is not yes or no"
 )
 
 // ErrFormTooLarge is the error of a body or a pair count over the limits:
@@ -103,6 +104,9 @@ type FormField struct {
 	index []int
 	kind  reflect.Kind // String, Int, Float64, Bool, Slice, or Pointer for a file
 	elem  reflect.Kind // the element's kind of a slice, Pointer for files, Struct for rows
+	// pointer marks a *bool, *int or *float64 field: kind is the kind it
+	// points to, and an absent or empty value leaves it nil.
+	pointer bool
 	// leaves are the fields of a row of a row field, by name, their index
 	// paths relative to the row (formrows.go).
 	leaves map[string]FormField
@@ -271,7 +275,7 @@ func SetStored(in reflect.Value, fields map[string]FormField, path string, files
 // FormFields returns the leaf field paths of t, or an error naming the
 // first field outside the field rule: t a struct; every field exported, in
 // ASCII, untagged, not embedded, of type string, int, float64, bool (or a
-// named type of one), a slice of string, int or float64, a file
+// named type of one), *bool, *int or *float64, a slice of string, int or float64, a file
 // (*multipart.FileHeader) or a slice of files, a stored file (StoredFile)
 // or a slice of them, a slice of structs (rows,
 // whose fields are scalars or named scalars: formrows.go), or a struct of
@@ -320,10 +324,11 @@ func collectFields(t reflect.Type, prefix string, index []int, depth int, out ma
 		if f.Type.Kind() == reflect.Pointer && f.Type.Elem() == storedType {
 			return fmt.Errorf("field %s has type *ui.StoredFile: a stored file field is a ui.StoredFile", path)
 		}
-		kind := f.Type.Kind()
-		switch kind {
-		case reflect.String, reflect.Int, reflect.Float64, reflect.Bool:
-			out[path] = FormField{index: at, kind: kind}
+		if kind, pointer, ok := scalarKind(f.Type); ok {
+			out[path] = FormField{index: at, kind: kind, pointer: pointer}
+			continue
+		}
+		switch kind := f.Type.Kind(); kind {
 		case reflect.Slice:
 			switch elem := f.Type.Elem().Kind(); elem {
 			case reflect.String, reflect.Int, reflect.Float64:
@@ -342,10 +347,26 @@ func collectFields(t reflect.Type, prefix string, index []int, depth int, out ma
 				return err
 			}
 		default:
-			return fmt.Errorf("field %s has type %s: a field is a string, int, float64, bool, a slice of string, int or float64, a *multipart.FileHeader, a ui.StoredFile, a slice of either, a slice of structs (rows), or a struct of these%s", path, f.Type, convertClause(f.Type))
+			return fmt.Errorf("field %s has type %s: a field is a string, int, float64, bool, a pointer to an int, float64 or bool, a slice of string, int or float64, a *multipart.FileHeader, a ui.StoredFile, a slice of either, a slice of structs (rows), or a struct of these%s", path, f.Type, convertClause(f.Type))
 		}
 	}
 	return nil
+}
+
+// scalarKind returns the kind of a scalar field of type t: a string, an
+// int, a float64 or a bool, or a pointer to an int, a float64 or a bool,
+// whose kind is the one it points to (pointer); ok is false for any other.
+func scalarKind(t reflect.Type) (kind reflect.Kind, pointer, ok bool) {
+	switch k := t.Kind(); k {
+	case reflect.String, reflect.Int, reflect.Float64, reflect.Bool:
+		return k, false, true
+	case reflect.Pointer:
+		switch k := t.Elem().Kind(); k {
+		case reflect.Int, reflect.Float64, reflect.Bool:
+			return k, true, true
+		}
+	}
+	return 0, false, false
 }
 
 // checkField returns an error naming path when the struct field f is
@@ -365,7 +386,7 @@ func checkField(f reflect.StructField, path string) error {
 }
 
 // FormValues is a decoded submission: the input, and the field errors of
-// numbers that did not parse. Stored holds the values of each stored file
+// values that did not parse. Stored holds the values of each stored file
 // field by path, as sent, the empty ones dropped: package ui opens them
 // (SetStored), the field is zero until then.
 type FormValues struct {
@@ -394,9 +415,10 @@ const (
 // fields are fields (FormFields). A body over FormBodyBytes or with more
 // than FormPairs pairs is ErrFormTooLarge; a malformed body, a name over
 // FormNameBytes, invalid UTF-8, a name that is no field, a scalar given
-// twice, a bool value other than on, true and false, or row indexes of a
-// row field that do not run from 0 without a gap is another error. A
-// number that does not parse is a field error, not an error.
+// twice, or row indexes of a row field that do not run from 0 without a
+// gap is another error. A value of a scalar field that does not parse, a
+// number or a bool other than on, true and false, is a field error, not an
+// error.
 func DecodeForm(body io.Reader, t reflect.Type, fields map[string]FormField) (FormValues, error) {
 	raw, err := io.ReadAll(io.LimitReader(body, FormBodyBytes+1))
 	if err != nil {
@@ -494,9 +516,7 @@ func decodePairs(values url.Values, t reflect.Type, fields map[string]FormField)
 		field.Set(reflect.MakeSlice(field.Type(), n, n))
 	}
 	for _, p := range found {
-		if err := setField(fieldValue(out.Input, fields, p.f, p.row), p.f, p.list, p.name, out.Errors); err != nil {
-			return FormValues{}, err
-		}
+		setField(fieldValue(out.Input, fields, p.f, p.row), p.f, p.list, p.name, out.Errors)
 	}
 	// An absent slice is empty, not nil.
 	for _, f := range fields {
@@ -508,18 +528,33 @@ func decodePairs(values url.Values, t reflect.Type, fields map[string]FormField)
 }
 
 // setField sets field to the values of its name.
-func setField(field reflect.Value, f FormField, list []string, name string, errs map[string]string) error {
-	if f.kind != reflect.Slice {
-		return setScalar(field, f.kind, list[0], name, errs)
-	}
-	slice := reflect.MakeSlice(field.Type(), len(list), len(list))
-	for i, v := range list {
-		if err := setScalar(slice.Index(i), f.elem, v, name, errs); err != nil {
-			return err
+func setField(field reflect.Value, f FormField, list []string, name string, errs map[string]string) {
+	switch {
+	case f.pointer:
+		setPointer(field, f.kind, list[0], name, errs)
+	case f.kind != reflect.Slice:
+		setScalar(field, f.kind, list[0], name, errs)
+	default:
+		slice := reflect.MakeSlice(field.Type(), len(list), len(list))
+		for i, v := range list {
+			setScalar(slice.Index(i), f.elem, v, name, errs)
 		}
+		field.Set(slice)
 	}
-	field.Set(slice)
-	return nil
+}
+
+// setPointer sets field, a pointer field, to a new value that text sets by
+// the rule of kind, the kind it points to. An empty text, spaces trimmed
+// for a number, leaves it nil, and so does one that does not parse, which
+// records the field's error.
+func setPointer(field reflect.Value, kind reflect.Kind, text, name string, errs map[string]string) {
+	if text == "" || kind != reflect.Bool && strings.Trim(text, " \t\n\f\r") == "" {
+		return
+	}
+	v := reflect.New(field.Type().Elem())
+	if setScalar(v.Elem(), kind, text, name, errs); errs[name] == "" {
+		field.Set(v)
+	}
 }
 
 // htmlFloat is an HTML valid floating-point number.
@@ -529,8 +564,9 @@ var htmlFloat = regexp.MustCompile(`^-?([0-9]+(\.[0-9]+)?|\.[0-9]+)([eE][-+]?[0-
 var wholeText = regexp.MustCompile(`^-?[0-9]+$`)
 
 // setScalar sets v from text by the rule of its kind. A number that does
-// not parse, or does not fit v, records the field's first error.
-func setScalar(v reflect.Value, kind reflect.Kind, text, name string, errs map[string]string) error {
+// not parse, or does not fit v, and a bool other than on, true and false
+// record the field's first error.
+func setScalar(v reflect.Value, kind reflect.Kind, text, name string, errs map[string]string) {
 	fieldError := func(msg string) {
 		if _, ok := errs[name]; !ok {
 			errs[name] = msg
@@ -545,30 +581,29 @@ func setScalar(v reflect.Value, kind reflect.Kind, text, name string, errs map[s
 			v.SetBool(true)
 		case "false":
 		default:
-			return fmt.Errorf("%s is a checkbox: its value is on, true or false", name)
+			fieldError(NotYesNo)
 		}
 	case reflect.Int:
 		text = strings.Trim(text, " \t\n\f\r")
 		if text == "" {
-			return nil
+			return
 		}
 		n, err := strconv.ParseInt(text, 10, 64)
 		if !wholeText.MatchString(text) || err != nil || v.OverflowInt(n) {
 			fieldError(NotWholeNumber)
-			return nil
+			return
 		}
 		v.SetInt(n)
 	case reflect.Float64:
 		text = strings.Trim(text, " \t\n\f\r")
 		if text == "" {
-			return nil
+			return
 		}
 		f, err := strconv.ParseFloat(text, 64)
 		if !htmlFloat.MatchString(text) || err != nil || v.OverflowFloat(f) {
 			fieldError(NotNumber)
-			return nil
+			return
 		}
 		v.SetFloat(f)
 	}
-	return nil
 }

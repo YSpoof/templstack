@@ -157,14 +157,14 @@ func (o *FormOutcome) field(path string) (v reflect.Value, f FormField, ok bool)
 }
 
 // FieldText returns the value a text-like control of the field path shows:
-// the text sent for it, a number that did not parse included; after
-// ui.Again, the input's value, a string as it is and a number as Format
-// writes it, "" for the zero value of a field not sent. It is "" for a
-// bool, a slice, and what field refuses.
+// the text sent for it, a number or a bool that did not parse included;
+// after ui.Again, the input's value, a string as it is, a number and a bool
+// as Format writes them, "" for the zero value of a field not sent and for
+// a nil pointer field. It is "" for a slice and what field refuses.
 func (o *FormOutcome) FieldText(path string) string {
 	v, f, ok := o.field(path)
 	switch {
-	case !ok || f.kind == reflect.Slice || f.kind == reflect.Bool:
+	case !ok || f.kind == reflect.Slice:
 		return ""
 	case o.Texts != nil:
 		texts := o.Texts[path]
@@ -172,10 +172,21 @@ func (o *FormOutcome) FieldText(path string) string {
 			return ""
 		}
 		return texts[0]
-	case v.IsZero() && !o.Sent[path]:
-		return ""
 	}
-	return FormatValue(v)
+	if value, given := pointed(v); given && (!v.IsZero() || o.Sent[path]) {
+		return FormatValue(value)
+	}
+	return ""
+}
+
+// pointed returns v, the value of a field, or what it points to for a
+// pointer field; given is false for a nil pointer, a value not given, which
+// shows nothing.
+func pointed(v reflect.Value) (value reflect.Value, given bool) {
+	if v.Kind() != reflect.Pointer {
+		return v, true
+	}
+	return v.Elem(), !v.IsNil()
 }
 
 // FieldSent returns the first of the texts the page shows for the field
@@ -200,7 +211,8 @@ func (o *FormOutcome) FieldSent(path string) (text string, ok bool) {
 // FieldChecked reports whether a checkbox or radio of the field path whose
 // own value is own is checked: its name was sent with own; after ui.Again,
 // own decodes, by the field's rule, to the field's value, other than the
-// zero value unless the field was sent, or to one of a slice's values.
+// zero value unless the field was sent, or to one of a slice's values; a
+// nil pointer field checks none.
 func (o *FormOutcome) FieldChecked(path, own string) bool {
 	v, f, ok := o.field(path)
 	switch {
@@ -209,6 +221,10 @@ func (o *FormOutcome) FieldChecked(path, own string) bool {
 	case o.Texts != nil:
 		return slices.Contains(o.Texts[path], own)
 	case f.kind != reflect.Slice && v.IsZero() && !o.Sent[path]:
+		return false
+	}
+	v, given := pointed(v)
+	if !given {
 		return false
 	}
 	kind, values := f.kind, []reflect.Value{v}
@@ -223,7 +239,7 @@ func (o *FormOutcome) FieldChecked(path, own string) bool {
 	}
 	want := reflect.New(values[0].Type()).Elem()
 	errs := map[string]string{}
-	if setScalar(want, kind, own, path, errs) != nil || len(errs) > 0 {
+	if setScalar(want, kind, own, path, errs); len(errs) > 0 {
 		return false
 	}
 	return slices.ContainsFunc(values, want.Equal)

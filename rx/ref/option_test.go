@@ -2,6 +2,7 @@ package ref_test
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -209,8 +210,10 @@ func TestOptionValueRefInABlock(t *testing.T) {
 
 // Requirement "A form's select shows what was sent": the selected an
 // author writes on an option of a select with a form's Field, its initial
-// value, holds while nothing was sent; after a failed submission only the
-// option sent is selected, and none when no option holds the text sent.
+// value, written after the option's own mark, holds unless an earlier
+// option holds the text sent: a later option that holds it is selected
+// too, the last one, which the browser keeps; a text no option holds keeps
+// the author's.
 func TestOptionInitialRef(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -218,8 +221,10 @@ func TestOptionInitialRef(t *testing.T) {
 		want string
 	}{
 		{"first render", renderCtx("/signup"), "| selected|"},
-		{"another option sent", failedField(t, "", refFieldInput{Plan: "pro"}, map[string]string{"Plan": "x"}), " selected||"},
-		{"a text no option holds", failedField(t, "", refFieldInput{Plan: "gold"}, map[string]string{"Plan": "x"}), "||"},
+		{"an earlier option sent", failedField(t, "", refFieldInput{Plan: "pro"}, map[string]string{"Plan": "x"}), " selected||"},
+		{"the initial option sent", failedField(t, "", refFieldInput{Plan: "free"}, map[string]string{"Plan": "x"}), "| selected|"},
+		{"a later option sent", failedField(t, "", refFieldInput{Plan: "team"}, map[string]string{"Plan": "x"}), "| selected| selected"},
+		{"a text no option holds", failedField(t, "", refFieldInput{Plan: "gold"}, map[string]string{"Plan": "x"}), "| selected|"},
 	} {
 		ref.FormField(c.ctx, refField, "Plan", "select", "")
 		ref.OpenSelectRef(c.ctx)
@@ -228,12 +233,87 @@ func TestOptionInitialRef(t *testing.T) {
 			value   string
 			initial bool
 		}{{"pro", false}, {"free", true}, {"team", false}} {
-			text := attrsText(t, c.ctx, "option", ref.OptionInitialRef(c.ctx, o.initial)) + attrsText(t, c.ctx, "option", ref.OptionSelectedRef(c.ctx, o.value))
+			text := attrsText(t, c.ctx, "option", ref.OptionSelectedRef(c.ctx, o.value)) + attrsText(t, c.ctx, "option", ref.OptionInitialRef(c.ctx, o.initial))
 			got = append(got, text)
 		}
 		ref.CloseSelectRef(c.ctx)
 		if strings.Join(got, "|") != c.want {
 			t.Errorf("%s: %q, want %q", c.name, strings.Join(got, "|"), c.want)
+		}
+	}
+}
+
+// Requirement "A radio group shows what was sent": the checked an author
+// writes on a radio with a form's Field, written after Field's own
+// attributes, holds while the render knows no text sent for the field;
+// once it knows one, only the radio of that text is checked, and none for a
+// text no radio holds.
+func TestCheckedInitialRef(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		ctx  context.Context
+		want string
+	}{
+		{"first render", renderCtx("/signup"), "| checked"},
+		{"not sent", failedField(t, "", refFieldInput{Name: "x"}, map[string]string{"Name": "x"}), "| checked"},
+		{"another radio sent", failedField(t, "", refFieldInput{Plan: "pro"}, map[string]string{"Plan": "x"}), " checked|"},
+		{"the author's radio sent", failedField(t, "", refFieldInput{Plan: "team"}, map[string]string{"Plan": "x"}), "| checked"},
+		{"a text no radio holds", failedField(t, "", refFieldInput{Plan: "gold"}, map[string]string{"Plan": "x"}), "|"},
+	} {
+		var got []string
+		for _, r := range []struct {
+			value   string
+			initial bool
+		}{{"pro", false}, {"team", true}} {
+			attrs := ref.FormField(c.ctx, refField, "Plan", "checked", r.value).Items()
+			text := ""
+			for _, a := range attrs {
+				if a.Key == "checked" {
+					text = " checked"
+				}
+			}
+			got = append(got, text+attrsText(t, c.ctx, "input", ref.CheckedInitialRef(c.ctx, r.initial)))
+		}
+		if strings.Join(got, "|") != c.want {
+			t.Errorf("%s: %q, want %q", c.name, strings.Join(got, "|"), c.want)
+		}
+	}
+}
+
+// Requirement "A checkbox shows what was sent": the checked an author
+// writes on a checkbox with a form's Field, written after Field's own
+// attributes, holds while the page shows no
+// outcome of the form instance (a first render, another form's failure);
+// once it shows one, Field alone checks the box, as sent: an unchecked box
+// sent nothing and stays unchecked. A box written disabled sends nothing
+// the visitor chose: it keeps its author's checked.
+func TestCheckboxInitialRef(t *testing.T) {
+	other := render.WithFormOutcome(renderCtx("/signup"), &render.FormOutcome{Name: "refForm.other", Input: reflect.ValueOf(refFieldInput{}), Errors: map[string]string{"": "x"}})
+	for _, c := range []struct {
+		name     string
+		ctx      context.Context
+		disabled bool
+		want     string
+	}{
+		{"first render", renderCtx("/signup"), false, " checked"},
+		{"another form's failure", other, false, " checked"},
+		{"sent unchecked", failedField(t, "", refFieldInput{Name: "x"}, map[string]string{"Name": "x"}), false, ""},
+		{"sent checked", failedField(t, "", refFieldInput{Terms: true}, map[string]string{"Name": "x"}), false, " checked"},
+		{"disabled, first render", renderCtx("/signup"), true, " checked"},
+		{"disabled after a failure", failedField(t, "", refFieldInput{Name: "x"}, map[string]string{"Name": "x"}), true, " checked"},
+	} {
+		text := ""
+		for _, a := range ref.FormField(c.ctx, refField, "Terms", "checked", "true").Items() {
+			if a.Key == "checked" {
+				text = " checked"
+			}
+		}
+		text += attrsText(t, c.ctx, "input", ref.CheckboxInitialRef(c.ctx, true, c.disabled))
+		if text != c.want {
+			t.Errorf("%s: %q, want %q", c.name, text, c.want)
+		}
+		if off := attrsText(t, c.ctx, "input", ref.CheckboxInitialRef(c.ctx, false, false)); off != "" {
+			t.Errorf("%s, not the author's: %q", c.name, off)
 		}
 	}
 }

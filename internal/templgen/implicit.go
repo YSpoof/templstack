@@ -90,9 +90,10 @@ type implicitPass struct {
 	// boundText is set inside a textarea that has a Bind spread, inSelect
 	// inside a select whose options the pass marks, to its kind; refs tells
 	// that the pass wrote code of package rx/ref, insertions counts what it
-	// inserted (boundselect.go).
-	boundText, refs      bool
-	inSelect, insertions int
+	// inserted (boundselect.go); edited, that it changed the markup alone
+	// (the line feed of a textarea with content of its own).
+	boundText, refs, edited bool
+	inSelect, insertions    int
 	// shard is set while the pass is inside the template of a shard.
 	shard *shardScope
 	// signalParams is set inside a template that takes a signal.
@@ -145,7 +146,7 @@ func (f *file) implicit(pkg *gosrc.Package, shards map[string]map[int]bool, wher
 	if p.refs {
 		f.alias(refPath, refAlias)
 	}
-	return p.changed || p.refs, p.errs, p.warns
+	return p.changed || p.refs || p.edited, p.errs, p.warns
 }
 
 // nodes rewrites the reactive plain expressions among nodes and returns
@@ -208,6 +209,7 @@ func (p *implicitPass) nodes(nodes []parser.Node, after parser.Node, all bool) [
 			continue
 		case *parser.Element:
 			p.option(n) // before attributes: its value is the binding's (boundselect.go)
+			p.checked(n)
 			p.attributes(n.Attributes)
 			bound, inSelect, kind := p.boundText, p.inSelect, p.selectKind(n)
 			p.boundText = bound || strings.EqualFold(n.Name, "textarea") && p.binds(n.Attributes)

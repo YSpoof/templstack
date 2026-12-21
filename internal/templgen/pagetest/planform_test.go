@@ -16,8 +16,9 @@ var selectedOptions = regexp.MustCompile(`<option value="([a-z]+)" selected>`)
 
 // Requirement "A form's select shows what was sent", on a page without
 // script: the first render shows the author's initial option; after a
-// failed submission only the option sent, and none for a text no option
-// holds, where the browser shows the first; the textarea shows the text sent.
+// failed submission the option sent, which gives the author's initial on
+// a later option way, and the author's initial for a text no option holds;
+// the textarea shows the text sent.
 func TestFormSelectShowsWhatWasSent(t *testing.T) {
 	for _, c := range []struct {
 		name     string
@@ -27,7 +28,7 @@ func TestFormSelectShowsWhatWasSent(t *testing.T) {
 	}{
 		{"first render", nil, []string{"team"}, ""},
 		{"another option sent", &Plan{Plan: "pro", Note: "a < b"}, []string{"pro"}, "a &lt; b"},
-		{"a text no option holds", &Plan{Plan: "gold"}, nil, ""},
+		{"a text no option holds", &Plan{Plan: "gold"}, []string{"team"}, ""},
 	} {
 		ctx := ui.NewContext(context.Background())
 		if c.sent != nil {

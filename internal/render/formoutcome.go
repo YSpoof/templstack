@@ -77,14 +77,15 @@ func (o *FormOutcome) shownTexts() map[string][]string {
 }
 
 // againTexts sets texts[path] to the texts of the value of the field path
-// after ui.Again, unless field refuses it or it is zero and was not sent.
+// after ui.Again, unless field refuses it, it is zero and was not sent, or
+// it is a nil pointer.
 func (o *FormOutcome) againTexts(texts map[string][]string, path string) {
 	v, f, ok := o.field(path)
 	switch {
 	case !ok, o.passwords[rowless(path)] != "":
 	case f.kind != reflect.Slice:
-		if !v.IsZero() || o.Sent[path] {
-			texts[path] = []string{FormatValue(v)}
+		if value, given := pointed(v); given && (!v.IsZero() || o.Sent[path]) {
+			texts[path] = []string{FormatValue(value)}
 		}
 	default:
 		for i := range v.Len() {

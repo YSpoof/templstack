@@ -2,6 +2,7 @@ package templgen
 
 import (
 	"go/ast"
+	"go/token"
 	"go/types"
 	"html"
 	"strconv"
@@ -83,15 +84,22 @@ func (p *implicitPass) formField(attrs []parser.Attribute) bool {
 
 // boundContent writes what the binding of the element n adds to its
 // children, once the pass went through them: the open and the close of a
-// bound select, the value of a bound textarea without content.
+// bound select; the value of a bound textarea without content, and one
+// line feed before the content of one with content, which the HTML parser
+// drops after <textarea>, so a content that starts with a line break keeps
+// it.
 func (p *implicitPass) boundContent(n *parser.Element, bound bool) {
 	switch {
 	case bound:
 		open := &parser.GoCode{Expression: p.atElement(n, refAlias+".OpenSelectRef(ctx)")}
 		end := &parser.GoCode{Expression: p.atElement(n, refAlias+".CloseSelectRef(ctx)")}
 		n.Children = append(append([]parser.Node{open}, n.Children...), end)
-	case strings.EqualFold(n.Name, "textarea") && isEmpty(n.Children) && (p.binds(n.Attributes) || p.formField(n.Attributes)):
+	case !strings.EqualFold(n.Name, "textarea") || !p.binds(n.Attributes) && !p.formField(n.Attributes):
+	case isEmpty(n.Children):
 		n.Children = []parser.Node{&parser.StringExpression{Expression: p.atElement(n, refAlias+".BoundTextRef(ctx)")}}
+	default:
+		n.Children = append([]parser.Node{&parser.Text{Value: "\n"}}, n.Children...)
+		p.edited = true
 	}
 }
 
@@ -129,14 +137,22 @@ func (p *implicitPass) inserted(at parser.Position, code string) parser.Expressi
 }
 
 // option makes the element n, an option of the bound select the pass is
-// in, mark itself selected (see above). It reports selected written by the
-// author in a select bound by a binding (in a form's select it is the
-// initial value: initial), a value the generator cannot follow, and an
-// option without a value whose text is not one text or one { expr }; an
-// option that spreads OptionValue is its author's.
+// in, mark itself selected (see above). In a form's select the selected its
+// author writes is the initial value (initial), moved last, after the mark:
+// an option both initial and marked writes selected once. It reports
+// selected written by the author in a select bound by a binding, a value
+// the generator cannot follow, and an option without a value whose text is
+// not one text or one { expr }; an option that spreads OptionValue is its
+// author's.
 func (p *implicitPass) option(n *parser.Element) {
 	if p.inSelect == 0 || !strings.EqualFold(n.Name, "option") {
 		return
+	}
+	if p.inSelect == formSelect {
+		var initials []parser.Attribute
+		n.Attributes, initials = splitAttr(n.Attributes, "selected")
+		p.initial(initials, "selected", "OptionInitialRef", "")
+		defer func() { n.Attributes = append(n.Attributes, initials...) }()
 	}
 	value, ok := -1, true
 	for i, a := range n.Attributes {
@@ -149,8 +165,6 @@ func (p *implicitPass) option(n *parser.Element) {
 		case conditional && hasAttr([]parser.Attribute{c}, "value"):
 			p.templError(c.Range.From, "an option of a bound select writes its value once, outside a condition")
 			ok = false
-		case selected && p.inSelect == formSelect:
-			p.initial(n.Attributes[i : i+1])
 		case selected:
 			p.templError(attrStart(a), removeSelected)
 			ok = false
@@ -190,17 +204,20 @@ func (p *implicitPass) option(n *parser.Element) {
 	}
 }
 
-// initial makes each selected among attrs, also inside a conditional
-// attribute, the author's initial value of a form's select: written while
-// the select marks nothing (OptionInitialRef), its condition evaluated once.
-func (p *implicitPass) initial(attrs []parser.Attribute) {
+// initial makes each attribute name among attrs, selected or checked, also
+// inside a conditional attribute, the author's initial value of a form's
+// select, radio group or checkbox: the spread of form, OptionInitialRef,
+// CheckedInitialRef or CheckboxInitialRef, with more, its arguments after
+// the condition, which decides whether to write it, its condition
+// evaluated once.
+func (p *implicitPass) initial(attrs []parser.Attribute, name, form, more string) {
 	for i, a := range attrs {
 		if c, ok := a.(*parser.ConditionalAttribute); ok {
-			p.initial(c.Then)
-			p.initial(c.Else)
+			p.initial(c.Then, name, form, more)
+			p.initial(c.Else, name, form, more)
 			continue
 		}
-		if attrName(a) != "selected" {
+		if attrName(a) != name {
 			continue
 		}
 		on := "true"
@@ -208,9 +225,95 @@ func (p *implicitPass) initial(attrs []parser.Attribute) {
 			_, start, end := p.goExpr(b.Expression)
 			on = b.Expression.Value[start:end]
 		}
-		e := p.inserted(attrStart(a), refAlias+".OptionInitialRef(ctx, "+on+")")
+		e := p.inserted(attrStart(a), refAlias+"."+form+"(ctx, "+on+more+")")
 		attrs[i] = &parser.SpreadAttributes{Expression: e, Range: e.Range}
 	}
+}
+
+// splitAttr returns attrs without the attributes that write name, also
+// inside a conditional attribute that writes no value (its element reports
+// that one), and those.
+func splitAttr(attrs []parser.Attribute, name string) (rest, written []parser.Attribute) {
+	for _, a := range attrs {
+		if one := []parser.Attribute{a}; hasAttr(one, name) && !hasAttr(one, "value") {
+			written = append(written, a)
+		} else {
+			rest = append(rest, a)
+		}
+	}
+	return rest, written
+}
+
+// checked makes the checked its author writes on the element n, a radio
+// or a checkbox with a form's Field and no binding, the initial value of
+// the field: moved last, after Field's attributes. A radio's is written
+// while the render knows no text sent for the field (CheckedInitialRef):
+// once one was sent only the radio that holds it is checked, none for a
+// text no radio holds. A checkbox's is written while the page shows no
+// outcome of the form, or when the box is written disabled
+// (CheckboxInitialRef): once it shows one a box is checked as sent, and one
+// the visitor unchecked sent nothing.
+func (p *implicitPass) checked(n *parser.Element) {
+	typ := inputType(n.Attributes)
+	if !strings.EqualFold(n.Name, "input") || typ != "radio" && typ != "checkbox" || !p.formField(n.Attributes) || p.binds(n.Attributes) {
+		return
+	}
+	rest, initials := splitAttr(n.Attributes, "checked")
+	if len(initials) == 0 {
+		return
+	}
+	// disabled reads every attribute: one written inside the conditional
+	// that writes checked is inside a condition too.
+	if typ == "radio" {
+		p.initial(initials, "checked", "CheckedInitialRef", "")
+	} else if disabled, ok := p.disabled(n.Attributes); ok {
+		p.initial(initials, "checked", "CheckboxInitialRef", ", "+disabled)
+	}
+	n.Attributes = append(rest, initials...)
+}
+
+// disabled returns the Go of the condition on which attrs write disabled,
+// a checkbox's beside its own checked and a form's Field: "false" without
+// one, "true" for disabled, cond for disabled?={ cond }, evaluated again,
+// so without a call (twiceSafe). It reports
+// disabled inside a conditional attribute and another condition. A
+// disabled a spread writes is not seen: the box counts as enabled.
+func (p *implicitPass) disabled(attrs []parser.Attribute) (string, bool) {
+	cond := "false"
+	for _, a := range attrs {
+		switch a := a.(type) {
+		case *parser.ConditionalAttribute:
+			if hasAttr([]parser.Attribute{a}, "disabled") {
+				p.templError(a.Range.From, "a checkbox with a form's Field and checked of its own writes disabled outside a condition: disabled?={ cond }")
+				return "", false
+			}
+		case *parser.BoolExpressionAttribute:
+			if attrName(a) != "disabled" {
+				continue
+			}
+			expr, start, end := p.goExpr(a.Expression)
+			if expr == nil || !twiceSafe(p.info, expr) {
+				p.templError(a.Range.From, `a checkbox with a form's Field and checked of its own evaluates the condition of disabled?={ cond } twice, so it calls nothing there: write {{ ro := can(ctx, "edit") }} before the element and disabled?={ ro }`)
+				return "", false
+			}
+			cond = a.Expression.Value[start:end]
+		default:
+			if attrName(a) == "disabled" {
+				cond = "true"
+			}
+		}
+	}
+	return cond, true
+}
+
+// inputType returns the constant type attrs write, in lower case, or "".
+func inputType(attrs []parser.Attribute) string {
+	for _, a := range attrs {
+		if c, ok := a.(*parser.ConstantAttribute); ok && attrName(c) == "type" {
+			return strings.ToLower(c.Value)
+		}
+	}
+	return ""
 }
 
 // textMark returns the mark of the option n without a value attribute,
@@ -231,7 +334,7 @@ func (p *implicitPass) textMark(n *parser.Element) (parser.Attribute, bool) {
 			return p.mark(n.Range.From, "OptionTextRef", strconv.Quote(html.UnescapeString(c.Value))), true
 		case *parser.StringExpression:
 			expr, start, end := p.goExpr(c.Expression)
-			if expr != nil && !twiceSafe(expr) {
+			if expr != nil && !twiceSafe(p.info, expr) {
 				p.errorAt(expr.Pos(), "an option of a bound select without a value attribute evaluates its text twice, for its mark and as text: write value={ … }, or as its text a variable, a field, a constant or an index of those")
 				return nil, false
 			}
@@ -292,16 +395,35 @@ func isAlnum(c byte) bool {
 }
 
 // twiceSafe reports whether evaluating expr twice gives the same value and
-// does nothing: an identifier, a constant, a selector or an index of those,
-// in parentheses or not.
-func twiceSafe(expr ast.Expr) bool {
-	switch x := ast.Unparen(expr).(type) {
+// does nothing: it calls nothing, receives from no channel and makes no
+// function. A constant, an identifier, a selector, an operator other than
+// a receive, an index, a dereference or a conversion to a basic type, over
+// operands that are such, in parentheses or not.
+func twiceSafe(info *types.Info, expr ast.Expr) bool {
+	expr = ast.Unparen(expr)
+	if info.Types[expr].Value != nil {
+		return true
+	}
+	switch x := expr.(type) {
 	case *ast.Ident, *ast.BasicLit:
 		return true
 	case *ast.SelectorExpr:
-		return twiceSafe(x.X)
+		return twiceSafe(info, x.X)
+	case *ast.UnaryExpr:
+		return x.Op != token.ARROW && twiceSafe(info, x.X)
+	case *ast.BinaryExpr:
+		return twiceSafe(info, x.X) && twiceSafe(info, x.Y)
 	case *ast.IndexExpr:
-		return twiceSafe(x.X) && twiceSafe(x.Index)
+		return twiceSafe(info, x.X) && twiceSafe(info, x.Index)
+	case *ast.StarExpr:
+		return twiceSafe(info, x.X)
+	case *ast.CallExpr:
+		fun := info.Types[x.Fun]
+		if !fun.IsType() || len(x.Args) != 1 {
+			return false
+		}
+		_, basic := fun.Type.Underlying().(*types.Basic)
+		return basic && twiceSafe(info, x.Args[0])
 	}
 	return false
 }
@@ -423,7 +545,7 @@ func (bb *blockBuilder) boundNode(n parser.Node) bool {
 
 // markMethods are the builder's methods of the marks the implicit pass
 // writes on an option, by their form.
-var markMethods = map[string]string{"OptionSelectedRef": "b.optionSelected", "OptionTextRef": "b.optionText", "OptionInitialRef": "b.optionInitial"}
+var markMethods = map[string]string{"OptionSelectedRef": "b.optionSelected", "OptionTextRef": "b.optionText", "OptionInitialRef": "b.optionInitial", "CheckedInitialRef": "b.checkedInitial", "CheckboxInitialRef": "b.checkboxInitial"}
 
 // selectedMarkSpread writes the spread of a mark the implicit pass wrote on
 // an option, call, and reports whether it is one.
@@ -439,8 +561,12 @@ func (bb *blockBuilder) selectedMarkSpread(call *ast.CallExpr) bool {
 		return false
 	}
 	bb.allow("boundSelect")
-	v, _ := bb.js(call.Args[1], true)
-	bb.write(markMethods[sel.Sel.Name] + "(" + v + ")")
+	var args []string
+	for _, a := range call.Args[1:] {
+		v, _ := bb.js(a, true)
+		args = append(args, v)
+	}
+	bb.write(markMethods[sel.Sel.Name] + "(" + strings.Join(args, ", ") + ")")
 	return true
 }
 

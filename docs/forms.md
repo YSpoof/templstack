@@ -442,8 +442,9 @@ type Order struct {
   of "Items" has no field "Prize"`. On the server an index outside 0 to 999,
   or a path that is no row's field, panics, naming the form (a render
   failure: a logged 500).
-- One level: a row holds `string`, `int`, `float64` and `bool` fields and
-  named types of them. A struct, a slice (rows in a row), a file field, or
+- One level: a row holds `string`, `int`, `float64` and `bool` fields,
+  named types of them, and `*bool`, `*int` and `*float64` fields
+  (`docs/formfields.md`, "A choice that must be made"). A struct, a slice (rows in a row), a file field, or
   no field in a row, and a row whose longest name with the index 999 is over
   256 bytes, panics at start, naming the form and the field. A row field may
   stand in a nested struct, its row's struct counting as one of the 8
@@ -454,8 +455,9 @@ type Order struct {
   one row per index sent, in index order, so every row the function gets
   was named in the body. An absent row slice is empty, not nil: a page that
   shows one row at least adds it (`order.Values(Order{Items: []Item{{Key:
-  1}}})`). A field of one row given twice is a 400; a number that does not
-  parse is a field error under its full name, `Items.1.Quantity`.
+  1}}})`). A field of one row given twice is a 400; a value that does not
+  parse (a number, a bool) is a field error under its full name,
+  `Items.1.Quantity`.
 - Every row must send at least one field: give each a hidden key field. An
   unchecked checkbox, a disabled control or an empty select sends nothing,
   so a row of only those, without a key, is a gap when another row follows

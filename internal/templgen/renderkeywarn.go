@@ -153,15 +153,15 @@ func (p *implicitPass) refuseRun(lit *ast.FuncLit, use *ast.CallExpr, seen map[*
 }
 
 // boundAndSet records, for the template name once walked, each Set of a
-// declared key, and each field bound to one, which warn once the key is a
-// render key (renderKeyWarnings); first it refuses each Peek out of place
-// (refusePeeks).
+// key or of a signal parameter, and each field bound to one, which warn
+// once the key, or one given to the parameter, is a render key
+// (renderKeyEdits); first it refuses each Peek out of place (refusePeeks).
 func (p *implicitPass) boundAndSet(name string) {
 	fd := findFunc([]*ast.File{p.ast}, name)
 	if fd != nil {
 		p.refusePeeks(fd)
 	}
-	if fd == nil || len(p.vars) == 0 {
+	if fd == nil || !p.tracing() {
 		return
 	}
 	ast.Inspect(fd.Body, func(n ast.Node) bool {
@@ -171,12 +171,12 @@ func (p *implicitPass) boundAndSet(name string) {
 		}
 		at, t := p.f.errorAt(p.tf.Position(call.Pos()), ""), p.trace()
 		if sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr); ok && (sel.Sel.Name == "Set" || sel.Sel.Name == "SetOptimistic") {
-			if v := p.vars[p.info.Uses[identOf(sel.X)]]; v != nil && v.key != "" {
+			if v := p.signalOf(sel.X); v != nil && (v.key != "" || v.param) {
 				t.warns = append(t.warns, pendingWarn{v, renderKeySet, types.ExprString(sel.X), at})
 			}
 		}
 		if name := rxCall(p.info, call); markers[name].kind == bindKind && len(call.Args) > 0 {
-			if v := p.vars[p.info.Uses[identOf(call.Args[0])]]; v != nil && v.key != "" {
+			if v := p.signalOf(call.Args[0]); v != nil && (v.key != "" || v.param) {
 				t.warns = append(t.warns, pendingWarn{v, renderKeyBind, types.ExprString(call.Args[0]), at})
 			}
 		}
@@ -233,7 +233,7 @@ func (p *implicitPass) localRead(x ast.Expr) string {
 				return false
 			}
 			if sel, ok := ast.Unparen(n.Fun).(*ast.SelectorExpr); ok {
-				if v := p.vars[p.info.Uses[identOf(sel.X)]]; v != nil && (v.key != "" || v.from != nil) {
+				if v := p.signalOf(sel.X); v != nil && (v.key != "" || v.from != nil) {
 					return false
 				}
 				if p.isLocalState(sel) || p.isLocalState(sel.X) {

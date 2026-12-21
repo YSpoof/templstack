@@ -114,3 +114,40 @@ func TestRenderKeyPeek(t *testing.T) {
 		t.Errorf("render keys listed:\n%s\nwant\n%s", strings.Join(listed, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+// TestRenderKeyInline generates testdata/renderkeys and reads inline.templ's
+// keys, each written where it is used instead of declared: a key given to a
+// component that reads it in a statement, read in a statement, given to a
+// helper, to a component of another package or to a struct's field is a
+// render key, and so is a presence flag read in a statement: each wrapped on
+// the server, listed with its use (RenderKeys) and warned at a Set through
+// the parameter it lands in (renderkeys.golden); one given to a component
+// that shows it in a text is not (a Query in markup is refused).
+func TestRenderKeyInline(t *testing.T) {
+	g := NewRun()
+	files, _ := generateIn(t, g, "testdata/renderkeys/kit", "testdata/renderkeys")
+	src := string(files["inline_templ.go"])
+	var got []string
+	for _, m := range regexp.MustCompile(`templstackref\.RenderKey\((?:Query|QueryFlag)\(ctx, "(\w+)"`).FindAllStringSubmatch(src, -1) {
+		got = append(got, m[1])
+	}
+	if want := []string{"step", "read", "helped", "boxed", "fielded", "flagged"}; !slices.Equal(got, want) {
+		t.Errorf("render keys on the server: %v, want %v", got, want)
+	}
+	const pkg = "github.com/yspoof/templstack/internal/templgen/testdata/renderkeys"
+	var listed []string
+	for _, k := range g.RenderKeys()[pkg+".Inline"] {
+		listed = append(listed, fmt.Sprintf("%s %s:%d:%d %s %s:%d:%d", k.Key, filepath.Base(k.File), k.Line, k.Col, k.Use, filepath.Base(k.UseFile), k.UseLine, k.UseCol))
+	}
+	want := []string{
+		"step inline.templ:22:15 step in inlineSteps, a read in a statement inline.templ:37:31",
+		`read inline.templ:24:10 Query(ctx, "read", 1).Get(), a read in a statement inline.templ:24:10`,
+		`helped inline.templ:25:19 Query(ctx, "helped", 1), an argument of helper offset inline.templ:25:19`,
+		"boxed inline.templ:27:17 given to kit.SearchBox, which the generator does not read (a component of another package or module, a method or a component value) inline.templ:27:3",
+		`fielded inline.templ:28:28 Query(ctx, "fielded", 1), a read in a statement inline.templ:28:28`,
+		`flagged inline.templ:30:13 QueryFlag(ctx, "flagged").Get(), a read in a statement inline.templ:30:13`,
+	}
+	if !slices.Equal(listed, want) {
+		t.Errorf("render keys listed:\n%s\nwant\n%s", strings.Join(listed, "\n"), strings.Join(want, "\n"))
+	}
+}

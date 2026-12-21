@@ -164,6 +164,14 @@ func TestRowFields(t *testing.T) {
 			Items []struct{ At struct{ X int } }
 		}](), "field Items.At has type struct"},
 		{reflect.TypeFor[struct{ Items []struct{ Tags []string } }](), "field Items.Tags has type []string"},
+		{reflect.TypeFor[struct{ Items []struct{ Note *string } }](), "field Items.Note has type *string: a row's field is a string, int, float64 or bool, a pointer to an int, float64 or bool"},
+		{reflect.TypeFor[struct {
+			Items []struct {
+				Pick  *bool
+				Count *int
+				Price *float64
+			}
+		}](), ""},
 		{reflect.TypeFor[struct{ Items []struct{} }](), "field Items is a slice of a struct without fields"},
 		{reflect.TypeFor[struct{ Items []multipart.FileHeader }](), "a file field is a *multipart.FileHeader"},
 		{reflect.TypeFor[struct {
@@ -173,9 +181,9 @@ func TestRowFields(t *testing.T) {
 		}](), "field Items.X has a tag"},
 		{reflect.TypeFor[struct{ Items []struct{ x string } }](), "field Items.x is not exported"},
 		{reflect.TypeFor[struct{ Items []*rowItem }](), "field Items is a slice of *render.rowItem: a slice field holds string, int or float64 values, *multipart.FileHeader files, ui.StoredFile files, or rows (structs of scalars)"},
-		{reflect.TypeFor[struct{ N int32 }](), "field N has type int32: a field is a string, int, float64, bool, a slice of string, int or float64, a *multipart.FileHeader, a ui.StoredFile, a slice of either, a slice of structs (rows), or a struct of these; use int and convert at the boundary, as int(id)"},
-		{reflect.TypeFor[struct{ N int64 }](), "field N has type int64: a field is a string, int, float64, bool, a slice of string, int or float64, a *multipart.FileHeader, a ui.StoredFile, a slice of either, a slice of structs (rows), or a struct of these; use int and convert at the boundary, as int(id)"},
-		{reflect.TypeFor[struct{ N uint64 }](), "field N has type uint64: a field is a string, int, float64, bool, a slice of string, int or float64, a *multipart.FileHeader, a ui.StoredFile, a slice of either, a slice of structs (rows), or a struct of these; use int and convert at the boundary, as int(id)"},
+		{reflect.TypeFor[struct{ N int32 }](), "field N has type int32: a field is a string, int, float64, bool, a pointer to an int, float64 or bool, a slice of string, int or float64, a *multipart.FileHeader, a ui.StoredFile, a slice of either, a slice of structs (rows), or a struct of these; use int and convert at the boundary, as int(id)"},
+		{reflect.TypeFor[struct{ N int64 }](), "field N has type int64: a field is a string, int, float64, bool, a pointer to an int, float64 or bool, a slice of string, int or float64, a *multipart.FileHeader, a ui.StoredFile, a slice of either, a slice of structs (rows), or a struct of these; use int and convert at the boundary, as int(id)"},
+		{reflect.TypeFor[struct{ N uint64 }](), "field N has type uint64: a field is a string, int, float64, bool, a pointer to an int, float64 or bool, a slice of string, int or float64, a *multipart.FileHeader, a ui.StoredFile, a slice of either, a slice of structs (rows), or a struct of these; use int and convert at the boundary, as int(id)"},
 		{reflect.TypeFor[struct{ N float32 }](), "or a struct of these; use float64"},
 		{reflect.TypeFor[struct{ Ns []uint64 }](), "field Ns is a slice of uint64: a slice field holds string, int or float64 values, *multipart.FileHeader files, ui.StoredFile files, or rows (structs of scalars); use int and convert at the boundary, as int(id)"},
 		{reflect.TypeFor[struct{ Items []struct{ N int64 } }](), "a row holds no struct, slice or file; use int and convert at the boundary, as int(id)"},
@@ -239,6 +247,7 @@ func TestDecodeRows(t *testing.T) {
 		{"Items.0.Description=Pump&Items.0.Urgent=on&Items.1.Description=Hose", rows{{Description: "Pump", Urgent: true}, {Description: "Hose"}}, rows{}, nil},
 		{"Items.0.Description=Hose&Items.0.Quantity=abc", rows{{Description: "Hose"}}, rows{}, map[string]string{"Items.0.Quantity": NotWholeNumber}},
 		{"Items.1.Price=x&Items.0.Price=1.5", rows{{Price: 1.5}, {}}, rows{}, map[string]string{"Items.1.Price": NotNumber}},
+		{"Items.0.Urgent=yes", rows{{}}, rows{}, map[string]string{"Items.0.Urgent": NotYesNo}},
 		{"Items.0.Kind=part", rows{{Kind: "part"}}, rows{}, nil},
 		{"Order.Items.0.Description=Pump", rows{}, rows{{Description: "Pump"}}, nil},
 		// %30 is 0 once the body is decoded.
@@ -276,7 +285,6 @@ func TestDecodeRowsRefused(t *testing.T) {
 		"Items.%D9%A0.Key=1",                    // an Arabic-Indic digit zero
 		"Items.%EF%BC%90.Key=1",                 // a fullwidth digit zero
 		"Items.0.Quantity=1&Items.0.Quantity=2", // a field of a row given twice
-		"Items.0.Urgent=yes",                    // a checkbox's value
 		"Items.0.Description=%ff",               // not UTF-8
 	} {
 		if _, _, err := decodeRows(t, body); err == nil || errors.Is(err, ErrFormTooLarge) {
