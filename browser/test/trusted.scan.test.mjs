@@ -67,7 +67,7 @@ const computed = {
   "current.js": ["setAttribute(el, name, value);"], // setMark: the runtime's marks, constants
   "handlers.js": ["view[name] = () => {", "view[name] = () => {"], // functions of a plain object: geometry's names, then pointer's
   "keep.js": ["else if (getAttributeNS(to, null, name) !== value) setAttributeNS(to, null, name, value);"], // Keep's names: class, hidden, open, aria-*, data-*
-  "live.js": ["else setAttribute(root, stateAttribute, state);"], // a constant
+  "liveConnection.js": ["else setAttribute(root, stateAttribute, state);"], // a constant
   "model.js": ["el[name] = next;"], // follow: value, checked or open
   "morph.js": ["if (a.name !== live && getAttributeNS(el, a.namespaceURI, a.localName) !== a.value) setAttributeNS(el, a.namespaceURI, a.name, a.value);"], // sameKind: newHandler replaces the element
   "refs.js": ['const result = typeof how === "function" ? how(el, ...args) : call(el, name, ...how);'], // methods: a fixed table of DOM methods and constant arguments

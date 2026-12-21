@@ -321,12 +321,31 @@ func (f Form[T]) Values(initial T) T {
 // none for a sensitive field, or when the element has its own value or
 // checked); and, while the field has an error,
 // aria-invalid="true" and aria-describedby naming the element of ErrorFor.
-// In the browser both follow the form's errors in place. templstack
-// generate rewrites it in a template to ref.FormField(ctx, f, path, kind,
-// own), with what the element tells. Not rewritten, it panics.
-func (f Form[T]) Field(path string) templ.Attributes {
-	panic(unrewritten(f.name, "Field", "ref.FormField(ctx, f, path, kind, own)"))
+// With DescribedBy, aria-describedby names its ids always, the error's
+// after them while one shows. In the browser both follow the form's errors
+// in place. templstack generate rewrites it in a template to
+// ref.FormField(ctx, f, path, kind, own, hints...), with what the element
+// tells and the ids of DescribedBy. Not rewritten, it panics.
+func (f Form[T]) Field(path string, options ...FieldOption) templ.Attributes {
+	panic(unrewritten(f.name, "Field", "ref.FormField(ctx, f, path, kind, own, hints...)"))
 }
+
+// FieldOption is an option of Form.Field: DescribedBy.
+type FieldOption struct{ describedBy []string }
+
+// DescribedBy names the elements that describe a field, such as a hint
+// shown always, by their ids: Field writes them first in aria-describedby,
+// the error's id last while one shows:
+//
+//	<input type="password" { f.Field("Password", ui.DescribedBy("newPwHint"))... }/>
+//	<p id="newPwHint">At least 12 characters.</p>
+//	<p { f.ErrorFor("Password")... }>{ f.Error("Password") }</p>
+//
+// Each id is a non-empty text without whitespace: templstack generate
+// refuses a constant one that is not, the render panics for another.
+// Write it inside the call of Field, where templstack generate reads it; a
+// hidden input takes none.
+func DescribedBy(ids ...string) FieldOption { return FieldOption{describedBy: ids} }
 
 // ErrorFor returns the attributes of the element that shows the error of
 // the field path, written { f.ErrorFor("Name")... } on it: the id that

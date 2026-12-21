@@ -1,0 +1,14 @@
+package formhintstype
+
+import "github.com/yspoof/templstack/ui"
+
+// Typed names a hint of a form it takes as a ui.Form: the import stays.
+templ Typed(f ui.Form[Account]) {
+	<input { f.Field("Name", ui.DescribedBy("nameHint"))... }/>
+	<p id="nameHint">Your full name.</p>
+}
+
+// Page passes the package's form.
+templ Page() {
+	@Typed(account)
+}

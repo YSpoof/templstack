@@ -175,7 +175,7 @@ export const createPrefetch = (document, { active, linkOf, prefetchable, address
   let focusTimer = 0;
   const visibleTimers = new Map(); // link element -> its timer in the viewport
   let waiting = []; // { element, trigger, visible }: intent first, then visible
-  const running = new Set(); // { page, visible, controller, taken }, oldest first
+  const running = new Set(); // { page, key, visible, controller, taken }, oldest first
   const visibleFetched = new Set(); // URLs fetched for visible on this page
   const inView = new Set(); // watched links in the viewport
 
@@ -204,7 +204,8 @@ export const createPrefetch = (document, { active, linkOf, prefetchable, address
     if (visible) visibleFetched.add(key);
     running.add(entry);
     // One that has not answered within the cache's lifetime would never be
-    // used: it gives up its slot, unless a navigation waits for it.
+    // used: it gives up its slot, unless a navigation waits for it (then
+    // when that one stops waiting: release, take).
     const stalled = setTimeout(() => entry.taken || controller.abort(), cacheLifetime);
     // An answer that is to load as a document stays for the prefetch's
     // lifetime, so the click goes straight to the document load instead of
@@ -381,43 +382,61 @@ export const createPrefetch = (document, { active, linkOf, prefetchable, address
   });
 
   /**
-   * mark sets whether the prefetch of page is one a navigation waits for:
-   * one that is keeps its slot and its time (start, fire). It returns page.
+   * mark marks the prefetch of page as one a navigation waits for: it keeps
+   * its slot and its time (start, fire). It returns page.
    */
-  const mark = (page, waited) => {
-    for (const entry of running) if (entry.page === page) entry.taken = waited;
+  const mark = (page) => {
+    for (const entry of running) if (entry.page === page) entry.taken = true;
     return page;
+  };
+  /**
+   * giveUp aborts the prefetch of page if it is under way: nobody waits for
+   * it any more, and its slot is free at once, as a press's room (fire).
+   */
+  const giveUp = (page) => {
+    for (const entry of running) {
+      if (entry.page !== page) continue;
+      running.delete(entry);
+      entry.controller.abort();
+    }
+    pump();
   };
   const claimed = new Map(); // URL without its fragment -> its answer, for the navigation under way
   const claim = (url) => {
     for (const key of new Set([withoutHash(url), withoutHash(addressOf(url))])) {
       const page = cache.take(key);
-      if (page !== undefined) claimed.set(key, mark(page, true));
+      if (page !== undefined) claimed.set(key, mark(page));
     }
   };
   /**
-   * release drops what was claimed and not taken: its prefetch gives its
-   * slot up again, at the stall's time or for a press.
+   * release drops what was claimed and not taken: claim took it out of the
+   * cache, so nothing can take it any more, and its prefetch gives up.
    */
   const release = () => {
-    for (const page of claimed.values()) mark(page, false);
+    for (const page of claimed.values()) giveUp(page);
     claimed.clear();
   };
   /**
    * take returns the answer fetched ahead for url, or else fetch(url,
    * signal); a prefetch the server declined (navigateFetch.js fetchPage)
-   * is no answer, nor is one that is not fresh: the click fetches.
+   * is no answer, nor is one that is not fresh: the click fetches. A page
+   * is taken once (it leaves the cache and the claims): when signal, its
+   * navigation's, aborts, nobody waits for it any more, and a prefetch still
+   * under way for it is aborted, which frees its slot.
    */
   const take = (url, signal, fetch) => {
     const key = withoutHash(url);
-    const page = mark(claimed.get(key) ?? cache.take(key), true);
+    const page = mark(claimed.get(key) ?? cache.take(key));
     for (const [k, p] of claimed) if (p === page) claimed.delete(k); // its other form too
     if (page === undefined) return fetch(url, signal);
+    if (signal?.aborted) giveUp(page);
+    signal?.addEventListener("abort", () => giveUp(page), { once: true });
     return page.then(
       (answer) => (fresh(answer) ? answer : fetch(url, signal)),
       (error) => {
-        if (error.declined) return fetch(url, signal);
-        throw error;
+        if (!error.declined) throw error;
+        signal?.throwIfAborted(); // given up as its navigation ended: nothing to fetch
+        return fetch(url, signal);
       },
     );
   };

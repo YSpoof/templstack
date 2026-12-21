@@ -70,7 +70,9 @@ same: `docs/layouts.md`), when its head digest matches the current one. The addr
 history entry is added (an entry is its address's text, as in a normal load: a link to the
 address on screen, as written, replaces the current entry; a link to any other text adds one, also
 when only the order of its pairs, URL-state keys or a fragment differ, and when a redirect brings
-it back to the address on screen), and the markers in the new body (region) are bound as after a normal
+it back to the address on screen; a link or GET form followed while a back or forward is still
+loading adds its entry after the entry the traversal reached, with or without the Navigation API,
+where a plain multi-page site would keep the entry it was leaving), and the markers in the new body (region) are bound as after a normal
 load; those in the head are not bound again, and scripts in the destination's body
 do not run (such a page needs `data-templstack-reload` or another head; a script of
 the layout learns what was shown from `templstack:navigate`, whose `detail.status` is the

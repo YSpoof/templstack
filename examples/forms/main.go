@@ -14,10 +14,31 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/yspoof/templstack/ui"
 )
+
+// init words the framework's own field errors (`is not a whole number`) in
+// Portuguese for a visitor whose Accept-Language starts with pt; "" leaves
+// the English default.
+func init() {
+	ui.ProblemText(func(cx *ui.Cx, field string, p ui.Problem) string {
+		if !strings.HasPrefix(cx.Request().Header.Get("Accept-Language"), "pt") {
+			return ""
+		}
+		switch p {
+		case ui.NotWholeNumber:
+			return "não é um número inteiro"
+		case ui.NotNumber:
+			return "não é um número"
+		case ui.NotYesNo:
+			return "não é sim ou não"
+		}
+		return ""
+	})
+}
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8080", "address to listen on")

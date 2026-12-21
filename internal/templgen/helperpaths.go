@@ -129,7 +129,7 @@ func (r *rewriter) pathsAt(fn *types.Func, call *ast.CallExpr, open map[*types.F
 // of the package, the run's for one of another package of the module. A
 // call that spreads a slice passes no argument by position.
 func (r *rewriter) openPaths(call *ast.CallExpr, open map[*types.Func][]pathUse) ([]ast.Expr, []pathUse) {
-	if sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr); ok && len(call.Args) == 1 {
+	if sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr); ok && len(call.Args) > 0 {
 		if s := r.pkg.Info.Selections[sel]; s != nil && s.Kind() == types.MethodVal && isNamed(s.Recv(), uiPath, "Form") &&
 			(sel.Sel.Name == "Field" || sel.Sel.Name == "ErrorFor") {
 			if !holdsTypeParam(s.Recv()) {

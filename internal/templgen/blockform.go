@@ -17,7 +17,8 @@ import (
 // { f.Attrs()... }, { f.Field(path)... } and { f.ErrorFor(path)... } are
 // written by the builder's form methods (browser/formRender.js) from the
 // form, a capture of type F: b.formAttrs(f), b.formField(f, PATH, KIND,
-// OWN) and b.errorFor(f, PATH, QUIET). KIND is what the server's FormField
+// OWN, IDS...), IDS the ids of ui.DescribedBy (formhints.go), and
+// b.errorFor(f, PATH, QUIET). KIND is what the server's FormField
 // writes for the element (formControl), as the browser writes it: a field
 // whose text the server never gives back, a slice, takes kind ""
 // (or "name" for a hidden input, "password" for a password input), which
@@ -56,8 +57,13 @@ func (bb *blockBuilder) formSpread(call *ast.CallExpr, sel *ast.SelectorExpr, re
 		bb.pathStop(call, recv, at)
 		path, _ := bb.js(call.Args[0], true)
 		kind, own := bb.fieldKind(call, recv, at)
+		args := []string{form, path, transpile.Quote(kind), own}
+		for _, id := range fieldHints(call) { // formhints.go
+			js, _ := bb.js(id, true)
+			args = append(args, js)
+		}
 		bb.allow("form")
-		bb.write("b.formField(" + form + ", " + path + ", " + transpile.Quote(kind) + ", " + own + ")")
+		bb.write("b.formField(" + strings.Join(args, ", ") + ")")
 		if k := bb.r.fields[call].kind; k == "select" || k == "textarea" || k == "checked" {
 			// What the options, the content and a radio's initial show
 			// (boundselect.go): the text sent, whatever the field's type.

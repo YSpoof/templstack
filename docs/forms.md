@@ -80,8 +80,19 @@ templ Page() {
 		<input type="password" { signUp.Field("Password")... }/>
 		<input type="checkbox" { signUp.Field("Terms")... }/>
 		<button disabled?={ signUp.Pending() }>Sign up</button>
-		<span>{ signUp.Failed() }</span>
+		<span>{ failedText(signUp.Failed()) }</span>
 	</form>
+}
+
+// failedText words the code of Failed() for the visitor.
+func failedText(code string) string {
+	switch code {
+	case "":
+		return ""
+	case "network":
+		return "No connection: try again."
+	}
+	return "Something went wrong: try again."
 }
 ```
 
@@ -92,7 +103,9 @@ templ Page() {
 - `{ f.Field(path)... }` on an `<input>`, `<select>` or `<textarea>` writes
   its `name`, the value a failed submission gives back, and, while the field
   has an error, `aria-invalid="true"` and `aria-describedby` naming the
-  element of `{ f.ErrorFor(path)... }`, which follow the errors in place.
+  element of `{ f.ErrorFor(path)... }`, which follow the errors in place;
+  `f.Field(path, ui.DescribedBy("hintID"))` names a hint shown always
+  before it.
   The explicit style, `name="Address.City" value={ v.Address.City }`, works
   as well. See `docs/formfields.md`, "Writing a control".
 - `f.Error(field)` is the message of the field for the submission the page
@@ -122,7 +135,10 @@ templ Page() {
   there; a template that writes `value={ v.Password }` then writes `""`.
 - `f.Pending()` and `f.Failed()` work as for procedures: a submission in
   place under way; why the last one failed (`status 500`, `network`, `too
-  large`, `malformed response`, `redirect refused`).
+  large`, `malformed response`, `redirect refused`), a code for the template
+  to map, as `failedText` above does, not a sentence for the visitor. The
+  field errors the framework writes are worded by `ui.ProblemText`
+  (`docs/formfields.md`, "The application's words").
 - `f.Reset()`, a statement of an event handler only, clears the page's
   errors of the form and its `Failed()`: the button that opens a dialog
   calls it, so the dialog does not show the errors of its last use. The

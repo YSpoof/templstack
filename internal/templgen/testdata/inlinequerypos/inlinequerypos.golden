@@ -1,0 +1,49 @@
+== Children: calls Query where the page evaluates it not exactly once (the right of && or ||, an else if, a case, a loop, a branch, a component's children, a shard's fallback): declare it at page level, {{ x := Query(ctx, …) }}, and use x there (at page.templ:116:10)
+  query calls Query where the page evaluates it not exactly once (the right of && or ||, an else if, a case, a loop, a branch, a component's children, a shard's fallback): declare it at page level, {{ x := Query(ctx, …) }}, and use x there (at page.templ:116)
+== Chosen: view
+  const v_ok = (true);
+  const v_query = $.query(b, ("if"), "i", (1n), true);
+  const v_n = ((ok, query) => $.cond(ok, query.get(), 0n))(v_ok, v_query);
+  o += b.esc(((n) => $.itoa(n))(v_n));
+== ComputedKey: view
+  const k0 = () => (b, v_p) => {
+  o += b.text("bf61123a.0", [v_p]);
+  const v_id = ("x");
+  const v_localStorage = b.stored("l", ((id) => ("seen:" + id))(v_id), "i", (0n));
+  o += b.component(k0, ((localStorage) => localStorage)(v_localStorage));
+== DeclaredInLoop: view
+  const k0 = () => (b, v_p) => {
+  o += b.text("bf61123a.0", [v_p]);
+  const v_rows = (["a", "b"]);
+  const s1 = ((rows) => rows)(v_rows);
+  const v_r = s1[i1];
+  const v_row = $.query(b, ("row"), "i", (1n));
+  o += b.esc(((r) => r)(v_r));
+  o += b.component(k0, ((row) => row)(v_row));
+== ElseIfStatic: calls QueryFlag where the page evaluates it not exactly once (the right of && or ||, an else if, a case, a loop, a branch, a component's children, a shard's fallback): declare it at page level, {{ x := QueryFlag(ctx, …) }}, and use x there (at page.templ:19:12)
+  query calls QueryFlag where the page evaluates it not exactly once (the right of && or ||, an else if, a case, a loop, a branch, a component's children, a shard's fallback): declare it at page level, {{ x := QueryFlag(ctx, …) }}, and use x there (at page.templ:19)
+== ForCond: calls Query where the page evaluates it not exactly once (the right of && or ||, an else if, a case, a loop, a branch, a component's children, a shard's fallback): declare it at page level, {{ x := Query(ctx, …) }}, and use x there (at page.templ:58:18)
+  query calls Query where the page evaluates it not exactly once (the right of && or ||, an else if, a case, a loop, a branch, a component's children, a shard's fallback): declare it at page level, {{ x := Query(ctx, …) }}, and use x there (at page.templ:58)
+== ForRange: view
+  const v_rows = $.query(b, ("rows"), "i", (2n));
+  const s1 = ((rows) => { const first = (n) => { let out = []; for (let i = 0n; (i < n); i = $.add(i, 1n)) { out = $.append(out, ["r"]); } return out; }; return first(rows.get()); })(v_rows);
+  const v_r = s1[i1];
+  o += b.esc(((r) => r)(v_r));
+== FuncLit: has an expression the browser cannot run: calling Query is not supported in a reactive expression (at page.templ:124:30)
+  expr has an expression the browser cannot run: calling Query is not supported in a reactive expression (at page.templ:124)
+  expr has an expression the browser cannot run: f is a shared handler function: only handlers may use it; a reactive value may call a package function instead (at page.templ:125)
+== IfBody: calls Query where the page evaluates it not exactly once (the right of && or ||, an else if, a case, a loop, a branch, a component's children, a shard's fallback): declare it at page level, {{ x := Query(ctx, …) }}, and use x there (at page.templ:106:10)
+  query calls Query where the page evaluates it not exactly once (the right of && or ||, an else if, a case, a loop, a branch, a component's children, a shard's fallback): declare it at page level, {{ x := Query(ctx, …) }}, and use x there (at page.templ:106)
+== LoopBody: calls Query where the page evaluates it not exactly once (the right of && or ||, an else if, a case, a loop, a branch, a component's children, a shard's fallback): declare it at page level, {{ x := Query(ctx, …) }}, and use x there (at page.templ:81:10)
+  query calls Query where the page evaluates it not exactly once (the right of && or ||, an else if, a case, a loop, a branch, a component's children, a shard's fallback): declare it at page level, {{ x := Query(ctx, …) }}, and use x there (at page.templ:81)
+== Nested: view
+  const k0 = () => (b, v_p) => {
+  o += b.text("bf61123a.0", [v_p]);
+  const v_b = $.query(b, ("b"), "i", (0n));
+  const v_a = $.query(b, ("a"), "i", ((b) => b.get())(v_b));
+  o += b.component(k0, ((a) => a)(v_a));
+== SwitchCase: calls Query where the page evaluates it not exactly once (the right of && or ||, an else if, a case, a loop, a branch, a component's children, a shard's fallback): declare it at page level, {{ x := Query(ctx, …) }}, and use x there (at page.templ:47:8)
+  query calls Query where the page evaluates it not exactly once (the right of && or ||, an else if, a case, a loop, a branch, a component's children, a shard's fallback): declare it at page level, {{ x := Query(ctx, …) }}, and use x there (at page.templ:47)
+== SwitchTag: view
+  const v_tab = $.query(b, ("tab"), "i", (1n));
+  const t1 = ((tab) => tab.get())(v_tab);

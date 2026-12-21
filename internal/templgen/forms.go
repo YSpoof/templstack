@@ -14,7 +14,8 @@ import (
 // need the render's context, which a template's Go expression does not
 // pass. The rewrite turns them into templstackref.FormRef(ctx, f),
 // templstackref.FormError(ctx, f, x), templstackref.FormValues(ctx, f, v)
-// and templstackref.FormField(ctx, f, x, kind, own), wherever they stand,
+// and templstackref.FormField(ctx, f, x, kind, own, ids...), the ids of
+// its options (formhints.go), wherever they stand,
 // also inside the arguments of a marker, whose text the rewrite copies
 // (rewriter.text applies them there). f.Name(r, i, x) and f.ErrorFor(x)
 // need none: their constant parts are checked, and they stay.
@@ -91,11 +92,20 @@ func (r *rewriter) formEdits() []edit {
 	for _, call := range slices.Backward(calls) {
 		sel := ast.Unparen(call.Fun).(*ast.SelectorExpr)
 		args := []string{"ctx", r.text(sel.X)}
-		for _, a := range call.Args {
+		field, isField := r.fields[call]
+		params := call.Args
+		if isField {
+			params = call.Args[:1] // the options follow kind and own
+		}
+		for _, a := range params {
 			args = append(args, r.text(a))
 		}
-		if field, ok := r.fields[call]; ok {
+		if isField {
 			args = append(args, strconv.Quote(field.kind), cmp.Or(field.own, `""`))
+			for _, id := range fieldHints(call) {
+				args = append(args, r.text(id))
+			}
+			r.removeFieldOptions(call)
 		}
 		r.forms = append(r.forms, edit{r.offset(call.Pos()), r.offset(call.End()), refAlias + "." + formMethods[sel.Sel.Name] + "(" + strings.Join(args, ", ") + ")"})
 	}
@@ -131,7 +141,7 @@ func (r *rewriter) formAttrs(call *ast.CallExpr, sel *ast.SelectorExpr, spreads 
 // or ErrorFor: a field path of the form's input type, a row's field with
 // its index, or "" for Error's form-level error.
 func (r *rewriter) formField(call *ast.CallExpr, recv types.Type, method string) bool {
-	if len(call.Args) != 1 {
+	if len(call.Args) == 0 {
 		return true
 	}
 	field, ok := r.constString(call.Args[0])
@@ -176,7 +186,11 @@ func (r *rewriter) formControl(call *ast.CallExpr, sel *ast.SelectorExpr, recv t
 	}
 	for _, name := range []string{"name", "aria-invalid", "aria-describedby"} {
 		if el.attrs[name] {
-			r.errorAt(call.Pos(), "an element with "+what+" takes its "+name+" from it: remove the "+name+" attribute")
+			fix := "remove the " + name + " attribute"
+			if name == "aria-describedby" {
+				fix += ", and name the elements that describe the field with ui.DescribedBy: { " + types.ExprString(sel) + "(" + types.ExprString(call.Args[0]) + `, ui.DescribedBy("hintID"))... }`
+			}
+			r.errorAt(call.Pos(), "an element with "+what+" takes its "+name+" from it: "+fix)
 			return fieldSpread{}, false
 		}
 	}
@@ -184,7 +198,8 @@ func (r *rewriter) formControl(call *ast.CallExpr, sel *ast.SelectorExpr, recv t
 		r.errorAt(call.Pos(), "an element takes the attributes of one field only")
 		return fieldSpread{}, false
 	}
-	if !r.formField(call, recv, "Field") {
+	typ, _ := strconv.Unquote(el.values["type"])
+	if !r.formField(call, recv, "Field") || !r.checkFieldHints(call, what, el.name == "input" && strings.EqualFold(typ, "hidden")) {
 		return fieldSpread{}, false
 	}
 	if el.name != "input" {

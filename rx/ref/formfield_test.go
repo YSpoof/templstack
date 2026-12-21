@@ -29,9 +29,9 @@ var refField = ui.NewForm("refForm.field", func(*ui.Cx, refFieldInput) error { r
 
 // fieldHTML writes the attributes of the field path of form as a page shows
 // them, without the marker's token, which changes each render.
-func fieldHTML(ctx context.Context, form any, path, kind string, own any) string {
+func fieldHTML(ctx context.Context, form any, path, kind string, own any, hints ...string) string {
 	var out strings.Builder
-	for _, kv := range ref.FormField(ctx, form, path, kind, own).Items() {
+	for _, kv := range ref.FormField(ctx, form, path, kind, own, hints...).Items() {
 		switch v := kv.Value.(type) {
 		case bool:
 			if v {

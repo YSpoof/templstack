@@ -226,6 +226,16 @@ package of the module that wraps `ui.Head` (a `Title(text)`) works too.
 
 `Query` and `QueryFlag` at page level start from the destination URL's query,
 so a read whose argument is URL state stays known before rendering.
+A page signal (`Query`, `QueryFlag`, `LocalStorage`, `SessionStorage`,
+`Memory`, `Snapshot`) written where it is used
+(`@Pager(Query(ctx, "page", 1))`, `{{ n := Query(ctx, "n", 1).Get() }}`) is
+declared by the view before its expression, as `{{ page := Query(ctx, "page",
+1) }}` is, one signal per call, where the page evaluates it once,
+unconditionally; inside a block it stops the view as a declaration there
+does, and in a branch, a loop, a component's children, a shard's fallback, an
+`else if`, a `case` or the right of `&&` or `||` it stops it: declare it at
+page level. A use the browser cannot run with a declared signal
+(`offset(page)`, `opts{Step: page}`) stops it the same way written inline.
 `LocalStorage`, `SessionStorage` and `Snapshot` render their initial, as the
 server does; the bind restores them. A shard placed with `Component`, `Defer`
 or `Lazy` outside blocks is an island: the view writes its comments and its

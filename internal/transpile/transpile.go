@@ -218,6 +218,14 @@ var ValueHandler Option = func(t *translator) { t.valueHandler = true }
 // wire format carries neither.
 var BrowserLocals Option = func(t *translator) { t.browserLocals = true }
 
+// Hoisted tells the translator that each call of calls stands for its
+// variable, which the caller declared before the expression: a page signal
+// written where it is used, which a page's view declares as
+// {{ x := Query(ctx, …) }} declares it. The call is then a capture.
+func Hoisted(calls map[*ast.CallExpr]*types.Var) Option {
+	return func(t *translator) { t.hoisted = calls }
+}
+
 // translator holds the state of one translation. Partial output is discarded
 // as soon as one error is recorded, so emitting code never checks for errors.
 type translator struct {
@@ -236,15 +244,16 @@ type translator struct {
 	root          ast.Expr
 	async         bool // the root literal calls a procedure or ui.CopyText or reads a resource
 	products      []*ast.BinaryExpr
-	reactive      bool                  // the expression reads state the browser can change
-	event         string                // the handler's event parameter, for rx.Dispatch
-	run           bool                  // the root literal sets an optimistic value or calls ui.After: it takes the run
-	prevents      bool                  // the root literal calls the PreventDefault of its event
-	lateWrites    []LateWrite           // Set calls after the root literal waited
-	valueHandler  bool                  // the root literal is the handler of on.Flash or on.Failure (ValueHandler)
-	browserLocals bool                  // captures are the caller's browser values (BrowserLocals)
-	funcValue     bool                  // the root is a function value (FuncValue): it captures values only
-	sites         map[*ast.CallExpr]int // the number of each call of ui.After (device.go)
+	reactive      bool                         // the expression reads state the browser can change
+	event         string                       // the handler's event parameter, for rx.Dispatch
+	run           bool                         // the root literal sets an optimistic value or calls ui.After: it takes the run
+	prevents      bool                         // the root literal calls the PreventDefault of its event
+	lateWrites    []LateWrite                  // Set calls after the root literal waited
+	valueHandler  bool                         // the root literal is the handler of on.Flash or on.Failure (ValueHandler)
+	browserLocals bool                         // captures are the caller's browser values (BrowserLocals)
+	hoisted       map[*ast.CallExpr]*types.Var // calls the caller declared as variables (Hoisted)
+	funcValue     bool                         // the root is a function value (FuncValue): it captures values only
+	sites         map[*ast.CallExpr]int        // the number of each call of ui.After (device.go)
 	fset          *token.FileSet
 	// Called functions (funcs.go).
 	decls   map[*types.Func]funcDecl                               // every function declaration of the package, built on first use

@@ -25,6 +25,8 @@ var formPaths = []struct {
 	{"name string", `@genericError(Signups, "Email")`, true},
 	{"name string", `@genericError(Signups, Signups.Name("Items", len(name), "Title"))`, true},
 	{"name string", `@genericSelect(Signups, "Email")`, true},
+	{"name string", `@genericHinted(Signups, "Email")`, true},
+	{"name string", `<input type="text" { Signups.Field("Email", ui.DescribedBy("emailHint", name))... }/>`, true},
 	// A path that is no constant: of ErrorFor, and of Field on every kind
 	// of control.
 	{"name string", `<p { Signups.ErrorFor(name)... }></p>`, false},
@@ -41,6 +43,8 @@ var formPaths = []struct {
 	// A generic helper's path, which its callers pass (helperpaths.go).
 	{"name string", `@genericError(Signups, name)`, false},
 	{"name string", `@genericSelect(Signups, name)`, false},
+	{"name string", `@genericHinted(Signups, name)`, false},
+	{"name string", `<input type="text" { Signups.Field(name, ui.DescribedBy("emailHint"))... }/>`, false},
 }
 
 const formPathsHead = `package p
@@ -65,6 +69,10 @@ templ genericError[T any](f ui.Form[T], name string) {
 
 templ genericSelect[T any](f ui.Form[T], name string) {
 	<select { f.Field(name)... }></select>
+}
+
+templ genericHinted[T any](f ui.Form[T], name string) {
+	<select { f.Field(name, ui.DescribedBy("hint-" + name))... }></select>
 }
 
 templ signupError(f ui.Form[Signup], name string) {

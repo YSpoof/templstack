@@ -128,7 +128,11 @@ digest.
   `docs/formfields.md`), `Name`, `Pending`, `Failed`, `Progress`,
   `Sent`, `Total`, and `Reset` and `Cancel` in event handlers), `Invalid`,
   `Again`, `FormRows`, `Cx.Stay` with `StayOption` and its value `KeepValues`
-  (`docs/forms.md`); a file field is a `*multipart.FileHeader` or a slice of
+  (`docs/forms.md`); `ProblemText(fn func(cx *Cx, field string, p Problem)
+  string)` words the field errors the framework writes, `Problem` (`NotWholeNumber`,
+  `NotNumber`, `NotYesNo`, `UploadNeedsScript`, `UploadExpired`,
+  `UploadFailed`, `UploadTooLarge`; `String` the English default) (`docs/formfields.md`, "The
+  application's words"); a file field is a `*multipart.FileHeader` or a slice of
   them; a slice of structs holds rows, whose fields `Form.Name(rows, i,
   field)` names (`Items.0.Price`), and `Again(in)` shows the form again with
   the input `in` ("Rows"); `Form.At(key)` is the instance of a form placed

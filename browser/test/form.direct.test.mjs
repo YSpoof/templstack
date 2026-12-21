@@ -48,7 +48,7 @@ const flush = async () => {
  * undefined for the default), PUTs by put(url, init, n) (the nth PUT of
  * that URL, from 1), the submission by submit. Every request is recorded.
  */
-const page = (t, { files = [["Cover", file("a.png", 10)]], partSize = 4, signs = false, urls = null, begin, sign, complete, put, submit } = {}) => {
+const page = (t, { files = [["Cover", file("a.png", 10)]], partSize = 4, signs = false, urls = null, failed, begin, sign, complete, put, submit } = {}) => {
   const original = globalThis.FormData;
   globalThis.FormData = FakeFormData;
   entries = [["Title", "Hello"], ...files];
@@ -82,6 +82,7 @@ const page = (t, { files = [["Cover", file("a.png", 10)]], partSize = 4, signs =
         header: { "Content-Type": "image/png" },
         collect: "ETag",
         signs,
+        failed,
       }),
     sign: (b) => sign?.(b) ?? json(200, { urls: b.parts.map((n) => `https://store.test/signed/${b.token.slice(6)}/${n}`) }),
     complete: (b) => complete?.(b) ?? json(200, { stored: `stored:${b.token.slice(6)}`, expires: Math.floor(Date.now() / 1000) + 86400 }),
@@ -322,6 +323,19 @@ test("a part that fails four times ends as the field's error and aborts", async 
   const abort = p.requests.find((r) => r.url.endsWith("_upload=abort"));
   assert.equal(abort.init.keepalive, true);
   assert.equal(abort.init.signal, undefined);
+});
+
+// The field error of a file that could not be uploaded is the text its
+// begin answered, worded by the application (ui.ProblemText); without one,
+// as from an older server, uploadFailed.
+test("a failed file shows the text its begin answered", async (t) => {
+  const failed = "não pôde ser enviado";
+  const p = page(t, { files: [["Cover", file("a.png", 4)]], failed, put: () => new Response(null, { status: 500 }) });
+  await p.send();
+  assert.deepEqual([p.post.error("Cover"), p.post.failed()], [failed, ""]);
+  const q = page(t, { files: [["Cover", file("a.png", 4)]], failed, signs: true, urls: () => [], sign: () => json(422, { errors: { Cover: "no" } }) });
+  await q.send();
+  assert.equal(q.post.error("Cover"), failed, "sign's 422");
 });
 
 test("any other status fails a part at once", async (t) => {

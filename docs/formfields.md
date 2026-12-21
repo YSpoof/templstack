@@ -33,7 +33,8 @@ Only the body gives values, never the query (the query belongs to the page).
 | `*bool`, `*int`, `*float64` | absent or empty (spaces trimmed for a number): nil; any other text by the rule of the type it points to, a bad one that type's field error |
 
 A value that does not parse is a field error, `is not a whole number`,
-`is not a number` or `is not yes or no`, and the function does not run: the
+`is not a number` or `is not yes or no` (the English defaults: "The
+application's words"), and the function does not run: the
 answer is 422, the form shown again with the error at the field and the
 text sent (a text-like input shows it as typed; a select whose options hold
 none of it keeps your `selected`), never coerced. Anything only a crafted
@@ -47,6 +48,51 @@ name="Terms">`) sends the field twice, a 400. Write the checkbox alone over a
 `bool`: unchecked, it sends nothing, which is `false`. A body is at most 1 MiB and 1000 fields (413), a name at most 256 bytes
 (400). Only `application/x-www-form-urlencoded`, UTF-8; `multipart/form-data`
 is 415, unless the form has a file field ("File uploads").
+
+## The application's words
+
+The field errors the framework writes are English by default.
+`ui.ProblemText`, called once at start-up as `ui.Lang` is, sets the
+function that words them:
+
+```go
+ui.ProblemText(func(cx *ui.Cx, field string, p ui.Problem) string {
+	if c, err := cx.Request().Cookie("lang"); err != nil || c.Value != "pt" {
+		return "" // English: p.String()
+	}
+	switch p {
+	case ui.NotWholeNumber:
+		return "não é um número inteiro"
+	case ui.NotNumber:
+		return "não é um número"
+	case ui.NotYesNo:
+		return "não é sim ou não"
+	}
+	return ""
+})
+```
+
+- `p` is `ui.NotWholeNumber`, `ui.NotNumber` or `ui.NotYesNo` (a value that
+  does not parse), or `ui.UploadNeedsScript`, `ui.UploadExpired`,
+  `ui.UploadFailed` or `ui.UploadTooLarge` (stored file fields,
+  `docs/directuploads.md`);
+  `p.String()` is its English text.
+- `field` is the path, `Items.0.Qty` for a row's field. `cx` is the
+  submission's, the one the form's function would get: its request's
+  cookies and headers, its viewer, and `ui.FormName(cx.Request())`, the form.
+- It runs on the server, once per field in error, before the 422 is
+  written: the answer in place, the page rendered again (`f.Error`) and
+  `uitest`'s `FormErrors()` carry its text. `UploadFailed` is worded when
+  `begin` accepts a file, and the browser shows that text if the upload
+  fails after that; a 400 of `begin` itself (a file type the server does
+  not take) shows the browser's English `could not be uploaded`. `UploadTooLarge` is the field error of `begin`'s 422 for a
+  file over the part limit, which the browser shows at the field.
+- `""` leaves that field's English text; `ui.ProblemText(nil)` restores
+  every default. An error the application writes (`ui.Invalid`) never
+  reaches the function.
+- Not covered: `Failed()`, a code such as `network` that the template maps
+  (`docs/forms.md`, "The template"); the plain-text bodies of 400, 413 and
+  415; log lines, panics and generation errors.
 
 ## A choice that must be made
 
@@ -171,7 +217,10 @@ back".
 
 While the field has an error, it also writes `aria-invalid="true"` and
 `aria-describedby` naming the id of `{ f.ErrorFor(path)... }`; while it has
-none, neither: absent `aria-invalid` is false. `Field` names that id
+none, neither: absent `aria-invalid` is false. With
+`ui.DescribedBy(ids...)`, `aria-describedby` names those ids always and the
+error's id after them while one shows (`aria-describedby="newPwHint
+ts:forms.signUp:Password"`). `Field` names that id
 whether or not the page has the element, so give every field that `Field`
 writes its `ErrorFor` element. In the browser both attributes follow the
 form's errors in place: set by a 422, removed when the error goes (an edit
@@ -249,12 +298,27 @@ prefers to carry `aria-invalid`, is the author's.
   that gets its `type` from attributes passed in (`{ attrs... }`) cannot be
   seen at generation: only `ui.Sensitive` keeps its password out of the
   page. It rewrites
-  `Field` to `ref.FormField(ctx, f, path, kind, own)`, with what the element
+  `Field` to `ref.FormField(ctx, f, path, kind, own, hints...)`, with what the element
   tells; called outside a template, `Field` panics.
-- A hint of the author's (`aria-describedby="password-hint"`) cannot stand
-  beside `Field`: HTML keeps the first of two `aria-describedby`, so the
-  error's id would be lost. Put the hint in the label, or write the field in
-  the explicit style.
+- A hint that stays on screen is named by `ui.DescribedBy`, an option of
+  `Field`: `aria-describedby` names its ids first, the error's id last while
+  one shows, so a screen reader reads both:
+
+  ```templ
+  <input type="password" { f.Field("Password", ui.DescribedBy("newPwHint"))... }/>
+  <p id="newPwHint">At least 12 characters.</p>
+  <p { f.ErrorFor("Password")... }>{ f.Error("Password") }</p>
+  ```
+
+  Several ids, `ui.DescribedBy("a", "b")`, keep their order. An id may be
+  any expression (`"qtyHint-" + strconv.Itoa(i)` in a loop, a parameter); a
+  constant one that is empty or holds whitespace is refused at generation,
+  another panics when the page renders. Write the option inside the call of
+  `Field`: `templstack generate` refuses one held in a variable, a slice
+  passed as `options...` or `ids...`, and the option on a hidden input,
+  which nothing describes. An `aria-describedby` written on the element
+  beside `Field` stays refused (HTML keeps the first of two), with a message
+  that names `ui.DescribedBy`.
 - The explicit style keeps working: `name="Address.City"`, `value={
   v.Address.City }`, an error element and aria attributes of the author's
   own (`docs/bindings.md`, "Shared field components").

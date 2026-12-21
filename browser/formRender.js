@@ -141,13 +141,19 @@ export const formMethods = (ctx, esc) => {
      * page that shows a failed submission of the instance (form.outcome),
      * value (kinds value and hidden) from the first text sent, or checked
      * where the texts sent hold own, the element's own value; while the
-     * instance shows an error for path, aria-invalid and aria-describedby;
+     * instance shows an error for path, aria-invalid; aria-describedby with
+     * hints, the ids of ui.DescribedBy, then the error's id while it shows;
      * then, but for a hidden input and kind name, the marker
-     * data-ts-field="[CAPTURE, PATH, ID]", the capture written inline with
-     * the errors shown.
+     * data-ts-field="[CAPTURE, PATH, ID]", or [CAPTURE, PATH, ID, HINTS]
+     * with hints, the capture written inline with the errors shown. A hint
+     * that is no id (empty, with ASCII whitespace, a lone surrogate) panics,
+     * as the server's does.
      */
-    formField(form, path, kind, own) {
+    formField(form, path, kind, own, ...hints) {
       fieldPath(form, "Field", path);
+      for (const h of hints) {
+        if (typeof h !== "string" || h === "" || /[ \t\n\f\r]/.test(h) || !h.isWellFormed()) throw new Panic(`ui: form ${JSON.stringify(form.name)}: Field: ui.DescribedBy: ${JSON.stringify(h)} is no id: write a text without whitespace`);
+      }
       let attrs = ` name="${esc(path)}"`;
       const sent = form.outcome()?.texts[path] ?? [];
       if ((kind === "value" || kind === "hidden") && (sent[0] ?? "") !== "") attrs += ` value="${esc(sent[0])}"`;
@@ -155,9 +161,13 @@ export const formMethods = (ctx, esc) => {
       if (kind === "hidden" || kind === "name") return attrs;
       const errors = sortedErrors(shown(form));
       const id = errorId(form.name, form.key, path);
-      if (Object.hasOwn(errors, path)) attrs += ` aria-invalid="true" aria-describedby="${esc(id)}"`;
+      const members = hints.length === 0 ? [path, id] : [path, id, hints.join(" ")];
+      const invalid = Object.hasOwn(errors, path);
+      const described = invalid ? [...hints, id] : hints;
+      if (invalid) attrs += ` aria-invalid="true"`;
+      if (described.length > 0) attrs += ` aria-describedby="${esc(described.join(" "))}"`;
       const capture = form.key === "" ? [form.name, errors] : [form.name, form.key, errors];
-      return `${attrs} data-ts-field="${marker(JSON.stringify([capture, path, id]))}"`;
+      return `${attrs} data-ts-field="${marker(JSON.stringify([capture, ...members]))}"`;
     },
     /**
      * errorFor writes { f.ErrorFor(path)... }: aria-live="polite" and the

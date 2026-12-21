@@ -305,7 +305,7 @@ func TestDirectSubmission(t *testing.T) {
 		"a file name": "photo.jpg", "a begun token": begun, "another field's": storedToken("Files", "a"), "another form's": other,
 	} {
 		code, body := postDirect(t, url.Values{"Cover": {value}}.Encode(), false)
-		if code != http.StatusUnprocessableEntity || body != "<p>"+render.UploadNeedsScript+"|</p>" {
+		if code != http.StatusUnprocessableEntity || body != "<p>"+render.UploadNeedsScript.String()+"|</p>" {
 			t.Errorf("%s, document: %d %s", name, code, body)
 		}
 		code, body = postDirect(t, url.Values{"Cover": {value}}.Encode(), true)
@@ -359,7 +359,7 @@ type sharedDirect struct {
 func TestDirectSharedTable(t *testing.T) {
 	var table sharedDirect
 	readShared(t, "direct.json", &table)
-	if want := map[string]string{"needsScript": render.UploadNeedsScript, "expired": render.UploadExpired, "failed": render.UploadFailed}; !reflect.DeepEqual(table.Messages, want) {
+	if want := map[string]string{"needsScript": render.UploadNeedsScript.String(), "expired": render.UploadExpired.String(), "failed": render.UploadFailed.String()}; !reflect.DeepEqual(table.Messages, want) {
 		t.Errorf("messages %v, want %v", table.Messages, want)
 	}
 	for name, want := range map[string]int{

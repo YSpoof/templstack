@@ -46,7 +46,11 @@ func (bb *blockBuilder) raw(call *ast.CallExpr, at parser.Position) {
 // translateAs translates expr, or stops the builder with the translator's
 // message in format.
 func (bb *blockBuilder) translateAs(expr ast.Expr, format string) (transpile.JS, bool) {
-	js, err := transpile.Expr(bb.r.pkg.Fset, bb.r.pkg.Info, bb.r.pkg.Files, expr, transpile.Sources(bb.r.f.sources))
+	hoisted, ok := bb.hoistSignals(expr)
+	if !ok {
+		return transpile.JS{}, false
+	}
+	js, err := transpile.Expr(bb.r.pkg.Fset, bb.r.pkg.Info, bb.r.pkg.Files, expr, transpile.Sources(bb.r.f.sources), hoisted)
 	if err != nil {
 		bb.translationStop(err, expr, format)
 		return js, false

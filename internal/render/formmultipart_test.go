@@ -106,7 +106,7 @@ func decodeUpload(t *testing.T, parts ...part) (uploadInput, map[string]string, 
 		return uploadInput{}, nil, err
 	}
 	t.Cleanup(cleanup)
-	return out.Input.Interface().(uploadInput), out.Errors, nil
+	return out.Input.Interface().(uploadInput), problemTexts(out.Problems), nil
 }
 
 // ownTemp sets TMPDIR to a directory of the test's own and returns a
@@ -207,7 +207,7 @@ func TestDecodeMultipart(t *testing.T) {
 	}
 	// Scenario "Number that does not parse".
 	_, errs, err = decodeUpload(t, text("Year", "abc"), file("Avatar", "me.png", 3))
-	if err != nil || errs["Year"] != NotWholeNumber {
+	if err != nil || errs["Year"] != NotWholeNumber.String() {
 		t.Errorf("number: %v %v", errs, err)
 	}
 }

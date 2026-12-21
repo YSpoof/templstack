@@ -7,6 +7,7 @@ import (
 	"mime/multipart"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -89,7 +90,12 @@ type formRenderTable struct {
 		Key  string `json:"key"`
 		Path string `json:"path"`
 		Kind string `json:"kind"`
-		HTML string `json:"html"`
+		// Hints are the ids of ui.DescribedBy; Errors, when set, those of
+		// a failed submission of the instance the page shows, which sent
+		// nothing (uiFormRender.plain only).
+		Hints  []string          `json:"hints,omitzero"`
+		Errors map[string]string `json:"errors,omitzero"`
+		HTML   string            `json:"html"`
 	} `json:"fields"`
 	ErrorFor []struct {
 		Form  string `json:"form"`
@@ -141,9 +147,12 @@ func TestFormRenderTable(t *testing.T) {
 	}
 	for i, c := range table.Fields {
 		got := renderSpread(t, "/", "input", table.Token, func(ctx context.Context) templ.Attributer {
-			return ref.FormField(ctx, formRenderInstance(t, c.Form, c.Key), c.Path, c.Kind, "")
+			if c.Errors != nil {
+				ctx = render.WithFormOutcome(ctx, &render.FormOutcome{Name: c.Form, Key: c.Key, Input: reflect.ValueOf(formRenderInput{}), Errors: c.Errors, Texts: map[string][]string{}})
+			}
+			return ref.FormField(ctx, formRenderInstance(t, c.Form, c.Key), c.Path, c.Kind, "", c.Hints...)
 		})
-		check(c.Form+" "+c.Path, got, &table.Fields[i].HTML)
+		check(c.Form+" "+c.Key+" "+c.Path, got, &table.Fields[i].HTML)
 	}
 	for i, c := range table.ErrorFor {
 		got := renderSpread(t, "/", "p", table.Token, func(context.Context) templ.Attributer {

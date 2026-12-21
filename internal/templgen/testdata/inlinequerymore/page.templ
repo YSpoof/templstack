@@ -1,0 +1,158 @@
+package inlinequerymore
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// FirstIf reads an inline flag in a static if's first condition: once.
+//
+//templstack:page
+templ FirstIf() {
+	//templstack:static
+	if QueryFlag(ctx, "first").Get() {
+		<p>a</p>
+	}
+}
+
+// CondAttr reads an inline flag in a conditional attribute's condition:
+// once.
+//
+//templstack:page
+templ CondAttr() {
+	<p
+		if QueryFlag(ctx, "cond").Get() {
+			class="on"
+		}
+	>a</p>
+}
+
+// ShardArg gives an inline signal to a shard's placement: once.
+//
+//templstack:page
+templ ShardArg() {
+	@results.Defer(Query(ctx, "q", ""), nil)
+}
+
+// ComponentValue gives a component made with an inline signal to a
+// component: once.
+//
+//templstack:page
+templ ComponentValue() {
+	@wrap(shown(Query(ctx, "cv", 1)))
+}
+
+// ClassKV reads an inline flag in a class's templ.KV: once.
+//
+//templstack:page
+templ ClassKV() {
+	<p class={ templ.KV("on", QueryFlag(ctx, "kv").Get()) }>a</p>
+}
+
+// Spread reads an inline signal in a spread literal's value: once.
+//
+//templstack:page
+templ Spread() {
+	<p { templ.Attributes{"data-x": Query(ctx, "sp", "").Get()}... }>a</p>
+}
+
+// IntRange ranges over an inline int: the operand is evaluated once.
+//
+//templstack:page
+templ IntRange() {
+	//templstack:static
+	for i := range Query(ctx, "ir", 2).Get() {
+		<p>{ strconv.Itoa(i) }</p>
+	}
+}
+
+// Raw writes an inline signal's value as raw HTML: once.
+//
+//templstack:page
+templ Raw() {
+	@templ.Raw(Query(ctx, "raw", "").Get())
+}
+
+// IfInit reads an inline signal in an if's initial statement.
+//
+//templstack:page
+templ IfInit() {
+	//templstack:static
+	if n := Query(ctx, "init", 1).Get(); n > 0 {
+		<p>a</p>
+	}
+}
+
+// SwitchInit reads an inline signal in a switch's initial statement.
+//
+//templstack:page
+templ SwitchInit() {
+	//templstack:static
+	switch n := Query(ctx, "sinit", 1).Get(); n {
+		case 1:
+			<p>a</p>
+	}
+}
+
+// ElseBody gives an inline signal to a component in an else body.
+//
+//templstack:page
+templ ElseBody() {
+	{{ ok := true }}
+	if ok {
+		<p>a</p>
+	} else {
+		@shown(Query(ctx, "else", 1))
+	}
+}
+
+// CaseBody gives an inline signal to a component in a case body.
+//
+//templstack:page
+templ CaseBody() {
+	{{ n := 1 }}
+	switch n {
+		case 1:
+			@shown(Query(ctx, "case", 1))
+	}
+}
+
+// CondAttrThen reads inline signals in a conditional attribute's Then and
+// Else, in spreads.
+//
+//templstack:page
+templ CondAttrThen() {
+	{{ ok := true }}
+	<p
+		if ok {
+			{ templ.Attributes{"data-then": Query(ctx, "then", "").Get()}... }
+		} else {
+			{ templ.Attributes{"data-else": Query(ctx, "else", "").Get()}... }
+		}
+	>a</p>
+}
+
+// Fallback gives an inline signal to a shard's fallback.
+//
+//templstack:page
+templ Fallback() {
+	@results.Defer(Query(ctx, "fq", ""), shown(Query(ctx, "fb", 1)))
+}
+
+// Results is a shard's component.
+templ Results(q Signal[string]) {
+	<p>{ q.Get() }</p>
+}
+
+// shown shows its signal in a text.
+templ shown(p Signal[int]) {
+	<p>{ strconv.Itoa(p.Get()) }</p>
+}
+
+// wrap writes a component value.
+templ wrap(c templ.Component) {
+	<div>
+		@c
+	</div>
+}

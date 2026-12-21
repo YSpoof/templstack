@@ -162,7 +162,7 @@ func (bb *blockBuilder) call(n *parser.TemplElementExpression) {
 			return
 		}
 		// The children are the caller's, in its scope: their stops count.
-		bb.nodes(children, nil, false)
+		bb.lazily(func() { bb.nodes(children, nil, false) })
 		children = nil
 	}
 	if call == nil {

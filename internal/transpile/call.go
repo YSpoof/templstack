@@ -8,6 +8,9 @@ import (
 )
 
 func (t *translator) call(c *ast.CallExpr) string {
+	if v := t.hoisted[c]; v != nil {
+		return t.addCapture(c.Pos(), v, v.Name())
+	}
 	fun := ast.Unparen(c.Fun)
 	if t.info.Types[c.Fun].IsType() {
 		return t.conversion(c)

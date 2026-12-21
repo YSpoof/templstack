@@ -1,0 +1,163 @@
+package inlinequerypos
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// ElseIfStatic reads an inline flag in an else if's condition, which Go
+// evaluates only when the conditions before it are false; written inline
+// by //templstack:static (Peek there is refused at generation).
+//
+//templstack:page
+templ ElseIfStatic() {
+	{{ ok := true }}
+	//templstack:static
+	if ok {
+		<p>a</p>
+	} else if QueryFlag(ctx, "elif").Get() {
+		<p>b</p>
+	}
+}
+
+// SwitchTag switches on an inline signal: the tag is evaluated once.
+//
+//templstack:page
+templ SwitchTag() {
+	//templstack:static
+	switch Query(ctx, "tab", 1).Get() {
+		case 1:
+			<p>one</p>
+		default:
+			<p>other</p>
+	}
+}
+
+// SwitchCase compares with an inline signal in a case, which Go evaluates
+// only when the cases before it did not match.
+//
+//templstack:page
+templ SwitchCase() {
+	{{ n := 1 }}
+	//templstack:static
+	switch n {
+		case 2:
+			<p>two</p>
+		case Query(ctx, "want", 1).Get():
+			<p>wanted</p>
+	}
+}
+
+// ForCond reads an inline signal in a loop's condition, evaluated on every
+// iteration.
+//
+//templstack:page
+templ ForCond() {
+	//templstack:static
+	for i := 0; i < Query(ctx, "n", 2).Get(); i++ {
+		<p>{ strconv.Itoa(i) }</p>
+	}
+}
+
+// ForRange ranges over a slice made from an inline signal: evaluated once.
+//
+//templstack:page
+templ ForRange() {
+	//templstack:static
+	for _, r := range first(Query(ctx, "rows", 2).Get()) {
+		<p>{ r }</p>
+	}
+}
+
+// LoopBody gives an inline signal to a component in a loop's body,
+// evaluated on every iteration.
+//
+//templstack:page
+templ LoopBody() {
+	{{ rows := []string{"a", "b"} }}
+	for _, r := range rows {
+		<p>{ r }</p>
+		@shown(Query(ctx, "row", 1))
+	}
+}
+
+// DeclaredInLoop declares URL state in a loop's body: the view declares it
+// on every iteration (where the server panics on the second), as it does
+// today; the inline form stops there (LoopBody).
+//
+//templstack:page
+templ DeclaredInLoop() {
+	{{ rows := []string{"a", "b"} }}
+	for _, r := range rows {
+		{{ row := Query(ctx, "row", 1) }}
+		<p>{ r }</p>
+		@shown(row)
+	}
+}
+
+// IfBody gives an inline signal to a component in an if's body, evaluated
+// only when the condition holds.
+//
+//templstack:page
+templ IfBody() {
+	{{ ok := true }}
+	if ok {
+		@shown(Query(ctx, "body", 1))
+	}
+}
+
+// Children gives an inline signal to a component in another component's
+// children, which that component renders as often as it writes them.
+//
+//templstack:page
+templ Children() {
+	@frame() {
+		@shown(Query(ctx, "child", 1))
+	}
+}
+
+// FuncLit reads an inline signal in a function literal: the translator's.
+//
+//templstack:page
+templ FuncLit() {
+	{{ f := func() int { return Query(ctx, "lit", 1).Get() } }}
+	<p>{ strconv.Itoa(f()) }</p>
+}
+
+// Nested gives a default that reads another inline signal: both hoisted,
+// the inner first.
+//
+//templstack:page
+templ Nested() {
+	@shown(Query(ctx, "a", Query(ctx, "b", 0).Get()))
+}
+
+// ComputedKey gives a storage signal of a computed key: named by its function.
+//
+//templstack:page
+templ ComputedKey() {
+	{{ id := "x" }}
+	@shown(LocalStorage(ctx, "seen:"+id, 0))
+}
+
+// Chosen reads an inline signal in If's arguments, which Go evaluates all.
+//
+//templstack:page
+templ Chosen() {
+	{{ ok := true }}
+	{{ n := If(ok, Query(ctx, "if", 1).Get(), 0) }}
+	<p>{ strconv.Itoa(n) }</p>
+}
+
+// shown shows its signal in a text.
+templ shown(p Signal[int]) {
+	<p>{ strconv.Itoa(p.Get()) }</p>
+}
+
+// frame writes its children.
+templ frame() {
+	<div>
+		{ children... }
+	</div>
+}

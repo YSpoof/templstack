@@ -102,8 +102,19 @@ templ Upload[T any](f ui.Form[T], class string) {
 			<span>{ Format(f.Sent() / 1024) } of { Format(f.Total() / 1024) } KiB</span>
 		}
 		<button type="button" disabled?={ !f.Pending() } { on.Click(func() { f.Cancel() })... }>Cancel</button>
-		<i>{ f.Failed() }</i>
+		<i>{ failedText(f.Failed()) }</i>
 	</p>
+}
+
+// failedText words the code of Failed() for the visitor.
+func failedText(code string) string {
+	switch code {
+	case "":
+		return ""
+	case "network":
+		return "No connection: try again."
+	}
+	return "Something went wrong: try again."
 }
 ```
 
@@ -131,7 +142,10 @@ At submit, not when a file is chosen:
 A part failed for good, a missing collected header, or a 400 of `begin`,
 `sign` or `complete` aborts the uploads begun and shows
 `could not be uploaded` on the field. A missing collected header also logs
-a console error naming the CORS fix. `f.Cancel()`, the page's release or
+a console error naming the CORS fix. That text, `needs JavaScript to
+upload` and `expired: choose the file again` below are the English
+defaults: `ui.ProblemText` words them (`docs/formfields.md`, "The
+application's words"). `f.Cancel()`, the page's release or
 the page hidden stop everything and send one `abort` (with `keepalive` when
 it fits 64 KiB) for the files whose complete was not answered. After a 422 of
 the submission the completed uploads are reused by the next submit while
@@ -186,7 +200,7 @@ replica cannot be completed or submitted on another.
   authentication or a rate limit: anyone who can load the page can create
   uploads at the store. Refuse a size that is too large in `Begin`, before
   creating the upload: a declared size over 10000 parts of the part size is
-  answered as the field error `is too large`, after `Abort`, and each such
+  answered as the field error `is too large` (`ui.UploadTooLarge`), after `Abort`, and each such
   request cost the store a create and an abort.
 - **Unfinished uploads**: a lifecycle rule at the store
   (`AbortIncompleteMultipartUpload`), and a sweep of assets completed but

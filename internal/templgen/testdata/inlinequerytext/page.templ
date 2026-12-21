@@ -1,0 +1,48 @@
+package inlinequerytext
+
+import (
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// TextRead reads an inline signal directly in a text, which the server makes a
+// reactive text: refused at generation, as are the reactive attributes
+// below.
+//
+//templstack:page
+templ TextRead() {
+	<p>{ Query(ctx, "q", "").Get() }</p>
+}
+
+// BoolAttr reads an inline flag in a bool attribute: once.
+//
+//templstack:page
+templ BoolAttr() {
+	<button disabled?={ QueryFlag(ctx, "off").Get() }>a</button>
+}
+
+// HeadChild reads an inline signal in a ui.Head child: once.
+//
+//templstack:page
+templ HeadChild() {
+	@ui.Head() {
+		<meta name="description" content={ Query(ctx, "desc", "").Get() }/>
+	}
+	<p>a</p>
+}
+
+// CondAttrThen reads inline signals in a conditional attribute's Then and
+// Else.
+//
+//templstack:page
+templ CondAttrValues() {
+	{{ ok := true }}
+	<p
+		if ok {
+			data-then={ Query(ctx, "then", "").Get() }
+		} else {
+			data-else={ Query(ctx, "else", "").Get() }
+		}
+	>a</p>
+}
+

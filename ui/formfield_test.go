@@ -80,5 +80,6 @@ func TestErrorFor(t *testing.T) {
 		t.Errorf("ErrorFor: %v", got)
 	}
 	mustPanic(t, "no field", func() { formSignIn.ErrorFor("Emial") }, `form "uiFormField.signIn": ErrorFor: "Emial" is no field of the input`)
-	mustPanic(t, "unrewritten Field", func() { formSignIn.Field("Email") }, "ref.FormField(ctx, f, path, kind, own)")
+	mustPanic(t, "unrewritten Field", func() { formSignIn.Field("Email") }, "ref.FormField(ctx, f, path, kind, own, hints...)")
+	mustPanic(t, "unrewritten Field with hints", func() { formSignIn.Field("Email", DescribedBy("emailHint")) }, "ref.FormField(ctx, f, path, kind, own, hints...)")
 }

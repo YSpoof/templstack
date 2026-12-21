@@ -46,7 +46,7 @@ func submitted(t *testing.T, values url.Values, sensitive ...string) *FormOutcom
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &FormOutcome{Name: "f", Input: Shown(decoded.Input, fields), Texts: decoded.Texts, Errors: decoded.Errors}
+	return &FormOutcome{Name: "f", Input: Shown(decoded.Input, fields), Texts: decoded.Texts, Errors: problemTexts(decoded.Problems)}
 }
 
 // A field shows the text that was sent, not the decoded value: a 0 typed,
@@ -63,7 +63,7 @@ func TestFieldTextSubmitted(t *testing.T) {
 			t.Errorf("%s: %q, want %q", path, got, want)
 		}
 	}
-	if o.Errors["Price"] != NotNumber || o.Errors["Terms"] != NotYesNo {
+	if o.Errors["Price"] != NotNumber.String() || o.Errors["Terms"] != NotYesNo.String() {
 		t.Errorf("errors: %v", o.Errors)
 	}
 }

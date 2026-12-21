@@ -92,6 +92,9 @@ type blockBuilder struct {
 	// handler or a trigger, by the loop depth they were made at
 	// (blockattrargs.go).
 	carried map[types.Object]int
+	// lazy counts the places around the node being written that the page
+	// evaluates not exactly once (inlinesignal.go).
+	lazy int
 }
 
 // builtComponent is the function of a component a block calls.
@@ -332,8 +335,12 @@ func (bb *blockBuilder) translate(expr ast.Expr) (transpile.JS, bool) {
 	if expr == nil || bb.stop != nil || bb.typeParamStop(expr) {
 		return transpile.JS{}, false
 	}
+	hoisted, ok := bb.hoistSignals(expr)
+	if !ok {
+		return transpile.JS{}, false
+	}
 	js, err := bb.localTranslation(func(options ...transpile.Option) (transpile.JS, error) {
-		return transpile.Expr(bb.r.pkg.Fset, bb.r.pkg.Info, bb.r.pkg.Files, expr, options...)
+		return transpile.Expr(bb.r.pkg.Fset, bb.r.pkg.Info, bb.r.pkg.Files, expr, append(options, hoisted)...)
 	}, expr.Pos())
 	if err != nil {
 		bb.translationStop(err, expr, exprStop+"%s")
@@ -568,7 +575,7 @@ func (bb *blockBuilder) scoped(name string, write func()) {
 // body writes a body of branch i of the if or switch named at.
 func (bb *blockBuilder) body(nodes []parser.Node, next parser.Node, at string, branch int) {
 	bb.depth++
-	bb.scoped(at+"b"+strconv.Itoa(branch), func() { bb.nodes(nodes, next, false) })
+	bb.lazily(func() { bb.scoped(at+"b"+strconv.Itoa(branch), func() { bb.nodes(nodes, next, false) }) })
 	bb.depth--
 }
 
@@ -584,6 +591,10 @@ func (bb *blockBuilder) ifStatement(n *parser.IfExpression, stmt *ast.IfStmt, ne
 	// chain, where its locals live, as Go scopes them.
 	at, first, opened := bb.scope("i"), true, 0
 	for i := range conds {
+		if i == 1 { // an else if runs only when the conditions before it are false
+			bb.lazy++
+			defer func() { bb.lazy-- }()
+		}
 		if stmt == nil {
 			bb.fail(conds[i].Range.From, "has an else if the generator cannot find in templ's code")
 			return
@@ -648,6 +659,8 @@ func (bb *blockBuilder) switchStatement(n *parser.SwitchExpression, stmt ast.Stm
 		return
 	}
 	at, def, first := bb.scope("s"), -1, true
+	bb.lazy++ // a case's values run only until one matches
+	defer func() { bb.lazy-- }()
 	for i, c := range clauses {
 		cc := c.(*ast.CaseClause)
 		if cc.List == nil {

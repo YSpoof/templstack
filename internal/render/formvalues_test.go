@@ -68,7 +68,7 @@ type formInput struct {
 	}
 }
 
-func decodeInput(t *testing.T, body string) (formInput, map[string]string, error) {
+func decodeInput(t *testing.T, body string) (formInput, map[string]Problem, error) {
 	t.Helper()
 	typ := reflect.TypeFor[formInput]()
 	fields, err := FormFields(typ)
@@ -79,7 +79,16 @@ func decodeInput(t *testing.T, body string) (formInput, map[string]string, error
 	if err != nil {
 		return formInput{}, nil, err
 	}
-	return out.Input.Interface().(formInput), out.Errors, nil
+	return out.Input.Interface().(formInput), out.Problems, nil
+}
+
+// problemTexts returns the English text of each problem, by field.
+func problemTexts(problems map[string]Problem) map[string]string {
+	texts := map[string]string{}
+	for path, p := range problems {
+		texts[path] = p.String()
+	}
+	return texts
 }
 
 func TestDecodeForm(t *testing.T) {
@@ -92,7 +101,7 @@ func TestDecodeForm(t *testing.T) {
 	for _, test := range []struct {
 		body string
 		want formInput
-		errs map[string]string
+		errs map[string]Problem
 	}{
 		// Absent fields are zero; slices empty.
 		{"", empty, nil},
@@ -109,26 +118,26 @@ func TestDecodeForm(t *testing.T) {
 		{"Score=.5", with(func(v *formInput) { v.Score = 0.5 }), nil},
 		{"Score=-0", with(func(v *formInput) { v.Score = 0 }), nil},
 		// Numbers that do not parse: field errors, the first one wins.
-		{"Age=abc", empty, map[string]string{"Age": NotWholeNumber}},
-		{"Age=4.5", empty, map[string]string{"Age": NotWholeNumber}},
-		{"Age=%2B5", empty, map[string]string{"Age": NotWholeNumber}},
-		{"Age=9223372036854775808", empty, map[string]string{"Age": NotWholeNumber}},
-		{"Score=1e999", empty, map[string]string{"Score": NotNumber}},
-		{"Score=NaN", empty, map[string]string{"Score": NotNumber}},
-		{"Score=Infinity", empty, map[string]string{"Score": NotNumber}},
-		{"Score=0x10", empty, map[string]string{"Score": NotNumber}},
-		{"Score=1.", empty, map[string]string{"Score": NotNumber}},
-		{"Counts=1&Counts=x&Counts=y", with(func(v *formInput) { v.Counts = []int{1, 0, 0} }), map[string]string{"Counts": NotWholeNumber}},
+		{"Age=abc", empty, map[string]Problem{"Age": NotWholeNumber}},
+		{"Age=4.5", empty, map[string]Problem{"Age": NotWholeNumber}},
+		{"Age=%2B5", empty, map[string]Problem{"Age": NotWholeNumber}},
+		{"Age=9223372036854775808", empty, map[string]Problem{"Age": NotWholeNumber}},
+		{"Score=1e999", empty, map[string]Problem{"Score": NotNumber}},
+		{"Score=NaN", empty, map[string]Problem{"Score": NotNumber}},
+		{"Score=Infinity", empty, map[string]Problem{"Score": NotNumber}},
+		{"Score=0x10", empty, map[string]Problem{"Score": NotNumber}},
+		{"Score=1.", empty, map[string]Problem{"Score": NotNumber}},
+		{"Counts=1&Counts=x&Counts=y", with(func(v *formInput) { v.Counts = []int{1, 0, 0} }), map[string]Problem{"Counts": NotWholeNumber}},
 		// Checkboxes.
 		{"Terms=on", with(func(v *formInput) { v.Terms = true }), nil},
 		{"Terms=true", with(func(v *formInput) { v.Terms = true }), nil},
 		{"Terms=false", empty, nil},
 		// A checkbox's value that is none of the three: a field error,
 		// never coerced.
-		{"Terms=", empty, map[string]string{"Terms": NotYesNo}},
-		{"Terms=1", empty, map[string]string{"Terms": NotYesNo}},
-		{"Terms=maybe", empty, map[string]string{"Terms": NotYesNo}},
-		{"Terms=On", empty, map[string]string{"Terms": NotYesNo}},
+		{"Terms=", empty, map[string]Problem{"Terms": NotYesNo}},
+		{"Terms=1", empty, map[string]Problem{"Terms": NotYesNo}},
+		{"Terms=maybe", empty, map[string]Problem{"Terms": NotYesNo}},
+		{"Terms=On", empty, map[string]Problem{"Terms": NotYesNo}},
 		// Repeated names, in order; nested and named types.
 		{"Tags=a&Tags=b&Weights=0.5", with(func(v *formInput) { v.Tags = []string{"a", "b"}; v.Weights = []float64{0.5} }), nil},
 		{"Address.City=Lisbon&Address.Geo.Lat=38.7", with(func(v *formInput) { v.Address.City = "Lisbon"; v.Address.Geo.Lat = 38.7 }), nil},
@@ -144,7 +153,7 @@ func TestDecodeForm(t *testing.T) {
 			t.Errorf("%q: %+v, want %+v", test.body, got, test.want)
 		}
 		if test.errs == nil {
-			test.errs = map[string]string{}
+			test.errs = map[string]Problem{}
 		}
 		if !reflect.DeepEqual(errs, test.errs) {
 			t.Errorf("%q: errors %v, want %v", test.body, errs, test.errs)
@@ -275,14 +284,14 @@ func TestSetScalarOverflow(t *testing.T) {
 		F float32
 	}
 	v := reflect.ValueOf(&small).Elem()
-	errs := map[string]string{}
+	errs := map[string]Problem{}
 	if setScalar(v.Field(0), reflect.Int, "300", "N", errs); small.N != 0 || errs["N"] != NotWholeNumber {
 		t.Errorf("int8 300: %d, %v", small.N, errs)
 	}
 	if setScalar(v.Field(1), reflect.Float64, "1e300", "F", errs); small.F != 0 || errs["F"] != NotNumber {
 		t.Errorf("float32 1e300: %v, %v", small.F, errs)
 	}
-	if setScalar(v.Field(0), reflect.Int, "-128", "N", map[string]string{}); small.N != -128 {
+	if setScalar(v.Field(0), reflect.Int, "-128", "N", map[string]Problem{}); small.N != -128 {
 		t.Errorf("int8 -128: %d", small.N)
 	}
 }
@@ -319,7 +328,7 @@ func TestDecodePointers(t *testing.T) {
 	for _, test := range []struct {
 		body string
 		want pointerInput
-		errs map[string]string
+		errs map[string]Problem
 	}{
 		{"", pointerInput{}, nil},
 		{"Done=&Count=&Score=", pointerInput{}, nil},
@@ -327,10 +336,10 @@ func TestDecodePointers(t *testing.T) {
 		{"Done=true&Count=3&Score=0.5", pointerInput{Done: &yes, Count: &three, Score: &half}, nil},
 		{"Done=on", pointerInput{Done: &yes}, nil},
 		{"Done=false&Count=0", pointerInput{Done: &no, Count: &zero}, nil},
-		{"Done=+", pointerInput{}, map[string]string{"Done": NotYesNo}},
-		{"Done=maybe&Count=x&Score=NaN", pointerInput{}, map[string]string{"Done": NotYesNo, "Count": NotWholeNumber, "Score": NotNumber}},
+		{"Done=+", pointerInput{}, map[string]Problem{"Done": NotYesNo}},
+		{"Done=maybe&Count=x&Score=NaN", pointerInput{}, map[string]Problem{"Done": NotYesNo, "Count": NotWholeNumber, "Score": NotNumber}},
 		{"Items.0.Key=1&Items.1.Key=2&Items.1.Pick=false&Items.2.Key=3&Items.2.Pick=", pointerInput{Items: []row{{Key: 1}, {Key: 2, Pick: &no}, {Key: 3}}}, nil},
-		{"Items.0.Pick=1", pointerInput{Items: []row{{}}}, map[string]string{"Items.0.Pick": NotYesNo}},
+		{"Items.0.Pick=1", pointerInput{Items: []row{{}}}, map[string]Problem{"Items.0.Pick": NotYesNo}},
 	} {
 		out, err := DecodeForm(strings.NewReader(test.body), typ, fields)
 		if err != nil {
@@ -344,10 +353,10 @@ func TestDecodePointers(t *testing.T) {
 			t.Errorf("%q: %+v, want %+v", test.body, got, test.want)
 		}
 		if test.errs == nil {
-			test.errs = map[string]string{}
+			test.errs = map[string]Problem{}
 		}
-		if !reflect.DeepEqual(out.Errors, test.errs) {
-			t.Errorf("%q: errors %v, want %v", test.body, out.Errors, test.errs)
+		if !reflect.DeepEqual(out.Problems, test.errs) {
+			t.Errorf("%q: errors %v, want %v", test.body, out.Problems, test.errs)
 		}
 	}
 }

@@ -1,7 +1,8 @@
 // End-to-end driver of forms_e2e_test.go, whose server puts it in the
 // page's head: the dialog that stays, an error cleared on edit, Reset on
 // reopening, the flash event and the toast on.Flash fills, the aria
-// attributes of signUp.Field in place and the sensitive password,
+// attributes of signUp.Field in place, the password's lasting hint and the
+// sensitive password,
 // and the flash after a redirect with JavaScript (in place) and without it
 // (the browser posts the form itself). It posts what it saw to /e2e/result.
 
@@ -59,6 +60,26 @@ const fieldHelper = async () => {
   $(".submit").click();
   await until(() => $(".age-error").textContent !== "" && !$(".submit").disabled);
   seen.afterFix = { name: aria(name), age: age.getAttribute("aria-invalid") };
+  return seen;
+};
+
+// passwordHint reads the aria attributes of the password, which ui.DescribedBy
+// gives a hint: the hint's id alone at first; a short password fails in
+// place and the error's id follows the hint; a valid one with another field
+// wrong takes the error's id away, the hint stays.
+const passwordHint = async () => {
+  const form = fillSignUp("linus");
+  const { Password: password, Age: age } = form.elements;
+  const seen = { before: aria(password) };
+  password.value = "short";
+  $(".submit").click();
+  await until(() => $(".password-error").textContent !== "" && !$(".submit").disabled);
+  seen.failed = aria(password);
+  password.value = "correct horse";
+  age.value = "5";
+  $(".submit").click();
+  await until(() => $(".age-error").textContent !== "" && $(".password-error").textContent === "" && !$(".submit").disabled);
+  seen.corrected = aria(password);
   return seen;
 };
 
@@ -178,6 +199,7 @@ if (sessionStorage.getItem("e2eStep") === "document422") {
   result.afterReopen = { open: $("dialog.add").open, field: input().value, cleared };
   $(".close").click();
 
+  result.passwordHint = await passwordHint();
   result.fieldHelper = await fieldHelper();
 
   // Sign up in place: the redirect's flash is rendered by the page, once.

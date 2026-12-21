@@ -63,10 +63,11 @@ templ Page() {
 		<p><label>Name <input { signUp.Field("Name")... } autocomplete="name"/></label> <span class="name-error" { signUp.ErrorFor("Name")... }>{ signUp.Error("Name") }</span></p>
 		<p><label>Age <input type="number" { signUp.Field("Age")... }/></label> <span class="age-error" { signUp.ErrorFor("Age")... }>{ signUp.Error("Age") }</span></p>
 		<p><label>City <input name="Address.City" value={ v.Address.City }/></label> <span class="city-error">{ signUp.Error("Address.City") }</span></p>
-		<p><label>Password <input type="password" { signUp.Field("Password")... } autocomplete="new-password"/></label> <span class="password-error" { signUp.ErrorFor("Password")... }>{ signUp.Error("Password") }</span></p>
+		<p><label>Password <input type="password" { signUp.Field("Password", ui.DescribedBy("passwordHint"))... } autocomplete="new-password"/></label> <span class="password-error" { signUp.ErrorFor("Password")... }>{ signUp.Error("Password") }</span></p>
+		<p id="passwordHint" class="password-hint">At least 8 characters.</p>
 		<p><label><input type="checkbox" value="true" { signUp.Field("Terms")... }/> I accept the terms</label> <span class="terms-error" { signUp.ErrorFor("Terms")... }>{ signUp.Error("Terms") }</span></p>
 		<button class="submit" disabled?={ signUp.Pending() }>Sign up</button>
-		<span class="failed">{ signUp.Failed() }</span>
+		<span class="failed">{ failedText(signUp.Failed()) }</span>
 	</form>
 	<h2>Shopping list</h2>
 	@itemList.Component()
@@ -76,7 +77,7 @@ templ Page() {
 			<p><label>Item <input name="Name" autocomplete="off"/></label> <span class="item-error">{ addItem.Error("Name") }</span></p>
 			<button class="add-submit" disabled?={ addItem.Pending() }>Add</button>
 			<button class="close" type="button" { on.Click(func() { dialog.Close() })... }>Done</button>
-			<span class="add-failed">{ addItem.Failed() }</span>
+			<span class="add-failed">{ failedText(addItem.Failed()) }</span>
 		</form>
 	</dialog>
 	<h2>Shelf</h2>
@@ -102,4 +103,16 @@ templ Items() {
 			<li>{ name }</li>
 		}
 	</ul>
+}
+
+// failedText words the code of a form's Failed() for the visitor: the codes
+// are for the template to map (docs/forms.md, "The template").
+func failedText(code string) string {
+	switch code {
+	case "":
+		return ""
+	case "network":
+		return "No connection: try again."
+	}
+	return "Something went wrong: try again."
 }

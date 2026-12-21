@@ -49,6 +49,11 @@ var paths = []string{
 	"/children", "/refs", "/spreads", "/streams",
 	"/query", "/query?q=go+lang&n=7&f=-0.25&on=true&all", "/query?q=%C3%A9t%C3%A9&n=9223372036854775807&f=1e400&on=1&all=",
 	"/query?q=a;b&n=1&n=2&f=NaN&on=TRUE", "/query?%EF%BB%BFq=x&q=%3Cb%3E%26%22&n=%ZZ&n=-3&all&all", "/storage", "/islands",
+	// Page signals written where they are used: absent, present, escaped,
+	// a default read from another key, a value not of the type
+	// (inlinequery.templ).
+	"/inlinequery", "/inlinequery?page=7&q=%3Cb%3E%26%22&all&base=5", "/inlinequery?page=x&from=9&base=4&all=",
+	"/inlinequery?inner=3&chosen=-2&tab=2&rows=3", "/inlinequery?outer=8&inner=x&tab=1&rows=-1",
 	// Islands of a shard another package of the module exports, its
 	// name and option words read from that package, an argument a
 	// signal's value and one the query's q: absent, present, escaped
@@ -69,6 +74,11 @@ var paths = []string{
 	"POST /forms?_form=pages.again Count=7&Agree=true&Picks=1&Note=%22n%22",
 	// A form a component reads as a handle of its package, shown again.
 	"POST /formhandles?_form=pages.profile Name=&Role=user",
+	// Fields described by hints (ui.DescribedBy), without and with errors,
+	// of the form and of an instance (formhints.templ).
+	"/formhints",
+	"POST /formhints?_form=pages.profile Name=&Role=boss&Items.0.Title=x&Items.1.Title=y",
+	"POST /formhints?_form=pages.profile&_key=h+k Name=&Role=user",
 	// A page that decides from its read that it shows nothing: 404.
 	"404 /notfound",
 	// A state that only components' arguments read, then one a text shows

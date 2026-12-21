@@ -1,0 +1,10 @@
+bad.templ:6:35: an element with account.Field() takes its aria-describedby from it: remove the aria-describedby attribute, and name the elements that describe the field with ui.DescribedBy: { account.Field("Name", ui.DescribedBy("hintID"))... }
+bad.templ:7:33: an option of account.Field() is written inline, as ui.DescribedBy("nameHint"), where templstack generate reads its ids: not as a variable or the result of another function
+bad.templ:8:33: account.Field() takes its options written inline, as ui.DescribedBy("nameHint"), where templstack generate reads them: not as a slice
+bad.templ:9:33: ui.DescribedBy takes its ids written one by one, at least one: ui.DescribedBy("nameHint", "nameMore")
+bad.templ:10:33: ui.DescribedBy takes its ids written one by one, at least one: ui.DescribedBy("nameHint", "nameMore")
+bad.templ:11:48: ui.DescribedBy: "" is no id: write a text without whitespace
+bad.templ:12:54: ui.DescribedBy: "a b" is no id: write a text without whitespace
+bad.templ:13:48: ui.DescribedBy: "a\tb" is no id: write a text without whitespace
+bad.templ:14:47: a hidden <input> with account.Field() is described by nothing: remove ui.DescribedBy
+bad.templ:15:57: a hidden <input> with account.Field() is described by nothing: remove ui.DescribedBy

@@ -78,12 +78,12 @@ func (bb *blockBuilder) attributes(element string, attrs []parser.Attribute) {
 			cond, _ := bb.js(bb.expr(a.Expression), true)
 			bb.line("if (" + cond + ") {")
 			bb.depth++
-			bb.attributes(element, a.Then)
+			bb.lazily(func() { bb.attributes(element, a.Then) })
 			bb.depth--
 			if len(a.Else) > 0 {
 				bb.line("} else {")
 				bb.depth++
-				bb.attributes(element, a.Else)
+				bb.lazily(func() { bb.attributes(element, a.Else) })
 				bb.depth--
 			}
 			bb.line("}")

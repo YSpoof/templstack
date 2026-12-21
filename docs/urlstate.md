@@ -78,7 +78,16 @@ cannot read (of another package, a method, a component value), a value
 `Derived` from the key used that way, and a key declared or read inside a block that stops,
 which only the server renders. A `Query` written where its signal is used
 (`@Pager(Query(ctx, "page", 1))`, `offset(Query(ctx, "page", 1))`) is
-judged by that use as a declared one is. The generator decides, and a page the server
+judged by that use as a declared one is; where the page evaluates it once,
+unconditionally, a page's view declares it before its expression as it
+declares `{{ page := Query(ctx, "page", 1) }}`; the view stops, with the way
+out (declare it at page level; docs/pageviews.md), in a block, which renders
+again in the browser; in a branch of `if` or `switch`, an `else if` or a
+`case`, which may not run; in a loop, which runs it once per iteration; in a
+component's children, which run as often as the component writes them; in a
+shard's fallback; and on the right of `&&` or `||`. Read in a text,
+`{ Query(ctx, "q", "").Get() }`, or in an attribute's value, it is refused at
+generation: read it in a `{{ }}` statement. The generator decides, and a page the server
 rendered and one the browser rendered treat a key alike (the server's entry
 and the view's declaration both carry `render`).
 
@@ -144,7 +153,11 @@ with).
 
 Besides the `State`, the open dialogs and popovers and the focus and its
 selection are put back, as a refresh does, by an `id` that no other element of
-the page has. Not kept:
+the page has. A dialog is put back open by its `id` alone, whether or not
+the `State` that explains it was kept: one whose controlling `State` started
+again (see below) shows open with that `State` at its first value, so keep
+that `State`, or close the dialog in `on.Mount` when the `State` says so. Not
+kept:
 the scroll, the refs, the text of a field that is not bound, and the
 effects, which are made anew; no effect runs for a kept or a restarted value,
 only for the next change.

@@ -44,7 +44,7 @@ type FileInfo struct {
 // which the framework seals and gives back to the hooks. Size is the bytes
 // of each part, the last part taking the rest; 0 makes one part of the
 // whole file; a file makes at most 10000 parts, and one that would make
-// more is the field error "is too large", after Abort. URLs are the
+// more is the field error UploadTooLarge ("is too large" by default), after Abort. URLs are the
 // presigned URLs of parts 1, 2, ... in order: all of them, or the first
 // ones when Sign is set. Each is https (http for a loopback host, or on a plain HTTP page:
 // development mode, or without TLS through PlainHTTP), at most 8 KiB,
@@ -211,7 +211,7 @@ func openStored(values render.FormValues, f *form, scope string) {
 		var files []StoredFile
 		for _, raw := range values.Stored[path] {
 			t, ok, expired := openToken(storedKey(), scope, raw)
-			problem := ""
+			var problem render.Problem
 			switch {
 			case !ok || t.Field != path || refs[t.Ref]:
 				problem = render.UploadNeedsScript
@@ -222,8 +222,8 @@ func openStored(values render.FormValues, f *form, scope string) {
 				files = append(files, StoredFile{Ref: t.Ref, Name: t.Name, Type: t.Type, Size: t.Size})
 				continue
 			}
-			if _, set := values.Errors[path]; !set {
-				values.Errors[path] = problem
+			if _, set := values.Problems[path]; !set {
+				values.Problems[path] = problem
 			}
 		}
 		render.SetStored(values.Input, f.fields, path, files)

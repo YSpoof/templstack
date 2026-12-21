@@ -311,9 +311,9 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 	if runtime {
 		flashAsEvent(r)
 	}
-	errs := values.Errors
-	var shown reflect.Value // the input of an Again
 	cx := &Cx{ctx: r.Context(), request: r, form: true}
+	errs := wordProblems(cx, values.Problems)
+	var shown reflect.Value // the input of an Again
 	if len(errs) == 0 {
 		// A panic is a 500, a redirect wins over a failure and over the
 		// error returned, as for procedures.

@@ -221,6 +221,110 @@
    "path": "Cover",
    "kind": "",
    "html": " name=\"Cover\" data-ts-field=\"TOKEN [[&#34;uiFormRender.upload&#34;,&#34;x&#34;,{}],&#34;Cover&#34;,&#34;ts:uiFormRender.upload:x:Cover&#34;]\""
+  },
+  {
+   "form": "uiFormRender.plain",
+   "key": "",
+   "path": "Title",
+   "kind": "value",
+   "errors": {
+    "Title": "is required"
+   },
+   "html": " name=\"Title\" aria-invalid=\"true\" aria-describedby=\"ts:uiFormRender.plain:Title\" data-ts-field=\"TOKEN [[&#34;uiFormRender.plain&#34;,{&#34;Title&#34;:&#34;is required&#34;}],&#34;Title&#34;,&#34;ts:uiFormRender.plain:Title&#34;]\""
+  },
+  {
+   "form": "uiFormRender.plain",
+   "key": "",
+   "path": "Title",
+   "kind": "value",
+   "hints": [
+    "newPwHint"
+   ],
+   "html": " name=\"Title\" aria-describedby=\"newPwHint\" data-ts-field=\"TOKEN [[&#34;uiFormRender.plain&#34;,{}],&#34;Title&#34;,&#34;ts:uiFormRender.plain:Title&#34;,&#34;newPwHint&#34;]\""
+  },
+  {
+   "form": "uiFormRender.plain",
+   "key": "",
+   "path": "Title",
+   "kind": "value",
+   "hints": [
+    "newPwHint",
+    "more"
+   ],
+   "errors": {
+    "Title": "is required"
+   },
+   "html": " name=\"Title\" aria-invalid=\"true\" aria-describedby=\"newPwHint more ts:uiFormRender.plain:Title\" data-ts-field=\"TOKEN [[&#34;uiFormRender.plain&#34;,{&#34;Title&#34;:&#34;is required&#34;}],&#34;Title&#34;,&#34;ts:uiFormRender.plain:Title&#34;,&#34;newPwHint more&#34;]\""
+  },
+  {
+   "form": "uiFormRender.plain",
+   "key": "",
+   "path": "Items.0.Name",
+   "kind": "value",
+   "hints": [
+    "rowHint-0"
+   ],
+   "errors": {
+    "Items.0.Name": "x <b>"
+   },
+   "html": " name=\"Items.0.Name\" aria-invalid=\"true\" aria-describedby=\"rowHint-0 ts:uiFormRender.plain:Items.0.Name\" data-ts-field=\"TOKEN [[&#34;uiFormRender.plain&#34;,{&#34;Items.0.Name&#34;:&#34;x &lt;b&gt;&#34;}],&#34;Items.0.Name&#34;,&#34;ts:uiFormRender.plain:Items.0.Name&#34;,&#34;rowHint-0&#34;]\""
+  },
+  {
+   "form": "uiFormRender.plain",
+   "key": "k y",
+   "path": "Title",
+   "kind": "value",
+   "hints": [
+    "h&<1>"
+   ],
+   "errors": {
+    "Title": "t"
+   },
+   "html": " name=\"Title\" aria-invalid=\"true\" aria-describedby=\"h&amp;&lt;1&gt; ts:uiFormRender.plain:k+y:Title\" data-ts-field=\"TOKEN [[&#34;uiFormRender.plain&#34;,&#34;k y&#34;,{&#34;Title&#34;:&#34;t&#34;}],&#34;Title&#34;,&#34;ts:uiFormRender.plain:k+y:Title&#34;,&#34;h&amp;&lt;1&gt;&#34;]\""
+  },
+  {
+   "form": "uiFormRender.plain",
+   "key": "",
+   "path": "Agree",
+   "kind": "checked",
+   "hints": [
+    "agreeHint"
+   ],
+   "html": " name=\"Agree\" aria-describedby=\"agreeHint\" data-ts-field=\"TOKEN [[&#34;uiFormRender.plain&#34;,{}],&#34;Agree&#34;,&#34;ts:uiFormRender.plain:Agree&#34;,&#34;agreeHint&#34;]\""
+  },
+  {
+   "form": "uiFormRender.plain",
+   "key": "",
+   "path": "Title",
+   "kind": "value",
+   "hints": [
+    "q\"'é \u0001"
+   ],
+   "html": " name=\"Title\" aria-describedby=\"q&#34;&#39;é \u0001\" data-ts-field=\"TOKEN [[&#34;uiFormRender.plain&#34;,{}],&#34;Title&#34;,&#34;ts:uiFormRender.plain:Title&#34;,&#34;q\\&#34;&#39;é \\u0001&#34;]\""
+  },
+  {
+   "form": "uiFormRender.plain",
+   "key": "",
+   "path": "Title",
+   "kind": "value",
+   "hints": [
+    "q\"'é \u0001",
+    "b"
+   ],
+   "errors": {
+    "Title": "is required"
+   },
+   "html": " name=\"Title\" aria-invalid=\"true\" aria-describedby=\"q&#34;&#39;é \u0001 b ts:uiFormRender.plain:Title\" data-ts-field=\"TOKEN [[&#34;uiFormRender.plain&#34;,{&#34;Title&#34;:&#34;is required&#34;}],&#34;Title&#34;,&#34;ts:uiFormRender.plain:Title&#34;,&#34;q\\&#34;&#39;é \\u0001 b&#34;]\""
+  },
+  {
+   "form": "uiFormRender.plain",
+   "key": "",
+   "path": "Title",
+   "kind": "hidden",
+   "hints": [
+    "h"
+   ],
+   "html": " name=\"Title\""
   }
  ],
  "errorFor": [

@@ -12,7 +12,8 @@
 // stay answer may carry (ui.Refreshes), with RESOURCES after SHARDS for
 // one that declares resources too; and the aria attributes of a
 // control written by f.Field, whose marker is data-ts-field="[CAPTURE,
-// PATH, ID]", CAPTURE a form capture (bindField). The limits and the answers are the server's
+// PATH, ID]" or, with hints, "[CAPTURE, PATH, ID, HINTS]", CAPTURE a form
+// capture (bindField, formField.js). The limits and the answers are the server's
 // (browser/testdata/forms.json).
 
 import { follow, refreshPage } from "./expr.js";
@@ -25,8 +26,8 @@ import { dropUnobserved, readsText, refreshResources, releaseReads, resourceHead
 import { isDeclared, isShardNames } from "./policy.js";
 import { mediaType } from "./shardRequest.js";
 import { staleAnswer, staleText } from "./stale.js";
-import { bookkeeping, computed, effect, runtimeState, signal, untracked } from "./reactive.js";
-import { call, get, getAttribute, has, hasAttribute, listen, removeAttribute, set, setAttribute, unlisten } from "./dom.js";
+import { bookkeeping, computed, runtimeState, signal, untracked } from "./reactive.js";
+import { call, get, getAttribute, has, hasAttribute, listen, set, setAttribute, unlisten } from "./dom.js";
 import { formParts, instanceKey, isName, tableForm } from "./signalTable.js";
 import { directEntries, uploadDirect } from "./formDirect.js";
 import { regionOwnerOf } from "./region.js";
@@ -61,7 +62,7 @@ export const isErrorKey = (key) => {
 /**
  * isErrors reports whether v is a map of error keys to messages.
  */
-const isErrors = (v) =>
+export const isErrors = (v) =>
   v !== null && typeof v === "object" && !Array.isArray(v) && Object.entries(v).every(([key, message]) => isErrorKey(key) && typeof message === "string");
 
 /**
@@ -70,7 +71,7 @@ const isErrors = (v) =>
  * the errors the server rendered; later captures (a shard's new content)
  * never change it, and their bindings show it (runtimeState).
  */
-const formState = (name, key, errors, ctx) => {
+export const formState = (name, key, errors, ctx) => {
   const id = instanceKey(name, key);
   const known = ctx.forms.get(id);
   if (known) return known;
@@ -115,7 +116,7 @@ const clearErrors = (state) =>
  * [NAME, KEY, ERRORS] inline, or a reference to the render's signal table
  * (signalTable.js), NAME or [NAME, KEY]; KEY is "" for the form itself.
  */
-const captured = (capture, ctx) => {
+export const captured = (capture, ctx) => {
   if (isName(capture)) return [capture, "", tableForm(ctx, capture)];
   if (Array.isArray(capture) && capture.length === 2 && capture.every(isName)) return [...capture, tableForm(ctx, instanceKey(...capture))];
   return formParts(capture);
@@ -421,7 +422,7 @@ const boundPasswords = new WeakSet();
 const isPassword = (control) => get(control, "localName") === "input" && (getAttribute(control, "type") ?? "").toLowerCase() === "password";
 
 /** notePassword notes control among boundPasswords when it is a password input now. */
-const notePassword = (control) => {
+export const notePassword = (control) => {
   if (isPassword(control)) boundPasswords.add(control);
 };
 
@@ -476,47 +477,6 @@ const emptySensitive = (sent) => {
     }
     for (const name of ["input", "change"]) call(control, "dispatchEvent", new Event(name, { bubbles: true }));
   }
-};
-
-/**
- * bindField makes the aria attributes of the control el, written by
- * f.Field with the marker value [CAPTURE, PATH, ID], follow the errors of
- * its form instance: while PATH has an error, aria-invalid="true" and
- * aria-describedby="ID", else neither. The first run only subscribes: the
- * server rendered them for the errors it shows, as for a reactive text.
- */
-export const bindField = (el, value, ctx) => {
-  let state;
-  let path;
-  let id;
-  try {
-    const parsed = JSON.parse(value);
-    if (!Array.isArray(parsed) || parsed.length !== 3) throw new Error("[CAPTURE, PATH, ID] expected");
-    const instance = captured(parsed[0], ctx);
-    [, path, id] = parsed;
-    if (instance === null || !isErrors(instance[2]) || path === "" || !isErrorKey(path) || typeof id !== "string" || id === "") throw new Error("[CAPTURE, PATH, ID] expected");
-    state = formState(...instance, ctx);
-  } catch (error) {
-    console.error("templstack: binding data-ts-field skipped", error);
-    return;
-  }
-  notePassword(el); // also one a render added to its form later
-  let first = true;
-  const stop = effect(() => {
-    const invalid = Object.hasOwn(state.shown.get(), path);
-    if (first) {
-      first = false;
-      return;
-    }
-    if (invalid) {
-      setAttribute(el, "aria-invalid", "true");
-      setAttribute(el, "aria-describedby", id);
-      return;
-    }
-    removeAttribute(el, "aria-invalid");
-    removeAttribute(el, "aria-describedby");
-  }, `field ${path}`);
-  ctx.owner.onDispose(stop);
 };
 
 /**

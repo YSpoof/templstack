@@ -1,0 +1,17 @@
+package formhints
+
+import "github.com/yspoof/templstack/ui"
+
+templ Bad(opt ui.FieldOption, opts []ui.FieldOption, ids []string) {
+	<input aria-describedby="hint" { account.Field("Name")... }/>
+	<input { account.Field("Name", opt)... }/>
+	<input { account.Field("Name", opts...)... }/>
+	<input { account.Field("Name", ui.DescribedBy(ids...))... }/>
+	<input { account.Field("Name", ui.DescribedBy())... }/>
+	<input { account.Field("Name", ui.DescribedBy(""))... }/>
+	<input { account.Field("Name", ui.DescribedBy("ok", "a b"))... }/>
+	<input { account.Field("Name", ui.DescribedBy("a\tb"))... }/>
+	<input type="hidden" { account.Field("Name", ui.DescribedBy("h"))... }/>
+	<input type="hidden" value="x" { account.Field("Name", ui.DescribedBy("h"))... }/>
+	<input type="text" { account.Field("Name", ui.DescribedBy("fine"))... }/>
+}

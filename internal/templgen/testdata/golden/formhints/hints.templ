@@ -1,0 +1,31 @@
+package formhints
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Hints writes fields described by hints (ui.DescribedBy): a constant id,
+// two ids, an expression, ids in a loop and two options; and, in a block
+// the browser renders again, ids of a parameter and of a state.
+templ Hints(prefix string) {
+	{{ open := State(ctx, true) }}
+	{{ hint := State(ctx, "noteHint") }}
+	<form { account.Attrs()... }>
+		<input type="password" { account.Field("Password", ui.DescribedBy("newPwHint"))... }/>
+		<p id="newPwHint">At least 12 characters.</p>
+		<p { account.ErrorFor("Password")... }>{ account.Error("Password") }</p>
+		<input { account.Field("Name", ui.DescribedBy("nameHint", "nameMore"))... }/>
+		<input type="checkbox" { account.Field("Name", ui.DescribedBy(prefix+"Hint"), ui.DescribedBy("other"))... }/>
+		for i := range 2 {
+			<input { account.Field(account.Name("Items", i, "Qty"), ui.DescribedBy("qtyHint-" + strconv.Itoa(i)))... }/>
+		}
+		if open.Get() {
+			<textarea { account.Field("Note", ui.DescribedBy(hint.Get(), prefix))... }></textarea>
+			<input { account.Field(account.Name("Items", 0, "Qty"), ui.DescribedBy("rowHint"))... }/>
+		}
+	</form>
+}

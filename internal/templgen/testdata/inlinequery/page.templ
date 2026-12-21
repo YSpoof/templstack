@@ -1,0 +1,119 @@
+package inlinequery
+
+import (
+	"net/url"
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Inline writes its page signals where they are used, outside every block:
+// given to a component, read in a statement, a flag given to a component, a
+// storage signal given to a component, and a default that reads a declared
+// signal.
+//
+//templstack:page
+templ Inline() {
+	@shown(Query(ctx, "page", 1))
+	{{ q := Query(ctx, "q", "").Get() }}
+	<p>{ q }</p>
+	@flag(QueryFlag(ctx, "all"))
+	@shown(LocalStorage(ctx, "size", 3))
+	{{ base := Query(ctx, "base", 2) }}
+	@shown(Query(ctx, "from", base.Get()))
+}
+
+// RequestInitial reads the request in an inline signal's initial, in a
+// function literal: through ctx, which the ctx rule stops, and through
+// url.Values, whose stop is classed by that read.
+//
+//templstack:page
+templ RequestInitial() {
+	{{ f := func() int { return Query(ctx, "r", depth(ctx)).Get() } }}
+	{{ vals := url.Values{} }}
+	{{ g := func() int { return Query(ctx, "v", len(vals)).Get() } }}
+	<p>{ strconv.Itoa(g()) }</p>
+	<p>{ strconv.Itoa(f()) }</p>
+}
+
+// Twice writes two calls of one key: each its own signal, as two
+// declarations are.
+//
+//templstack:page
+templ Twice() {
+	@shown(Query(ctx, "twice", 1))
+	@shown(Query(ctx, "twice", 1))
+}
+
+// Helper gives an inline signal to a helper: it stops as the declared one
+// in HelperDeclared does.
+//
+//templstack:page
+templ Helper() {
+	{{ off := offset(Query(ctx, "off", 1)) }}
+	<p>{ strconv.Itoa(off) }</p>
+}
+
+// HelperDeclared is Helper with its signal declared.
+//
+//templstack:page
+templ HelperDeclared() {
+	{{ page := Query(ctx, "off", 1) }}
+	{{ off := offset(page) }}
+	<p>{ strconv.Itoa(off) }</p>
+}
+
+// Field gives an inline signal to a struct's field: it stops as the
+// declared one in FieldDeclared does.
+//
+//templstack:page
+templ Field() {
+	{{ o := options{Step: Query(ctx, "step", 1)} }}
+	@stepOf(o)
+}
+
+// FieldDeclared is Field with its signal declared.
+//
+//templstack:page
+templ FieldDeclared() {
+	{{ step := Query(ctx, "step", 1) }}
+	{{ o := options{Step: step} }}
+	@stepOf(o)
+}
+
+// Blocked writes an inline signal inside a block: it stops as a declaration
+// there does.
+//
+//templstack:page
+templ Blocked() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		@shown(Query(ctx, "page", 1))
+	}
+}
+
+// Partial writes inline signals where Go evaluates them only on some
+// paths: the right of && and of ||.
+//
+//templstack:page
+templ Partial() {
+	{{ ok := false }}
+	{{ and := ok && QueryFlag(ctx, "and").Get() }}
+	{{ or := ok || QueryFlag(ctx, "or").Get() }}
+	<p>{ strconv.FormatBool(and || or) }</p>
+}
+
+// shown shows its signal in a text.
+templ shown(p Signal[int]) {
+	<p>{ strconv.Itoa(p.Get()) }</p>
+}
+
+// flag shows its flag.
+templ flag(on Signal[bool]) {
+	<p>{ strconv.FormatBool(on.Get()) }</p>
+}
+
+// stepOf shows a step.
+templ stepOf(o options) {
+	<p>{ strconv.Itoa(o.Step.Get()) }</p>
+}

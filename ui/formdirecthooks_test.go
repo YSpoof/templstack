@@ -55,6 +55,7 @@ func begun(t *testing.T, field, file string, size int, form ...string) (answer s
 	Header   map[string]string `json:"header"`
 	Collect  string            `json:"collect"`
 	Signs    bool              `json:"signs"`
+	Failed   string            `json:"failed"`
 }) {
 	t.Helper()
 	rw := hook("begin", fmt.Sprintf(`{"field":%q,"name":%q,"type":"image/png","size":%d}`, field, file, size), nil, form...)

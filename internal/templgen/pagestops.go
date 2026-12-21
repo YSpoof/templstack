@@ -108,6 +108,12 @@ var stopClasses = []struct{ class, format string }{
 	{"storage", fmt.Sprintf(stopDeclaredBlock, "SessionStorage")},
 	{"storage", fmt.Sprintf(stopDeclaredBlock, "Memory")},
 	{"snapshot", fmt.Sprintf(stopDeclaredBlock, "Snapshot")},
+	{"query", fmt.Sprintf(stopInlinePartial, "Query", "Query")},
+	{"query", fmt.Sprintf(stopInlinePartial, "QueryFlag", "QueryFlag")},
+	{"storage", fmt.Sprintf(stopInlinePartial, "LocalStorage", "LocalStorage")},
+	{"storage", fmt.Sprintf(stopInlinePartial, "SessionStorage", "SessionStorage")},
+	{"storage", fmt.Sprintf(stopInlinePartial, "Memory", "Memory")},
+	{"snapshot", fmt.Sprintf(stopInlinePartial, "Snapshot", "Snapshot")},
 	{"rowState", stopRowState},
 	{"declared", stopDeclared},
 	{"rawHtml", fmt.Sprintf(stopForeign, "templ.%s")},
@@ -216,6 +222,16 @@ func typeClass(t types.Type) string {
 func exprClass(info *types.Info, x ast.Node) string {
 	class := ""
 	ast.Inspect(x, func(n ast.Node) bool {
+		if call, ok := n.(*ast.CallExpr); ok && slices.Contains(pageSignals, rxCall(info, call)) {
+			// A page signal's ctx is not a read of the request
+			// (inlinesignal.go); its key and initial are classed.
+			for _, a := range call.Args[1:] {
+				if c := exprClass(info, a); c != "" && class != "requestRead" {
+					class = c
+				}
+			}
+			return false
+		}
 		if e, ok := n.(ast.Expr); ok && class != "requestRead" {
 			if c := typeClass(info.TypeOf(e)); c != "" {
 				class = c

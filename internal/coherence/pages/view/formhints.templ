@@ -1,0 +1,32 @@
+package view
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/ui"
+)
+
+// FormHintsPage writes fields described by hints (ui.DescribedBy): a
+// constant id, two ids on a select, ids of rows computed in a loop, and an
+// instance with a key; on a failed submission the error's id follows them.
+//
+//templstack:page
+templ FormHintsPage() {
+	{{ in := Profiles.Values(Profile{Items: []Item{{Title: "a"}, {Title: "b"}}}) }}
+	{{ other := Profiles.At("h k") }}
+	<form { Profiles.Attrs()... }>
+		<input type="text" { Profiles.Field("Name", ui.DescribedBy("nameHint"))... }/>
+		<p id="nameHint">Your full name.</p>
+		<p { Profiles.ErrorFor("Name")... }>{ Profiles.Error("Name") }</p>
+		<select { Profiles.Field("Role", ui.DescribedBy("roleHint", "roleMore"))... }><option>user</option><option>boss</option></select>
+		<p { Profiles.ErrorFor("Role")... }>{ Profiles.Error("Role") }</p>
+		for i := range in.Items {
+			<input type="text" { Profiles.Field(Profiles.Name("Items", i, "Title"), ui.DescribedBy("titleHint-"+strconv.Itoa(i)))... }/>
+		}
+		<button>Save</button>
+	</form>
+	<form { other.Attrs()... }>
+		<input type="text" { other.Field("Name", ui.DescribedBy("otherHint"))... }/>
+		<p { other.ErrorFor("Name")... }>{ other.Error("Name") }</p>
+	</form>
+}

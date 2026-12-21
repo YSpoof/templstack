@@ -1,0 +1,43 @@
+== CaseBody: calls Query where the page evaluates it not exactly once (the right of && or ||, an else if, a case, a loop, a branch, a component's children, a shard's fallback): declare it at page level, {{ x := Query(ctx, …) }}, and use x there (at page.templ:117:11)
+  query calls Query where the page evaluates it not exactly once (the right of && or ||, an else if, a case, a loop, a branch, a component's children, a shard's fallback): declare it at page level, {{ x := Query(ctx, …) }}, and use x there (at page.templ:117)
+== ClassKV: view
+  const v_kv = $.queryFlag(b, ("kv"));
+  o += b.cls([[("on"), ((kv) => kv.get())(v_kv)]]);
+== ComponentValue: view
+  const k0 = () => (b, v_c) => {
+  o += v_c(b);
+  const k1 = () => (b, v_p) => {
+  o += b.text("0a6da654.1", [v_p]);
+  const v_cv = $.query(b, ("cv"), "i", (1n));
+  o += b.component(k0, ((a0) => (b) => b.component(k1, a0))(((cv) => cv)(v_cv)));
+== CondAttr: view
+  const v_cond = $.queryFlag(b, ("cond"));
+  if (((cond) => cond.get())(v_cond)) {
+== CondAttrThen: calls Query where the page evaluates it not exactly once (the right of && or ||, an else if, a case, a loop, a branch, a component's children, a shard's fallback): declare it at page level, {{ x := Query(ctx, …) }}, and use x there (at page.templ:129:36)
+  query calls Query where the page evaluates it not exactly once (the right of && or ||, an else if, a case, a loop, a branch, a component's children, a shard's fallback): declare it at page level, {{ x := Query(ctx, …) }}, and use x there (at page.templ:129)
+  query calls Query where the page evaluates it not exactly once (the right of && or ||, an else if, a case, a loop, a branch, a component's children, a shard's fallback): declare it at page level, {{ x := Query(ctx, …) }}, and use x there (at page.templ:131)
+== ElseBody: calls Query where the page evaluates it not exactly once (the right of && or ||, an else if, a case, a loop, a branch, a component's children, a shard's fallback): declare it at page level, {{ x := Query(ctx, …) }}, and use x there (at page.templ:106:10)
+  query calls Query where the page evaluates it not exactly once (the right of && or ||, an else if, a case, a loop, a branch, a component's children, a shard's fallback): declare it at page level, {{ x := Query(ctx, …) }}, and use x there (at page.templ:106)
+== Fallback: calls Query where the page evaluates it not exactly once (the right of && or ||, an else if, a case, a loop, a branch, a component's children, a shard's fallback): declare it at page level, {{ x := Query(ctx, …) }}, and use x there (at page.templ:140:45)
+  query calls Query where the page evaluates it not exactly once (the right of && or ||, an else if, a case, a loop, a branch, a component's children, a shard's fallback): declare it at page level, {{ x := Query(ctx, …) }}, and use x there (at page.templ:140)
+== FirstIf: view
+  const v_first = $.queryFlag(b, ("first"));
+  if (((first) => first.get())(v_first)) {
+== IfInit: has an initializer the browser cannot run: calling Query is not supported in a reactive expression (at page.templ:82:10)
+  initStmt has an initializer the browser cannot run: calling Query is not supported in a reactive expression (at page.templ:82)
+== IntRange: view
+  const v_ir = $.query(b, ("ir"), "i", (2n));
+  const s1 = ((ir) => ir.get())(v_ir);
+  const v_i = i1;
+  o += b.esc(((i) => $.itoa(i))(v_i));
+== Raw: view
+  const v_raw = $.query(b, ("raw"), "t", (""), true);
+  o += b.raw(((raw) => raw.get())(v_raw));
+== ShardArg: view
+  const v_q = $.query(b, ("q"), "t", (""));
+  o += b.island("defer", "inlinequerymore.results", [((q) => q)(v_q)], null);
+== Spread: view
+  const v_sp = $.query(b, ("sp"), "t", (""));
+  o += ((a0) => " data-x=\"" + b.esc(a0) + "\"")(((sp) => sp.get())(v_sp));
+== SwitchInit: has an initializer the browser cannot run: calling Query is not supported in a reactive expression (at page.templ:92:14)
+  initStmt has an initializer the browser cannot run: calling Query is not supported in a reactive expression (at page.templ:92)

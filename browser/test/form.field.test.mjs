@@ -13,14 +13,15 @@ import { FakeFormData, SubmitEvent, json, response } from "./formFake.mjs";
 // page builds a sign-in form whose Email and Password inputs carry the
 // field marker, the form's marker formMarker, and starts it with fetch,
 // which answers each request with answer(), or with what the promise it
-// returns resolves to.
-const page = (t, { formMarker = '["signin"]', answer, attrs = {} } = {}) => {
+// returns resolves to; a path of hints gets them as its marker's 4th member.
+const page = (t, { formMarker = '["signin"]', answer, attrs = {}, hints = {} } = {}) => {
   const original = globalThis.FormData;
   globalThis.FormData = FakeFormData;
   t.after(() => {
     globalThis.FormData = original;
   });
-  const field = (path) => h("input", { name: path, value: "typed", "data-ts-field": JSON.stringify([["signin", {}], path, `ts:signin:${path}`]), ...attrs[path] });
+  const marker = (path) => [["signin", {}], path, `ts:signin:${path}`, ...(path in hints ? [hints[path]] : [])];
+  const field = (path) => h("input", { name: path, value: "typed", "data-ts-field": JSON.stringify(marker(path)), ...attrs[path] });
   const email = field("Email");
   const password = field("Password");
   const remember = h("input", { name: "Remember", type: "checkbox", checked: "" });
@@ -68,13 +69,33 @@ test("the attributes the server rendered stay until the errors change", async (t
   assert.deepEqual(aria(p.email), [null, null]);
 });
 
+// Requirement "A field's hints stay described" (ui.DescribedBy).
+test("a field's hints stay in aria-describedby, the error's id after them while it shows", async (t) => {
+  let errors = { Email: "is taken" };
+  let answer = () => [422, json, JSON.stringify({ errors })];
+  const p = page(t, { answer: () => answer(), hints: { Email: "emailHint more" }, attrs: { Email: { "aria-describedby": "emailHint more" } } });
+  assert.deepEqual(aria(p.email), [null, "emailHint more"]);
+  await p.submit();
+  assert.deepEqual(aria(p.email), ["true", "emailHint more ts:signin:Email"]);
+  assert.deepEqual(aria(p.password), [null, null]);
+  errors = { Password: "is wrong" };
+  await p.submit();
+  assert.deepEqual(aria(p.email), [null, "emailHint more"]);
+  answer = () => [204, { "X-Templstack-Stay": "keep" }];
+  await p.submit();
+  assert.deepEqual(aria(p.email), [null, "emailHint more"]);
+});
+
 test("a malformed field marker is skipped", (t) => {
   const errors = captureErrors(t);
-  for (const marker of ['[["signin",{}],"Email"]', '[["signin",{}],"","x"]', '[["signin",{}],"email","x"]', '[["signin",{}],"Email",""]', '[["signin"],"Email","x"]', "{"]) {
+  const markers = ['[["signin",{}],"Email"]', '[["signin",{}],"","x"]', '[["signin",{}],"email","x"]', '[["signin",{}],"Email",""]', '[["signin"],"Email","x"]', "{"];
+  // Hints: a text of ids, each without whitespace, between single spaces.
+  markers.push('[["signin",{}],"Email","x",""]', '[["signin",{}],"Email","x","a  b"]', '[["signin",{}],"Email","x"," a"]', '[["signin",{}],"Email","x","a\\tb"]', '[["signin",{}],"Email","x",["a"]]', '[["signin",{}],"Email","x","a","b"]');
+  for (const marker of markers) {
     const el = h("input", { name: "Email", "data-ts-field": marker });
     start(makeDocument(h("html", {}, h("body", {}, el))), {});
   }
-  assert.equal(errors.length, 6);
+  assert.equal(errors.length, 12);
   assert.ok(errors.every(([text]) => text === "templstack: binding data-ts-field skipped"));
 });
 

@@ -288,9 +288,10 @@ export const installHistory = (document, startPage, patterns, options) => {
           // while that entry is the page on screen's: the runtime's entry of
           // it, or an entry the application made on it (noted), whose state
           // carries no mark. During a pending back the current entry is
-          // another page's: a link to its address pushes, where the
-          // Navigation API driver, which commits a traversal at once, takes
-          // it as a replace (pre-existing). As a load, the
+          // another page's: a link to its address pushes, as under the
+          // Navigation API, whose driver pushes a link to the address of the
+          // entry a back or forward reached before its page is shown. As a
+          // load, the
           // replacement drops the state the entry had. ui.Go and a
           // mutation's redirect push one (docs/redirects.md), as under the
           // Navigation API. A replaced entry keeps its place.

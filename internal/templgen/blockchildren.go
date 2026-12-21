@@ -97,7 +97,7 @@ func (bb *blockBuilder) writeWith(head string, body func()) {
 	bb.depth++
 	bb.line(`let o = "";`)
 	bb.inner++
-	body()
+	bb.lazily(body) // children and a fallback run as often as their callee writes them
 	bb.inner--
 	bb.line("return o;")
 	bb.depth--

@@ -1,0 +1,66 @@
+package view
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// PageInlineQuery writes its URL state and a storage signal where they are
+// used, outside every block: given to components, read in a statement, a
+// flag given to a component, a default that reads a declared signal, a
+// default that reads another inline signal, a computed storage key, If's
+// arguments, a static switch's tag and a static range's operand: each
+// where the page evaluates it once, unconditionally.
+// Its view declares each before its expression, as a declaration does, and
+// starts it from the URL's query as the server does.
+//
+//templstack:page
+templ PageInlineQuery() {
+	@inlineShown(Query(ctx, "page", 1))
+	{{ q := Query(ctx, "q", "none").Get() }}
+	<p>{ q }</p>
+	@inlineFlag(QueryFlag(ctx, "all"))
+	{{ base := Query(ctx, "base", 2) }}
+	@inlineShown(Query(ctx, "from", base.Get()))
+	@inlineShown(LocalStorage(ctx, "inlineSize", 3))
+	{{ id := "k" }}
+	@inlineShown(LocalStorage(ctx, "inline:"+id, 4))
+	@inlineShown(Query(ctx, "outer", Query(ctx, "inner", 0).Get()))
+	{{ chosen := If(true, Query(ctx, "chosen", 5).Get(), 0) }}
+	<p>{ strconv.Itoa(chosen) }</p>
+	//templstack:static
+	switch Query(ctx, "tab", 1).Get() {
+		case 1:
+			<p>one</p>
+		default:
+			<p>other</p>
+	}
+	//templstack:static
+	for _, r := range inlineRows(Query(ctx, "rows", 2).Get()) {
+		<p>{ r }</p>
+	}
+}
+
+// inlineRows returns n rows.
+func inlineRows(n int) []string {
+	var out []string
+	for i := 0; i < n; i++ {
+		out = append(out, "r"+strconv.Itoa(i))
+	}
+	return out
+}
+
+// inlineShown shows its signal in a text.
+templ inlineShown(p Signal[int]) {
+	<p>{ strconv.Itoa(p.Get()) }</p>
+}
+
+// inlineFlag shows its flag in a block.
+templ inlineFlag(on Signal[bool]) {
+	if on.Get() {
+		<p>all</p>
+	} else {
+		<p>some</p>
+	}
+}

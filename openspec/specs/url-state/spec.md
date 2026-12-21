@@ -1298,9 +1298,12 @@ application made it (its own `history.pushState` or `replaceState` while the
 page is on screen), under both drivers. The replacement SHALL write the
 runtime's mark alone: the entry's state, the application's members included, is
 gone, as after a load (`data-templstack-replace` and `ui.Replace` do the
-same). While a back or forward is under way the current entry is another
-page's, and a link to its address adds an entry (the Navigation API driver,
-which commits a traversal at once, treats it as a replace, as before). A
+same). While a back or forward is under way, until the page of the entry it
+reached is on screen, the current entry is another page's, and a link to its
+address adds an entry, under both drivers (the Navigation API driver, whose
+browser commits a traversal at once, decides it itself: capability
+`client-navigation`, requirement "A link during a pending back or forward adds
+its entry"). A
 replaced entry SHALL keep its place: one the application pushed sits after the
 runtime's entry of the page (index + 1), one it made in place keeps the entry's
 index. The History driver's note of an address SHALL stay "not pushed" once one

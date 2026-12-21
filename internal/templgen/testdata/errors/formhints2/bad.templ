@@ -1,0 +1,19 @@
+package formhints2
+
+import "github.com/yspoof/templstack/ui"
+
+templ Bad(dynamic string) {
+	<input { account.Field("Name", ui.DescribedBy("\xff"))... }/>
+	<input { account.Field("Name", ui.DescribedBy("a\u0020b"))... }/>
+	<input { account.Field("Name", ui.DescribedBy("a\x20b"))... }/>
+	<input { account.Field("Name", ui.DescribedBy("a\nb"))... }/>
+	<input { account.Field("Name", ui.DescribedBy("hint-" + "x y"))... }/>
+	<input { account.Field("Name", ui.DescribedBy(spaced))... }/>
+	<input { account.Field("Name", ui.DescribedBy(empty))... }/>
+	<input { account.Field("Name", ui.DescribedBy(half + spaced))... }/>
+	<input { account.Field("Name", ui.DescribedBy("ok", "" + ""))... }/>
+	<input { account.Field("Name", ui.DescribedBy(`a b`))... }/>
+	<input { account.Field("Name", ui.DescribedBy("ok", dynamic))... }/>
+	<input { account.Field("Name", ui.DescribedBy("hint-" + "ok"))... }/>
+	<input { account.Field("Name", ui.DescribedBy(half + "ok", "é", "a\u00a0b", "a\vb"))... }/>
+}

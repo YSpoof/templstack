@@ -238,7 +238,7 @@ func (o *FormOutcome) FieldChecked(path, own string) bool {
 		return false
 	}
 	want := reflect.New(values[0].Type()).Elem()
-	errs := map[string]string{}
+	errs := map[string]Problem{}
 	if setScalar(want, kind, own, path, errs); len(errs) > 0 {
 		return false
 	}

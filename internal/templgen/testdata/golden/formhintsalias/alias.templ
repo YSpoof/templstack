@@ -1,0 +1,10 @@
+package formhintsalias
+
+import fields "github.com/yspoof/templstack/ui"
+
+// Alias names a hint through ui imported as fields, used by nothing else:
+// the import goes with the rewrite.
+templ Alias() {
+	<input { account.Field("Name", fields.DescribedBy("nameHint"))... }/>
+	<p id="nameHint">Your full name.</p>
+}

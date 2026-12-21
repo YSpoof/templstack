@@ -110,7 +110,7 @@ func TestParseDecimalAgreesWithFormDecoding(t *testing.T) {
 		if err != nil {
 			t.Fatalf("decode %q: %v", text, err)
 		}
-		return out.Input.Interface().(form).Price, len(out.Errors) == 0
+		return out.Input.Interface().(form).Price, len(out.Problems) == 0
 	}
 	for _, c := range readDecimals(t) {
 		price, decoded := decode(c.Text)

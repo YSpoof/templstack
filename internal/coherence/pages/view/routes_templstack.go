@@ -192,6 +192,9 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackPage(templstackMux, "GET /formhandles", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageFormHandles()))
 	}, nil)))
+	templstackPage(templstackMux, "GET /formhints", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(FormHintsPage()))
+	}, nil)))
 	templstackPage(templstackMux, "GET /forms", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(FormsPage()))
 	}, nil)))
@@ -212,6 +215,9 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	}, nil)))
 	templstackPage(templstackMux, "GET /headtitle", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageHeadTitle()))
+	}, nil)))
+	templstackPage(templstackMux, "GET /inlinequery", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageInlineQuery()))
 	}, nil)))
 	templstackPage(templstackMux, "GET /islandhidden", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageIslandHidden()))
@@ -561,6 +567,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/foreignislands",
 		"/formats",
 		"/formhandles",
+		"/formhints",
 		"/forms",
 		"/funcargs",
 		"/genericforms",
@@ -568,6 +575,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/guarded/inside",
 		"/head",
 		"/headtitle",
+		"/inlinequery",
 		"/islandhidden",
 		"/islands",
 		"/keepforms",
@@ -629,6 +637,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/foreignislands":           "github.com/yspoof/templstack/internal/coherence/pages/view.PageForeignIslands",
 		"/formats":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageFormats",
 		"/formhandles":              "github.com/yspoof/templstack/internal/coherence/pages/view.PageFormHandles",
+		"/formhints":                "github.com/yspoof/templstack/internal/coherence/pages/view.FormHintsPage",
 		"/forms":                    "github.com/yspoof/templstack/internal/coherence/pages/view.FormsPage",
 		"/funcargs":                 "github.com/yspoof/templstack/internal/coherence/pages/view.PageFuncArgs",
 		"/genericforms":             "github.com/yspoof/templstack/internal/coherence/pages/view.PageGenericForms",
@@ -636,6 +645,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/guarded/inside":           "github.com/yspoof/templstack/internal/coherence/pages/view/guarded.PageInside",
 		"/head":                     "github.com/yspoof/templstack/internal/coherence/pages/view.PageHead",
 		"/headtitle":                "github.com/yspoof/templstack/internal/coherence/pages/view.PageHeadTitle",
+		"/inlinequery":              "github.com/yspoof/templstack/internal/coherence/pages/view.PageInlineQuery",
 		"/islandhidden":             "github.com/yspoof/templstack/internal/coherence/pages/view.PageIslandHidden",
 		"/islands":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageIslands",
 		"/keepforms":                "github.com/yspoof/templstack/internal/coherence/pages/view.KeepForms",

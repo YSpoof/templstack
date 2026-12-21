@@ -53,6 +53,12 @@ so the flash of a redirect reaches the instance the destination lands on:
   list's shard with `cx.Refresh`, emits `app:added` and sets a flash. It
   declares the list with `ui.Refreshes`, so the stay answer carries the
   list's new content: one request (`docs/singleflight.md`).
+- `ui.DescribedBy("passwordHint")` in `app.templ`: the password's hint stays
+  named in `aria-describedby`, the error's id joining it while one shows.
+- `ui.ProblemText` in `main.go`: `is not a whole number` is worded in
+  Portuguese for an `Accept-Language` that starts with `pt` (try `abc` as the
+  age with `curl -H 'Accept-Language: pt-BR'`); `failedText` in `app.templ`
+  maps the codes of `Failed()` to sentences.
 - `join.go`, `join.templ`: the page `/join` and its form, whose success
   redirects to `/` with a flash.
 - `shelf.go`: the rows, read by the `forms.shelved` resource, and `renameRow`, whose function reads the row's key

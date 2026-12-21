@@ -34,7 +34,8 @@ var e2eDriver string
 // clears an error; Reset clears it on reopening; the sign-up's flash shows
 // once after the redirect, in place and without the runtime; the
 // attributes of signUp.Field follow an error in place and the password is
-// emptied after it; on the page a failed document submission rendered,
+// emptied after it; the password's hint stays in aria-describedby, the error's
+// id joining it while one shows; on the page a failed document submission rendered,
 // typing clears the error and aria-invalid; a hover
 // prefetch while a flash waits gets 204 and leaves it to the click's page.
 func TestFormsInTheBrowser(t *testing.T) {
@@ -98,6 +99,11 @@ func TestFormsInTheBrowser(t *testing.T) {
 			"kind": "success", "text": "Added Tea.", "bubbles": false, "cancelable": false, "toast": "Added Tea.", "toastHidden": false,
 		}},
 		"addedEvents": []any{map[string]any{"detail": "Tea", "flashesBefore": 1.0, "field": "", "disabledAfter": false}},
+		"passwordHint": map[string]any{
+			"before":    []any{nil, "passwordHint"},
+			"failed":    []any{"true", "passwordHint ts:forms.signUp:Password"},
+			"corrected": []any{nil, "passwordHint"},
+		},
 		"fieldHelper": map[string]any{
 			"invalid": "true", "described": "is required, at most 40 characters", "password": "", "city": "Lisbon",
 			"afterEdit": []any{nil, nil}, "afterFix": map[string]any{"name": []any{nil, nil}, "age": "true"},
@@ -140,7 +146,8 @@ func withDriver(h http.Handler) http.Handler {
 // runChrome opens url in headless Chrome, muted, in a profile inside the
 // package's .templstack directory, and returns what the driver posted.
 // CHROME names the browser when it is not in PATH.
-func runChrome(t *testing.T, url string, results chan []byte) map[string]any {
+// flags are more command-line flags of the browser.
+func runChrome(t *testing.T, url string, results chan []byte, flags ...string) map[string]any {
 	t.Helper()
 	browser := ""
 	for _, name := range []string{os.Getenv("CHROME"), "google-chrome-stable", "google-chrome", "chromium", "chromium-browser"} {
@@ -160,8 +167,9 @@ func runChrome(t *testing.T, url string, results chan []byte) map[string]any {
 		t.Fatal(err)
 	}
 	defer os.RemoveAll(profile)
-	command := exec.Command(browser, "--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions", "--mute-audio",
-		"--disable-dev-shm-usage", "--no-sandbox", "--window-size=800,600", "--user-data-dir="+profile, url)
+	args := []string{"--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions", "--mute-audio",
+		"--disable-dev-shm-usage", "--no-sandbox", "--window-size=800,600", "--user-data-dir=" + profile}
+	command := exec.Command(browser, append(append(args, flags...), url)...)
 	// Its own process group, so stopping it stops its helper processes too.
 	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := command.Start(); err != nil {
@@ -182,5 +190,36 @@ func runChrome(t *testing.T, url string, results chan []byte) map[string]any {
 	case <-time.After(60 * time.Second):
 		t.Fatal("the driver posted no result within 60 seconds")
 		return nil
+	}
+}
+
+//go:embed testdata/portugueseDriver.js
+var portugueseDriver string
+
+// TestFormsInPortuguese loads the page with Accept-Language pt-BR (Chrome's
+// --accept-lang): a failed submission in place shows the framework's own
+// error for Age in the words ui.ProblemText gives it.
+func TestFormsInPortuguese(t *testing.T) {
+	results := make(chan []byte, 1)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /e2e/driver.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Write([]byte(portugueseDriver))
+	})
+	mux.HandleFunc("POST /e2e/result", func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		select {
+		case results <- body:
+		default:
+		}
+	})
+	mux.Handle("/", withDriver(Handler()))
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	defer srv.CloseClientConnections()
+
+	seen := runChrome(t, srv.URL+"/", results, "--accept-lang=pt-BR")
+	if want := map[string]any{"ready": true, "age": "não é um número inteiro"}; !reflect.DeepEqual(seen, want) {
+		t.Errorf("saw %v\nwant %v", seen, want)
 	}
 }

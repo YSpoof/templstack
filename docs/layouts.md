@@ -21,7 +21,8 @@ charset, the viewport, `ui.Styles()` in a program with a stylesheet and
 `ui.Head`) and `lang="en-US"` unless `ui.Lang("pt-BR")` is called
 (a BCP 47 tag, panics when malformed; `ui.Lang("")` restores the default; it is one setting for the process, not per tree or handler: call it before the first request, and also in a binary that builds the handler without the program's `main` (tests, tools), where an `init` of the tree's root package covers every binary; the
 document never goes without a `lang`; the frame digest counts it, the head
-digest does not). A page or an error page never writes the document
+digest does not; the field errors the framework writes are worded apart,
+by `ui.ProblemText`: `docs/formfields.md`). A page or an error page never writes the document
 itself: a template that writes a doctype, `<html>`, `<head>` or `<body>`, or
 calls `ui.Styles` or `ui.Scripts`, itself or through a component of its
 module, is an error at generation, at the call, naming the callee's place; a

@@ -3,7 +3,7 @@ bad.templ:7:24: Signup has no field "Address": Field takes a field path such as 
 bad.templ:8:24: Signup has no field "Items.Qty": a row's field takes its index, as in "Items.0.Qty"
 bad.templ:9:24: Signup has no field "": Field takes a field path such as "Email" or "Address.City"
 bad.templ:10:23: an element with signup.Field() takes its name from it: remove the name attribute
-bad.templ:11:35: an element with signup.Field() takes its aria-describedby from it: remove the aria-describedby attribute
+bad.templ:11:35: an element with signup.Field() takes its aria-describedby from it: remove the aria-describedby attribute, and name the elements that describe the field with ui.DescribedBy: { signup.Field("Name", ui.DescribedBy("hintID"))... }
 bad.templ:12:39: an element takes the attributes of one field only
 bad.templ:13:9: signup.Field() can only be spread on an <input>, <select> or <textarea>: <input { signup.Field("Name")... }/>
 bad.templ:14:25: an <input> with signup.Field() needs its type written as a constant, such as type="email"

@@ -1,0 +1,10 @@
+bad.templ:6:48: ui.DescribedBy: "\xff" is no id: write a text without whitespace
+bad.templ:7:48: ui.DescribedBy: "a b" is no id: write a text without whitespace
+bad.templ:8:48: ui.DescribedBy: "a b" is no id: write a text without whitespace
+bad.templ:9:48: ui.DescribedBy: "a\nb" is no id: write a text without whitespace
+bad.templ:10:48: ui.DescribedBy: "hint-x y" is no id: write a text without whitespace
+bad.templ:11:48: ui.DescribedBy: "x y" is no id: write a text without whitespace
+bad.templ:12:48: ui.DescribedBy: "" is no id: write a text without whitespace
+bad.templ:13:48: ui.DescribedBy: "hint-x y" is no id: write a text without whitespace
+bad.templ:14:54: ui.DescribedBy: "" is no id: write a text without whitespace
+bad.templ:15:48: ui.DescribedBy: "a b" is no id: write a text without whitespace

@@ -342,7 +342,10 @@ screen) made that entry, under both drivers. A link to any other text SHALL
 add an entry, also when it names the same state (its pairs in another order, a
 URL-state key changed, a fragment added) and when a redirect brings it back to
 the address on screen: an entry is its address's text (capability
-`url-state`, requirement "Query pairs are compared by key").
+`url-state`, requirement "Query pairs are compared by key"). While a back or
+forward has reached its entry and its page is not on screen yet, the address
+on screen is not that entry's: a link to it adds an entry, under both drivers
+(requirement "A link during a pending back or forward adds its entry").
 
 #### Scenario: Same URL twice
 - **WHEN** a visitor on `/about` clicks a link to a listed page to `/about` and then goes back
@@ -3203,17 +3206,32 @@ claim SHALL be dropped when the page asked for leave work before the fetch
 (`on.BeforeFetch`): the fetch then waits for the leave work, the pages fetched
 before are forgotten, and the destination is requested again; and a claim SHALL
 be dropped when the navigation ends, however it ends. A claim that is dropped
-without its answer being taken SHALL free its prefetch: the prefetch is no
-longer waited for, so the 30-second stall rule and a press making room for
-another prefetch SHALL apply to it again, as to any prefetch no navigation
-claims; while a navigation may still take it, it keeps its slot and its time.
-A navigation that takes a claimed answer SHALL drop the claim held under the
-page's other address form too.
+without its answer being taken SHALL give its prefetch up at once: the claim
+took the answer out of the cache of fetched pages, so nothing can take it
+again, and the prefetch, if still under way, SHALL be aborted, which frees its
+slot and starts a waiting prefetch. A claim a navigation took is not dropped:
+a page only claimed by a navigation that ended, and taken by the next one, is
+not aborted. While a navigation may still take a claimed answer it keeps its
+slot and its time (a press does not make room by it). A navigation that takes a
+claimed answer SHALL drop the claim held under the page's other address form
+too.
+
+A navigation SHALL take what was fetched ahead for its destination from the
+fetched pages or the claim, and a prefetch it took SHALL live as long as that
+navigation waits for it. When the navigation's signal aborts (a newer
+navigation, Stop, a back), the prefetch still under way SHALL be aborted, which
+frees its slot at once and starts a waiting prefetch; a navigation whose signal
+is already aborted when it takes SHALL abort it at once. The cache's lifetime
+(30 seconds) SHALL NOT abort a prefetch a navigation took while that navigation
+waits. A navigation aborts only what it took: the prefetch the next navigation
+took stays. A prefetch the server declined (`204` without
+`X-Templstack-Redirect`, or a prefetch given up) is no answer, and the click
+fetches; when the navigation ended, nothing SHALL be fetched for it.
 
 A prefetch whose request waits for its view's module to load SHALL end at once
-when its signal aborts (the stall rule, a press making room): it SHALL be
-dropped as a decline is, so its slot is free, and once the module loads it
-SHALL send nothing. A click that comes later SHALL send its own request: the
+when its signal aborts (the stall rule, a press making room, a navigation's
+end): it SHALL be dropped as a decline is, so its slot is free, and once the
+module loads it SHALL send nothing. A click that comes later SHALL send its own request: the
 page data request if the module has loaded, else a server navigation in place.
 
 #### Scenario: Every trigger sends the data request
@@ -3301,8 +3319,44 @@ page data request if the module has loaded, else a server navigation in place.
 - **THEN** its request is not aborted (`browser/test/prefetch.viewClaim.test.mjs`: `a prefetch claimed by a navigation is not given up after 30 seconds`)
 
 #### Scenario: A released claim gives the prefetch back to the stall rule
-- **WHEN** a link's prefetch, started by a press and not yet answered, is claimed by a navigation, the claim is released without a take (leave work first, the navigation's end), and 30 seconds pass
-- **THEN** its request is aborted, as that of any prefetch nobody waits for (`browser/test/prefetch.viewClaim.test.mjs`: `a claim released without a take gives the prefetch back to the stall rule: given up after 30 seconds`)
+- **WHEN** a link's prefetch, started by a press and not yet answered, is claimed by a navigation and the claim is released without a take (leave work first, the navigation's end)
+- **THEN** its request is aborted, at the release and so no later than the stall rule would have (`browser/test/prefetch.viewClaim.test.mjs`: `a claim released without a take gives the prefetch back to the stall rule: given up after 30 seconds`, which finds it aborted after 30 seconds)
+
+#### Scenario: A released claim frees its slot at once
+- **WHEN** two `visible` prefetches take every slot, a navigation claims the first, an unmarked link is pressed and waits, and the claim is released without a take
+- **THEN** the first prefetch is aborted at once and the pressed link is requested (`browser/test/prefetch.takenHang.test.mjs`: `a claim released without a take is aborted at once: nothing can take it, and the waiting prefetch starts`)
+
+#### Scenario: A claim released after the cache's lifetime
+- **WHEN** two `visible` prefetches take every slot, a navigation claims the first, 30 seconds pass, and the claim is released without a take
+- **THEN** only the second prefetch was aborted at the 30 seconds, the first is aborted at the release (`browser/test/prefetch.takenHang.test.mjs`: `a claimed prefetch released after the cache's lifetime gives its slot up`)
+
+#### Scenario: A taken prefetch that never answers
+- **WHEN** two `visible` prefetches take every slot, a navigation takes the first, an unmarked link is pressed and waits, and the navigation's signal aborts (superseded, stopped)
+- **THEN** the first prefetch is aborted, which frees its slot, and the pressed link is requested; before the abort nothing was aborted (`browser/test/prefetch.takenHang.test.mjs`: `a taken prefetch that never answers is aborted when its navigation is superseded, and the waiting prefetch starts`)
+
+#### Scenario: Navigations that took every slot ended
+- **WHEN** two navigations took the two prefetches under way, the first is superseded and the second stopped, and a link marked `visible` is rested on by the pointer
+- **THEN** both prefetches are aborted and the link is requested (`browser/test/prefetch.takenHang.test.mjs`: `once the navigations that took every slot ended, a hover still fetches`)
+
+#### Scenario: A navigation that ended before its take
+- **WHEN** a navigation whose signal is already aborted takes the prefetch of its destination under way
+- **THEN** the prefetch is aborted at once and the navigation fetches nothing (`browser/test/prefetch.takenHang.test.mjs`: `a navigation that already ended takes nothing it would keep running`)
+
+#### Scenario: A taken prefetch is not given up at the cache's lifetime
+- **WHEN** a navigation took a prefetch that has not answered, 30 seconds pass, and the navigation then aborts
+- **THEN** nothing is aborted at the 30 seconds, and the prefetch is aborted when the navigation aborts (`browser/test/prefetch.takenHang.test.mjs`: `a taken prefetch is not aborted at the cache's lifetime while its navigation waits`)
+
+#### Scenario: A declined prefetch of a navigation that ended
+- **WHEN** a navigation took a prefetch, its signal aborts, and the prefetch ends as a declined one
+- **THEN** the navigation fetches nothing (`browser/test/prefetch.takenHang.test.mjs`: `a taken prefetch given up as declined once its navigation ended is not fetched again`)
+
+#### Scenario: A navigation aborts only what it took
+- **WHEN** a navigation took the prefetch of `/c`, a next one took that of `/d`, and the first navigation's signal aborts
+- **THEN** only `/c` is aborted, and nothing is fetched (`browser/test/prefetch.takenHang.test.mjs`: `a navigation that ends aborts only the prefetch it took: the next navigation's stays`)
+
+#### Scenario: A claim of a navigation that ended, taken by the next
+- **WHEN** a navigation claimed the prefetch of `/c` and ended before taking it, a next navigation takes it, and the prefetch answers
+- **THEN** the next navigation gets that answer, and nothing was aborted nor fetched (`browser/test/prefetch.takenHang.test.mjs`: `a prefetch only claimed by a navigation that ended stays for the next one, which gets its answer`)
 
 #### Scenario: A prefetch given up while its view's module loads
 - **WHEN** a link to `/b`, a page of a view whose module is held while it loads, is pressed, 30 seconds pass without an answer, the module then loads, and the link is clicked
@@ -3415,3 +3469,87 @@ declined ("A page with a flash waiting is not fetched ahead", capability
 #### Scenario: A procedure's redirect
 - **WHEN** a procedure's answer redirects to `/x`, which the server answers short, and another procedure's to a page of another head
 - **THEN** each loads its destination as a document, the same way (`browser/test/navigate.documentAnswer.test.mjs`: `history: a procedure's redirect to a page that loads as a document loads it, as one to a page of another head` and `api: ...`)
+
+### Requirement: A link during a pending back or forward adds its entry
+Under the Navigation API driver the browser makes the entry of a back or
+forward current when it commits the traversal, before the page of that entry is
+shown in place, so for a while the address is the entry's and the page on
+screen is another entry's. The driver SHALL keep the key of the entry whose
+page is on screen, and the key of the entry the last back or forward shown in
+place reached, until another entry is current. While the current entry is the
+one a back or forward reached and its page is not on screen yet, a link, or a
+GET form, followed in place to that entry's address SHALL add an entry after it,
+as the History driver does (capability `url-state`, requirement "Query pairs are
+compared by key"): the driver starts the navigation itself as a push, and the
+browser's own, which would replace the entry reached, is cancelled. The leave
+guard SHALL be asked once, by the back or forward, not again by that link. A
+navigation the application asked to replace (`ui.Replace`, a link with
+`data-templstack-replace`) SHALL still replace. A push still loading whose entry
+the browser already committed (no precommit handlers) is not an entry a back
+or forward reached: the same link followed again, or a GET form to its address,
+is the same entry, and one entry is added. Once the page of the entry the
+traversal reached is on screen, or the entry is one a URL-state-only change
+made (its entry is the one on screen at once), a link to its address SHALL
+replace the entry, as before. A page that failed to bind is on screen all the
+same, and a push stopped before it committed leaves the page on screen the
+current entry's.
+
+#### Scenario: The traversal is pending
+- **WHEN** the page on `/a?q=1` follows a link to `/b?q=1`, goes back, and the page of `/a?q=1` is still being fetched, with and without precommit handlers
+- **THEN** the entries are `/a?q=1`, `/b?q=1` with the first current, the body is still `/b`'s and the request of the traversal is not aborted (`browser/test/navigate.apiPendingTraversal.test.mjs`: `the traversal is pending: the entry it reached is current, the page left is on screen`, and `without precommit: ...`)
+
+#### Scenario: A link to the address of the entry reached
+- **WHEN** a back (or a forward) reached the entry at `/a?q=1` (or `/b?q=1`) and a link to that address is followed while its page is pending, with and without precommit handlers
+- **THEN** the traversal's request is aborted, one entry is added after the entry reached (`/a?q=1`, `/a?q=1` for the back, `/a?q=1`, `/b?q=1`, `/b?q=1` for the forward) and is current, the body shows that page and no document is loaded (`browser/test/navigate.apiPendingTraversal.test.mjs`: `back: a link to the address of the entry a pending back reached adds an entry after it`, `forward: a link to the address of the entry a pending forward reached adds an entry after it`, and `without precommit: ...`)
+
+#### Scenario: A GET form to the address of the entry reached
+- **WHEN** a GET form whose action and field make the address of the entry a pending back or forward reached is submitted, with and without precommit handlers
+- **THEN** one entry is added after the entry reached, it is current, the body shows that page and no document is loaded (`browser/test/navigate.apiPendingTraversal.test.mjs`: `back: a GET form to the address of the entry a pending back reached adds an entry after it`, `forward: ...`, and `without precommit: ...`)
+
+#### Scenario: A link to another page
+- **WHEN** a link to `/c` is followed while a back to `/a?q=1` is pending, with and without precommit handlers
+- **THEN** the entries are `/a?q=1`, `/c` with the last current and `/c` is shown (`browser/test/navigate.apiPendingTraversal.test.mjs`: `back: a link to another page during a pending back adds its entry after the entry reached`, and `without precommit: ...`)
+
+#### Scenario: A link to the address on screen
+- **WHEN** a link to the address of the page still on screen, `/b?q=1`, is followed while a back to `/a?q=1` is pending, with and without precommit handlers
+- **THEN** the entries are `/a?q=1`, `/b?q=1` with the last current, `/b` is shown and no document is loaded (`browser/test/navigate.apiPendingTraversal.test.mjs`: `back: a link to the address on screen during a pending back adds its entry after the entry reached`, and `without precommit: ...`)
+
+#### Scenario: The guard is asked once
+- **WHEN** a page with a leave guard is left by a back, and, while that back is pending, a link to the address of the entry it reached is taken over, with and without precommit handlers
+- **THEN** the guard was asked once, by the back, and the entries are `/a?q=1`, `/a?q=1` (`browser/test/navigate.apiPendingTraversal.test.mjs`: `back: the guard is asked once, by the back, when the link to the entry reached is taken over`, and `without precommit: ...`)
+
+#### Scenario: A replace the application asked for
+- **WHEN** `ui.Replace` to the address of the entry a pending back reached, or a link with `data-templstack-replace` to it, is followed, with and without precommit handlers
+- **THEN** the entry is replaced: entries `/a?q=1`, `/b?q=1` with the first current, and `/a` is shown (`browser/test/navigate.apiPendingTraversal.test.mjs`: `back: ui.Replace to the entry reached during a pending back replaces it`, `back: a link with data-templstack-replace to the entry reached during a pending back replaces it`, and `without precommit: ...`)
+
+#### Scenario: Once the page of the entry reached is shown
+- **WHEN** after a link to `/c` during a pending back, the back to `/a?q=1` is done and its page shown, and a link to `/a?q=1` is followed, with and without precommit handlers
+- **THEN** the entry of `/a?q=1` is replaced: entries `/a?q=1`, `/c` with the first current (`browser/test/navigate.apiPendingTraversal.test.mjs`: `back: once the page of the entry reached is shown, a link to its address replaces it`, and `without precommit: ...`)
+
+#### Scenario: Both drivers side by side
+- **WHEN** a page on `/a?q=1` follows links to `/b?q=1` and `/c?q=1`, goes back twice with the page of `/a` pending, and a link or GET form to `/a?q=1` is followed, under the History driver, the Navigation API driver and the same without precommit handlers
+- **THEN** the entries are `/a?q=1`, `/a?q=1` with the last current under all three, and `/a` is shown (`browser/test/navigate.apiPendingTraversal.test.mjs`: `history: a second back pending: a link or form to A's address gives [["/a?q=1","/a?q=1"],1]`, and `api: ...`, `apiNoPrecommit: ...`)
+
+#### Scenario: The back done
+- **WHEN** a page on `/a?q=1` follows a link to `/b?q=1`, goes back, the page of `/a` is shown, and a link to `/a?q=1` is followed, under the three columns
+- **THEN** the entry is replaced: entries `/a?q=1`, `/b?q=1` with the first current (`browser/test/navigate.apiPendingTraversal.test.mjs`: `history: the back done: a link or form to A's address gives [["/a?q=1","/b?q=1"],0]`, and `api: ...`, `apiNoPrecommit: ...`)
+
+#### Scenario: A push still loading, then a link to the entry reached
+- **WHEN** a page on `/a?q=1` follows a link to `/b?q=1`, goes back to `/a?q=1` with its page pending, follows a link to `/c?q=1` whose page is still loading, and a link, or a GET form, to `/a?q=1` is followed
+- **THEN** with the History driver and with the Navigation API driver with precommit handlers the entries are `/a?q=1`, `/a?q=1` with the last current; without precommit handlers the push to `/c?q=1` has committed and the entries are `/a?q=1`, `/c?q=1`, `/a?q=1` with the last current (`browser/test/navigate.apiPendingTraversal.test.mjs`: `history: back to A, then a link to C still loading: a link or form to A's address gives [["/a?q=1","/a?q=1"],1]`, `api: ...` the same, `apiNoPrecommit: ...` with `["/a?q=1","/c?q=1","/a?q=1"]` and 2, and the same rows with `(GET form)`)
+
+#### Scenario: A push still loading
+- **WHEN** a link to `/c?q=1` is followed and its page is still loading, and the same link, or a GET form to `/c?q=1`, is followed again, under the History driver, the Navigation API driver and the same without precommit handlers
+- **THEN** the entries are `/a?q=1`, `/c?q=1` with the last current, one entry for the link followed twice, and `/c` is shown (`browser/test/navigate.apiPendingTraversal.test.mjs`: `history: a link to C still loading, then the same link again: [A, C]`, `...then a GET form to its address...`, and `api: ...`, `apiNoPrecommit: ...`)
+
+#### Scenario: A change of URL state alone
+- **WHEN** a link changes URL state alone and the same link is followed again, or a back goes to an entry made by URL state alone and a link to its address is followed, under all three columns
+- **THEN** the entry is replaced: entries `/a?j=2`, `/a?j=1`, with the last current after the repeated link and the first after the back, and no document is loaded (`browser/test/navigate.apiPendingTraversal.test.mjs`: `history: a link that changes URL state alone, then the same link: ...`, `history: a back to an entry of URL state alone, then a link to its address: ...`, and `api: ...`, `apiNoPrecommit: ...`)
+
+#### Scenario: A push stopped before it committed
+- **WHEN** a link to `/c?q=1` is followed under the Navigation API driver with precommit handlers, stopped while its page loads, and a link to `/a?q=1`, the address on screen, is followed
+- **THEN** the entry is replaced: one entry `/a?q=1` (`browser/test/navigate.apiPendingTraversal.test.mjs`: `api: a push stopped in its precommit handler, then a link to the address on screen: [A]`)
+
+#### Scenario: A page that failed to bind
+- **WHEN** the page of `/a?q=1` failed to bind once its body went in, after a back to it, and a link to `/a?q=1` is followed, under the Navigation API driver
+- **THEN** the entry is replaced: entries `/a?q=1`, `/b?q=1` with the first current (`browser/test/navigate.apiPendingTraversal.test.mjs`: `api: after a back whose page failed to bind, a link to its address replaces the entry`)

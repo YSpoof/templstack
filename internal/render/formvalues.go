@@ -38,12 +38,44 @@ const (
 	formDepth = 8
 )
 
-// Field errors of values the visitor sent that do not parse.
+// Problem is why a value the visitor sent did not become its field's
+// value: a field error the framework writes, which package ui words
+// (ui.Problem, of the same values). Its String is the English text.
+type Problem int
+
 const (
-	NotWholeNumber = "is not a whole number"
-	NotNumber      = "is not a number"
-	NotYesNo       = "is not yes or no"
+	// Values the visitor sent that do not parse.
+	NotWholeNumber Problem = iota + 1
+	NotNumber
+	NotYesNo
+	// Stored file fields (UploadFailed set by the browser,
+	// browser/testdata/direct.json; UploadTooLarge answered by begin).
+	UploadNeedsScript
+	UploadExpired
+	UploadFailed
+	UploadTooLarge
 )
+
+// String returns the English text of p.
+func (p Problem) String() string {
+	switch p {
+	case NotWholeNumber:
+		return "is not a whole number"
+	case NotNumber:
+		return "is not a number"
+	case NotYesNo:
+		return "is not yes or no"
+	case UploadNeedsScript:
+		return "needs JavaScript to upload"
+	case UploadExpired:
+		return "expired: choose the file again"
+	case UploadFailed:
+		return "could not be uploaded"
+	case UploadTooLarge:
+		return "is too large"
+	}
+	return fmt.Sprintf("Problem(%d)", int(p))
+}
 
 // ErrFormTooLarge is the error of a body or a pair count over the limits:
 // 413.
@@ -223,14 +255,6 @@ type StoredFile struct {
 // takes several.
 var storedType = reflect.TypeFor[StoredFile]()
 
-// The field errors of stored file fields, the last one set by the
-// browser (browser/testdata/direct.json).
-const (
-	UploadNeedsScript = "needs JavaScript to upload"
-	UploadExpired     = "expired: choose the file again"
-	UploadFailed      = "could not be uploaded"
-)
-
 // storedField returns the field at index of type t when t is StoredFile or
 // a slice of it.
 func storedField(t reflect.Type, index []int) (FormField, bool) {
@@ -385,14 +409,14 @@ func checkField(f reflect.StructField, path string) error {
 	return nil
 }
 
-// FormValues is a decoded submission: the input, and the field errors of
-// values that did not parse. Stored holds the values of each stored file
+// FormValues is a decoded submission: the input, and the problems of
+// values that did not parse, by field path. Stored holds the values of each stored file
 // field by path, as sent, the empty ones dropped: package ui opens them
 // (SetStored), the field is zero until then.
 type FormValues struct {
-	Input  reflect.Value
-	Errors map[string]string
-	Stored map[string][]string
+	Input    reflect.Value
+	Problems map[string]Problem
+	Stored   map[string][]string
 	// Texts are the values sent, by name, of the fields that are no files,
 	// as sent: what a control shows again (FormOutcome.FieldText).
 	Texts map[string][]string
@@ -445,7 +469,7 @@ func DecodeForm(body io.Reader, t reflect.Type, fields map[string]FormField) (Fo
 // are looked up first, then the row slices are made (rowCount), then the
 // values set.
 func decodePairs(values url.Values, t reflect.Type, fields map[string]FormField) (FormValues, error) {
-	out := FormValues{Input: reflect.New(t).Elem(), Errors: map[string]string{}, Stored: map[string][]string{}, Texts: map[string][]string{}}
+	out := FormValues{Input: reflect.New(t).Elem(), Problems: map[string]Problem{}, Stored: map[string][]string{}, Texts: map[string][]string{}}
 	type named struct {
 		name string
 		f    FormField
@@ -516,7 +540,7 @@ func decodePairs(values url.Values, t reflect.Type, fields map[string]FormField)
 		field.Set(reflect.MakeSlice(field.Type(), n, n))
 	}
 	for _, p := range found {
-		setField(fieldValue(out.Input, fields, p.f, p.row), p.f, p.list, p.name, out.Errors)
+		setField(fieldValue(out.Input, fields, p.f, p.row), p.f, p.list, p.name, out.Problems)
 	}
 	// An absent slice is empty, not nil.
 	for _, f := range fields {
@@ -528,7 +552,7 @@ func decodePairs(values url.Values, t reflect.Type, fields map[string]FormField)
 }
 
 // setField sets field to the values of its name.
-func setField(field reflect.Value, f FormField, list []string, name string, errs map[string]string) {
+func setField(field reflect.Value, f FormField, list []string, name string, errs map[string]Problem) {
 	switch {
 	case f.pointer:
 		setPointer(field, f.kind, list[0], name, errs)
@@ -547,12 +571,12 @@ func setField(field reflect.Value, f FormField, list []string, name string, errs
 // the rule of kind, the kind it points to. An empty text, spaces trimmed
 // for a number, leaves it nil, and so does one that does not parse, which
 // records the field's error.
-func setPointer(field reflect.Value, kind reflect.Kind, text, name string, errs map[string]string) {
+func setPointer(field reflect.Value, kind reflect.Kind, text, name string, errs map[string]Problem) {
 	if text == "" || kind != reflect.Bool && strings.Trim(text, " \t\n\f\r") == "" {
 		return
 	}
 	v := reflect.New(field.Type().Elem())
-	if setScalar(v.Elem(), kind, text, name, errs); errs[name] == "" {
+	if setScalar(v.Elem(), kind, text, name, errs); errs[name] == 0 {
 		field.Set(v)
 	}
 }
@@ -566,10 +590,10 @@ var wholeText = regexp.MustCompile(`^-?[0-9]+$`)
 // setScalar sets v from text by the rule of its kind. A number that does
 // not parse, or does not fit v, and a bool other than on, true and false
 // record the field's first error.
-func setScalar(v reflect.Value, kind reflect.Kind, text, name string, errs map[string]string) {
-	fieldError := func(msg string) {
+func setScalar(v reflect.Value, kind reflect.Kind, text, name string, errs map[string]Problem) {
+	fieldError := func(p Problem) {
 		if _, ok := errs[name]; !ok {
-			errs[name] = msg
+			errs[name] = p
 		}
 	}
 	switch kind {

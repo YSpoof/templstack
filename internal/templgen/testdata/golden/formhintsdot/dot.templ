@@ -1,0 +1,10 @@
+package formhintsdot
+
+import . "github.com/yspoof/templstack/ui"
+
+// Dot names a hint through ui dot-imported, used by nothing else: the
+// import goes with the rewrite.
+templ Dot() {
+	<input { account.Field("Name", DescribedBy("nameHint"))... }/>
+	<p id="nameHint">Your full name.</p>
+}

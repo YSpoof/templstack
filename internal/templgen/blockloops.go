@@ -40,6 +40,8 @@ func (bb *blockBuilder) forStatement(n *parser.ForExpression, stmt ast.Stmt, nex
 			return
 		}
 	}
+	bb.lazy++ // a condition, a post statement and a body run once per iteration
+	defer func() { bb.lazy-- }()
 	if slice {
 		bb.allow("for")
 	} else {
@@ -178,8 +180,12 @@ func (bb *blockBuilder) rangeOperand(r *ast.RangeStmt, at parser.Position) (stri
 	if bb.stop != nil {
 		return "", false
 	}
+	hoisted, ok := bb.hoistSignals(r.X)
+	if !ok {
+		return "", false
+	}
 	p := bb.r.pkg
-	js, err := transpile.Range(p.Fset, p.Info, p.Files, r, transpile.Sources(bb.r.f.sources))
+	js, err := transpile.Range(p.Fset, p.Info, p.Files, r, transpile.Sources(bb.r.f.sources), hoisted)
 	if err != nil {
 		bb.fail(at, fmt.Sprintf(stopFor, errorsOf(err)[0].Error()))
 		return "", false

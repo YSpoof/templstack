@@ -28,8 +28,9 @@ const goInfo = Symbol("templstack go");
 const redirectInfo = Symbol("templstack redirect");
 /**
  * ownInfo is the member of the info of a navigation the driver starts for a
- * link or a GET form that replaces the current entry
- * (data-templstack-replace): the link, as linkOf gives it.
+ * link or a GET form, as linkOf gives it: every GET form, a link with
+ * data-templstack-replace, and a link to the address of an entry a back or
+ * forward reached before its page is shown, pushed.
  */
 const ownInfo = Symbol("templstack link");
 
@@ -74,12 +75,41 @@ export const installApi = (document, startPage, patterns, options) => {
   // on screen when it is gone back to.
   const shownPage = () => ({ page: shownUrl, keys: pages.urlState.keys() });
   remember(ownEntries, navigation.currentEntry?.key, shownPage());
+  /**
+   * shownKey is the key of the entry whose page is on screen. The browser
+   * makes a navigation's entry current when it commits, before its page is
+   * shown: a back or forward at once (it takes no precommit handler), so
+   * while its page loads the address is not the page on screen's. A replace
+   * keeps the entry's key (the navigation API key; its id changes), so the
+   * runtime's own replaces and the application's replaceState leave it
+   * equal.
+   */
+  let shownKey = navigation.currentEntry?.key;
+  /**
+   * reachedKey is the key of the entry the last back or forward shown in
+   * place reached, until another entry is current. A push that commits
+   * before its page is shown (without precommit handlers) is not one: a
+   * link to its address is the same entry, as under the History driver,
+   * which writes it at the swap. A replace keeps its entry's key: one that
+   * commits during a pending back or forward leaves the entry reached.
+   */
+  let reachedKey = null;
+  /**
+   * reachedUnshown reports whether the current entry is one a back or
+   * forward reached whose page is not on screen yet.
+   */
+  const reachedUnshown = () => {
+    const key = navigation.currentEntry?.key;
+    return key === reachedKey && key !== shownKey;
+  };
   // Snapshots (add-snapshots): the entry on screen, the runtime's or none.
   const snapshotKey = () => (ownEntries.has(navigation.currentEntry?.key) ? navigation.currentEntry.key : null);
   pages.active.then(() => pages.snapshots.started(snapshotKey(), location.href));
   navigation.addEventListener("currententrychange", () => {
+    if (navigation.currentEntry?.key !== reachedKey) reachedKey = null;
     if (navigation.transition !== null) return;
     const key = navigation.currentEntry?.key;
+    shownKey = key;
     remember(ownEntries.has(key) ? ownEntries : appEntries, key, shownPage());
     pages.snapshots.shown(snapshotKey(), location.href);
   });
@@ -124,13 +154,20 @@ export const installApi = (document, startPage, patterns, options) => {
   });
   // A link with data-templstack-replace: the browser's navigation would add
   // an entry, so the driver starts its own, which replaces the current one.
-  // It decides on the window, in the bubble phase, after the handlers of
-  // the element and the document; a window listener registered after the
-  // runtime that cancels the click comes too late.
+  // A link to the address of the entry a back or forward reached while
+  // another entry's page is still on screen: the browser's would replace
+  // that entry, so the driver starts its own, which adds one after it, as
+  // the History driver does. It decides on the window, in the bubble
+  // phase, after the handlers of the element and the document; a window
+  // listener registered after the runtime that cancels the click comes too
+  // late.
   window.addEventListener("click", (event) => {
-    if (clicked?.event !== event || !clicked.link.replace || event.defaultPrevented) return;
+    if (clicked?.event !== event || event.defaultPrevented) return;
+    const { link } = clicked;
+    const reached = link.href === location.href && reachedUnshown();
+    if (!link.replace && !reached) return;
     event.preventDefault();
-    start(clicked.link, "replace");
+    start(link, link.replace ? "replace" : "push");
     clicked = null;
   });
 
@@ -145,14 +182,16 @@ export const installApi = (document, startPage, patterns, options) => {
   };
 
   // A GET form to a page is followed in place as a link is: the driver
-  // starts the navigation, a push, or a replace for the URL on screen or
-  // with data-templstack-replace, and the form carries the pending mark.
-  // On the window, as the replacing links.
+  // starts the navigation, a push, or a replace for the URL of the current
+  // entry (unless a back or forward reached it and its page is not shown
+  // yet) or with data-templstack-replace, and the form carries the pending
+  // mark. On the window, as the replacing links.
   window.addEventListener("submit", (event) => {
     const form = submittedForm(event, document, location, pages.follows);
     if (form === null) return;
     event.preventDefault();
-    start(form, form.replace || form.href === location.href ? "replace" : "push");
+    const same = form.href === location.href && !reachedUnshown();
+    start(form, form.replace || same ? "replace" : "push");
   });
 
   /**
@@ -269,6 +308,7 @@ export const installApi = (document, startPage, patterns, options) => {
         handler: async () => {
           await typed;
           if (event.signal.aborted) return; // a newer navigation took over
+          shownKey = navigation.currentEntry?.key;
           pages.urlState.apply(destination);
           pages.snapshots.shown(snapshotKey(), destination);
         },
@@ -311,7 +351,8 @@ export const installApi = (document, startPage, patterns, options) => {
         scroll: "manual",
         focusReset: "manual",
         handler: async () => {
-          remember(ownEntries, navigation.currentEntry?.key, shownPage());
+          shownKey = navigation.currentEntry?.key;
+          remember(ownEntries, shownKey, shownPage());
           pages.snapshots.shown(snapshotKey(), destination);
           pages.urlState.apply(destination);
           pages.announce(destination, "none");
@@ -327,6 +368,7 @@ export const installApi = (document, startPage, patterns, options) => {
     }
     dropWrite();
     pages.begin(taken.link, destination, event.navigationType === "traverse");
+    if (event.navigationType === "traverse") reachedKey = event.destination.key;
     /**
      * afterAbort runs then once the task that aborted this navigation is
      * over. A newer navigation aborts it in the task of its own navigate
@@ -423,12 +465,15 @@ export const installApi = (document, startPage, patterns, options) => {
         // The swap and the scroll run inside a view transition when the page
         // opted in, unless the browser animated the traversal itself; the
         // navigation is done when they ran.
-        const around = { type, decidedBy: taken.link, skip: event.hasUAVisualTransition === true, superseded: () => event.signal.aborted };
         /**
          * The entry this navigation committed: a navigation the new page
          * starts while it binds may commit another before after() runs.
          */
         const entry = navigation.currentEntry?.key;
+        // The entry's page is on screen from the start of the swap, before
+        // the new page binds: also when binding it fails.
+        const enter = () => (shownKey = entry);
+        const around = { type, decidedBy: taken.link, skip: event.hasUAVisualTransition === true, superseded: () => event.signal.aborted, enter };
         let replaced = "body";
         const swapped = pages.show(prepared, around, (swap) => {
           replaced = swap;

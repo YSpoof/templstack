@@ -31,7 +31,7 @@ type rowsInput struct {
 }
 
 // decodeRows decodes a URL-encoded body into a rowsInput.
-func decodeRows(t *testing.T, body string) (rowsInput, map[string]string, error) {
+func decodeRows(t *testing.T, body string) (rowsInput, map[string]Problem, error) {
 	t.Helper()
 	typ := reflect.TypeFor[rowsInput]()
 	fields, err := FormFields(typ)
@@ -42,7 +42,7 @@ func decodeRows(t *testing.T, body string) (rowsInput, map[string]string, error)
 	if err != nil {
 		return rowsInput{}, nil, err
 	}
-	return out.Input.Interface().(rowsInput), out.Errors, nil
+	return out.Input.Interface().(rowsInput), out.Problems, nil
 }
 
 // Scenarios "Row names", "Placeholder in a name", and names a body may
@@ -239,15 +239,15 @@ func TestDecodeRows(t *testing.T) {
 		body  string
 		items rows
 		order rows
-		errs  map[string]string
+		errs  map[string]Problem
 	}{
 		{"", rows{}, rows{}, nil},
 		{"Tags=a", rows{}, rows{}, nil},
 		{"Items.0.Description=Pump&Items.0.Quantity=2&Items.1.Description=Hose", rows{{Description: "Pump", Quantity: 2}, {Description: "Hose"}}, rows{}, nil},
 		{"Items.0.Description=Pump&Items.0.Urgent=on&Items.1.Description=Hose", rows{{Description: "Pump", Urgent: true}, {Description: "Hose"}}, rows{}, nil},
-		{"Items.0.Description=Hose&Items.0.Quantity=abc", rows{{Description: "Hose"}}, rows{}, map[string]string{"Items.0.Quantity": NotWholeNumber}},
-		{"Items.1.Price=x&Items.0.Price=1.5", rows{{Price: 1.5}, {}}, rows{}, map[string]string{"Items.1.Price": NotNumber}},
-		{"Items.0.Urgent=yes", rows{{}}, rows{}, map[string]string{"Items.0.Urgent": NotYesNo}},
+		{"Items.0.Description=Hose&Items.0.Quantity=abc", rows{{Description: "Hose"}}, rows{}, map[string]Problem{"Items.0.Quantity": NotWholeNumber}},
+		{"Items.1.Price=x&Items.0.Price=1.5", rows{{Price: 1.5}, {}}, rows{}, map[string]Problem{"Items.1.Price": NotNumber}},
+		{"Items.0.Urgent=yes", rows{{}}, rows{}, map[string]Problem{"Items.0.Urgent": NotYesNo}},
 		{"Items.0.Kind=part", rows{{Kind: "part"}}, rows{}, nil},
 		{"Order.Items.0.Description=Pump", rows{}, rows{{Description: "Pump"}}, nil},
 		// %30 is 0 once the body is decoded.
@@ -264,7 +264,7 @@ func TestDecodeRows(t *testing.T) {
 			t.Errorf("%q: %+v, %+v, want %+v, %+v", test.body, got.Items, got.Order.Items, test.items, test.order)
 		}
 		if test.errs == nil {
-			test.errs = map[string]string{}
+			test.errs = map[string]Problem{}
 		}
 		if !reflect.DeepEqual(errs, test.errs) {
 			t.Errorf("%q: errors %v, want %v", test.body, errs, test.errs)
@@ -335,14 +335,14 @@ func TestDecodeMultipartRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	decode := func(parts ...part) (rowsUpload, map[string]string, error) {
+	decode := func(parts ...part) (rowsUpload, map[string]Problem, error) {
 		body, boundary := multipartBody(t, parts...)
 		out, cleanup, err := DecodeMultipart(http.MaxBytesReader(nil, io.NopCloser(body), FormUploadBytes), boundary, typ, fields)
 		if err != nil {
 			return rowsUpload{}, nil, err
 		}
 		t.Cleanup(cleanup)
-		return out.Input.Interface().(rowsUpload), out.Errors, nil
+		return out.Input.Interface().(rowsUpload), out.Problems, nil
 	}
 	got, errs, err := decode(text("Items.0.Description", "Pump"), text("Items.0.Quantity", "abc"), text("Items.1.Key", "2"), file("Avatar", "me.png", 3))
 	if err != nil || len(got.Items) != 2 || got.Items[0].Description != "Pump" || got.Items[1].Key != 2 || got.Avatar == nil || errs["Items.0.Quantity"] != NotWholeNumber {

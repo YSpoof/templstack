@@ -195,7 +195,8 @@ func (h *hookRequest) openBegun(raw string) (uploadToken, bool) {
 }
 
 // begin serves the begin hook for the file f: Begin, then its answer
-// checked, sealed and sent.
+// checked, sealed and sent, with the field error of the file if the
+// browser cannot upload it (UploadFailed).
 func (h *hookRequest) begin(f FileInfo) {
 	if !isStored(h.f, f.Field) || !fileName(f.Name) ||
 		len(f.Type) > maxFileType || !printable(f.Type) || f.Size < 0 || f.Size > maxSafeInt {
@@ -214,7 +215,7 @@ func (h *hookRequest) begin(f FileInfo) {
 		}
 		if errors.Is(err, errTooManyParts) {
 			// The size is the visitor's claim: their error, not logged.
-			writeFieldErrors(h.rw, map[string]string{f.Field: uploadTooLarge})
+			writeFieldErrors(h.rw, map[string]string{f.Field: wordProblem(h.cx, f.Field, render.UploadTooLarge, http.StatusUnprocessableEntity)})
 			return
 		}
 		h.failed(fmt.Errorf("Begin's answer: %w", err))
@@ -224,6 +225,7 @@ func (h *hookRequest) begin(f FileInfo) {
 	h.answer(map[string]any{
 		"token": token, "partSize": p.Size, "parts": parts, "urls": append([]string{}, p.URLs...),
 		"header": header, "collect": p.Collect, "signs": h.f.direct.Sign != nil,
+		"failed": wordProblem(h.cx, f.Field, render.UploadFailed, http.StatusOK),
 	})
 }
 
@@ -317,11 +319,9 @@ func (h *hookRequest) callAbort(ref string) {
 }
 
 // errTooManyParts is checkParts' error for a file that would make more
-// than maxParts parts, and uploadTooLarge the field error begin answers
-// for it: a Begin that does not bound the size leaves that to the claim.
+// than maxParts parts, answered by begin as the field error UploadTooLarge:
+// a Begin that does not bound the size leaves that to the claim.
 var errTooManyParts = fmt.Errorf("more than %d parts", maxParts)
-
-const uploadTooLarge = "is too large"
 
 // checkParts checks Begin's answer p for a file of size bytes, signs when
 // the form has Sign and plain when the page is plain HTTP (plainPage), and

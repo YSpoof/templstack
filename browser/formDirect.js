@@ -22,7 +22,8 @@ export const directLimits = {
 };
 
 /**
- * uploadFailed is the field error of a file that could not be uploaded.
+ * uploadFailed is the field error of a file that could not be uploaded
+ * when its begin answered none (ui.ProblemText words it).
  */
 export const uploadFailed = "could not be uploaded";
 
@@ -108,7 +109,8 @@ const wait = (ms, signal) => {
  * forget }, the entries with each file replaced by its stored token and the
  * function that drops those tokens once the submission succeeded, or to
  * { errors } for field errors that end the submission: a hook's 422, or
- * uploadFailed for a file that could not be uploaded. url is the form's
+ * for a file that could not be uploaded the text its begin answered,
+ * uploadFailed without one. url is the form's
  * address, ctx.fetch sends the hook requests and ctx.loadFetch the parts,
  * answerOf reads a hook's non-200 answer (form.js), state keeps the stored
  * tokens of the page's form (reused after a failed submission),
@@ -178,7 +180,7 @@ export const uploadDirect = async ({ entries, fields, url, ctx, answerOf, state,
       done += value.size;
       continue;
     }
-    files.push({ i, field, file: value, urls: [], tags: [], left: 0, signing: null, completed: false });
+    files.push({ i, field, file: value, urls: [], tags: [], left: 0, signing: null, completed: false, failed: uploadFailed });
   }
   report();
   const fail = (errors) => {
@@ -190,10 +192,10 @@ export const uploadDirect = async ({ entries, fields, url, ctx, answerOf, state,
    */
   const fileHook = async (f, word, body) => {
     const answer = await hook(word, body).catch((error) => {
-      if (error?.status === 400) fail({ [f.field]: uploadFailed });
+      if (error?.status === 400) fail({ [f.field]: f.failed });
       throw error;
     });
-    if (answer.errors !== undefined) fail(word === "sign" ? { [f.field]: uploadFailed } : answer.errors);
+    if (answer.errors !== undefined) fail(word === "sign" ? { [f.field]: f.failed } : answer.errors);
     return answer;
   };
   /**
@@ -248,7 +250,7 @@ export const uploadDirect = async ({ entries, fields, url, ctx, answerOf, state,
     } catch (error) {
       if (signal.aborted) throw error;
       // An answer reached by a redirect is not the store's: no try again.
-      if (error?.redirected) fail({ [f.field]: uploadFailed });
+      if (error?.redirected) fail({ [f.field]: f.failed });
       return null;
     } finally {
       clearTimeout(timer);
@@ -275,7 +277,7 @@ export const uploadDirect = async ({ entries, fields, url, ctx, answerOf, state,
         const tag = f.collect === "" ? "" : response.headers.get(f.collect);
         if (tag === null) {
           console.error(`templstack: the answer to part ${n} of ${f.file.name} has no ${f.collect} header: the storage's CORS configuration must expose it (ExposeHeaders: ${f.collect})`);
-          fail({ [f.field]: uploadFailed });
+          fail({ [f.field]: f.failed });
         }
         f.tags[n - 1] = tag;
         return;
@@ -285,7 +287,7 @@ export const uploadDirect = async ({ entries, fields, url, ctx, answerOf, state,
         await signParts(f, [n]);
         continue;
       }
-      if ((response !== null && !retried(response.status)) || tries >= directLimits.waits.length) fail({ [f.field]: uploadFailed });
+      if ((response !== null && !retried(response.status)) || tries >= directLimits.waits.length) fail({ [f.field]: f.failed });
       await wait(directLimits.waits[tries++], signal);
     }
   };
@@ -302,6 +304,7 @@ export const uploadDirect = async ({ entries, fields, url, ctx, answerOf, state,
       const answer = await fileHook(f, "begin", { field: f.field, name: f.file.name, type: f.file.type, size: f.file.size });
       if (!isBegun(answer)) throw malformed();
       Object.assign(f, { token: answer.token, partSize: answer.partSize, parts: answer.parts, header: answer.header, collect: answer.collect, signs: answer.signs, left: answer.parts });
+      if (typeof answer.failed === "string" && answer.failed !== "") f.failed = answer.failed;
       f.urls = answer.urls.slice();
     }
     const queue = files.flatMap((f) => Array.from({ length: f.parts }, (_, n) => [f, n + 1]));

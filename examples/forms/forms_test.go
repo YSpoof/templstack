@@ -71,7 +71,7 @@ func TestFieldHelper(t *testing.T) {
 		`<span class="name-error" aria-live="polite" id="ts:forms.signUp:Name">is required, at most 40 characters</span>`,
 		`<input type="number" name="Age" value="42">`,
 		`<input name="Address.City" value="Lisbon">`,
-		`<input type="password" name="Password" aria-invalid="true" aria-describedby="ts:forms.signUp:Password" autocomplete="new-password">`,
+		`<input type="password" name="Password" aria-invalid="true" aria-describedby="passwordHint ts:forms.signUp:Password" autocomplete="new-password">`,
 		`<input type="checkbox" value="true" name="Terms" checked>`,
 	} {
 		if answer.Status != 422 || !strings.Contains(body, want) {
@@ -265,5 +265,39 @@ func TestFlashOfBytesThatAreNoText(t *testing.T) {
 	}
 	if answer := c.Submit("/", signUp, values("\xff\xfe", "42", "Lisbon", true), uitest.InPlace()); answer.Status >= 500 {
 		t.Errorf("signUp: %d", answer.Status)
+	}
+}
+
+// TestPasswordHint: the hint names itself in aria-describedby always, the
+// error's id after it only while one shows (ui.DescribedBy).
+func TestPasswordHint(t *testing.T) {
+	c := uitest.New(t, Handler())
+	page := c.Get("/")
+	if want := `<input type="password" name="Password" aria-describedby="passwordHint" autocomplete="new-password">`; !strings.Contains(page.Clean(), want) ||
+		!strings.Contains(page.Clean(), `<p id="passwordHint" class="password-hint">At least 8 characters.</p>`) {
+		t.Errorf("without an error: no %s in\n%s", want, page.Clean())
+	}
+	sent := values("linus", "42", "Lisbon", true)
+	sent.Set("Password", "short")
+	answer := c.Submit("/", signUp, sent)
+	if want := `<input type="password" name="Password" aria-invalid="true" aria-describedby="passwordHint ts:forms.signUp:Password" autocomplete="new-password">`; !strings.Contains(answer.Clean(), want) {
+		t.Errorf("with an error: no %s in\n%s", want, answer.Clean())
+	}
+}
+
+// TestProblemText: a number that does not parse is worded in English by
+// default and in Portuguese for an Accept-Language that starts with pt.
+func TestProblemText(t *testing.T) {
+	c := uitest.New(t, Handler())
+	for _, tc := range []struct{ language, want string }{
+		{"", "is not a whole number"},
+		{"en-US", "is not a whole number"},
+		{"pt-BR", "não é um número inteiro"},
+	} {
+		c.Header.Set("Accept-Language", tc.language)
+		answer := c.Submit("/", signUp, values("linus", "abc", "Lisbon", true), uitest.InPlace())
+		if got := answer.FormErrors()["Age"]; answer.Status != 422 || got != tc.want {
+			t.Errorf("Accept-Language %q: %d %q, want %q", tc.language, answer.Status, got, tc.want)
+		}
 	}
 }

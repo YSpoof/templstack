@@ -56,7 +56,16 @@ test("a form without a descriptor fails the render", () => {
 
 test("f.Field(path) is the server's", () => {
   for (const c of table.fields) {
-    assert.equal(formMethods(at("/"), esc).formField(formOf(c.form, c.key), c.path, c.kind, ""), c.html, JSON.stringify(c));
+    // A case with errors shows a failed submission that sent nothing.
+    const f = c.errors === undefined ? formOf(c.form, c.key) : formOf(c.form, c.key, c.errors, { texts: {} });
+    assert.equal(formMethods(at("/"), esc).formField(f, c.path, c.kind, "", ...(c.hints ?? [])), c.html, JSON.stringify(c));
+  }
+});
+
+test("a hint of f.Field that is no id panics, as the server's does", () => {
+  const m = formMethods(at("/"), esc);
+  for (const id of ["", "a b", "a\tb", "a\nb", "a\fb", "a\rb", "a\ud800b"]) {
+    assert.throws(() => m.formField(formOf("uiFormRender.plain", ""), "Title", "value", "", "ok", id), (e) => e instanceof Panic && e.message === `ui: form "uiFormRender.plain": Field: ui.DescribedBy: ${JSON.stringify(id)} is no id: write a text without whitespace`, JSON.stringify(id));
   }
 });
 

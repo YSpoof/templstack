@@ -18,6 +18,7 @@
       "refs.js",
       "current.js",
       "form.js",
+      "formField.js",
       "guard.js",
       "procedure.js",
       "appEvents.js",
@@ -263,6 +264,14 @@
     ],
     "dynamic": []
   },
+  "formField.js": {
+    "static": [
+      "reactive.js",
+      "dom.js",
+      "form.js"
+    ],
+    "dynamic": []
+  },
   "formRender.js": {
     "static": [
       "formAction.js",
@@ -346,12 +355,21 @@
       "appEvents.js",
       "dom.js",
       "liveFrames.js",
+      "liveConnection.js",
+      "procedure.js",
+      "wire.js"
+    ],
+    "dynamic": []
+  },
+  "liveConnection.js": {
+    "static": [
+      "dom.js",
+      "liveFrames.js",
       "liveNames.js",
       "liveRetry.js",
       "procedure.js",
       "stale.js",
-      "stream.js",
-      "wire.js"
+      "stream.js"
     ],
     "dynamic": []
   },
