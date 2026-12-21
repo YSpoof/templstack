@@ -43,13 +43,13 @@ the page.
 - `on.Leave(func() { ... })` runs when the page that holds the element is
   about to be left by a navigation in place, while the page's signals and
   elements still exist, and the swap waits for it at most 2 seconds; a
-  procedure call it makes outlives the page (`docs/navigation.md`, Leaving a
+  procedure call it makes outlives the page (`docs/leaving.md`, Leaving a
   page; `examples/leave`). It takes no event, and one option:
   `on.Leave(func() { ... }, on.BeforeFetch)` makes the navigation wait for
   the handler (within the same 2 seconds) before it fetches the destination,
   and not use a copy fetched ahead, for a destination whose render reads
   what the handler saves; it costs one round trip more per leave
-  (`docs/navigation.md`, Leave work before the fetch). The marker reads
+  (`docs/leaving.md`, Leave work before the fetch). The marker reads
   `t leave/beforeFetch`.
 - `on.Mount(func() { ... })` runs once for its element, in a microtask after
   the binding pass that first binds it: the element references and bindings

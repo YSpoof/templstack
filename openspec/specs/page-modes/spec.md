@@ -53,8 +53,11 @@ link, no head or frame attribute, no signal table and no region comments, on
 a document load and on a navigation, keeping the markup of its layouts and
 page and its status. A navigation to it SHALL be answered without a head
 attribute, so that the runtime loads it as a document, with the headers of a
-page. The page SHALL have no view: it is not in the views `pages.js` names
-even when the tree lists one and views are on, and its page data request SHALL
+page; when the request names the head on screen in `X-Templstack-Head` and the
+page rendered with 200, the answer SHALL be the short answer of capability
+`flash-messages` ("A flash survives a navigation shown as a document"), `204 No
+Content`, which the runtime loads as a document too. The page SHALL have no view:
+it is not in the views `pages.js` names even when the tree lists one and views are on, and its page data request SHALL
 be answered 404 with `Cache-Control: no-store`, nothing of the page or of any
 resource running, and no view navigation SHALL be taken. An error page a
 `csr=false` page falls back to SHALL keep the runtime. A form's failed
@@ -68,6 +71,10 @@ runtime.
 #### Scenario: A navigation to it
 - **WHEN** the runtime's navigation requests a `csr=false` page
 - **THEN** the answer carries no `data-templstack-head` and no frame digest, and the page header and `Vary: X-Templstack-Navigate`
+
+#### Scenario: A navigation to it naming the head on screen
+- **WHEN** the runtime's navigation requests a `csr=false` page and names a head digest in `X-Templstack-Head`
+- **THEN** the page renders once and the answer is a 204 with no body, `X-Templstack-Page` and `Cache-Control: no-store` (`ui` `TestCSRFalseNavigationIsADocument`)
 
 #### Scenario: An error page
 - **WHEN** a `csr=false` page fails and the application's error page answers

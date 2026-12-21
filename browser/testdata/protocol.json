@@ -6,6 +6,7 @@
   "X-Templstack-Emit",
   "X-Templstack-Flash",
   "X-Templstack-Frame",
+  "X-Templstack-Head",
   "X-Templstack-Live",
   "X-Templstack-Navigate",
   "X-Templstack-Page",

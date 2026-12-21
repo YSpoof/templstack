@@ -100,10 +100,13 @@ func RequireUser(next http.Handler) http.Handler {
 
 A refusing guard answers a code request with anything but a success: every
 other answer fails the import, so a 401 or 404 without a body is enough. A
-page that cannot load a module it names reloads its document once (at
-start-up; a navigation in place loads its destination as a document), which
-sends the visitor through the page's own flow: the middleware's redirect to
-sign-in, its refusal page. A redirect is not translated, as it is for a
+navigation in place that cannot load a module its destination names loads
+the destination as a document, which sends the visitor through the page's
+own flow: the middleware's redirect to sign-in, its refusal page. A page
+that cannot load a module it names at start-up reloads its document once
+(at most once a minute) unless the refusal is certain (the two probes,
+below): then it shows without binding, and its links load documents, so the
+visitor's next click goes through the gate. A redirect is not translated, as it is for a
 call: the browser follows it for the module, and the page at its end fails
 as a module. A gate that lets the framework's requests through
 by `strings.HasPrefix(r.URL.Path, "/_templstack/")` passes code requests too,
@@ -158,9 +161,22 @@ With middleware at the root (a gate), every package is behind it: `exprs.js`
 holds none of the tree's code, and every document load of every page costs one
 conditional request more, for the root's module, which runs the root's
 middleware again. A module that fails
-to load (refused, network) reloads the page at start-up, loads the destination
-as a document in a navigation, and fails a shard's update (`Failed()` says
-`update failed`).
+to load loads the destination as a document in a navigation and fails a
+shard's update (`Failed()` says `update failed`). At start-up, when
+`exprs.js` loaded, the runtime asks two questions, each with one `HEAD`
+(redirects not followed, nothing cached). Is the page's build the server's?
+It asks for an unknown code name in the page's own runtime directory
+(`runtime-HASH/code-000000000000000000000000.js`), which the framework
+answers 404 with its build in `X-Templstack-Page` before any middleware;
+no answer, another build or no build means a deploy or the network. Only
+when the build is the page's: why did the module fail? It asks for the
+module's own address, one more code request through the chain
+(`ui.CodeRequest` is true). A 2xx means the failure was transient, a 5xx a
+middleware that failed, no answer the network. In all those cases, and
+when `exprs.js` failed too, the page reloads as before. Any other answer
+(the middleware's 401, 403 or 404, a redirect) means the middleware refused
+the module: no reload brings it, so the page shows without binding, with
+one console error naming the module.
 
 ## A page a gate lets through
 
@@ -169,10 +185,9 @@ pages and refuses everything else, the code requests included. A sign-in
 page of forms alone still uses code: `{ f.Error("Email") }`, `f.Pending()`
 and `f.Failed()` are reactive texts, and a reactive text names its package's
 module as a handler does. In the default page mode such a page names the
-root's module, the gate refuses it, and the runtime reloads the document
-once for the module that failed (at most once a minute), after which the
-page shows without binding: the form still posts, as plain HTML, but every
-first visit loads twice.
+root's module, the gate refuses it, and the page shows without binding,
+with a console error naming the module: the form still posts, as plain
+HTML, but the page loads a runtime that does nothing.
 
 Mark such a page `//templstack:page csr=false` (`docs/pageviews.md`): it
 loads no runtime, names no module, opens no live connection and prefetches
@@ -191,10 +206,19 @@ middleware of the form's package (`docs/forms.md`, "Declaring"), and with a
 gate at the root that is every form of the tree no deeper middleware guards.
 `POST /login?_form=account.close` reaches the function of a form of the
 signed-in pages, for a visitor who never signed in. So the gate decides a
-`POST` to a public path by its form as well: the names that page's own forms
-have, read from `r.URL.Query().Get("_form")`, and no `_upload` unless one of
-them takes direct uploads; anything else gets the gate's refusal. Or keep the
-signed-in pages in a directory with a middleware of its own (a
+`POST` to a public path by its form as well: `ui.FormName(r)` names the form
+a submission or a direct upload's hook addresses (`""` for any other
+request), from the method and the query alone, without reading the body;
+anything but the names that page's own forms have gets the gate's refusal:
+
+```go
+if name := ui.FormName(r); name != "" && !slices.Contains(public[r.URL.Path], name) {
+	http.Error(w, "forbidden", http.StatusForbidden)
+	return
+}
+```
+
+Or keep the signed-in pages in a directory with a middleware of its own (a
 `//templstack:group` directory adds no URL segment): their forms then answer
 404 at a public page, before the body is read. Either way a form's function
 checks what its visitor may do, as a procedure does: the framework never
@@ -206,6 +230,11 @@ or a `//templstack:group` directory whose layout is marked
 placed in the root layout is rendered for every page that layout wraps, the
 public ones included, because the gate's chain ran for their request; only
 its later requests (a render again, its live name) are refused.
+
+`examples/gate` shows each of these rules once: its root gate admits
+`/login` (`bare csr=false`) and `/welcome` (`bare`, the default mode, whose
+refused module leaves it unbound), each with its own form, and refuses
+everything else, code modules included.
 
 ## Middleware that guards no code: publiccode
 

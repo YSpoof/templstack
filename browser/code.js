@@ -73,3 +73,27 @@ export const loadPageCode = (document, nodes, token) => loadCode(document, codeN
  * server writes the member so whenever it names a module.
  */
 export const loadAnswerCode = (doc, html, token) => loadCode(doc, html.includes('"m":[') ? codeNames(parseHtml(html, doc), token) : []);
+
+/**
+ * refusedCode returns the failure to report when the code module name,
+ * which failed to load at start-up on a page of build, was refused by its
+ * middleware, so that no reload brings it; null when a reload may help.
+ * Two probes, HEAD each: an unknown code name in this runtime directory,
+ * which the framework answers 404 with its build before any middleware;
+ * only when that build is the page's, the module's own address, through
+ * its chain. A refusal is an answer there neither 2xx (a transient failure)
+ * nor 5xx (a failing middleware), a redirect included. No answer, another
+ * build or none is a deploy or the network.
+ */
+export const refusedCode = async (name, build, cause) => {
+  const head = (file) => fetch(new URL(file, import.meta.url), { method: "HEAD", cache: "no-store", redirect: "manual", credentials: "same-origin" });
+  try {
+    const known = await head(`code-${"0".repeat(24)}.js`);
+    if (build === null || known.headers.get("X-Templstack-Page") !== build) return null;
+    const { status } = await head(name);
+    if ((status >= 200 && status < 300) || status >= 500) return null;
+  } catch {
+    return null;
+  }
+  return new Error(`templstack: the code module ${name} was refused by its middleware; a page that needs no code is served with csr=false (docs/middlewarecode.md)`, { cause });
+};

@@ -183,9 +183,12 @@ malformed.
 
 ### Requirement: A section's code that fails to load
 A code module that fails to load SHALL be remembered as failed for the
-document. At start-up the page SHALL reload as for a failed `exprs.js`; a
-navigation SHALL load the destination as a document; a shard answer SHALL
-fail with the text `update failed`, its content unchanged. A shard answer
+document. At start-up the page SHALL reload as for a failed `exprs.js`, unless
+the server of the page's build is shown to have refused the module at its
+address (a 4xx or a redirect: capability `browser-runtime`, requirement "A
+start-up module that fails to load reloads once"), when the page SHALL stay
+unbound without a reload; a navigation SHALL load the destination as a
+document and send no probe; a shard answer SHALL fail with the text `update failed`, its content unchanged. A shard answer
 superseded while its modules load SHALL change nothing.
 
 #### Scenario: Module refused during a navigation
@@ -195,6 +198,14 @@ superseded while its modules load SHALL change nothing.
 #### Scenario: Module refused for a shard answer
 - **WHEN** the module a shard answer names fails to load
 - **THEN** the shard's failed text is `update failed` and its content stays
+
+#### Scenario: Module refused at start-up
+- **WHEN** the module a page names fails to import at start-up, `exprs.js` loaded, the server answers the build probe with the page's build and the module's own address with 403
+- **THEN** the page does not reload and stays unbound (`browser/test/runtime.gone.test.mjs`: `a code module that fails at start-up: the module answers 403`)
+
+#### Scenario: Module failing after start-up
+- **WHEN** a code module fails to load after start-up, through `loadCode`, as for a navigation or a shard
+- **THEN** no probe is sent and the page does not reload (`browser/test/runtime.gone.test.mjs`: `a code module that fails after start-up, for a navigation or a shard, sends no probe`)
 
 ### Requirement: Code request recognition
 `ui.CodeRequest(r)` SHALL be true exactly for a GET or HEAD whose path is a
@@ -297,3 +308,36 @@ other packages' components behind middleware".
 #### Scenario: A resource read in a guarded component
 - **WHEN** `public.Reads` calls `kit.Profile`, `public.Through` calls `kit.Card`, which renders it, `public.Static` calls `kit.Plain`, and a block of `teaser.templ` calls `kit.Profile`
 - **THEN** the three pages have no view, with the stop above for the first two and, for `Static`, a stop that starts `calls kit.Plain of the package P/admin/kit, whose code is behind the middleware of P/admin`, and the generator prints one warning, `teaser.templ:12:5: reads state but is rendered once on the server; the browser cannot render it again because its body calls kit.Profile, whose expressions are behind the middleware of P/admin, which does not run for every page of this package` (`internal/templgen` `TestGuardedHandleWithoutMarker`)
+
+### Requirement: The chain of a root named main guards its import path
+The chain a route tree whose root package is named `main` registers under the
+key `main` SHALL also guard the root's import path, whichever of the chain and
+the tree registers first (Go's package-level initialisation order decides, and
+depends on file names). In either order a procedure, form, resource, shard,
+stream, server event or expression table SHALL be behind the root's chain when
+it is created by the root's own code named by its import path (a test binary
+names a root package `main` so), by code of a package below the root that has no
+chain of its own (a package the generator did not see), or by frames that name
+both `main` and the import path. The root's own expression tables SHALL be in
+the code module of `main`, not in `exprs.js`. An item created before the second
+of the two registers SHALL be resolved again when it does.
+
+#### Scenario: The chain registers first
+- **WHEN** the chain registered as `main` registers, then the root's import path `example.com/mainroot` is recorded, and the root's code creates a procedure, a form, a resource and an expression table named by that path
+- **THEN** each is behind the chain of `main`, and the table is in the code module of `main` and not in `exprs.js` (`ui` `TestMainRootChainEitherOrder`, the case `chainFirst`, the rows `procedure`, `form`, `resource` and `table`)
+
+#### Scenario: The tree registers first
+- **WHEN** the root's import path is recorded, then the chain registers, and a procedure of the root was created before the root's import path was recorded
+- **THEN** each of the same items, the one created first included, is behind the chain of `main`, and the table is in the code module of `main` and not in `exprs.js` (`ui` `TestMainRootChainEitherOrder`, the case `treeFirst`)
+
+#### Scenario: A package below the root with no chain of its own
+- **WHEN** a procedure is created by code of `example.com/mainroot/x`, a package below the root that the generator did not see, in either order
+- **THEN** it is behind the chain of `main` (`ui` `TestMainRootChainEitherOrder`, the row `x.below`, both cases)
+
+#### Scenario: Frames naming both main and the import path
+- **WHEN** a procedure is created by frames that name the root both as `main` and by its import path, in either order
+- **THEN** it is behind the chain of `main` (`ui` `TestMainRootChainEitherOrder`, the row `both`, both cases)
+
+#### Scenario: A root named main in an example
+- **WHEN** an anonymous visitor calls each resource and the procedure of `examples/gate`, a root named `main` whose `store.go` sorts after `routes_templstack.go`, and requests the code module its public page names
+- **THEN** each resource and the procedure answer 401, and the module answers 401 with no body (`examples/gate` `TestResourcesRefuseAnonymous`, `TestPublicPageModes`)

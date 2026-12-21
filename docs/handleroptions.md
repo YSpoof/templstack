@@ -122,7 +122,7 @@ is shown as it was, its field included; a navigation those effects start
 another document makes it before the page goes, so the effects run; a
 procedure an effect calls then is an ordinary call, which the browser may
 cancel when the page goes (only a leave handler's lasting call outlives it,
-`docs/navigation.md`), and without the Navigation API a back or forward to
+`docs/leaving.md`), and without the Navigation API a back or forward to
 another document gives the page no event at all: the write is not made.
 There a URL-state write still waiting for the entry left is written into it
 when the page is hidden, while with the Navigation API it is dropped with the

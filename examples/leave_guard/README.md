@@ -39,5 +39,5 @@ Where the guard cannot ask:
 No browser test: the guard shows only with input (typing, a click, the
 browser's dialog).
 
-Read `docs/navigation.md` (the section "Leave guard"). After editing,
+Read `docs/leaving.md` (the section "Leave guard"). After editing,
 regenerate: `go run ./cmd/templstack generate examples/leave_guard`.

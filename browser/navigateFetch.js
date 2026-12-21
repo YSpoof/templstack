@@ -2,6 +2,7 @@
 // request of a page, the answer read as a page, a redirect or a document
 // load, and the redirect answers followed in place.
 
+import { readHead } from "./bind.js";
 import { regionOf } from "./region.js";
 import { resourceStamp } from "./resource.js";
 import { serverAnswered } from "./stale.js";
@@ -15,6 +16,7 @@ import { get } from "./dom.js";
 export const maxRedirects = 10;
 const redirectHeader = "X-Templstack-Redirect";
 const prefetchHeader = "X-Templstack-Prefetch";
+const headHeader = "X-Templstack-Head";
 
 /**
  * asDocument marks an error as an answer that loads as a document.
@@ -23,9 +25,20 @@ const asDocument = (error) => Object.assign(error, { loadsAsDocument: true });
 
 /**
  * navigateHeaders returns the headers of a navigation's request: a
- * prefetch (priority not null) says it is one.
+ * prefetch (priority not null) says it is one; the head digest of the
+ * page on screen in document (null for none given) goes in
+ * X-Templstack-Head, so the server answers a page of another head "load as
+ * a document" without consuming its flash. A GET navigation and a view
+ * navigation (navigateView.js) send it alike.
  */
-export const navigateHeaders = (priority) => (priority === null ? { "X-Templstack-Navigate": "1" } : { "X-Templstack-Navigate": "1", [prefetchHeader]: "1" });
+export const navigateHeaders = (priority, document = null) => {
+  const head = document === null ? null : readHead(document);
+  return {
+    "X-Templstack-Navigate": "1",
+    ...(priority === null ? {} : { [prefetchHeader]: "1" }),
+    ...(head === null ? {} : { [headHeader]: head }),
+  };
+};
 
 /**
  * createFetch returns what fetches pages for the navigation of document,
@@ -46,6 +59,10 @@ export const navigateHeaders = (priority) => (priority === null ? { "X-Templstac
  *   answer is shown as the page. The one exception is a 204 without a
  *   redirect, the server's "not fetched ahead" (a page that would show a
  *   flash): the error is marked declined, and the click fetches the page.
+ *   To the click's own request, a 204 with this build and no redirect is
+ *   the server's "load as a document" (a page marked csr=false, or of
+ *   another head than the one the request names, whose flash then waits
+ *   for that load): the error is marked loadsAsDocument.
  * - pageStamp() is the resource stamp a page's fetch takes when it is
  *   sent: the resources refreshed after it keep their refresh's value over
  *   the results the page carries (region swap, resource.js).
@@ -78,6 +95,9 @@ export const createFetch = (document, build) => {
     if (redirect !== null && response.status === 204 && build !== null && page === build && final.origin === location.origin) {
       return { redirect, url: final.href };
     }
+    if (redirect === null && response.status === 204 && build !== null && page === build) {
+      throw asDocument(new Error(`${url.href} loads as a document`));
+    }
     // Never compare two absent values as equal: without a build of its own
     // the runtime shows nothing in place.
     if (build === null || page !== build || type !== "text/html" || final.origin !== location.origin) {
@@ -93,7 +113,7 @@ export const createFetch = (document, build) => {
   const fetchPage = async (url, signal, priority = null) => {
     const stamp = pageStamp();
     const response = await fetch(url, {
-      headers: navigateHeaders(priority),
+      headers: navigateHeaders(priority, document),
       credentials: "same-origin",
       redirect: "manual",
       signal,
@@ -112,11 +132,18 @@ export const createFetch = (document, build) => {
  * returns the page and the URL it is for. A destination the form rule
  * refuses ends the navigation: the error is marked refused, and nothing is
  * loaded. Any other destination loads as a document: the error is marked
- * loadsAsDocument with it as target.
+ * loadsAsDocument with it as target. A take that fails has the address it
+ * fetched as target: a redirect's destination that loads as a document is
+ * loaded, not the address that redirected.
  */
 export const follow = async (take, route, url, signal) => {
+  const fetchOne = (target) =>
+    take(target, signal).catch((error) => {
+      error.target ??= target;
+      throw error;
+    });
   let target = new URL(url);
-  let page = await take(target, signal);
+  let page = await fetchOne(target);
   for (let hops = 0; page.redirect !== undefined; hops++) {
     signal?.throwIfAborted();
     const next = route(page.redirect, { external: true });
@@ -126,7 +153,7 @@ export const follow = async (take, route, url, signal) => {
       throw Object.assign(asDocument(new Error(`${target.href} redirects to ${next.url.href}: ${why}`)), { target: next.url });
     }
     target = next.url;
-    page = await take(target, signal);
+    page = await fetchOne(target);
   }
   return { page, target };
 };

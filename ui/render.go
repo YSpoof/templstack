@@ -29,7 +29,15 @@ import (
 // X-Templstack-Navigate (see Scripts). Every answer carries
 // Cache-Control: private, no-cache, unless the application set a
 // Cache-Control before. A prefetch of the runtime that carries a flash
-// cookie is answered 204 No Content without running page (Flashed). Once
+// cookie is answered 204 No Content without running page (Flashed). The
+// runtime's navigation in place whose page rendered whole with 200 and a
+// head digest other than the one the request names in X-Templstack-Head
+// (none, for a page marked csr=false) is answered, after the render, 204
+// No Content with X-Templstack-Page and Cache-Control: no-store, and sends
+// none of the render's cookies but those of Once nor the deletion of the
+// flash cookie: the runtime loads the address as a document, which shows
+// the flash. Every other outcome (an error page, a failure, a redirect) is
+// answered as without the header. Once
 // ServerNavigation(false) turned it on, a POST with X-Templstack-Data: 1
 // is a page data request: the answer holds the results of the resource
 // reads its body names, and the page does not render; with
@@ -90,7 +98,16 @@ func answerPage(rw http.ResponseWriter, r *http.Request, page func(r *http.Reque
 	// is written with.
 	policy := responsePolicy(rw.Header())
 	r = withAnswerHeader(r, rw.Header()) // for the visitor's tag (snapshot.go)
+	restore := savedRecord(r)
 	out, err := renderPage(page, r, build, policy)
+	// Only a page that rendered whole with 200 is replaced: an error page,
+	// a failure and a redirect are answered as without the header, so a
+	// page a guard refused and a path that names no page stay alike.
+	if err == nil && !out.redirected && out.status == http.StatusOK && otherHead(r, out.head) {
+		restore()
+		answerDocument(rw, r, build)
+		return
+	}
 	if err != nil {
 		status := http.StatusInternalServerError
 		chosen, failed := errors.AsType[failStatus](err)
@@ -121,6 +138,52 @@ func answerPage(rw http.ResponseWriter, r *http.Request, page func(r *http.Reque
 	writePage(rw, r, out, build)
 }
 
+// headHeader carries the head digest of the page on screen on the
+// runtime's navigation in place (browser/navigateFetch.js).
+const headHeader = "X-Templstack-Head"
+
+// otherHead reports whether r, a navigation in place (IsNavigation) that
+// is no prefetch, names in X-Templstack-Head a head digest of the page on
+// screen other than head, the one of the page rendered for it ("" for
+// none: a page marked csr=false or without a head element), which the
+// runtime would load as a document. The header is the client's claim: it only makes the answer
+// shorter (answerDocument), never changes what the visitor may read. A
+// prefetch gets the page, which its click compares: it never consumes a
+// flash (declinePrefetch).
+func otherHead(r *http.Request, head string) bool {
+	claim := r.Header.Get(headHeader)
+	return claim != "" && claim != head && IsNavigation(r) && !runtimePrefetch(r)
+}
+
+// answerDocument answers r, a navigation in place to a page the runtime
+// cannot show in place, with 204 No Content, build in X-Templstack-Page,
+// Cache-Control: no-store and no body: the runtime loads the address as
+// a document (browser/navigateFetch.js), whose render shows the page. It
+// consumes nothing: the flash cookie r carried stays (keepFlash), also
+// when a middleware or the render read it, for that render to show.
+func answerDocument(rw http.ResponseWriter, r *http.Request, build string) {
+	keepFlash(r)
+	// A view navigation set a page's before its reads (viewnav.go): the
+	// short answer has the same headers on every path.
+	rw.Header().Del("Content-Type")
+	rw.Header().Del("Content-Length")
+	rw.Header().Set(pageHeader, build)
+	rw.Header().Set("Cache-Control", "no-store")
+	rw.WriteHeader(http.StatusNoContent)
+}
+
+// savedRecord returns what restores the cookies and the flash state of the
+// request record of r to what they are now (render.Request.Reset): the
+// answer of a render that is not sent sends none of the render's.
+func savedRecord(r *http.Request) func() {
+	rec := render.RequestFrom(r.Context())
+	if rec == nil {
+		return func() {}
+	}
+	saved := rec.Cookies()
+	return func() { rec.Reset(saved) }
+}
+
 // writePage answers r with out, a page rendered for it that announces
 // build: its redirect, or its HTML with its status.
 func writePage(rw http.ResponseWriter, r *http.Request, out rendered, build string) {
@@ -142,14 +205,15 @@ func writePage(rw http.ResponseWriter, r *http.Request, out rendered, build stri
 
 // rendered is a page that rendered: its HTML and status, or, when
 // redirected, the redirect to to its render recorded, with the redirect's
-// status; frame is its frame digest, "" for none, and visitor the
-// attribute of the visitor's tag its script element wrote (visitorTagAttribute).
+// status; head and frame are its head and frame digests, "" for none, and
+// visitor the attribute of the visitor's tag its script element wrote
+// (visitorTagAttribute).
 type rendered struct {
-	html           []byte
-	status         int
-	redirected     bool
-	to             string
-	frame, visitor string
+	html                 []byte
+	status               int
+	redirected           bool
+	to                   string
+	head, frame, visitor string
 }
 
 // privateCache sets Cache-Control: private, no-cache on a page response
@@ -292,7 +356,7 @@ func renderPage(page func(r *http.Request) templ.Component, r *http.Request, bui
 	if err != nil {
 		return rendered{}, err
 	}
-	return rendered{html: placeCodeLinks(html, links, rc), status: cmp.Or(rc.Status, formStatus(ctx)), frame: hs.frame, visitor: hs.visitor}, nil
+	return rendered{html: placeCodeLinks(html, links, rc), status: cmp.Or(rc.Status, formStatus(ctx)), head: hs.digest, frame: hs.frame, visitor: hs.visitor}, nil
 }
 
 // NotFound returns a component that renders c and makes the page's response
@@ -350,8 +414,9 @@ func Wrap(outer, inner templ.Component) templ.Component {
 // runtime loaded the modules already;
 // the rest of the page, the head digest included, is the same. In the
 // render of a page marked csr=false it writes nothing, so the page carries
-// no head or frame attribute either: a runtime that asks for it loads it as
-// a document.
+// no head or frame attribute either: the runtime's navigation to it is
+// answered 204 No Content after the render (Page), and loads it as a
+// document.
 //
 // A render writes it once: a second call in the same page render, as a
 // layout-less Go page's own call inside the framework's document, writes

@@ -360,7 +360,14 @@ destination) until the next navigation in place, which removes it, a change
 of URL state alone and back and forward too, as a fresh load of any address
 shows none: the page whose render got a flash says so, and the runtime
 fetches every navigation from it and replaces what showed the flash
-(`docs/layouts.md`, Layout content read once).
+(`docs/layouts.md`, Layout content read once). A destination the runtime
+cannot show in place (a `csr=false` page, or one of another head digest:
+`docs/navigation.md`) does not consume it on the runtime's fetch: that fetch
+is answered "load as a document", and the document load shows the flash.
+That answer drops every cookie the render set outside a `ui.OncePerRequest`
+function, a session `ui.StartSession` started included, since the document
+load renders the page again: start a session in a procedure or a form's
+function, never in a render.
 
 How each answer delivers it, by the first rule that applies:
 

@@ -22,6 +22,8 @@ type headKey struct{}
 // whole page is rendered and the head known.
 type headState struct {
 	attr string // the placeholder attribute as written, "" until Scripts runs
+	// digest is the head digest finishHead wrote, "" for none.
+	digest string
 	// visitor is the visitor's attribute as written (visitorAttribute),
 	// which the digest leaves out: one visitor's page can replace another's.
 	visitor string
@@ -99,7 +101,8 @@ func finishHead(html []byte, hs *headState, rc *render.Context, policy string) (
 	// The fallback for a head that cannot be scanned hashes this form too.
 	attr := ""
 	if digest, found := headDigest(html, hs.attr, rc.Token(), hs.visitor); found {
-		attr = ` data-templstack-head="` + withPolicy(digest, policy) + `"`
+		hs.digest = withPolicy(digest, policy)
+		attr = ` data-templstack-head="` + hs.digest + `"`
 		if hs.frame != "" {
 			attr += ` data-templstack-frame="` + hs.frame + `"`
 		}

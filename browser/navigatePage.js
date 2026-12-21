@@ -253,22 +253,27 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * loaded, and by the server's when the browser could not render the page
    * (an error marked viewFailed, navigateView.js). Before, the server's;
    * the module of url's view loads once the view navigation is made, for
-   * the next navigation there.
+   * the next navigation there. reached.url is kept at the address the
+   * preparation has reached: url, then each redirect's destination.
    */
-  const preparePage = (url, signal) => {
+  const preparePage = (url, signal, reached = {}) => {
     if (views === null) {
       created?.then(() => views?.loadModule(new URL(url)));
-      return preparedPage(url, signal, false);
+      return preparedPage(url, signal, false, reached);
     }
-    return preparedPage(url, signal, true).catch((error) => {
+    return preparedPage(url, signal, true, reached).catch((error) => {
       if (!error.viewFailed || signal?.aborted) throw error;
-      return preparedPage(url, signal, false);
+      return preparedPage(url, signal, false, reached);
     });
   };
-  const preparedPage = async (url, signal, inBrowser) => {
+  const preparedPage = async (url, signal, inBrowser, reached) => {
+    const fetchOne = (target, signal) => {
+      reached.url = target;
+      return take(target, signal, (target, signal) => (inBrowser ? views?.fetch(target, signal) : null) ?? fetchPage(target, signal));
+    };
     let found;
     try {
-      found = await follow((target, signal) => take(target, signal, (target, signal) => (inBrowser ? views?.fetch(target, signal) : null) ?? fetchPage(target, signal)), route, url, signal);
+      found = await follow(fetchOne, route, url, signal);
     } catch (error) {
       error.target ??= new URL(url);
       throw error;

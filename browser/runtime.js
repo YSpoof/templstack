@@ -27,8 +27,8 @@ import { uploadFetch } from "./upload.js";
 import { createOwner } from "./reactive.js";
 import { bind, check, holdScoped, own, readsKept, redeclaration } from "./wire.js";
 import { applyCarried, carriedValues } from "./carry.js";
-import { dropTable, pageTable, releaseTable, reportSkipped, takeTable } from "./signalTable.js";
-import { importCode, installCode, loadPageCode } from "./code.js";
+import { codeNames, dropTable, pageTable, releaseTable, reportSkipped, takeTable } from "./signalTable.js";
+import { importCode, installCode, loadCode, refusedCode } from "./code.js";
 import { between, rerender } from "./rerender.js";
 import { bindBlock, blockStart, checkView, markup, pageComments } from "./block.js";
 import { bindRegion, keepShard, regionMarker, regionOf, startRegion } from "./region.js";
@@ -565,14 +565,20 @@ export const boot = async (document, load = loader(document)) => {
   const table = {};
   installCode(document, table, load);
   const token = readToken(document);
-  try {
-    const [{ default: exprs }] = await Promise.all([load("exprs.js"), loadPageCode(document, [document], token)]);
-    Object.assign(table, exprs);
-  } catch (error) {
-    // Without expressions nothing binds: reload, or fail as before.
+  const names = codeNames([document], token);
+  const [exprs, ...code] = await Promise.allSettled([load("exprs.js"), ...names.map((name) => loadCode(document, [name]))]);
+  const failed = code.findIndex((result) => result.status === "rejected");
+  if (exprs.status === "rejected" || failed >= 0) {
+    // Without expressions nothing binds: reload, or fail as before. A code
+    // module that the server of the page's build refuses at its address
+    // (refusedCode) fails at once: no reload brings it.
+    const error = exprs.status === "rejected" ? exprs.reason : code[failed].reason;
+    const refused = exprs.status === "fulfilled" && (await refusedCode(names[failed], readBuild(document), error));
+    if (refused) throw refused;
     if (await reloadForGone(document, reload)) return null;
     throw error;
   }
+  Object.assign(table, exprs.value.default);
   // Development mode is announced on the runtime's own script element, as
   // the token, build and head digest are.
   const devIdentity = readDev(document);

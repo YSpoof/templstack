@@ -111,7 +111,10 @@ func Flash(ctx context.Context, kind, text string) {
 // does not decode, or whose kind or text breaks the rules of Flash, reads
 // as none and is deleted. A page is not fetched ahead while the cookie
 // waits: the runtime's prefetch of it gets 204 No Content, and the click's
-// fetch renders it. ctx is as for Cookie. It panics in a resource's
+// fetch renders it. Nor does a navigation in place to a page the runtime
+// would load as a document consume it: one marked csr=false or of another
+// head digest gets 204 No Content and the cookie stays (Page). ctx is as
+// for Cookie. It panics in a resource's
 // function: reading the flash consumes it.
 func Flashed(ctx context.Context) (kind, text string) {
 	rec := writeRecord(ctx, "ui.Flashed")
@@ -217,8 +220,15 @@ func flashWaiting(r *http.Request) bool {
 	if !flashHeld(r) {
 		return false
 	}
-	render.RequestFrom(r.Context()).Flash(func(f *render.FlashState, _ bool) { f.Carried = false })
+	keepFlash(r)
 	return true
+}
+
+// keepFlash has the answer of r, which carries the request record
+// (install), leave the flash cookie r carried alone, also when a
+// middleware or a render read the flash: no deletion is sent.
+func keepFlash(r *http.Request) {
+	render.RequestFrom(r.Context()).Flash(func(f *render.FlashState, _ bool) { f.Carried = false })
 }
 
 // flashHeld reports whether the flash cookie of r, which carries the

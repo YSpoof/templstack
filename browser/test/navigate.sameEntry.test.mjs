@@ -10,7 +10,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bound, h } from "./fakeDom.mjs";
-import { follow } from "../expr.js";
+import { backOr, follow } from "../expr.js";
+import { withTransitions } from "./transitionFake.mjs";
 import { start } from "./testStart.mjs";
 import { origin, settle, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { setup as setupApi } from "./navigateApiFake.mjs";
@@ -48,8 +49,9 @@ class FormData {
 // setupEntries starts driver at path (at by default) with j and k bound as
 // followed keys and a link to each of links: before the driver installs, as
 // the runtime binds, where the fake lets a test (Navigation API). Every page
-// shown in place binds the same keys.
-const setupEntries = async (t, driver, path = at) => {
+// shown in place binds the same keys. before(window) runs before the
+// History driver installs.
+const setupEntries = async (t, driver, path = at, before = undefined) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const current = { owner: null };
   const bind = (body) => {
@@ -62,7 +64,7 @@ const setupEntries = async (t, driver, path = at) => {
     bind(doc.body);
     for (const [id, href] of Object.entries(links)) doc.body.appendChild(h("a", { href, id }));
   };
-  const options = { answer, start: bind };
+  const options = { answer, start: bind, before };
   const s = driver === "history" ? await setupHistory(t, path, options) : await setupApi(t, { path, boot: declare, ...options });
   if (driver === "history") declare(s.doc);
   s.window.FormData = FormData;
@@ -155,19 +157,165 @@ for (const driver of ["history", "api"]) {
     await s.back();
     assert.deepEqual([s.address(), s.fetched(), s.entries()], [`${origin}${at}`, ["/a?j=0&k=2"], 2]);
   });
-}
 
-// A known difference, pre-existing (navigateHistory.js sameEntry): while
-// an entry the application pushed is the current one, a link to exactly
-// its address adds an entry under the History driver, whose same-entry
-// rule holds only for its own entries, and replaces it under the
-// Navigation API, as browsers do. The values are what the drivers do.
-for (const [driver, entries] of [["history", 3], ["api", 2]]) {
-  test(`${driver}: known difference: a link to the address of the application's own current entry gives ${entries} entries`, async (t) => {
+  // An entry the application pushed on the page on screen is that page's
+  // entry: a link to exactly its address replaces it, as a load does.
+  test(`${driver}: a link to the address of the application's own current entry replaces it`, async (t) => {
     const s = await setupEntries(t, driver);
     s.window.history.pushState(null, "", links.appEntry);
     await settle();
     const taken = await s.click("appEntry");
-    assert.deepEqual([taken, s.address(), s.fetched(), s.entries()], [true, `${origin}${links.appEntry}`, [links.appEntry], entries]);
+    assert.deepEqual([taken, s.address(), s.fetched(), s.entries()], [true, `${origin}${links.appEntry}`, [links.appEntry], 2]);
   });
 }
+
+// The replaced entry's state: a load leaves null, and so does the
+// Navigation API (an intercepted replace writes no classic state; its fake
+// does not play history.state). The History driver writes its mark alone:
+// the application's state goes, whatever it was, also members it merged
+// into the runtime's entry. The entry keeps its place: one the application
+// pushed comes after the runtime's entry at index 0; one it made of that
+// entry in place (its state cleared) is at index 0.
+for (const [kind, make, id, index] of [
+  ["the application pushed with an object state", (history) => history.pushState({ app: 1 }, "", links.appEntry), "appEntry", 1],
+  ["the application pushed with a string state", (history) => history.pushState("app", "", links.appEntry), "appEntry", 1],
+  ["the runtime's, with the application's members", (history) => history.replaceState({ app: 1 }, ""), "same", 0],
+  ["the application made in place, its state cleared", (history) => history.replaceState(null, ""), "same", 0],
+]) {
+  test(`history: the entry ${kind}, replaced by a link, keeps none of its state and its place`, async (t) => {
+    const s = await setupEntries(t, "history");
+    make(s.window.history);
+    await settle();
+    const entries = s.entries();
+    await s.click(id);
+    const { templstack, ...rest } = s.history.state;
+    assert.deepEqual([rest, typeof templstack.key, templstack.index, s.entries()], [{}, "string", index, entries]);
+  });
+}
+
+// data-templstack-replace and ui.Replace take the current entry, the runtime's
+// with the application's members merged into it, and write the runtime's mark
+// alone: the documented drop of the application's state (History driver),
+// also when the replace changes URL state only.
+for (const [kind, replacing] of [
+  ["a link with data-templstack-replace to another page", async (s) => {
+    s.doc.body.appendChild(h("a", { href: "/c", id: "replaceC", "data-templstack-replace": "" }));
+    await s.click("replaceC");
+  }],
+  ["ui.Replace to another page", () => follow("/c", { replace: true })],
+  ["ui.Replace of URL state only", () => follow(links.changed, { replace: true })],
+]) {
+  test(`history: ${kind} on a runtime entry holding application members leaves the runtime's mark alone`, async (t) => {
+    const s = await setupEntries(t, "history");
+    s.window.history.replaceState({ app: 1 }, "");
+    await settle();
+    const before = s.history.state;
+    assert.equal(before.app, 1, "the application's member is there");
+    const entries = s.entries();
+    await replacing(s);
+    await settle();
+    const { templstack, ...rest } = s.history.state;
+    assert.deepEqual([rest, typeof templstack.key, templstack.index, s.entries()], [{}, "string", before.templstack.index, entries]);
+  });
+}
+
+// The Navigation API fake cannot show history.state (an intercepted replace
+// writes no classic state there), so the state drop is not asserted: what it
+// can show is that a link to the current entry's address is a navigation of
+// type replace, which adds no entry.
+test("api: a link to the current entry's address is a navigation of type replace and adds no entry", async (t) => {
+  const s = await setupEntries(t, "api");
+  const types = [];
+  s.window.navigation.addEventListener("navigate", (event) => types.push(event.navigationType));
+  await s.click("same");
+  assert.deepEqual([types, s.entries(), s.address()], [["replace"], 1, `${origin}${at}`]);
+});
+
+// After the replace of an entry the application pushed after the runtime's
+// first entry, ui.BackOr goes back to that entry, typed back.
+test("history: backOr from a replaced application entry goes back, typed back", async (t) => {
+  const s = await setupEntries(t, "history");
+  s.doc.documentElement.setAttribute("data-templstack-transition", "");
+  const parse = globalThis.DOMParser;
+  globalThis.DOMParser = class {
+    parseFromString(text) {
+      const doc = new parse().parseFromString(text);
+      doc.documentElement.setAttribute("data-templstack-transition", "");
+      return doc;
+    }
+  };
+  const calls = withTransitions(s.doc);
+  s.window.history.pushState(null, "", links.appEntry);
+  await settle();
+  await s.click("appEntry");
+  backOr("/list");
+  await settle();
+  assert.deepEqual([s.address(), s.history.index, calls.map((c) => c.types?.[0])], [`${origin}${at}`, 0, ["forward", "back"]]);
+});
+
+// During a pending back the current entry is another page's: a link to its
+// address adds an entry, whether that entry is the runtime's or one the
+// application made on that page (shown in place once its page answers).
+for (const [kind, appEntry, want] of [
+  ["the runtime's", false, ["/b", "/b"]],
+  ["the application's", true, ["/b", "/b", "/b"]],
+]) {
+  test(`history: a link to the address of ${kind} entry of another page during a pending back to it adds an entry`, async (t) => {
+    const answers = { "/a": true };
+    const s = await setupHistory(t, "/b", { answer: (r) => (answers[new URL(r.url).pathname] ? [200, "text/html", new URL(r.url).pathname] : null) });
+    if (appEntry) s.history.pushState({ app: 1 }, "", "/b"); // the application, on /b
+    s.click("to/a");
+    await settle();
+    s.history.back(); // /b is requested and stays pending; /a is still shown
+    await settle();
+    answers["/b"] = true;
+    s.click("to/b");
+    await settle();
+    assert.deepEqual([s.history.entries.map((e) => new URL(e.url).pathname), s.history.index], [want, want.length - 1]);
+  });
+}
+
+// backs counts the History driver's calls of history.back from now on.
+const countBacks = (s) => {
+  const backs = [];
+  s.history.back = () => backs.push(1);
+  return backs;
+};
+
+// Entries of one address share its note. The first entry made the
+// application's in place, then an entry pushed at its address: back on the
+// first, a link to that address replaces it at index 0, and ui.BackOr does
+// not go back from it (a back there leaves the site).
+for (const [kind, before, make] of [
+  ["cleared in place, then pushed at its address", undefined, (history) => (history.replaceState(null, ""), history.pushState(null, "", at))],
+  ["cleared in place, then pushed at a fragment of its address", undefined, (history) => (history.replaceState(null, ""), history.pushState(null, "", `${at}#modal`))],
+  ["unmarked at load, then pushed at its address", (window) => window.history.replaceState("home", ""), (history) => history.pushState(null, "", at)],
+]) {
+  test(`history: the first entry ${kind}: a link to its address keeps index 0 and backOr does not go back`, async (t) => {
+    const s = await setupEntries(t, "history", at, before);
+    make(s.window.history);
+    await settle();
+    await s.back();
+    await s.click("same");
+    const { index } = s.history.state.templstack;
+    const backs = countBacks(s);
+    backOr("/list");
+    await settle();
+    assert.deepEqual([index, backs.length], [0, 0]);
+  });
+}
+
+// A replace that changes URL state only (ui.Replace) on an entry the
+// application pushed keeps its place after the runtime's first entry:
+// ui.BackOr goes back from it.
+test("history: ui.Replace of URL state on a pushed application entry keeps its place", async (t) => {
+  const s = await setupEntries(t, "history");
+  s.window.history.pushState(null, "", at);
+  await settle();
+  await follow(links.changed, { replace: true });
+  await settle();
+  const backs = countBacks(s);
+  backOr("/list");
+  await settle();
+  assert.deepEqual([s.history.entries.length, backs.length], [2, 1]);
+});

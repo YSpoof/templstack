@@ -19,8 +19,9 @@ the browser then redirects once.
 The destination goes through the one function every navigation uses, `go`
 (`browser/navigatePage.js`, `navigateApi.js`, `navigateHistory.js`): a page of
 the list with the same head digest is shown in place; a path that is not a page,
-another head digest, a build mismatch or a network error loads it as a
-document; an absolute `http` or `https` URL (the server admitted its origin,
+another head digest (which the server answers `204` without the page, so a
+flash the redirect carried waits for that load: `docs/navigation.md`), a
+build mismatch or a network error loads it as a document; an absolute `http` or `https` URL (the server admitted its origin,
 `docs/securityanswers.md`) loads with `location.assign`. Before that the runtime checks
 the destination's form again, by the rule of `browser/testdata/redirects.json`:
 anything but a path that starts with exactly one `/` or an absolute `http(s)`

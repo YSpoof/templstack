@@ -84,7 +84,7 @@ What each mode sends:
 | --- | --- | --- | --- | --- |
 | default | the full page | the browser renders it (view navigation, one `POST`) when the frame matches and the page has a view that navigates, else the server's page | yes | the full page |
 | `//templstack:server` | the full page | the server's page | yes, binds the region's markers | the full page |
-| `csr=false` | the full page, with no script element, no preload link, no head or frame attribute, no signal table and no region comments | a link from it is a document load; from a page with the runtime, the answer has no head attribute, so the runtime loads it as a document | none | the full page; forms post as plain HTML |
+| `csr=false` | the full page, with no script element, no preload link, no head or frame attribute, no signal table and no region comments | a link from it is a document load; from a page with the runtime, the fetch is answered `204 No Content` after its render (`docs/navigation.md`), so the runtime loads it as a document | none | the full page; forms post as plain HTML |
 | `ssr=false` | the layouts around an empty page region (`PageRegion`'s comments with nothing inside); the page component never runs | as for the default; a navigation, by the server or by view, is answered with the page whole | yes | the layouts only, the region empty |
 
 For `csr=false`, the page's data request and view navigation are refused as

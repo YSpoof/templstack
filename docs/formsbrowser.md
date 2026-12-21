@@ -20,7 +20,7 @@ says `too large`.
   until it shows, or, when the destination loads as a document, until the
   page is hidden (`pagehide`, so a page restored from the back-forward cache
   is usable) or 30 seconds passed without it, so a second click is ignored.
-- A leave guard (`docs/navigation.md`) never asks for a submission: the
+- A leave guard (`docs/leaving.md`) never asks for a submission: the
   redirect of a success is a redirect, and a 422 leaves the page as it is.
 - 204 with `X-Templstack-Stay`: see `docs/forms.md`, "Staying on the page".
 - 422: the form's errors are replaced; the fields keep what was typed, but

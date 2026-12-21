@@ -21,11 +21,14 @@ export const installHistory = (document, startPage, patterns, options) => {
 
   // The runtime's own entries carry its mark, the member templstack ({ key,
   // scroll }), in their state, written through the original methods. An
-  // application must not use that member. The runtime never destroys state
-  // it did not write: it merges its mark into a plain object, keeps the
-  // application's members through every later write, and does not write
-  // into any other state at all (a string, a number, an array): such an
-  // entry is the application's. The application's entries do not carry the
+  // application must not use that member. The runtime merges its mark into
+  // a plain object, keeps the application's members through its later
+  // writes, and does not write into any other state (a string, a number, an
+  // array): such an entry is the application's. A navigation that replaces
+  // the current entry writes the mark alone, the entry's state gone, as a
+  // load does: data-templstack-replace and ui.Replace, and a link or GET
+  // form to the current entry's address, whether the entry is the runtime's
+  // or the application's. The application's entries do not carry the
   // mark; those it makes while a page is on screen are noted here, by URL,
   // with that page, so that a back or forward to one of them while the page
   // is on screen again is left to it, as the Navigation API driver does. The
@@ -52,6 +55,7 @@ export const installHistory = (document, startPage, patterns, options) => {
   // screen the written address's; a write the browser refuses leaves it as
   // it was.
   pages.urlState.writer((url) => {
+    const pushed = pushedOf(location.href);
     const was = shownUrl;
     shownUrl = pages.urlState.pageOf(url);
     try {
@@ -60,7 +64,7 @@ export const installHistory = (document, startPage, patterns, options) => {
       shownUrl = was;
       throw error;
     }
-    if (markOf(history.state) === undefined) note(url.href); // the application's entry keeps its note
+    if (markOf(history.state) === undefined) note(url.href, pushed); // the application's entry keeps its note
   });
   /**
    * marked returns state with the mark merged in, or null when the mark
@@ -102,23 +106,38 @@ export const installHistory = (document, startPage, patterns, options) => {
   // for a fragment link on an application entry belongs to it as well.
   // Each note holds the page and its URL-state keys (add-url-state): the
   // entry's URL is compared without them, whatever page is on screen then.
-  const notes = new Map(); // entry URL without fragment -> { page, keys }
+  // pushed tells an entry the application pushed, which sits after the
+  // runtime's entry of the page, from one it made of an entry in place
+  // (replaceState), which sits where that entry was. Entries of one address
+  // share its note, so it stays not pushed once one of the page's entries
+  // there was not: an index too low only makes ui.BackOr show its
+  // destination, one too high on the first entry makes it leave the site.
+  const notes = new Map(); // entry URL without fragment -> { page, keys, pushed }
   const entryOf = (href) => pages.urlState.entry(new URL(href));
-  const note = (href) => remember(notes, entryOf(href), { page: shownUrl, keys: pages.urlState.keys() });
+  const note = (href, pushed) => {
+    const was = notes.get(entryOf(href));
+    remember(notes, entryOf(href), { page: shownUrl, keys: pages.urlState.keys(), pushed: pushed && (was?.page !== shownUrl || was.pushed) });
+  };
   const noted = (href) => notes.get(entryOf(href))?.page === shownUrl;
+  const pushedOf = (href) => noted(href) && notes.get(entryOf(href)).pushed;
+  /**
+   * place is the current entry's index, which a replace keeps: one the
+   * application pushed sits after the runtime's entry of the page.
+   */
+  const place = () => (markOf(history.state) === undefined && pushedOf(location.href) ? shownIndex + 1 : shownIndex);
   /**
    * appEntry notes the current entry as the application's, and the one whose
-   * position the runtime keeps now.
+   * position the runtime keeps now. pushed: the application pushed it.
    */
-  const appEntry = () => {
-    note(location.href);
+  const appEntry = (pushed = false) => {
+    note(location.href, pushed);
     currentKey = appKey(location.href);
     pages.snapshots.shown(null); // the application's entry keeps no snapshot
   };
   history.pushState = function (...args) {
     keep(currentKey, here()); // the entry left
     pushState.apply(this, args);
-    appEntry();
+    appEntry(true);
   };
   // The application replacing the state of the runtime's entry of the page
   // on screen keeps the entry the runtime's: the mark is merged into its
@@ -129,6 +148,7 @@ export const installHistory = (document, startPage, patterns, options) => {
   // against the document's base, as the browser resolves it.
   history.replaceState = function (state, ...rest) {
     const mark = markOf(history.state);
+    const pushed = mark === undefined && pushedOf(location.href); // the entry stays where it is
     const [, url] = rest;
     const cleared = state === null || state === undefined;
     let samePage = false;
@@ -139,7 +159,7 @@ export const installHistory = (document, startPage, patterns, options) => {
     }
     const kept = mark?.key === shownKey && samePage && !cleared ? marked(state, mark) : null;
     replaceState.call(this, kept ?? state, ...rest);
-    if (kept === null && !(mark === undefined && !active && samePage && !cleared)) appEntry();
+    if (kept === null && !(mark === undefined && !active && samePage && !cleared)) appEntry(pushed);
   };
 
   // Every history entry carries a key in its state. shownKey and shownUrl
@@ -219,7 +239,7 @@ export const installHistory = (document, startPage, patterns, options) => {
     const key = newKey();
     // The entry's order (add-view-transitions): the same on a replace, one
     // more on a push.
-    const index = replacing ? shownIndex : shownIndex + 1;
+    const index = replacing ? place() : shownIndex + 1;
     if (replacing) replace({ templstack: { key, index } }, url.href);
     else push({ templstack: { key, index } }, url.href);
     shownKey = key;
@@ -265,16 +285,20 @@ export const installHistory = (document, startPage, patterns, options) => {
           // is its address's text, so one whose pairs, URL-state keys or
           // fragment differ is another. The address the link asked for
           // decides, not a redirect's (as for an HTTP redirect), and only
-          // while that entry is the current one: during a pending back the
-          // current entry is another page's. ui.Go and a mutation's redirect
-          // push one (docs/redirects.md), as under the Navigation API. One
-          // case still differs (pre-existing): while an entry the
-          // application pushed is the current one, a link to exactly its
-          // address pushes here and replaces under the Navigation API.
-          const sameEntry = link !== null && markOf(history.state)?.key === shownKey && url.href === location.href;
-          index = replacing || sameEntry ? shownIndex : shownIndex + 1;
-          if (replacing) replace({ templstack: { key, index } }, address.href);
-          else if (sameEntry) remark({ key, index }, address.href);
+          // while that entry is the page on screen's: the runtime's entry of
+          // it, or an entry the application made on it (noted), whose state
+          // carries no mark. During a pending back the current entry is
+          // another page's: a link to its address pushes, where the
+          // Navigation API driver, which commits a traversal at once, takes
+          // it as a replace (pre-existing). As a load, the
+          // replacement drops the state the entry had. ui.Go and a
+          // mutation's redirect push one (docs/redirects.md), as under the
+          // Navigation API. A replaced entry keeps its place.
+          const mark = markOf(history.state);
+          const onScreen = mark === undefined ? noted(location.href) : mark.key === shownKey;
+          const sameEntry = link !== null && onScreen && url.href === location.href;
+          index = replacing || sameEntry ? place() : shownIndex + 1;
+          if (replacing || sameEntry) replace({ templstack: { key, index } }, address.href);
           else push({ templstack: { key, index } }, address.href);
           entered = true;
         } else if (prepared.redirected) {
@@ -311,6 +335,7 @@ export const installHistory = (document, startPage, patterns, options) => {
     } catch (error) {
       // A newer navigation took over; it decides what is shown.
       if (own.signal.aborted) return;
+      own.abort(); // what is still preparing (a limit passed) stops
       pages.end();
       if (error.refused) {
         // Already reported. A back or forward has moved the address: the

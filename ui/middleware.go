@@ -57,6 +57,9 @@ var guards struct {
 	// middleware is constructed once per chain and not per route or
 	// request.
 	composed map[*link.Middleware]func() http.Handler
+	// mainPath is the import path of the root named main, "" before its
+	// tree registers (rootPackage).
+	mainPath string
 }
 
 // conflicted is the chain of an item whose creating code belongs to
@@ -112,7 +115,11 @@ func register(m *link.Middleware) *link.Middleware {
 		}
 		return old
 	}
-	if conflict := addChain(pkg, m); conflict != "" {
+	conflict := addChain(pkg, m)
+	if pkg == "main" {
+		conflict = cmp.Or(conflict, aliasMain())
+	}
+	if conflict != "" {
 		panic(conflict)
 	}
 	return m
@@ -143,9 +150,10 @@ func addChain(pkg string, m *link.Middleware) (conflict string) {
 // path. A build that rewrites function names fails this and would
 // attribute nothing, serving every guarded procedure, shard and form
 // without middleware: it panics instead. The chain registered as main is
-// registered for path too: a test binary names a package main by its import
-// path, and a package below the root that the generator did not see takes
-// the root's chain through it (chainFor).
+// registered for path too, whichever registers first (aliasMain): a test
+// binary names a package main by its import path, and a package below the
+// root that the generator did not see takes the root's chain through it
+// (chainFor).
 func rootPackage(name, path string) {
 	names := callerPackages()
 	caller := ""
@@ -156,13 +164,31 @@ func rootPackage(name, path string) {
 		panic(fmt.Sprintf("ui: the route handler of %s runs as package %q: this build rewrites function names (an obfuscator?), "+
 			"so the framework cannot tell which middleware guards a procedure, shard or form; build without rewriting names", path, caller))
 	}
+	if name == "main" {
+		mainRoot(path)
+	}
+}
+
+// mainRoot records path as the import path of the root named main.
+func mainRoot(path string) {
 	guards.Lock()
 	defer guards.Unlock()
-	if m := guards.byPkg["main"]; name == "main" && m != nil && guards.byPkg[path] == nil {
-		if conflict := addChain(path, m); conflict != "" {
-			panic(conflict)
-		}
+	guards.mainPath = path
+	if conflict := aliasMain(); conflict != "" {
+		panic(conflict)
 	}
+}
+
+// aliasMain registers the chain registered as main for the import path of
+// the root named main too, once both are known: Go initialises the
+// generated chain and tree in either order, as the variables the
+// middleware reads decide. The caller holds guards.
+func aliasMain() (conflict string) {
+	m, path := guards.byPkg["main"], guards.mainPath
+	if m == nil || path == "" || guards.byPkg[path] != nil {
+		return ""
+	}
+	return addChain(path, m)
 }
 
 // attribute records the packages of the code that is creating the

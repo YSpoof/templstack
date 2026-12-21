@@ -14,6 +14,7 @@ explains them. Every entry was checked against the code.
 | `X-Templstack-View: 1` | response of a view navigation: the page's layouts around an empty page region and the reads' results, which the view fills; without it, the page as its `GET` navigation answers it; `docs/pageviews.md` |
 | `X-Templstack-Token` | response of a shard request: the token of that render; `docs/security.md` |
 | `X-Templstack-Navigate: 1` | request: the runtime's fetch of a page; a page that redirects answers it with 204 and `X-Templstack-Redirect` in place of a 3xx, and a page answers without the module preload links; `docs/navigation.md`, `docs/redirects.md` |
+| `X-Templstack-Head: DIGEST` | request, beside `X-Templstack-Navigate: 1` (a view navigation's too): the head digest of the page on screen. A page that rendered with 200 and another digest, or none (`csr=false`), is answered `204 No Content` with `X-Templstack-Page` and `Cache-Control: no-store`, no body, none of the render's cookies but those of `ui.OncePerRequest` and no deletion of the flash: the runtime loads the address as a document. An error page, a failure, a redirect and a prefetch are answered as without it; it never changes what a visitor may read; `docs/navigation.md` |
 | `X-Templstack-Emit` | response of a procedure call, status 200 or 204: the events `cx.Emit` sent, `[["name","detail"],...]`; `docs/server.md` |
 | `X-Templstack-Prefetch: 1` | request, beside `X-Templstack-Navigate: 1`: a page fetched ahead, on press by default, which a click may use or never; a server may leave it out of its analytics, not of its page views (most mouse clicks use one), and must answer it as any page fetch; `docs/navigation.md` |
 | `X-Templstack-Refresh: NAME,NAME` | response of a successful procedure call: the shards `cx.Refresh` named, which the browser renders again; those of `ui.Refreshes` whose render the answer carries too; `docs/shards.md`, `docs/singleflight.md` |
@@ -455,7 +456,7 @@ follows (`examples/runtime_events`):
   `templstack:beforeshard`'s, makes the navigation fetch the destination only
   once every held promise settled, or 2 seconds after the leave began, as
   `on.BeforeFetch` does for a handler. A document that goes away fires the
-  browser's `pagehide` instead (`docs/navigation.md`, Leaving a page; Leave
+  browser's `pagehide` instead (`docs/leaving.md`, Leaving a page; Leave
   work before the fetch).
 - `templstack:shard` after a shard's markup was replaced: the first load of a
   deferred shard and every render again, after the update is complete, also

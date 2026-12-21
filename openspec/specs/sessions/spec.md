@@ -323,3 +323,16 @@ or not comparable`, and a call for a key already kept with another type with
 #### Scenario: A failed endpoint after a kept refresh
 - **WHEN** a root middleware refreshes a token inside `OncePerRequest` and sets another cookie outside it, and a resource endpoint's chain then answers 500, or a procedure panics
 - **THEN** the 500 carries the refresh's cookies only, and the provider was asked once (`ui` `TestKeptCookiesOnAFailedAnswer`)
+
+### Requirement: A page answered as a document load sets no cookie of its render
+The short answer to a navigation in place that the runtime loads as a document
+("A flash survives a navigation shown as a document", capability
+`flash-messages`) SHALL carry none of the cookies the page's render set, a
+session `ui.StartSession` started included, as the document load renders the
+page again: those a middleware set before the page and those of a
+`ui.OncePerRequest` function SHALL stay. A render SHALL NOT start a session:
+sessions are started by a procedure or a form's function.
+
+#### Scenario: A render's cookie
+- **WHEN** a page whose render sets the cookie `seen` is requested as a navigation naming another head digest
+- **THEN** the 204 answer carries no `Set-Cookie` (`ui` `TestFlashSurvivesNavigationToAnotherHead`)

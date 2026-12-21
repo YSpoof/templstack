@@ -79,6 +79,10 @@ digest.
   (`GET` or `HEAD` of its address), for a middleware to leave out side
   effects, never to decide access (`docs/middlewarecode.md`, "Code requests in a
   middleware").
+  `FormName(r *http.Request) string` returns the form a `POST` addresses
+  (its query's `_form`, an upload hook's too), `""` for any other request,
+  for a gate that admits a page by path to admit only that page's forms
+  (`docs/middlewarecode.md`, "A page a gate lets through").
   `Secret(key []byte) error` sets the program's secret, at least 32 bytes,
   from which the keys of the flash cookie and of direct uploads' references
   are derived (`docs/directuploads.md`), so replicas that share it
@@ -160,7 +164,7 @@ digest.
   `Ref`, `Signal`, `State`, `Style`, `Text`, `With`, `Without`;
   `ScrollOption` with `AlignNearest`, `AlignCenter`, `AlignStart`, `AlignEnd`
   and `Smooth`, the options of `ElementRef.ScrollIntoView` and `ElementRef.ScrollToChild`, `Smooth` instant for a visitor who prefers reduced motion; `ElementRef.ShowPopoverAt(anchor)`, a popover anchored to another ref's element (`docs/refs.md`); `ElementRef.FocusFirst(selector)` and `ElementRef.FocusLast(selector)`, which focus the first or last focusable match of a constant selector inside the ref's element (`docs/refs.md`, "A menu that takes the focus");
-  `ConfirmLeave`, the leave guard (`docs/navigation.md`); `Query` and
+  `ConfirmLeave`, the leave guard (`docs/leaving.md`); `Query` and
   `QueryFlag`, URL state (`docs/urlstate.md`); `Snapshot`, state kept with the history entry
   (`docs/reactivity.md`); `LocalStorage` and `SessionStorage`, state kept in the
   browser's storage (`docs/storedstate.md`);

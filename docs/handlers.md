@@ -63,7 +63,7 @@ event "popstate" is a standard event: use on.PopState
 
 `beforeunload`, `DOMContentLoaded` and `readystatechange` have no handler
 form. Unsaved input is guarded with `ConfirmLeave` instead, which also asks
-before navigations in place (`docs/navigation.md`). The other two fire while the document loads,
+before navigations in place (`docs/leaving.md`). The other two fire while the document loads,
 before handlers are bound, and never after navigation in place:
 
 ```

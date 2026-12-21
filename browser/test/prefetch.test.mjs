@@ -353,15 +353,15 @@ test("once eight visible links were fetched, links coming into view arm no timer
 
 // Review finding 7: a prefetch says so in X-Templstack-Prefetch; the click's
 // own request does not, and a prefetch a click takes stays what it was.
-test("a prefetch carries X-Templstack-Prefetch besides X-Templstack-Navigate", async (t) => {
+test("a prefetch carries X-Templstack-Prefetch besides X-Templstack-Navigate and the head on screen", async (t) => {
   const s = await prepare(t, { value: "hover", links: list(1), answer: (r) => [200, "text/html", new URL(r.url).pathname] });
   s.doc.dispatchEvent({ type: "touchstart", target: s.el("v/p/0") });
   s.click("to/b");
   await settle();
   const headers = s.requests.map((r) => r.init.headers);
   assert.deepEqual(headers, [
-    { "X-Templstack-Navigate": "1", "X-Templstack-Prefetch": "1" },
-    { "X-Templstack-Navigate": "1" },
+    { "X-Templstack-Navigate": "1", "X-Templstack-Prefetch": "1", "X-Templstack-Head": "head1" },
+    { "X-Templstack-Navigate": "1", "X-Templstack-Head": "head1" },
   ]);
 });
 

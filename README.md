@@ -87,9 +87,9 @@ Experimental. What works, each with its guide and its example
   replaced, their shards, leave work and guards, and layouts fed by live
   data (`LiveState`, live shards): `docs/layouts.md`; `layouts`,
   `live_layout`.
-- The leave guard and GET forms: `docs/navigation.md`; `leave_guard`,
-  `get_forms`.
-- The leave event, `on.Leave`: `docs/navigation.md`, `docs/triggers.md`;
+- The leave guard: `docs/leaving.md`; `leave_guard`. GET forms:
+  `docs/navigation.md`; `get_forms`.
+- The leave event, `on.Leave`: `docs/leaving.md`, `docs/triggers.md`;
   `leave`.
 - Runtime events for the page's own scripts (`templstack:ready` among them), and the busy mark:
   `docs/shardstate.md`, `docs/server.md`, `docs/reference.md`; `runtime_events`.
@@ -276,6 +276,8 @@ own (`unshare`).
 - `docs/handleroptions.md`, `docs/redirects.md`: the options of handlers and
   bindings, and preventing only sometimes; redirects followed in place, and
   `ui.Go`, `ui.Replace`, `ui.Back`, `ui.BackOr`.
+- `docs/leaving.md`: the leave guard and the work that runs before a page is
+  left in place.
 - `docs/styles.md`: Tailwind CSS, and daisyUI on request, without Node.
 - `docs/serviceworker.md`: the built-in service worker, your own, the web
   manifest, removing it.

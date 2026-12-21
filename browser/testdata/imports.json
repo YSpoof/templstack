@@ -446,6 +446,7 @@
   },
   "navigateFetch.js": {
     "static": [
+      "bind.js",
       "region.js",
       "resource.js",
       "stale.js",

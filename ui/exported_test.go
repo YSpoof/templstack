@@ -52,6 +52,7 @@ var exported = []string{
 	"Flash",
 	"Flashed",
 	"Form",
+	"FormName",
 	"FormOption",
 	"FormRows",
 	"Go",

@@ -336,7 +336,9 @@ first SHALL be abandoned and only the second destination SHALL be shown.
 ### Requirement: Link to the page already shown
 A click on a link to a listed page whose URL equals the current URL as
 written, with no fragment, SHALL load that page again in place and replace the
-current history entry instead of adding one. A link to any other text SHALL
+current history entry instead of adding one, whether the runtime or the
+application (its own `history.pushState` or `replaceState` on the page on
+screen) made that entry, under both drivers. A link to any other text SHALL
 add an entry, also when it names the same state (its pairs in another order, a
 URL-state key changed, a fragment added) and when a redirect brings it back to
 the address on screen: an entry is its address's text (capability
@@ -361,6 +363,10 @@ the address on screen: an entry is its address's text (capability
 #### Scenario: A link with an href of a question mark
 - **WHEN** a visitor on `/a?j=0&k=1` follows a link with `href="?"`, which is `/a?`, another text than `/a`
 - **THEN** it is taken over and adds an entry, the address is `/a?` and, the same state being on screen, nothing is fetched, under both drivers (`browser/test/navigate.sameEntry.test.mjs`: `history: a link to an href of ? (an empty query, another text) adds an entry`, and `api: ...`)
+
+#### Scenario: The application's own entry
+- **WHEN** the application calls `history.pushState` to `/a?app=1` on the page on `/a?j=0&k=1` and the visitor follows a link to exactly `/a?app=1`
+- **THEN** the link is taken over and fetched once, the address is `/a?app=1` and the entry the application pushed is replaced: two entries, under both drivers (`browser/test/navigate.sameEntry.test.mjs`: `history: a link to the address of the application's own current entry replaces it`, and `api: ...`)
 
 ### Requirement: Fragment links within a page
 A link that differs from the current URL only in its fragment, or that has a
@@ -443,8 +449,13 @@ other entry SHALL load its destination as a document.
 
 ### Requirement: History state is not destroyed
 The framework SHALL NOT destroy history state it did not write. It SHALL add
-its own member `templstack` to a plain-object state, and write nothing into any
-other state; applications SHALL NOT use that member.
+its own member `templstack` to a plain-object state and keep the application's
+members through its later writes, and write nothing into any other state;
+applications SHALL NOT use that member. A navigation that replaces the current
+entry SHALL write the framework's mark alone, so the entry's state, the
+application's members included, is gone, as after a load of the address: a link
+or a GET form to exactly the address of the current entry, whether the runtime
+or the application made it, and `data-templstack-replace` and `ui.Replace`.
 
 #### Scenario: Plain-object state
 - **WHEN** the application set the state `{ tab: 2 }` on an entry and the framework records its position there
@@ -453,6 +464,10 @@ other state; applications SHALL NOT use that member.
 #### Scenario: State that cannot hold the member
 - **WHEN** the application's state for an entry is a string or `null`
 - **THEN** the framework leaves it as it is and treats the entry as the application's
+
+#### Scenario: A link to the current entry's address drops its state
+- **WHEN** the entry on screen is one the application pushed with the state `{ app: 1 }` or `"app"`, one the runtime made that the application gave the members `{ app: 1 }`, or one the application made of the runtime's entry with `replaceState(null, "")`, and a link to exactly its address is followed, under the History driver
+- **THEN** the entry's state is the framework's mark alone, `{ templstack: { key, index } }`, with none of the application's members, and the number of entries is the same (`browser/test/navigate.sameEntry.test.mjs`: `history: the entry the application pushed with an object state, replaced by a link, keeps none of its state and its place`, `...the application pushed with a string state...`, `...the runtime's, with the application's members...`, `...the application made in place, its state cleared...`)
 
 ### Requirement: Scroll per entry
 Scroll positions SHALL be kept per entry, the application's entries
@@ -3296,3 +3311,107 @@ page data request if the module has loaded, else a server navigation in place.
 #### Scenario: A claim finds the other address form
 - **WHEN** the server answers a link to `/c` at `/c/`, a press fetches `/c/` ahead, a navigation to `/c` claims it, the fetched pages are forgotten, and the navigation takes the answer for `/c/`
 - **THEN** the claim found the prefetch kept under the form the server answers, the take gets that answer after the forgetting and sends no request of its own, and the prefetch keeps its slot (`browser/test/prefetch.claimRoom.test.mjs`: `a claim finds the prefetch kept under the address the server answers; its take gets it after a forgetting and keeps its slot`)
+
+### Requirement: A navigation in place has a time limit
+A navigation in place whose destination is not ready 30 seconds after its
+preparation began (once the leave work asked first is done) SHALL load, as a document, the address its preparation had reached, by `GET`.
+The destination's preparation is its answer, a prefetched answer the navigation
+took, its view module and the code modules it names. The address reached is
+the destination of the last redirect the preparation followed, else the address
+asked for: a one-time address that redirected is not asked again. A form's or a
+procedure's `POST` that led to the destination SHALL NOT be sent again. A back
+or forward SHALL load the entry reached without adding an entry, a navigation
+that replaces (`data-templstack-replace`) SHALL replace the entry, and the
+leave handlers' own wait SHALL stay as it is. A newer navigation SHALL end the
+wait at once, Stop and a back too, and the wait SHALL leave no timer and no
+listener behind once the preparation settled or was abandoned. The
+History driver SHALL abort the preparation it gave up, so that a late answer
+swaps nothing and renders nothing. A page restored from the back-forward cache
+SHALL drop the limits still pending.
+
+#### Scenario: A code module that never loads
+- **WHEN** a link to `/b`, whose code module never loads, is followed
+- **THEN** nothing loads before 30 s; at 30 s `/b` loads as a document (`assign`), `/b` was fetched once and not again in place and the pending marks are removed, under both drivers and for the Navigation API driver with and without precommit (`browser/test/navigate.limit.test.mjs`: `history: a destination whose code module never loads loads as a document after the limit`, `api: ...`, `api without precommit: ...`)
+
+#### Scenario: A preparation that settles in time
+- **WHEN** the module loads 1 ms before the limit
+- **THEN** `/b` is shown in place, no timer is left and nothing loads when the limit would have passed (`browser/test/navigate.limit.test.mjs`: `history: a preparation that settles before the limit swaps in place and leaves no timer`)
+
+#### Scenario: A newer navigation
+- **WHEN** a second link is followed while the first destination's module still loads
+- **THEN** the second is shown at once, the first leaves no timer and nothing loads at 30 s, under both drivers (`browser/test/navigate.limit.test.mjs`: `history: a second click during the wait wins at once; the first leaves no timer`, `api: a second navigation during the wait wins at once; the first leaves no timer`, `api without precommit: ...`)
+
+#### Scenario: The listener goes
+- **WHEN** a preparation settles within the limit under the History driver
+- **THEN** the abort listener the limit put on the navigation's signal is removed (`browser/test/navigate.limit.test.mjs`: `history: the limit's abort listener goes once the preparation settles`)
+
+#### Scenario: A redirect followed in place
+- **WHEN** a link to `/r`, answered with a redirect to `/b`, is followed and the code module of `/b` never loads
+- **THEN** `/b` loads as a document and `/r` was fetched once, under both drivers (`browser/test/navigate.limit.test.mjs`: `history: a redirect followed in place to a destination that hangs loads the redirect's destination as a document`, `api: ...`, `api without precommit: ...`)
+
+#### Scenario: A form's redirect
+- **WHEN** a form submitted in place is answered with a redirect to `/b` whose page never answers, or whose module never loads
+- **THEN** `/b` loads as a document by `GET` and the form's `POST` was sent once, under both drivers (`browser/test/navigate.limit.test.mjs`: `history: a form's redirect whose destination never answers loads the destination as a document, never a second POST`, `api: a form's redirect whose destination hangs loads the destination as a document, never a second POST`, `api without precommit: ...`)
+
+#### Scenario: A replacing navigation
+- **WHEN** a link with `data-templstack-replace` to a destination that hangs is followed
+- **THEN** the document load replaces the current entry (`replace`), under both drivers (`browser/test/navigate.limit.test.mjs`: `history: a replacing link whose destination hangs replaces the entry with the document load`, `api: a replacing navigation whose destination hangs replaces the entry with the document load`, `api without precommit: ...`)
+
+#### Scenario: A back to an entry that hangs
+- **WHEN** back or forward goes to an entry whose page never loads its code
+- **THEN** after 30 s the entry loads as a document and no entry is added: under the History driver by a `replace` of its address, under the Navigation API driver by a reload (`browser/test/navigate.limit.test.mjs`: `history: a back to an entry whose page never loads its code loads that entry as a document after the limit`, `api: a back to an entry whose page never loads its code reloads that entry after the limit`, `api without precommit: ...`)
+
+#### Scenario: A prefetched page whose view never loads
+- **WHEN** a link to `/b`, a page whose view the browser renders, was fetched ahead by a press, its view module never loads, and the link is clicked
+- **THEN** after 30 s `/b` loads as a document and nothing was fetched in place; a second click before that is shown at once and leaves no timer (`browser/test/navigate.limit.test.mjs`: `a taken prefetch whose view module never loads: the destination loads as a document after the limit`, `a taken prefetch whose view module never loads: a second click wins at once and the first leaves no timer`)
+
+#### Scenario: A late answer
+- **WHEN** the request of a view navigation is still unanswered at the limit and the document load starts, then the answer comes, under the History driver
+- **THEN** the abandoned request was aborted, nothing is rendered and nothing is swapped (`browser/test/navigate.limit.test.mjs`: `history: after the limit's document load, a late answer of the view's request renders nothing`)
+
+#### Scenario: The back-forward cache
+- **WHEN** a page whose preparation is pending is restored from the back-forward cache (`pageshow` with `persisted`)
+- **THEN** its limit timer is dropped and nothing loads later (`browser/test/navigate.limit.test.mjs`: `history: a page restored from the back-forward cache drops the limit of a pending preparation`)
+
+### Requirement: A navigation names the head on screen
+Every page request of a navigation in place, a fetch ahead included, SHALL carry `X-Templstack-Head` with the head digest of the page on screen
+(`data-templstack-head`), beside `X-Templstack-Navigate: 1`, and none when the
+page on screen has no digest.
+
+#### Scenario: The header of a link and of a prefetch
+- **WHEN** a link is followed in place and another is fetched ahead, from a page whose head digest is `head1`
+- **THEN** the prefetch's headers are `X-Templstack-Navigate: 1`, `X-Templstack-Prefetch: 1` and `X-Templstack-Head: head1`, and the click's are `X-Templstack-Navigate: 1` and `X-Templstack-Head: head1` (`browser/test/prefetch.test.mjs`: `a prefetch carries X-Templstack-Prefetch besides X-Templstack-Navigate and the head on screen`)
+
+#### Scenario: The fetch of a link
+- **WHEN** a link is followed under either driver
+- **THEN** the first request carries `X-Templstack-Head: head1` (`browser/test/navigate.documentAnswer.test.mjs`: `history: a link whose page loads as a document ...` and `api: ...`)
+
+### Requirement: The server's short answer loads the address as a document
+An answer of `204 No Content` to a navigation in place with this build in
+`X-Templstack-Page` and no `X-Templstack-Redirect`, to a request that is no
+prefetch, SHALL be read as "this destination loads as a document": the runtime
+SHALL load the address as a document, as it does for a page of another head,
+under both drivers, for a link's address, for the destination a link's
+redirect met and for the destination of a procedure's redirect. When a
+redirect's destination loads as a document the runtime SHALL load the
+destination, not the address that redirected. A 204 without
+`X-Templstack-Page` or with another build SHALL load the address as a
+document as before. A prefetch given a 204 without a redirect SHALL drop it as
+declined ("A page with a flash waiting is not fetched ahead", capability
+`flash-messages`).
+
+#### Scenario: A link to a page the server answers short
+- **WHEN** a link to `/x`, answered 204 with this build and no redirect, and a link to a page of another head are followed, under each driver
+- **THEN** each loads its own address as a document (`browser/test/navigate.documentAnswer.test.mjs`: `history: a link whose page loads as a document loads it, as a page of another head; the fetch names the head on screen` and `api: ...`)
+
+#### Scenario: A 204 without the build or of another build
+- **WHEN** a link is answered 204 without `X-Templstack-Page`, or with another build in it
+- **THEN** the address loads as a document after one request, under each driver (`browser/test/navigate.documentAnswer.test.mjs`: `history: a 204 without the build, or of another build, to a click loads the address as a document, as before` and `api: ...`)
+
+#### Scenario: A redirect to a page that loads as a document
+- **WHEN** a link to `/r` is answered by a redirect to `/x`, which the server answers short, and another to a page of another head
+- **THEN** the destination loads as a document, `/x` and not `/r`, after the requests `/r` and `/x` (`browser/test/navigate.documentAnswer.test.mjs`: `history: a link whose redirect meets a page that loads as a document loads that page, not the link` and `api: ...`)
+
+#### Scenario: A procedure's redirect
+- **WHEN** a procedure's answer redirects to `/x`, which the server answers short, and another procedure's to a page of another head
+- **THEN** each loads its destination as a document, the same way (`browser/test/navigate.documentAnswer.test.mjs`: `history: a procedure's redirect to a page that loads as a document loads it, as one to a page of another head` and `api: ...`)

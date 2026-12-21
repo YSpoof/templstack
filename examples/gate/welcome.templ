@@ -1,0 +1,30 @@
+package main
+
+import (
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Welcome is public too, but in the default mode, to show what that costs:
+// its reactive texts name the root's code module, which the gate refuses
+// to an anonymous visitor. The page shows without binding, does not
+// reload, logs one console error naming the module, and its form still
+// posts as plain HTML. csr=false, as on /login, is the mode for such a
+// page.
+//
+//templstack:page bare
+templ Welcome() {
+	{{ thanks := Query(ctx, "thanks", false) }}
+	@ui.Head() {
+		<title>Welcome · Gate</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Welcome</h1>
+	<p class="thanks" hidden?={ !thanks.Get() }>Subscribed.</p>
+	<form { subscribe.Attrs()... }>
+		<label>Newsletter <input { subscribe.Field("Email")... } inputmode="email"/></label>
+		<span class="emailError">{ subscribe.Error("Email") }</span>
+		<button class="subscribe">Subscribe</button>
+	</form>
+	<p><a href="/login">Sign in</a></p>
+}

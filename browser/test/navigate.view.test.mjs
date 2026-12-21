@@ -26,7 +26,7 @@ const withClipboard = (t) => {
   return clipboard;
 };
 
-test("a view navigation sends one page data request with the reads, the frame and the visitor on screen", async (t) => {
+test("a view navigation sends one page data request with the reads, the frame, the visitor and the head on screen", async (t) => {
   const s = await setup(t);
   s.click("to/a");
   await settle();
@@ -35,6 +35,7 @@ test("a view navigation sends one page data request with the reads, the frame an
   assert.deepEqual(body, [["posts.list", ["a"]]]);
   assert.deepEqual(init.headers, {
     "X-Templstack-Navigate": "1",
+    "X-Templstack-Head": "head1",
     "Content-Type": "application/json",
     "X-Templstack-Request": "1",
     "X-Templstack-Data": "1",

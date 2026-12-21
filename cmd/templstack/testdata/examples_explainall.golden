@@ -72,6 +72,13 @@ route tree examples/forms
 /join  github.com/yspoof/templstack/examples/forms.JoinPage  SSR+CSR
 /{$}  github.com/yspoof/templstack/examples/forms.Page  SSR+CSR
 pages with a view: 2 of 2; marked: 0 (todo: 0)
+route tree examples/gate
+/login  github.com/yspoof/templstack/examples/gate.Login  SSR, csr=false: no runtime
+  csrFalse  csr=false: the page loads no runtime (at examples/gate/login.templ:12:1)
+/welcome  github.com/yspoof/templstack/examples/gate.Welcome  SSR+CSR
+/{$}  github.com/yspoof/templstack/examples/gate.Home  SSR+CSR
+pages with a view: 2 of 3; marked: 0 (todo: 0)
+  csrFalse  on 1 pages
 route tree examples/get_forms
 /about  github.com/yspoof/templstack/examples/get_forms.About  SSR+CSR
 /{$}  github.com/yspoof/templstack/examples/get_forms.Home  SSR+CSR

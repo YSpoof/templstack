@@ -370,7 +370,7 @@ export const createViews = (document, { list, views, slash = false, build, shown
         method: "POST",
         priority: priority ?? "auto",
         headers: {
-          ...navigateHeaders(priority),
+          ...navigateHeaders(priority, document),
           "Content-Type": "application/json",
           "X-Templstack-Request": "1",
           "X-Templstack-Data": "1",

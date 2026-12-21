@@ -25,6 +25,8 @@ examples/files  /{$}  github.com/yspoof/templstack/examples/files.Home  SSR+CSR
 examples/form_rows  /{$}  github.com/yspoof/templstack/examples/form_rows.Page  SSR+CSR
 examples/forms  /join  github.com/yspoof/templstack/examples/forms.JoinPage  SSR+CSR
 examples/forms  /{$}  github.com/yspoof/templstack/examples/forms.Page  SSR+CSR
+examples/gate  /welcome  github.com/yspoof/templstack/examples/gate.Welcome  SSR+CSR
+examples/gate  /{$}  github.com/yspoof/templstack/examples/gate.Home  SSR+CSR
 examples/get_forms  /about  github.com/yspoof/templstack/examples/get_forms.About  SSR+CSR
 examples/get_forms  /{$}  github.com/yspoof/templstack/examples/get_forms.Home  SSR+CSR
 examples/handler_options  /picked  github.com/yspoof/templstack/examples/handler_options.Picked  SSR+CSR
@@ -140,4 +142,4 @@ examples/universal  /{$}  github.com/yspoof/templstack/examples/universal.List  
 examples/uploads  /{$}  github.com/yspoof/templstack/examples/uploads.Page  SSR+CSR
 examples/url_state  /{$}  github.com/yspoof/templstack/examples/url_state.Search  SSR+CSR
 examples/window_events  /{$}  github.com/yspoof/templstack/examples/window_events.WindowEvents  SSR+CSR
-pages with a view: 142 of 150, navigable: 142
+pages with a view: 144 of 153, navigable: 144

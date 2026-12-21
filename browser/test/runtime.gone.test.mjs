@@ -11,6 +11,8 @@ import { boot } from "../runtime.js";
 import { reloadForGone } from "../stale.js";
 import { documentLoadStarted } from "../documentLoad.js";
 import { createPages } from "../navigatePage.js";
+import { loadCode } from "../code.js";
+import { follow, navigateWith } from "../expr.js";
 import { runtimeUrl } from "../bind.js";
 import { comment, h, makeDocument, testToken, withToken } from "./fakeDom.mjs";
 
@@ -22,14 +24,14 @@ const tab = () => {
 
 // page is a document of the tab, with a window that counts its reloads;
 // attributes go on the runtime's script element.
-const page = (sessionStorage, attributes = {}) => {
+const page = (sessionStorage, attributes = {}, ...more) => {
   const doc = withToken(
     makeDocument(
       h(
         "html",
         {},
         h("head", {}, h("script", { src: runtimeUrl, "data-templstack-token": testToken, ...attributes })),
-        h("body", {}, comment('ts$ a.0 [[0,"t","x"]]'), "x", comment("/ts$")),
+        h("body", {}, comment('ts$ a.0 [[0,"t","x"]]'), "x", comment("/ts$"), ...more),
       ),
     ),
   );
@@ -204,4 +206,126 @@ test("pages.js failing again: navigation reports the page list once, the binding
   assert.equal(owner.signals.get("0").get(), "x");
   assert.equal(doc.documentElement.getAttribute("data-templstack"), "ready");
   assert.deepEqual(errors, ["templstack: the page list did not load; links load as documents"]);
+});
+
+// A code module of the page that fails to import at start-up, beside an
+// exprs.js that loaded, is probed: first a HEAD of an unknown code name in
+// the page's runtime directory, which the framework answers 404 with its
+// build before any middleware, then, only when that build is the page's, a
+// HEAD of the module's own address. The page stays unbound, without a
+// reload, only when the build is the page's and the module's address
+// answers neither 2xx nor 5xx; anything uncertain reloads as before.
+const codeModule = `code-${"c".repeat(24)}.js`;
+const buildProbe = `code-${"0".repeat(24)}.js`;
+const codePage = (storage) => page(storage, { "data-templstack-build": "b1" }, comment(`ts= {"m":["${codeModule}"]}`));
+
+const answer = (status, build) => () => new Response(null, { status, headers: build === undefined ? {} : { "X-Templstack-Page": build } });
+const opaque = () => ({ type: "opaqueredirect", status: 0, headers: new Headers() });
+const offline = () => {
+  throw new TypeError("network");
+};
+const notFoundOf = (build) => answer(404, build);
+
+// probed mocks fetch: the build probe gets build(), the module's address
+// module(); it returns the requests made.
+const probed = (t, build, module) => {
+  const asked = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    const name = String(url).split("/").pop();
+    asked.push({ name, init });
+    return (name === buildProbe ? build : module)();
+  });
+  return asked;
+};
+
+const head = { method: "HEAD", cache: "no-store", redirect: "manual", credentials: "same-origin" };
+const probes = [
+  { why: "the build probe gets no answer", build: offline, asks: [buildProbe], gone: true },
+  { why: "the build probe names another build", build: notFoundOf("b2"), asks: [buildProbe], gone: true },
+  { why: "the build probe names no build", build: notFoundOf(undefined), asks: [buildProbe], gone: true },
+  { why: "the module answers 200: a transient failure", build: notFoundOf("b1"), module: answer(200), gone: true },
+  { why: "the module answers 401", build: notFoundOf("b1"), module: answer(401), gone: false },
+  { why: "the module answers 403", build: notFoundOf("b1"), module: answer(403), gone: false },
+  { why: "the module answers 404", build: notFoundOf("b1"), module: answer(404), gone: false },
+  { why: "the module's address redirects", build: notFoundOf("b1"), module: opaque, gone: false },
+  { why: "the module answers 503: a failing gate", build: notFoundOf("b1"), module: answer(503), gone: true },
+  { why: "the module's probe gets no answer", build: notFoundOf("b1"), module: offline, gone: true },
+];
+for (const c of probes) {
+  test(`a code module that fails at start-up: ${c.why}`, async (t) => {
+    const errors = captureErrors(t);
+    const asked = probed(t, c.build, c.module);
+    const doc = codePage(tab());
+    const result = boot(doc, loader(codeModule)).then(
+      (owner) => ({ owner }),
+      (error) => ({ error }),
+    );
+    await settled();
+    assert.deepEqual(asked, (c.asks ?? [buildProbe, codeModule]).map((name) => ({ name, init: head })));
+    assert.equal(doc.defaultView.reloads, c.gone ? 1 : 0);
+    assert.deepEqual(errors, []);
+    if (c.gone) return;
+    // Unbound as a page that met a gone module twice: boot fails, and its
+    // one report ("start failed") names the module and the way out.
+    const { error } = await result;
+    assert.match(String(error), new RegExp(`${codeModule}.*refused`));
+    assert.match(String(error), /csr=false/);
+    assert.match(String(error), /docs\/middlewarecode\.md/);
+    assert.equal(doc.documentElement.getAttribute("data-templstack"), null);
+  });
+}
+
+test("exprs.js failing beside a refused code module reloads without a probe", async (t) => {
+  captureErrors(t);
+  const asked = probed(t, notFoundOf("b1"), answer(403));
+  const doc = codePage(tab());
+  boot(doc, async (name) => {
+    throw new Error(`cannot load ${name}`);
+  });
+  await settled();
+  assert.equal(doc.defaultView.reloads, 1);
+  assert.deepEqual(asked, []);
+});
+
+test("a code module that fails after start-up, for a navigation or a shard, sends no probe", async (t) => {
+  captureErrors(t);
+  const asked = probed(t, notFoundOf("b1"), answer(403));
+  const doc = page(tab(), { "data-templstack-build": "b1" });
+  await boot(doc, loader(codeModule));
+  await assert.rejects(loadCode(doc, [codeModule]), /cannot load/);
+  await settled();
+  assert.deepEqual(asked, []);
+  assert.equal(doc.defaultView.reloads, 0);
+});
+
+// docs/middlewarecode.md: a page whose code module the gate refuses "shows
+// without binding, and its links load documents". boot throws before it
+// loads navigate.js or installs any navigation: no click handler is on the
+// document, so a link is the browser's own, a document load, and the next
+// click goes through the gate. A redirect or ui.Go (follow) has no
+// navigation either, and reports so instead of loading a document; nothing
+// is bound on such a page to call it.
+test("a refused code module at start-up installs no navigation: a link is the browser's own document load", async (t) => {
+  const errors = captureErrors(t);
+  navigateWith(null); // a fresh document: the tests before it installed theirs
+  t.mock.method(globalThis, "fetch", async (url) => (String(url).split("/").pop() === buildProbe ? notFoundOf("b1")() : answer(403)()));
+  const link = h("a", { href: "/next", id: "next" });
+  const doc = page(tab(), { "data-templstack-build": "b1" }, comment(`ts= {"m":["${codeModule}"]}`), link);
+  const loaded = [];
+  const load = async (name) => {
+    loaded.push(name);
+    return loader(codeModule)(name);
+  };
+  await assert.rejects(boot(doc, load), /refused/);
+  assert.equal(doc.defaultView.reloads, 0);
+  assert.equal(loaded.includes("navigate.js"), false, "navigate.js never loaded");
+  const click = { type: "click", target: link, button: 0, defaultPrevented: false, preventDefault: () => (click.defaultPrevented = true) };
+  doc.dispatchEvent(click);
+  await settled();
+  assert.equal(click.defaultPrevented, false, "nothing took the click over: the browser loads the document");
+  assert.deepEqual(errors, []);
+  // Not a document load: a redirect answer or ui.Go finds no navigation.
+  await follow("/next", {});
+  assert.deepEqual(errors, ["templstack: navigation is not available on this page"]);
+  assert.equal(doc.defaultView.location.href, "https://site.test/");
 });

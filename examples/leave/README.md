@@ -23,7 +23,7 @@ fails, so a later leave keeps the draft again.
 What it does not cover: a reload, closing the tab, or a link that loads a
 document. The document goes away, and that is the browser's `pagehide`,
 where a hand-written script sends the form with `navigator.sendBeacon`
-(`docs/navigation.md`, "Leaving a page", shows both listeners together).
+(`docs/leaving.md`, "Leaving a page", shows both listeners together).
 
 The destination is fetched while the leave handler runs: a destination that
 shows what the handler saves may render before the save. Show the draft on
@@ -55,5 +55,5 @@ leave saves.
 The browser side is tested in `browser/e2e/leave_e2e_test.go` and
 `browser/e2e/leavefirst_e2e_test.go`.
 
-Read `docs/navigation.md` (the section "Leaving a page"). After editing,
+Read `docs/leaving.md` (the section "Leaving a page"). After editing,
 regenerate: `go run ./cmd/templstack generate examples/leave`.

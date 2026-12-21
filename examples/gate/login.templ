@@ -1,0 +1,34 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// Login is the sign-in page, public: the gate admits it and its form for
+// an anonymous visitor. It is only forms, so it loads no runtime
+// (csr=false): it names no code module, which the gate would refuse, and
+// its form posts as plain HTML. It is bare, so the root layout's frame and
+// its sign-out are not rendered for it.
+//
+//templstack:page bare csr=false
+templ Login() {
+	{{ _, flashed := ui.Flashed(ctx) }}
+	@ui.Head() {
+		<title>Sign in · Gate</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Sign in</h1>
+	if flashed != "" {
+		<p class="flash" role="status">{ flashed }</p>
+	}
+	<form { signInForm.Attrs()... }>
+		<p>
+			<label>Name <input { signInForm.Field("Name")... } autocomplete="username"/></label>
+			<span class="nameError">{ signInForm.Error("Name") }</span>
+		</p>
+		<p>
+			<label>Password <input type="password" { signInForm.Field("Password")... } autocomplete="current-password"/></label>
+			<span class="passwordError">{ signInForm.Error("Password") }</span>
+		</p>
+		<button class="signIn">Sign in</button>
+	</form>
+	<p>Any name, the password <code>secret</code>. Also public: <a href="/welcome">/welcome</a>.</p>
+}

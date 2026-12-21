@@ -90,6 +90,14 @@ func TestCSRFalseNavigationIsADocument(t *testing.T) {
 	if rw.Header().Get(pageHeader) != currentBuild() || !strings.Contains(rw.Header().Get("Vary"), navigateHeader) {
 		t.Errorf("headers %v", rw.Header())
 	}
+	// Naming the head on screen, it is answered 204 No Content after its
+	// render (the heads differ: it has none), with the build, no-store.
+	before := modeRuns.Load()
+	short, _ := navigation(modePage(), "/x", func(r *http.Request) { r.Header.Set(headHeader, "0123456789abcdef01234567") })
+	if short.Code != http.StatusNoContent || short.Body.Len() != 0 || modeRuns.Load() != before+1 ||
+		short.Header().Get(pageHeader) != currentBuild() || short.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("with the head named: %d, %d renders, %v\n%s", short.Code, modeRuns.Load()-before, short.Header(), short.Body)
+	}
 }
 
 // A page that failed shows an error page of the application, not the
@@ -103,6 +111,12 @@ func TestCSRFalseErrorPageKeepsTheRuntime(t *testing.T) {
 	rw := getPage(h, "/x", nil)
 	if rw.Code != http.StatusInternalServerError || !strings.Contains(rw.Body.String(), "<p>oops</p>") || !strings.Contains(rw.Body.String(), "<script") {
 		t.Errorf("%d %s", rw.Code, rw.Body)
+	}
+	// A navigation naming another head gets the error page too: only a
+	// page that rendered with 200 is answered short.
+	nav, _ := navigation(h, "/x", func(r *http.Request) { r.Header.Set(headHeader, "0123456789abcdef01234567") })
+	if nav.Code != http.StatusInternalServerError || !strings.Contains(nav.Body.String(), "<p>oops</p>") {
+		t.Errorf("navigation: %d %s", nav.Code, nav.Body)
 	}
 }
 

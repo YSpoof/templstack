@@ -209,7 +209,8 @@ var staticAssets = sync.OnceValue(func() map[string]*asset {
 // guards its package's code, if any: served in development mode, for an
 // ssr=false page, and for every page once ServerNavigation(false) turned
 // views on; any other view answers 404 (view.go). Another HASH, an unknown name, or a name spelled with a
-// percent-escape answers 404 with Cache-Control: no-store. Files go
+// percent-escape answers 404 with Cache-Control: no-store and the build in
+// X-Templstack-Page, as a page carries it. Files go
 // gzip-compressed to a browser that accepts it. In development mode it
 // answers 403 to a request for a name other than a local one (see
 // TEMPLSTACK_DEV_HOSTS).
@@ -387,8 +388,11 @@ func runtimeFile(u *url.URL, names *regexp.Regexp) (string, bool) {
 
 // notFound answers 404 with Cache-Control: no-store, so no cache keeps the
 // 404 of a name that a newer server serves, such as another runtime
-// directory or stylesheet hash.
+// directory or stylesheet hash. It names the build in X-Templstack-Page,
+// as a page does: the runtime tells a code module of another build from
+// one a middleware refused by it (code.js).
 func notFound(rw http.ResponseWriter, r *http.Request) {
 	rw.Header().Set("Cache-Control", "no-store")
+	rw.Header().Set(pageHeader, currentBuild())
 	http.NotFound(rw, r)
 }

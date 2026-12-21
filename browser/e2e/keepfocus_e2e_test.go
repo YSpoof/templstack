@@ -34,8 +34,19 @@ type cdp struct {
 
 // call sends method with params, in the attached session when there is one,
 // and returns its result; other answers are skipped, and so are events but
-// the Network events watchNetwork asked for.
+// the Network events watchNetwork asked for. An error answer fails the test.
 func (c *cdp) call(method string, params map[string]any) jsontext.Value {
+	c.t.Helper()
+	result, refused := c.ask(method, params)
+	if refused != "" {
+		c.t.Fatalf("%s: %s", method, refused)
+	}
+	return result
+}
+
+// ask is call that returns the message of an error answer instead of
+// failing the test.
+func (c *cdp) ask(method string, params map[string]any) (result jsontext.Value, refused string) {
 	c.t.Helper()
 	c.next++
 	message := map[string]any{"id": c.next, "method": method, "params": params}
@@ -73,9 +84,9 @@ func (c *cdp) call(method string, params map[string]any) jsontext.Value {
 			continue
 		}
 		if answer.Error != nil {
-			c.t.Fatalf("%s: %s", method, answer.Error.Message)
+			return nil, answer.Error.Message
 		}
-		return answer.Result
+		return answer.Result, ""
 	}
 }
 
@@ -111,13 +122,40 @@ func openPageFor(t *testing.T, url string, limit time.Duration) (c *cdp, stop fu
 	// the drivers' e2eReady, polled from here in real time: the page may
 	// still be about:blank. A timeout reports both sides of every request
 	// (notReady).
-	for start := time.Now(); c.evaluate(`document.documentElement?.dataset.templstack === "ready"`) != "true"; {
+	for start := time.Now(); !c.ready(); {
 		if time.Since(start) > 20*time.Second {
 			t.Fatalf("the runtime was not ready after 20 seconds: %s", c.notReady())
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
 	return c, stop
+}
+
+// replaced is Chrome's answer to an evaluation whose document was replaced
+// while it ran: a page that reloads itself (recover.js) does that.
+const replaced = "Inspected target navigated or closed"
+
+// ready reports whether the runtime of the document on screen has started.
+// A document replaced under the question is not ready: the next question
+// asks its successor.
+func (c *cdp) ready() bool {
+	c.t.Helper()
+	var result struct {
+		Result struct {
+			Value bool `json:"value"`
+		} `json:"result"`
+	}
+	raw, refused := c.ask("Runtime.evaluate", map[string]any{"expression": `document.documentElement?.dataset.templstack === "ready"`, "returnByValue": true})
+	switch {
+	case refused == replaced:
+		return false
+	case refused != "":
+		c.t.Fatalf("Runtime.evaluate: %s", refused)
+	}
+	if err := json.Unmarshal(raw, &result); err != nil {
+		c.t.Fatalf("the runtime's state: %v", err)
+	}
+	return result.Result.Value
 }
 
 // loadPage starts headless Chrome, ended after limit, attached over the

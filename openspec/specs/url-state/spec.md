@@ -1288,33 +1288,43 @@ still be fetched. On a page that declares no key every destination SHALL still
 be fetched. The address writer SHALL be unchanged.
 
 An entry SHALL be its address's text, whatever two addresses name, under both
-drivers. A link or a GET form followed in place to the address on screen, as
-written (the URL asked for equals `location.href` as serialised: `href=""` on
-a page without a fragment is that address, `href="?"` is another text; on a
-page with a fragment `href=""` is the address without it, which the browser
-loads as a document and the runtime leaves alone),
-SHALL re-mark and replace the current entry, as a normal load does; a link or
-GET form to any other text SHALL add an entry: also when only the order of its
-pairs, a URL-state key, or a URL-state key and a fragment differ. The address
-the link asked for SHALL decide, not a redirect's: a link to `/r` that
-redirects to the address on screen adds an entry, as an HTTP redirect in a
-normal load does. `ui.Go` and a mutation's redirect SHALL push. A link to a
-fragment of the address on screen is the browser's. What decides the notes the
-History driver keeps for an application entry SHALL be the same text:
-the address as written, without fragment, with every pair as text and in its
-order, not by key and not without the pairs of the page's followed keys, so
-two application entries whose pairs differ only in order keep their own notes.
-The same STATE, which compares the pairs by key, SHALL decide only what is
-FETCHED: a link to the same pairs in another order adds an entry and, on a
-page with followed keys, fetches nothing, on a page that declares no key it is
-fetched, as any destination of such a page; a link that changes a followed key
-and adds a fragment is fetched and adds an entry; back and forward between
-such entries SHALL fetch nothing under both drivers; and the History driver
-SHALL keep the scroll position of each entry by the entry, two entries whose
-pairs differ only in order keeping their own. One difference between the
-drivers is left as it is: while an application's own `pushState` entry is the
-current one, a link to exactly that address pushes under the History driver
-and replaces under the Navigation API driver.
+drivers. A link or a GET form followed in place to the address of the current
+entry, as written (the URL asked for equals `location.href` as serialised:
+`href=""` on a page without a fragment is that address, `href="?"` is another
+text; on a page with a fragment `href=""` is the address without it, which the
+browser loads as a document and the runtime leaves alone), SHALL re-mark and
+replace that entry, as a normal load does, whether the runtime or the
+application made it (its own `history.pushState` or `replaceState` while the
+page is on screen), under both drivers. The replacement SHALL write the
+runtime's mark alone: the entry's state, the application's members included, is
+gone, as after a load (`data-templstack-replace` and `ui.Replace` do the
+same). While a back or forward is under way the current entry is another
+page's, and a link to its address adds an entry (the Navigation API driver,
+which commits a traversal at once, treats it as a replace, as before). A
+replaced entry SHALL keep its place: one the application pushed sits after the
+runtime's entry of the page (index + 1), one it made in place keeps the entry's
+index. The History driver's note of an address SHALL stay "not pushed" once one
+of the page's entries at that address was not pushed, so the index can be wrong
+only low: `ui.BackOr` then shows its destination instead of going back, and it
+never leaves the site from the first entry. A link or GET form to any other
+text SHALL add an entry: also when only the order of its pairs, a URL-state
+key, or a URL-state key and a fragment differ. The address the link asked for
+SHALL decide, not a redirect's: a link to `/r` that redirects to the address on
+screen adds an entry, as an HTTP redirect in a normal load does. `ui.Go` and a
+mutation's redirect SHALL push. A link to a fragment of the address on screen
+is the browser's. What decides the notes the History driver keeps for an
+application entry SHALL be the same text: the address as written, without
+fragment, with every pair as text and in its order, not by key and not without
+the pairs of the page's followed keys, so two application entries whose pairs
+differ only in order keep their own notes. The same STATE, which compares the
+pairs by key, SHALL decide only what is FETCHED: a link to the same pairs in
+another order adds an entry and, on a page with followed keys, fetches nothing,
+on a page that declares no key it is fetched, as any destination of such a
+page; a link that changes a followed key and adds a fragment is fetched and
+adds an entry; back and forward between such entries SHALL fetch nothing under
+both drivers; and the History driver SHALL keep the scroll position of each
+entry by the entry, two entries whose pairs differ only in order keeping their
+own.
 
 #### Scenario: Another order, other escapes
 - **WHEN** the shared table holds a move from `?tag=go&sort=new` to `?sort=new&tag=go`, from `?tag=go` to `?tag=%67o`, from `?u=a+b` to `?u=a%20b&page=2`, from `?u=%2f` to `?u=%2F&page=2`, and from `?tag=a&x=1&tag=b` to `?x=1&tag=a&page=2&tag=b`, with `page` declared
@@ -1405,5 +1415,25 @@ and replaces under the Navigation API driver.
 - **THEN** the address is fetched once and an entry is added: two entries (`browser/test/navigate.sameEntry.test.mjs`: `history: ui.Go to the address on screen adds an entry`, and `api: ...`)
 
 #### Scenario: Known difference: a link to the address of the application's own current entry
-- **WHEN** the application calls `history.pushState` to `/a?app=1` on the page on `/a?j=0&k=1` and a link to exactly `/a?app=1` is followed
-- **THEN** the link is taken over and fetched, the address is `/a?app=1`, and the entries are three under the History driver, which adds one, and two under the Navigation API driver, which replaces the application's entry; the difference is left as it is (`browser/test/navigate.sameEntry.test.mjs`: `history: known difference: a link to the address of the application's own current entry gives 3 entries`, `api: known difference: a link to the address of the application's own current entry gives 2 entries`)
+- **WHEN** the application calls `history.pushState` to `/a?app=1` on the page on `/a?j=0&k=1` and a link to exactly `/a?app=1` is followed, under both drivers
+- **THEN** there is no difference between the drivers any more: the link is taken over and fetched once, the address is `/a?app=1` and the entry the application pushed is replaced, two entries under both (`browser/test/navigate.sameEntry.test.mjs`: `history: a link to the address of the application's own current entry replaces it`, and `api: ...`)
+
+#### Scenario: A replaced entry keeps no state and keeps its place
+- **WHEN** a link to exactly the address of the current entry is followed under the History driver, the entry being one the application pushed with an object state or with a string state, one the runtime made that the application gave members, or one the application made in place with its state cleared
+- **THEN** the entry's state is the runtime's mark alone and the number of entries is the same; the index in the mark is 1 for an entry the application pushed (after the runtime's entry of the page at index 0) and 0 for the others (`browser/test/navigate.sameEntry.test.mjs`: `history: the entry the application pushed with an object state, replaced by a link, keeps none of its state and its place`, `...the application pushed with a string state...`, `...the runtime's, with the application's members...`, `...the application made in place, its state cleared...`)
+
+#### Scenario: Going back from a replaced application entry
+- **WHEN** the application pushed `/a?app=1`, a link to exactly it replaced that entry, and the page calls `ui.BackOr("/list")`, under the History driver with view transitions
+- **THEN** the browser goes back one entry to `/a?j=0&k=1`, the transition typed `back` after the link's `forward` (`browser/test/navigate.sameEntry.test.mjs`: `history: backOr from a replaced application entry goes back, typed back`)
+
+#### Scenario: A pending back
+- **WHEN** a visitor on `/b` follows a link to `/a`, goes back so that `/b` is requested and still pending while `/a` is shown, and a link to the address of the entry reached, `/b`, is followed; or the same with an entry the application made on `/b` before the link to `/a`, under the History driver
+- **THEN** the link adds an entry, as a navigation to another address does: the entries are `/b`, `/b` for the runtime's entry and `/b`, `/b`, `/b` for the application's (`browser/test/navigate.sameEntry.test.mjs`: `history: a link to the address of the runtime's entry of another page during a pending back to it adds an entry`, `history: a link to the address of the application's entry of another page during a pending back to it adds an entry`)
+
+#### Scenario: Entries of one address share a note
+- **WHEN** the first entry of the page was made the application's in place (its state cleared with `replaceState(null, "")`, or an unmarked entry with the state `"home"` at load), the application then pushed an entry at the same address (at a fragment of it in one of the tests), the visitor went back to the first entry, followed a link to its address and the page calls `ui.BackOr("/list")`, under the History driver
+- **THEN** the replaced entry's index is 0 and `ui.BackOr` does not go back (`browser/test/navigate.sameEntry.test.mjs`: `history: the first entry cleared in place, then pushed at its address: a link to its address keeps index 0 and backOr does not go back`, `...cleared in place, then pushed at a fragment of its address...`, `...unmarked at load, then pushed at its address...`)
+
+#### Scenario: A replace of URL state keeps the place of a pushed entry
+- **WHEN** the application pushed an entry at the address on screen and `ui.Replace` then changes URL state only, under the History driver
+- **THEN** the entries are two and `ui.BackOr("/list")` goes back one entry (`browser/test/navigate.sameEntry.test.mjs`: `history: ui.Replace of URL state on a pushed application entry keeps its place`)

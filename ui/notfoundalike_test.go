@@ -241,3 +241,95 @@ func TestAnswerFailureNotFound(t *testing.T) {
 		t.Errorf("403: %q", forbidden.Body)
 	}
 }
+
+// Security: a csr=false page refused by its guard's ErrorPage(404) and a
+// path that names no page answer the runtime's navigation alike, with and
+// without the head on screen in X-Templstack-Head: the short answer
+// (answerDocument) replaces only a page that rendered with 200, never the
+// refusal; the page the guard lets through is answered short.
+func TestRefusedCSRFalseNavigationAnswersAsUnknown(t *testing.T) {
+	tree := alikeTree(t)
+	old := routeMode
+	routeMode = func(r *http.Request) link.PageMode {
+		if r.URL.Path == "/hidden/x" {
+			return link.CSROff
+		}
+		return ""
+	}
+	t.Cleanup(func() { routeMode = old })
+	for _, head := range []string{"", "0123456789abcdef01234567"} {
+		send := alikeSend(tree, http.MethodGet, "", "", navigateHeader, "1")
+		if head != "" {
+			send = alikeSend(tree, http.MethodGet, "", "", navigateHeader, "1", headHeader, head)
+		}
+		status, body, header := alikeAnswer(send("/nothing", ""))
+		for what, target := range map[string]string{"ErrorPage, no page": "/hidden/nothing", "ErrorPage": "/hidden/x"} {
+			s, b, h := alikeAnswer(send(target, "page"))
+			if s != status || b != body || !maps.EqualFunc(h, header, slices.Equal) {
+				t.Errorf("head %q, %s: %d %q %v\na path that names no page: %d %q %v", head, what, s, b, h, status, body, header)
+			}
+		}
+		if passed := send("/hidden/x", ""); head != "" && passed.Code != http.StatusNoContent {
+			t.Errorf("head %q, let through: %d %v", head, passed.Code, passed.Header())
+		}
+	}
+}
+
+// Security: with X-Templstack-Head on the request, a garbage value or the
+// real digest of a page on screen, a refused name and a path that names no
+// page still answer alike: a view navigation of alikeTree, and the
+// navigation in place of a default-mode page that has a head digest
+// (headedAlikeTree). The page the guard lets through is answered short for
+// another head and whole for its own.
+func TestRefusedNavigationWithHeadAnswersAsUnknown(t *testing.T) {
+	headed := headedAlikeTree(t)
+	m := headAttr.FindStringSubmatch(alikeSend(headed, http.MethodGet, "", "")("/hidden/x", "").Body.String())
+	if m == nil {
+		t.Fatal("the headed page announces no head digest")
+	}
+	tree := alikeTree(t)
+	for _, head := range []string{"garbage", m[1]} {
+		for _, c := range []struct {
+			kind string
+			send func(target, refuse string) *httptest.ResponseRecorder
+		}{
+			{"view navigation", alikeSend(tree, http.MethodPost, "application/json", errReads, requestHeader, "1", dataHeader, "1", navigateHeader, "1", frameHeader, "frame", headHeader, head)},
+			{"navigation in place of a headed page", alikeSend(headed, http.MethodGet, "", "", navigateHeader, "1", headHeader, head)},
+		} {
+			status, body, header := alikeAnswer(c.send("/nothing", ""))
+			if status != http.StatusNotFound {
+				t.Errorf("head %q, %s, a path that names no page: %d %q", head, c.kind, status, body)
+			}
+			for what, target := range map[string]string{"ErrorPage, no page": "/hidden/nothing", "ErrorPage": "/hidden/x"} {
+				s, b, h := alikeAnswer(c.send(target, "page"))
+				if s != status || b != body || !maps.EqualFunc(h, header, slices.Equal) {
+					t.Errorf("head %q, %s, %s: %d %q %v\na path that names no page: %d %q %v", head, c.kind, what, s, b, h, status, body, header)
+				}
+			}
+		}
+		want := http.StatusNoContent
+		if head == m[1] {
+			want = http.StatusOK
+		}
+		if passed := alikeSend(headed, http.MethodGet, "", "", navigateHeader, "1", headHeader, head)("/hidden/x", ""); passed.Code != want {
+			t.Errorf("head %q, let through: %d, want %d", head, passed.Code, want)
+		}
+	}
+}
+
+// headedAlikeTree is alikeTree with a default-mode page that has a head
+// digest (flashLayout writes Scripts) at /hidden/x.
+func headedAlikeTree(t *testing.T) http.Handler {
+	withRouteView(t, viewIndex)
+	withPageData(t)
+	page := behind(alikeChain, servePage(func(*http.Request) templ.Component { return Wrap(flashLayout, text("<main>page</main>")) }, alikeChain.ErrorPages))
+	missing := routeNotFound(alikeChain.ErrorPages)
+	mux := http.NewServeMux()
+	mux.Handle("GET /hidden/x", page)
+	mux.Handle("/hidden/", behind(alikeChain, missing))
+	mux.Handle("/", missing)
+	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		rw, r = install(rw, r)
+		mux.ServeHTTP(rw, r)
+	})
+}

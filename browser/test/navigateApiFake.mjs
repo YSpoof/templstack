@@ -406,8 +406,10 @@ export const back = (window) => {
  * checkpoint runs the microtasks the navigate event's listeners queued
  * before the browser calls the handlers, as Chrome does; without it the
  * handlers start in the listeners' turn.
+ * navigation is the options of install ({ views, importView }: the view
+ * navigation), undefined for none.
  */
-export const setup = async (t, { path = "/a", precommit = true, sourceElement = true, answer, site, patterns = ["/", "/{}", "/{}/{}"], build = testBuild, start, ignoreAbort = false, pageOf = page, boot, checkpoint = false } = {}) => {
+export const setup = async (t, { path = "/a", precommit = true, sourceElement = true, answer, site, patterns = ["/", "/{}", "/{}/{}"], build = testBuild, start, ignoreAbort = false, pageOf = page, boot, checkpoint = false, navigation } = {}) => {
   const window = fakeApiWindow(path, { precommit, sourceElement, site, checkpoint });
   const doc = pageOf(path);
   if (build === null) doc.querySelector("script").removeAttribute("data-templstack-build");
@@ -441,6 +443,7 @@ export const setup = async (t, { path = "/a", precommit = true, sourceElement = 
       return start?.(body, token, refresh, region);
     },
     Promise.resolve(patterns),
+    navigation,
   );
   await settle();
   const path_ = () => new URL(window.location.href).pathname;

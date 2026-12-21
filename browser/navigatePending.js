@@ -23,6 +23,15 @@ import { movesWithinPage } from "./navigateRules.js";
 export const pendingDelay = 200; // ms
 
 /**
+ * prepareLimit is how long the preparation of a destination in place (its
+ * fetch or the prefetched answer taken, its view, its code modules) may
+ * take; then it loads as a document: the browser's own loading UI, which
+ * the visitor can stop, and a fresh module cache (code.js keeps a hung
+ * import for the whole document). 30 s, as the runtime's other give-ups.
+ */
+export const prepareLimit = 30_000; // ms
+
+/**
  * untilAborted returns a promise that settles with wait (a promise or
  * null) or once signal aborts, whichever comes first: an aborted
  * navigation does not wait for the leave work.
@@ -37,11 +46,34 @@ const untilAborted = (wait, signal) => {
 };
 
 /**
+ * bounded returns preparation, or rejects once signal aborts, with its
+ * reason, or once prepareLimit passed, with an error whose target is
+ * reached.url, the address the preparation had reached (a redirect's
+ * destination, preparePage): it loads as a document. Its timer is in
+ * timers until it settles, when the timer and the listener go.
+ */
+const bounded = (reached, preparation, signal, timers) => {
+  const { promise, reject } = Promise.withResolvers();
+  const stop = () => reject(signal.reason);
+  const lapse = () => reject(Object.assign(new Error(`${reached.url.href} was not ready within ${prepareLimit} ms`), { target: reached.url }));
+  const timer = setTimeout(lapse, prepareLimit);
+  timers.add(timer);
+  signal?.addEventListener("abort", stop, { once: true });
+  if (signal?.aborted) stop();
+  return Promise.race([preparation, promise]).finally(() => {
+    clearTimeout(timer);
+    timers.delete(timer);
+    signal?.removeEventListener("abort", stop);
+  });
+};
+
+/**
  * createPending returns the navigation under way of createPages. dev is
  * development mode (leave.js reports); prefetch is createPrefetch's
  * { claim, release, cancel, rearm }; stopRefresh(url) aborts a refresh under
  * way, and drops one the brake holds back when url is not null;
- * preparePage(url, signal) fetches and checks a destination; stateOnly(url)
+ * preparePage(url, signal, reached) fetches and checks a destination,
+ * keeping in reached.url the address it has reached; stateOnly(url)
  * and traverses(url) are createPages'; loadDocument(url) loads url as a
  * document, or reloads the page for null.
  */
@@ -66,7 +98,10 @@ export const createPending = (document, { dev, prefetch, stopRefresh, preparePag
    * leave work first (add-leave-before-fetch), the handlers start here, the
    * fetch waits for them, and the pages fetched before are forgotten: they
    * may not show what the leave saved. An aborted navigation does not wait,
-   * and fetches nothing once aborted.
+   * and fetches nothing once aborted. The fetch, the view and the code
+   * modules end at once on an abort, and fail after prepareLimit with the
+   * address they had reached as target (bounded); the leave's waits have
+   * their own (leaveLimit).
    */
   const prepare = async (url, signal) => {
     const { before, all } = leave?.announce() ?? { before: null, all: null };
@@ -79,7 +114,8 @@ export const createPending = (document, { dev, prefetch, stopRefresh, preparePag
     const left = untilAborted(all, signal);
     let prepared;
     try {
-      prepared = await preparePage(url, signal);
+      const reached = { url: new URL(url) };
+      prepared = await bounded(reached, preparePage(url, signal, reached), signal, limits);
     } catch (error) {
       // A destination that loads as a document replaces the layouts too.
       if (!signal?.aborted && !error.refused && !error.declined) await Promise.all([left, leaveLayouts(url, signal)]);
@@ -154,6 +190,9 @@ export const createPending = (document, { dev, prefetch, stopRefresh, preparePag
   // back or forward.
   let askLayouts = false;
   let pendingTimer = null;
+  // The limits' timers of the preparations under way (bounded): a page
+  // restored from the back-forward cache (end) drops them.
+  const limits = new Set();
   /**
    * typed makes the focused field's waiting write (Lazy, Debounce) and
    * reports whether it held one. Only the focused field can: change, which a
@@ -227,6 +266,8 @@ export const createPending = (document, { dev, prefetch, stopRefresh, preparePag
     rearm(); // the links in view of a page that stays are fetched ahead again
     clearTimeout(pendingTimer);
     pendingTimer = null;
+    for (const timer of limits) clearTimeout(timer);
+    limits.clear();
     if (pendingLink !== null) clearMark(pendingLink, pendingAttribute, "");
     pendingLink = null;
     clearMark(get(document, "documentElement"), pendingAttribute, "");

@@ -1,0 +1,47 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout is the frame of the signed-in pages: a nav with the sign-out.
+// /login and /welcome are bare: they render in the framework's default
+// document, never in this frame.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav>
+				<a href="/">Home</a>
+				<button class="signOut" { on.Click(func() { signOutProc.Call() })... } disabled?={ signOutProc.Pending() }>Sign out</button>
+			</nav>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home is the page for /, for a signed-in visitor: the gate sends anyone
+// else to /login. The rename form submits in place.
+//
+//templstack:page
+templ Home() {
+	@ui.Head() {
+		<title>Gate</title>
+	}
+	<h1>Gate</h1>
+	<p>Signed in as <b class="who">{ viewer.Get(ctx) }</b>.</p>
+	<form { renameForm.Attrs()... }>
+		<label>New name <input { renameForm.Field("Name")... }/></label>
+		<span class="nameError">{ renameForm.Error("Name") }</span>
+		<button class="rename">Rename</button>
+	</form>
+}
