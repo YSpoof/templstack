@@ -482,17 +482,6 @@ export const readFrame = (doc, options) => soleCarrier(doc, options, "data-templ
 export const readFlashed = (doc, options) => [...announcements(doc, options, "data-templstack-flashed")].some((value) => value !== null);
 
 /**
- * readKeepState reports whether doc's own script elements, each of them,
- * say that the server keeps the page region's States across a navigation
- * that changes a render key (data-templstack-keepstate, regionState.js).
- * One without it, or none, makes it false.
- */
-export const readKeepState = (doc, options) => {
-  const announced = announcements(doc, options, "data-templstack-keepstate");
-  return announced.size > 0 && !announced.has(null);
-};
-
-/**
  * readDev returns the identity doc's own script elements announce in
  * data-templstack-dev ("" when it is empty), or null when the page is not in
  * development mode: no own script carries it, or several disagree.

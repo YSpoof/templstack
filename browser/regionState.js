@@ -1,6 +1,5 @@
 // The page region's State across a navigation that changes a render key
-// and stays on the page, where the server keeps it (render.KeepState,
-// experimental, off in every release: keepsState).
+// and stays on the page (docs/urlstate.md, "Render keys").
 //
 // THE INVARIANT: A VALUE MOVES ONLY FROM A STATE TO ITSELF. The old entry
 // and the new entry at the same position of the region's list of States
@@ -16,28 +15,11 @@
 // the States' seeds; then each State the invariant allows takes the value
 // it had. The open dialogs and popovers, the focus and its selection are
 // kept by id (carryView.js), not the scroll.
-//
-// Where the server does not say it keeps them, a navigation that changes a
-// render key keeps nothing, as a fresh load.
 
-import { readKeepState } from "./bind.js";
 import { noteView, restoreView } from "./carryView.js";
 import { untracked } from "./reactive.js";
 import { readFlag, readQuery, stateSignals, withoutUrlState } from "./urlState.js";
 import { encodeValue, parseValueType, registryKey, sameEncoded, seedKeys, signalInfo, varied } from "./wire.js";
-
-/** keeps holds, per document, what keepsState read. */
-const keeps = new WeakMap();
-
-/**
- * keepsState reports whether the server of document keeps the page
- * region's States across a navigation that changes a render key: its
- * script element's mark (bind.js readKeepState), read once per document.
- */
-export const keepsState = (document) => {
-  if (!keeps.has(document)) keeps.set(document, readKeepState(document));
-  return keeps.get(document);
-};
 
 /**
  * viewStates returns the States of a page region its view rendered, whose
@@ -72,10 +54,9 @@ const valueAt = (url, key, { typeText, flag, initial }) => {
 /**
  * noteKeep returns what a navigation from the address from to the address
  * to keeps of region, the page region on screen of document (region.js
- * regionOf), before its swap: null unless the server keeps State
- * (keepsState), both name the same page (equal without the page's URL
- * state) with another value of some key, and the region's States are
- * known. Else { states, signals, changed, known, view,
+ * regionOf), before its swap: null unless both name the same page (equal
+ * without the page's URL state) with another value of some key, and the
+ * region's States are known. Else { states, signals, changed, known, view,
  * page, noted, dev }: the region's States, the signal of each the registry
  * holds by identity, the keys whose value changed, the keys the page binds,
  * the open dialogs and the focus (carryView.js noteView, without the
@@ -83,7 +64,7 @@ const valueAt = (url, key, { typeText, flag, initial }) => {
  * noted already, and dev.
  */
 export const noteKeep = (region, document, from, to, dev) => {
-  if (!keepsState(document) || region === null || (region.states ?? null) === null) return null;
+  if (region === null || (region.states ?? null) === null) return null;
   const entries = stateSignals(document, "q");
   const known = [...entries.keys()];
   if (from.origin !== to.origin || withoutUrlState(from, known) !== withoutUrlState(to, known)) return null;

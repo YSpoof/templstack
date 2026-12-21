@@ -3,7 +3,6 @@ package pages_test
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -49,7 +48,6 @@ func keepMarks(t *testing.T, path string) string {
 // given a signal whole and one given a constant, keepable.
 func TestKeepSitesEntries(t *testing.T) {
 	t.Cleanup(render.SwitchDev(true))
-	t.Cleanup(render.SwitchKeepState(true))
 	// top, fromPage; if: inIf, keepBox, inIfValue, inIfChildren; else:
 	// inElse, inElseValue, inElseChildren; two rows: inRow, keepBox,
 	// inRowValue, inRowChildren each; case 0: inCase, keepBox,
@@ -63,43 +61,23 @@ func TestKeepSitesEntries(t *testing.T) {
 // The States of KeepServer (keepserver.templ), which the server alone
 // renders: the top level's State keepable; those Go functions make, of
 // the .templ file and of a .go file, unknown; the component's in a case of
-// a type switch unknown, as under an if; the rows' unknown; the two a
+// a type switch unknown, as under an if; the rows' unknown; the one a
+// function literal that captured ctx renders for data, unknown: what it
+// renders is not known where it is called; the two a
 // component written in Go renders, unknown though it is given no data: what
 // it renders, and how often, is not known where it is called; a shard's own
 // State left out (its scope is the shard's); the component's at the top
-// level keepable.
+// level keepable; the first crumb's keepable, the two after a return in a
+// statement unknown; those of a template that loops through a goto, its
+// own and its component's twice, unknown; the children's a template
+// renders twice through a goto, unknown each time.
 func TestKeepServerEntries(t *testing.T) {
 	t.Cleanup(render.SwitchDev(true))
-	t.Cleanup(render.SwitchKeepState(true))
-	// top, made, fromGo, keepBox in the case, two rows, keepFeed's two
-	// keepCards, keepBox.
-	if got, want := keepMarks(t, "/keepserver?page=2"), "k"+"--"+"-"+"--"+"--"+"k"; got != want {
+	// top, made, fromGo, keepBox in the case, two rows, card's keepCard,
+	// keepFeed's two keepCards, keepBox, three crumbs, keepLoop's own and
+	// its keepBox twice, keepRepeat's children twice.
+	if got, want := keepMarks(t, "/keepserver?page=2"), "k"+"--"+"-"+"--"+"-"+"--"+"k"+"k--"+"---"+"--"; got != want {
 		t.Errorf("member k: %s, want %s", got, want)
-	}
-}
-
-// memberK is member k at the end of a table.
-var memberK = regexp.MustCompile(`,"k":\[.*?\]\]\}-->`)
-
-// With render.KeepState off, as in every release, a page that has a render
-// key and States writes neither member k nor the script element's mark:
-// its bytes are those it wrote before the feature; on, it differs by those
-// two alone.
-func TestKeepStateOff(t *testing.T) {
-	page := func(on bool) string {
-		t.Cleanup(render.SwitchKeepState(on))
-		doc := get(t, view.Handler(), "/keepsites?page=2")
-		return strings.ReplaceAll(doc, render.PageToken(doc), "TOKEN")
-	}
-	off, on := page(false), page(true)
-	if strings.Contains(off, `"k":`) || strings.Contains(off, "data-templstack-keepstate") {
-		t.Errorf("off: member k or the mark in %s", off)
-	}
-	if !strings.Contains(on, `,"k":[[`) || !strings.Contains(on, " data-templstack-keepstate") {
-		t.Errorf("on: no member k or no mark in %s", on)
-	}
-	if stripped := memberK.ReplaceAllString(strings.ReplaceAll(on, " data-templstack-keepstate", ""), "}-->"); stripped != off {
-		t.Errorf("on, without member k and the mark:\n%s\noff:\n%s", on, off)
 	}
 }
 
@@ -139,7 +117,6 @@ var keepForms = []struct {
 // without has no view.
 func TestKeepFormsEntries(t *testing.T) {
 	t.Cleanup(render.SwitchDev(true))
-	t.Cleanup(render.SwitchKeepState(true))
 	want, views := map[string]string{}, map[string]bool{}
 	for _, f := range keepForms {
 		if want[f.page] == "" {

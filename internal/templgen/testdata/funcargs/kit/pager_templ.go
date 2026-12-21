@@ -39,13 +39,16 @@ func Pager(count, current int, link func(page int) string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		for p := 1; p <= count; p++ {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<a href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var2 string
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(link(p))).ResolveURL(ctx)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templgen/testdata/funcargs/kit/pager.templ`, Line: 13, Col: 35}
 			}
@@ -84,6 +87,7 @@ func Pager(count, current int, link func(page int) string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</nav>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -148,13 +152,16 @@ func Toggled(link func(page int) string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		open := State(ctx, false)
+		templstackref.VaryIn(ctx)
 		if open.Get() {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<a href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var7 string
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(link(1))).ResolveURL(ctx)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templgen/testdata/funcargs/kit/pager.templ`, Line: 30, Col: 34}
 			}
@@ -167,6 +174,7 @@ func Toggled(link func(page int) string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		return nil
 	})
 }

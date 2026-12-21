@@ -1,0 +1,147 @@
+package seedrules
+
+import (
+	"strconv"
+	"strings"
+
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/seedrules/helpers"
+)
+
+// Keyed holds the seeds that read keys of URL state: each lists its keys.
+//
+//templstack:page
+templ Keyed() {
+	{{ id := Query(ctx, "id", 1) }}
+	{{ page := Query(ctx, "page", 1) }}
+	{{ q := Query(ctx, "q", "") }}
+	{{ open := QueryFlag(ctx, "open") }}
+	{{ next := Derived(ctx, id.Get()+1) }}
+	{{ drafted := Derived(ctx, draftFor(id.Get())) }}
+	{{ twice := Derived(ctx, next.Get()*2) }}
+	{{ sum := Derived(ctx, id.Get()+page.Get()) }}
+	{{ getID := State(ctx, id.Get()) }}
+	{{ peekID := State(ctx, id.Peek()) }}
+	{{ flag := State(ctx, open.Get()) }}
+	{{ viaFunc := State(ctx, draftFor(id.Peek())) }}
+	{{ viaClamp := State(ctx, clamp(page.Get(), 1, 10)) }}
+	{{ viaOtherPackage := State(ctx, helpers.Clamp(page.Get(), 1, 10)) }}
+	{{ viaDerived := State(ctx, next.Get()) }}
+	{{ viaDerivedFunc := State(ctx, drafted.Get()) }}
+	{{ viaDerivedOfDerived := State(ctx, twice.Get()) }}
+	{{ viaDerivedTwo := State(ctx, sum.Get()) }}
+	{{ twoKeys := State(ctx, id.Get()+page.Peek()) }}
+	{{ twoKeysInFunc := State(ctx, pair(id.Get(), q.Get())) }}
+	{{ twoKeysLive := LiveState(ctx, pair(page.Get(), q.Peek())) }}
+	{{ sameKeyTwice := State(ctx, id.Get()+id.Peek()) }}
+	<p>{ strconv.Itoa(getID.Get()) }</p>
+	<p>{ strconv.Itoa(peekID.Get()) }</p>
+	<p>{ strconv.FormatBool(flag.Get()) }</p>
+	<p>{ viaFunc.Get() }</p>
+	<p>{ strconv.Itoa(viaClamp.Get()) }</p>
+	<p>{ strconv.Itoa(viaOtherPackage.Get()) }</p>
+	<p>{ strconv.Itoa(viaDerived.Get()) }</p>
+	<p>{ viaDerivedFunc.Get() }</p>
+	<p>{ strconv.Itoa(viaDerivedOfDerived.Get()) }</p>
+	<p>{ strconv.Itoa(viaDerivedTwo.Get()) }</p>
+	<p>{ strconv.Itoa(twoKeys.Get()) }</p>
+	<p>{ twoKeysInFunc.Get() }</p>
+	<p>{ twoKeysLive.Get() }</p>
+	<p>{ strconv.Itoa(sameKeyTwice.Get()) }</p>
+}
+
+// Unknown holds what is not a key read in the seed, nor a constant: each
+// starts again on every render-key navigation.
+//
+//templstack:page
+templ Unknown() {
+	{{ id := Query(ctx, "id", 1) }}
+	{{ base := State(ctx, 0) }}
+	{{ v := id.Get() }}
+	{{ localCopy := State(ctx, draftFor(v)) }}
+	{{ peekOfState := State(ctx, base.Peek()) }}
+	{{ getOfState := State(ctx, base.Get()) }}
+	{{ mixed := State(ctx, id.Get()+base.Peek()) }}
+	<p>{ strconv.Itoa(base.Get()) }</p>
+	<p>{ localCopy.Get() }</p>
+	<p>{ strconv.Itoa(peekOfState.Get()) }</p>
+	<p>{ strconv.Itoa(getOfState.Get()) }</p>
+	<p>{ strconv.Itoa(mixed.Get()) }</p>
+}
+
+// UnknownCtx seeds from a helper given ctx.
+//
+//templstack:page
+templ UnknownCtx() {
+	{{ id := Query(ctx, "id", 1) }}
+	{{ withCtx := State(ctx, load(ctx, id.Get())) }}
+	<p>{ withCtx.Get() }</p>
+}
+
+// UnknownParam gives a key to a template as a parameter.
+//
+//templstack:page
+templ UnknownParam() {
+	{{ id := Query(ctx, "id", 1) }}
+	@Editor(id)
+}
+
+// Editor reads the key it is given as a parameter: the generator cannot
+// tell which key that is, so its State is unknown.
+templ Editor(id Signal[int]) {
+	{{ param := State(ctx, id.Get()) }}
+	{{ paramPeek := State(ctx, id.Peek()) }}
+	<p>{ strconv.Itoa(param.Get()) }</p>
+	<p>{ strconv.Itoa(paramPeek.Get()) }</p>
+}
+
+// Constant holds the seeds that read nothing that differs between renders:
+// kept, with no keys.
+//
+//templstack:page
+templ Constant() {
+	{{ literal := State(ctx, 0) }}
+	{{ text := State(ctx, "text") }}
+	{{ constant := State(ctx, start) }}
+	{{ arith := State(ctx, start+1) }}
+	{{ constFunc := State(ctx, clamp(start, 1, 10)) }}
+	{{ constOtherPackage := State(ctx, helpers.Clamp(start, 1, 10)) }}
+	<p>{ strconv.Itoa(literal.Get()) }</p>
+	<p>{ text.Get() }</p>
+	<p>{ strconv.Itoa(constant.Get()) }</p>
+	<p>{ strconv.Itoa(arith.Get()) }</p>
+	<p>{ strconv.Itoa(constFunc.Get()) }</p>
+	<p>{ strconv.Itoa(constOtherPackage.Get()) }</p>
+}
+
+// ConstantVar seeds from a package variable.
+//
+//templstack:page
+templ ConstantVar() {
+	{{ pkgVar := State(ctx, current) }}
+	<p>{ pkgVar.Get() }</p>
+}
+
+// ConstantData seeds from composite literals and from a field and a method
+// of a package variable.
+//
+//templstack:page
+templ ConstantData() {
+	{{ slice := State(ctx, []int{1, start}) }}
+	{{ composite := State(ctx, point{X: 1, Y: start}) }}
+	{{ pkgField := State(ctx, origin.X) }}
+	{{ pkgMethod := State(ctx, origin.Sum()) }}
+	<p>{ strconv.Itoa(len(slice.Get())) }</p>
+	<p>{ strconv.Itoa(composite.Get().X) }</p>
+	<p>{ strconv.Itoa(pkgField.Get()) }</p>
+	<p>{ strconv.Itoa(pkgMethod.Get()) }</p>
+}
+
+// ConstantStd seeds from a function of the standard library.
+//
+//templstack:page
+templ ConstantStd() {
+	{{ viaStdlib := State(ctx, strings.ToUpper("x")) }}
+	<p>{ viaStdlib.Get() }</p>
+}

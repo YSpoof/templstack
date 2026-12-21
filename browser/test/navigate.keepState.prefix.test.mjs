@@ -16,7 +16,7 @@ import { follow } from "../expr.js";
 
 /** view shows the page its view rendered, of /a?id=1. */
 const view = async (t) => {
-  const s = await setupView(t, { module: prefixView, dev: true, keepState: true });
+  const s = await setupView(t, { module: prefixView, dev: true });
   await follow("/a?id=1");
   await settle();
   return { doc: s.doc, go: (id) => s.click(id), renders: s.renders };

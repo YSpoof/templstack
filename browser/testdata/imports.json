@@ -625,8 +625,16 @@
       "signalTable.js",
       "shardMarker.js",
       "urlState.js",
-      "regionState.js",
       "regionState.js"
+    ],
+    "dynamic": []
+  },
+  "regionState.js": {
+    "static": [
+      "carryView.js",
+      "reactive.js",
+      "urlState.js",
+      "wire.js"
     ],
     "dynamic": []
   },
@@ -634,16 +642,6 @@
     "static": [
       "dom.js",
       "region.js"
-    ],
-    "dynamic": []
-  },
-  "regionState.js": {
-    "static": [
-      "bind.js",
-      "carryView.js",
-      "reactive.js",
-      "urlState.js",
-      "wire.js"
     ],
     "dynamic": []
   },

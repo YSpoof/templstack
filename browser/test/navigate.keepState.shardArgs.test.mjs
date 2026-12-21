@@ -81,7 +81,7 @@ const islandView = {
 };
 
 test("a view's island loads once, with the values it shows, whether its argument was kept or not", async (t) => {
-  const s = await setupView(t, { module: islandView, keepState: true, answer: (path) => (path.includes("/_templstack/shard/") ? [200, "text/html", "<span>menu</span>", "", { "X-Templstack-Token": "SHARDTOKENSHARDTOKENSHARD2" }] : undefined) });
+  const s = await setupView(t, { module: islandView, answer: (path) => (path.includes("/_templstack/shard/") ? [200, "text/html", "<span>menu</span>", "", { "X-Templstack-Token": "SHARDTOKENSHARDTOKENSHARD2" }] : undefined) });
   const go = async (act) => {
     const from = s.requests.length;
     await act();

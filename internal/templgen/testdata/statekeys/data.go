@@ -102,3 +102,36 @@ var discard io.Writer = io.Discard
 // noteOf renders Editor with ctx into a note: a Go function given the
 // template's ctx, whose render makes Editor's State.
 func noteOf(ctx context.Context) string { return toHTML(ctx, Editor("note")) }
+
+// cardKit holds a function that renders.
+type cardKit struct{ render func(string) string }
+
+// holder holds a ctx: its String renders Editor with it.
+type holder struct{ ctx context.Context }
+
+// String renders Editor with the ctx h holds.
+func (h holder) String() string { return noteOf(h.ctx) }
+
+// loadHolder returns a value that holds ctx.
+func loadHolder(ctx context.Context) holder { return holder{ctx} }
+
+// apply calls f with s.
+func apply(f func(string) string, s string) string { return f(s) }
+
+// record is data of a type that cannot hold a context.
+type record struct {
+	Title string
+	Count int
+}
+
+// Upper is the record's title in capitals.
+func (r record) Upper() string { return strings.ToUpper(r.Title) }
+
+// loadRecord loads the record id.
+func loadRecord(ctx context.Context, id int) record { return record{Title: docTitle(id)} }
+
+// drain calls the function ch holds with s.
+func drain(ch chan func(string) string, s string) string { return (<-ch)(s) }
+
+// deferredRows are the rows Deferred renders when it returns.
+func deferredRows() []string { return []string{"a", "b"} }

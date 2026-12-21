@@ -36,12 +36,14 @@ func Panel() templ.Component {
 		s := newStore(ctx)
 		templstackref.VaryOut(ctx)
 		sigs := []Signal[int]{State(ctx, 2)}
+		templstackref.VaryIn(ctx)
 		if s.Count().Get() > 0 {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p>positive</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		if sigs[0].Get() > 0 {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<p>positive</p>")
 			if templ_7745c5c3_Err != nil {
@@ -53,7 +55,9 @@ func Panel() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var2 string
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(s.Count().Get() > 1).Resolve(ctx)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templgen/testdata/golden/indirectstate/state.templ`, Line: 16, Col: 32}
 		}

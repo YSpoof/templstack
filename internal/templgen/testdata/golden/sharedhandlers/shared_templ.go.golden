@@ -356,7 +356,9 @@ func Page(rows []Row) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = templstackref.EffectRef("7570c97a.10", "7570c97a.11", func() any { return chosen.Get() }, func(c string) { markSeen() }, []any{chosen}, []any{seen}).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -424,7 +426,9 @@ func Page(rows []Row) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var5 string
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(label())
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templgen/testdata/golden/sharedhandlers/shared.templ`, Line: 58, Col: 13}
 		}

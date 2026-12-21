@@ -15,6 +15,8 @@ import (
 	"github.com/yspoof/templstack/rx"
 )
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 // URLPager is Pager with its links through templ.URL, which sanitises
 // them, as the migration guide writes it.
 func URLPager(count, current int, link func(page int) string) templ.Component {
@@ -38,13 +40,16 @@ func URLPager(count, current int, link func(page int) string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		for p := 1; p <= count; p++ {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<a href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var2 string
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.URL(link(p))).ResolveURL(ctx)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/kit/urlpager.templ`, Line: 14, Col: 31}
 			}
@@ -57,7 +62,9 @@ func URLPager(count, current int, link func(page int) string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var3 string
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression(link(p)).Resolve(ctx)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/kit/urlpager.templ`, Line: 14, Col: 49}
 			}
@@ -96,6 +103,7 @@ func URLPager(count, current int, link func(page int) string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		templstackref.VaryOut(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</nav>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

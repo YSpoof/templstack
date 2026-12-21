@@ -54,7 +54,6 @@ func seedTable(t *testing.T, render bool) string {
 // at any depth, is unknown. A render without a render key writes no member
 // k: its bytes are those of before.
 func TestSeedKeysMember(t *testing.T) {
-	t.Cleanup(irender.SwitchKeepState(true))
 	if got, want := seedTable(t, true), `"k":[["0:1","i","a1b2c3d4:0",[]],["0:2","t","a1b2c3d4:1",["q"]],["0:3","b","",null],["0:4","?","",null],["0:5","?","",null],["0:6","i","a1b2c3d4:2",null],["0:7","i","a1b2c3d4:3",null],["0:8","i","a1b2c3d4:4",[]]]}-->`; !strings.HasSuffix(got, want) {
 		t.Errorf("with a render key: %s, want the end %s", got, want)
 	}

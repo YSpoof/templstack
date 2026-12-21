@@ -1,6 +1,7 @@
 package statekeys
 
 import (
+	"context"
 	"strconv"
 
 	. "github.com/yspoof/templstack/rx"
@@ -13,8 +14,10 @@ func earlyOne() int {
 
 // Early returns early from a statement on some renders: the States
 // declared after the return exist on one render and not on another, so
-// they are unknown; the one before it, and one after a function literal's
-// own return, keep their form.
+// they are unknown, and the components rendered after it are wrapped, with
+// no children taking the wrapping back; the State before it, and one after
+// a function literal's own return, keep their form, and a component
+// rendered there is not wrapped.
 //
 //templstack:page
 templ Early() {
@@ -22,9 +25,111 @@ templ Early() {
 	{{ before := State(ctx, earlyOne()) }}
 	{{ twice := func(n int) int { return 2 * n }(3) }}
 	{{ afterLit := State(ctx, 1) }}
+	@Labeled("early")
 	{{ if page.Get() > 3 {
 	return nil
 } }}
 	{{ after := State(ctx, 0) }}
+	@Labeled("late")
+	@Framed("late") {
+		<i>late</i>
+	}
 	<p>{ strconv.Itoa(twice + before.Get() + afterLit.Get() + after.Get()) }</p>
 }
+
+// Crumb renders itself again until nextCrumb, given ctx, returns nil: the
+// return in a statement ends the recursion, whose depth follows the data,
+// so its call of itself is wrapped; its State, before the return, keeps
+// its form (the first crumb's is kept).
+templ Crumb() {
+	{{ open := State(ctx, false) }}
+	{{ n := nextCrumb(ctx); if n == nil { return nil } }}
+	<li>{ n.Name }</li>
+	<b>{ strconv.FormatBool(open.Get()) }</b>
+	@Crumb()
+}
+
+// Looped jumps back with a goto: what lies between the label and the goto
+// runs again, so the template is conditional as a whole: its State, before
+// the label, is unknown, and its component's call is wrapped.
+templ Looped() {
+	{{ looped := State(ctx, 0) }}
+	{{ i := looped.Peek() }}
+	{{ again: i++ }}
+	@Labeled("again")
+	{{ if i < 3 { goto again } }}
+}
+
+// Deferred renders Labeled once for each of its rows when it returns: a
+// defer in a statement runs after every structure's wrapping closed, so
+// the template is conditional as a whole, and from that statement on the
+// render says so until the template returns (the deferred renders run
+// inside it).
+templ Deferred() {
+	{{ kept := State(ctx, 0) }}
+	{{ for _, row := range deferredRows() { defer Labeled(row).Render(ctx, discard) } }}
+	<b>{ strconv.Itoa(kept.Get()) }</b>
+	@Labeled("after")
+}
+
+// Spawned renders Labeled in a goroutine: when it runs is not known, so
+// the template is conditional as a whole, as Deferred is.
+templ Spawned() {
+	{{ spawned := State(ctx, 0) }}
+	{{ go func() { _ = Labeled("bg").Render(ctx, discard) }() }}
+	<b>{ strconv.Itoa(spawned.Get()) }</b>
+	@Labeled("later")
+}
+
+// SameBlock declares a State in the statement of a one-line return, after
+// it: unknown by its position.
+templ SameBlock() {
+	{{ page := Query(ctx, "page", 1) }}
+	{{ if page.Get() > 5 { return nil }; same := State(ctx, 0) }}
+	<b>{ strconv.Itoa(same.Get()) }</b>
+}
+
+// Boxed returns early inside a component's children: the return ends the
+// children alone, so inside them its State is unknown and its component's
+// call wrapped, while the caller's State after the call keeps its form
+// and its component after it is not wrapped.
+templ Boxed() {
+	{{ page := Query(ctx, "page", 1) }}
+	@Framed("box") {
+		{{ if page.Get() > 3 { return nil } }}
+		{{ inChildren := State(ctx, 0) }}
+		<i>{ strconv.Itoa(inChildren.Get()) }</i>
+		@Labeled("inChildren")
+	}
+	{{ outside := State(ctx, 0) }}
+	<b>{ strconv.Itoa(outside.Get()) }</b>
+	@Labeled("outside")
+}
+
+// Repeated renders its children once for each item through a goto back to
+// a label: the children's render is wrapped, as a component's is.
+templ Repeated() {
+	{{ items := deferredRows() }}
+	{{ i := 0 }}
+	{{ again: i++ }}
+	{ children... }
+	{{ if i < len(items) { goto again } }}
+}
+
+// Cut renders its children after a return in a statement: wrapped.
+templ Cut() {
+	{{ if len(deferredRows()) > 3 { return nil } }}
+	{ children... }
+}
+
+// Whole renders its children with no exit: not wrapped.
+templ Whole() {
+	<div>{ children... }</div>
+}
+
+// crumb is one crumb of a trail.
+type crumb struct{ Name string }
+
+// nextCrumb returns the next crumb of the trail the render is at, nil at
+// its end.
+func nextCrumb(ctx context.Context) *crumb { return nil }

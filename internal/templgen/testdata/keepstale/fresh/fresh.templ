@@ -1,0 +1,13 @@
+package fresh
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Box holds a State of its own.
+templ Box() {
+	{{ open := State(ctx, false) }}
+	<b>{ strconv.FormatBool(open.Get()) }</b>
+}

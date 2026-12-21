@@ -39,3 +39,23 @@ func keepFeed() templ.Component {
 		return nil
 	})
 }
+
+// keepCrumbsKey is the key of the crumbs left in a render's context.
+type keepCrumbsKey struct{}
+
+// withKeepCrumbs returns ctx with a trail of n crumbs left
+// (keepserver.templ).
+func withKeepCrumbs(ctx context.Context, n int) context.Context {
+	return context.WithValue(ctx, keepCrumbsKey{}, &n)
+}
+
+// nextKeepCrumb takes one crumb of the trail of ctx and returns how many
+// were left, 0 at its end.
+func nextKeepCrumb(ctx context.Context) int {
+	left, _ := ctx.Value(keepCrumbsKey{}).(*int)
+	if left == nil || *left == 0 {
+		return 0
+	}
+	*left--
+	return *left + 1
+}

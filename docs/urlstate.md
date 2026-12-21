@@ -84,12 +84,15 @@ render key is a navigation in place to the same page, as between two
 addresses of one page with other path parameters: the page is fetched, or
 rendered by its view, for the new address, with its reads and its head,
 under the pending mark and after the leave guard's question; a fresh load of
-the address shows the same. Being a navigation, it resets what a fresh load
-resets: the page's `State`, an open dialog, a half-typed field that is not
-bound and the focus are those of a fresh load, and the window scrolls to the
-top unless the link says `data-templstack-noscroll`. A change of a key whose
-every use is followed keeps them all: a filter that must keep the page's
-state is read in markup.
+the address shows the same, but for the page's `State`: each one the
+framework can tell is the same `State` keeps its value, and the rest starts
+again from its seed (below, "The page's State across a render key"). Being a
+navigation, it resets the rest of what a fresh load resets: a half-typed field
+that is not bound, the refs, `on.Mount` and the effects (made anew), and the
+window scrolls to the top unless the link says `data-templstack-noscroll`. An
+open dialog or popover and the focus stay. A change of a key whose every use is
+followed keeps everything: a filter that must keep the page's state is read in
+markup.
 
 `Set` of a render key, from a handler or a bound field, writes the address
 and renders nothing, as for any key, so a search field keeps its focus while
@@ -111,6 +114,226 @@ then name the two ways out of a seed (`… (v.Get() in Results, the seed of a
 State): … when an Effect keeps that State current, seed it with v.Peek(),
 which the browser does not follow; or seed it with a constant and show a
 Derived that chooses between the kept value and the live one`).
+
+### The page's State across a render key
+
+A navigation that changes a render key renders the page again, on the server
+or by its view, and the page's `State` and `LiveState` keep their values where
+they can: a value moves only from a `State` to itself. The framework keeps a
+`State` when the template shows that it is the same `State` on both renders
+and that keeping it shows what a fresh load would; every other `State` starts
+again from its seed, as on a fresh load. It judges by the template, never by
+comparing values, so the rules below are the whole story.
+
+This holds for a link, a GET form, `ui.Go`, `ui.Replace`, back and forward
+between two addresses of one page that differ in the value of a `Query` or
+`QueryFlag` key of the page. Not touched: a navigation to another page, also
+to another address of the same route that differs in its path (`/item/1`,
+`/item/2`: put the id in the path and nothing is kept), `ui.RefreshPage`
+(`docs/refresh.md`), a change of keys the browser follows (nothing renders, so
+every `State` stays), a layout's `State` (kept across pages already,
+`docs/layouts.md`) and the `State` of a shard (`docs/shardstate.md`: the shards
+inside the page start again; one given a kept `State` as an argument asks once
+for its content when the value differs from the one the page rendered it
+with).
+
+Besides the `State`, the open dialogs and popovers and the focus and its
+selection are put back, as a refresh does, by an `id` that no other element of
+the page has. Not kept:
+the scroll, the refs, the text of a field that is not bound, and the
+effects, which are made anew; no effect runs for a kept or a restarted value,
+only for the next change.
+
+#### Which State is kept
+
+A `State` is kept when all of these hold:
+
+- **Written directly in a template's body**, not made by a Go function
+  (`func newOpen(ctx context.Context) rx.Signal[bool]` is one call for every
+  caller) or in a function literal.
+- **Reached the same way every time**: not in an `if`, `else`, `for`, `switch`
+  or type switch of a template, nor under Go control flow in a `{{ }}`
+  statement, nor after a `return` of its own function written in a `{{ }}`
+  statement (what is rendered after it, a component's `State` and the
+  children too, starts again; a `return` in a component's children ends only
+  the children: what follows the component in the caller is not affected). A
+  template, or a children block, whose `{{ }}` statements hold a `goto`, a
+  label, a `defer` or a `go` statement keeps nothing: everything in it starts
+  again. `{{ ctx, cancel := context.WithTimeout(ctx, d); defer cancel() }}` is
+  such a `defer`: every `State` of that template starts again; move the
+  timeout into a Go function. Plain markup in a structure costs nothing: a
+  loop over rows that declares no `State` and renders no component changes no
+  `State`.
+- **Used only where the browser follows it**: read in markup, a block, a
+  handler, a `Bind`, a shard's argument. Read in a `{{ }}` statement, as a
+  resource's argument or by a component that reads it so (the uses that make a
+  key a render key), the server's render shows the seed beside the kept value,
+  so it starts again.
+- **Of a type the page can send to the browser.**
+- **Seeded from constants, or from keys** (below).
+
+A seed is constant when it reads nothing but literals, constants and calls of
+package-level functions, of any package, on such values, and package variables
+with their fields and methods: `State(ctx, 0)`, `State(ctx, defaultText())`,
+`State(ctx, strings.ToUpper(prefix))`. Kept.
+
+A seed is keyed when it also reads a `Query` or `QueryFlag` of the page by a
+constant key, with `Get` or `Peek`, directly, through a `Derived` of it, or as
+the argument of a function. It starts again when one of its keys changed in the
+navigation and is kept when another changed:
+
+```templ
+{{ q := Query(ctx, "q", "") }}
+{{ page := Query(ctx, "page", 1) }}
+{{ draft := State(ctx, seedFor(q.Get())) }}
+{{ note := State(ctx, noteFor(page.Peek(), "x")) }}
+```
+
+A link that changes `q` gives `draft` its new seed and keeps `note`; one that
+changes only `page` keeps `draft` and starts `note` again. The `Get` or `Peek`
+of the key must be written in the seed itself, also as the argument of a
+package-level function whose other arguments are constants. Anything else
+starts again on every render-key navigation, never kept silently: a local copy
+(`{{ v := id.Get() }}` then `State(ctx, draftFor(v))`), a key given as a
+parameter, a resource's value, the `Peek` of another `State`, a field or a
+method of data, a helper given `ctx`. A `State` that another `State`'s seed
+reads (`base` in `State(ctx, base.Peek())`) starts again too: that read is one
+the browser does not follow.
+
+A component's `State` follows the same rules, and then the call matters.
+A call of a component written as a template is kept when it is given nothing
+that depends on the request: literals, constants, composite literals and
+conversions of them, a signal or a handle given whole (a `State`, a `Query`, a
+parameter of the template of either kind, a handle held in a package variable),
+the call of a component that is itself kept:
+
+```templ
+@Panel("notes")
+@Editor(id)
+@Toggle(open)
+```
+
+Given data, every `State` it renders, at any depth, starts again: a field or an
+element of data (`@Card(post)`, `@Row(items[i])`), a `Derived`, a package
+variable, what a function returns (`@Label(strconv.Itoa(n))`). The same call
+may show another record now. A component written in Go (`templ.ComponentFunc`,
+a method, a component of another module, a call of a function value, a local
+closure, in a statement or in text)
+starts everything it renders again, and what a component value renders
+(`@c`, `c` from a `{{ }}` statement) the same, whichever component it is. The
+children of a call of a template (`@Frame() { ... }`) are judged where they are
+written, also when the call is given data; the children given to a component
+written in Go start again.
+
+A signal seeded with what a Go function given `ctx` returned is data too, also
+given whole: after `{{ me := State(ctx, loadUser(ctx)) }}`, `@Profile(me)`
+starts the `State`s of `Profile` again. The same goes for a call, in a
+statement, a text or an attribute, of a Go function or method that is given
+`ctx`, a component, or a closure or value that holds `ctx`: what it renders
+starts again.
+
+```templ
+{{ card := func(p Post) string { return render(ctx, p) } }}
+<p>{ card(post) }</p>
+```
+
+| Where a `State` is written | What happens |
+|---|---|
+| page body, constant seed: `State(ctx, 0)` | kept |
+| page body, seed from a key: `State(ctx, seedFor(q.Get()))` | starts again when `q` changed, kept when another key changed |
+| page body, another seed: a parameter, a resource's value, a local copy of a key (`v := id.Get()`) | starts again |
+| body of a component called with constants or a signal whole: `@Editor(id)` | kept |
+| body of a component given data: `@Card(post)`, `@Row(items[i])`, or a signal seeded by a function of `ctx`: `@Profile(me)` | starts again |
+| `{ children... }` of a call of a template | judged where written |
+| a component written in Go, with its children, a component value `@c`, a call of a closure that holds `ctx` | starts again |
+| under `if`, `else`, `for`, `switch` of a template, or Go control flow of a `{{ }}` statement | starts again |
+| after a `return` of its own function in a `{{ }}` statement (one in a component's children ends only the children), or in a template or a children block whose statements hold a `goto`, a label, a `defer` or a `go` | starts again |
+| made by a Go function or in a function literal | starts again |
+| read in a `{{ }}` statement (`{{ n := count.Get() }}`), as a resource's argument, by a component that reads it so | starts again |
+| after the first place where the list of `State`s differs | starts again |
+
+The last row is the prefix rule. The page's `State`s are compared in render
+order with those of the last render, and keeping stops at the first place where
+they differ: a `State` that came or went before it (under a condition), another
+component at its place, another type, a list that got longer or shorter.
+Everything from there on starts again, because the same position may now stand
+for another `State` (two instances of one component shift together). A `State`
+that starts again by the rules above does not stop the rest: the walk goes on
+after it.
+
+```templ
+{{ id := Query(ctx, "id", 1) }}
+{{ pinned := isPinned(id.Get()) }}
+if pinned {
+	@PinnedNote()
+}
+@Details()
+```
+
+`PinnedNote` declares a `State`. From a pinned record to an unpinned one the
+`State` of `Details` is at another place in the list, so it starts again;
+between two pinned or two unpinned records it is kept. Declare the `State`s
+that come and go after the others (`@Details()` before the `if`) and they
+cost nothing.
+
+#### Starting again on purpose, and keeping on purpose
+
+One rule, with no switch: everything that can be kept is kept. Watch this:
+any `State` seeded with a constant, on the page or in a component given no
+data, keeps what was typed for record 1 when a link changes `?id=` to record 2.
+A page-level `{{ draft := State(ctx, "") }}` does it as much as this one, in a
+component:
+
+```templ
+templ Page() {
+	{{ id := Query(ctx, "id", 1) }}
+	{{ title := titleOf(id.Get()) }}
+	<h1>{ title }</h1>
+	<a href="?id=2">Next</a>
+	@Editor()
+}
+
+templ Editor() {
+	{{ draft := State(ctx, "") }}
+	<textarea { Bind(draft)... }></textarea>
+}
+```
+
+`id` is a render key and `Editor()` is given nothing, so the text typed for
+record 1 is still there under record 2. To start such a `State` again with each
+record:
+
+- seed it from the key where the key is declared: `{{ draft := State(ctx,
+  draftFor(id.Peek())) }}` or `State(ctx, seedFor(id.Get()))` in `Page`, a
+  function of the package called with the key's value. It then starts again
+  when `id` changed and is kept when another key (a pager's `page`) changed;
+- or give the component its data, `@Editor(doc)`: it starts again on every
+  render-key navigation, the pager's too;
+- or put the id in the path: another page keeps nothing.
+
+To keep a `State` across a pager click, write it at page level (or in a
+component given constants or a signal whole), seed it with a constant or
+with the keys that must restart it, read it in markup and set it in a handler
+or an `Effect`, and keep it out of every structure. A `State` read in a
+`{{ }}` statement starts again (`{{ n := count.Get() }}` makes `count` start
+from its seed on every render-key navigation, as the server's render read the
+seed there): read it in markup, in a block or in a `Derived` instead
+(`{{ twice := Derived(ctx, count.Get()*2) }}`).
+
+#### Seeing it
+
+`templstack generate -explain` lists the render keys of each page
+(above), not the `State`s: nothing says which one is kept or why one starts
+again, only the rules. In development mode (`TEMPLSTACK_DEV=1`, as `templstack
+dev` runs the application) the console says, once per page, when the list of
+`State`s differs from the last render's (`console.error`):
+
+```
+templstack: the State 0:3 of the page /a is the first that differs from the State at its place in the last render (a State declared under a condition before it came or went, or another component there): it and every State after it start again from their seeds across a navigation that changes a render key; declare the States under a condition after the others
+```
+
+`0:3` is the number of that `State` among the page's, in render order. A
+`State` that starts again by its seed, its place or its uses is not reported.
 
 ### Seeding from the address without a render key
 

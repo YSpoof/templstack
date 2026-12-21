@@ -59,11 +59,9 @@ const tokenOf = () => `TESTTOKENTESTTOKENTESTTO${String.fromCharCode(65 + (rende
 
 /**
  * frames gives each path its layout: /c/... another one, with another
- * frame digest. guard: the layout's guard is true. keepState: the
- * script element says the server keeps the page region's States
- * (data-templstack-keepstate, render.KeepState).
+ * frame digest. guard: the layout's guard is true.
  */
-export const layout = { guard: false, menu: "in", deferMenu: false, liveMenu: false, liveGen: 0, menuArgs: [], scroller: null, visitor: null, head: "head1", tableRegion: false, holdShard: false, shardStatus: 200, menuInput: false, menuStyle: null, holdLeave: false, extra: null, holdCalls: false, nestedLive: false, count: "0", parts: null, dev: false, keepState: false };
+export const layout = { guard: false, menu: "in", deferMenu: false, liveMenu: false, liveGen: 0, menuArgs: [], scroller: null, visitor: null, head: "head1", tableRegion: false, holdShard: false, shardStatus: 200, menuInput: false, menuStyle: null, holdLeave: false, extra: null, holdCalls: false, nestedLive: false, count: "0", parts: null, dev: false };
 
 /**
  * region returns the page region of path. With layout.tableRegion the
@@ -140,7 +138,6 @@ export const page = (text) => {
   const dev = parts === null && !layout.dev ? {} : { "data-templstack-dev": "test" };
   if (parts !== null) dev["data-templstack-frameparts"] = JSON.stringify(parts);
   if (how !== null) dev["data-templstack-flashed"] = "";
-  if (layout.keepState) dev["data-templstack-keepstate"] = "";
   const doc = makeDocument(
     h(
       "html",
@@ -185,7 +182,7 @@ export const page = (text) => {
  */
 export const setup = async (t, options = {}) => {
   log.length = 0;
-  Object.assign(layout, { guard: false, menu: "in", deferMenu: false, liveMenu: false, liveGen: 0, menuArgs: [], scroller: null, visitor: null, head: "head1", tableRegion: false, holdShard: false, shardStatus: 200, menuInput: false, menuStyle: null, holdLeave: false, extra: null, holdCalls: false, nestedLive: false, count: "0", parts: null, dev: false, keepState: false }, options);
+  Object.assign(layout, { guard: false, menu: "in", deferMenu: false, liveMenu: false, liveGen: 0, menuArgs: [], scroller: null, visitor: null, head: "head1", tableRegion: false, holdShard: false, shardStatus: 200, menuInput: false, menuStyle: null, holdLeave: false, extra: null, holdCalls: false, nestedLive: false, count: "0", parts: null, dev: false }, options);
   const own = options.answer ?? (() => undefined);
   const window = withOverflow(fakeWindow("/a"));
   options.before?.(window);

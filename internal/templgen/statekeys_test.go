@@ -162,7 +162,13 @@ func TestStateUsesFollowed(t *testing.T) {
 // varies. Only literals, constants, and composite literals and conversions
 // of them are render-invariant: not a package-level variable, nor what a
 // package-level function returns; a component's call that does not vary,
-// and a handle given whole, are not data.
+// and a handle given whole, are not data. In Carded, what may reach ctx
+// without being given it renders: a call of a function value, a call given
+// a closure that captured ctx or a channel it was sent on, a method of a
+// value built with ctx, a
+// template given whole a signal seeded with such a value; not a method of
+// a value whose type cannot hold a context, nor a call given a function
+// that holds no ctx, nor what a handler's function literal calls.
 func TestVaryingCalls(t *testing.T) {
 	files, _ := generateIn(t, NewRun(), "testdata/statekeys")
 	src := string(files["calls_templ.go"])
@@ -215,12 +221,83 @@ func TestVaryingCalls(t *testing.T) {
 	if strings.Contains(body, "defer templstackref.VaryIn(ctx)") {
 		t.Errorf("GoCalls: goRepeat's children take the wrapping back, though a Go component may render them more than once:\n%s", body)
 	}
+	_, body, _ = strings.Cut(src, "func Carded()")
+	body, _, _ = strings.Cut(body, "\nfunc ")
+	text := func(x string) string {
+		return `templ_7745c5c3_Var\d+, templ_7745c5c3_Err = templ\.JoinStringErrs\(` + regexp.QuoteMeta(x) + `\)`
+	}
+	element := func(id string) string {
+		return `\{\s+templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer\s+templ_7745c5c3_Buffer := templ\.GetBuffer\(\)\s+var templ_7745c5c3_ElementScripts \[\]templ\.ComponentScript\s+templ_7745c5c3_Err = templruntime\.WriteString\(templ_7745c5c3_Buffer, \d+, "<button id=\\"` + id + `\\""`
+	}
+	for re, want := range map[string]bool{
+		text("card(title)"): true,
+		`templ_7745c5c3_Err = templ\.Raw\(card\(title\)\)\.Render`: true,
+		text("kit.render(title)"):                                  true,
+		text(`byName["card"](title)`):                              true,
+		text("apply(card, title)"):                                 true,
+		text("held.String()"):                                      true,
+		text("named()"):                                            true,
+		text("loaded.String()"):                                    true,
+		text("rec.Upper()"):                                        false,
+		text("strconv.Itoa(func(n int) int { return 2 * n }(rec.Count))"): false,
+		text("strings.ToUpper(title)"):                                    false,
+		text("apply(strings.ToUpper, title)"):                             false,
+		text("drain(ch, title)"):                                          true,
+		element("literal"):                                                false,
+		`templ_7745c5c3_Err = Holding\(sealed\)\.Render`:                  true,
+		`templ_7745c5c3_Err = Holding\(plain\)\.Render`:                   false,
+	} {
+		at := regexp.MustCompile(`(templstackref\.VaryIn\(ctx\)\s+)?` + re).FindStringSubmatch(body)
+		switch {
+		case at == nil:
+			t.Errorf("Carded: no %s:\n%s", re, body)
+		case (at[1] != "") != want:
+			t.Errorf("Carded: %s wrapped %v, want %v", re, at[1] != "", want)
+		}
+	}
+}
+
+// TestVaryingStaleCallee generates testdata/keepstale/page alone: the
+// generated files of kit on disk are not what its template generates now
+// (an older Box's, without its loop's wrapping), so the program renders a
+// Box that does not say what it should: its call is wrapped, as a
+// component written in Go is; fresh.Box, whose files are current, is not.
+// With kit generated in the same run, before page as a run orders them by
+// their imports, the run writes kit's files: its call is not wrapped.
+func TestVaryingStaleCallee(t *testing.T) {
+	wrapped := func(dirs ...string) map[string]bool {
+		files, _ := generateIn(t, NewRun(), dirs...)
+		got := map[string]bool{}
+		for _, m := range regexp.MustCompile(`(templstackref\.VaryIn\(ctx\)\s+)?templ_7745c5c3_Err = (\w+)\.Box\(\)\.Render`).FindAllStringSubmatch(string(files["page_templ.go"]), -1) {
+			got[m[2]] = m[1] != ""
+		}
+		return got
+	}
+	const dir = "testdata/keepstale/"
+	if got, want := wrapped(dir+"page"), map[string]bool{"kit": true, "fresh": false}; !maps.Equal(got, want) {
+		t.Errorf("page alone: wrapped %v, want %v", got, want)
+	}
+	if got, want := wrapped(dir+"kit", dir+"page"), map[string]bool{"kit": false, "fresh": false}; !maps.Equal(got, want) {
+		t.Errorf("kit, then page: wrapped %v, want %v", got, want)
+	}
 }
 
 // TestStateAfterReturn generates testdata/statekeys: a State declared
 // after a return written in a statement of its template is unknown; one
 // before it (after a Go function's own return, earlier in the file), and
-// one after a function literal's own return, are not.
+// one after a function literal's own return, are not. A component rendered
+// after such a return is wrapped (Early's late ones, Crumb's call of
+// itself), and its children do not take the wrapping back; one before it
+// is not, nor are the caller's after a return in a component's children
+// (Boxed), which ends the children alone; a State in the statement of a
+// one-line return, after it, is unknown (SameBlock). A template whose
+// statements hold a goto (Looped), a defer (Deferred) or a go (Spawned) is
+// conditional as a whole: its State is unknown, its component's call
+// wrapped; from a defer's or a go's statement on, the render says so until
+// the template returns, so the deferred renders run inside it. The
+// children's render, which templ writes without a place in the template,
+// is wrapped as a component's is: in a template that jumps (Repeated),
+// after a return (Cut); not without an exit (Whole).
 func TestStateAfterReturn(t *testing.T) {
 	files, _ := generateIn(t, NewRun(), "testdata/statekeys")
 	src := string(files["early_templ.go"])
@@ -228,8 +305,52 @@ func TestStateAfterReturn(t *testing.T) {
 	for _, m := range regexp.MustCompile(`(?m)^\s*(\w+) := (templstackref\.SeedKeys\()?State\(`).FindAllStringSubmatch(src, -1) {
 		got[m[1]] = m[2] != ""
 	}
-	if want := map[string]bool{"before": true, "afterLit": true, "after": false}; !maps.Equal(got, want) {
+	if want := map[string]bool{"before": true, "afterLit": true, "after": false, "open": true, "looped": false, "kept": false, "spawned": false, "same": false, "inChildren": false, "outside": true}; !maps.Equal(got, want) {
 		t.Errorf("keepable: %v, want %v", got, want)
+	}
+	body := func(name string) string {
+		_, text, _ := strings.Cut(src, "func "+name+"()")
+		text, _, _ = strings.Cut(text, "\nfunc ")
+		return text
+	}
+	for _, c := range []struct {
+		name, call string
+		want       bool
+	}{
+		{"Early", `Labeled("early")`, false},
+		{"Early", `Labeled("late")`, true},
+		{"Early", `Framed("late")`, true},
+		{"Crumb", "Crumb()", true},
+		{"Looped", `Labeled("again")`, true},
+		{"Deferred", `Labeled("after")`, true},
+		{"Spawned", `Labeled("later")`, true},
+		{"Boxed", `Labeled("inChildren")`, true},
+		{"Boxed", `Labeled("outside")`, false},
+	} {
+		at := regexp.MustCompile(`(templstackref\.VaryIn\(ctx\)\s+)?templ_7745c5c3_Err = ` + regexp.QuoteMeta(c.call) + `\.Render`).FindStringSubmatch(body(c.name))
+		switch {
+		case at == nil:
+			t.Errorf("%s: no render of %s:\n%s", c.name, c.call, body(c.name))
+		case (at[1] != "") != c.want:
+			t.Errorf("%s: %s wrapped %v, want %v", c.name, c.call, at[1] != "", c.want)
+		}
+	}
+	if strings.Contains(body("Early"), "defer templstackref.VaryIn(ctx)") {
+		t.Errorf("Early: the children of a call after the return take the wrapping back:\n%s", body("Early"))
+	}
+	for name, want := range map[string]bool{"Repeated": true, "Cut": true, "Whole": false} {
+		at := regexp.MustCompile(`(templstackref\.VaryIn\(ctx\)\s+)?templ_7745c5c3_Err = templ_7745c5c3_Var\d+\.Render\(ctx, templ_7745c5c3_Buffer\)`).FindStringSubmatch(body(name))
+		switch {
+		case at == nil:
+			t.Errorf("%s: no render of the children:\n%s", name, body(name))
+		case (at[1] != "") != want:
+			t.Errorf("%s: the children's render wrapped %v, want %v", name, at[1] != "", want)
+		}
+	}
+	for name, stmt := range map[string]string{"Deferred": "for _, row := range deferredRows()", "Spawned": "go func()"} {
+		if !regexp.MustCompile(`templstackref\.VaryIn\(ctx\)\s+defer templstackref\.VaryOut\(ctx\)\s+(templstackref\.VaryIn\(ctx\)\s+)?` + regexp.QuoteMeta(stmt)).MatchString(body(name)) {
+			t.Errorf("%s: the render does not say so from %s until it returns:\n%s", name, stmt, body(name))
+		}
 	}
 }
 

@@ -27,9 +27,8 @@ import (
 // only, the page view the page region recorded and the region's reads, for
 // the browser's development check (RecordView); d, the descriptors of the
 // forms a render in the browser writes (formdesc.go); o, the failed
-// submission a 422 page shows (formoutcome.go); k, with KeepState on, on
-// a render that has a render key, every State of the page region
-// (keepMember). A signal entry is
+// submission a 422 page shows (formoutcome.go); k, on a render that has a
+// render key, every State of the page region (keepMember). A signal entry is
 // [id, TYPE, value] (with the binding of URL state, a snapshot or a storage
 // signal as a fourth member), a derived entry [id, "=", REF,
 // PAYLOAD] whose payload refers to the entries it captures. Each entry holds
@@ -138,14 +137,13 @@ func (rc *Context) PauseTable() (resume func()) {
 // the render's table: a signal of a shard scope that no marker captures is
 // written at the table's end, so the browser holds it and a shard request
 // sends it back; one of the page region is listed in member k
-// (keepMember) with typ, the type State declares it of, while KeepState is
-// on. A page signal, a render without a table and a paused one note
-// nothing.
+// (keepMember) with typ, the type State declares it of. A page signal, a
+// render without a table and a paused one note nothing.
 func (rc *Context) HoldState(id ID, c any, typ reflect.Type) {
 	if id.InShard() {
 		rc.Hold(c)
 	}
-	if t := rc.recording(); KeepState && t != nil && id.Instance == RegionInstance {
+	if t := rc.recording(); t != nil && id.Instance == RegionInstance {
 		t.states = append(t.states, regionState{id, c, typ, rc.varying > 0})
 	}
 }
@@ -170,9 +168,9 @@ type seed struct {
 
 // SeedKeys records that the State of identity id was declared at site and
 // that its seed reads the keys of URL state keys, none for a constant seed
-// (rx/ref SeedKeys), for member k: nothing while KeepState is off.
+// (rx/ref SeedKeys).
 func (rc *Context) SeedKeys(id ID, site string, keys []string) {
-	if t := rc.recording(); KeepState && t != nil {
+	if t := rc.recording(); t != nil {
 		if t.seeds == nil {
 			t.seeds = map[string]seed{}
 		}
@@ -198,10 +196,9 @@ func (rc *Context) HoldRenderKey(c any) {
 // reached the same way, once, is the same State on another render. A navigation that changes a render
 // key keeps their values by this list (browser/regionState.js). A State of
 // a type no entry can carry is listed with the type "?", which the browser
-// never keeps: the view lists it too. nil otherwise, and always with
-// KeepState off.
+// never keeps: the view lists it too. nil otherwise.
 func (t *table) keepMember() []jsontext.Value {
-	if !KeepState || !t.renderKey {
+	if !t.renderKey {
 		return nil
 	}
 	var entries []jsontext.Value

@@ -14,7 +14,6 @@ import { releaseTable } from "./signalTable.js";
 import { readShardMarker } from "./shardMarker.js";
 import { bindTableKeys } from "./urlState.js";
 import { carryKept, keptSignals, viewStates } from "./regionState.js";
-export { keepsState } from "./regionState.js"; // for runtime.js, whose imports stay those of before
 
 /**
  * regionMarker is the kind of the region's comments; regionScope the scope

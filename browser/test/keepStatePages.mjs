@@ -124,20 +124,18 @@ const answer = (url) => [200, "text/html", url.pathname + url.search];
 /**
  * history shows /a of the region fake in development mode, with the
  * region's extra nodes of extra, under the History driver: { doc, window,
- * go(id), back(), forward() }. keepState is what the page's script element
- * says (the region fake's layout.keepState): on for the feature's tests,
- * off as every released server.
+ * go(id), back(), forward() }.
  */
-export const history = async (t, extra, keepState = true) => {
-  const s = await setupHistory(t, { dev: true, extra, keepState, answer: (path, r) => answer(new URL(r.url)) });
+export const history = async (t, extra) => {
+  const s = await setupHistory(t, { dev: true, extra, answer: (path, r) => answer(new URL(r.url)) });
   return { doc: s.doc, window: s.window, requests: s.requests, go: (id) => s.click(id), back: () => s.window.history.back(), forward: () => s.window.history.forward() };
 };
 
 /** api shows /a the same way under the Navigation API driver. */
-export const api = async (t, extra, keepState = true) => {
+export const api = async (t, extra) => {
   log.length = 0;
-  Object.assign(layout, { dev: true, extra, keepState });
-  t.after(() => Object.assign(layout, { dev: false, extra: null, keepState: false }));
+  Object.assign(layout, { dev: true, extra });
+  t.after(() => Object.assign(layout, { dev: false, extra: null }));
   const current = { owner: null };
   const s = await setupApi(t, {
     pageOf: page,

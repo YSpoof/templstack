@@ -1,0 +1,24 @@
+package kit
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Box holds a State of its own, and renders Mark in a loop. Its generated
+// files on disk are those of an older Box, without the loop, so they lack
+// the loop's wrapping: Box is stale, and its callers wrap its call.
+templ Box() {
+	{{ open := State(ctx, false) }}
+	<b>{ strconv.FormatBool(open.Get()) }</b>
+	for range 2 {
+		@Mark()
+	}
+}
+
+// Mark holds a State of its own.
+templ Mark() {
+	{{ shut := State(ctx, false) }}
+	<i>{ strconv.FormatBool(shut.Get()) }</i>
+}

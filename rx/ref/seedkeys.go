@@ -14,10 +14,10 @@ import (
 // site is the call's place, "HASH:N" (a hash of its package's import path
 // and its template's name, and its order among that template's State
 // calls): a State keeps a value only from one declared at the same site.
-// With render.KeepState on, a State of the page region keeps its value
-// across a navigation that changes a render key unless its seed reads a
-// key that changed; one without this form starts again from its seed on
-// every such navigation (browser/regionState.js). Off, it records only.
+// A State of the page region keeps its value across a navigation that
+// changes a render key unless its seed reads a key that changed; one
+// without this form starts again from its seed on every such navigation
+// (docs/urlstate.md, "The page's State across a render key").
 func SeedKeys[T any](s rx.Signal[T], site string, keys ...string) rx.Signal[T] {
 	if rc, ok := link.Owner(s); ok {
 		if id, _, ok := render.SignalOf(s); ok {

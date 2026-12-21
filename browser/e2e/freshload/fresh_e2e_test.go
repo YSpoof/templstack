@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/yspoof/templstack/internal/render"
 	"github.com/yspoof/templstack/ui"
 )
 
@@ -258,38 +257,7 @@ func arrival(link string) []freshStep {
 // and field values equal those of the address loaded fresh in a tab of its
 // own browser context. Both with navigations rendered by the server (the
 // default) and by the pages' views (ui.ServerNavigation(false)).
-// It checks the feature render.KeepState turns on, off in every release:
-// a navigation that changes a render key keeps the page's State.
 func TestFreshLoad(t *testing.T) {
-	t.Cleanup(render.SwitchKeepState(true))
-	freshModes(t, freshPages)
-}
-
-// With render.KeepState off, as in every release, a navigation that
-// changes a render key keeps nothing: the list's counter and panel, set
-// before a pager link, are back at their seeds after it, as a fresh load
-// shows them.
-func TestFreshLoadKeepStateOff(t *testing.T) {
-	t.Cleanup(render.SwitchKeepState(false))
-	freshModes(t, []freshPage{{name: "list", link: "toList", steps: []freshStep{
-		{name: "more", act: `document.getElementById("listMore").click()`, wait: "local"},
-		{name: "open the panel", act: `document.getElementById("panelToggle").click()`, wait: "local"},
-		click("pager 2", "page2"),
-	}, check: func(t *testing.T, shots map[string]freshShot) {
-		for name, want := range map[string][]string{
-			"open the panel": {"listCount count 1", "listNote ", "listDraft draft", "listPicked picked", "panelOpen panel true"},
-			"pager 2":        {"listCount count 0", "listNote ", "listDraft draft", "listPicked picked", "panelOpen panel false"},
-		} {
-			if got := shots[name].Locals; !slices.Equal(got, want) {
-				t.Errorf("after %s the local state is %q, want %q", name, got, want)
-			}
-		}
-	}}})
-}
-
-// freshModes runs the click path of each of pages, with navigations
-// rendered by the server and by the pages' views.
-func freshModes(t *testing.T, pages []freshPage) {
 	for _, mode := range []struct {
 		name   string
 		server bool
@@ -302,7 +270,7 @@ func freshModes(t *testing.T, pages []freshPage) {
 			defer srv.Close()
 			b := startBrowser(t, 80*time.Second)
 			fresh := b.isolated(t)
-			for _, page := range pages {
+			for _, page := range freshPages {
 				t.Run(page.name, func(t *testing.T) {
 					clicks := b.open(t, "", freshDriver)
 					defer clicks.close(t)

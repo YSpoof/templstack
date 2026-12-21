@@ -15,7 +15,7 @@ import { follow } from "../expr.js";
 
 /** view shows a page module rendered, of /a. */
 const view = async (t, module = placesView) => {
-  const s = await setupView(t, { module, dev: true, keepState: true });
+  const s = await setupView(t, { module, dev: true });
   await follow("/a?mode=notes");
   await settle();
   return { doc: s.doc, go: (id) => s.click(id), renders: s.renders };

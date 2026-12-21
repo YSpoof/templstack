@@ -10,9 +10,14 @@ import (
 // KeepServer reads its URL state page in a statement (a render key), so its
 // table lists the States of its region (member k): one at the top level, a
 // component that declares one in each case of a type switch, States Go
-// functions make, of this file and of a .go file, a component written in Go
-// that renders a component with a State once for each item of a list, and
-// a shard with a State of its own, which member k leaves out. A type switch and a Go
+// functions make, of this file and of a .go file, a component with a State
+// rendered through a function literal that captured ctx, a component
+// written in Go that renders a component with a State once for each item
+// of a list, and
+// a shard with a State of its own, which member k leaves out, then a
+// trail of crumbs that a return in a statement ends, a loop of a goto, and
+// children a goto renders twice.
+// A type switch and a Go
 // function's State keep the page on the server: no view to compare, so
 // keepsites_test.go reads its member k.
 //
@@ -36,9 +41,39 @@ templ KeepServer() {
 		{{ inRow := newKeepOpen(ctx) }}
 		<p>{ strconv.FormatBool(inRow.Get()) }</p>
 	}
+	{{ card := func(title string) string { h, _ := templ.ToGoHTML(ctx, keepCard(title)); return string(h) } }}
+	@templ.Raw(card(strconv.Itoa(n)))
 	@keepFeed()
 	@keepShard.Component()
 	@keepBox()
+	{{ ctx = withKeepCrumbs(ctx, 2) }}
+	@keepCrumb()
+	@keepLoop()
+	@keepRepeat() {
+		{{ repeated := State(ctx, false) }}
+		<p>{ strconv.FormatBool(repeated.Get()) }</p>
+	}
+}
+
+// keepCrumb renders itself again until nextKeepCrumb, given ctx, says the
+// trail ends: a return in a statement ends the recursion, whose depth
+// follows the data, so its call of itself is wrapped: the first crumb's
+// State keepable, the others' unknown.
+templ keepCrumb() {
+	{{ open := State(ctx, false) }}
+	{{ n := nextKeepCrumb(ctx); if n == 0 { return nil } }}
+	<li>{ strconv.Itoa(n) } { strconv.FormatBool(open.Get()) }</li>
+	@keepCrumb()
+}
+
+// keepLoop renders keepBox twice through a goto back to a label: the
+// template is conditional as a whole, its own State and keepBox's unknown.
+templ keepLoop() {
+	{{ looped := State(ctx, 0) }}
+	{{ i := looped.Peek() }}
+	{{ again: i++ }}
+	@keepBox()
+	{{ if i < 2 { goto again } }}
 }
 
 // KeepShardBody is a shard's component with its own State: of the shard's
@@ -52,4 +87,14 @@ templ KeepShardBody() {
 // call for every caller.
 func newKeepOpen(ctx context.Context) Signal[bool] {
 	return State(ctx, false)
+}
+
+// keepRepeat renders its children twice through a goto back to a label:
+// the children's State, its caller's, made at one site on each pass, is
+// unknown.
+templ keepRepeat() {
+	{{ i := 0 }}
+	{{ again: i++ }}
+	{ children... }
+	{{ if i < 2 { goto again } }}
 }

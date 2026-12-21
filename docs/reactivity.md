@@ -52,9 +52,10 @@ belongs to the render that created it, so create it in the template, not in a
 package variable or a cached component`. This holds for `Bind`, `BindGroup`,
 `Derived`, `Effect` and every reactive expression.
 
-A navigation that changes a render key of the page renders it again, and
-its `State` values start again from their seeds, as on a fresh load: see
-`docs/urlstate.md`, "Render keys".
+A navigation that changes a render key of the page renders it again and keeps
+each `State` the framework can tell is the same `State`; the rest starts again
+from its seed, as on a fresh load: see `docs/urlstate.md`, "The page's State
+across a render key".
 
 A page or shard answer writes the value of each signal, derived value and form
 its bindings capture once, however many markers capture it: the markers refer

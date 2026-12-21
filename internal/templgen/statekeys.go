@@ -31,7 +31,9 @@ import (
 //     a Go function makes is one call for every caller;
 //   - not under Go control flow of a {{ }} statement, nor in a body of a
 //     template's if, for, switch or type switch, nor after a return
-//     written in a statement of its template (conditional); one made
+//     written in a statement of its template, nor in a template whose
+//     statements hold a goto, a label, a defer or a go (conditional); one
+//     made
 //     while such a structure runs, at any depth of component calls, is
 //     made unknown by the render itself: each structure that holds a
 //     State, a component call, the children or a component value says so
@@ -206,8 +208,10 @@ func (r *rewriter) declaredBy(v *types.Var) ast.Expr {
 // a {{ }} statement (an if, a for, a switch, a select or a function literal
 // whose keyword is template text) or in a body of a template's structure
 // (templateStructure), which the render would say too (varyEdits), or
-// after a return written in a statement of its template (returnsBefore):
-// either way, not reached once by the same path.
+// after a return written in a statement of its template, or anywhere in
+// one whose statements hold a goto, a label, a defer or a go (exits):
+// either way,
+// not reached once by the same path.
 func (r *rewriter) conditional(call *ast.CallExpr) bool {
 	var stack, path []ast.Node
 	ast.Inspect(r.ast, func(n ast.Node) bool {
@@ -237,34 +241,83 @@ func (r *rewriter) conditional(call *ast.CallExpr) bool {
 			return true
 		}
 	}
-	for _, n := range path {
-		if fd, ok := n.(*ast.FuncDecl); ok {
-			return r.returnsBefore(fd, call.Pos())
-		}
-	}
-	return false
+	return r.exits()(call.Pos())
 }
 
-// returnsBefore reports whether fn, the function call stands in, holds a
-// return written in a {{ }} statement before pos, outside the function
-// literals written there: a render may end there, so a State declared
-// after it exists on one render and not on another.
-func (r *rewriter) returnsBefore(fn ast.Node, pos token.Pos) bool {
-	found := false
+// exits returns a function that reports whether control may leave or
+// repeat, before pos, what runs pos: the function of the template, or of
+// the children pos stands in, or any function around that one (firstExit,
+// judged once for each). A return in a component's children ends the
+// children alone.
+func (r *rewriter) exits() func(pos token.Pos) bool {
+	memo := map[ast.Node]token.Pos{}
+	return func(pos token.Pos) bool {
+		fd := r.funcDeclAt(pos)
+		if fd == nil {
+			return false
+		}
+		found := false
+		ast.Inspect(fd, func(n ast.Node) bool {
+			if found || n == nil || pos < n.Pos() || pos >= n.End() {
+				return false
+			}
+			switch n.(type) {
+			case *ast.FuncLit:
+				if r.inSource(n) {
+					return false // a literal written in the template: its own
+				}
+			case *ast.FuncDecl:
+			default:
+				return true
+			}
+			exit, ok := memo[n]
+			if !ok {
+				exit = r.firstExit(n)
+				memo[n] = exit
+			}
+			found = exit.IsValid() && exit < pos
+			return !found
+		})
+		return found
+	}
+}
+
+// firstExit returns where fn, the function of a template or of its
+// children, may first stop running its body straight through: the start of
+// fn when a {{ }} statement holds a goto or a label, which may run any
+// part of it again or skip it, or a defer or a go, whose render runs when
+// fn returns, or at any time (varyEdits says so until fn returns); else
+// the first return written in a
+// statement, after which it may end; NoPos for none. The function literals
+// in it are not fn's: those written there (handlers, helpers) return and
+// jump on their own, templ's (children) are judged apart.
+func (r *rewriter) firstExit(fn ast.Node) token.Pos {
+	exit, jumps := token.NoPos, false
 	ast.Inspect(fn, func(n ast.Node) bool {
-		if found || n == nil || n.Pos() >= pos {
+		if jumps || n == nil {
 			return false
 		}
 		_, written := r.f.sourcePosition(r.pkg.Fset.Position(n.Pos()))
-		switch n.(type) {
+		switch n := n.(type) {
 		case *ast.FuncLit:
-			return !written
+			return n == fn
 		case *ast.ReturnStmt:
-			found = written
+			if written && !exit.IsValid() {
+				exit = n.Pos()
+			}
+		case *ast.LabeledStmt:
+			jumps = written
+		case *ast.BranchStmt:
+			jumps = written && n.Tok == token.GOTO
+		case *ast.DeferStmt, *ast.GoStmt:
+			jumps = written
 		}
-		return !found
+		return !jumps
 	})
-	return found
+	if jumps {
+		return fn.Pos()
+	}
+	return exit
 }
 
 // stateEdits returns the edits that write each classified State and

@@ -531,7 +531,6 @@ type result struct {
 // server.
 func TestPagesCoherence(t *testing.T) {
 	t.Cleanup(render.SwitchDev(true))
-	t.Cleanup(render.SwitchKeepState(true)) // the region's States of member k and of the view compared
 	pages, views, reads, exprs := load(t, view.Handler())
 	results := runNode(t, pages, views, reads, exprs)
 	heads := 0

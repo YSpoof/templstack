@@ -1,0 +1,13 @@
+package page
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/keepstale/fresh"
+	"github.com/yspoof/templstack/internal/templgen/testdata/keepstale/kit"
+)
+
+// Boxes calls kit.Box, whose generated files on disk are not what its
+// template generates now, and fresh.Box, whose files are.
+templ Boxes() {
+	@kit.Box()
+	@fresh.Box()
+}

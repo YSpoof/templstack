@@ -23,9 +23,14 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 // KeepServer reads its URL state page in a statement (a render key), so its
 // table lists the States of its region (member k): one at the top level, a
 // component that declares one in each case of a type switch, States Go
-// functions make, of this file and of a .go file, a component written in Go
-// that renders a component with a State once for each item of a list, and
-// a shard with a State of its own, which member k leaves out. A type switch and a Go
+// functions make, of this file and of a .go file, a component with a State
+// rendered through a function literal that captured ctx, a component
+// written in Go that renders a component with a State once for each item
+// of a list, and
+// a shard with a State of its own, which member k leaves out, then a
+// trail of crumbs that a return in a statement ends, a loop of a goto, and
+// children a goto renders twice.
+// A type switch and a Go
 // function's State keep the page on the server: no view to compare, so
 // keepsites_test.go reads its member k.
 //
@@ -64,7 +69,7 @@ func KeepServer() templ.Component {
 		var templ_7745c5c3_Var2 string
 		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(strconv.Itoa(n))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/keepserver.templ`, Line: 27, Col: 21}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/keepserver.templ`, Line: 32, Col: 21}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
 		if templ_7745c5c3_Err != nil {
@@ -82,7 +87,9 @@ func KeepServer() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = templstackref.TextRef("166753a6.1", strconv.FormatBool(made.Get()), made).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -90,7 +97,9 @@ func KeepServer() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = templstackref.TextRef("166753a6.2", strconv.FormatBool(fromGo.Get()), fromGo).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -113,7 +122,7 @@ func KeepServer() templ.Component {
 			var templ_7745c5c3_Var3 string
 			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(v)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/keepserver.templ`, Line: 32, Col: 9}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/keepserver.templ`, Line: 37, Col: 9}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 			if templ_7745c5c3_Err != nil {
@@ -138,7 +147,9 @@ func KeepServer() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templstackref.VaryIn(ctx)
 			templ_7745c5c3_Err = templstackref.TextRef("166753a6.3", strconv.FormatBool(inRow.Get()), inRow).Render(ctx, templ_7745c5c3_Buffer)
+			templstackref.VaryOut(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -148,6 +159,15 @@ func KeepServer() templ.Component {
 			}
 		}
 		templstackref.VaryOut(ctx)
+		templstackref.VaryIn(ctx)
+		card := func(title string) string { h, _ := templ.ToGoHTML(ctx, keepCard(title)); return string(h) }
+		templstackref.VaryOut(ctx)
+		templstackref.VaryIn(ctx)
+		templ_7745c5c3_Err = templ.Raw(card(strconv.Itoa(n))).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		templstackref.VaryIn(ctx)
 		templ_7745c5c3_Err = keepFeed().Render(ctx, templ_7745c5c3_Buffer)
 		templstackref.VaryOut(ctx)
@@ -161,6 +181,149 @@ func KeepServer() templ.Component {
 		templ_7745c5c3_Err = keepBox().Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
+		}
+		templstackref.VaryIn(ctx)
+		ctx = withKeepCrumbs(ctx, 2)
+		templstackref.VaryOut(ctx)
+		templ_7745c5c3_Err = keepCrumb().Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = keepLoop().Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Var4 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			repeated := templstackref.SeedKeys(State(ctx, false), "ff5eafc1:1")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<p>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templstackref.TextRef("166753a6.4", strconv.FormatBool(repeated.Get()), repeated).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "</p>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = keepRepeat().Render(templ.WithChildren(ctx, templ_7745c5c3_Var4), templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
+// keepCrumb renders itself again until nextKeepCrumb, given ctx, says the
+// trail ends: a return in a statement ends the recursion, whose depth
+// follows the data, so its call of itself is wrapped: the first crumb's
+// State keepable, the others' unknown.
+func keepCrumb() templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		open := templstackref.SeedKeys(State(ctx, false), "8ada89c9:0")
+		templstackref.VaryIn(ctx)
+		n := nextKeepCrumb(ctx)
+		templstackref.VaryOut(ctx)
+		if n == 0 {
+			return nil
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<li>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var6 string
+		templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(strconv.Itoa(n))
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/keepserver.templ`, Line: 65, Col: 22}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, " ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templstackref.VaryIn(ctx)
+		templ_7745c5c3_Err = templstackref.TextRef("166753a6.5", strconv.FormatBool(open.Get()), open).Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</li>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templstackref.VaryIn(ctx)
+		templ_7745c5c3_Err = keepCrumb().Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
+// keepLoop renders keepBox twice through a goto back to a label: the
+// template is conditional as a whole, its own State and keepBox's unknown.
+func keepLoop() templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		looped := State(ctx, 0)
+		i := looped.Peek()
+	again:
+		i++
+		templstackref.VaryIn(ctx)
+		templ_7745c5c3_Err = keepBox().Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if i < 2 {
+			goto again
 		}
 		return nil
 	})
@@ -186,15 +349,15 @@ func KeepShardBody() templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		inShard := templstackref.SeedKeys(State(ctx, 0), "9bef411e:0")
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("166753a6.4", strconv.Itoa(inShard.Get()), inShard).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("166753a6.6", strconv.Itoa(inShard.Get()), inShard).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -208,10 +371,47 @@ func newKeepOpen(ctx context.Context) Signal[bool] {
 	return State(ctx, false)
 }
 
+// keepRepeat renders its children twice through a goto back to a label:
+// the children's State, its caller's, made at one site on each pass, is
+// unknown.
+func keepRepeat() templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		templ_7745c5c3_Var9 := templ.GetChildren(ctx)
+		ctx = templ.ClearChildren(ctx)
+		i := 0
+	again:
+		i++
+		templstackref.VaryIn(ctx)
+		templ_7745c5c3_Err = templ_7745c5c3_Var9.Render(ctx, templ_7745c5c3_Buffer)
+		templstackref.VaryOut(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if i < 2 {
+			goto again
+		}
+		return nil
+	})
+}
+
 var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of keepserver.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("166753a6", "[[(top) => $.itoa(top.get()), [\"si\"]], [(made) => $.formatBool(made.get()), [\"sb\"]], [(fromGo) => $.formatBool(fromGo.get()), [\"sb\"]], [(inRow) => $.formatBool(inRow.get()), [\"sb\"]], [(inShard) => $.itoa(inShard.get()), [\"si\"]]]")
-	templstackref.RegisterCaptures("166753a6", [][]string{{"si"}, {"sb"}, {"sb"}, {"sb"}, {"si"}})
+	templstackui.RegisterScript("166753a6", "[[(top) => $.itoa(top.get()), [\"si\"]], [(made) => $.formatBool(made.get()), [\"sb\"]], [(fromGo) => $.formatBool(fromGo.get()), [\"sb\"]], [(inRow) => $.formatBool(inRow.get()), [\"sb\"]], [(repeated) => $.formatBool(repeated.get()), [\"sb\"]], [(open) => $.formatBool(open.get()), [\"sb\"]], [(inShard) => $.itoa(inShard.get()), [\"si\"]]]")
+	templstackref.RegisterCaptures("166753a6", [][]string{{"si"}, {"sb"}, {"sb"}, {"sb"}, {"sb"}, {"sb"}, {"si"}})
 }

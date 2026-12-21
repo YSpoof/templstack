@@ -15,7 +15,7 @@ const arrange = async (t, dev = false) => {
   const original = console.error;
   console.error = (...args) => errors.push(args.map(String).join(" "));
   t.after(() => (console.error = original));
-  const s = await setup(t, { module: keepView, dev, keepState: true });
+  const s = await setup(t, { module: keepView, dev });
   const step = async (act) => {
     await act();
     await settle();

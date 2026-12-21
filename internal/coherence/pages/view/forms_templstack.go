@@ -19,7 +19,7 @@ func init() {
 		"github.com/yspoof/templstack/internal/coherence/pages/view.FormsPage":            "3934579f",
 		"github.com/yspoof/templstack/internal/coherence/pages/view.Home":                 "184a7305",
 		"github.com/yspoof/templstack/internal/coherence/pages/view.KeepForms":            "3e324ee0",
-		"github.com/yspoof/templstack/internal/coherence/pages/view.KeepShardBody":        "2e4fbce2",
+		"github.com/yspoof/templstack/internal/coherence/pages/view.KeepShardBody":        "ebbafc4f",
 		"github.com/yspoof/templstack/internal/coherence/pages/view.KeepSites":            "332a555e",
 		"github.com/yspoof/templstack/internal/coherence/pages/view.LateCapture":          "dd1f1fc3",
 		"github.com/yspoof/templstack/internal/coherence/pages/view.Later":                "8364e03d",

@@ -2,7 +2,9 @@ package statekeys
 
 import (
 	"strconv"
+	"strings"
 
+	"github.com/yspoof/templstack/on"
 	. "github.com/yspoof/templstack/rx"
 	"github.com/yspoof/templstack/ui"
 )
@@ -173,4 +175,55 @@ templ Helped() {
 	<p>{ note } { q.Get() }</p>
 	<i>{ noteOf(ctx) }</i>
 	@templ.Raw(noteOf(ctx))
+}
+
+// Carded renders Editor through what holds its ctx without being given it:
+// a function literal that captured ctx, called directly, in templ.Raw, from
+// a struct's field, from a map, given to a Go function, sent on a channel,
+// or as a method value bound earlier (not in a handler's function literal,
+// which runs on the event); a value built with ctx (a composite literal, what a
+// Go function given ctx returns) whose method is called; and a signal of
+// such a value given whole. Each is wrapped. A value of a type that cannot
+// hold a context (rec), a function literal called where it is written, and
+// a function given data or a function that holds no ctx are not.
+//
+//templstack:page
+templ Carded() {
+	{{ id := Query(ctx, "id", 1) }}
+	{{ title := docTitle(id.Get()) }}
+	{{ card := func(t string) string { return toHTML(ctx, Editor(t)) } }}
+	{{ kit := cardKit{render: card} }}
+	{{ byName := map[string]func(string) string{"card": card} }}
+	{{ held := holder{ctx: ctx} }}
+	{{ named := held.String }}
+	{{ loaded := loadHolder(ctx) }}
+	{{ rec := loadRecord(ctx, id.Get()) }}
+	{{ sealed := State(ctx, holder{ctx: ctx}) }}
+	{{ plain := State(ctx, holder{}) }}
+	{{ ch := make(chan func(string) string, 1) }}
+	{{ ch <- card }}
+	{{ ping := func() {} }}
+	<p>{ card(title) }</p>
+	@templ.Raw(card(title))
+	<i>{ kit.render(title) }</i>
+	<i>{ byName["card"](title) }</i>
+	<i>{ apply(card, title) }</i>
+	<i>{ held.String() }</i>
+	<i>{ named() }</i>
+	<i>{ loaded.String() }</i>
+	<i>{ rec.Upper() }</i>
+	<i>{ strconv.Itoa(func(n int) int { return 2 * n }(rec.Count)) }</i>
+	<i>{ strings.ToUpper(title) }</i>
+	<i>{ apply(strings.ToUpper, title) }</i>
+	<i>{ drain(ch, title) }</i>
+	<button id="literal" { on.Click(func() { ping() })... }>literal</button>
+	@Holding(sealed)
+	@Holding(plain)
+}
+
+// Holding shows the value of the signal it is given whole.
+templ Holding(s Signal[holder]) {
+	{{ mine := State(ctx, 0) }}
+	{{ h := s.Peek() }}
+	<i>{ h.String() } { strconv.Itoa(mine.Get()) }</i>
 }
