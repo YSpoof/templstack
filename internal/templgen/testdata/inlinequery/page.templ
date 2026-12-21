@@ -36,13 +36,27 @@ templ RequestInitial() {
 	<p>{ strconv.Itoa(f()) }</p>
 }
 
-// Twice writes two calls of one key: each its own signal, as two
-// declarations are.
+// Kept writes the other page signals where they are used: a session
+// storage signal, a memory signal and a snapshot, each hoisted.
 //
 //templstack:page
-templ Twice() {
-	@shown(Query(ctx, "twice", 1))
-	@shown(Query(ctx, "twice", 1))
+templ Kept() {
+	@shown(SessionStorage(ctx, "tab", 1))
+	@shown(Memory(ctx, "mem", 2))
+	@shown(Snapshot(ctx, "snap", 3))
+}
+
+// OwnPlace renders a component whose own body writes a page signal where it
+// is used: the component's body is its own place.
+//
+//templstack:page
+templ OwnPlace() {
+	@own()
+}
+
+// own gives an inline signal to a component in its own body.
+templ own() {
+	@shown(Query(ctx, "own", 1))
 }
 
 // Helper gives an inline signal to a helper: it stops as the declared one

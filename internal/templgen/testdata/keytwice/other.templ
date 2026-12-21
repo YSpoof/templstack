@@ -1,0 +1,9 @@
+package keytwice
+
+import . "github.com/yspoof/templstack/rx"
+
+// far declares a key, in a second file of the package.
+templ far() {
+	{{ t := Query(ctx, "far", "") }}
+	<p>{ t.Get() }</p>
+}

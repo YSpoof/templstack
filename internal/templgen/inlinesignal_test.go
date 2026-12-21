@@ -13,8 +13,8 @@ import (
 // A page signal written where it is used (Query, QueryFlag, a storage
 // signal, Snapshot), outside every block, is declared by the page's view
 // before the expression, as {{ x := Query(...) }} declares it, and the
-// expression reads that declaration; two calls of one key are two
-// declarations. Given to a helper or to a struct's field, it stops as the
+// expression reads that declaration (two calls of one key are refused at
+// generation: testdata/keytwice). Given to a helper or to a struct's field, it stops as the
 // declared signal does there; inside a block it stops as a declaration
 // does; where Go evaluates it only on some paths it stops with the way
 // out. A read in a statement is a render key on the server and in the
@@ -26,7 +26,7 @@ func TestInlinePageSignals(t *testing.T) {
 	files, _ := generateIn(t, views, "testdata/inlinequery")
 	src := string(files["page_templ.go"])
 	_, src, _ = strings.Cut(src, "func Inline()")
-	src, _, _ = strings.Cut(src, "func Twice()")
+	src, _, _ = strings.Cut(src, "func Helper()")
 	server := regexp.MustCompile(`templstackref\.RenderKey\((?:Query|QueryFlag)\(ctx, "(\w+)"`).FindAllStringSubmatch(src, -1)
 	view := regexp.MustCompile(`\$\.query(?:Flag)?\(b, \("(\w+)"\)[^;]*, true\);`).FindAllStringSubmatch(views.views[pkg+"Inline"].source, -1)
 	if len(server) != 1 || len(view) != 1 || server[0][1] != "q" || view[0][1] != "q" {

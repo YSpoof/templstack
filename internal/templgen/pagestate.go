@@ -31,6 +31,12 @@ import (
 // Memory and Snapshot inside a block; %s is the function.
 const stopDeclaredBlock = "declares %s inside a block, which renders again in the browser: declare it at page level"
 
+// stopDeclaredRepeated: Query, QueryFlag and Snapshot declared in a loop's
+// body or a component's children, which the page may evaluate more than
+// once; the server panics on the second declaration of a key in one render
+// (keytwice.go). The format names the function twice.
+const stopDeclaredRepeated = "declares %s where the page may evaluate it more than once (a loop's body, a component's children), and the server refuses a key declared twice: declare it before, {{ x := %s(ctx, …) }}, and use x there"
+
 // pageSignals are the rx functions a page's view declares as page state
 // bound to the URL, to storage, to the document's memory or to a snapshot.
 var pageSignals = []string{"Query", "QueryFlag", "LocalStorage", "SessionStorage", "Memory", "Snapshot"}

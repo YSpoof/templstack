@@ -86,6 +86,10 @@ func (bb *blockBuilder) declaration(n *parser.GoCode) {
 			bb.fail(n.Expression.Range.From, fmt.Sprintf(stopDeclaredBlock, name))
 			return
 		}
+		if stateKinds[name] != "" && (bb.loops > 0 || bb.inner > 0) {
+			bb.fail(n.Expression.Range.From, fmt.Sprintf(stopDeclaredRepeated, name, name))
+			return
+		}
 		value := bb.pageSignal(name, ast.Unparen(a.Rhs[0]).(*ast.CallExpr))
 		bb.line("const " + bb.local(obj) + " = " + value + ";")
 	default:

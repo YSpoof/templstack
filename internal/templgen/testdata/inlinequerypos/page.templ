@@ -82,9 +82,9 @@ templ LoopBody() {
 	}
 }
 
-// DeclaredInLoop declares URL state in a loop's body: the view declares it
-// on every iteration (where the server panics on the second), as it does
-// today; the inline form stops there (LoopBody).
+// DeclaredInLoop declares URL state in a loop's body, which the server
+// refuses on the second iteration: it stops, as the inline form does there
+// (LoopBody).
 //
 //templstack:page
 templ DeclaredInLoop() {
@@ -93,6 +93,44 @@ templ DeclaredInLoop() {
 		{{ row := Query(ctx, "row", 1) }}
 		<p>{ r }</p>
 		@shown(row)
+	}
+}
+
+// DeclaredInChildren declares a snapshot in another component's children,
+// which that component writes as often as it likes: it stops.
+//
+//templstack:page
+templ DeclaredInChildren() {
+	@frame() {
+		{{ kept := Snapshot(ctx, "kept", 1) }}
+		@shown(kept)
+	}
+}
+
+// DeclaredStoredInLoop declares a storage signal in a loop's body: every
+// declaration of its key is one signal, on the server and in the view.
+//
+//templstack:page
+templ DeclaredStoredInLoop() {
+	for _, r := range []string{"a", "b"} {
+		{{ seen := LocalStorage(ctx, "seen", 1) }}
+		<p>{ r }</p>
+		@shown(seen)
+	}
+}
+
+// DeclaredInIf declares URL state in each branch of an if: one runs, and
+// the view declares it in that branch.
+//
+//templstack:page
+templ DeclaredInIf() {
+	{{ ok := true }}
+	if ok {
+		{{ a := Query(ctx, "branch", 1) }}
+		@shown(a)
+	} else {
+		{{ b := Query(ctx, "branch", 2) }}
+		@shown(b)
 	}
 }
 

@@ -18,7 +18,7 @@ import (
 // the source and a key could meet a second signal (add-url-state,
 // add-snapshots, add-query-flag, add-storage-signals). The type of the
 // initial value is the type checker's: Query's constraint names the four
-// allowed types.
+// allowed types. A key declared twice is refused too (keytwice.go).
 func (r *rewriter) queries() {
 	shards := shardComponents(r.pkg)
 	for _, d := range r.ast.Decls {
@@ -58,6 +58,7 @@ func (r *rewriter) queries() {
 			return true
 		})
 	}
+	r.keysTwice()
 }
 
 // storageKey checks the key of a call of name (LocalStorage,

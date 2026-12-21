@@ -1586,8 +1586,9 @@ it exactly once and unconditionally, SHALL be declared by the page's view under 
 generated name right before the statement that uses it, as a declaration
 `{{ x := Query(ctx, …) }}` would be, and the page SHALL keep its view. The name
 is the call's key when that is a constant Go identifier, else the function's
-name with a lower-case first letter; two inline calls, also of one key, get two
-names, and a call nested in another's initial is declared first. The server
+name with a lower-case first letter, and a call nested in another's initial is
+declared first; a key written inline twice in one render is refused at generation
+(capability `url-state`, requirement "Keys of URL state"). The server
 evaluates the call where it stands, in the same order among the page's
 statements. The places where the page evaluates the call exactly once are: a
 component's argument, a component value's argument, a read (`.Get()`) in a
@@ -1631,8 +1632,16 @@ declares with `true` are those the server's code marks with `RenderKey`.
 - **THEN** the page has a view that declares `v_page` with `$.query(b, ("page"), "i", (1n))` right before the component call that reads it, `v_q` before the statement, `v_all` with `$.queryFlag`, `v_size` with `b.stored("l", ...)` and `v_from`, whose initial reads `base` (`internal/templgen` `TestInlinePageSignals`, `testdata/inlinequery/inlinequery.golden`: `Inline`)
 
 #### Scenario: Two calls of one key
-- **WHEN** a page writes `@shown(Query(ctx, "twice", 1))` twice
-- **THEN** its view declares two signals, `v_twice` and `v_twice_2`, one per call (`internal/templgen` `TestInlinePageSignals`, `inlinequery.golden`: `Twice`)
+- **WHEN** a page writes `@shown(Query(ctx, "i", 1))` twice
+- **THEN** generation fails at the second, `page.templ:21:9: Query declares the key "i" a second time in this render (first by Query at 20:9), ...`, the view declaring no second signal (`internal/templgen` `TestKeyDeclaredTwice`, `testdata/keytwice/page.templ`: `Inline`)
+
+#### Scenario: Storage, memory and snapshot
+- **WHEN** a page writes `@shown(SessionStorage(ctx, "tab", 1))`, `@shown(Memory(ctx, "mem", 2))` and `@shown(Snapshot(ctx, "snap", 3))`
+- **THEN** the page has a view that declares each before the component call that uses it, `v_tab` with `b.stored("t", ...)`, `v_mem` with `b.stored("m", ...)` and `v_snap` with `b.snapshot(...)` (`internal/templgen` `TestInlinePageSignals`, `testdata/inlinequery/inlinequery.golden`: `Kept`)
+
+#### Scenario: A component's own body
+- **WHEN** a page renders `@own()`, whose body writes `@shown(Query(ctx, "own", 1))`
+- **THEN** the page's view declares `v_own` with `$.query(b, ("own"), "i", (1n))` right before the call that uses it, the component's body being its own place (`internal/templgen` `TestInlinePageSignals`, `inlinequery.golden`: `OwnPlace`)
 
 #### Scenario: A render key on the server and in the view
 - **WHEN** the page `Inline` writes `@shown(Query(ctx, "page", 1))`, which reads its parameter in markup only, and `{{ q := Query(ctx, "q", "").Get() }}`, a read in a statement
@@ -1677,3 +1686,28 @@ declares with `true` are those the server's code marks with `RenderKey`.
 #### Scenario: Refused at generation
 - **WHEN** a page reads `Query(ctx, "q", "").Get()` directly in a text, `QueryFlag(ctx, "off").Get()` in `disabled?={ ... }`, `Query(ctx, "desc", "").Get()` in the `content` of a `<meta>` in `ui.Head`, or `Query(ctx, "then", "").Get()` in `data-then={ ... }` of a conditional attribute's `Then`, and the same in its `Else`
 - **THEN** generation fails with `calling Query is not supported in a reactive expression` (`calling QueryFlag ...` for the flag) at each, five errors (`internal/templgen` `TestInlinePageSignalMorePositions`, `testdata/inlinequerytext`)
+
+### Requirement: A declared page signal that repeats stops the view
+`Query`, `QueryFlag` and `Snapshot` declared with `{{ x := … }}` in the body of a
+loop or in the children of a component SHALL stop the page's view, as the same
+call written inline does there, because the page may evaluate the declaration
+more than once and the server refuses a key declared twice in one render
+(capability `url-state`, requirement "Keys of URL state"). The stop is of class
+`query` or `snapshot` and SHALL say `declares NAME where the page may evaluate
+it more than once (a loop's body, a component's children), and the server refuses
+a key declared twice: declare it before, {{ x := NAME(ctx, …) }}, and use x
+there`. A declaration in a branch of an `if` SHALL keep the view, declared in that
+branch, and a storage signal (`LocalStorage`, `SessionStorage`, `Memory`) in a
+loop's body SHALL keep it, its key being one signal.
+
+#### Scenario: Declared in a loop's body or a component's children
+- **WHEN** a page declares `{{ row := Query(ctx, "row", 1) }}` in the body of a `for`, and another declares `{{ kept := Snapshot(ctx, "kept", 1) }}` in the children of `@frame()`
+- **THEN** each page's verdict is `declares NAME where the page may evaluate it more than once (a loop's body, a component's children), and the server refuses a key declared twice: declare it before, {{ x := NAME(ctx, …) }}, and use x there`, a stop of class `query` and `snapshot`, at the declaration (`internal/templgen` `TestInlinePageSignalPositions`, `testdata/inlinequerypos/inlinequerypos.golden`: `DeclaredInLoop`, `DeclaredInChildren`)
+
+#### Scenario: Declared in a branch
+- **WHEN** a page declares `{{ a := Query(ctx, "branch", 1) }}` in the `if` branch and `{{ b := Query(ctx, "branch", 2) }}` in its `else`
+- **THEN** the page has a view that declares the key in the branch that runs (`internal/templgen` `TestInlinePageSignalPositions`, `inlinequerypos.golden`: `DeclaredInIf`)
+
+#### Scenario: A storage signal in a loop's body
+- **WHEN** a page declares `{{ seen := LocalStorage(ctx, "seen", 1) }}` in the body of a `for`
+- **THEN** the page has a view that declares it with `b.stored("l", ("seen"), "i", (1n))` in the loop (`internal/templgen` `TestInlinePageSignalPositions`, `inlinequerypos.golden`: `DeclaredStoredInLoop`)

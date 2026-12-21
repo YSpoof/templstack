@@ -1,0 +1,313 @@
+package keytwice
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Declared declares one key twice: the server panics on the second.
+templ Declared() {
+	{{ a := Query(ctx, "k", 1) }}
+	{{ b := Query(ctx, "k", 1) }}
+	@shown(a)
+	@shown(b)
+}
+
+// Inline writes two calls of one key where they are used.
+templ Inline() {
+	@shown(Query(ctx, "i", 1))
+	@shown(Query(ctx, "i", 1))
+}
+
+// Mixed declares a key and then writes a call of it.
+templ Mixed() {
+	{{ a := Query(ctx, "m", 1) }}
+	@shown(a)
+	@shown(Query(ctx, "m", 1))
+}
+
+// Kinds declares one key by Query and by QueryFlag: one kind on the server.
+templ Kinds() {
+	{{ a := Query(ctx, "f", false) }}
+	{{ b := QueryFlag(ctx, "f") }}
+	@flag(a)
+	@flag(b)
+}
+
+// Snapshots declares one snapshot key twice.
+templ Snapshots() {
+	{{ a := Snapshot(ctx, "d", 1) }}
+	@shown(a)
+	@shown(Snapshot(ctx, "d", 1))
+}
+
+// Called renders twice a component that declares a key.
+templ Called() {
+	@filter()
+	@filter()
+}
+
+// CalledAfter declares a key and then renders a component that declares it.
+templ CalledAfter() {
+	{{ t := Query(ctx, "tag", "") }}
+	<p>{ t.Get() }</p>
+	@filter()
+}
+
+// Deep renders a component that renders filter, and filter.
+templ Deep() {
+	@outer()
+	@filter()
+}
+
+// DifferentKeys declares two keys: fine.
+templ DifferentKeys() {
+	@shown(Query(ctx, "x", 1))
+	@shown(Query(ctx, "y", 1))
+}
+
+// KindsApart declares one key as URL state and as a snapshot: two kinds,
+// fine.
+templ KindsApart() {
+	@shown(Query(ctx, "s", 1))
+	@shown(Snapshot(ctx, "s", 1))
+}
+
+// Stored declares one storage key twice: one signal, fine.
+templ Stored() {
+	@shown(LocalStorage(ctx, "l", 1))
+	@shown(LocalStorage(ctx, "l", 1))
+}
+
+// Branches declares one key in each branch: one runs, fine.
+templ Branches(on bool) {
+	if on {
+		@shown(Query(ctx, "b", 1))
+	} else {
+		{{ b := Query(ctx, "b", 2) }}
+		@shown(b)
+	}
+	switch on {
+	case true:
+		@shown(Query(ctx, "c", 1))
+	default:
+		@shown(Query(ctx, "c", 1))
+	}
+}
+
+// Sometimes declares keys again where the page may not evaluate them (a
+// branch, a loop, a component's children, a function literal): the server
+// panics only on some renders, so no error.
+templ Sometimes(on bool, n int) {
+	@shown(Query(ctx, "o", 1))
+	if on {
+		@shown(Query(ctx, "o", 1))
+	}
+	for range n {
+		@shown(Query(ctx, "n", 1))
+	}
+	@frame() {
+		@filter()
+	}
+	@frame() {
+		@filter()
+	}
+	{{ f := func() Signal[int] { return Query(ctx, "o", 1) } }}
+	{{ _ = f }}
+}
+
+// Far renders twice a template of another file that declares a key.
+templ Far() {
+	@far()
+	@far()
+}
+
+// Early declares a key, ends the render, and declares it again: the second
+// is never reached: fine.
+templ Early() {
+	@shown(Query(ctx, "early", 1))
+	@ui.Redirect("/")
+	@shown(Query(ctx, "early", 1))
+}
+
+// Generic renders twice a generic template that declares a key.
+templ Generic() {
+	@gen[int](1)
+	@gen(2)
+}
+
+// Argument gives a key's signal to a template that declares it too: Go
+// evaluates the argument first.
+templ Argument() {
+	@withKey(Query(ctx, "arg", 1))
+}
+
+// Maybe renders twice a template whose declaration is conditional: fine.
+templ Maybe() {
+	@maybe(true)
+	@maybe(false)
+}
+
+// Operands declares a key and again on the right of && and ||: fine.
+templ Operands() {
+	{{ both := Query(ctx, "and", false).Get() && QueryFlag(ctx, "and").Get() }}
+	{{ either := QueryFlag(ctx, "or").Get() || Query(ctx, "or", false).Get() }}
+	<p>{ strconv.FormatBool(both || either) }</p>
+}
+
+// Values renders a component value twice and gives one to a template: the
+// check follows only a template rendered where it is called: fine.
+templ Values() {
+	{{ c := filter() }}
+	@c
+	@c
+	@wrap(filter())
+}
+
+// Recursive renders a template that renders itself under a condition: fine.
+templ Recursive() {
+	@tree(1)
+}
+
+// Cycle renders templates that render each other unconditionally: the walk
+// ends: fine.
+templ Cycle() {
+	@ping()
+}
+
+// Methods renders twice a method template that declares a key: not
+// followed: fine.
+templ Methods() {
+	@view{}.Show()
+	@view{}.Show()
+}
+
+// maybe declares a key when on.
+templ maybe(on bool) {
+	if on {
+		@shown(Query(ctx, "may", 1))
+	}
+}
+
+// wrap renders its component.
+templ wrap(c templ.Component) {
+	<div>
+		@c
+	</div>
+}
+
+// tree declares a key and renders itself while n > 0.
+templ tree(n int) {
+	@shown(Query(ctx, "rec", 1))
+	if n > 0 {
+		@tree(n - 1)
+	}
+}
+
+// ping renders pong.
+templ ping() {
+	@pong()
+}
+
+// pong declares a key and renders ping.
+templ pong() {
+	@shown(Query(ctx, "pong", 1))
+	@ping()
+}
+
+// view has a template method.
+type view struct{}
+
+// Show declares a key.
+templ (v view) Show() {
+	@shown(Query(ctx, "meth", 1))
+}
+
+// gen declares a key.
+templ gen[T any](v T) {
+	@shown(Query(ctx, "gen", 1))
+}
+
+// withKey shows its signal and declares the same key.
+templ withKey(p Signal[int]) {
+	@shown(p)
+	@shown(Query(ctx, "arg", 1))
+}
+
+// filter declares a key.
+templ filter() {
+	{{ t := Query(ctx, "tag", "") }}
+	<p>{ t.Get() }</p>
+}
+
+// outer renders filter.
+templ outer() {
+	<div>
+		@filter()
+	</div>
+}
+
+// shown shows its signal in a text.
+templ shown(p Signal[int]) {
+	<p>{ strconv.Itoa(p.Get()) }</p>
+}
+
+// flag shows a bool signal.
+templ flag(p Signal[bool]) {
+	<p>{ strconv.FormatBool(p.Get()) }</p>
+}
+
+// frame writes its children.
+templ frame() {
+	<div>
+		{ children... }
+	</div>
+}
+
+// EarlyFail ends the render with ui.Fail before the second declaration: fine.
+templ EarlyFail() {
+	@shown(Query(ctx, "fail", 1))
+	@ui.Fail(404)
+	@shown(Query(ctx, "fail", 1))
+}
+
+// EarlyMoved ends the render with ui.Moved before the second declaration:
+// fine.
+templ EarlyMoved() {
+	@shown(Query(ctx, "moved", 1))
+	@ui.Moved("/")
+	@shown(Query(ctx, "moved", 1))
+}
+
+// EarlyCallee renders a template that ends the render before the second
+// declaration: fine.
+templ EarlyCallee() {
+	@shown(Query(ctx, "guarded", 1))
+	@guard()
+	@shown(Query(ctx, "guarded", 1))
+}
+
+// NotFoundGoesOn sets the status with ui.NotFound, which does not end the
+// render: the second declaration runs.
+templ NotFoundGoesOn() {
+	@shown(Query(ctx, "nf", 1))
+	@ui.NotFound(nil)
+	@shown(Query(ctx, "nf", 1))
+}
+
+// EarlyIf ends the render only when on: the second declaration runs when
+// it is not.
+templ EarlyIf(on bool) {
+	@shown(Query(ctx, "maybeEnd", 1))
+	if on {
+		@ui.Redirect("/")
+	}
+	@shown(Query(ctx, "maybeEnd", 1))
+}
+
+// guard ends the render.
+templ guard() {
+	@ui.Redirect("/login")
+}

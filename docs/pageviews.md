@@ -236,6 +236,10 @@ does, and in a branch, a loop, a component's children, a shard's fallback, an
 `else if`, a `case` or the right of `&&` or `||` it stops it: declare it at
 page level. A use the browser cannot run with a declared signal
 (`offset(page)`, `opts{Step: page}`) stops it the same way written inline.
+A declared `Query`, `QueryFlag` or `Snapshot` in a loop's body or a
+component's children stops the view too (the server refuses its key's
+second declaration): declare it before; one in a branch of `if` or `switch`
+is declared in that branch, and a storage signal keeps the view there.
 `LocalStorage`, `SessionStorage` and `Snapshot` render their initial, as the
 server does; the bind restores them. A shard placed with `Component`, `Defer`
 or `Lazy` outside blocks is an island: the view writes its comments and its

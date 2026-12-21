@@ -49,7 +49,14 @@ or a shard is never such a change: it fetches its destination
 (`docs/redirects.md`).
 
 A key is an ASCII letter, then ASCII letters, digits, `-`, `_` and `.`, at most
-32 bytes, a constant, declared once per page. URL state belongs to the page
+32 bytes, a constant, declared once per page: `Query` and `QueryFlag` share
+the key, and the server panics on its second declaration in one render, the
+page with its layouts and the components it renders; a template that
+declares one key twice where it evaluates both exactly once, written inline or through a
+component of its package it renders there (`@Filter()` twice), is refused at
+generation, even when nothing renders that template, unless an unconditional
+`@ui.Redirect`, `@ui.Moved` or `@ui.Fail` (not `ui.NotFound`) ends the render
+between the two: declare it once and pass the signal. URL state belongs to the page
 render: `Query` inside a shard fails (`Query declares URL state ... inside
 shard instance ...; declare it in the page and pass the signal as an
 argument`); pass the signal to the shard instead, which then renders again when
