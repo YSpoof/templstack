@@ -244,6 +244,17 @@ func TestViewOfThePage(t *testing.T) {
 	}
 }
 
+func TestNavigateFromThePage(t *testing.T) {
+	c := uitest.New(t, Handler())
+	a := c.NavigateFrom(c.Get("/signin"), "/data")
+	if a.LoadsDocument() { // another head on screen: the runtime loads a document
+		a = c.Get("/data")
+	}
+	if a.Status != http.StatusOK {
+		t.Errorf("%d %v", a.Status, a.Header)
+	}
+}
+
 func TestResourcesRefuseAnonymous(t *testing.T) {
 	c := uitest.New(t, Handler()) // no cookie: an anonymous visitor
 	// the resources meant for everyone:

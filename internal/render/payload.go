@@ -225,23 +225,36 @@ func (w writer) entry(c any) (any, error) {
 // travels beside it. What comes after the policy has it written, overlap
 // for the default: a restarting stream's mark, or the shards a procedure
 // declares with ui.Refreshes and fourth its resources ([] shards then for
-// none).
+// none). A declared time limit comes last, its whole milliseconds, -1
+// for none: the policy is written then too.
 func procEntry(name string) any {
 	policy := ProcPolicy(name)
 	written := cmp.Or(policy, "overlap")
 	shards, resources := ProcRefreshes(name)
+	var entry []any
 	switch {
 	case StreamRestarts(name):
 		return []any{name, written, "restart"}
 	case resources != nil:
-		return []any{name, written, append([]string{}, shards...), resources}
+		entry = []any{name, written, append([]string{}, shards...), resources}
 	case shards != nil:
-		return []any{name, written, shards}
-	case policy != "":
-		return []any{name, policy}
+		entry = []any{name, written, shards}
+	default:
+		entry = []any{name, written}
 	}
-	return name
+	if limit := ProcTimeLimit(name); limit != 0 {
+		return append(entry, limit)
+	}
+	if len(entry) == 2 && policy == "" {
+		return name
+	}
+	return entry
 }
+
+// ProcTimeLimit returns the time limit procedure name is declared with
+// (ui.TimeLimit) in whole milliseconds, -1 for none, 0 for the browser's
+// default, which travels as nothing.
+var ProcTimeLimit = func(name string) int64 { return 0 }
 
 // signal returns the signal entry [id, TYPE, value] of identity id; kind
 // says in the error what holds the value.

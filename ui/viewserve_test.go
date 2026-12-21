@@ -45,7 +45,7 @@ func withViewChain(t *testing.T, key string, public bool) *int {
 	t.Cleanup(func() {
 		guards.Lock()
 		defer guards.Unlock()
-		guards.items[it] = old
+		restoreItem(it, old)
 		chainsVersion.Add(1)
 	})
 	return runs
@@ -130,7 +130,7 @@ func TestViewModuleExports(t *testing.T) {
 	t.Cleanup(func() {
 		guards.Lock()
 		defer guards.Unlock()
-		guards.items[tableItem] = oldTable
+		restoreItem(tableItem, oldTable)
 	})
 	want = "import * as $ from \"./expr.js\";\nexport default [() => (b) => \"x\", []];\nexport const handles = [];\nexport const code = \"" + codeName("test "+viewGuardedCode) + "\";\nexport const reads = () => [];\n"
 	if got := string(viewsNamed(viewName(viewGuardedCode))[0].module().body); got != want {
@@ -170,8 +170,8 @@ func TestViewServedForNavigation(t *testing.T) {
 	if refused.Code != http.StatusForbidden || strings.Contains(refused.Body.String(), "export") {
 		t.Errorf("refused: %d %q", refused.Code, refused.Body)
 	}
-	if rw := getView(http.MethodPost, viewName(viewIndex), nil); rw.Code != http.StatusMethodNotAllowed {
-		t.Errorf("POST: %d", rw.Code)
+	if rw := getView(http.MethodPost, viewName(viewIndex), nil); rw.Code != http.StatusNotFound || rw.Header().Get("Allow") != "" {
+		t.Errorf("POST: %d %v", rw.Code, rw.Header())
 	}
 	if rw := getView(http.MethodGet, "view-000000000000000000000000.js", nil); rw.Code != http.StatusNotFound {
 		t.Errorf("unknown: %d", rw.Code)

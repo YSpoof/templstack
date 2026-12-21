@@ -118,6 +118,9 @@ type proc struct {
 	// refreshes returns the shards and resources the procedure declares
 	// (Refreshes); a stream declares none.
 	refreshes func() declared
+	// limit is the browser's time limit of a call in milliseconds
+	// (TimeLimit), -1 for none, 0 for the default; the payload carries it.
+	limit int64
 	// stream is set for a stream (stream.go), resource for a resource
 	// (resource.go): procedures, streams and resources share the table, so
 	// a name is unique across the three.
@@ -184,18 +187,22 @@ func registerProc(name string, fn any, opts []ProcOption) {
 	v := namedFunc("procedure", name, fn)
 	var policies []CallPolicy
 	var refreshOpts []RefreshOption
+	var limits []LimitOption
 	for _, o := range opts {
 		switch o := o.(type) {
 		case CallPolicy:
 			policies = append(policies, o)
 		case RefreshOption:
 			refreshOpts = append(refreshOpts, o)
+		case LimitOption:
+			limits = append(limits, o)
 		}
 	}
 	pol := onePolicy(name, policies)
 	refreshes := declaredItems("procedure", name, refreshOpts)
+	limit := limitMillis("procedure", name, limits)
 	params := checkedParams("procedure", name, v)
-	addProc(procEndpoint.key, name, &proc{fn: v, params: params, policy: pol, refreshes: refreshes})
+	addProc(procEndpoint.key, name, &proc{fn: v, params: params, policy: pol, refreshes: refreshes, limit: limit})
 }
 
 // addProc records p, a procedure, a stream or a resource (kind: the key of

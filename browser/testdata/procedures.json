@@ -59,6 +59,38 @@
   "frameBytes": 1048576
  },
  "streamFrames": ["value", "ping", "end", "fail", "shutdown"],
+ "timeLimits": {
+  "noLimit": -1,
+  "values": [
+   {"value": -1, "valid": true},
+   {"value": 1, "valid": true},
+   {"value": 100, "valid": true},
+   {"value": 180000, "valid": true},
+   {"value": 2147483647, "valid": true},
+   {"value": 0, "valid": false},
+   {"value": -2, "valid": false},
+   {"value": 2147483648, "valid": false},
+   {"value": 1.5, "valid": false},
+   {"value": "100", "valid": false},
+   {"value": null, "valid": false}
+  ],
+  "entries": [
+   {"value": ["todos.export", "overlap", 180000], "valid": true},
+   {"value": ["todos.export", "drop", -1], "valid": true},
+   {"value": ["todos.export", "overlap", ["todos.list"], 1], "valid": true},
+   {"value": ["todos.export", "queue", [], ["todos.posts"], 2147483647], "valid": true},
+   {"value": ["todos.export", "overlap", 0], "valid": false},
+   {"value": ["todos.export", "overlap", -2], "valid": false},
+   {"value": ["todos.export", "overlap", 1.5], "valid": false},
+   {"value": ["todos.export", "overlap", 2147483648], "valid": false},
+   {"value": ["todos.export", "latest", "restart", 100], "valid": false},
+   {"value": ["todos.export", 100], "valid": false},
+   {"value": ["todos.export", "overlap", 100, 100], "valid": false},
+   {"value": ["todos.export", "overlap", 100, ["todos.list"]], "valid": false},
+   {"value": ["todos.export", "Drop", 100], "valid": false},
+   {"value": ["", "overlap", 100], "valid": false}
+  ]
+ },
  "restartEntries": [
   {"value": ["app.clock", "latest", "restart"], "valid": true},
   {"value": ["app.clock", "drop", "restart"], "valid": true},

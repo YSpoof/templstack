@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { procedureEntry } from "../policy.js";
+import { procedureEntry, timeLimit } from "../policy.js";
 import { captureErrors, start } from "./testStart.mjs";
 import { h, makeDocument } from "./fakeDom.mjs";
 
@@ -14,12 +14,12 @@ const shared = JSON.parse(readFileSync(new URL("../testdata/procedures.json", im
 test("a procedure entry with declared shards is the shared table's", () => {
   assert.ok(shared.singleFlight.entries.length >= 8);
   for (const { value, valid } of shared.singleFlight.entries) {
-    if (valid) assert.deepEqual(procedureEntry(value), { name: value[0], policy: value[1], restart: false, shards: value[2], resources: value[3] ?? [] }, JSON.stringify(value));
+    if (valid) assert.deepEqual(procedureEntry(value), { name: value[0], policy: value[1], restart: false, shards: value[2], resources: value[3] ?? [], limit: timeLimit }, JSON.stringify(value));
     else assert.throws(() => procedureEntry(value), /procedure expected/, JSON.stringify(value));
   }
-  assert.deepEqual(procedureEntry("todos.add"), { name: "todos.add", policy: "overlap", restart: false, shards: [], resources: [] });
-  assert.deepEqual(procedureEntry(["todos.add", "drop"]), { name: "todos.add", policy: "drop", restart: false, shards: [], resources: [] });
-  assert.deepEqual(procedureEntry(["feed", "latest", "restart"]), { name: "feed", policy: "latest", restart: true, shards: [], resources: [] });
+  assert.deepEqual(procedureEntry("todos.add"), { name: "todos.add", policy: "overlap", restart: false, shards: [], resources: [], limit: timeLimit });
+  assert.deepEqual(procedureEntry(["todos.add", "drop"]), { name: "todos.add", policy: "drop", restart: false, shards: [], resources: [], limit: timeLimit });
+  assert.deepEqual(procedureEntry(["feed", "latest", "restart"]), { name: "feed", policy: "latest", restart: true, shards: [], resources: [], limit: timeLimit });
 });
 
 // Scenario "Form marker": the six-element marker binds; a malformed one is

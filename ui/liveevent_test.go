@@ -25,7 +25,7 @@ func withItemChain(t *testing.T, kind, name string, middleware ...func(http.Hand
 	t.Cleanup(func() {
 		guards.Lock()
 		defer guards.Unlock()
-		guards.items[it] = old
+		restoreItem(it, old)
 	})
 }
 

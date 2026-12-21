@@ -16,8 +16,15 @@ import (
 // of PageData with X-Templstack-Navigate: 1 and, read from from's body as
 // the runtime reads them from the document (browser/bind.js), the frame
 // digest in X-Templstack-Frame, the visitor's tag in X-Templstack-Visitor
-// ("" for none) and the build in X-Templstack-Page. reads are those the
-// page's view lists for path; the runtime sends each set once.
+// ("" for none), the build in X-Templstack-Page and the head digest in
+// X-Templstack-Head (none when from carries none, a csr=false page).
+// reads are those the page's view lists for path; the runtime sends each
+// set once.
+//
+// A destination of another head than from's answers the short answer,
+// which LoadsDocument reads: the runtime loads the address as a document
+// (Get). That is what the runtime gets, so it is what the test gets, also
+// where an earlier version returned the page.
 //
 // When Viewed reports it, the answer is the frame document: the page
 // rendered with its region empty, whose Item(i) reads the result of read i
@@ -62,6 +69,7 @@ func (c *Client) ViewNavigate(from *Answer, path string, reads ...PageRead) *Ans
 	r.Header.Set("X-Templstack-Frame", shown.frame)
 	r.Header.Set("X-Templstack-Visitor", shown.visitor)
 	r.Header.Set("X-Templstack-Page", shown.build)
+	setHead(r, shown)
 	a := c.serve(r)
 	if !a.Viewed() {
 		return a
@@ -93,16 +101,37 @@ func (a *Answer) Viewed() bool {
 	return a.Header.Get("X-Templstack-View") == "1"
 }
 
-// shown is what the runtime reads of the page on screen for a view
-// navigation: its build, frame digest and visitor's tag, "" for none.
-type shown struct{ build, frame, visitor string }
+// LoadsDocument reports whether the answer is the short answer to a
+// navigation in place (NavigateFrom, ViewNavigate) to a page
+// of another head than the one on screen: 204 with the page's build in
+// X-Templstack-Page and no redirect. The runtime then loads the address as
+// a document, which is what c.Get(path) does. Redirect and Viewed are
+// false for it, and it consumed nothing: a flash waits for that load. The
+// prefetch's 204 "not fetched ahead" carries no build and answers a
+// prefetch only, which uitest never sends: the two cannot be confused.
+func (a *Answer) LoadsDocument() bool {
+	a.t.Helper()
+	return a.Status == http.StatusNoContent && a.Header.Get("X-Templstack-Page") != "" && a.Redirect() == ""
+}
+
+// shown is what the runtime reads of the page on screen for a navigation:
+// its build, frame digest, visitor's tag and head digest, "" for none.
+type shown struct{ build, frame, visitor, head string }
+
+// setHead names the head digest of the page on screen in r, as the runtime
+// does (browser/navigateFetch.js navigateHeaders): none when there is none.
+func setHead(r *http.Request, s shown) {
+	if s.head != "" {
+		r.Header.Set("X-Templstack-Head", s.head)
+	}
+}
 
 var (
 	// runtimeTag matches the start tag of the runtime's script element.
 	runtimeTag = regexp.MustCompile(render.RuntimeScriptPattern + `(?:[^>"]|"[^"]*")*>`)
 	// announced matches an attribute of the framework in such a tag, as
 	// the server writes it.
-	announced = regexp.MustCompile(` (data-templstack-(?:build|frame|visitor))="([^"]*)"`)
+	announced = regexp.MustCompile(` (data-templstack-(?:build|frame|visitor|head))="([^"]*)"`)
 )
 
 // absent stands for an attribute an element does not carry: no value the
@@ -113,11 +142,12 @@ const absent = "\x00"
 // script elements (browser/bind.js): the build if they all announce the
 // same non-empty one (readBuild), the frame digest of the one element that
 // carries the attribute (readFrame), the visitor's tag if they all announce
-// the same, "" for elements without it (readVisitor). An element's
+// the same, "" for elements without it (readVisitor), the head digest of
+// the one element that carries the attribute (readHead). An element's
 // attribute written twice counts once, the first, as in a browser.
 func shownOf(body string) shown {
 	builds, visitors := map[string]bool{}, map[string]bool{}
-	var frames []string
+	var frames, heads []string
 	for _, tag := range runtimeTag.FindAllString(body, -1) {
 		attrs := map[string]string{}
 		for _, m := range announced.FindAllStringSubmatch(tag, -1) {
@@ -130,10 +160,16 @@ func shownOf(body string) shown {
 		if frame, ok := attrs["data-templstack-frame"]; ok {
 			frames = append(frames, frame)
 		}
+		if head, ok := attrs["data-templstack-head"]; ok {
+			heads = append(heads, head)
+		}
 	}
 	s := shown{build: sole(builds), visitor: sole(visitors)}
 	if len(frames) == 1 {
 		s.frame = frames[0]
+	}
+	if len(heads) == 1 {
+		s.head = heads[0]
 	}
 	return s
 }

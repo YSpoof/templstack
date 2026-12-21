@@ -40,13 +40,19 @@ func TestViewNavigate(t *testing.T) {
 }
 
 // From a page of another frame the answer is the page's answer to its
-// navigation in place, whole, which holds no item.
+// navigation in place, which holds no item: whole when it names no head
+// (the page on screen has none), the short answer when its head differs
+// from the one on screen, as for NavigateFrom.
 func TestViewNavigateOtherFrame(t *testing.T) {
 	withPageData(t)
 	c := New(t, fixture.App())
 	a := c.ViewNavigate(c.Get("/signin"), "/data", Read(data.Posts, 1))
-	if a.Status != http.StatusOK || a.Viewed() || a.Clean() != c.Navigate("/data").Clean() {
+	if a.Status != http.StatusNoContent || !a.LoadsDocument() || a.Viewed() {
 		t.Fatalf("%d %v\n%s", a.Status, a.Header, a.Clean())
+	}
+	whole := c.ViewNavigate(onScreen(c.Get("/signin"), ""), "/data", Read(data.Posts, 1))
+	if whole.Status != http.StatusOK || whole.Viewed() || whole.Clean() != c.Navigate("/data").Clean() {
+		t.Fatalf("%d %v\n%s", whole.Status, whole.Header, whole.Clean())
 	}
 	mustFail(t, func(ft testing.TB) { c.With(ft).ViewNavigate(c.Get("/signin"), "/data", Read(data.Posts, 1)).Item(0) }, "uitest.Item", "holds 0 items")
 }

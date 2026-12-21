@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as $ from "../expr.js";
 import { busyAttribute, busyDelay } from "../busy.js";
-import { procedureEntry } from "../policy.js";
+import { procedureEntry, timeLimit } from "../policy.js";
 import { streamFrames } from "../stream.js";
 import { staleFetch, staleText } from "../stale.js";
 import { captureErrors, start } from "./testStart.mjs";
@@ -111,11 +111,11 @@ test("the payload entry of a restarting stream, and the frames, are the shared t
   const shared = JSON.parse(readFileSync(new URL("../testdata/procedures.json", import.meta.url), "utf8"));
   assert.ok(shared.restartEntries.length >= 8);
   for (const { value, valid } of shared.restartEntries) {
-    if (valid) assert.deepEqual(procedureEntry(value), { name: value[0], policy: value[1], restart: true, shards: [], resources: [] }, JSON.stringify(value));
+    if (valid) assert.deepEqual(procedureEntry(value), { name: value[0], policy: value[1], restart: true, shards: [], resources: [], limit: timeLimit }, JSON.stringify(value));
     else assert.throws(() => procedureEntry(value), /procedure expected/, JSON.stringify(value));
   }
-  assert.deepEqual(procedureEntry(["feed", "drop"]), { name: "feed", policy: "drop", restart: false, shards: [], resources: [] });
-  assert.deepEqual(procedureEntry("feed"), { name: "feed", policy: "overlap", restart: false, shards: [], resources: [] });
+  assert.deepEqual(procedureEntry(["feed", "drop"]), { name: "feed", policy: "drop", restart: false, shards: [], resources: [], limit: timeLimit });
+  assert.deepEqual(procedureEntry("feed"), { name: "feed", policy: "overlap", restart: false, shards: [], resources: [], limit: timeLimit });
   assert.deepEqual(shared.streamFrames, streamFrames);
 });
 

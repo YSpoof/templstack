@@ -54,6 +54,17 @@ var (
 	}))
 )
 
+// restoreItem puts back what guards held for it before a test replaced it:
+// old, or nothing when it had none (a nil entry would break addChain, which
+// reads every item's origin). The caller holds guards.
+func restoreItem(it item, old *origin) {
+	if old == nil {
+		delete(guards.items, it)
+		return
+	}
+	guards.items[it] = old
+}
+
 // withGuard serves the item name of kind behind m for the rest of the test.
 func withGuard(t *testing.T, kind, name string, m *link.Middleware) {
 	t.Helper()
@@ -65,7 +76,7 @@ func withGuard(t *testing.T, kind, name string, m *link.Middleware) {
 	t.Cleanup(func() {
 		guards.Lock()
 		defer guards.Unlock()
-		guards.items[it] = old
+		restoreItem(it, old)
 	})
 }
 

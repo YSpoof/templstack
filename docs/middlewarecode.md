@@ -59,7 +59,8 @@ in `ui/internal/codetest` pins it):
 `HEAD` of a module's address, the router's own test (also a name no module
 has, which is answered 404 without running middleware), and of a page's view
 (`runtime-HASH/view-X.js`, a guarded one served through the same chain,
-`docs/pageviews.md`); false for every other
+`docs/pageviews.md`); false for every other method there, which gets that
+same 404 before any middleware, whether the name exists or not, and for every other
 request, the framework's other files, calls, shards, streams and form posts
 included. It reads the method and the path alone, which anyone can send:
 use it to leave out side effects, never to decide access. It is true only
@@ -165,13 +166,17 @@ to load loads the destination as a document in a navigation and fails a
 shard's update (`Failed()` says `update failed`). At start-up, when
 `exprs.js` loaded, the runtime asks two questions, each with one `HEAD`
 (redirects not followed, nothing cached). Is the page's build the server's?
-It asks for an unknown code name in the page's own runtime directory
-(`runtime-HASH/code-000000000000000000000000.js`), which the framework
-answers 404 with its build in `X-Templstack-Page` before any middleware;
-no answer, another build or no build means a deploy or the network. Only
-when the build is the page's: why did the module fail? It asks for the
-module's own address, one more code request through the chain
-(`ui.CodeRequest` is true). A 2xx means the failure was transient, a 5xx a
+It asks for the code name the server reserves for this question in the
+page's own runtime directory (`runtime-HASH/code-000000000000000000000000.js`),
+which no module has and which the framework answers, before any middleware,
+404 with its build in `X-Templstack-Page`; no answer, another build or no
+build means a deploy or the network. That is the only 404 that names the
+build: every other unknown name, of a code or view module included, answers
+as one a guard refused with `ui.ErrorPage(w, r, 404)`
+(`docs/securityanswers.md`). Only when the build is the page's: why did the
+module fail? It asks for the module's own address, one more code request
+through the chain (`ui.CodeRequest` is true), and decides by the status
+alone. A 2xx means the failure was transient, a 5xx a
 middleware that failed, no answer the network. In all those cases, and
 when `exprs.js` failed too, the page reloads as before. Any other answer
 (the middleware's 401, 403 or 404, a redirect) means the middleware refused

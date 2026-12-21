@@ -105,7 +105,8 @@ func fileAddresses(t *testing.T) map[string]siteAddress {
 // none of them the cross-site refusal, each error never stored: an
 // endpoint's 405 with Allow: POST for another method, a file's 405 with
 // Allow: GET, HEAD for any unsafe one (a file set's for a name it lacks
-// too), 404 for a name of no file (the fixture has no stylesheet), and the
+// too), 404 for a name of no file (the fixture has no stylesheet) and for
+// a view or code module, which answer another method as one, and the
 // 307 to the plain spelling of an escaped one. A POST to an endpoint gets
 // the endpoint's own checks.
 func TestSameOriginKeepsItsAnswer(t *testing.T) {
@@ -126,6 +127,8 @@ func TestSameOriginKeepsItsAnswer(t *testing.T) {
 	}
 	own := map[string]int{
 		"stylesheet":            http.StatusNotFound,
+		"view module":           http.StatusNotFound,
+		"code module":           http.StatusNotFound,
 		"unknown file":          http.StatusNotFound,
 		"unknown file, escaped": http.StatusTemporaryRedirect,
 	}

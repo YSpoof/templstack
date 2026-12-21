@@ -8,7 +8,7 @@ import (
 )
 
 // ProcOption changes a procedure created by NewProc0 to NewProc3: a
-// CallPolicy, or Refreshes.
+// CallPolicy, Refreshes or TimeLimit.
 type ProcOption interface{ procOption() }
 
 func (CallPolicy) procOption() {}

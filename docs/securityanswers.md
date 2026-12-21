@@ -231,7 +231,24 @@ and a page data request or form post refused on a path that names no page,
 get the status, body (`404 page not found`) and headers (`Content-Type`,
 `X-Content-Type-Options`, `Cache-Control: no-store`) of a name nothing
 declares: every plain 404 is `http.NotFound`'s [`ui/fail.go`,
-`ui/notfoundalike_test.go`: `TestRefusedNameAnswersAsUnknown`]. That covers
+`ui/notfoundalike_test.go`: `TestRefusedNameAnswersAsUnknown`]. So do a code
+module (`runtime-HASH/code-ID.js`) and a page's view module (`view-X.js`)
+whose guard answers `ui.ErrorPage(w, r, 404)`, and a name no module has, for
+every method: a `GET` or `HEAD`, also with `If-None-Match` or
+`Accept-Encoding: gzip` (the refusal has no `ETag`, `Vary` or
+`Content-Encoding`), in production and in development mode; any other
+method gets that 404 before the lookup and the chain, also for a module the
+guard would let through: a code module's ID is the start of the SHA-256 of its
+directory's import path, which anyone who guesses the path computes, so the
+name is no secret and its 404 must tell nothing. A guard's bare
+`http.NotFound` there lacks the `Cache-Control: no-store` of the unknown
+name's 404: answer `ui.ErrorPage`. The one name whose 404 differs is the
+runtime's build probe, `code-000000000000000000000000.js`, which no module
+has: to every method it adds the server's build in `X-Templstack-Page`, which every page
+already carries (`data-templstack-build`), so it tells nothing of the tree [`ui/notfoundbuild_test.go`:
+`TestAlikePairsCarryTheBuildHeaderAlike`, `TestOnlyTheBuildProbeNamesTheBuild`,
+`TestBuildProbeAnswersEveryMethodAlike`;
+`ui/notfoundcode_test.go`]. That covers
 the framework's bytes only. What the application adds is its own: the time its
 chain takes, and any header a middleware before the guard sets (a session's
 `Set-Cookie`, a `Vary`), which an unknown name, served by no chain, never gets;
@@ -290,13 +307,14 @@ service worker and its build module, a `ui.Files` set's files, a name of
 none) included, with the runtime's header or without, for every unsafe
 method: the refusal comes before the method's check and the name's, so a
 cross-site `PUT` to a `POST`-only endpoint or to a module gets it, not the
-405 a same-origin `PUT` gets: `403`,
+405 (a code or view module's 404) a same-origin `PUT` gets: `403`,
 `403 forbidden: cross-site request`, `Content-Type: text/plain;
 charset=utf-8`, `X-Content-Type-Options: nosniff`, `Cache-Control:
 no-store`, nothing else [`ui/uitest/crosssitealike_test.go`:
 `TestCrossSiteRefusalIsOneAnswer`]. A same-origin request keeps its own
 answer there, each error never stored: an endpoint's 405 with `Allow:
-POST`, a file's 405 with `Allow: GET, HEAD`, a name of no file 404, all with
+POST`, a file's 405 with `Allow: GET, HEAD`, a name of no file 404, and a
+code or view module the unknown name's 404 (no `Allow`), all with
 `Cache-Control: no-store` [`ui/uitest/crosssiteaddresses_test.go`:
 `TestSameOriginKeepsItsAnswer`]. A redirect rule of `ui.Rules` is the
 application's own and answers every request, a cross-site one included;

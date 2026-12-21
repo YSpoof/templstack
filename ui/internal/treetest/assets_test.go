@@ -59,7 +59,8 @@ func TestCodeModuleOfATree(t *testing.T) {
 	if rw := get(webH, module); rw.Code != http.StatusForbidden || strings.Contains(rw.Body.String(), `"adad"`) {
 		t.Errorf("web, not an admin: %d %q", rw.Code, rw.Body)
 	}
-	unknown := send(lanH, http.MethodGet, dir+"code-000000000000000000000000.js", "", "", admin)
+	// Not 24 zeros: that name is the runtime's probe, which alone names the build.
+	unknown := send(lanH, http.MethodGet, dir+"code-0123456789abcdef01234567.js", "", "", admin)
 	sameAnswer(t, "lan: web's code module", send(lanH, http.MethodGet, module, "", "", admin), unknown)
 	if unknown.Code != http.StatusNotFound {
 		t.Errorf("lan: unknown module %d", unknown.Code)

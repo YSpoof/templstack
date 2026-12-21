@@ -277,17 +277,19 @@ func viewAddress(u *url.URL) (string, bool) {
 // (browserRenders), as a code module: public and immutable for a package of
 // no code group, else through the whole chain of its group as serveCode
 // serves one, private and revalidated; with the default, in development
-// mode only, always the latter. Anything else is an unknown file (404,
-// no-store).
+// mode only, always the latter. Anything else, any method but GET and
+// HEAD included, is an unknown file (404, no-store), answered before the
+// lookup, so no answer before the chain tells an existing view.
 func serveView(rw http.ResponseWriter, r *http.Request, name string) {
+	if !isGetOrHead(r) {
+		notFound(rw, r)
+		return
+	}
 	t := treeOf(r.Context())
 	v := trees.viewNamed(t, name)
 	served := v != nil && (dataServed.Load() || browserRenders(t, v))
 	if v == nil || !render.Dev && !served {
 		notFound(rw, r)
-		return
-	}
-	if !getOrHead(rw, r) {
 		return
 	}
 	group := v.group()

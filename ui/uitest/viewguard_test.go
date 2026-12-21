@@ -16,7 +16,8 @@ import (
 // module's own ETag, a range, a query. The handler of another tree of the
 // same program answers its name as a name of no file (404, no-store), for
 // a visitor the guard admits too, so it tells nothing of the view. Another
-// method is refused before the chain, as for a public file.
+// method answers as a name of no file (404, no-store, no Allow) before the
+// chain, for a visitor the guard admits too.
 func TestGuardedViewOnlyThroughItsChain(t *testing.T) {
 	withPageData(t)
 	c := New(t, fixture.App())
@@ -60,8 +61,8 @@ func TestGuardedViewOnlyThroughItsChain(t *testing.T) {
 		t.Errorf("a member's revalidation: %d", a.Status)
 	}
 	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodOptions} {
-		if a := member.Do(request(method, name)); a.Status != http.StatusMethodNotAllowed || strings.Contains(a.Body, "export") {
-			t.Errorf("%s: %d %q", method, a.Status, a.Body)
+		if a := member.Do(request(method, name)); a.Status != http.StatusNotFound || a.Header.Get("Cache-Control") != "no-store" || a.Header.Get("Allow") != "" || strings.Contains(a.Body, "export") {
+			t.Errorf("%s: %d %v %q", method, a.Status, a.Header, a.Body)
 		}
 	}
 	unknown := dir + "view-000000000000000000000000.js"

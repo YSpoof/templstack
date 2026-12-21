@@ -5,7 +5,8 @@
 // for a stream declared with ui.Restart, overlap written then, and [name,
 // policy, SHARDS] or [name, policy, SHARDS, RESOURCES] for a procedure
 // declared with ui.Refreshes: the names of the shards whose render, and of
-// the resources whose items, its answer may carry.
+// the resources whose items, its answer may carry. A procedure declared with
+// ui.TimeLimit has its limit last, a number (timeLimit below).
 // browser/testdata/procedures.json pins the names for both sides.
 
 const fail = (message) => {
@@ -42,20 +43,69 @@ export const isShardNames = (list) => Array.isArray(list) && list.length > 0 && 
 export const isDeclared = (list) => (Array.isArray(list) && list.length === 0) || isShardNames(list);
 
 /**
+ * timeLimit is how long the runtime waits for the answer of a procedure
+ * call's request by default, in milliseconds: from its send until its
+ * answer is read whole. ui.TimeLimit changes it per procedure, in whole
+ * milliseconds up to setTimeout's 2^31-1, or lifts it: noTimeLimit.
+ */
+export const timeLimit = 30_000;
+export const noTimeLimit = -1;
+
+/**
+ * isTimeLimit reports whether value is a time limit as it travels.
+ */
+export const isTimeLimit = (value) => value === noTimeLimit || (Number.isInteger(value) && value >= 1 && value <= 2 ** 31 - 1);
+
+/**
+ * withTimeLimit makes one request, send(signal), aborted with signal, and
+ * aborts it too once ms pass from now (noTimeLimit: never): its rejection
+ * is then timedOut(error) instead. The timer is cleared as soon as the
+ * request settles or signal aborts, so an abort of signal (a release, a
+ * policy) never becomes a timeout.
+ */
+export const withTimeLimit = async (signal, ms, send, timedOut) => {
+  if (ms === noTimeLimit) return send(signal);
+  const timer = new AbortController();
+  const id = setTimeout(() => timer.abort(), ms);
+  const clear = () => clearTimeout(id);
+  signal.addEventListener("abort", clear, { once: true });
+  try {
+    return await send(AbortSignal.any([signal, timer.signal]));
+  } catch (error) {
+    throw timer.signal.aborted && !signal.aborted ? timedOut(error) : error;
+  } finally {
+    clear();
+    signal.removeEventListener("abort", clear);
+  }
+};
+
+/**
  * procedureEntry reads a procedure's payload entry: { name, policy,
- * restart, shards, resources }, shards and resources the names it declares
- * with ui.Refreshes: [NAME, POLICY, SHARDS] or [NAME, POLICY, SHARDS,
- * RESOURCES], SHARDS [] then for none.
+ * restart, shards, resources, limit }, shards and resources the names it
+ * declares with ui.Refreshes: [NAME, POLICY, SHARDS] or [NAME, POLICY,
+ * SHARDS, RESOURCES], SHARDS [] then for none; limit the time limit of its
+ * calls (ui.TimeLimit), a number after the rest, POLICY written then too.
  */
 export const procedureEntry = (entry) => {
+  const limited = Array.isArray(entry) && entry.length > 2 && typeof entry.at(-1) === "number";
+  const read = entryOf(limited ? entry.slice(0, -1) : entry, limited);
+  if (read === null || (limited && (read.restart || !isTimeLimit(entry.at(-1))))) fail(`procedure expected, got ${JSON.stringify(entry)}`);
+  return { ...read, limit: limited ? entry.at(-1) : timeLimit };
+};
+
+/**
+ * entryOf reads a procedure entry without its time limit, or returns null;
+ * one that had a limit (limited) may write overlap alone.
+ */
+const entryOf = (entry, limited) => {
   if (isShardName(entry)) return { name: entry, policy: "overlap", restart: false, shards: [], resources: [] };
   const named = Array.isArray(entry) && isShardName(entry[0]);
   const written = named && (entry.length === 3 || entry.length === 4) && (isPolicy(entry[1]) || entry[1] === "overlap");
-  const pair = named && entry.length === 2 && isPolicy(entry[1]);
+  const pair = named && entry.length === 2 && (isPolicy(entry[1]) || (limited && entry[1] === "overlap"));
   const restart = written && entry.length === 3 && entry[2] === "restart";
   const shards = written && entry.length === 3 && isShardNames(entry[2]);
   const resources = written && entry.length === 4 && isDeclared(entry[2]) && isShardNames(entry[3]);
-  if (!pair && !restart && !shards && !resources) fail(`procedure expected, got ${JSON.stringify(entry)}`);
+  if (!pair && !restart && !shards && !resources) return null;
   return { name: entry[0], policy: entry[1], restart, shards: shards || resources ? entry[2] : [], resources: resources ? entry[3] : [] };
 };
 

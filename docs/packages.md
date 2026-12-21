@@ -96,7 +96,9 @@ digest.
   Procedure options (`ProcOption`) of `NewProc0` to `NewProc3`: `Refreshes`
   (a `RefreshOption`, also a `FormOption`), the shards and resources whose
   new content the answer may carry (`docs/singleflight.md`), and the call policy, `CallPolicy`
-  with `Overlap` (default), `Drop`, `Latest`, `Queue` (`docs/server.md`).
+  with `Overlap` (default), `Drop`, `Latest`, `Queue` (`docs/server.md`);
+  `TimeLimit` (a `LimitOption`), how long the browser waits for a call's
+  answer, 30 s by default, `NoLimit` for no limit (`docs/timelimits.md`).
   Events: `Cx.Emit` (`docs/server.md`). Server events: `Event` (a string
   type), `NewEvent(name string, options ...LiveOption) Event`, with at most
   one `Audience` and one `Reconnect`; `Emit(ev Event, detail string)` to
@@ -105,7 +107,7 @@ digest.
   (`docs/serverevents.md`).
   Streams: `NewStream0` to `NewStream3`, `Stream0` to `Stream3` (`Each`,
   `Pending`, `Failed`), `StreamOption`, `StreamLimits` (`docs/server.md`);
-  `NoLimit` (a `StreamLimits` field's value) and `Restart` (an option), for
+  `NoLimit` (a `StreamLimits` field's value, or `TimeLimit`'s) and `Restart` (an option), for
   streams that stay open (`docs/streams.md`).
   Failures with a status from 400 to 599: `Fail`, `Cx.Fail` (`docs/server.md`,
   `docs/errorpage.md`); `ErrorPage(w, r, status)`, a middleware's answer with
@@ -230,6 +232,7 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | `Client.Showing(placements...) *Client` | the same visitor, whose next calls and submissions in place carry the placements' requests, as for shards declared with `ui.Refreshes` (`docs/singleflight.md`) |
 | `Client.Get(path) *Answer` | a page loaded as a document |
 | `Client.Navigate(path) *Answer` | a page fetched by the runtime's navigation in place |
+| `Client.NavigateFrom(from, path) *Answer` | the same from the page `from` on screen, whose head digest the request names: a page of another head answers that it loads as a document (`Answer.LoadsDocument`) |
 | `Client.Call(proc, args...) *Answer` | a call of the declared procedure, the arguments checked as a call site checks them |
 | `Client.Stream(stream, args...) *Answer` | a stream, returned once its handler returned |
 | `Client.StreamFirst(n, stream, args...) *Answer` | a stream's first n values, its request cancelled after them |
@@ -244,6 +247,7 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | `Answer` | `Status`, `Header`, `Body` as the handler wrote them |
 | `Answer.Clean()` | `Body` without the framework's markers, attributes, script and stylesheet |
 | `Answer.Redirect()` | the `Location` of a 3xx, the destination of the runtime's 204, else `""` |
+| `Answer.LoadsDocument()` | whether the answer to `NavigateFrom` or `ViewNavigate` is the runtime's 204 "load the address as a document" (a page of another head): `Get` it next |
 | `Answer.Refreshes(item)` | whether the answer asks to render the shard again, or to read the resource again |
 | `Answer.RefreshesPage()` | whether the answer asks to refresh the page (`cx.RefreshPage`) |
 | `Answer.Emitted() []Event` | the events of `cx.Emit`, in order; `Event` has `Name` and `Detail` |

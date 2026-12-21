@@ -206,7 +206,7 @@ func withGuardedView(t *testing.T, key string) *link.Middleware {
 	t.Cleanup(func() {
 		guards.Lock()
 		defer guards.Unlock()
-		guards.items[it] = old
+		restoreItem(it, old)
 		chainsVersion.Add(1)
 	})
 	return m

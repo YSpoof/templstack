@@ -278,6 +278,8 @@ own (`unshare`).
   `ui.Go`, `ui.Replace`, `ui.Back`, `ui.BackOr`.
 - `docs/leaving.md`: the leave guard and the work that runs before a page is
   left in place.
+- `docs/timelimits.md`: how long the browser waits for a procedure's answer,
+  `ui.TimeLimit`, the reason `timeout`.
 - `docs/styles.md`: Tailwind CSS, and daisyUI on request, without Node.
 - `docs/serviceworker.md`: the built-in service worker, your own, the web
   manifest, removing it.

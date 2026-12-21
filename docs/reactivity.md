@@ -454,7 +454,8 @@ writes the value under it, shown when the layers end.
 - The shard requests of that moment include a debounced shard waiting for its
   delay; a lazy shard that has not loaded is never waited for, nor is a
   request queued after the run ended. The wait lasts at most 30 seconds: a
-  shard request that never answers does not keep the guess for ever.
+  shard request that never answers does not keep the guess for ever, and a
+  call that never answers fails at its [time limit](timelimits.md).
 - Overlapping runs each keep their own layer; the newest shows, and a run that
   ends removes only its own.
 - Under the default policy `ui.Overlap` two calls are under way at once and

@@ -4,6 +4,7 @@ package e2e_test
 
 import (
 	_ "embed"
+	"encoding/json/v2"
 	"html"
 	"net/http"
 	"net/http/httptest"
@@ -32,7 +33,8 @@ const procsExpressions = `[` +
 	`[(s) => s.get(), ["st"]],` + // 3: a string as text
 	`[(msg) => (e) => { msg.set(e.detail()); }, ["st"]],` + // 4: keeps the detail
 	`[() => (e$) => { $.dispatch(e$, "todo:saved", "7"); }, []],` + // 5: dispatches
-	`[(s, p) => async () => { let r = (await p.call()); s.set(((s.get() + "|") + String(r))); }, ["st", "p"]]` + // 6: appends a result
+	`[(s, p) => async () => { let r = (await p.call()); s.set(((s.get() + "|") + String(r))); }, ["st", "p"]],` + // 6: appends a result
+	`[(p) => p.failed(), ["p"]]` + // 7: p.Failed()
 	`]`
 
 // payRuns counts the runs of e2eProcs.pay on the server.
@@ -40,6 +42,10 @@ var payRuns atomic.Int64
 
 // The calls of e2eProcs.queue: under way now, at most at once, in all.
 var queueRunning, queueMax, queueCalls atomic.Int64
+
+// limitCancelled tells whether e2eProcs.slow saw its request's context
+// cancelled.
+var limitCancelled atomic.Bool
 
 // resetProcsCounters starts a run from zero: the procedures are registered
 // once per process, so their counters outlive a run under -count.
@@ -80,6 +86,16 @@ var (
 		queueRunning.Add(-1)
 		return int(queueCalls.Add(1))
 	}, ui.Queue)
+	// A call past its 300 ms limit: the browser aborts the request, which
+	// cancels the function's context.
+	_ = ui.NewProc0("e2eProcs.slow", func(cx *ui.Cx) int {
+		select {
+		case <-cx.Context().Done():
+			limitCancelled.Store(true)
+		case <-time.After(5 * time.Second):
+		}
+		return 1
+	}, ui.TimeLimit(300*time.Millisecond))
 	// A sign-in that greets the visitor on the page it redirects to.
 	_ = ui.NewProc0("e2eProcs.signin", func(cx *ui.Cx) int {
 		cx.Emit("app:toast", "welcome")
@@ -125,6 +141,13 @@ var procsPage = procsHead("Procedures") +
 	`<button id="signin"` + procsMarker("0", "e", "click", `[[6,"i","0"],"e2eProcs.signin"]`) + `>sign in</button>` +
 	`<script type="module" src="/e2e/procs.js"></script></body></html>`
 
+// procsLimit holds a call of e2eProcs.slow, whose entry carries its limit,
+// its result and its Failed().
+var procsLimit = procsHead("Limit") +
+	`<button id="slow"` + procsMarker("0", "e", "click", `[[7,"i","0"],["e2eProcs.slow","overlap",300]]`) + `>slow</button>` +
+	`<span id="slowResult">` + procsText("1", `[[7,"i","0"]]`, "0") + `</span>` +
+	`<span id="slowFailed">` + procsText("7", `[["e2eProcs.slow","overlap",300]]`, "") + `</span></body></html>`
+
 func procsServer() http.Handler {
 	mux := http.NewServeMux()
 	script := func(body string) http.HandlerFunc {
@@ -142,9 +165,12 @@ func procsServer() http.Handler {
 	mux.HandleFunc("/e2e/queueMax", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(strconv.FormatInt(queueMax.Load(), 10)))
 	})
+	mux.HandleFunc("/e2e/limitCancelled", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(strconv.FormatBool(limitCancelled.Load())))
+	})
 	mux.Handle(ui.AssetsPath+"pages.js", script(`export default ["/","/welcome"];`))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		pages := map[string]string{"/": procsPage, "/welcome": procsWelcome}
+		pages := map[string]string{"/": procsPage, "/welcome": procsWelcome, "/limit": procsLimit}
 		page, ok := pages[r.URL.Path]
 		if !ok {
 			http.NotFound(w, r)
@@ -183,6 +209,49 @@ func TestProcedurePoliciesInTheBrowser(t *testing.T) {
 		// handler shows the event the procedure emitted.
 		"inPlace": true, "welcome": "welcome",
 		"errors": []any{},
+	}
+	if !reflect.DeepEqual(seen, want) {
+		t.Errorf("saw %v, want %v", seen, want)
+	}
+}
+
+// A call declared with ui.TimeLimit(300*time.Millisecond) whose function
+// waits for its context: the page shows Failed() "timeout" and the
+// error event, the handler stops at the call, and the server saw its
+// context cancelled. Real time, over the DevTools Protocol: under
+// --virtual-time-budget time stands still while a request is under way, so
+// no limit could pass.
+func TestProcedureTimeLimitInTheBrowser(t *testing.T) {
+	gen.RegisterScript(procsKey, procsExpressions)
+	limitCancelled.Store(false)
+	srv := httptest.NewServer(procsServer())
+	defer srv.Close()
+
+	c, stop := openPage(t, srv.URL+"/limit")
+	defer stop()
+	got := c.evaluate(`(async () => {
+  const wait = (ms) => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, ms); return promise; };
+  const text = (selector) => document.querySelector(selector).textContent;
+  const events = [];
+  document.addEventListener("templstack:error", (e) => events.push(e.detail));
+  const started = performance.now();
+  document.querySelector("#slow").click();
+  for (let i = 0; i < 300 && text("#slowFailed") === ""; i++) await wait(10);
+  const elapsed = performance.now() - started;
+  let cancelled = "false";
+  for (let i = 0; i < 100 && cancelled !== "true"; i++) {
+    cancelled = await (await fetch("/e2e/limitCancelled")).text();
+    if (cancelled !== "true") await wait(20);
+  }
+  return { failed: text("#slowFailed"), result: text("#slowResult"), events, cancelled, inTime: elapsed >= 290 && elapsed < 3000 };
+})()`)
+	var seen map[string]any
+	if err := json.Unmarshal([]byte(got), &seen); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{
+		"failed": "timeout", "result": "0", "cancelled": "true", "inTime": true,
+		"events": []any{map[string]any{"kind": "procedure", "name": "e2eProcs.slow", "status": 0.0, "reason": "timeout"}},
 	}
 	if !reflect.DeepEqual(seen, want) {
 		t.Errorf("saw %v, want %v", seen, want)

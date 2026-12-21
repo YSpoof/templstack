@@ -89,7 +89,7 @@ func withLink(t *testing.T, kind, name string, m *link.Middleware) {
 	t.Cleanup(func() {
 		guards.Lock()
 		defer guards.Unlock()
-		guards.items[it] = old
+		restoreItem(it, old)
 	})
 }
 

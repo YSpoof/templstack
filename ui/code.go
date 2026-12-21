@@ -31,6 +31,13 @@ import (
 // codeFile matches the name of a code module in the runtime directory.
 var codeFile = regexp.MustCompile(`^code-[0-9a-f]{24}\.js$`)
 
+// buildProbe is the one code name whose 404 names the server's build in
+// X-Templstack-Page: the runtime asks for it (refusedCode in code.js) to
+// tell a module of another build from one its middleware refused. A code
+// name is no secret (codeName), so every other unknown name answers as a
+// guard's ErrorPage(404) refuses an existing module: without the build.
+const buildProbe = "code-000000000000000000000000.js"
+
 // codeAddress returns the name of the code module that the path of u
 // addresses, and whether it addresses one: the one form Assets serves a
 // module at, AssetsPath, the runtime directory, code-ID.js, spelled
@@ -54,7 +61,7 @@ func codeAddress(u *url.URL) (string, bool) {
 func CodeRequest(r *http.Request) bool {
 	_, code := codeAddress(r.URL)
 	_, view := viewAddress(r.URL)
-	return (code || view) && (r.Method == http.MethodGet || r.Method == http.MethodHead)
+	return (code || view) && isGetOrHead(r)
 }
 
 // chainsVersion changes whenever a chain is registered (addChain): the
@@ -129,17 +136,26 @@ func buildCode(keys []string) treeCode {
 // cache "force-cache"), also once its visitor signed out. A chain that
 // needs that closed sets a Cache-Control with no-store, which stays: the
 // module then has no ETag and is sent whole on every use. A name of no
-// module of this tree answers as an unknown file.
+// module of this tree, and any method but GET and HEAD, answers as an
+// unknown file before the lookup, so no answer before the chain tells an
+// existing module; buildProbe, before any module or middleware and for any
+// method, adds the build.
 func serveCode(rw http.ResponseWriter, r *http.Request, name string) {
+	if name == buildProbe {
+		rw.Header().Set(pageHeader, currentBuild())
+		notFound(rw, r)
+		return
+	}
+	if !isGetOrHead(r) {
+		notFound(rw, r)
+		return
+	}
 	var module *codeModule
 	if t := treeOf(r.Context()); t != nil {
 		module = trees.codeOf(t).modules[name]
 	}
 	if module == nil {
 		notFound(rw, r)
-		return
-	}
-	if !getOrHead(rw, r) {
 		return
 	}
 	serveChain(rw, r, module.chain, func(rw http.ResponseWriter, r *http.Request) {

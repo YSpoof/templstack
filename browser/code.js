@@ -75,20 +75,28 @@ export const loadPageCode = (document, nodes, token) => loadCode(document, codeN
 export const loadAnswerCode = (doc, html, token) => loadCode(doc, html.includes('"m":[') ? codeNames(parseHtml(html, doc), token) : []);
 
 /**
+ * buildProbe is the code name the server reserves for refusedCode: no
+ * module has it, and its 404, before any middleware, is the only one that
+ * names the server's build; every other unknown name answers as a refused
+ * one, without it.
+ */
+const buildProbe = "code-000000000000000000000000.js";
+
+/**
  * refusedCode returns the failure to report when the code module name,
  * which failed to load at start-up on a page of build, was refused by its
  * middleware, so that no reload brings it; null when a reload may help.
- * Two probes, HEAD each: an unknown code name in this runtime directory,
- * which the framework answers 404 with its build before any middleware;
- * only when that build is the page's, the module's own address, through
- * its chain. A refusal is an answer there neither 2xx (a transient failure)
- * nor 5xx (a failing middleware), a redirect included. No answer, another
- * build or none is a deploy or the network.
+ * Two probes, HEAD each: buildProbe in this runtime directory, which the
+ * server answers 404 with its build; only when that build is the page's,
+ * the module's own address, through its chain, decided by status alone. A
+ * refusal is an answer there neither 2xx (a transient failure) nor 5xx (a
+ * failing middleware), a redirect included. No answer, another build or
+ * none is a deploy or the network.
  */
 export const refusedCode = async (name, build, cause) => {
   const head = (file) => fetch(new URL(file, import.meta.url), { method: "HEAD", cache: "no-store", redirect: "manual", credentials: "same-origin" });
   try {
-    const known = await head(`code-${"0".repeat(24)}.js`);
+    const known = await head(buildProbe);
     if (build === null || known.headers.get("X-Templstack-Page") !== build) return null;
     const { status } = await head(name);
     if ((status >= 200 && status < 300) || status >= 500) return null;

@@ -70,9 +70,10 @@ call and the failure goes to the browser's console, without the panic message.
 `p.Pending()` is true in the browser while at least one call of `p` is under
 way. `p.Failed()` is a short text for the most recent failed call (never the
 panic message): `status N` (a non-2xx answer, 400 and 413 included),
-`network` (no answer arrived) or `malformed response` (an answer that is not a
-procedure's result); it is cleared when a call succeeds and stays visible while a
-retry is under way. On the server they are `false` and empty. A template reads
+`network` (no answer arrived), `timeout` (no answer within the call's time
+limit, 30 s by default: [timelimits.md](timelimits.md)) or `malformed response`
+(an answer that is not a procedure's result); it is cleared when a call
+succeeds and stays visible while a retry is under way. On the server they are `false` and empty. A template reads
 them like state (`examples/procedures/app.templ`):
 
 ```templ
@@ -139,6 +140,8 @@ var openTab = ui.NewProc1("app.openTab", openTabFn, ui.Latest) // B then C: B is
 `ui.Refreshes(items...)` beside a policy declares the shards and resources
 whose new content the answer carries when the function names them with
 `cx.Refresh`: one round trip instead of two ([singleflight.md](singleflight.md)).
+`ui.TimeLimit(d)` sets how long the browser waits for a call's answer, 30 s by
+default ([timelimits.md](timelimits.md)).
 
 The policy is a browser behaviour; the server serves every call it receives.
 A call that `ui.Latest` replaced may already have run, or may still run to its

@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { settle } from "./taskEnd.mjs";
-import { installCode, loadAnswerCode, loadCode } from "../code.js";
+import { installCode, loadAnswerCode, loadCode, refusedCode } from "../code.js";
 import { codeNames, parseTable } from "../signalTable.js";
 import { boot } from "../runtime.js";
 import { runtimeUrl } from "../bind.js";
@@ -267,3 +267,30 @@ test("an answer without member m is not parsed for code", () => {
   assert.equal(loadAnswerCode(doc, "<p>x</p><!--ts= T {\"s\":[]}-->", "T"), null);
   assert.equal(parsed, 0);
 });
+
+// refusedCode against the server's answers (ui/notfoundbuild_test.go): the
+// reserved probe name alone answers 404 with the build; a module its guard
+// refuses with ErrorPage(404) answers as an unknown name, the build left
+// out, and is decided by its status. A probe answered without the build (a
+// page of another runtime directory) may be a deploy: a reload may help.
+const plain404 = (headers = {}) =>
+  new Response("404 page not found\n", {
+    status: 404,
+    headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff", ...headers },
+  });
+for (const c of [
+  { why: "the probe names the page's build, the guard refuses", probe: { "X-Templstack-Page": "b1" }, refused: true },
+  { why: "the probe names no build", probe: {}, refused: false },
+]) {
+  test(`refusedCode: ${c.why}`, async (t) => {
+    const asked = [];
+    t.mock.method(globalThis, "fetch", async (url) => {
+      const name = String(url).split("/").pop();
+      asked.push(name);
+      return name === "code-000000000000000000000000.js" ? plain404(c.probe) : plain404();
+    });
+    const failure = await refusedCode(moduleA, "b1", new Error("cannot load"));
+    assert.equal(failure !== null, c.refused);
+    assert.deepEqual(asked, c.refused ? ["code-000000000000000000000000.js", moduleA] : ["code-000000000000000000000000.js"]);
+  });
+}

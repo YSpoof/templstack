@@ -209,9 +209,9 @@ test("pages.js failing again: navigation reports the page list once, the binding
 });
 
 // A code module of the page that fails to import at start-up, beside an
-// exprs.js that loaded, is probed: first a HEAD of an unknown code name in
-// the page's runtime directory, which the framework answers 404 with its
-// build before any middleware, then, only when that build is the page's, a
+// exprs.js that loaded, is probed: first a HEAD of the reserved probe name
+// in the page's runtime directory, which alone the framework answers 404
+// with its build, before any middleware, then, only when that build is the page's, a
 // HEAD of the module's own address. The page stays unbound, without a
 // reload, only when the build is the page's and the module's address
 // answers neither 2xx nor 5xx; anything uncertain reloads as before.

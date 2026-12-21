@@ -31,8 +31,10 @@ func TestHome(t *testing.T) {
   those attributes in `Body`.
 - `Get(path)` loads a page as a document; `Navigate(path)` as the runtime's
   navigation in place, where a page that redirects answers 204 and
-  `Redirect()` reads the destination. A typed link is passed as
-  `string(link)`.
+  `Redirect()` reads the destination. `Navigate` names no page on screen, so
+  the page always comes back whole; `NavigateFrom(from, path)` is the
+  runtime's request from the page `from` on screen (below). A typed link is
+  passed as `string(link)`.
 - A helper fails the test with `t.Fatalf` on the `t` of the client, before
   any request when the test is wrong (a shard given to `Call`, a path without
   a leading `/`). A panic of the handler fails it with the value and the
@@ -120,6 +122,7 @@ and `Sec-Fetch-Site`: see Forged requests):
 | --- | --- |
 | `Get` | `GET`, `Sec-Fetch-Site: none` |
 | `Navigate` | `GET`, `Sec-Fetch-Site: same-origin`, `X-Templstack-Navigate: 1` |
+| `NavigateFrom` | the same and `X-Templstack-Head`, the head digest of the page on screen |
 | `Call`, `Stream`, `Refresh` | `POST`, `Sec-Fetch-Site: same-origin`, `Origin: https://localhost`, `X-Templstack-Request: 1`, a JSON body |
 | `Submit` | `POST`, `Sec-Fetch-Site: same-origin`, `Origin: https://localhost`, the form's body |
 | `Submit` with `InPlace()` | the same and `X-Templstack-Request: 1` |
@@ -127,7 +130,9 @@ and `Sec-Fetch-Site`: see Forged requests):
 A browser's runtime also sends `X-Templstack-Page`, the build of its page.
 The helpers but `ViewNavigate` never do: in one process the build is always
 the current one, so no request of theirs is answered 412. `ViewNavigate`
-sends the build its page on screen announces (see Resources).
+sends the build its page on screen announces (see Resources), and with
+`NavigateFrom` its head digest in `X-Templstack-Head`, none for a page that
+announces none (`csr=false`), as the runtime does.
 
 ## Subtests
 
@@ -525,12 +530,14 @@ whether a navigation to that page may be rendered in the browser: the tree's
 navigation the runtime sends for such a navigation from the page `from` on
 screen: the page data request with `X-Templstack-Navigate: 1` and the frame
 digest, visitor's tag and build `from`'s runtime script element announces,
-as the runtime reads them. `a.Viewed()` reports the frame document, the page
+as the runtime reads them, and its head digest in `X-Templstack-Head`.
+`a.Viewed()` reports the frame document, the page
 with its region empty, whose `a.Item(i)` reads read i as `PageData`'s does.
 Otherwise the answer is what the runtime gets instead: the page's answer to
-`Navigate`, whole, when the frame or the visitor on screen differ, a read
+its navigation, whole, when the frame or the visitor on screen differ, a read
 failed, a flash waits or the page fails or redirects (the answer does not
-say which); a redirect answer (`a.Redirect()`); a refusal, such as a guard's
+say which), but the short answer (`a.LoadsDocument()`) when its head differs
+from the `from`'s; a redirect answer (`a.Redirect()`); a refusal, such as a guard's
 403, as the page's navigation gets it, or 412 for a `from` of another build.
 It sends the request whether or not the runtime would make it
 (`RendersInBrowser`; the runtime answers the other form of a slash tree's
@@ -548,6 +555,28 @@ func TestViewOfThePage(t *testing.T) {
 	}
 	if a := c.ViewNavigate(c.Get("/signin"), "/data", uitest.Read(data.Posts, 1)); a.Viewed() {
 		t.Error("another frame on screen gets the frame document")
+	}
+}
+```
+
+`c.NavigateFrom(from, path)` is `Navigate` as the runtime sends it from the
+page `from` on screen: the same request plus the head digest of `from`. A
+destination that renders with another head answers `204` with the build and
+no redirect, which `a.LoadsDocument()` reports (`Redirect()` and `Viewed()`
+stay false): the runtime then loads the address as a document, as `c.Get`
+does, and the short answer consumed nothing, so a flash waits for that load.
+Every navigation in place the runtime makes sends the head, a redirect's next
+destination too: follow a redirect with `NavigateFrom(from, a.Redirect())`.
+
+```go
+func TestNavigateFromThePage(t *testing.T) {
+	c := uitest.New(t, Handler())
+	a := c.NavigateFrom(c.Get("/signin"), "/data")
+	if a.LoadsDocument() { // another head on screen: the runtime loads a document
+		a = c.Get("/data")
+	}
+	if a.Status != http.StatusOK {
+		t.Errorf("%d %v", a.Status, a.Header)
 	}
 }
 ```

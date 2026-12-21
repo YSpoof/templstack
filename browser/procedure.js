@@ -5,7 +5,7 @@
 import { follow, refreshPage } from "./expr.js";
 import { announceFailure, announceFlash, documentOf, emitOn, emittedEvents, flashOf } from "./appEvents.js";
 import { countRequest, handOver } from "./busy.js";
-import { callGate, procedureEntry } from "./policy.js";
+import { callGate, procedureEntry, withTimeLimit } from "./policy.js";
 import { streamRequest } from "./stream.js";
 import { attachedRequest } from "./liveStreams.js";
 import { restarting } from "./streamRestart.js";
@@ -164,12 +164,13 @@ export const keepaliveTake = (text) => {
  * shards and resources within room bytes (shardRefresh.js, resource.js):
  * { rides, reads }. They go in the body, and the answer returns them with
  * its entries and items, or the shards' are released when the call fails.
+ * limit is the call's time limit (policy.js withTimeLimit).
  */
-const request = async (fetch, name, body, signal, lasting = false, ride = null) => {
+const request = async (fetch, name, body, signal, lasting, ride, limit) => {
   const args = JSON.stringify(body);
   const { rides, reads } = ride === null || lasting ? { rides: [], reads: [] } : ride(shardLimits.bytes - utf8.encode(args).length - 256);
   try {
-    return { ...(await callAnswer(fetch, name, callBody(args, rides, readsText(reads)), signal, lasting)), rides, reads };
+    return { ...(await callAnswer(fetch, name, callBody(args, rides, readsText(reads)), signal, lasting, limit)), rides, reads };
   } catch (error) {
     releaseRides(rides);
     releaseReads(reads);
@@ -182,12 +183,13 @@ const request = async (fetch, name, body, signal, lasting = false, ride = null) 
  * the result [TYPE, value], or {"result": RESULT, "shards": ENTRIES,
  * "resources": ITEMS, "live": GENS} with the render of shards and the items
  * of resources it refreshed, and the generations of the live ones
- * (resourceRides.js takeLive).
+ * (resourceRides.js takeLive). Past limit, from the send until the answer
+ * is read whole, the request is aborted and the call fails with "timeout".
  */
-const callAnswer = async (fetch, name, text, signal, lasting) => {
+const callAnswer = async (fetch, name, text, signal, lasting, limit) => {
   const release = lasting ? keepaliveTake(text) : null;
   try {
-    return await answered(fetch, name, text, signal, release !== null);
+    return await withTimeLimit(signal, limit, (limited) => answered(fetch, name, text, limited, release !== null), (error) => failure(name, `no answer within ${limit} ms`, "timeout", error));
   } finally {
     release?.();
   }
@@ -281,12 +283,13 @@ const described = (policy, restart) => (restart ? `${policy} with ui.Restart` : 
  * its calls pass the same gate of its policy (policy.js). A stream with
  * restart starts again after it ends or fails (streamRestart.js).
  */
-const sharedProcedure = (name, policy, restart, shards, resources, ctx) => {
+const sharedProcedure = (name, policy, restart, shards, resources, limit, ctx) => {
   const known = ctx.procedures.get(name);
   if (known) {
     check(known.policy === policy && known.restart === restart, `procedure ${name} has the policy ${described(known.policy, known.restart)} on this page, not ${described(policy, restart)}`);
     check(known.shards.join(",") === shards.join(","), `procedure ${name} refreshes ${known.shards.join(",") || "no shard"} on this page, not ${shards.join(",") || "no shard"}`);
     check(known.resources.join(",") === resources.join(","), `procedure ${name} refreshes ${known.resources.join(",") || "no resource"} on this page, not ${resources.join(",") || "no resource"}`);
+    check(known.limit === limit, `procedure ${name} has the time limit ${known.limit} on this page, not ${limit}`);
     return known;
   }
   const calls = runtimeState(signal(0)); // under way or waiting
@@ -298,6 +301,7 @@ const sharedProcedure = (name, policy, restart, shards, resources, ctx) => {
     restart,
     shards,
     resources,
+    limit,
     call(args, owner, life = owner) {
       // The resources take the room the shards leave.
       const ride =
@@ -309,7 +313,7 @@ const sharedProcedure = (name, policy, restart, shards, resources, ctx) => {
             };
       const send = (body, signal) => {
         dropUnobserved(ctx); // the call may change resource results nothing shows
-        return request(ctx.fetch, name, body, signal, lasting.has(owner), ride);
+        return request(ctx.fetch, name, body, signal, lasting.has(owner), ride, limit);
       };
       return shared.run("procedure", args, owner, send, life);
     },
@@ -513,9 +517,9 @@ const sharedProcedure = (name, policy, restart, shards, resources, ctx) => {
  */
 const views = new WeakMap(); // owner -> name -> object
 export const procedure = (entry, ctx) => {
-  const { name, policy, restart, shards, resources } = procedureEntry(entry);
+  const { name, policy, restart, shards, resources, limit } = procedureEntry(entry);
   // Asked each time, so an entry with another policy fails here.
-  const shared = sharedProcedure(name, policy, restart, shards, resources, ctx);
+  const shared = sharedProcedure(name, policy, restart, shards, resources, limit, ctx);
   if (!views.has(ctx.owner)) views.set(ctx.owner, new Map());
   const byName = views.get(ctx.owner);
   // A handler's object and an Effect's of one owner differ by their life.

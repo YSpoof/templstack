@@ -282,6 +282,11 @@ so a flash waiting for that page is shown there and not lost to the fetch
 changes what a visitor may read. A prefetch is answered with the page,
 compared at its click.
 
+In an application whose head depends on state, such as consent or being
+signed in (a script or a stylesheet only then), the first navigation in place
+after that state changed is a document load, because the head on screen
+differs from the destination's: correct, and once per change.
+
 The answer to a navigation in place (`X-Templstack-Navigate: 1`, a prefetch
 included) leaves out the module preload links of `ui.Scripts`, which the runtime
 that asked has loaded already; the rest of the page, the digest included, is

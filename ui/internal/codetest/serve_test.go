@@ -111,7 +111,7 @@ func TestModuleAnswer(t *testing.T) {
 	if head := fetch(http.MethodHead, moduleURL("account"), as("bob")); head.Code != http.StatusOK || head.Body.Len() != 0 {
 		t.Errorf("HEAD: %d %d bytes", head.Code, head.Body.Len())
 	}
-	if post := fetch(http.MethodPost, moduleURL("account"), as("bob")); post.Code != http.StatusMethodNotAllowed || post.Header().Get("Allow") != "GET, HEAD" {
+	if post := fetch(http.MethodPost, moduleURL("account"), as("bob")); post.Code != http.StatusNotFound || post.Header().Get("Allow") != "" {
 		t.Errorf("POST: %d %v", post.Code, post.Header())
 	}
 	// A middleware that set no-store, in any case, keeps it, and is offered

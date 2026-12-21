@@ -107,7 +107,19 @@ type proceduresTable struct {
 	StreamLimits struct {
 		FrameBytes int `json:"frameBytes"`
 	} `json:"streamLimits"`
-	StreamFrames   []string `json:"streamFrames"`
+	StreamFrames []string `json:"streamFrames"`
+	// TimeLimits are the time limits' wire values (timelimit_test.go).
+	TimeLimits struct {
+		NoLimit int64 `json:"noLimit"`
+		Values  []struct {
+			Value any  `json:"value"`
+			Valid bool `json:"valid"`
+		} `json:"values"`
+		Entries []struct {
+			Value []any `json:"value"`
+			Valid bool  `json:"valid"`
+		} `json:"entries"`
+	} `json:"timeLimits"`
 	RestartEntries []struct {
 		Value []any `json:"value"`
 		Valid bool  `json:"valid"`

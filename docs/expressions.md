@@ -576,9 +576,12 @@ exactly: an `int` above 2^53 and any `float64` are unchanged.
 Here `double` is a procedure (`internal/transpile/testdata/api/api.go`). The
 handler waits for the result. Statements after the call run when it has
 arrived. Other handlers may run meanwhile and change signals, so a value read
-before the call may be stale after it. If the call fails or the server function
-panics, the handler stops at the call and the failure is reported in the
-browser's console.
+before the call may be stale after it. If the call fails (`timeout` past its
+[time limit](timelimits.md)) or the server function panics, the handler stops
+at the call and the failure is reported in the browser's console. A call whose
+page is released (the visitor follows a link in place) or that its policy
+drops or replaces stops the handler silently: statements after `.Call()` may
+never run, so nothing that must happen belongs there.
 
 A procedure is a capture. A call is allowed only in a handler, in a statement
 of its own body or inside an expression there. It is rejected:

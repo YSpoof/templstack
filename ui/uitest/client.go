@@ -159,11 +159,31 @@ func (c *Client) Get(path string) *Answer {
 
 // Navigate requests the page at path as the runtime's navigation in place
 // fetches it: a page that redirects answers 204 with the destination,
-// which Answer.Redirect reads.
+// which Answer.Redirect reads. It names no page on screen, so the page
+// always comes back whole; NavigateFrom is the runtime's request from a
+// page on screen, which may answer that the address loads as a document.
 func (c *Client) Navigate(path string) *Answer {
 	c.t.Helper()
 	c.checkPath("uitest.Navigate", path)
 	return c.send(http.MethodGet, path, link.Navigation, "", nil)
+}
+
+// NavigateFrom is Navigate as the runtime sends it from the page from on
+// screen: the same request plus the head digest of from in
+// X-Templstack-Head, read from its body as the runtime reads it (none when
+// from carries none, a csr=false page). A page of another head answers the
+// short answer, which Answer.LoadsDocument reads: the runtime then loads
+// the address as a document, as c.Get(path) does. A nil from fails the
+// test.
+func (c *Client) NavigateFrom(from *Answer, path string) *Answer {
+	c.t.Helper()
+	c.checkPath("uitest.NavigateFrom", path)
+	if from == nil {
+		c.t.Fatalf("uitest.NavigateFrom: the page on screen is nil")
+	}
+	r := c.request(http.MethodGet, path, link.Navigation, "", nil)
+	setHead(r, shownOf(from.Body))
+	return c.serve(r)
 }
 
 // Do sends r with its method, path, query, headers and body, made a

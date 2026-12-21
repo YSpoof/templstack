@@ -127,7 +127,7 @@ func withResourceChain(t *testing.T, name string, middleware ...func(http.Handle
 	t.Cleanup(func() {
 		guards.Lock()
 		defer guards.Unlock()
-		guards.items[it] = old
+		restoreItem(it, old)
 	})
 	return m
 }

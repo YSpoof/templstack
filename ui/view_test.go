@@ -86,7 +86,7 @@ func TestViewServing(t *testing.T) {
 	}{
 		{"unknown", http.MethodGet, "view-000000000000000000000000.js", http.StatusNotFound},
 		{"escaped", http.MethodGet, strings.Replace(name, "w", "%77", 1), http.StatusNotFound},
-		{"POST", http.MethodPost, name, http.StatusMethodNotAllowed},
+		{"POST", http.MethodPost, name, http.StatusNotFound},
 	} {
 		if rw := getView(c.method, c.name, local); rw.Code != c.status {
 			t.Errorf("%s: %d %v", c.what, rw.Code, rw.Header())

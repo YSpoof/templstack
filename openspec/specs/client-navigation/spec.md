@@ -3452,7 +3452,9 @@ destination, not the address that redirected. A 204 without
 `X-Templstack-Page` or with another build SHALL load the address as a
 document as before. A prefetch given a 204 without a redirect SHALL drop it as
 declined ("A page with a flash waiting is not fetched ahead", capability
-`flash-messages`).
+`flash-messages`). A test sees the answer as the runtime does: `uitest`'s
+`NavigateFrom` and `ViewNavigate` name the head on screen and
+`Answer.LoadsDocument()` reports it (capability `test-helpers`).
 
 #### Scenario: A link to a page the server answers short
 - **WHEN** a link to `/x`, answered 204 with this build and no redirect, and a link to a page of another head are followed, under each driver
@@ -3469,6 +3471,10 @@ declined ("A page with a flash waiting is not fetched ahead", capability
 #### Scenario: A procedure's redirect
 - **WHEN** a procedure's answer redirects to `/x`, which the server answers short, and another procedure's to a page of another head
 - **THEN** each loads its destination as a document, the same way (`browser/test/navigate.documentAnswer.test.mjs`: `history: a procedure's redirect to a page that loads as a document loads it, as one to a page of another head` and `api: ...`)
+
+#### Scenario: What a test sees
+- **WHEN** a test navigates in place from a page of one head to a page of another with `NavigateFrom`
+- **THEN** `LoadsDocument()` is true, with no redirect, no body and the build in `X-Templstack-Page` (`ui/uitest` `TestNavigateFromOtherHead`)
 
 ### Requirement: A link during a pending back or forward adds its entry
 Under the Navigation API driver the browser makes the entry of a back or
