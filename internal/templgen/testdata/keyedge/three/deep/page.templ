@@ -1,0 +1,15 @@
+package deep
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Page declares "k" under three layouts that declare it.
+//
+//templstack:page
+templ Page() {
+	{{ k := Query(ctx, "k", 1) }}
+	<p>{ strconv.Itoa(k.Get()) }</p>
+}

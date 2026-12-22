@@ -183,7 +183,7 @@ instance that the page shows, what the visitor sent there:
 
 | Element | Writes |
 | --- | --- |
-| `<input>` of a text-like type (`text`, `email`, `number`, `hidden`, none...) | `value`: the text sent, as typed (`0`, `042`, `abc` beside `is not a whole number`, `maybe` beside `is not yes or no`); nothing for a sensitive field |
+| `<input>` of a text-like type (`text`, `email`, `number`, `hidden`, none...) | `value`: the text sent, as typed (`0`, `042`, `abc` beside `is not a whole number`, `maybe` beside `is not yes or no`); nothing for a sensitive field (one with `Bind` shows its signal's state: `0` for a number field whose signal starts from `f.Values`, which zeroes the field) |
 | `<input type="checkbox">`, `type="radio"` | `checked` when the field's name was sent with its own `value` (`on` without one); in a checkbox group over a slice, each box sent. The `checked` your radio writes, the group's initial value, stays while nothing was sent for the field; once a text was sent only the radio that holds it is checked, none for a text no radio holds, so a second save sends nothing the visitor did not choose (over a `*bool`, nil). The `checked` your checkbox writes (a stored value, a default) stays while the page shows no outcome of its form (a first render, another form's failure); once it shows one the box shows what was sent: checked when it was, unchecked when it was not, so a box the visitor unchecked stays unchecked and the next save does not send it. A box written `disabled` (or `disabled?={ cond }` true in that render) sends nothing the visitor chose and keeps your `checked`. Generation reads a literal `disabled` and `disabled?={ cond }` whose `cond` calls nothing, which it evaluates again (`!s.Editable`, `a \|\| b`, `n == 0`, `*p`, an index, a conversion to a basic type); a call there (`can(ctx, "edit")`, `s.Locked()`) is an error: write `{{ ro := can(ctx, "edit") }}` before the element and `disabled?={ ro }`. A `disabled` inside an `if`, also the one that writes `checked`, is an error too, and a `disabled` from a spread is not seen: the box counts as enabled |
 | `<input type="password">`, `type="file"` | no value: a password is never written back, sensitive or not (below), and a file input always comes back empty |
 | `<select>` | `selected` on the first option whose value is the text sent, as sent, whatever the field's type (a `bool` field's `false`, `true` or `on`, an `int` field's text as typed), none when no option holds it. The `selected` your options write (`selected?={ c == initial.Plan }`: an edit form's initial value, or a disabled placeholder) stays unless an earlier option holds the text sent: while nothing was sent for the field, after a failure that did not send it, and after one that sent a text no option holds (a record deleted since the page loaded, a forged id: the placeholder shows again, never the first enabled option, so a second save cannot move the record silently). An option after it that holds the text sent is selected too, and the browser shows the last selected option of a select (HTML's selectedness rule, also after `form.reset()`). All this outside a block: options a block inside the select renders (an `if` or a `for` over state) are the block's, never marked, and the `selected` their author writes is written as it is, after a failure too: put the whole select inside the block, or keep the options outside one ("A bound select or textarea", `docs/bindings.md`). An option a component makes is the component's: one spreading `rx.OptionValue` is marked, and the `selected` another writes is written as it is, after a failure too, so the browser may show it rather than the option sent: leave `selected` off such options |
@@ -209,7 +209,10 @@ without `ui.Sensitive`, in every form of its input type: `templstack
 generate` registers its path, also through a generic helper whose call
 passes a constant path, or a row's field through `f.Name`, so the server
 treats it as sensitive from start-up, also on a page that does not render
-that input. The rule goes by input type: two forms of one input type share
+that input; a row's field is so in every row, whatever control another
+template writes it with (a select marks nothing and keeps your `selected`,
+on the server's 422 page and in place alike). The rule goes by input type:
+two forms of one input type share
 it, so a field one form writes as a password input is never given back by
 the other either; give a form whose field is no secret an input type of
 its own. A type declared inside a function is another type than the
@@ -224,13 +227,32 @@ failed submission (`ui: form "…": Field: "Pin" is written as a password
 input and as a control that shows what was sent, …`): the other control
 would show the password.
 
-After a 422 in place or a stay that keeps the values, the runtime empties a
-control of a sensitive field (`ui.Sensitive`, `docs/forms.md`), and every
-password input (also one a show-password toggle made a text input: it goes
-by the type the control had when it was bound), that still holds what was
-submitted. One written again while the request was in
-flight, by the visitor or by a script (a challenge widget renewing its
-token), is left, and so is one added since. Mark a field a script fills that the
+After a 422, a control of a sensitive field (`ui.Sensitive`,
+`docs/forms.md`) and every password input shows what its author wrote,
+never what was sent. The server's page shows a text-like input its own
+`value` (nothing for a password input, or without one), a textarea its
+text, a radio and a select's options your `checked` and `selected`, and a
+checkbox written with `Field` unchecked, as it writes one on a page that
+shows an outcome. In place, after a 422 or a stay that keeps the values,
+the runtime gives the same back to each such control (a password input
+also when a show-password toggle made it a text input: it goes by the type
+the control had when it was bound) that still holds what was submitted,
+the radios of one name as one control, with three differences. A hidden
+input is emptied: the browser keeps no value of it but its live one, where
+the server's page shows a value its author wrote. After a stay, which shows
+no outcome, a checkbox written with `Field` gets your `checked` back, as the
+server's page of that state writes it. A control bound to a signal (`Bind`,
+`BindAt`, `BindField`, `BindGroup`), whose attributes a render writes from
+the signal, is emptied, unchecked, or shows its option of `""` (none
+without one), and its signal follows, so the next render writes it empty;
+a number input bound to a number, which cannot hold no number, shows `0`
+and its signal gets that zero, as `f.Values` holds it for the field; a
+range input shows the nearest value its `min` allows, which its signal
+follows. A checkbox with `Bind` and `Field` is unchecked where the server's
+page shows its signal's state.
+One written again while the request was in flight, by the visitor or by a
+script (a challenge widget renewing its token), is left, a radio group
+whose pick changed whole, and so is one added since. Mark a field a script fills that the
 server should not echo, such as a challenge token (a CAPTCHA or Turnstile
 response) or a one-time code, with `ui.Sensitive`. Unmarked, the field is
 given back like any other: `Field` writes the text sent as its `value`, and
@@ -239,7 +261,7 @@ and in the input, in member `o` (`docs/pageviews.md`), so it sits in the
 page's markup, in a cached or logged copy of the response, and in the form's
 own retry. The visitor who sent it gets it back, and a provider takes a
 token once. Marked, the field is zeroed in the outcome, in `f.Values` and in
-`Field`, and the runtime empties its control: the visitor solves the
+`Field`, and its control shows nothing of it: the visitor solves the
 challenge again, as a single-use token requires anyway. The list of what a
 refused form writes back is in `docs/forms.md`, "What a refused form writes
 back".

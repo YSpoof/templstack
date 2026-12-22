@@ -7,8 +7,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { renderContext } from "../blockRender.js";
+import { takeTable } from "../signalTable.js";
 import { start } from "./testStart.mjs";
-import { h, makeDocument } from "./fakeDom.mjs";
+import { comment, h, makeDocument } from "./fakeDom.mjs";
 
 /** builder returns a render's builder and a signal that holds v. */
 const builder = (v) => {
@@ -265,5 +266,27 @@ test("a form's checkbox keeps the author's checked while the page shows no outco
     b.formBound(form(outcome), "Terms");
     assert.equal(b.checkboxInitial(true, disabled), want, JSON.stringify([outcome, disabled]));
     assert.equal(b.checkboxInitial(false, false), "");
+  }
+});
+
+// A row's sensitive field, which the form's descriptor names without its
+// index (Users.Pin), is sensitive in every row: its multiple select keeps
+// the author's selected after a failure, as the server's does
+// (FormOutcome.Sensitive); a row's other field gives way.
+test("a sensitive row field's multiple select keeps the author's selected in every row", () => {
+  const data = JSON.stringify({ d: [["boundSelect.rows", false, 0, null, ["Users.Pin"], null, null]] });
+  assert.equal(takeTable([makeDocument(h("body", {}, comment(`ts= T ${data}`)))], "T")[0].problem, null);
+  const form = { name: "boundSelect.rows", outcome: () => ({ texts: { "Users.0.Name": [] } }) };
+  for (const [path, want] of [
+    ["Users.0.Pin", ["", " selected"]],
+    ["Users.7.Pin", ["", " selected"]],
+    ["Users.0.Name", ["", ""]],
+  ]) {
+    const { b } = builder("");
+    b.formBound(form, path);
+    b.openMultiple(false);
+    const got = [["a", false], ["b", true]].map(([v, initial]) => b.optionSelected(v) + b.multipleInitial(initial, false));
+    b.closeSelect();
+    assert.deepEqual(got, want, path);
   }
 });

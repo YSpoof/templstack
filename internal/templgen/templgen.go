@@ -152,6 +152,9 @@ type Generator struct {
 	// of the packages generated declares exactly once, by qualified name
 	// (keytree.go).
 	stateKeys map[string]templKeys
+	// handleFacts are what the templates of the packages generated do with
+	// the keys of handles of URL state, by template file (handlewarn.go).
+	handleFacts map[string][]handleFact
 }
 
 // viewText is a page's view as the generator registers it: its source and

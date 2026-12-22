@@ -1,0 +1,24 @@
+package inner
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Page renders one component that declares "a", "b" and "c" at one place:
+// each clashes with a layout around it, the first and the third with the
+// root's, the second with the inner one.
+//
+//templstack:page
+templ Page() {
+	@all()
+}
+
+// all declares three keys.
+templ all() {
+	{{ a := Query(ctx, "a", 1) }}
+	{{ b := Query(ctx, "b", 1) }}
+	{{ c := Query(ctx, "c", 1) }}
+	<p>{ strconv.Itoa(a.Get()) } { strconv.Itoa(b.Get()) } { strconv.Itoa(c.Get()) }</p>
+}

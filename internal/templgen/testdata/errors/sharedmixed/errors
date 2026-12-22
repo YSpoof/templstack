@@ -1,0 +1,1 @@
+page.templ:12:10: Query declares the key "filter" a second time in this render (first by filter.Use at 10:10), where the server panics: declare it once and pass the signal, or share it through one handle: var H = rx.NewQueryState(KEY, INITIAL) at package level, and H.Use(ctx) in each template

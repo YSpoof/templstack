@@ -21,6 +21,10 @@ type Answer struct {
 	Body   string
 
 	t testing.TB
+	// method and target are the request's method and request target (path
+	// and query) of an answer a client served, which Follow reads; "" for
+	// an answer of no request of its own.
+	method, target string
 	// typ is the registered type of a call's result or a stream's values,
 	// nil for an answer of Do.
 	typ reflect.Type

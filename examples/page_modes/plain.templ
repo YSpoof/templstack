@@ -1,15 +1,13 @@
 package main
 
-import (
-	. "github.com/yspoof/templstack/rx"
-	"github.com/yspoof/templstack/ui"
-)
+import "github.com/yspoof/templstack/ui"
 
 // PlainPage loads no runtime: links load documents, the form sends a GET.
+// Its q is the layout's, through the handle search.
 //
 //templstack:page csr=false
 templ PlainPage() {
-	{{ q := Query(ctx, "q", "") }}
+	{{ q := search.Use(ctx) }}
 	@ui.Head() {
 		<title>Plain · Page modes</title>
 	}

@@ -1,0 +1,38 @@
+package main
+
+import (
+	"strings"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// ListPage lists the fruits that hold the text of the layout's search box:
+// its q is the layout's, through the handle search, so typing there filters
+// here, and its button clears the box.
+//
+//templstack:page
+templ ListPage() {
+	{{ q := search.Use(ctx) }}
+	{{ n := note.Use(ctx) }}
+	@ui.Head() {
+		<title>List · Page modes</title>
+	}
+	<h1>List</h1>
+	@matches(q)
+	<button id="clear" { on.Click(func() { q.Set("") })... }>Clear</button>
+	<a id="cherries" href="/list?q=ch">Cherries</a>
+	<p id="listNote">{ n.Get() }</p>
+}
+
+// matches lists the fruits that hold q's text.
+templ matches(q Signal[string]) {
+	<ul id="matches">
+		for _, f := range []string{"apple", "apricot", "banana", "cherry", "grape", "mango", "peach"} {
+			if strings.Contains(f, q.Get()) {
+				<li>{ f }</li>
+			}
+		}
+	</ul>
+}

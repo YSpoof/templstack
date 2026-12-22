@@ -54,6 +54,19 @@ test("a script sets checked and dispatches change: a checkbox's and a radio grou
   assert.equal(size.get(), "m");
 });
 
+// A script that unchecks every radio of a group and dispatches change (the
+// runtime emptying a sensitive group after a 422, form.js) empties the
+// signal: the next render checks none.
+test("a script unchecks a radio group and dispatches change: its signal is emptied", () => {
+  const radio = (value) => ["input", { type: "radio", name: "size" }, JSON.stringify([[0, "t", "s"], value])];
+  const { els: [small], s: size } = model(radio("s"), radio("m"));
+  small.checked = false;
+  small.dispatch("input");
+  assert.equal(size.get(), "s");
+  small.dispatch("change");
+  assert.equal(size.get(), "");
+});
+
 test("with Lazy, a script dispatches change: input alone leaves the signal", () => {
   for (const [attributes, payload, before, typed, want] of [
     [{}, [[0, "t", "a"]], "a", "b", "b"],

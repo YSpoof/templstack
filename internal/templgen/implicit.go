@@ -78,6 +78,7 @@ type shift struct{ line, from, to, col uint32 }
 // implicitPass holds the state of the pass over one file.
 type implicitPass struct {
 	f       *file
+	r       *rewriter // reads the declarations of handles (renderkeys.go queryKey)
 	info    *types.Info
 	fset    *token.FileSet
 	files   []*ast.File // the package's syntax, for the bodies of called functions
@@ -119,7 +120,7 @@ type implicitPass struct {
 // shards names the components of the package that are shards; where gives
 // the place of a position in the package (places).
 func (f *file) implicit(pkg *gosrc.Package, shards map[string]map[int]bool, where func(token.Pos) string) (changed bool, errs, warns ErrorList) {
-	p := &implicitPass{f: f, info: pkg.Info, fset: pkg.Fset, files: pkg.Files, where: where}
+	p := &implicitPass{f: f, r: &rewriter{f: f, pkg: pkg}, info: pkg.Info, fset: pkg.Fset, files: pkg.Files, where: where}
 	f.candidates, f.renderKeys = map[parser.Node]*candidate{}, nil
 	var err *Error
 	if p.ast, p.tf, err = f.syntax(pkg); err != nil {

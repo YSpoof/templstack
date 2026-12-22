@@ -1,0 +1,24 @@
+package sharedwarn
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/sharedkit"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout binds ?q= to its search box through the handle.
+//
+//templstack:layout
+templ Layout() {
+	{{ q := sharedkit.Q.Use(ctx) }}
+	<!DOCTYPE html>
+	<html>
+		<head>
+			@ui.Scripts()
+		</head>
+		<body>
+			<input type="search" { Bind(q)... }/>
+			{ children... }
+		</body>
+	</html>
+}

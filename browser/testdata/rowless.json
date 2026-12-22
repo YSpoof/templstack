@@ -1,0 +1,105 @@
+{
+  "about": "The field path without its row's index, as the form's sensitive fields name a row's field: rowless in internal/render/form.go and in browser/formMarker.js. A path outside the grammar of a field path (ValidFieldPath, isErrorKey) stays as it is. Read by internal/render/rowless_test.go and browser/test/form.test.mjs.",
+  "cases": [
+    {
+      "path": "",
+      "rowless": ""
+    },
+    {
+      "path": "Users.0.Pin",
+      "rowless": "Users.Pin"
+    },
+    {
+      "path": "Users.999.Pin",
+      "rowless": "Users.Pin"
+    },
+    {
+      "path": "Order.Users.12.Pin",
+      "rowless": "Order.Users.Pin"
+    },
+    {
+      "path": "Users.0.Address.City",
+      "rowless": "Users.Address.City"
+    },
+    {
+      "path": "Users.0.Pin2",
+      "rowless": "Users.Pin2"
+    },
+    {
+      "path": "Users.Pin",
+      "rowless": "Users.Pin"
+    },
+    {
+      "path": "Line2",
+      "rowless": "Line2"
+    },
+    {
+      "path": "Users.00.Pin",
+      "rowless": "Users.00.Pin"
+    },
+    {
+      "path": "Users.+1.Pin",
+      "rowless": "Users.+1.Pin"
+    },
+    {
+      "path": "Users.1e3.Pin",
+      "rowless": "Users.1e3.Pin"
+    },
+    {
+      "path": "Users.1000.Pin",
+      "rowless": "Users.1000.Pin"
+    },
+    {
+      "path": "Users.-1.Pin",
+      "rowless": "Users.-1.Pin"
+    },
+    {
+      "path": "0.Pin",
+      "rowless": "0.Pin"
+    },
+    {
+      "path": "Users.0",
+      "rowless": "Users.0"
+    },
+    {
+      "path": "Tags.0",
+      "rowless": "Tags.0"
+    },
+    {
+      "path": "Users.0.Pins.1.Pin",
+      "rowless": "Users.0.Pins.1.Pin"
+    },
+    {
+      "path": "a..b",
+      "rowless": "a..b"
+    },
+    {
+      "path": "Users..Pin",
+      "rowless": "Users..Pin"
+    },
+    {
+      "path": "Users.0.Pin.",
+      "rowless": "Users.0.Pin."
+    },
+    {
+      "path": ".Users.0.Pin",
+      "rowless": ".Users.0.Pin"
+    },
+    {
+      "path": "Users.0.Pín",
+      "rowless": "Users.0.Pín"
+    },
+    {
+      "path": "Users.٣.Pin",
+      "rowless": "Users.٣.Pin"
+    },
+    {
+      "path": "users.0.Pin",
+      "rowless": "users.0.Pin"
+    },
+    {
+      "path": "A.B.C.D.E.F.G.H.0.I",
+      "rowless": "A.B.C.D.E.F.G.H.0.I"
+    }
+  ]
+}

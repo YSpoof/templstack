@@ -1,0 +1,12 @@
+package sharedkeys
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/sharedkit"
+
+// Tool is rendered by the browser on its first load: its view declares the
+// layout's key through the handle, shared.
+//
+//templstack:page ssr=false
+templ Tool() {
+	{{ q := sharedkit.Q.Use(ctx) }}
+	<p id="tool">{ q.Get() }</p>
+}

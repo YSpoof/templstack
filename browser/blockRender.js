@@ -13,6 +13,7 @@ import { computed, isNotYet, signal, untracked } from "./reactive.js";
 import { encodeArgument, encodeValue, lookup, parseValueType, registryKey, signalInfo, varied } from "./wire.js";
 import { resourceName } from "./resource.js";
 import { formDescriptor } from "./signalTable.js";
+import { rowless } from "./formMarker.js";
 
 /**
  * markerMethods makes the builder's field bindings and leave guard
@@ -334,7 +335,8 @@ export const renderContext = (ctx, slots, flat = false) => {
      * f.Field(path), the texts the failed submission the page shows sent
      * for path, whatever the field's type, the first of which a select
      * shows and every one a multiple select, given unless the form's
-     * descriptor names the field sensitive, or that it knows none for a
+     * descriptor names the field sensitive (a row's field without its
+     * index, in every row), or that it knows none for a
      * field not sent, and whether the page shows an outcome of the form, as
      * FormField of kind select, textarea or checked does
      * (FormOutcome.FieldTexts).
@@ -342,7 +344,7 @@ export const renderContext = (ctx, slots, flat = false) => {
     formBound(form, path) {
       const outcome = form.outcome();
       const sent = outcome?.texts[path] ?? [];
-      bound(sent[0] ?? "", sent.length > 0, sent, Boolean(outcome) && !(formDescriptor(form.name)?.[4] ?? []).includes(path));
+      bound(sent[0] ?? "", sent.length > 0, sent, Boolean(outcome) && !(formDescriptor(form.name)?.[4] ?? []).includes(rowless(path)));
       choice.shown = Boolean(outcome);
     },
     /** effect writes EffectRef's comment. */

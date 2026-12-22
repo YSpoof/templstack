@@ -36,6 +36,13 @@ export const isErrorKey = (key) => {
 };
 
 /**
+ * rowless returns the field path without a row's index, Items.3.Pin is
+ * Items.Pin, as a form's sensitive fields name a row's field (the server's
+ * rowless); anything else as it is.
+ */
+export const rowless = (path) => (isErrorKey(path) ? path.split(".").filter((s) => !rowIndex.test(s)).join(".") : path);
+
+/**
  * withForm returns the document's URL without its hash, with _form set to
  * name and _key to key, or without _key for the form itself (key "").
  */

@@ -1,0 +1,11 @@
+package keyedge
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/keyedge/shared"
+
+// Foreign declares the layout's key through a component of another
+// package: not followed, not refused.
+//
+//templstack:page
+templ Foreign() {
+	@shared.Declare()
+}

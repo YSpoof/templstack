@@ -17,24 +17,38 @@ time the browser renders Home itself (one `POST /` in the network tab, then
 one request for the island), and the title changes with it. Open Plain: a
 document load, no script at all; its form sends a GET. Open Tool: the first
 answer holds the menu and an empty page; the browser asks for the page's
-data once and renders it.
+data once and renders it. Open List and type in the menu's Filter box: the
+list follows, and `?q=` in the address; Clear empties the box. On every page
+the box shows the address's `?q=`, and Plain's form shows it too.
 
 - `main.go`: turns on the navigations the browser renders,
   `ui.ServerNavigation(false)` (experimental, off by default), and serves the
   tree.
-- `app.templ`: the layout, the same on every page and with no handler; Home,
+- `app.templ`: the layout, the same on every page and with no handler, with
+  a search box bound to `?q=` through the handle `search` and a note box
+  bound to the snapshot handle `note`; Home,
   with `ui.Head`, a pager on `Query` over a resource and an island,
   `summary.Defer(page, Loading())`.
-- `about.templ`: About, a default page with a title and a description.
-- `plain.templ`: `//templstack:page csr=false`, a page without the runtime.
+- `about.templ`: About, a default page with a title and a description; it
+  shows the layout's note, `note.Use(ctx)`.
+- `plain.templ`: `//templstack:page csr=false`, a page without the runtime;
+  its `q` is the layout's, `search.Use(ctx)`.
+- `list.templ`: List, the fruits that hold the layout's search text: one
+  signal of `?q=` for the layout and the page, `rx.NewQueryState` and its
+  `Use(ctx)` in each (`docs/urlstate.md`, "One key for a layout and its
+  pages"); it shows the layout's note too.
 - `tool.templ`: `//templstack:page ssr=false`, a page the browser renders on
-  its first load.
-- `data.go`: the list's resource, the tool's resource and the island's shard.
+  its first load; it shows the layout's search text, `search.Use(ctx)`.
+- `data.go`: the list's resource, the tool's resource, the island's shard
+  and the handles `search` and `note`.
 - `page_modes_test.go`: what the server answers for each mode.
 - `page_modes_e2e_test.go` (build tag `e2e`, run by `scripts/e2e.sh`): in
   headless Chrome, a navigation the browser renders with its title and one
   shard request, the plain page loaded as a document without scripts, the
-  tool page rendered after one page data request with its URL fragment kept.
+  tool page rendered after one page data request with its URL fragment kept;
+  `shared_e2e_test.go`, the layout's box and the list page as one signal
+  across every way the list is reached, and the note as one snapshot across
+  navigations in place, Back and Forward.
 - `differ_e2e_test.go`: the pages with a view look the same whether the
   server or the browser renders a navigation to them (`TEMPLSTACK_DIFF=1`).
 

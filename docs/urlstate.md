@@ -56,14 +56,15 @@ declares one key twice where it evaluates both exactly once, written inline or t
 component of its package it renders there (`@Filter()` twice), is refused at
 generation, even when nothing renders that template, unless an unconditional
 `@ui.Redirect`, `@ui.Moved` or `@ui.Fail` (not `ui.NotFound`) ends the render
-between the two: declare it once and pass the signal. A page and its layouts
+between the two: declare it once and pass the signal, or share it through one
+handle (below). A page and its layouts
 are one render, and so is an error page, which renders inside them in place
 of the page: a key that a page, an error page or an inner layout declares
 exactly once where a layout around it declares it exactly once too fails
 generation of the route tree, at the inner declaration (`... declares the key
 "page" that the layout app.Layout around it declares too ...`); a layout
-cannot hand a page its signal, so use another key, or declare it in one of
-the two. Two pages under one layout may declare one key. Generation does not
+cannot hand a page its signal, so use another key, or share it through one
+handle (below). Two pages under one layout may declare one key. Generation does not
 see, and the render decides: a declaration that may not run (also after a
 `return` that may run), one through a component of another package, pages and
 layouts written as Go functions, a layout's key after `{ children... }`
@@ -73,6 +74,98 @@ render: `Query` inside a shard fails (`Query declares URL state ... inside
 shard instance ...; declare it in the page and pass the signal as an
 argument`); pass the signal to the shard instead, which then renders again when
 it changes.
+
+## One key for a layout and its pages
+
+A search box in a layout's header owns `?q=`, and a page under it filters its
+list by the same text. A layout cannot pass a page a signal (a navigation in
+place renders the page alone, `docs/layouts.md`), so both declare the key
+through one handle, a package-level variable of the module:
+
+```go
+// app/state.go
+var Q = rx.NewQueryState("q", "") // QueryFlag: rx.NewQueryFlagState("open")
+```
+
+```templ
+//templstack:layout
+templ Layout() {
+	{{ q := app.Q.Use(ctx) }}
+	…
+	<input type="search" { Bind(q)... }/>
+	{ children... }
+	…
+}
+
+//templstack:page
+templ List() {
+	{{ q := app.Q.Use(ctx) }}
+	@matches(q)
+}
+```
+
+(`examples/page_modes`, the list page.) `Use(ctx)` declares the handle's
+`Query` (or `QueryFlag`) with its key and initial value, and every `Use` of one
+handle in a render (the layout's, the page's, an error page's, an inner
+layout's, a component's, twice in one template too) is the key's one
+declaration: on the server each starts from the request as `Query` does, and
+in the browser they are one signal, which any of them may `Get` and `Set`.
+Typing in the layout's box writes the address once and filters the page's
+list, as `matches` reads `q` in markup, where the browser follows it; the
+page's `q.Set("")` empties the box. The signal outlives the page region while
+the layout holds it: a navigation to another page under the layout, rendered
+by the server or by the browser, binds the new page's `Use` to it, and the
+address it reaches sets it, as a link that changes only `q` and back and
+forward do. When only pages use the handle, it is a page's `Query` in each.
+
+A `Use` the page reads where the browser does not follow it (a `{{ }}`
+statement, a resource's argument outside every block: below) makes the key a
+render key while that page is on screen: typing in the layout's box, or its
+`Set`, writes the address and renders nothing, so the page keeps the old
+value. Generation warns at the layout's `Bind` or `Set`, once for each page,
+error page or inner layout inside it that reads the key so (`q is bound to a
+field, and URL state "q" is read by app.List, inside this layout, where the
+browser does not follow it (q.Get(), a read in a statement, at
+app/list.templ:12:30): … read it there where the browser follows it (in
+markup, or inside a block that builds), or submit the field in a GET form
+(name="q"), which renders the page again`). The two ways out: read the key in
+the page where the browser follows it, in markup or inside a block that
+builds, as `matches` does; or change it by a navigation, which renders the
+page for the new address. The warning sees the `Use` in each template of the
+chain and the signal passed from it to components of its package; it does not
+see a component that calls `Use` itself (a layout's header component that
+binds the handle, a page's component that reads it in a `{{ }}` statement),
+and a package generated without its tree's root gets none:
+
+```templ
+<form method="get" action="/list">
+	<input type="search" name="q" value={ q.Get() }/>
+</form>
+<a href="/list?q=ch">Cherries</a>
+```
+
+The handle's initial value is a constant, which a page's view writes; its key
+follows the key rule, checked when the package starts. Only one handle shares
+a key: a direct `Query`, `QueryFlag` or another handle of the key in the same
+render fails as a key declared twice does. Beside a direct call the text names
+the handle as the way to share (`Query: key "q" declared twice in this page;
+declare it once and pass the signal, or share it through one handle: var H =
+rx.NewQueryState(KEY, INITIAL) at package level, and H.Use(ctx) in each
+template`); generation refuses it where it sees both, with the same hint. Two
+handles of one key ask for one (`Query: key "q" declared twice in this page, by
+two handles: a key names one signal, which one handle declares; declare one
+handle for the key at package level and use it in each template`); generation
+refuses them at their declarations, in the packages of a program (`URL state
+handle "q" has the key of the URL state handle at …: a URL state key names one
+signal, which one handle declares; use that handle, or rename one`). A handle
+is a package-level variable that the constructor declares with constants: a
+`Use` of anything else (a handle made in place, a local variable, a struct
+field, a function's result) is refused at generation (`h.Use: the generator
+cannot read this handle's declaration: declare it once in this module, var NAME
+= rx.NewQueryState(KEY, INITIAL) …`), since each could be another handle of the
+key. The page rules stay: inside a shard `Use` is refused as `Query` is. A snapshot shares a key the same way,
+`rx.NewSnapshotState` (`docs/reactivity.md`); storage signals have handles of
+their own (`docs/storedstate.md`).
 
 ## Render keys
 

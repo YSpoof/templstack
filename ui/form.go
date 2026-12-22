@@ -230,10 +230,12 @@ func lookupForm(name string) *form {
 
 // Sensitive names fields of the form's input that are never given back,
 // such as a password: after a failed submission Values gives them zeroed
-// (an Again's input too), Field writes no value for them, and the runtime
-// empties their controls after a 422 in place and after a stay that keeps
-// the values. A path that is no field of the input (a row's field
-// included), a file field, a path given twice, or no path panics at start,
+// (an Again's input too), Field writes no value for them, and their
+// controls show what their author wrote, as the server's 422 page shows
+// them, after a 422 in place and after a stay that keeps the values; one
+// bound to a signal is emptied, and its signal follows. A path that is no
+// field of the input (a row's field included), a file field, a path given
+// twice, or no path panics at start,
 // naming the form. A field written as a password input needs no Sensitive:
 // it is sensitive in every form of its input type (NewForm).
 func Sensitive(paths ...string) FormOption {

@@ -2,6 +2,8 @@ package ui
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -23,6 +25,7 @@ import (
 
 func init() {
 	link.ReadToken = readToken
+	link.Shaped = shaped
 	link.ReadRedirect = readRedirect
 	link.ReadRefresh = readRefresh
 	link.ReadRefreshPage = readRefreshPage
@@ -53,6 +56,33 @@ func readToken(h http.Header, body string) string {
 		return token
 	}
 	return render.PageToken(body)
+}
+
+// shaped reports whether v has the exact shape the framework writes a value
+// of kind in (link.Shaped): "session", a token of StartSession; "flash",
+// the expiry and tag of sealFlash; "upload", a token of sealUntil.
+func shaped(kind, v string) bool {
+	switch kind {
+	case "session":
+		b, err := tokenEncoding.DecodeString(v)
+		return err == nil && len(b) == tokenBytes
+	case "flash":
+		exp, tag, ok := strings.Cut(v, flashTagSep)
+		return ok && exp != "" && len(exp) <= 12 && strings.Trim(exp, "0123456789") == "" && isTag(tag)
+	case "upload":
+		at := strings.LastIndexByte(v, '.')
+		payload, ok := strings.CutPrefix(v[:max(at, 0)], tokenPrefix)
+		_, err := base64.RawURLEncoding.Strict().DecodeString(payload)
+		return ok && payload != "" && err == nil && isTag(v[at+1:])
+	}
+	return false
+}
+
+// isTag reports whether tag has the shape sealTag writes: 32 bytes in
+// unpadded base64url.
+func isTag(tag string) bool {
+	b, err := base64.RawURLEncoding.Strict().DecodeString(tag)
+	return err == nil && len(b) == sha256.Size
 }
 
 // readRedirect returns the destination of an answer: the Location of a

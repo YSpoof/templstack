@@ -663,9 +663,15 @@ for a name, `examples/form_rows` bounds its rows and amounts [`ui/cookie.go`,
   messages, never submitted values. An `<input type="password">` never
   gets a value from `f.Field`, and its field is sensitive as if named with
   `ui.Sensitive` (`docs/formfields.md`): `f.Values` gives it zeroed after a
-  failure, and the runtime empties its control, and a signal bound to it,
-  after a 422 in place and after `cx.Stay(ui.KeepValues)`
-  (`docs/forms.md`). Name a password written in the explicit style, or
+  failure, and nothing sent for it stays in the page: on the server's 422
+  page and in place its control shows what its author wrote, or nothing (a
+  hidden input in place; a control bound to a signal, whose signal is
+  emptied too, a number field to its zero, a range to its `min`), after a 422 in place and after `cx.Stay(ui.KeepValues)`
+  (`docs/formfields.md`). A template that itself writes such a control's
+  `value` from a signal it fills in a handler shows what it writes. A row's password field is
+  sensitive in every row, whatever control writes it; the form's
+  descriptor and marker name it once, without its index (`Users.Pin`): a
+  field's name, never a value. Name a password written in the explicit style, or
   whose `type` comes from attributes passed in, with `ui.Sensitive`;
   without it, `f.Values` returns the password too:
   never write it back into the page. While the browser renders views

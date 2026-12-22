@@ -25,7 +25,9 @@ says `too large`.
 - 204 with `X-Templstack-Stay`: see `docs/forms.md`, "Staying on the page".
 - 422: the form's errors are replaced; the fields keep what was typed, but
   for the sensitive ones (`ui.Sensitive`) and the password inputs, which
-  are emptied when they still hold what was submitted; focus
+  show what their author wrote, as the server's 422 page does, when they
+  still hold what was submitted; a control bound to a signal and a hidden
+  input are emptied (`docs/formfields.md`); focus
   moves to the first control of the form, in document order, whose name has
   an error, when focus was in the form or on nothing; then, when the
   function set a flash, `templstack:flash`.

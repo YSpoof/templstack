@@ -1,0 +1,13 @@
+package sharedkeys
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/sharedkit"
+
+// Failed is the error page: it shares the layout's keys through the
+// handles, as a page does.
+//
+//templstack:error
+templ Failed(status int) {
+	{{ q := sharedkit.Q.Use(ctx) }}
+	{{ draft := sharedkit.Draft.Use(ctx) }}
+	<p id="failed">{ q.Get() } { draft.Get() }</p>
+}

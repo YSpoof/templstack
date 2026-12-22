@@ -221,11 +221,13 @@ func (o *FormOutcome) FieldTexts(path string) []string {
 }
 
 // Sensitive reports whether path names a sensitive field of o's form
-// (FormSpec): the page never gives it back, and the form's descriptor
-// names it, so the browser knows it too.
+// (FormSpec), a row's at any index: the page never gives it back (field),
+// and the form's descriptor names it, a row's without its index, so the
+// browser knows it too.
 func (o *FormOutcome) Sensitive(path string) bool {
-	_, sensitive := FormSpec(o.Name)
-	return slices.Contains(sensitive, path)
+	fields, _ := FormSpec(o.Name)
+	f, _, ok := LookupField(fields, path)
+	return ok && f.sensitive
 }
 
 // FieldSent returns the first of the texts the page shows for the field

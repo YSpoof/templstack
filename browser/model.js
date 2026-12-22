@@ -240,7 +240,8 @@ const textModel = (el, s, ctx, options) => {
  * then it writes the value and the guess still shows (a click handler reads
  * the guess). A cancelled click over a guess gives the value back and
  * leaves the box as the browser put it back, showing the guess.
- * update(put) writes the field's state with put(s, value).
+ * update(put, changed) writes the field's state with put(s, value);
+ * changed is true for a change event.
  */
 const afterClick = (s, update, owner) => (event) => {
   /**
@@ -249,7 +250,7 @@ const afterClick = (s, update, owner) => (event) => {
    */
   const before = untracked(() => s.value());
   if (event.type !== "click") {
-    update(input);
+    update(input, event.type === "change");
     return;
   }
   const guessed = hasLayers(layered(s));
@@ -319,9 +320,17 @@ const radioModel = (value) => (el, s, ctx) => {
   group.set(el, value);
   ctx.owner.onDispose(() => group.delete(el));
   // A click put back re-checks the radio that was checked before, without
-  // an event: the group's checked radio gives the value.
-  const update = (put) => {
-    for (const [radio, v] of group) if (radio.checked) put(s, v);
+  // an event: the group's checked radio gives the value. A change with none
+  // checked, which only a script sends (the runtime that unchecks a
+  // sensitive group, form.js), empties the signal.
+  const update = (put, changed = false) => {
+    let none = true;
+    for (const [radio, v] of group) {
+      if (!radio.checked) continue;
+      put(s, v);
+      none = false;
+    }
+    if (none && changed) put(s, "");
   };
   listenOwned(el, ["click", "change"], afterClick(s, update, ctx.owner), ctx.owner);
   return () => update(input);
@@ -334,6 +343,16 @@ const radioModel = (value) => (el, s, ctx) => {
  */
 const numberModel = (code) => (el, s, ctx, options) => {
   const parse = code === "i" ? parseInt64 : parseFloat64;
+  // Emptied (emptyField), the field shows its signal's zero, which it gets.
+  const zero = code === "i" ? 0n : 0;
+  const empty = () => {
+    el.value = text(zero);
+    input(s, zero);
+  };
+  empties.set(el, empty);
+  ctx.owner.onDispose(() => {
+    if (empties.get(el) === empty) empties.delete(el);
+  });
   own(ctx, () => {
     const value = s.get();
     const doc = ownerDocument(el);
@@ -353,6 +372,26 @@ const numberModel = (code) => (el, s, ctx, options) => {
   };
   listenWrites(el, ctx, write, ["input"], options);
   return write;
+};
+
+/**
+ * empties holds, per field whose model refuses an empty field (a number or
+ * range input over a number: empty text leaves its signal alone), how its
+ * latest binding empties it.
+ */
+const empties = new WeakMap();
+
+/**
+ * emptyField gives the bound field el the empty state of a model that
+ * refuses an empty field, its signal's zero (0, or 0n for a big integer),
+ * the field and the signal alike, and reports whether it did: the runtime
+ * empties a sensitive field after a 422 in place (form.js), whose signal
+ * must not keep what was sent.
+ */
+export const emptyField = (el) => {
+  const empty = empties.get(el);
+  empty?.();
+  return empty !== undefined;
 };
 
 /**

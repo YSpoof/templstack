@@ -3,10 +3,10 @@ package ui
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"sync"
-	"testing"
 	"time"
 
 	"github.com/yspoof/templstack/internal/render"
@@ -234,9 +234,11 @@ func InvalidateFor(it Refreshable, audience string) {
 	}
 }
 
-// inTest reports whether the program is a test binary; a variable so that
-// a test can play a production build.
-var inTest = testing.Testing
+// inTest reports whether the program is a test binary: go test's flags are
+// registered when its main starts, before any test runs. Package testing is
+// not imported for it, so that no program links it through this package. A
+// variable so that a test can play a production build.
+var inTest = func() bool { return flag.Lookup("test.v") != nil }
 
 // misused holds the messages of the misuses reported.
 var misused sync.Map // string -> struct{}

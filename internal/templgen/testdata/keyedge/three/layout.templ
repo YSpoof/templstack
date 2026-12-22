@@ -1,0 +1,18 @@
+package three
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Layout is the second of three layouts that declare "k".
+//
+//templstack:layout
+templ Layout() {
+	{{ k := Query(ctx, "k", 1) }}
+	<section>
+		<p>{ strconv.Itoa(k.Get()) }</p>
+		{ children... }
+	</section>
+}

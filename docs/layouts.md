@@ -185,7 +185,12 @@ keeps its rows across them; a page's block starts again with its page. Storage s
 whole page; URL state and snapshots are registered by the part that declared
 them, and a key of either is declared once in a page and its layouts: one a
 layout and a page under it both declare exactly once fails generation
-(`docs/urlstate.md`). Generation does not see a declaration that may not run,
+(`docs/urlstate.md`), unless both declare it through one handle
+(`rx.NewQueryState`, `NewQueryFlagState`, `NewSnapshotState`, and its
+`Use(ctx)` in each): the way a layout's search box and a page's list share
+`?q=`. Every `Use` of the handle is then one signal, which outlives the region
+while the layout holds it (`docs/urlstate.md`, "One key for a layout and its
+pages"). Generation does not see a declaration that may not run,
 a key declared through a component of another package, pages and layouts
 written as Go functions, or a tree generated one directory at a time without
 its root:

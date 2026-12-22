@@ -5,39 +5,44 @@ package collisionnames
 // declaration. TestCollisionNames keeps the list equal to rx's.
 
 type (
-	AlignCenter  struct{}
-	AlignEnd     struct{}
-	Append       struct{}
-	Attr         struct{}
-	Attrs        struct{}
-	Bind         struct{}
-	BindAt       struct{}
-	BindField    struct{}
-	BindGroup    struct{}
-	BindOption   struct{}
-	Class        struct{}
-	Computed     struct{}
-	ConfirmLeave struct{}
-	Debounce     struct{}
-	StoredHandle struct{}
+	AlignCenter    struct{}
+	AlignEnd       struct{}
+	Append         struct{}
+	Attr           struct{}
+	Attrs          struct{}
+	Bind           struct{}
+	BindAt         struct{}
+	BindField      struct{}
+	BindGroup      struct{}
+	BindOption     struct{}
+	Class          struct{}
+	Computed       struct{}
+	ConfirmLeave   struct{}
+	Debounce       struct{}
+	StoredHandle   struct{}
+	QueryHandle    struct{}
+	SnapshotHandle struct{}
 )
 
-func Derived()         {}
-func Dispatch()        {}
-func Effect()          {}
-func ElementByID()     {}
-func ElementRef()      {}
-func Event()           {}
-func Format()          {}
-func If()              {}
-func Join()            {}
-func LiveState()       {}
-func LocalStorage()    {}
-func NewLocalState()   {}
-func NewMemoryState()  {}
-func NewSessionState() {}
-func OptionValue()     {}
-func ScrollOption()    {}
+func Derived()           {}
+func Dispatch()          {}
+func Effect()            {}
+func ElementByID()       {}
+func ElementRef()        {}
+func Event()             {}
+func Format()            {}
+func If()                {}
+func Join()              {}
+func LiveState()         {}
+func LocalStorage()      {}
+func NewLocalState()     {}
+func NewMemoryState()    {}
+func NewQueryFlagState() {}
+func NewQueryState()     {}
+func NewSessionState()   {}
+func NewSnapshotState()  {}
+func OptionValue()       {}
+func ScrollOption()      {}
 
 var (
 	Keep, Lazy, ParseDecimal, ParseInt int

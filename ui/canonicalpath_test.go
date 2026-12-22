@@ -104,6 +104,45 @@ func TestCanonicalPath(t *testing.T) {
 	}
 }
 
+// TestCanonicalPathAfterStripPrefix: on a request http.StripPrefix has
+// rewritten (its Path and RawPath cut of the prefix, as docs/routing.md
+// says), CanonicalPath answers for the stripped path, and it is the path of
+// the 307 that a generated handler mounted behind the same StripPrefix
+// answers, without the prefix, or the stripped escaped path itself where the
+// handler does not redirect. A prefix with nothing after it is no path: /.
+func TestCanonicalPathAfterStripPrefix(t *testing.T) {
+	for _, c := range []struct{ target, stripped, canonical string }{
+		{"/app/about", "/about", "/about"},
+		{"/app/%61bout", "/%61bout", "/about"},
+		{"/app/a%2Fb/c", "/a%2Fb/c", "/a%2Fb/c"},
+		{"/app/a%2fb/c", "/a%2fb/c", "/a%2Fb/c"},
+		{"/app//a//b", "//a//b", "/a/b"},
+		{"/app/x/", "/x/", "/x/"},
+		{"/app/a/../b", "/a/../b", "/b"},
+		{"/app", "", "/"},
+	} {
+		const query = "?q=%2e"
+		var seen, escaped string
+		probe := http.StripPrefix("/app", http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			seen, escaped = ui.CanonicalPath(r), r.URL.EscapedPath()
+		}))
+		probe.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", c.target+query, nil))
+		if escaped != c.stripped || seen != c.canonical {
+			t.Errorf("%s: stripped %q, CanonicalPath %q; want %q, %q", c.target, escaped, seen, c.stripped, c.canonical)
+		}
+		rec := httptest.NewRecorder()
+		http.StripPrefix("/app", basic.Handler()).ServeHTTP(rec, httptest.NewRequest("GET", c.target+query, nil))
+		switch {
+		case rec.Code == http.StatusTemporaryRedirect && rec.Header().Get("Location") != seen+query:
+			t.Errorf("%s: the tree answers 307 to %q, CanonicalPath %q", c.target, rec.Header().Get("Location"), seen)
+		case rec.Code == http.StatusTemporaryRedirect && seen == escaped:
+			t.Errorf("%s: the tree answers 307 to %q, a path CanonicalPath calls canonical", c.target, rec.Header().Get("Location"))
+		case rec.Code != http.StatusTemporaryRedirect && seen != escaped:
+			t.Errorf("%s: the tree answers %d, CanonicalPath %q is not the path %q", c.target, rec.Code, seen, escaped)
+		}
+	}
+}
+
 // TestCanonicalPathNoPanic: no request with a URL makes CanonicalPath panic,
 // a malformed path or raw path included: it reads the escaped path, which
 // net/url always gives with valid escapes. A request without a URL panics, as

@@ -100,6 +100,7 @@ func (g *Generator) RootPackage(root string) (files map[string][]byte, warnings 
 	if errs := g.layoutKeys(out.Chains()); len(errs) > 0 {
 		return nil, warnings, errs
 	}
+	warnings = append(warnings, g.handleWarnings(out.Chains())...)
 	files[routes.FileName] = out.Source
 	// The root package with its generated files, for the checks below.
 	pkg, err := g.loader.Load(root, gosrc.Overlay{Files: files})

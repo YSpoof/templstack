@@ -2467,8 +2467,14 @@ function SHALL decide it for every error answer, so a name a guard hides and a
 name nothing declares answer alike under every `Accept`: a guard's
 `ui.ErrorPage`, a path that names nothing, `NoPage`, `ui.Fail`, a page's 500
 and the 503 of a done context. A view navigation SHALL get the page as before,
-whatever its `Accept`. A page that renders SHALL answer whatever `Accept` says,
-and carry no `Vary: Accept`.
+whatever its `Accept`. Only a `GET` or `HEAD` whose `Accept` names HTML and a
+request shaped as a view navigation (a `POST` with the request, data,
+navigation and frame headers) SHALL get the page; every other request (a
+`POST` that is not shaped as a view navigation, `PUT`, `DELETE`, `PATCH`,
+`OPTIONS`, any other method), at a path that names no page too, SHALL get the
+plain answer of the status with `Cache-Control: no-store` whatever its
+`Accept` names, the same answer as without the header. A page that renders
+SHALL answer whatever `Accept` says, and carry no `Vary: Accept`.
 
 #### Scenario: Accept absent or naming HTML
 - **WHEN** `GET`, `HEAD` and the runtime's navigation in place ask `/admin/nothing`, a page its guard refuses with `ui.ErrorPage(404)`, a handler its guard refuses and a page whose render fails with `Fail(404)`, with `text/html`, `TEXT/HTML`, ` text/html `, `application/xhtml+xml`, `text/html, */*;q=0.8`, `text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8`, `text/html;level=1;q=0.5`, `text/html;q=0.001`, `text/html;q=1.000`, `text/html;q=1.`, the two lines `application/json` and `text/html`, `text/html;q=0, application/xhtml+xml`, or `text/html;foo="a,b";q=0`
@@ -2537,6 +2543,14 @@ and carry no `Vary: Accept`.
 #### Scenario: Fail(404) answers as a path that names no page
 - **WHEN** a view navigation with `Accept: */*` is made to `/hidden/fail` and to `/hidden/nothing`, a path below it that names no page
 - **THEN** the two answers have the same status and body (`ui` `TestViewNavigationToFailAnswersAsNavigation`)
+
+#### Scenario: Another method gets the plain answer
+- **WHEN** `POST`, `PUT`, `DELETE`, `PATCH`, `OPTIONS` and `PROPFIND`, none shaped as a view navigation, ask `/admin/nothing` with `Accept: text/html`, and again without `Accept`
+- **THEN** each answer is the plain 404 `404 page not found` with `Cache-Control: no-store`, and the two answers of a method are equal in status, body and every header but `Date` (`ui` `TestOtherMethodsGetThePlainAnswer`)
+
+#### Scenario: A view navigation POST gets the page at a path that names no page
+- **WHEN** a `POST` with `Content-Type: application/json` and the request, data, navigation and frame headers, with no `Accept` and with `Accept: */*`, asks `/admin/nothing`
+- **THEN** each answer is 404 with `admin`'s error page, whatever its `Accept` (`ui` `TestOtherMethodsGetThePlainAnswer`)
 
 ### Requirement: An error page of an example shows fixed words
 The error page of each example (`examples/layouts`, `examples/params`,
@@ -2614,6 +2628,10 @@ It SHALL be an exported name of `ui`.
 #### Scenario: An exported name
 - **WHEN** the exported names of package `ui` are listed
 - **THEN** `CanonicalPath` is among them (`ui` `TestExportedNames`)
+
+#### Scenario: After http.StripPrefix
+- **WHEN** a handler mounted behind `http.StripPrefix("/app", ...)` is given `GET /app/about`, `/app/%61bout`, `/app/a%2Fb/c`, `/app/a%2fb/c`, `/app//a//b`, `/app/x/`, `/app/a/../b` and `/app`, each with the query `?q=%2e`, and `ui.CanonicalPath` reads the request the prefix was cut from, and the generated handler of a tree is mounted behind the same prefix
+- **THEN** the stripped escaped paths are `/about`, `/%61bout`, `/a%2Fb/c`, `/a%2fb/c`, `//a//b`, `/x/`, `/a/../b` and `""`, and it returns `/about`, `/about`, `/a%2Fb/c`, `/a%2Fb/c`, `/a/b`, `/x/`, `/b` and `/`, the path of the stripped request, without the prefix; where the tree answers 307 its `Location` is that path followed by the query as written, and where it does not, the path is the stripped escaped path itself (`ui` `TestCanonicalPathAfterStripPrefix`)
 
 ### Requirement: Rules redirects to the canonical path
 `ui.Rules` SHALL answer with a 307 redirect exactly when the request's path

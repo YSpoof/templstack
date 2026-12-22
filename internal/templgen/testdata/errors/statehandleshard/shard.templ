@@ -1,0 +1,19 @@
+package statehandleshard
+
+import (
+	"github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+var (
+	q     = rx.NewQueryState("q", "")
+	draft = rx.NewSnapshotState("draft", "")
+	feed  = ui.NewShard0("templgenTest.stateHandleShard", Feed)
+)
+
+// Feed is a shard that uses the handles: refused, as the direct calls are.
+templ Feed() {
+	{{ a := q.Use(ctx) }}
+	{{ d := draft.Use(ctx) }}
+	<p>{ a.Get() } { d.Get() }</p>
+}

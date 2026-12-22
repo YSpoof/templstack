@@ -7,10 +7,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Fragment, Node } from "./fakeNode.mjs";
+import { Fragment, Node, setHome } from "./fakeNode.mjs";
 import { Element, h, svg } from "./fakeDom.mjs";
 import { setup } from "./navigateApiFake.mjs";
 import { paths, settle, setup as setupHistory } from "./navigateHistoryFake.mjs";
+import { start } from "./testStart.mjs";
 
 // The pages of the fake announce no token of their own: the runtime says so.
 const quiet = console.error;
@@ -393,6 +394,43 @@ test("a hover over a shadow link fetches it ahead, preload on a light-DOM ancest
   s.doc.dispatchEvent({ type: "pointerover", target: host, composedPath: () => [inner, root, host, s.doc.body] });
   await sleep(150);
   assert.deepEqual(paths(s.requests), ["/b"]);
+});
+
+// docs/navigation.md, "Prefetch": the watch of visible links walks the page's
+// own tree, so a link with preload visible inside a shadow tree is not
+// watched (a link of the host's light DOM is), while a press, a hover and a
+// touch on it fetch it ahead through the composed path.
+test("a link inside a shadow tree is not watched for visible; a press, a hover and a touch fetch it", async (t) => {
+  const watching = new Set();
+  const Observer = class {
+    observe(el) {
+      watching.add(el);
+    }
+    unobserve(el) {
+      watching.delete(el);
+    }
+  };
+  const s = await setupHistory(t, "/a", { before: (window) => (window.IntersectionObserver = Observer) });
+  s.doc.body.setAttribute("data-templstack-preload", "visible");
+  const light = h("a", { href: "/lightlink" });
+  const host = s.doc.body.appendChild(h("x-card", {}, light));
+  const root = new ShadowRoot(host);
+  Object.defineProperty(host, "shadowRoot", { value: root }); // an open root, as a browser gives it
+  const [press, hover, touch] = ["/sb", "/sc", "/sd"].map((href) => root.appendChild(h("a", { href })));
+  setHome(root, s.doc); // as in a browser, a shadow tree's nodes belong to the page's document
+  const owner = start(s.doc.body, {});
+  t.after(() => owner.dispose());
+  await settle();
+  assert.equal(watching.has(light), true, "the light-DOM link is watched");
+  assert.deepEqual([press, hover, touch].map((link) => watching.has(link)), [false, false, false], "a link inside the shadow tree is not");
+  const event = (type, link, fields = {}) => s.doc.dispatchEvent({ type, target: host, composedPath: () => [link, root, ...up(host)], ...fields });
+  event("pointerdown", press, { button: 0, pointerType: "mouse" });
+  await settle();
+  event("pointerover", hover);
+  await sleep(150);
+  event("touchstart", touch);
+  await settle();
+  assert.deepEqual(paths(s.requests), ["/sb", "/sc", "/sd"]);
 });
 
 test("targetOf: the composed path's first node, else the target", async () => {

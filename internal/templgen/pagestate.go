@@ -1,10 +1,14 @@
 package templgen
 
 import (
+	"fmt"
 	"go/ast"
 	"go/constant"
 	"go/types"
+	"strconv"
 	"strings"
+
+	"github.com/a-h/templ/parser/v2"
 
 	"github.com/yspoof/templstack/internal/transpile"
 )
@@ -67,6 +71,38 @@ func (bb *blockBuilder) pageSignal(name string, call *ast.CallExpr) string {
 	return "b.stored(" + storageKinds[name] + ", " + key + ", " + typ + ", " + initial + ")"
 }
 
+// stateDeclaration writes the declaration of obj that h, a handle of URL
+// state or of a snapshot, lowers to, as pageSignal writes the direct
+// call's, with shared true, which binds every Use of the handle to one
+// signal (browser/urlState.js); or stops as storedDeclaration does. call is
+// the Use call. The server declares a handle's key more than once in a
+// render, so a loop's body is no stop.
+func (bb *blockBuilder) stateDeclaration(obj types.Object, h *storedHandle, call *ast.CallExpr, at parser.Position) {
+	switch {
+	case h.stop != "" || h.err != "":
+		bb.fail(at, h.stop+h.err)
+		return
+	case !bb.page:
+		bb.fail(at, fmt.Sprintf(stopDeclaredBlock, h.name))
+		return
+	}
+	render := strconv.FormatBool(bb.r.renderKey(call))
+	typ := transpile.Quote(signalType(bb.r.pkg.Info.TypeOf(call)))
+	var value string
+	switch h.name {
+	case "Query":
+		bb.allow("urlState")
+		value = "$.query(b, " + h.keyJS + ", " + typ + ", " + h.initial + ", " + render + ", true)"
+	case "QueryFlag":
+		bb.allow("urlState")
+		value = "$.queryFlag(b, " + h.keyJS + ", " + render + ", true)"
+	default:
+		bb.allow("stored")
+		value = "b.snapshot(" + h.keyJS + ", " + typ + ", " + h.initial + ", true)"
+	}
+	bb.line("const " + bb.local(obj) + " = " + value + ";")
+}
+
 // storageKinds are the kinds of the storage signals, as a view writes
 // them, by the rx function that declares one.
 var storageKinds = map[string]string{"LocalStorage": `"l"`, "SessionStorage": `"t"`, "Memory": `"m"`}
@@ -82,6 +118,15 @@ func signalType(t types.Type) string {
 func (a *readArgs) stateValue(obj types.Object, value string) string {
 	info := a.bb.r.pkg.Info
 	call := ast.Unparen(a.decls[obj].Rhs[0]).(*ast.CallExpr)
+	if h := a.bb.r.stateUse(call); h != nil {
+		switch h.name {
+		case "Query":
+			return "$.readQuery($q, " + h.keyJS + ", " + transpile.Quote(signalType(info.TypeOf(call))) + ", " + value + ")"
+		case "QueryFlag":
+			return "$.readFlag($q, " + h.keyJS + ")"
+		}
+		return value
+	}
 	switch rxCall(info, call) {
 	case "Query":
 		key := transpile.Quote(constant.StringVal(info.Types[call.Args[1]].Value))

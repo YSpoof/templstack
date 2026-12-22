@@ -1,0 +1,13 @@
+package shared
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Declare declares the key "k".
+templ Declare() {
+	{{ k := Query(ctx, "k", 1) }}
+	<p>{ strconv.Itoa(k.Get()) }</p>
+}

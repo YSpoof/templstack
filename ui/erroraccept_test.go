@@ -205,6 +205,29 @@ func TestErrorAnswerFollowsAccept(t *testing.T) {
 	}
 }
 
+// Only a GET or HEAD whose Accept names HTML, and a request shaped as a
+// view navigation, get the error page (answersPage): any other request at
+// a path that names no page gets the plain no-store 404 whatever its
+// Accept names, the same answer as without the header.
+func TestOtherMethodsGetThePlainAnswer(t *testing.T) {
+	h := acceptTree(t)
+	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch, http.MethodOptions, "PROPFIND"} {
+		status, body, header := acceptSend(h, method, "/admin/nothing", []string{"text/html"}, "Sec-Fetch-Site", "same-origin")
+		s, b, hd := acceptSend(h, method, "/admin/nothing", nil, "Sec-Fetch-Site", "same-origin")
+		if status != http.StatusNotFound || body != "404 page not found\n" || header.Get("Cache-Control") != "no-store" || s != status || b != body || !maps.EqualFunc(hd, header, slices.Equal) {
+			t.Errorf("%s Accept text/html: %d %q %v\nwithout Accept: %d %q %v", method, status, body, header, s, b, hd)
+		}
+	}
+	// A POST shaped as a view navigation is the exception: it gets the
+	// error page, at a path that names no page too, whatever its Accept.
+	for _, accept := range [][]string{nil, {"*/*"}} {
+		s, b, _ := acceptSend(h, http.MethodPost, "/admin/nothing", accept, "Content-Type", "application/json", "Sec-Fetch-Site", "same-origin", requestHeader, "1", dataHeader, "1", navigateHeader, "1", frameHeader, "frame")
+		if s != http.StatusNotFound || !strings.Contains(b, "admin error 404") {
+			t.Errorf("a view navigation, Accept %q: %d %q", accept, s, b)
+		}
+	}
+}
+
 // Security: a code module its guard refuses with ErrorPage(404) and a code
 // name no module has answer alike under every Accept, with the plain 404.
 func TestCodeModuleAnswersAlikeUnderAccept(t *testing.T) {

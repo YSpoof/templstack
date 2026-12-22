@@ -32,7 +32,8 @@ import { formDescriptor, formParts, instanceKey, isName, tableForm, uploadTexts 
 import { directEntries, directLimits, uploadDirect } from "./formDirect.js";
 import { uploadTimer } from "./upload.js";
 import { regionOwnerOf } from "./region.js";
-import { fixedAction, formLimits, isErrorKey, isMarker, withForm } from "./formMarker.js";
+import { fixedAction, formLimits, isErrorKey, isMarker, rowless, withForm } from "./formMarker.js";
+import { emptyField } from "./model.js";
 
 export { formLimits, isErrorKey };
 
@@ -348,9 +349,10 @@ export const notePassword = (control) => {
 
 /**
  * sentSensitive maps each control of the form el named by one of the
- * sensitive fields names, and each password input, now or when it was
- * bound, which the server never gives back either, to what it holds, taken
- * as a submission's body is built. Only an input, a select or a textarea
+ * sensitive fields names (a row's field without its index: Users.Pin
+ * names Users.0.Pin, in every row), and each password input, now or when
+ * it was bound, which the server never gives back either, to what it
+ * holds, taken as a submission's body is built. Only an input, a select or a textarea
  * holds what is sent: a button, a fieldset or an output of that name is
  * left out.
  */
@@ -359,7 +361,7 @@ const sentSensitive = (el, names) => {
   for (const control of get(el, "elements")) {
     const tag = get(control, "localName");
     const password = isPassword(control) || boundPasswords.has(control);
-    if (password || ((tag === "input" || tag === "select" || tag === "textarea") && names.includes(getAttribute(control, "name")))) sent.set(control, heldOf(control));
+    if (password || ((tag === "input" || tag === "select" || tag === "textarea") && names.includes(rowless(getAttribute(control, "name"))))) sent.set(control, heldOf(control));
   }
   return sent;
 };
@@ -371,32 +373,59 @@ const sentSensitive = (el, names) => {
 const same = (now, held) => (Array.isArray(held) ? now.length === held.length && held.every((option, i) => now[i] === option) : now === held);
 
 /**
- * emptySensitive empties the controls of a sensitive field that still hold
- * what was submitted, sent as sentSensitive took it: what the visitor typed
- * there is not kept after an answer that keeps the controls, as a page
- * rendered again does not give it back. A control written again while the
- * request was in flight (by the visitor, or by a script such as a challenge
- * widget renewing its token) holds what was never sent and is left, as is
- * one added since. Each control emptied then gets input and change, as
- * after an edit, so a signal bound to it (Bind, lazy or debounced too)
- * follows; one empty already gets nothing.
+ * restoreSensitive gives each control of a sensitive field that still holds
+ * what was submitted, sent as sentSensitive took it, what the server's page
+ * of the answer shows for it: what its author wrote, never what was sent
+ * (internal/coherence/blocks TestSecretKinds422Page). A text-like input and
+ * a textarea get their default value (none for a password input whose
+ * author wrote none), a hidden input none (its default is its live value,
+ * which a script such as a challenge widget writes), a radio and each
+ * option of a select their author's checked and selected: a single select
+ * none of whose options its author selected shows its first enabled one, as
+ * HTML's selectedness rule picks for a page parsed fresh. A checkbox written
+ * with Field (data-ts-field) and not disabled is unchecked after a 422
+ * (outcome), as the server writes it on a page that shows an outcome
+ * (CheckboxInitialRef); after a stay it gets its author's checked, as any
+ * checkbox. A control a signal writes (data-ts-model: Bind, BindAt,
+ * BindField, BindGroup) holds the signal's state in its attributes, which a
+ * block's render writes, so it is emptied instead (unchecked; a select
+ * shows its option of "", or none), and its signal follows; a number or
+ * range input over a number, whose model refuses an empty field, shows its
+ * signal's zero, which the signal gets (model.js emptyField); a template that itself writes a
+ * sensitive control's value from a signal it fills in a handler shows what
+ * that template writes, in the browser as on the server. The radios of one
+ * name are one control. A control written again while the request was in
+ * flight (by the visitor, or by a script renewing a token) holds what was
+ * never sent and is left, its radio group too, as is one added since. Each
+ * control that changes then gets input and change, as after an edit, so a
+ * signal bound to it (lazy or debounced too) follows.
  */
-const emptySensitive = (sent) => {
-  for (const [control, held] of sent) {
-    // An empty control is left alone: no edit to announce.
-    if (held === false || held.length === 0 || !same(heldOf(control), held)) continue;
-    switch (typeof held) {
-      case "boolean":
-        set(control, "checked", false);
-        break;
-      case "string":
-        set(control, "value", "");
-        break;
-      default:
-        for (const option of held) set(option, "selected", false);
-    }
+const restoreSensitive = (sent, outcome) => {
+  const radio = (control) => (getAttribute(control, "type") ?? "").toLowerCase() === "radio";
+  const moved = new Set(); // the names of the radio groups written again
+  for (const [control, held] of sent) if (radio(control) && !same(heldOf(control), held)) moved.add(getAttribute(control, "name"));
+  const kept = [...sent].filter(([control, held]) => same(heldOf(control), held) && !(radio(control) && moved.has(getAttribute(control, "name"))));
+  for (const [control] of kept) restore(control, outcome);
+  for (const [control, held] of kept) {
+    if (same(heldOf(control), held)) continue; // shows the same: no edit to announce
     for (const name of ["input", "change"]) call(control, "dispatchEvent", new Event(name, { bubbles: true }));
   }
+};
+
+/**
+ * restore gives control what restoreSensitive gives it, after a 422 when
+ * outcome is true, after a stay otherwise.
+ */
+const restore = (control, outcome) => {
+  const type = (getAttribute(control, "type") ?? "").toLowerCase();
+  const bound = hasAttribute(control, "data-ts-model");
+  if (type === "checkbox" || type === "radio") {
+    const field = outcome && type === "checkbox" && hasAttribute(control, "data-ts-field") && !hasAttribute(control, "disabled");
+    set(control, "checked", !bound && !field && get(control, "defaultChecked"));
+  } else if (bound) {
+    if (!emptyField(control)) set(control, "value", "");
+  } else if (get(control, "localName") !== "select") set(control, "value", type === "hidden" ? "" : get(control, "defaultValue"));
+  else for (const option of get(control, "options")) set(option, "selected", get(option, "defaultSelected"));
 };
 
 /**
@@ -533,7 +562,7 @@ export const bindForm = (el, value, ctx) => {
     };
     // showErrors shows the field errors of a failed submission and ends it.
     const showErrors = (errors) => {
-      emptySensitive(sent);
+      restoreSensitive(sent, true);
       bookkeeping(() => {
         state.shown.set(errors);
         state.failed.set("");
@@ -613,7 +642,7 @@ export const bindForm = (el, value, ctx) => {
         // The controls return to the values the page loaded with, unless
         // the function asked to keep them (cx.Stay(ui.KeepValues)).
         if (!answer.keep) call(el, "reset");
-        else emptySensitive(sent);
+        else restoreSensitive(sent, false);
         // The shards' entries land, or their requests are queued: pending
         // from here, their new content arrives later. A refresh of the page
         // renders them all.

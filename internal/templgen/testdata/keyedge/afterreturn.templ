@@ -1,0 +1,15 @@
+package keyedge
+
+import (
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// AfterReturn declares the layout's key after a return that may run: not
+// compared, the render decides.
+//
+//templstack:page
+templ AfterReturn() {
+	{{ if ui.Request(ctx) == nil { return nil } }}
+	@shown(Query(ctx, "k", 1))
+}

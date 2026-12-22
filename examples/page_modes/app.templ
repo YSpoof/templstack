@@ -7,12 +7,17 @@ import (
 	"github.com/yspoof/templstack/ui"
 )
 
-// Layout writes the document and a menu, the same on every page. It has
-// no handler, so it works on the csr=false page too, which loads no
-// runtime.
+// Layout writes the document and a menu, the same on every page, with a
+// search box bound to ?q= through the handle search, which the list page
+// filters by, and a note box bound to the snapshot note, which the list and
+// about pages show. It has no handler, so it works on the csr=false page
+// too, which loads no runtime: there the search box shows the address's
+// value and the note box stays empty.
 //
 //templstack:layout
 templ Layout() {
+	{{ q := search.Use(ctx) }}
+	{{ n := note.Use(ctx) }}
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
@@ -25,7 +30,10 @@ templ Layout() {
 				<a id="toHome" href="/">Home</a> ·
 				<a id="toAbout" href="/about">About</a> ·
 				<a id="toPlain" href="/plain">Plain</a> ·
-				<a id="toTool" href="/tool">Tool</a>
+				<a id="toTool" href="/tool">Tool</a> ·
+				<a id="toList" href="/list">List</a>
+				<input id="filter" type="search" placeholder="Filter" { Bind(q)... }/>
+				<input id="note" placeholder="Note" { Bind(n)... }/>
 			</nav>
 			{ children... }
 		</body>

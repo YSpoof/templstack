@@ -8,6 +8,7 @@ import { setImmediate as settle } from "node:timers/promises";
 import * as $ from "../expr.js";
 import { start } from "./testStart.mjs";
 import { answerOf, form, formLimits, isErrorKey } from "../form.js";
+import { rowless } from "../formMarker.js";
 import { comment, h, makeDocument, withWindow } from "./fakeDom.mjs";
 import { FakeFormData, SubmitEvent, response } from "./formFake.mjs";
 import { releaseEach } from "./testStart.mjs";
@@ -33,6 +34,15 @@ test("the limits and error keys are the shared table's", () => {
   assert.deepEqual(formLimits, limits);
   assert.equal(uploadBytes, 8388608);
   for (const { value, valid } of table.errorKeys) assert.equal(isErrorKey(value), valid, JSON.stringify(value));
+});
+
+// rowless is the server's (browser/testdata/rowless.json, which
+// internal/render/rowless_test.go reads too): the index of a row goes, and
+// a path outside the grammar of a field path stays as it is.
+test("rowless is the shared table's", () => {
+  const rows = JSON.parse(readFileSync(new URL("../testdata/rowless.json", import.meta.url), "utf8"));
+  assert.deepEqual(Object.keys(rows).sort(), ["about", "cases"]);
+  for (const { path, rowless: want } of rows.cases) assert.equal(rowless(path), want, JSON.stringify(path));
 });
 
 test("the runtime reads every runtime answer of the shared table", async () => {
@@ -406,6 +416,26 @@ test("a submission answered 404 fails with status 404 and its body is not read a
     await settle();
     assert.deepEqual(p.texts(), ["kept", "", "false", "status 404"], body);
     assert.deepEqual(log, [{ kind: "form", name: "signup", status: 404, reason: "status 404" }], body);
+  }
+});
+
+// A server's 413 (a body over its limit): the application's own text, or a
+// JSON body shaped like errors, is never read, nor shown: Failed() with
+// status 413 and one event, the form's errors as they were.
+test("a submission answered 413 fails with status 413 and its body is neither read as errors nor shown", async (t) => {
+  for (const [headers, body] of [
+    [{ "Content-Type": "text/plain; charset=utf-8" }, "texto da aplicação\n"],
+    [{ "Content-Type": "application/json" }, '{"errors":{"Email":"x"}}'],
+  ]) {
+    const p = page(t, { errors: { Email: "kept" } });
+    const log = [];
+    p.doc.addEventListener("templstack:error", (e) => log.push(e.detail));
+    p.submit();
+    await settle();
+    p.requests[0].respond(413, headers, body);
+    await settle();
+    assert.deepEqual(p.texts(), ["kept", "", "false", "status 413"], body);
+    assert.deepEqual(log, [{ kind: "form", name: "signup", status: 413, reason: "status 413" }], body);
   }
 });
 

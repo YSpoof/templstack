@@ -1,0 +1,9 @@
+package statekey
+
+// Page uses the handle.
+//
+//templstack:page
+templ Page() {
+	{{ x := bad.Use(ctx) }}
+	<p>{ x.Get() }</p>
+}

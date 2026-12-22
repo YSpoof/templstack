@@ -1,0 +1,18 @@
+package inner
+
+import (
+	"strings"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/sharedkit"
+)
+
+// Page reads q in a statement, under both layouts.
+//
+//templstack:page
+templ Page() {
+	{{ q := sharedkit.Q.Use(ctx) }}
+	{{ n := len(strings.TrimSpace(q.Get())) }}
+	if n > 0 {
+		<p>found</p>
+	}
+}

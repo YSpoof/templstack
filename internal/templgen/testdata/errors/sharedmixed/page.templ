@@ -1,0 +1,14 @@
+package sharedmixed
+
+import . "github.com/yspoof/templstack/rx"
+
+// Page declares one key through a handle and directly: refused. A handle
+// used twice is one declaration.
+//
+//templstack:page
+templ Page() {
+	{{ a := filter.Use(ctx) }}
+	{{ again := filter.Use(ctx) }}
+	{{ b := Query(ctx, "filter", "") }}
+	<p>{ a.Get() } { again.Get() } { b.Get() }</p>
+}

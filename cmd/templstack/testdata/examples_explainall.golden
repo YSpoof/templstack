@@ -196,11 +196,12 @@ route tree examples/page_head
 pages with a view: 3 of 3; marked: 0 (todo: 0)
 route tree examples/page_modes
 /about  github.com/yspoof/templstack/examples/page_modes.About  SSR+CSR
+/list  github.com/yspoof/templstack/examples/page_modes.ListPage  SSR+CSR
 /plain  github.com/yspoof/templstack/examples/page_modes.PlainPage  SSR, csr=false: no runtime
-  csrFalse  csr=false: the page loads no runtime (at examples/page_modes/plain.templ:11:1)
+  csrFalse  csr=false: the page loads no runtime (at examples/page_modes/plain.templ:9:1)
 /tool  github.com/yspoof/templstack/examples/page_modes.Tool  CSR, ssr=false: the browser renders the first load
 /{$}  github.com/yspoof/templstack/examples/page_modes.Home  SSR+CSR
-pages with a view: 3 of 4; marked: 0 (todo: 0)
+pages with a view: 4 of 5; marked: 0 (todo: 0)
   csrFalse  on 1 pages
 route tree examples/params
 /colors/{hex}  github.com/yspoof/templstack/examples/params/colors.Color  SSR: //templstack:server its parameter's UnmarshalText runs on the server only

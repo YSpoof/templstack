@@ -1,0 +1,12 @@
+package sharedclash
+
+import . "github.com/yspoof/templstack/rx"
+
+// Direct declares the layout's handle keys directly: refused.
+//
+//templstack:page
+templ Direct() {
+	{{ q := Query(ctx, "q", "") }}
+	{{ draft := Snapshot(ctx, "draft", "") }}
+	<p>{ q.Get() } { draft.Get() }</p>
+}

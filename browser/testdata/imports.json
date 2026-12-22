@@ -106,7 +106,8 @@
       "reactive.js",
       "wire.js",
       "resource.js",
-      "signalTable.js"
+      "signalTable.js",
+      "formMarker.js"
     ],
     "dynamic": []
   },
@@ -254,7 +255,8 @@
       "formDirect.js",
       "upload.js",
       "region.js",
-      "formMarker.js"
+      "formMarker.js",
+      "model.js"
     ],
     "dynamic": []
   },

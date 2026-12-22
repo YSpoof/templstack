@@ -8,6 +8,7 @@ import (
 	"go/types"
 	"maps"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -32,8 +33,17 @@ import (
 // any package variable does (stopPackageVar).
 
 // storedConstructors are the constructors of package rx that make a
-// handle, each with the direct call it lowers to.
-var storedConstructors = map[string]string{"NewMemoryState": "Memory", "NewLocalState": "LocalStorage", "NewSessionState": "SessionStorage"}
+// handle of a storage signal, each with the direct call it lowers to;
+// stateConstructors those of URL state and of a snapshot (QueryHandle,
+// SnapshotHandle), which a layout and its pages share a key through.
+var (
+	storedConstructors = map[string]string{"NewMemoryState": "Memory", "NewLocalState": "LocalStorage", "NewSessionState": "SessionStorage"}
+	stateConstructors  = map[string]string{"NewQueryState": "Query", "NewQueryFlagState": "QueryFlag", "NewSnapshotState": "Snapshot"}
+)
+
+// handleTypes are the types of package rx whose method Use declares a
+// handle's signal.
+var handleTypes = []string{"StoredHandle", "QueryHandle", "SnapshotHandle"}
 
 // The errors at a handle's use (%s its function as written, then the place
 // of its declaration), and the stop of a handle the generator cannot read
@@ -41,45 +51,75 @@ var storedConstructors = map[string]string{"NewMemoryState": "Memory", "NewLocal
 const (
 	storedKeyConst = "%s: the key of the handle at %s is not a constant string: declare the handle with a constant key"
 	storedInitial  = "%s: the initial value of the handle at %s is not a constant or a literal built of constants, which a page's view writes as the server renders it: declare the handle with one, such as \"\", 0, false or []string{}, and set the value in an event handler or an Effect"
+	stateKeyRule   = "%s: the key %q of the handle at %s is not an ASCII letter followed by ASCII letters, digits, -, _ and ., at most 32 bytes"
 	stopStoredRead = "%s: the generator cannot read this handle's declaration: declare it once in this module, var NAME = rx.NewMemoryState(KEY, INITIAL) (or NewLocalState, NewSessionState), assigned nowhere else, and write {{ x := NAME.Use(ctx) }}"
+	stopStateRead  = "%s: the generator cannot read this handle's declaration: declare it once in this module, var NAME = rx.NewQueryState(KEY, INITIAL) (or NewQueryFlagState(KEY), NewSnapshotState(KEY, INITIAL)), assigned nowhere else, and write {{ x := NAME.Use(ctx) }}"
 )
 
 // storedHandle is the handle that X.Use(ctx) uses, as its declaration
-// gives it: the direct call it lowers to (Memory, LocalStorage or
-// SessionStorage), its key, the JavaScript of its key and initial value as
-// a view writes a direct call's, and its constructor's call; or the error
-// at its use, or the stop of a handle the generator cannot read.
+// gives it: the direct call it lowers to (Memory, LocalStorage,
+// SessionStorage, Query, QueryFlag or Snapshot), its key, the JavaScript of
+// its key and initial value as a view writes a direct call's, its
+// constructor's call, its function as written and the variable that
+// declares it, PATH.NAME, which is its identity across packages; or the
+// error at its use, or the stop of a handle the generator cannot read.
 type storedHandle struct {
 	name, key, keyJS, initial string
+	written, handle           string
 	at                        token.Pos
 	err, stop                 string
 }
 
-// isStoredUse reports whether x calls the method Use of a handle,
-// rx.StoredHandle.
-func isStoredUse(info *types.Info, x ast.Expr) bool {
+// useType returns the type of package rx whose method Use x calls
+// (handleTypes), or "".
+func useType(info *types.Info, x ast.Expr) string {
 	call, ok := ast.Unparen(x).(*ast.CallExpr)
 	if !ok {
-		return false
+		return ""
 	}
 	sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
 	if !ok {
-		return false
+		return ""
 	}
 	s := info.Selections[sel]
-	return s != nil && s.Kind() == types.MethodVal && s.Obj().Name() == "Use" && isNamed(s.Recv(), rxPath, "StoredHandle")
+	if s == nil || s.Kind() != types.MethodVal || s.Obj().Name() != "Use" {
+		return ""
+	}
+	for _, name := range handleTypes {
+		if isNamed(s.Recv(), rxPath, name) {
+			return name
+		}
+	}
+	return ""
 }
 
-// storedUse returns the handle x uses, or nil when x calls no Use of a
-// handle.
-func (r *rewriter) storedUse(x ast.Expr) *storedHandle {
-	if !isStoredUse(r.pkg.Info, x) {
+// isStoredUse reports whether x calls the method Use of a handle of a
+// storage signal, rx.StoredHandle.
+func isStoredUse(info *types.Info, x ast.Expr) bool { return useType(info, x) == "StoredHandle" }
+
+// storedUse returns the handle of a storage signal x uses, or nil when x
+// calls no Use of one; stateUse the handle of URL state or a snapshot.
+func (r *rewriter) storedUse(x ast.Expr) *storedHandle { return r.handleUse(x, "StoredHandle") }
+
+func (r *rewriter) stateUse(x ast.Expr) *storedHandle {
+	return r.handleUse(x, "QueryHandle", "SnapshotHandle")
+}
+
+// handleUse returns the handle x uses when its type is one of kinds (any
+// handle for none), or nil.
+func (r *rewriter) handleUse(x ast.Expr, kinds ...string) *storedHandle {
+	kind := useType(r.pkg.Info, x)
+	if kind == "" || len(kinds) > 0 && !slices.Contains(kinds, kind) {
 		return nil
 	}
 	call := ast.Unparen(x).(*ast.CallExpr)
 	sel := ast.Unparen(call.Fun).(*ast.SelectorExpr)
 	written := types.ExprString(sel)
-	h := &storedHandle{stop: fmt.Sprintf(stopStoredRead, written)}
+	stop, ctors := stopStoredRead, storedConstructors
+	if kind != "StoredHandle" {
+		stop, ctors = stopStateRead, stateConstructors
+	}
+	h := &storedHandle{stop: fmt.Sprintf(stop, written), written: written}
 	var v *types.Var
 	switch x := ast.Unparen(sel.X).(type) {
 	case *ast.Ident:
@@ -95,11 +135,18 @@ func (r *rewriter) storedUse(x ast.Expr) *storedHandle {
 		return h
 	}
 	ctor := site.declaredCall(w)
-	if ctor == nil || len(ctor.Args) != 2 || !isFuncCall(site.info, ctor, rxPath, "NewMemoryState", "NewLocalState", "NewSessionState") {
+	if ctor == nil || !isFuncCall(site.info, ctor, rxPath, slices.Collect(maps.Keys(ctors))...) {
 		return h
 	}
-	h.stop, h.at = "", ctor.Pos()
-	h.name = storedConstructors[funcOf(site.info, ctor).Name()]
+	h.name = ctors[funcOf(site.info, ctor).Name()]
+	args := 2
+	if h.name == "QueryFlag" {
+		args = 1
+	}
+	if len(ctor.Args) != args {
+		return h
+	}
+	h.stop, h.at, h.handle = "", ctor.Pos(), v.Pkg().Path()+"."+v.Name()
 	place := r.placeOf(ctor.Pos())
 	k := site.info.Types[ctor.Args[0]].Value
 	if k == nil || k.Kind() != constant.String {
@@ -107,10 +154,20 @@ func (r *rewriter) storedUse(x ast.Expr) *storedHandle {
 		return h
 	}
 	h.key = constant.StringVal(k)
-	if h.err = storageKeyError(fmt.Sprintf("%s: the key %q of the handle at %s", written, h.key, place), h.key); h.err != "" {
+	switch {
+	case kind == "StoredHandle":
+		h.err = storageKeyError(fmt.Sprintf("%s: the key %q of the handle at %s", written, h.key, place), h.key)
+	case !render.ValidStateKey(h.key):
+		h.err = fmt.Sprintf(stateKeyRule, written, h.key, place)
+	}
+	if h.err != "" {
 		return h
 	}
 	h.keyJS, _ = constantJS(r.pkg.Fset, site, ctor.Args[0])
+	if h.name == "QueryFlag" {
+		h.initial = "(false)"
+		return h
+	}
 	initial, ok := constantJS(r.pkg.Fset, site, ctor.Args[1])
 	if !ok {
 		h.err = fmt.Sprintf(storedInitial, written, place)
@@ -168,7 +225,7 @@ func (bb *blockBuilder) storedDeclaration(obj types.Object, h *storedHandle, cal
 // valueJS returns the JavaScript of the value of the page-level
 // declaration of obj (value): a handle's initial, from its declaration.
 func (a *readArgs) valueJS(obj types.Object) (string, string) {
-	if h := a.bb.r.storedUse(a.decls[obj].Rhs[0]); h != nil {
+	if h := a.bb.r.handleUse(a.decls[obj].Rhs[0]); h != nil {
 		return h.initial, h.stop + h.err
 	}
 	return a.js(obj.Name(), a.value(obj))

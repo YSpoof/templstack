@@ -34,6 +34,7 @@ export class Element extends Node {
   valueWrites = 0; // how often the value property was written
   focusOptions = []; // the options of each focus() call
   #value = "";
+  #none = false; // a select given a value no option holds shows none
   #namespace;
   #name;
   #shadow = null; // { mode, root } once attachShadow ran
@@ -114,6 +115,28 @@ export class Element extends Node {
     return this.#name === "select" ? Node.prototype.querySelectorAll.call(this, "option") : [];
   }
 
+  /** options are a select's options, in document order. */
+  get options() {
+    return this.#options();
+  }
+
+  /**
+   * defaultValue, defaultChecked and defaultSelected are what the author
+   * wrote: the value attribute (a textarea's text), the checked and the
+   * selected attributes.
+   */
+  get defaultValue() {
+    return this.#name === "textarea" ? this.textContent : (this.getAttribute("value") ?? "");
+  }
+
+  get defaultChecked() {
+    return this.getAttribute("checked") !== null;
+  }
+
+  get defaultSelected() {
+    return this.getAttribute("selected") !== null;
+  }
+
   /**
    * selectedOptions are a select's selected options, in document order.
    */
@@ -126,8 +149,8 @@ export class Element extends Node {
     // An untouched textarea shows its text, its default value.
     if (this.#name === "textarea" && !this.#dirtyValue) return this.textContent;
     if (options.length === 0) return this.#value;
-    const chosen = options.find((o) => o.selected) ?? options[0];
-    return chosen.getAttribute("value") ?? chosen.textContent;
+    const chosen = options.find((o) => o.selected) ?? (this.#none ? undefined : options[0]);
+    return chosen === undefined ? "" : (chosen.getAttribute("value") ?? chosen.textContent);
   }
 
   set value(v) {
@@ -135,6 +158,8 @@ export class Element extends Node {
     const options = this.#options();
     if (options.length > 0) {
       for (const o of options) o.selected = (o.getAttribute("value") ?? o.textContent) === String(v);
+      // A value no option holds selects none, as in browsers: the value is "".
+      this.#none = !options.some((o) => o.selected);
       return;
     }
     this.#dirtyValue = true;

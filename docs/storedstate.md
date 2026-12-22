@@ -102,7 +102,10 @@ from a request parameter unchecked (What it is not for).
 ## State a layout and its pages share
 
 Declare shared state once, at package level, with a handle, and use it in
-the layout, its pages and their components:
+the layout, its pages and their components (URL state and snapshots have
+handles too, `rx.NewQueryState` and `rx.NewSnapshotState`, for a key a layout
+and its pages share: `docs/urlstate.md`, "One key for a layout and its
+pages"):
 
 ```go
 package player // the state of the player bar

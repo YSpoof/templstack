@@ -21,8 +21,11 @@ import (
 // (the server's render fails; an ssr=false page's document load renders
 // it in the browser, which refuses the second binding). Not where a
 // request may succeed: a page that ends the render (ui.Redirect, ui.Moved,
-// ui.Fail), for a key a layout declares after its children. The keys of each template are kept when its package is
-// generated, so a layout's are found once for all its pages.
+// ui.Fail), for a key a layout declares after its children; nor where both
+// declare it through one handle (rx.NewQueryState, NewQueryFlagState,
+// NewSnapshotState), the way to share a key. The keys of each template are
+// kept when its package is generated, so a layout's are found once for all
+// its pages.
 
 // templKeys are the keys a template declares exactly once, the name of
 // its package, and whether it ends the render unconditionally.
@@ -33,12 +36,13 @@ type templKeys struct {
 }
 
 // placedKey is a key a template declares exactly once: its kind and key
-// (keyDecl), what declares it (keyDecl.by), its place in the template, and
-// whether it comes after the template's children.
+// (keyDecl), what declares it (keyDecl.by), the direct call that is and
+// the handle's identity (keyDecl.lowered, keyDecl.handle), its place in the
+// template, and whether it comes after the template's children.
 type placedKey struct {
-	key, by string
-	at      Error
-	late    bool
+	key, by, fn, handle string
+	at                  Error
+	late                bool
 }
 
 // keepKeys keeps the keys of the template qualified as name; a file
@@ -58,26 +62,40 @@ func (g *Generator) keepKeys(name string, keys templKeys) {
 // each, sorted by place, then by text.
 func (g *Generator) layoutKeys(chains []routes.Chain) ErrorList {
 	type layoutKey struct {
-		named string // the layout and its declaration, as the error names them
-		late  bool
+		named  string // the layout and its declaration, as the error names them
+		handle string
 	}
 	var errs ErrorList
 	for _, c := range chains {
-		first := map[string]layoutKey{}
-		for i, name := range append(slices.Clone(c.Layouts), c.Component) {
+		names := append(slices.Clone(c.Layouts), c.Component)
+		// The innermost template that ends the render: no layout around
+		// it reaches what it declares after its children.
+		ends := -1
+		for i, name := range names {
+			if g.stateKeys[name].ends {
+				ends = i
+			}
+		}
+		first := map[string]layoutKey{} // by key: the first layout that declares it
+		for i, name := range names {
 			t := g.stateKeys[name]
 			for _, k := range t.keys {
+				if k.late && i < ends {
+					continue
+				}
 				f, ok := first[k.key]
 				switch {
-				case ok && !(t.ends && f.late):
+				case ok && k.handle != "" && k.handle == f.handle:
+					// One handle: the way to share a key.
+				case ok:
 					e := k.at
-					e.Msg = fmt.Sprintf("%s declares the key %q that the layout %s: one render, where the server panics: use another key, or declare it in one of the two", k.by, k.key[2:], f.named)
+					e.Msg = fmt.Sprintf("%s declares the key %q that the layout %s: one render, where the server panics: use another key, or %s", k.by, k.key[2:], f.named, shareHint(k.fn))
 					if !slices.Contains(errs, e) {
 						errs = append(errs, e)
 					}
-				case !ok && i < len(c.Layouts):
+				case i < len(c.Layouts):
 					named := fmt.Sprintf("%s.%s around it declares too (by %s at %s)", t.pkg, name[strings.LastIndex(name, ".")+1:], k.by, fromModuleRoot(k.at))
-					first[k.key] = layoutKey{named, k.late}
+					first[k.key] = layoutKey{named, k.handle}
 				}
 			}
 		}

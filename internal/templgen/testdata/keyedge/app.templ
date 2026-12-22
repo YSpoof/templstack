@@ -1,0 +1,31 @@
+package keyedge
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout declares the key "k" before its children: every page of the tree
+// and every layout below it that declares "k" once clashes with it.
+//
+//templstack:layout
+templ Layout() {
+	{{ k := Query(ctx, "k", 1) }}
+	<!DOCTYPE html>
+	<html>
+		<head>
+			@ui.Scripts()
+		</head>
+		<body>
+			<p>{ strconv.Itoa(k.Get()) }</p>
+			{ children... }
+		</body>
+	</html>
+}
+
+// shown shows its signal in a text.
+templ shown(p Signal[int]) {
+	<p>{ strconv.Itoa(p.Get()) }</p>
+}

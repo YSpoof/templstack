@@ -5,11 +5,14 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/yspoof/templstack/internal/templgen"
@@ -103,8 +106,9 @@ func TestMarkRenderKeysNoteOnce(t *testing.T) {
 }
 
 // The keys the generated code of a template file marks as render keys (the
-// server's RenderKey around the Query or QueryFlag call, which the page's
-// signal table carries as "render", and its view's $.query with true) are
+// server's RenderKey around the Query or QueryFlag call, or around a
+// handle's Use, which the page's signal table carries as "render", and its
+// view's $.query with true) are
 // those templstack generate -explain lists for the file, and a page's view
 // passes true for the keys its function's server code marks, in every tree
 // and fixture of the repository: no render key goes unreported, none is
@@ -129,8 +133,79 @@ func TestRenderKeysAsListed(t *testing.T) {
 
 var (
 	serverRenderKey = regexp.MustCompile(`\.RenderKey\((?:\w+\.)?(?:Query|QueryFlag)(?:\[[^\]]*\])?\([^,]+, "([^"]+)"`)
-	viewRenderKey   = regexp.MustCompile(`\$\.query(?:Flag)?\(b, \("([^"]+)"\)[^;]*, true\);`)
+	// handleRenderKey is the server's RenderKey around a handle's Use: the
+	// handle as written, its package's name first when it is another's.
+	handleRenderKey = regexp.MustCompile(`\.RenderKey\(((?:\w+\.)?\w+)\.Use\(ctx\)\)`)
+	// viewRenderKey is a view's $.query or $.queryFlag whose render
+	// argument, after the parenthesized key (queryFlag) or initial value
+	// (query), is true; a shared one ends with true after it.
+	viewRenderKey = regexp.MustCompile(`\$\.query(?:Flag)?\(b, \("([^"]+)"\)(?:[^;]*\))?, true(?:, true)?\);`)
+	// handleDecl is a package-level handle of URL state in Go source: its
+	// variable and its key.
+	handleDecl  = regexp.MustCompile(`(?m)^\s*(?:var\s+)?(\w+)\s*=\s*rx\.New(?:Query|QueryFlag)State(?:\[[^\]]*\])?\("([^"]+)"`)
+	packageName = regexp.MustCompile(`(?m)^package (\w+)`)
 )
+
+// repositoryHandles returns the keys of the handles of URL state the Go
+// files of the repository declare, by package name and variable
+// ("kit.Q"), read once.
+var repositoryHandles = sync.OnceValues(func() (map[string]string, error) {
+	out, err := exec.Command("git", "-C", "../..", "grep", "-l", "-E", `rx\.New(Query|QueryFlag)State`, "--", "*.go").Output()
+	if err != nil {
+		return nil, err
+	}
+	handles := map[string]string{}
+	for file := range strings.Lines(string(out)) {
+		src, err := os.ReadFile(filepath.Join("../..", strings.TrimSpace(file)))
+		if err != nil {
+			return nil, err
+		}
+		pkg := packageName.FindSubmatch(src)
+		if pkg == nil {
+			continue
+		}
+		for _, m := range handleDecl.FindAllSubmatch(src, -1) {
+			handles[string(pkg[1])+"."+string(m[1])] = string(m[2])
+		}
+	}
+	return handles, nil
+})
+
+// serverKeys returns the keys text, generated Go of package pkg, marks as
+// render keys: a Query or QueryFlag call's, and a handle's Use's, by its
+// declaration in handles (repositoryHandles), sorted. A handle not found
+// gives its name as written, which no listed key equals.
+func serverKeys(text, pkg string, handles map[string]string) []string {
+	keys := keysIn(serverRenderKey, text)
+	for _, m := range handleRenderKey.FindAllStringSubmatch(text, -1) {
+		name := m[1]
+		if !strings.Contains(name, ".") {
+			name = pkg + "." + name
+		}
+		key, ok := handles[name]
+		if !ok {
+			key = "handle " + name
+		}
+		keys = append(keys, key)
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+// generatedKeys is serverKeys for src, a generated file, with the handles
+// of the repository.
+func generatedKeys(t *testing.T, src string) []string {
+	t.Helper()
+	handles, err := repositoryHandles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg := ""
+	if m := packageName.FindStringSubmatch(src); m != nil {
+		pkg = m[1]
+	}
+	return serverKeys(src, pkg, handles)
+}
 
 // keysIn returns the keys re finds in text, sorted.
 func keysIn(re *regexp.Regexp, text string) []string {
@@ -152,10 +227,14 @@ func checkViews(t *testing.T, root, file string, src []byte) {
 		t.Errorf("%s: %s: %v", root, file, err)
 		return
 	}
+	handles, err := repositoryHandles()
+	if err != nil {
+		t.Fatal(err)
+	}
 	server := map[string][]string{}
 	for _, d := range f.Decls {
 		if fd, ok := d.(*ast.FuncDecl); ok {
-			server[fd.Name.Name] = keysIn(serverRenderKey, string(src[fd.Pos()-1:fd.End()-1]))
+			server[fd.Name.Name] = serverKeys(string(src[fd.Pos()-1:fd.End()-1]), f.Name.Name, handles)
 		}
 	}
 	ast.Inspect(f, func(n ast.Node) bool {
@@ -197,7 +276,7 @@ func checkRenderKeysListed(t *testing.T, root string, results map[string]map[str
 			file := filepath.Join(dir, base+".templ")
 			want := slices.Sorted(slices.Values(listed[file]))
 			delete(listed, file)
-			server := keysIn(serverRenderKey, string(src))
+			server := generatedKeys(t, string(src))
 			n += len(server)
 			if !slices.Equal(server, want) {
 				t.Errorf("%s: %s: render keys %v on the server, %v listed", root, file, server, want)

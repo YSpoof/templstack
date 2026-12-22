@@ -17,7 +17,8 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 
 // Tool is rendered by the browser on its first load too: the document has
 // the layout and an empty page region; the runtime asks for its data and
-// renders it.
+// renders it. It shows the layout's search text, through the handle
+// search.
 //
 //templstack:page ssr=false
 func Tool() templ.Component {
@@ -43,6 +44,7 @@ func Tool() templ.Component {
 			}
 		}
 		text := tip.Get(ctx)
+		q := search.Use(ctx)
 		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
@@ -72,13 +74,21 @@ func Tool() templ.Component {
 		var templ_7745c5c3_Var3 string
 		templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(text)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/page_modes/tool.templ`, Line: 16, Col: 20}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/page_modes/tool.templ`, Line: 18, Col: 20}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</p><div style=\"height:3000px\"></div><p id=\"end\">The end</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</p><p id=\"toolQ\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("615299f8.0", q.Get(), q).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</p><div style=\"height:3000px\"></div><p id=\"end\">The end</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -88,7 +98,9 @@ func Tool() templ.Component {
 
 var _ = templruntime.GeneratedTemplate
 
-// init registers the views of the pages of tool.templ.
+// init registers the JavaScript of the reactive expressions of tool.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/page_modes.Tool", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_text = ((tip) => tip.get())(c0);\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Tool \\u00b7 Page modes</title>\";\n    hd.push([\"title\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Tool</h1><p id=\\\"tool\\\">\";\no += b.esc(((text) => text)(v_text));\no += \"</p><div style=\\\"height:3000px\\\"></div><p id=\\\"end\\\">The end</p>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"tip"}, func() []any { return []any{tip} })
+	templstackui.RegisterScript("615299f8", "[[(q) => q.get(), [\"st\"]]]")
+	templstackref.RegisterCaptures("615299f8", [][]string{{"st"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/page_modes.Tool", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_text = ((tip) => tip.get())(c0);\nconst v_q = $.query(b, (\"q\"), \"t\", (\"\"), false, true);\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Tool \\u00b7 Page modes</title>\";\n    hd.push([\"title\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Tool</h1><p id=\\\"tool\\\">\";\no += b.esc(((text) => text)(v_text));\no += \"</p><p id=\\\"toolQ\\\">\";\no += b.text(\"615299f8.0\", [v_q]);\no += \"</p><div style=\\\"height:3000px\\\"></div><p id=\\\"end\\\">The end</p>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"tip"}, func() []any { return []any{tip} })
 }

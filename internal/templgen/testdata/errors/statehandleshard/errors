@@ -1,0 +1,2 @@
+shard.templ:16:10: q.Use declares URL state inside the shard Feed; declare it in the page and pass the signal as an argument
+shard.templ:17:10: draft.Use declares snapshot state inside the shard Feed; declare it in the page and pass the signal as an argument

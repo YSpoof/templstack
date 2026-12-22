@@ -299,7 +299,7 @@ func (r *rewriter) runtimeConstruct(call *ast.CallExpr) (need, bool) {
 	}
 	fn := funcOf(info, call)
 	switch {
-	case isStoredUse(info, call):
+	case isStoredUse(info, call) || useType(info, call) == "SnapshotHandle": // as Snapshot (runtimeOnly)
 		return need{what: types.ExprString(call.Fun)}, true
 	case fn == nil || fn.Pkg() == nil:
 	case fn.Pkg().Path() == onPath:

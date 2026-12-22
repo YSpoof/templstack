@@ -280,7 +280,12 @@ no page get the same status, body and headers for every kind of request, well
 formed or not [`ui/uitest/pagesalike_test.go`: `TestGuardedPageAnswersAsNoPage`].
 A document load's error answer follows `Accept`: the error page for one that
 names HTML, the plain no-store answer for any other and for none, both with
-`Vary: Accept` (`docs/errorpage.md`); one function decides it for a guarded
+`Vary: Accept` (`docs/errorpage.md`). A `GET` or `HEAD` whose `Accept` names
+`text/html` and a request shaped as a view navigation get the page; every other
+request (a `POST` not shaped as a view navigation, `PUT`, `DELETE`, `PATCH`,
+`OPTIONS`, any other method) at a path that names no page gets the plain
+answer whatever its `Accept` names [`ui/erroraccept_test.go`:
+`TestOtherMethodsGetThePlainAnswer`]. One function decides it for a guarded
 page, a guarded handler, a page that fails with 404 and a path that names no
 page, so they stay alike under every `Accept`, as a refused code module and
 an unknown name do [`ui/erroraccept_test.go`: `TestErrorAnswerFollowsAccept`,

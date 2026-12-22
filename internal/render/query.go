@@ -121,14 +121,24 @@ func queryText(text string) (string, bool) {
 // state, "s" a snapshot) under key, and reports false when it did already:
 // a key is declared once per page and kind.
 func (rc *Context) DeclareState(kind, key string) bool {
-	if rc.stateKeys[kind+" "+key] {
-		return false
+	ok, _ := rc.DeclareStateBy(kind, key, nil)
+	return ok
+}
+
+// DeclareStateBy is DeclareState through the handle by (rx.QueryHandle,
+// rx.SnapshotHandle; nil for a direct call): every declaration of a key
+// through one handle is the key's one declaration, so only one of another
+// handle, or a direct call, reports false, with what declared the key
+// first (its handle, nil for a direct call).
+func (rc *Context) DeclareStateBy(kind, key string, by any) (ok bool, first any) {
+	if first, ok := rc.stateKeys[kind+" "+key]; ok {
+		return by != nil && first == by, first
 	}
 	if rc.stateKeys == nil {
-		rc.stateKeys = map[string]bool{}
+		rc.stateKeys = map[string]any{}
 	}
-	rc.stateKeys[kind+" "+key] = true
-	return true
+	rc.stateKeys[kind+" "+key] = by
+	return true, nil
 }
 
 // DeclaresState reports whether the render declared state of kind.

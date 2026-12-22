@@ -1359,10 +1359,15 @@ a file field, or one given twice, SHALL panic at start, naming the form.
 ### Requirement: Sensitive fields are never given back
 A sensitive field SHALL be its zero value in `f.Values` after a failed
 submission, `ui.Again` included, and `Field` SHALL write no value for it.
-After a 422 in place or a stay that keeps the values, the runtime SHALL
-empty the form's controls of that name that still hold what was submitted
-and send each `input` and `change`, so a signal bound to one follows.
-Answers in place never carry values.
+After a 422, on the server's page and in place alike, a control of that name
+SHALL show what its author wrote, never what was sent (requirement "A control
+of a sensitive field shows what its author wrote after a 422"). After a stay
+that keeps the values, the runtime SHALL give the same state to the form's
+controls of that name that still hold what was submitted, with one difference:
+a checkbox written with `Field` gets its author's `checked`, as a page that
+shows no outcome writes it. It SHALL send each control whose state changed
+`input` and `change`, so a signal bound to one follows. Answers in place never
+carry values.
 
 #### Scenario: Password after a failure
 - **WHEN** a submission of `Email=a@b&Password=hunter2` to a form with `ui.Sensitive("Password")` fails
@@ -1375,6 +1380,14 @@ Answers in place never carry values.
 #### Scenario: Bound password
 - **WHEN** the password input is bound to a signal, plain, lazy or debounced, and the answer is a 422 in place
 - **THEN** the signal is `""` and the answer's error for `Password` shows
+
+#### Scenario: A stay that keeps the values
+- **WHEN** the same submission is answered with a stay that keeps the values
+- **THEN** the password input is empty and the email input keeps `a@b` (`browser` `form.field.test.mjs`: `a sensitive control is emptied after a stay that keeps the values`)
+
+#### Scenario: A checkbox written with Field after a stay and after a 422
+- **WHEN** a checkbox of a sensitive field written with `Field`, its author's `checked`, unchecked by the visitor, is answered with a stay that keeps the values, and another such checkbox with a 422 in place
+- **THEN** the first is checked and the second unchecked (`browser` `form.field.test.mjs`: `a sensitive checkbox written with Field keeps its author's checked after a stay, unchecked after a 422`)
 
 ### Requirement: Field beside a binding
 `Field` SHALL write no `value` or `checked` on an element with a binding
@@ -1530,7 +1543,9 @@ ACTION ("The marker and the descriptor carry the action"), and for a form whose
 direct uploads declare a hook limit a tenth member HOOKLIMIT after them, their
 `null`s standing for the default and for none ("A form's direct uploads declare
 how long their hooks wait" of `direct-uploads`); the table's reader SHALL read
-it back. A form of a
+it back; SENSITIVE SHALL name a sensitive field of a row once, without its
+row's index (`Users.Pin`), as the marker's does ("A row's password field is
+sensitive in every row"). A form of a
 package behind middleware that did not run for the request, written in a branch
 the render does not take, SHALL have no descriptor, in the document and in the
 page a refused view navigation falls back to, so its name, upload limit, stored
@@ -1571,6 +1586,10 @@ the view's forms SHALL be recorded, each once, sorted.
 #### Scenario: An error page
 - **WHEN** a page whose view reaches `uiFormRender.secret` answers with `ui.Fail` or names no page, while the browser renders views
 - **THEN** the error page's table holds no descriptor of `uiFormRender.secret`, and the page itself, rendered, holds it (`ui` `TestErrorPageCarriesNothingOfTheRoutesView`)
+
+#### Scenario: A row's sensitive field in the descriptor
+- **WHEN** a form whose input has `Email` as a sensitive field and `Users.0.Pin` set as a password (`SetPassword`) has its descriptor and marker written
+- **THEN** both list `["Email","Users.Pin"]` as the sensitive fields (`internal/render` `TestSensitiveRowLeaf`), and a form registered with `Password` and `Users.0.Pin` lists `["Password","Users.Pin"]` (`ui` `TestRegisteredPasswordsAreSensitive`)
 
 ### Requirement: The outcome of a failed submission in the page's table
 While the browser renders views, the page of a failed submission SHALL carry
@@ -1646,7 +1665,9 @@ A block or a view that writes a form construct the browser cannot reproduce SHAL
 A field written on an `<input type="password" { f.Field(path)... }/>` SHALL
 take the kind `password` (in Go and in the browser's `b.formField`, which write
 for it what the kind `""` writes: no `value`, whether anything was sent), and be
-sensitive in every form of that input, with `ui.Sensitive` or without. Each
+sensitive in every form of that input, with `ui.Sensitive` or without, and a
+row's field so written in every row, whatever control another template writes
+it with ("A row's password field is sensitive in every row"). Each
 generated file's `init` SHALL register, by the form's input type
 (`gen.RegisterPasswords`), the paths of the password inputs its templates
 write, also through components that take the form or the path as parameters,
@@ -1658,9 +1679,10 @@ path the input lacks SHALL panic telling to generate again. The render SHALL
 still keep out of member `o` a password input it writes that no registration
 names (`FormOutcome.NotePassword`). A password input the generator cannot
 follow (a path from a call it cannot resolve) SHALL stop its block or view. The
-runtime SHALL empty every password input, the type in any case, after a 422 in
-place or a stay that keeps the values, `ui.Sensitive` or not, and not a control
-whose type a visitor made text.
+runtime SHALL give every password input, the type in any case, what its author
+wrote (nothing, when the author wrote no `value`) after a 422 in place or a
+stay that keeps the values, `ui.Sensitive` or not, and not a control whose type
+a visitor made text.
 
 #### Scenario: An unmarked password in the 422 page
 - **WHEN** a form whose `Password` no `ui.Sensitive` names, written as `<input type="password" { f.Field("Password")... }/>`, is submitted with `Email=a@b&Password=hunter2` and fails
@@ -1712,8 +1734,9 @@ written in a function component. The registration SHALL name the input type
 itself, so a type declared inside a function is not marked by the package-level
 type of the same name, and a registration made once `ui.Assets` ran SHALL
 panic. The runtime SHALL remember, when it binds a form, which controls are
-password inputs, and empty them after a 422 in place or a stay that keeps the
-values whatever their `type` is at submission.
+password inputs, and give them what their author wrote (nothing, when the
+author wrote no `value`) after a 422 in place or a stay that keeps the values
+whatever their `type` is at submission.
 
 #### Scenario: A method component
 - **WHEN** a method component writes `<input type="password" { f.Field("Password")... }/>` in a branch the render does not take, and the form's handler refuses a submission
@@ -2221,6 +2244,10 @@ codes, not sentences, and SHALL stay as they are.
 - **WHEN** the exported names of package `ui` are listed
 - **THEN** `Problem`, `ProblemText` and `FormTooLarge` are among them (`ui` `TestExportedNames`)
 
+#### Scenario: A server's 413 in place fails the form
+- **WHEN** an enhanced submission is answered 413, with a plain-text body (the application's own words) or with a JSON body shaped like `{"errors":{"Email":"x"}}`, on a page whose `Email` shows the error `kept`
+- **THEN** the body is neither read as errors nor shown: `Failed()` is `status 413`, `Pending()` is false, the form's errors are as they were (`Email` still `kept`), and one `templstack:error` with detail `{ kind: "form", name: "signup", status: 413, reason: "status 413" }` reaches a listener on `document` (`browser/test/form.test.mjs`: `a submission answered 413 fails with status 413 and its body is neither read as errors nor shown`)
+
 ### Requirement: A field's hints are written alike by the server and the browser
 A render in the browser of `{ f.Field(path, ui.DescribedBy(ids...))... }`
 SHALL write the same attribute bytes as the server, the `aria-describedby`
@@ -2588,7 +2615,8 @@ failed submission with the answer's status.
 A `<select multiple>` with a form's `Field` and no binding, whose `multiple` is
 written outside a condition (`multiple`, `multiple="multiple"`), SHALL, once the
 page shows an outcome of that form instance (a failed submission, or the input
-`ui.Again` replaced it with) and its field is not sensitive, mark `selected`
+`ui.Again` replaced it with) and its field is not sensitive (a row's field the
+form's list of sensitive fields names without its index, in every row), mark `selected`
 each option whose value is among the texts the page shows for its field, none
 when none was sent, so a second save sends what the visitor chose. The texts
 SHALL be those the page shows for the field (`Values written by Field`): as
@@ -2685,3 +2713,143 @@ multiple select with a form's `Field` SHALL generate the same bytes as before.
 #### Scenario: A template without a multiple form select
 - **WHEN** the goldens of the generator's cases are generated again
 - **THEN** their bytes are those they held before this change, a multiple select bound with `Bind` is left as written, and the case's warning for a `value={ … }` that reads state says `an option's value in a select with a binding or a form's Field is written once` (`internal/templgen` `TestGolden`, case `boundselect`; `TestWarnings`, case `boundselect`)
+
+#### Scenario: A sensitive row field marks nothing in any row
+- **WHEN** a select, a multiple select and a textarea of `Users.0.Pin` and `Users.1.Pin`, a field of a row that a password input registers as sensitive, each with `b` as its author's selected option, and a text input of `Users.0.Name`, are rendered for a failure that sends `Users.0.Pin=a` and `Users.1.Pin=pinsecret1`, and after `ui.Again`, on the server and in the browser
+- **THEN** each select keeps `b` selected and marks nothing else, the textarea keeps its author's text, `Users.0.Name` shows what was sent, no text sent for `Pin` is in the page or in member `o`, and the browser's markup equals the server's (`internal/coherence/blocks` `TestFormRowSecretsCoherence`)
+
+#### Scenario: A sensitive row field's multiple select in the browser
+- **WHEN** the browser's builder is bound to `Users.0.Pin`, `Users.7.Pin` and `Users.0.Name` of a form whose descriptor lists `Users.Pin` as sensitive, after a failure, and renders a multiple select with the options `a` and `b` (the author selects `b`)
+- **THEN** for the two `Pin` paths `b` keeps its `selected` and `a` is not marked, and for `Users.0.Name`, a field that was not sent, no option is selected (`browser` `boundSelect.test.mjs`: `a sensitive row field's multiple select keeps the author's selected in every row`)
+
+### Requirement: A row's password field is sensitive in every row
+A field of a row written as a password input SHALL be sensitive in every row,
+for every control that writes it (a text input, a textarea, a select, a
+multiple select, radios, a checkbox), also for a row past the rows sent.
+`FormOutcome.Sensitive(path)` SHALL be true exactly where the outcome refuses
+the path's text: for a sensitive field, and for a row's sensitive field at any
+valid index; it SHALL be false for a path that names no field and for a
+malformed path, `Users.Pin` without an index included. The form's list of
+sensitive fields (`SensitiveFields`), its descriptor's SENSITIVE and its
+marker's SHALL name a row's sensitive field once, without its index
+(`Users.Pin`), sorted: a field's name, never a value; a form without a
+sensitive field of a row SHALL have the bytes of before. After a failure and
+after `ui.Again`, no text sent for such a field SHALL be in the 422 body, in
+member `o`, in a control or in `f.Values`.
+
+#### Scenario: Sensitive at any index
+- **WHEN** `Sensitive` is asked of `Email` (sensitive), `Password`, `Users.0.Pin`, `Users.7.Pin`, `Users.999.Pin`, `Users.0.Name`, `Users`, `Users.Pin`, `Users.00.Pin`, `Users.1000.Pin`, `Users..Pin`, `Users.0.Pin.`, `Users.0.Pin.0` and `""`, with `Users.0.Pin` registered as a password input
+- **THEN** it is true for `Email`, `Users.0.Pin`, `Users.7.Pin` and `Users.999.Pin` alone, and the outcome's `field` gives none of the true ones back (`internal/render` `TestSensitiveRowLeaf`)
+
+#### Scenario: The list names a row's field once
+- **WHEN** the sensitive fields of that form are listed, and its descriptor and marker written
+- **THEN** each lists `["Email","Users.Pin"]` (`internal/render` `TestSensitiveRowLeaf`, `TestOutcomeMemberLeavesPasswordsOut`)
+
+#### Scenario: A row's password written as text inputs
+- **WHEN** a page writes `Users.0.Pin` and `Users.1.Pin`, registered as password inputs, as text inputs, and the submission `Email=taken` (then `Email=again`, answered with `ui.Again`) with `Users.0.Pin=pin0` and `Users.1.Pin=pin1` fails
+- **THEN** each answer is 422, its body (with member `o`) holds neither `pin0` nor `pin1`, and it shows `f.Values` rows as `[{Name:n Pin:} {Name:m Pin:}]`, and the real form's descriptor lists `["Users.Pin"]` (`ui` `TestRegisteredRowPasswordIsSensitive`)
+
+### Requirement: A control's name is matched against the sensitive list without its row's index
+The browser SHALL match a control's name against the form's list of sensitive
+fields without the index of its row: `rowless(path)` SHALL give a field path
+without a row's index (`Items.3.Pin` is `Items.Pin`) and any other path as it
+is, the same as the server's `rowless` for every path of the shared table
+`browser/testdata/rowless.json`. The runtime SHALL take an input, a select or a
+textarea whose name without its index is in the list as sensitive, in every
+row, and `b.formBound` SHALL match the path without its index against the
+descriptor's list, so a select or a multiple select of a row's sensitive field
+marks nothing and keeps its author's `selected`, on the server and in the
+browser alike. A hand-written control named like a row's sensitive field
+without an index (`name="Users.Pin"`) SHALL be treated as sensitive by the
+browser, while the server knows no such field (`Sensitive("Users.Pin")` is
+false).
+
+#### Scenario: The shared table
+- **WHEN** each path of `browser/testdata/rowless.json` (`Users.0.Pin`, `Order.Users.12.Pin`, `Users.Pin`, `Users.00.Pin`, `Users.1000.Pin`, `Users.-1.Pin`, `Users.0.Pin.`, `users.0.Pin` and the others) is given to the server's and the browser's `rowless`
+- **THEN** each gives the table's `rowless` (`internal/render` `TestRowlessFollowsTheSharedTable`; `browser` `form.test.mjs`: `rowless is the shared table's`)
+
+#### Scenario: The controls of every row
+- **WHEN** a form's marker lists `Users.Pin` as sensitive and the controls `Users.0.Pin`, `Users.7.Pin`, `Users.Pin` and `Users.0.Name` hold `typed`, and the submission is answered 422 in place
+- **THEN** the three `Pin` controls are empty, `Users.0.Name` and the email input keep `typed` (`browser` `form.field.test.mjs`: `a sensitive row field's controls are emptied in every row after a 422 in place`)
+
+#### Scenario: A hand-written name without an index
+- **WHEN** a control is named `Users.Pin` and the server is asked whether `Users.Pin` is sensitive
+- **THEN** the browser empties the control after a 422 in place as above, and `Sensitive("Users.Pin")` is false (`browser` `form.field.test.mjs`, the control `Users.Pin`; `internal/render` `TestSensitiveRowLeaf`)
+
+### Requirement: A control of a sensitive field shows what its author wrote after a 422
+After a 422, a control of a sensitive field SHALL show what its author wrote,
+never what was sent. The server's page SHALL show a text-like input its `value`
+and a textarea its text, a password input nothing, a radio its author's
+`checked`, each option of a select its author's `selected`, a checkbox written
+with `Field` unchecked, as it writes one on a page that shows an outcome of its
+form, and another checkbox its author's `checked`. In place, the runtime SHALL
+give each control of a sensitive field (a password input too, whatever its type
+is by then) that still holds what was submitted the same state, after a 422 and
+after a stay that keeps the values: a text-like input and a textarea their
+default value (nothing for a password input whose author wrote none), a radio
+its author's `checked`, each option of a select its author's `selected`, any
+checkbox its author's `checked`, except that after a 422 a checkbox written with
+`Field` and not disabled is unchecked. A hidden input SHALL be emptied, as the
+browser keeps no value of it but its live one, where the server's page shows a
+value its author wrote. The radios of one name in the form SHALL be one
+control: when any of them differs from what was submitted, the whole group is
+left; otherwise each gets its author's `checked`. A control whose state a signal
+writes (`Bind`, `BindAt`, `BindField`, `BindGroup`: it carries the binding's
+attribute) SHALL NOT be given its defaults, which a block's render writes from
+the signal: it SHALL be emptied (a text-like input and a textarea without a
+value, a checkbox and a radio unchecked, a select with the value `""`, which
+shows its option of `""` if it has one), and its signal SHALL follow, so that no
+signal bound to a sensitive control, no next render's markup and no page
+refresh holds what was sent. A number or range input bound to a number SHALL
+show `0` (a range its minimum) and its signal SHALL get that zero, as `f.Values`
+holds for the field. A bound radio group SHALL be left with none checked, and
+its signal SHALL become `""`: a `change` on a bound radio group with none
+checked, which only a script sends, SHALL empty the signal. A control changed
+while the request was in flight, or added since, SHALL be left as it is.
+`input` and `change` SHALL fire on a control whose state changed and on none
+that already showed its author's. A block rendered again afterwards SHALL write
+attributes only and leave the restored state.
+
+#### Scenario: The server's page
+- **WHEN** a form whose `Text`, `Note`, `Agree`, `Mode`, `Plan` and `Tags` are sensitive and whose `Pass` is written as a password input, and whose fields of a row are all written as password inputs elsewhere, fails on a submission that sends `Text=t&Pass=p&Note=n&Mode=x&Plan=a&Tags=a`, for the fields of the form and, the same, for the fields of `Users.0`
+- **THEN** the 422 page shows the text input with `value="mine"`, the password input with `value ""`, the textarea with `author`, the checkbox written with `Field` and `checked` unchecked, the radio `x` unchecked and `y` checked, and the select and the multiple select with `b` selected alone, at the top and in the row (`internal/coherence/blocks` `TestSecretKinds422Page`)
+
+#### Scenario: In place
+- **WHEN** the same controls, with what the visitor chose (`typed` in the text input, the password input and the textarea; the checkbox without `Field` unchecked; radio `x`; select `a`; multiple select `a` and not `b`), at the top and in a row, are answered 422 in place, the marker listing each field and each field of `Users` without its index
+- **THEN** each shows the text `mine`, `""`, `author`, the checkbox written with `Field` unchecked, the one without it checked, radio `y` alone checked, `b`, and `["b"]`, as the page does (`browser` `form.field.test.mjs`: `a sensitive control shows what its author wrote after a 422 in place, as the server's page does`)
+
+#### Scenario: An answer that changed nothing announces nothing
+- **WHEN** a sensitive password input that is empty already and an unchecked checkbox are answered 422 in place, and a password input a show-password toggle made text, holding what was typed, is answered 422 in place
+- **THEN** the first two get no `input` or `change`, and the third is empty and gets `input` and `change`, its bound signal following (`browser` `form.field.test.mjs`: `an empty sensitive control is left alone`, `a password input shown as text is emptied after a 422 in place`, `a bound sensitive control's signal is emptied too`)
+
+#### Scenario: A control written during the request
+- **WHEN** the visitor or a script writes a sensitive control, and the answer is a 422 in place, or a control is added meanwhile
+- **THEN** that control keeps what was written and gets no `input` or `change` (`browser` `form.field.test.mjs`: `a sensitive control written again during a 422 submission keeps what was written`)
+
+#### Scenario: A block rendered again
+- **WHEN** a block that renders the form again with no outcome is morphed in after a 422 in place, over a checkbox written with `Field` (author's `checked`) and a select whose author selected `b`, the visitor having chosen `a`
+- **THEN** the controls are kept, the checkbox stays unchecked and the select shows `b` (`browser` `form.field.test.mjs`: `a block rendered again after a 422 in place leaves a sensitive control as the server's page shows it`)
+
+#### Scenario: A value the author wrote and the visitor sent
+- **WHEN** a sensitive control whose author wrote the `value` `typed`, which the visitor sent unchanged, is answered 422 in place
+- **THEN** it keeps `typed`, as the server's page shows it (`browser` `form.field.test.mjs`: `a sensitive control that sent the value its author wrote keeps it`)
+
+#### Scenario: A bound control after a 422
+- **WHEN** a password input bound to a signal, a radio group bound to a signal and a select bound to a signal, each in a block whose render writes the signal's state into its attributes and which holds what the visitor chose, are answered 422 in place
+- **THEN** the input, the radios and the select are emptied, unchecked and valued `""`, the signals are `""`, the controls are the same elements after the morph, and the next render writes `value`, `checked` and `selected` none (`browser` `form.sensitiveBound.test.mjs`: `a bound sensitive control is emptied after a 422 in place, and the next render writes it empty`)
+
+#### Scenario: A bound control whose attribute holds what was sent
+- **WHEN** a bound password input whose `value` attribute holds what was sent is answered 422 in place
+- **THEN** the control and its signal are `""` (`browser` `form.field.test.mjs`: `a bound sensitive control whose value attribute holds what was sent is emptied`)
+
+#### Scenario: Every kind of binding
+- **WHEN** a sensitive control is bound as a text, password, lazy, debounced, textarea, select, number, range, checkbox or radio input over its signal (a string, an integer, a float or a boolean), or as `BindField` or `BindAt` over a field of a struct or of a keyed row, holds what was sent, and is answered 422 in place
+- **THEN** neither the control, nor its signal, nor the next render's attributes, nor the values a refresh carries hold what was sent; a select shows its option of `""`; a number or range input over a number shows `0` and its signal is zero (`browser` `form.sensitiveBound.test.mjs`: its rows `a bound sensitive control holds nothing sent after a 422 in place: …`)
+
+#### Scenario: A radio group picked again in flight
+- **WHEN** a radio group of a sensitive field, where the visitor picked `x` and then `z` while the request was in flight, and another where the visitor picked `x` and nothing after, whose author checked `y`, are answered 422 in place
+- **THEN** the first group is left with `z` checked, and the second has `y` checked alone (`browser` `form.field.test.mjs`: `a sensitive radio group picked again during the submission keeps the pick; an untouched one gets its author's`)
+
+#### Scenario: A script empties a radio group
+- **WHEN** a script unchecks the radios of a bound group and dispatches `input`, then `change`
+- **THEN** the signal keeps `s` after `input` and is `""` after `change` (`browser` `runtime.model.script.test.mjs`: `a script unchecks a radio group and dispatches change: its signal is emptied`)

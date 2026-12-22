@@ -1,0 +1,16 @@
+package sharedwarn
+
+import (
+	"strings"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/sharedkit"
+)
+
+// A reads q in a statement: a render key, which the layout's box changes.
+//
+//templstack:page
+templ A() {
+	{{ q := sharedkit.Q.Use(ctx) }}
+	{{ shout := strings.ToUpper(q.Get()) }}
+	<p>{ shout }</p>
+}

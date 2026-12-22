@@ -1,0 +1,10 @@
+package keyedge
+
+import . "github.com/yspoof/templstack/rx"
+
+// CSROff is csr=false: checked like any page, refused.
+//
+//templstack:page csr=false
+templ CSROff() {
+	@shown(Query(ctx, "k", 1))
+}

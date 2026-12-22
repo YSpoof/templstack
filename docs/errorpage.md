@@ -68,7 +68,11 @@ page an unknown path gets an empty 404 and a failing page a plain 500
 (`golden/brokenerror`). A page's URL with another method keeps its 405.
 
 Who gets the error page and who the plain answer of the status (its status
-text, `Cache-Control: no-store`): a document load, a `GET` or `HEAD` that is no
+text, `Cache-Control: no-store`): a `GET` or `HEAD` whose `Accept` names
+`text/html` and a request shaped as a view navigation get the page; every
+other request (a `POST` not shaped as a view navigation, `PUT`, `DELETE`,
+`PATCH`, `OPTIONS`, any other method), at a path that names no page too, gets
+the plain answer whatever its `Accept` names. A document load, a `GET` or `HEAD` that is no
 page data request, gets the page only when its `Accept` names `text/html` or
 `application/xhtml+xml` (without case) with a quality above 0, as every
 browser navigation does; a request without `Accept` (Go's `http.Client` sends

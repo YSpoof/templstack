@@ -215,22 +215,29 @@ const storeIn = (storage, document, entryKey, url, build, visitor) => {
 /**
  * restoreSnapshot sets the page's snapshot signals from the record of
  * entryKey, when it is one for url, build and visitor, each value that
- * decodes, unless the signal changed since the page was bound (the visitor
- * typed while a document load waited for the page list). Records of
- * another visitor are dropped first.
+ * decodes. After a document load (inPlace false) a signal that changed
+ * since the page was bound keeps its value: the visitor typed while the
+ * load waited for the page list. A back or forward in place sets every live
+ * one, also a layout's, which the page before changed, to what a document
+ * load of the entry shows: the record's value, or the signal's initial one
+ * where the record does not name it (no record: too long, dropped, another
+ * visitor's). Records of another visitor are dropped first.
  */
-export const restoreSnapshot = (document, entryKey, url, build, visitor) => {
-  if (visitor === unknownVisitor) return;
+export const restoreSnapshot = (document, entryKey, url, build, visitor, inPlace = false) => {
+  const known = visitor !== unknownVisitor;
+  if (!known && !inPlace) return;
   const storage = storageOf(get(document, "defaultView"));
-  adopt(storage, visitor);
-  const text = storage.getItem(recordPrefix + entryKey);
-  if (text === null) return;
+  if (known) adopt(storage, visitor);
+  const text = known ? storage.getItem(recordPrefix + entryKey) : null;
+  if (text === null && !inPlace) return;
   const signals = stateSignals(document, "s");
   const declared = Object.fromEntries([...signals].map(([key, e]) => [key, e.typeText]));
+  const values = text === null ? {} : applyRecord(text, declared, build, url, visitor);
   const encoded = (e, v) => JSON.stringify(encodeValue(parseValueType(e.typeText), v));
-  for (const [key, value] of Object.entries(applyRecord(text, declared, build, url, visitor))) {
-    const e = signals.get(key);
-    if (encoded(e, untracked(() => e.signal.value())) === encoded(e, e.initial)) e.signal.set(value);
+  for (const [key, e] of signals) {
+    const named = Object.hasOwn(values, key);
+    if (inPlace) e.signal.set(named ? values[key] : e.initial);
+    else if (named && encoded(e, untracked(() => e.signal.value())) === encoded(e, e.initial)) e.signal.set(values[key]);
   }
 };
 
@@ -299,7 +306,7 @@ export const createEntry = (document, build, visitor) => {
   window.addEventListener("pagehide", store);
   const shown = (key, url, traversal = false) => {
     entry = key === null || key === undefined ? null : { key, url: new URL(url) };
-    if (traversal && entry !== null) restoreSnapshot(document, key, entry.url, build, visitor());
+    if (traversal && entry !== null) restoreSnapshot(document, key, entry.url, build, visitor(), true);
   };
   const started = (key, url) => {
     adoptVisitor(document, visitor());

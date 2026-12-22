@@ -1,0 +1,11 @@
+package sharedwarn
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/sharedkit"
+
+// B reads q in markup, where the browser follows it.
+//
+//templstack:page
+templ B() {
+	{{ q := sharedkit.Q.Use(ctx) }}
+	<p>{ q.Get() }</p>
+}

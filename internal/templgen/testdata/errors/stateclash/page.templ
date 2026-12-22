@@ -1,0 +1,12 @@
+package stateclash
+
+// Page uses the handles.
+//
+//templstack:page
+templ Page() {
+	{{ a := q.Use(ctx) }}
+	{{ d := draft.Use(ctx) }}
+	{{ m := memory.Use(ctx) }}
+	<p>{ a.Get() } { m.Get() }</p>
+	<p>{ d.Get() }</p>
+}

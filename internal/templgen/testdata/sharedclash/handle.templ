@@ -1,0 +1,11 @@
+package sharedclash
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/sharedkit"
+
+// Handle uses a handle of the key the layout declares directly: refused.
+//
+//templstack:page
+templ Handle() {
+	{{ sort := sharedkit.Sort.Use(ctx) }}
+	<p>{ sort.Get() }</p>
+}

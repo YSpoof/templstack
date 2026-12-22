@@ -6,9 +6,9 @@
 
 import { documentOf } from "./appEvents.js";
 import { get } from "./dom.js";
-import { untracked } from "./reactive.js";
+import { effect, untracked } from "./reactive.js";
 import { reportSkipped } from "./signalTable.js";
-import { check, decodeSignal, decodeValue, encodeValue, inScope, own, parseValueType, signalInfo } from "./wire.js";
+import { check, decodeSignal, decodeValue, encodeValue, inScope, parseValueType, sameEncoded, signalInfo } from "./wire.js";
 
 /**
  * queryValueBytes is the longest value, in bytes of decoded UTF-8, read
@@ -219,9 +219,10 @@ export const onlyUrlState = (destination, current, keys) => {
 
 /**
  * registries holds, per document, the bindings of the page on screen: per
- * kind one key space, key -> { signal, typeText, flag, render, initial }; per signal its
- * one binding, "KIND KEY"; the pending write's timer; the driver's
- * replaceAddress (setAddressWriter); the keys reported once.
+ * kind one key space, key -> { signal, typeText, flag, render, initial,
+ * shared, decls, stop }; per signal its one binding, "KIND KEY"; the
+ * pending write's timer; the driver's replaceAddress (setAddressWriter);
+ * the keys reported once.
  */
 const registries = new WeakMap();
 
@@ -256,62 +257,121 @@ export const reportOnce = (reported, what, error) => {
 /**
  * queryWords are the words a binding of URL state may carry after its
  * initial value, in this order: "flag" for a presence flag (QueryFlag),
- * "render" for a render key, which the page reads where the browser does
- * not follow it, so a navigation that changes it renders the page again.
+ * "shared" for a handle's (rx.NewQueryState, sharedOf), "render" for a
+ * render key, which the page reads where the browser does not follow it,
+ * so a navigation that changes it renders the page again. A snapshot's
+ * binding may carry "shared" after its key.
  */
-const queryWords = ["flag", "render"];
+const queryWords = ["flag", "shared", "render"];
+
+/**
+ * sharedOf maps the signal of a handle's binding that found its key bound
+ * already (a page's under its layout's) to the signal of that entry, which
+ * every binding of the handle reads and sets.
+ */
+export const sharedOf = new WeakMap();
+
+/** shareHint is how a refused second binding of a key names the way to share it. */
+const shareHint = "a layout and its pages share a key through one handle, rx.NewQueryState, NewQueryFlagState or NewSnapshotState, and its Use(ctx) in each template";
 
 /**
  * bindSignal checks the binding member of an entry of signal s, [KIND, KEY,
  * ...]: q (URL state) with the initial value encoded as the value is, then
- * "flag" for a presence flag of type b, initial false (QueryFlag), and
- * "render" for a render key (queryWords); s (a snapshot, add-snapshots)
- * with the key alone. The first entry registers it in the page's table; a
- * second signal with the same key of the same kind, or another binding of a
- * bound signal, is refused. It returns s.
+ * "flag" for a presence flag of type b, initial false (QueryFlag),
+ * "shared" for a handle's and "render" for a render key (queryWords); s (a
+ * snapshot, add-snapshots) with the key, then "shared" for a handle's. The
+ * first binding of a key registers it in the page's table, with the write
+ * back of URL state; a later one of a handle, when the first is a handle's
+ * of the same type and initial value (a snapshot's: type), joins it: s maps
+ * to the entry's signal (sharedOf). Any other second binding of a key, or
+ * another binding of a bound signal, is refused. The entry lives while one
+ * of its bindings' pages does, its render flag the OR of theirs. It returns
+ * the signal s stands for.
  */
 export const bindSignal = (s, binding, ctx) => {
   const [kind, key, initial] = Array.isArray(binding) ? binding : [];
   const document = documentOf(ctx.root);
   const registry = registryOf(document);
   try {
-    check(Array.isArray(binding) && bindingKinds.includes(kind) && isStateKey(key), `malformed binding ${JSON.stringify(binding)}`);
-    const words = kind === "q" ? binding.slice(3) : [];
-    check(binding.length === (kind === "q" ? 3 + words.length : 2) && queryWords.filter((w) => words.includes(w)).join() === words.join(), `malformed binding ${JSON.stringify(binding)}`);
+    check(Array.isArray(binding) && bindingKinds.includes(kind) && isStateKey(key) && (kind !== "q" || binding.length >= 3), `malformed binding ${JSON.stringify(binding)}`);
+    const words = binding.slice(kind === "q" ? 3 : 2);
+    const allowed = kind === "q" ? queryWords : ["shared"];
+    check(allowed.filter((w) => words.includes(w)).join() === words.join(), `malformed binding ${JSON.stringify(binding)}`);
     const flag = words.includes("flag");
     const { typeText } = signalInfo.get(s);
     check(kind !== "q" || scalarTypes.includes(typeText), `URL state ${key} of type ${typeText}`);
     check(!flag || (typeText === "b" && initial === false), `URL flag ${key} of type ${typeText}, initial ${JSON.stringify(initial)}`);
-    // initial: URL state's default; a snapshot's value when bound, which a
-    // restore leaves alone once it changed (snapshot.js).
-    const entry = { signal: s, typeText, flag, render: words.includes("render"), initial: kind === "q" ? decodeValue(parseValueType(typeText), initial) : untracked(() => s.value()) };
     const name = `${kind} ${key}`;
     const known = registry.bound.get(s);
     if (known !== undefined) {
       check(known === name, `a signal bound as ${known} cannot be bound as ${name}`);
-      return s;
+      return sharedOf.get(s) ?? s;
     }
-    check(!registry.keys[kind].has(key), `${name} is bound to another signal`);
-    registry.keys[kind].set(key, entry);
+    const shared = words.includes("shared");
+    const decl = { render: words.includes("render") };
+    let entry = registry.keys[kind].get(key);
+    if (entry === undefined) {
+      // initial: URL state's default; a snapshot's value when bound, which a
+      // restore leaves alone once it changed (snapshot.js).
+      entry = { signal: s, typeText, flag, render: false, initial: kind === "q" ? decodeValue(parseValueType(typeText), initial) : untracked(() => s.value()), initialText: JSON.stringify(initial), shared, decls: new Set() };
+      registry.keys[kind].set(key, entry);
+      if (kind === "q") entry.stop = writeBack(document, registry, s, key);
+    } else {
+      check(shared && entry.shared && entry.typeText === typeText && entry.flag === flag && entry.initialText === JSON.stringify(initial), `${name} is bound to another signal: ${shareHint}`);
+      sharedOf.set(s, entry.signal);
+      // The joining markup was rendered with s's value. URL state's is the
+      // address's, the truth: the entry takes it now, before the region's
+      // bindings run, as applyUrl would after them. Where a snapshot's
+      // entry differs, its bindings write on their first run (wire.js
+      // readsKept).
+      if (kind === "q") entry.signal.set(untracked(() => s.value()));
+      else if (!sameValue(s, entry.signal)) ctx.redeclaration?.kept.add(entry.signal);
+    }
     registry.bound.set(s, name);
-    ctx.page.onDispose(() => registry.keys[kind].get(key) === entry && registry.keys[kind].delete(key));
-    if (kind !== "q") return s;
-    let first = true;
-    own(
-      { ...ctx, owner: ctx.page },
-      () => {
-        // The real value: a guess (an optimistic layer) never travels in a
-        // link.
-        s.value();
-        if (!first) schedule(document, registry);
-        first = false;
-      },
-      `url ${key}`,
-    );
+    entry.decls.add(decl);
+    entry.render ||= decl.render;
+    ctx.page.onDispose(() => release(registry.keys[kind], key, entry, decl));
+    return entry.signal;
   } catch (error) {
     reportOnce(registry.reported, `binding ${JSON.stringify(key ?? null)} skipped`, error);
   }
   return s;
+};
+
+/**
+ * sameValue reports whether signals a and b, of one type, hold equal values.
+ */
+export const sameValue = (a, b) => {
+  const { type } = signalInfo.get(a);
+  return sameEncoded(encodeValue(type, untracked(() => a.value())), encodeValue(type, untracked(() => b.value())));
+};
+
+/**
+ * writeBack starts the write of s, URL state of key, to the address on
+ * each change, and returns its stop.
+ */
+const writeBack = (document, registry, s, key) => {
+  let first = true;
+  return effect(() => {
+    // The real value: a guess (an optimistic layer) never travels in a
+    // link.
+    s.value();
+    if (!first) schedule(document, registry);
+    first = false;
+  }, `url ${key}`);
+};
+
+/**
+ * release ends decl, a binding of entry, the binding of key in keys: the
+ * render flag is the OR of the bindings left; with the last one the entry
+ * and its write back end.
+ */
+const release = (keys, key, entry, decl) => {
+  entry.decls.delete(decl);
+  entry.render = [...entry.decls].some((d) => d.render);
+  if (entry.decls.size > 0) return;
+  if (keys.get(key) === entry) keys.delete(key);
+  entry.stop?.();
 };
 
 /**

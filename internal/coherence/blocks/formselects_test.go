@@ -198,9 +198,15 @@ func outcomeRegions(t *testing.T, name string, c templ.Component, o *render.Form
 // outcomePage is outcomeRegions with the page the server wrote too.
 func outcomePage(t *testing.T, name string, c templ.Component, o *render.FormOutcome) (string, []region) {
 	t.Helper()
+	return formPage(t, name, c, o, "blocks.choice")
+}
+
+// formPage is outcomePage for a page whose table describes the form form.
+func formPage(t *testing.T, name string, c templ.Component, o *render.FormOutcome, form string) (string, []region) {
+	t.Helper()
 	rc := &render.Context{Request: httptest.NewRequest("GET", "http://localhost/", nil)}
 	ctx := render.With(context.Background(), rc)
-	table := map[string]any{"d": []any{render.DescribeForm("blocks.choice").Wire()}}
+	table := map[string]any{"d": []any{render.DescribeForm(form).Wire()}}
 	if o != nil {
 		ctx = render.WithFormOutcome(ctx, o)
 		table["o"] = outcomeMember(t, o)

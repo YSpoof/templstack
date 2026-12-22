@@ -204,9 +204,22 @@ func SetPassword(fields map[string]FormField, path string) error {
 }
 
 // SensitiveFields returns the paths of the sensitive fields among fields,
-// sorted, or nil.
+// sorted, or nil: a row's field once, without its index (Users.Pin, as
+// rowless writes it), which the browser matches in every row.
 func SensitiveFields(fields map[string]FormField) []string {
-	return fieldPaths(fields, func(f FormField) bool { return f.sensitive })
+	var paths []string
+	for path, f := range fields {
+		for tail, leaf := range f.leaves {
+			if leaf.sensitive {
+				paths = append(paths, path+"."+tail)
+			}
+		}
+		if f.sensitive {
+			paths = append(paths, path)
+		}
+	}
+	slices.Sort(paths)
+	return paths
 }
 
 // fieldPaths returns the paths of the fields among fields that is reports,

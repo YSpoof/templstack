@@ -1,0 +1,18 @@
+package ends
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Layout declares the root layout's key after its children.
+//
+//templstack:layout
+templ Layout() {
+	<section>
+		{ children... }
+	</section>
+	{{ k := Query(ctx, "k", 1) }}
+	<p>{ strconv.Itoa(k.Get()) }</p>
+}

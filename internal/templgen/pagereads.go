@@ -456,7 +456,7 @@ func (a *readArgs) local(name string, obj types.Object) string {
 // initial is a constant of its declaration.
 func (a *readArgs) value(obj types.Object) ast.Expr {
 	d := a.decls[obj]
-	if isStoredUse(a.bb.r.pkg.Info, d.Rhs[0]) {
+	if useType(a.bb.r.pkg.Info, d.Rhs[0]) != "" {
 		return nil
 	}
 	if stateDecl(a.bb.r.pkg.Info, d) {
@@ -475,7 +475,7 @@ func stateDecl(info *types.Info, d *ast.AssignStmt) bool {
 		return false
 	}
 	call := rxCall(info, d.Rhs[0])
-	return call == "State" || call == "LiveState" || slices.Contains(pageSignals, call) || isStoredUse(info, d.Rhs[0])
+	return call == "State" || call == "LiveState" || slices.Contains(pageSignals, call) || useType(info, d.Rhs[0]) != ""
 }
 
 // js returns the JavaScript of e, a value a read of name depends on,

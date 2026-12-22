@@ -1,0 +1,35 @@
+package statehandleshapes
+
+import "github.com/yspoof/templstack/rx"
+
+// Inline uses a handle made where it is used.
+templ Inline() {
+	{{ a := rx.NewQueryState("inline", "").Use(ctx) }}
+	<p>{ a.Get() }</p>
+}
+
+// Local uses a handle of a local variable.
+templ Local() {
+	{{ h := rx.NewQueryFlagState("local") }}
+	{{ a := h.Use(ctx) }}
+	<p>{ boolText(a.Get()) }</p>
+}
+
+// Field uses a handle of a struct field.
+templ Field() {
+	{{ a := kit.Q.Use(ctx) }}
+	<p>{ a.Get() }</p>
+}
+
+// Result uses a handle a function returns.
+templ Result() {
+	{{ a := handle().Use(ctx) }}
+	<p>{ a.Get() }</p>
+}
+
+func boolText(b bool) string {
+	if b {
+		return "on"
+	}
+	return "off"
+}

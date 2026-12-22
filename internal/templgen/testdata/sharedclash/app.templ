@@ -1,0 +1,26 @@
+package sharedclash
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/sharedkit"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout declares q and the draft through handles, sort directly.
+//
+//templstack:layout
+templ Layout() {
+	{{ q := sharedkit.Q.Use(ctx) }}
+	{{ draft := sharedkit.Draft.Use(ctx) }}
+	{{ sort := Query(ctx, "sort", "") }}
+	<!DOCTYPE html>
+	<html>
+		<head>
+			@ui.Scripts()
+		</head>
+		<body>
+			<p>{ q.Get() } { draft.Get() } { sort.Get() }</p>
+			{ children... }
+		</body>
+	</html>
+}

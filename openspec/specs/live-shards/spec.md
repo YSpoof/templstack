@@ -77,6 +77,10 @@ nil request.
 - **WHEN** a job goroutine of a production build calls `ui.Invalidate(results)` twice on an error path
 - **THEN** the process keeps running, one error is logged, and the hook is told once with kind `live` and a nil request
 
+#### Scenario: A test binary
+- **WHEN** `ui.Invalidate(shardNone)` is called in a test binary that is not in development mode, for a shard registered without `ui.Live`, and for one never created
+- **THEN** it panics naming the shard and `ui.Live`, as it did when the test binary was told by package `testing` (`ui` `TestLiveMisuseDevelopment`)
+
 ### Requirement: Rate of frames per shard
 The server SHALL write at most one frame per shard name per 100 ms. The
 first invalidation after a quiet interval SHALL be written at once; later

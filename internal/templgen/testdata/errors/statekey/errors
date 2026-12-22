@@ -1,0 +1,1 @@
+page.templ:7:10: bad.Use: the key "_x" of the handle at internal/templgen/testdata/errors/statekey/handles.go:6:11 is not an ASCII letter followed by ASCII letters, digits, -, _ and ., at most 32 bytes

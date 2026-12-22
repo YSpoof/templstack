@@ -333,6 +333,10 @@ Fetching ahead SHALL be off by default, except on press (see "Prefetch on press"
 - **WHEN** the pointer rests on a light-DOM element slotted into a shadow link, with `hover` preload on the body
 - **THEN** the shadow link's destination is requested once (`browser/test/navigate.shadowLink.test.mjs`: `a hover over slotted content of a shadow link fetches the shadow link ahead`)
 
+#### Scenario: Visible links are not watched inside a shadow tree
+- **WHEN** the body carries `data-templstack-preload="visible"`, a link of a host's light DOM and three links inside the host's open shadow tree are on the page, and then a press on the first shadow link, a resting pointer on the second and a touch start on the third happen, each as an event whose composed path begins at the link
+- **THEN** the intersection observer watches the light-DOM link and none of the shadow links, and the destinations of the three shadow links are requested, one each, in that order (`browser/test/navigate.shadowLink.test.mjs`: `a link inside a shadow tree is not watched for visible; a press, a hover and a touch fetch it`)
+
 ### Requirement: Latest navigation wins
 When a visitor starts a second navigation before the first has finished, the
 first SHALL be abandoned and only the second destination SHALL be shown.

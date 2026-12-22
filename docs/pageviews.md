@@ -450,8 +450,9 @@ None of the page words is a guard:
 
 While the browser renders views, a page carries in its table (member `d`) the
 descriptor of every form its view reaches: the form's name, its upload
-limit, the paths of its sensitive and direct fields and the names it
-refreshes. It carries it also for a form in a branch the server did not
+limit, the paths of its sensitive and direct fields (a row's sensitive
+field once, without its index: `Users.Pin`, a field's name, never a value)
+and the names it refreshes. It carries it also for a form in a branch the server did not
 render, but only for a form placed for the request: a form of a guarded
 package whose middleware did not run for the page is left out, on a full
 page as on a view navigation; an error page carries none.

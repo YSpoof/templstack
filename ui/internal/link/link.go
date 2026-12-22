@@ -292,6 +292,10 @@ var (
 	RequestHeaders func(kind RequestKind, origin string) http.Header
 	// ReadToken returns the token of an answer's markers.
 	ReadToken func(h http.Header, body string) string
+	// Shaped reports whether v has the exact shape the framework writes a
+	// value of kind in: "session" a session token, "flash" the expiry and
+	// tag of a flash cookie, "upload" a sealed token of a direct upload.
+	Shaped func(kind, v string) bool
 	// ReadRedirect returns an answer's redirect destination, or "".
 	ReadRedirect func(status int, h http.Header) string
 	// ReadRefresh returns the shards an answer refreshes.

@@ -137,12 +137,14 @@ func (r *rewriter) renderKey(call *ast.CallExpr) bool {
 	return false
 }
 
-// renderKeyEdits returns the edits that write each Query and QueryFlag call
-// of a render key as templstackref.RenderKey(call), adds the warnings of
+// renderKeyEdits returns the edits that write each Query and QueryFlag call,
+// and Use of a handle of one, of a render key as templstackref.RenderKey(call), adds the warnings of
 // the Sets of render keys and the fields bound to them, and records the
-// file's render keys in the generator (RenderKeys).
+// file's render keys in the generator (RenderKeys), with its facts about
+// handles (handlewarn.go).
 func (r *rewriter) renderKeyEdits() []edit {
 	r.recordRenderKeys()
+	r.recordHandleFacts()
 	if r.f.renderKeys == nil {
 		return nil
 	}
@@ -152,7 +154,7 @@ func (r *rewriter) renderKeyEdits() []edit {
 		if !ok {
 			return true
 		}
-		if name := rxCall(r.pkg.Info, call); (name == "Query" || name == "QueryFlag") && r.renderKey(call) {
+		if name := rxCall(r.pkg.Info, call); (name == "Query" || name == "QueryFlag" || r.stateUse(call) != nil) && r.renderKey(call) {
 			start, end := r.offset(call.Pos()), r.offset(call.End())
 			edits = append(edits, edit{start, start, refAlias + ".RenderKey("}, edit{end, end, ")"})
 		}

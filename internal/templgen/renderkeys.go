@@ -70,19 +70,20 @@ var inStatement = useAt{what: "a read in a statement"}
 // statekeys.go), a value Derived from traced signals (from those but
 // States; state set when it is Derived from States alone), or a signal
 // parameter of a component (param set); name is its variable, "" for a
-// key written where it is used.
+// key written where it is used; handle is the handle whose Use declares
+// the key (storedHandle.handle), "" for a direct call.
 // read is its first use the browser does not follow, passes the
 // components it is given to, blocks the candidates that read it.
 // dependents are the Derived values of it.
 type signalVar struct {
-	key, name, template string
-	at                  position
-	state, param        bool
-	read                *keyUse
-	from                []*signalVar
-	dependents          []*signalVar
-	passes              []passedTo
-	blocks              []parser.Node
+	key, name, template, handle string
+	at                          position
+	state, param                bool
+	read                        *keyUse
+	from                        []*signalVar
+	dependents                  []*signalVar
+	passes                      []passedTo
+	blocks                      []parser.Node
 	// use is the resolved first use the browser does not follow
 	// (rewriter.renderReason), nil when every use is followed; resolving
 	// guards a cycle.
@@ -173,28 +174,46 @@ func (p *implicitPass) traceParams(name string) {
 }
 
 // traceKeys records each key of URL state the template function fd writes,
-// a Query or QueryFlag call with a constant key, wherever it stands: a
-// statement declares it (declares), or its signal is used where it is
-// written (keyCall).
+// a Query or QueryFlag call with a constant key, or the Use of a handle of
+// one (queryKey), wherever it stands: a statement declares it (declares),
+// or its signal is used where it is written (keyCall).
 func (p *implicitPass) traceKeys(fd *ast.FuncDecl) {
 	ast.Inspect(fd.Body, func(n ast.Node) bool {
 		call, ok := n.(*ast.CallExpr)
-		if !ok || len(call.Args) < 2 {
+		if !ok {
 			return true
 		}
-		if name := rxCall(p.info, call); name != "Query" && name != "QueryFlag" {
-			return true
-		}
-		key := p.info.Types[call.Args[1]].Value
+		key, handle, ok := p.queryKey(call)
 		at, written := p.f.sourcePosition(p.tf.Position(call.Pos()))
-		if key == nil || key.Kind() != constant.String || !written {
+		if !ok || !written {
 			return true
 		}
-		v, t := &signalVar{key: constant.StringVal(key), template: fd.Name.Name, at: at}, p.trace()
+		v, t := &signalVar{key: key, template: fd.Name.Name, handle: handle, at: at}, p.trace()
 		t.keys = append(t.keys, v)
 		t.calls[call] = v
 		return true
 	})
+}
+
+// queryKey returns the constant key of URL state that call declares: a
+// Query or QueryFlag call, or the Use of a handle of one (storedhandle.go),
+// with the handle.
+func (p *implicitPass) queryKey(call *ast.CallExpr) (key, handle string, ok bool) {
+	if name := rxCall(p.info, call); (name == "Query" || name == "QueryFlag") && len(call.Args) > 1 {
+		k := p.info.Types[call.Args[1]].Value
+		if k == nil || k.Kind() != constant.String {
+			return "", "", false
+		}
+		return constant.StringVal(k), "", true
+	}
+	if p.r == nil {
+		return "", "", false
+	}
+	h := p.r.stateUse(call)
+	if h == nil || h.stop != "" || h.err != "" || h.name == "Snapshot" {
+		return "", "", false
+	}
+	return h.key, h.handle, true
 }
 
 // keyCall returns the key x writes, a Query or QueryFlag call (traceKeys),
@@ -299,12 +318,12 @@ func (p *implicitPass) declares(x ast.Node) {
 		if obj == nil || !ok {
 			continue
 		}
+		if v := p.keyCall(call); v != nil { // Query, QueryFlag or a handle's Use (queryKey)
+			v.name = obj.Name()
+			p.vars[obj] = v
+			continue
+		}
 		switch rxCall(p.info, call) {
-		case "Query", "QueryFlag":
-			if v := p.keyCall(call); v != nil {
-				v.name = obj.Name()
-				p.vars[obj] = v
-			}
 		case "State", "LiveState":
 			at, _ := p.f.sourcePosition(p.tf.Position(call.Pos()))
 			v, t := &signalVar{name: obj.Name(), at: at, state: true}, p.trace()

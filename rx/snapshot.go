@@ -13,7 +13,13 @@ import "context"
 // argument. Never keep a password or a secret in one: the tab's storage is
 // readable by any script of the origin.
 func Snapshot[T any](ctx context.Context, key string, initial T) Signal[T] {
-	s := pageState(ctx, "Snapshot", "snapshot state", "s", key, initial)
-	s.state.binding = []any{"s", key}
+	return snapshot(ctx, key, initial, nil)
+}
+
+// snapshot declares Snapshot's signal, through the handle by (nil for a
+// direct call), with the binding ["s", key] (and "shared" for a handle's).
+func snapshot[T any](ctx context.Context, key string, initial T, by any) Signal[T] {
+	s := pageState(ctx, "Snapshot", "snapshot state", "s", key, initial, by)
+	s.state.binding = shared([]any{"s", key}, by)
 	return s
 }

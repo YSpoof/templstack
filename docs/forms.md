@@ -129,12 +129,13 @@ func failedText(code string) string {
   not reach the browser: show it from a resource`).
 - `ui.Sensitive(paths...)`, an option of `ui.NewForm`, names fields never
   given back, a password: `f.Values` gives them zeroed after a failure, an
-  `ui.Again` input's too, `Field` writes no value for them, and the runtime
-  empties their controls that still hold what was sent
-  (`docs/formfields.md`) after a 422 in place and after
-  `cx.Stay(ui.KeepValues)`, then sends `input` and `change`, as an edit
-  would, so a signal bound to them (`Bind`, lazy or debounced) is emptied
-  too. An answer in place never carries values. A path
+  `ui.Again` input's too, `Field` writes no value for them, and their
+  controls show what their author wrote, never what was sent, on the
+  server's 422 page and in place alike: the runtime gives that back to
+  those that still hold what was sent (`docs/formfields.md`) after a 422 in
+  place and after `cx.Stay(ui.KeepValues)`, then sends `input` and
+  `change`, as an edit would; a control bound to a signal (`Bind`, lazy or
+  debounced too) is emptied instead, and its signal follows. An answer in place never carries values. A path
   that is no field (a row's field included), a file field, a path given
   twice, or none panics at start, naming the form. A field written as
   `<input type="password">` with `f.Field` is sensitive without it
@@ -181,7 +182,8 @@ other.
   as the text sent (`Field`, member `o`) and as the input (`f.Values`). That
   includes a hidden field and a challenge token not marked `ui.Sensitive`.
 - Never written back: a field named in `ui.Sensitive`; a field written as
-  `<input type="password">` with `Field` (also sensitive); a file field; a
+  `<input type="password">` with `Field` (also sensitive; a row's field in
+  every row, whatever control writes it elsewhere); a file field; a
   stored file field. `f.Values` gives them zeroed (`""`, `0`, `nil`, an
   empty slice), in every row of a rows field, and member `o` and `Field`
   leave them out.
@@ -435,8 +437,9 @@ var addItem = ui.NewForm("items.add", func(cx *ui.Cx, in Item) error {
   without `cx.Stay`, and the page renders afresh.
 - `cx.Stay(ui.KeepValues)` keeps what the visitor typed (`X-Templstack-Stay:
   keep`): a dialog that stays open and shows what was just saved; sensitive
-  fields are emptied. Without it the controls return to the values the page
-  loaded with. A document submission ignores the option.
+  fields show what their author wrote (a checkbox written with `Field` its
+  `checked` too), a bound one is emptied (`docs/formfields.md`). Without it
+  the controls return to the values the page loaded with. A document submission ignores the option.
 - The last of `cx.Stay` and `cx.Redirect` decides, a later `cx.Stay` an
   earlier one's option too: a function may set a default early and change
   it on a branch. An error returned is a failure as without `cx.Stay`.

@@ -1,0 +1,26 @@
+package keyoneplace
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout declares "a" and "c" before its children.
+//
+//templstack:layout
+templ Layout() {
+	{{ a := Query(ctx, "a", 1) }}
+	{{ c := Query(ctx, "c", 1) }}
+	<!DOCTYPE html>
+	<html>
+		<head>
+			@ui.Scripts()
+		</head>
+		<body>
+			<p>{ strconv.Itoa(a.Get()) } { strconv.Itoa(c.Get()) }</p>
+			{ children... }
+		</body>
+	</html>
+}

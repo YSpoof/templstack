@@ -39,3 +39,25 @@ func TestModesOnTheServer(t *testing.T) {
 		t.Errorf("the document load of /tool read its data %d times", n)
 	}
 }
+
+// filterValue matches the layout's search box and its value.
+var filterValue = regexp.MustCompile(`<input id="filter"[^>]*value="([^"]*)"`)
+
+// The layout's search box and the list page share ?q= through one handle:
+// both show the address's value, the list holds the fruits with that
+// text, and the csr=false page's box and echo show it too.
+func TestSharedQueryOnTheServer(t *testing.T) {
+	c := uitest.New(t, Handler())
+	list := c.Get("/list?q=an")
+	m := filterValue.FindStringSubmatch(list.Body)
+	if list.Status != http.StatusOK || m == nil || m[1] != "an" {
+		t.Errorf("GET /list?q=an: %d, box %q\n%s", list.Status, m, list.Body)
+	}
+	if got := regexp.MustCompile(`<li>(\w+)</li>`).FindAllStringSubmatch(list.Clean(), -1); len(got) != 2 || got[0][1] != "banana" || got[1][1] != "mango" {
+		t.Errorf("GET /list?q=an: items %q", got)
+	}
+	plain := c.Get("/plain?q=go")
+	if m := filterValue.FindStringSubmatch(plain.Body); m == nil || m[1] != "go" {
+		t.Errorf("GET /plain?q=go: box %q", m)
+	}
+}

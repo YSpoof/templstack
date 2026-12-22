@@ -1,0 +1,18 @@
+package inner
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Layout is inside the root's: it declares "b".
+//
+//templstack:layout
+templ Layout() {
+	{{ b := Query(ctx, "b", 1) }}
+	<section>
+		<p>{ strconv.Itoa(b.Get()) }</p>
+		{ children... }
+	</section>
+}

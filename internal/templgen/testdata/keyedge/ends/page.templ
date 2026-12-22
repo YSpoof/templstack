@@ -1,0 +1,11 @@
+package ends
+
+import "github.com/yspoof/templstack/ui"
+
+// Page ends the render unconditionally: the layout's key after its
+// children is never reached.
+//
+//templstack:page
+templ Page() {
+	@ui.Redirect("/")
+}

@@ -3,6 +3,7 @@ package render
 import (
 	"context"
 	"crypto/rand"
+	"strings"
 )
 
 // MarkerTokens selects the form of the markers. With tokens every marker
@@ -45,6 +46,12 @@ var MarkerTokens = true
 func (rc *Context) Token() string {
 	rc.tokenOnce.Do(func() { rc.token = rand.Text() })
 	return rc.token
+}
+
+// IsToken reports whether s has the shape of a render's token (Token): 26
+// characters of base32, A to Z and 2 to 7.
+func IsToken(s string) bool {
+	return len(s) == 26 && strings.Trim(s, "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567") == ""
 }
 
 // Marker returns the value of a marker attribute with the given fields, in

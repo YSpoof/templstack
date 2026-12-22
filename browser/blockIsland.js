@@ -14,7 +14,7 @@ import { storedState, untracked } from "./reactive.js";
 import { encodeArgument, encodeValue, own, parseValueType, signalInfo } from "./wire.js";
 import { readShardMarker } from "./shardMarker.js";
 import { isShardName } from "./policy.js";
-import { bindSignal, isStateKey, readFlag, readQuery } from "./urlState.js";
+import { bindSignal, isStateKey, readFlag, readQuery, sameValue, sharedOf } from "./urlState.js";
 import { bindStorage, isStorageKey, storageKinds, storedOf } from "./storageState.js";
 
 /**
@@ -66,6 +66,9 @@ export const viewSlots = (ctx, url = null) => {
     return encodeArgument(v);
   };
 
+  /** words are the words of a binding after its key and initial: "shared", then "render". */
+  const words = (shared, render) => [...(shared ? ["shared"] : []), ...(render ? ["render"] : [])];
+
   /** declare makes a page state of the view with its binding member. */
   const declare = (typeText, value, binding) => {
     const s = slots.state(typeText, value);
@@ -97,12 +100,13 @@ export const viewSlots = (ctx, url = null) => {
     /**
      * query is Query: a page state of typeText whose value is key's in the
      * URL's query, initial where it holds none of its form, with the binding
-     * the server's entry carries: ["q", KEY, INITIAL], and "render" after it
-     * for a render key (render true; urlState.js queryWords).
+     * the server's entry carries: ["q", KEY, INITIAL], then "shared" for a
+     * handle's (shared true) and "render" for a render key (render true;
+     * urlState.js queryWords).
      */
-    query: (b, key, typeText, initial, render = false) => declare(typeText, readQuery(query, key, typeText, initial), ["q", key, encodeValue(parseValueType(typeText), initial), ...(render ? ["render"] : [])]),
+    query: (b, key, typeText, initial, render = false, shared = false) => declare(typeText, readQuery(query, key, typeText, initial), ["q", key, encodeValue(parseValueType(typeText), initial), ...words(shared, render)]),
     /** queryFlag is QueryFlag: whether the URL's query holds key. */
-    queryFlag: (b, key, render = false) => declare("b", readFlag(query, key), ["q", key, false, "flag", ...(render ? ["render"] : [])]),
+    queryFlag: (b, key, render = false, shared = false) => declare("b", readFlag(query, key), ["q", key, false, "flag", ...words(shared, render)]),
     /**
      * stored is LocalStorage (kind l), SessionStorage (kind t) or Memory
      * (kind m): the view renders initial, as the server does; the bind
@@ -112,10 +116,10 @@ export const viewSlots = (ctx, url = null) => {
       if (!storageKinds.includes(kind) || !isStorageKey(key)) throw new Error(`storage signal ${JSON.stringify([kind, key])}`);
       return declare(typeText, initial, [kind, key]);
     },
-    /** snapshot is Snapshot: initial, which a traversal restores. */
-    snapshot(b, key, typeText, initial) {
+    /** snapshot is Snapshot: initial, which a traversal restores; shared for a handle's. */
+    snapshot(b, key, typeText, initial, shared = false) {
       if (!isStateKey(key)) throw new Error(`snapshot of key ${JSON.stringify(key)}`);
-      return declare(typeText, initial, ["s", key]);
+      return declare(typeText, initial, ["s", key, ...words(shared, false)]);
     },
   };
 
@@ -123,32 +127,35 @@ export const viewSlots = (ctx, url = null) => {
    * bind registers the view's bindings with ctx, the context its region
    * binds with, before its markers bind, as a server region's entries do:
    * URL state and snapshots in the page's table (urlState.js bindSignal); a
-   * storage signal reads storage (storageState.js bindStorage) and follows
-   * the page's storage signal of its key both ways, marked as a value the
-   * server did not render, so each reader's first run writes the stored
-   * value (wire.js readsKept). Each is declared then: an island's payload
-   * that names it finds it.
+   * storage signal reads storage (storageState.js bindStorage). A storage
+   * signal, and a handle's binding of a key a layout bound already, then
+   * follows the page's signal of its key both ways; a storage signal is
+   * marked as a value the server did not render, so each reader's first
+   * run writes the stored value (wire.js readsKept). Each is declared then:
+   * an island's payload that names it finds it.
    */
   slots.bind = (ctx) => {
     for (const [s, binding] of bindings) {
       ctx.redeclaration?.done.add(signalInfo.get(s).id);
-      if (!storageKinds.includes(binding[0])) {
-        bindSignal(s, binding, ctx);
-        continue;
-      }
-      bindStorage(s, binding, ctx);
-      const shared = storedOf.get(s);
-      if (shared === undefined) continue; // refused: s works in memory, reported
-      storedState(s);
+      const storage = storageKinds.includes(binding[0]);
+      (storage ? bindStorage : bindSignal)(s, binding, ctx);
+      const shared = (storage ? storedOf : sharedOf).get(s);
+      if (shared === undefined) continue; // its own: the key's first, or refused and reported
+      // The view rendered s's own value: URL state's is the address's, which
+      // the page's signal takes; a snapshot's bindings write the page's on
+      // their first run (wire.js readsKept).
+      if (binding[0] === "q") shared.set(untracked(() => s.value()));
+      else if (storage) storedState(s);
+      else if (!sameValue(s, shared)) ctx.redeclaration?.kept.add(s);
       s.set(untracked(() => shared.value()));
       own(ctx, () => {
         const v = shared.value();
         untracked(() => s.set(v));
-      }, `stored ${binding[1]}`);
+      }, `${storage ? "stored" : "shared"} ${binding[1]}`);
       own(ctx, () => {
         const v = s.value();
         untracked(() => shared.set(v));
-      }, `stored ${binding[1]}`);
+      }, `${storage ? "stored" : "shared"} ${binding[1]}`);
     }
   };
   return slots;

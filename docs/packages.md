@@ -179,6 +179,7 @@ digest.
   browser's storage (`docs/storedstate.md`);
   `Memory`, client-only state a layout and its pages share until the document loads again (`docs/storedstate.md`);
   `NewMemoryState`, `NewLocalState` and `NewSessionState`, a `StoredHandle` of one of the three declared once at package level, whose `Use(ctx)` is the direct call (`docs/storedstate.md`, "State a layout and its pages share");
+  `NewQueryState`, `NewQueryFlagState` and `NewSnapshotState`, a `QueryHandle` or a `SnapshotHandle` declared once at package level, through whose `Use(ctx)` a layout and its pages share one key of URL state or of a snapshot (`docs/urlstate.md`, "One key for a layout and its pages");
   `Keep`, an element that keeps the visitor's version, in a shard or in a
   block's rows (`docs/shardstate.md`, `docs/scripts.md` "What a block keeps
   when it renders again", `docs/navigation.md`); `ParseInt` and `ParseDecimal`, which read a decimal
@@ -236,6 +237,7 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | `Client.Get(path) *Answer` | a page loaded as a document |
 | `Client.Navigate(path) *Answer` | a page fetched by the runtime's navigation in place |
 | `Client.NavigateFrom(from, path) *Answer` | the same from the page `from` on screen, whose head digest the request names: a page of another head answers that it loads as a document (`Answer.LoadsDocument`) |
+| `Client.Follow(a) *Answer`, `Client.FollowFrom(from, a) *Answer` | the one request that follows the redirecting answer `a`: `Get` of its `Location` for a 301, 302 or 303 (or a 307 or 308 of a GET), `Navigate` (`NavigateFrom` with `from`) for the runtime's redirect answer; fails the test for an answer that is no redirect, another origin, a 307 or 308 of a POST |
 | `Client.Call(proc, args...) *Answer` | a call of the declared procedure, the arguments checked as a call site checks them |
 | `Client.Stream(stream, args...) *Answer` | a stream, returned once its handler returned |
 | `Client.StreamFirst(n, stream, args...) *Answer` | a stream's first n values, its request cancelled after them |
@@ -249,6 +251,7 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | `Client.Cookie(name)`, `Client.SetCookie(name, value)` | a cookie read as `ui.Cookie` reads it, planted as `ui.SetCookie` writes it; no prefix in either mode |
 | `Answer` | `Status`, `Header`, `Body` as the handler wrote them |
 | `Answer.Clean()` | `Body` without the framework's markers, attributes, script and stylesheet |
+| `Answer.Stable()` | the whole answer as one text (status, sorted escaped headers, body; gzip decoded) with the framework's per-answer values of their exact shape (render token, nonce, session token, flash seal, upload token and expiry) as `⟦KIND⟧` placeholders, for `==` between two answers |
 | `Answer.Redirect()` | the `Location` of a 3xx, the destination of the runtime's 204, else `""` |
 | `Answer.LoadsDocument()` | whether the answer to `NavigateFrom` or `ViewNavigate` is the runtime's 204 "load the address as a document" (a page of another head): `Get` it next |
 | `Answer.Refreshes(item)` | whether the answer asks to render the shard again, or to read the resource again |

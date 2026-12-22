@@ -1,0 +1,12 @@
+package sharedclash
+
+import . "github.com/yspoof/templstack/rx"
+
+// Tool, rendered by the browser on its first load, declares the layout's
+// handle key directly: refused as on any page.
+//
+//templstack:page ssr=false
+templ Tool() {
+	{{ q := Query(ctx, "q", "") }}
+	<p>{ q.Get() }</p>
+}

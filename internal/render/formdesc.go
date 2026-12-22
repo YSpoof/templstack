@@ -32,7 +32,8 @@ type FormDescriptor struct {
 	// Limit is the upload limit of a multipart form, else 0.
 	Limit int64
 	// Direct are the paths of its stored file fields when they upload
-	// straight to storage, Sensitive the paths of its sensitive fields,
+	// straight to storage, Sensitive the paths of its sensitive fields
+	// (SensitiveFields: a row's without its index),
 	// Shards and Resources what it declares with ui.Refreshes; nil for none.
 	Direct, Sensitive, Shards, Resources []string
 	// TimeLimit is the time limit of the answer of a submission

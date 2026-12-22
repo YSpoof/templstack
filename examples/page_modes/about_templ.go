@@ -16,7 +16,7 @@ import templstackref "github.com/yspoof/templstack/rx/ref"
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
 // About is the default mode too: a navigation from it to Home is rendered
-// by the browser.
+// by the browser. It shows the layout's note, through the handle note.
 //
 //templstack:page
 func About() templ.Component {
@@ -41,6 +41,7 @@ func About() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		n := note.Use(ctx)
 		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
@@ -63,7 +64,15 @@ func About() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>About</h1><p>Follow <a id=\"home\" href=\"/\">the link to Home</a>: the browser renders it.</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>About</h1><p>Follow <a id=\"home\" href=\"/\">the link to Home</a>: the browser renders it.</p><p id=\"aboutNote\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("76d0c5a9.0", n.Get(), n).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -73,7 +82,9 @@ func About() templ.Component {
 
 var _ = templruntime.GeneratedTemplate
 
-// init registers the views of the pages of about.templ.
+// init registers the JavaScript of the reactive expressions of about.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/page_modes.About", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>About \\u00b7 Page modes</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<meta name=\\\"description\\\" content=\\\"What the modes are\\\">\";\n    hd.push([\"meta description\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>About</h1><p>Follow <a id=\\\"home\\\" href=\\\"/\\\">the link to Home</a>: the browser renders it.</p>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+	templstackui.RegisterScript("76d0c5a9", "[[(n) => n.get(), [\"st\"]]]")
+	templstackref.RegisterCaptures("76d0c5a9", [][]string{{"st"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/page_modes.About", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_n = b.snapshot((\"note\"), \"t\", (\"\"), true);\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>About \\u00b7 Page modes</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<meta name=\\\"description\\\" content=\\\"What the modes are\\\">\";\n    hd.push([\"meta description\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>About</h1><p>Follow <a id=\\\"home\\\" href=\\\"/\\\">the link to Home</a>: the browser renders it.</p><p id=\\\"aboutNote\\\">\";\no += b.text(\"76d0c5a9.0\", [v_n]);\no += \"</p>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

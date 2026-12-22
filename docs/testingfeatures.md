@@ -468,7 +468,15 @@ main built for that check behind a build tag of its own, before the server
 starts; the production build never calls it, and nothing else sets a cap, no
 header, cookie, query or environment variable: a file with `//go:build
 timeouts` whose `init` calls `uitest.CapTimeLimitsForProcess(300 *
-time.Millisecond)` is the whole of it.
+time.Millisecond)` is the whole of it. Package `uitest` imports Go's
+`testing`, which is why the call stays behind the tag: `ui`, `rx` and the
+other packages a program imports link none of it.
+
+In a check that drives a real browser, hold the request (never answer it)
+and wait for the cap to pass: the page then sees `timeout`, and for a call a
+handler makes without handling its failure the console shows `templstack:
+handler … failed` with `no answer within N ms`. That line is the expected
+result of a capped call: a check that fails on console errors must allow it.
 
 `uitest.DeclaredTimeLimits()` lists the declarations that name a limit, to
 pin them or to find the long ones: each is a `uitest.TimeLimit` of the kind

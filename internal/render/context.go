@@ -78,8 +78,9 @@ type Context struct {
 	// render again, where a deferred shard renders in place.
 	ShardRender bool
 	// stateKeys are the keys of URL state and snapshots the render declared,
-	// "KIND KEY" (query.go).
-	stateKeys map[string]bool
+	// "KIND KEY" (query.go), to the handle that declared it (nil for a
+	// direct call).
+	stateKeys map[string]any
 	// storageKeys are the storage signals the render declared, "KIND KEY"
 	// to the signature of the first declaration (storage.go).
 	storageKeys map[string]string

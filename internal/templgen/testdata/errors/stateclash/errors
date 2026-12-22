@@ -1,0 +1,3 @@
+handles.go:7:28: URL state handle "q" has the key of the URL state handle at internal/templgen/testdata/errors/stateclash/handles.go:6:28: a URL state key names one signal, which one handle declares; use that handle, or rename one
+handles.go:8:32: URL state handle "q" has the key of the URL state handle at internal/templgen/testdata/errors/stateclash/handles.go:6:28: a URL state key names one signal, which one handle declares; use that handle, or rename one
+handles.go:10:31: Snapshot handle "draft" has the key of the Snapshot handle at internal/templgen/testdata/errors/stateclash/handles.go:9:31: a Snapshot key names one signal, which one handle declares; use that handle, or rename one

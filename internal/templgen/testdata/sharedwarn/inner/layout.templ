@@ -1,0 +1,17 @@
+package inner
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/sharedkit"
+	"github.com/yspoof/templstack/on"
+)
+
+// Layout is inside the root's: a button of it Sets q.
+//
+//templstack:layout
+templ Layout() {
+	{{ q := sharedkit.Q.Use(ctx) }}
+	<section>
+		<button { on.Click(func() { q.Set("x") })... }>x</button>
+		{ children... }
+	</section>
+}

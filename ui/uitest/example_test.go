@@ -17,6 +17,7 @@ import (
 	"github.com/yspoof/templstack/ui/uitest"
 	"github.com/yspoof/templstack/ui/uitest/internal/fixture"
 	"github.com/yspoof/templstack/ui/uitest/internal/fixture/data"
+	"github.com/yspoof/templstack/ui/uitest/internal/hidden"
 	"github.com/yspoof/templstack/ui/uitest/internal/owned"
 )
 
@@ -94,6 +95,15 @@ func TestSignIn(t *testing.T) {
 	}
 	if answer := stranger.Navigate("/members"); answer.Status != http.StatusNoContent || answer.Redirect() != "/signin" {
 		t.Errorf("a stranger in place: %d %q", answer.Status, answer.Redirect())
+	}
+}
+
+func TestSignUpLands(t *testing.T) {
+	c := uitest.New(t, Handler())
+	posted := c.Submit("/signup", signUp, url.Values{"Name": {"linus"}, "Age": {"42"}}, uitest.InPlace())
+	page := c.Follow(posted)
+	if page.Status != http.StatusOK || !strings.Contains(page.Clean(), "Saved") {
+		t.Errorf("landing: %d\n%s", page.Status, page.Clean())
 	}
 }
 
@@ -291,6 +301,14 @@ func TestSaveTellsPages(t *testing.T) {
 	uitest.Value[bool](c.Call(save, "draft"))
 	if got := emits.Taken(); len(got) != 1 || got[0].Name != "fixture:saved" || got[0].Detail != "draft" {
 		t.Errorf("emitted %+v", got)
+	}
+}
+
+func TestRefusedAnswersAsUnknown(t *testing.T) {
+	c := uitest.New(t, hidden.Handler())
+	refused, unknown := c.Get("/admin/posts/123"), c.Get("/admin/posts/123/x")
+	if refused.Stable() != unknown.Stable() {
+		t.Errorf("the refused page tells itself apart:\n%s\n----\n%s", refused.Stable(), unknown.Stable())
 	}
 }
 

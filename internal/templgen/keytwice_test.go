@@ -1,6 +1,9 @@
 package templgen
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // A component that declares one key of URL state (Query, QueryFlag) or of
 // a snapshot twice where it evaluates both declarations exactly once, by
@@ -17,12 +20,13 @@ import "testing"
 // literal, the right of && or ||, a callee's branch, a component value, a
 // method template) are not: testdata/keytwice.
 func TestKeyDeclaredTwice(t *testing.T) {
-	const tail = ", where the server panics: declare it once and pass the signal\n"
-	const want = `page.templ:13:10: Query declares the key "k" a second time in this render (first by Query at 12:10)` + tail +
+	const tail = ", where the server panics: declare it once and pass the signal, or share it through one handle: var H = rx.NewQueryState(KEY, INITIAL) at package level, and H.Use(ctx) in each template\n"
+	flagTail, snapTail := strings.Replace(tail, "NewQueryState(KEY, INITIAL)", "NewQueryFlagState(KEY)", 1), strings.Replace(tail, "NewQueryState", "NewSnapshotState", 1)
+	want := `page.templ:13:10: Query declares the key "k" a second time in this render (first by Query at 12:10)` + tail +
 		`page.templ:21:9: Query declares the key "i" a second time in this render (first by Query at 20:9)` + tail +
 		`page.templ:28:9: Query declares the key "m" a second time in this render (first by Query at 26:10)` + tail +
-		`page.templ:34:10: QueryFlag declares the key "f" a second time in this render (first by Query at 33:10)` + tail +
-		`page.templ:43:9: Snapshot declares the key "d" a second time in this render (first by Snapshot at 41:10)` + tail +
+		`page.templ:34:10: QueryFlag declares the key "f" a second time in this render (first by Query at 33:10)` + flagTail +
+		`page.templ:43:9: Snapshot declares the key "d" a second time in this render (first by Snapshot at 41:10)` + snapTail +
 		`page.templ:49:3: @filter (its Query) declares the key "tag" a second time in this render (first by @filter (its Query) at 48:3)` + tail +
 		`page.templ:56:3: @filter (its Query) declares the key "tag" a second time in this render (first by Query at 54:10)` + tail +
 		`page.templ:62:3: @filter (its Query) declares the key "tag" a second time in this render (first by @outer (its Query) at 61:3)` + tail +

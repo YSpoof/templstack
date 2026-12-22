@@ -1,0 +1,52 @@
+package sharedkeys
+
+import (
+	"strings"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/sharedkit"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout owns ?q= in its search box, and shows the flag and the draft.
+//
+//templstack:layout
+templ Layout() {
+	{{ q := sharedkit.Q.Use(ctx) }}
+	{{ open := sharedkit.Open.Use(ctx) }}
+	{{ draft := sharedkit.Draft.Use(ctx) }}
+	<!DOCTYPE html>
+	<html>
+		<head>
+			@ui.Scripts()
+		</head>
+		<body>
+			<input type="search" { Bind(q)... }/>
+			<p>{ draft.Get() }</p>
+			<p>{ boolText(open.Get()) }</p>
+			{ children... }
+		</body>
+	</html>
+}
+
+// List shares the layout's keys: it reads q in a statement (a render key)
+// and in a text, and uses Filter twice.
+//
+//templstack:page
+templ List() {
+	{{ q := sharedkit.Q.Use(ctx) }}
+	{{ shout := strings.ToUpper(q.Get()) }}
+	{{ open := sharedkit.Open.Use(ctx) }}
+	{{ draft := sharedkit.Draft.Use(ctx) }}
+	{{ f1 := sharedkit.Filter.Use(ctx) }}
+	{{ f2 := sharedkit.Filter.Use(ctx) }}
+	<p>{ shout }</p>
+	<p>{ q.Get() } { draft.Get() } { boolText(open.Get()) } { f1.Get() } { f2.Get() }</p>
+}
+
+func boolText(b bool) string {
+	if b {
+		return "on"
+	}
+	return "off"
+}

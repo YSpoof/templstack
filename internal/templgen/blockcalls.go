@@ -47,6 +47,10 @@ func (bb *blockBuilder) declaration(n *parser.GoCode) {
 		bb.storedDeclaration(obj, h, ast.Unparen(a.Rhs[0]).(*ast.CallExpr), n.Expression.Range.From)
 		return
 	}
+	if h := bb.r.stateUse(a.Rhs[0]); h != nil {
+		bb.stateDeclaration(obj, h, ast.Unparen(a.Rhs[0]).(*ast.CallExpr), n.Expression.Range.From)
+		return
+	}
 	name := rxCall(bb.r.pkg.Info, a.Rhs[0])
 	if slices.Contains(valueHelpers, name) {
 		name = ""

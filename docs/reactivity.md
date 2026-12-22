@@ -107,7 +107,13 @@ ordinary change (shards that take it render again, effects that watch it run:
 an effect that saves a draft sends the restored value again). After a document
 load the server's value shows first: the restore waits until navigation runs,
 once the page list has loaded, and a value that changed meanwhile (the visitor
-typed) is kept, not overwritten.
+typed) is kept, not overwritten. Back or forward in place sets every snapshot
+on screen, a layout's too, which the page left may have changed, to what a
+document load of the entry would show: the record's value, or the initial
+value where the record does not name the key (no record: longer than the
+bound, dropped as the oldest, of another visitor, or a page a shared cache
+may keep, which has no visitor to keep one for). A record names every
+snapshot bound when its page was left, at its initial value too.
 A link to the page, `ui.Go`, a redirect and a reload start from the server's
 value; a reload drops the entry's record. `ui.RefreshPage` is the exception:
 what the visitor entered into bound controls with an `id` stays
@@ -117,7 +123,17 @@ never an optimistic guess, and a write the focused field still holds back
 fields after a 422 answer are not stored unless bound to a snapshot signal.
 
 Keys follow the rule of `Query`, in a key space of their own, declared once per
-page, never inside a shard (pass the signal as an argument). A record holds the
+page, never inside a shard (pass the signal as an argument). A layout and the
+pages under it share a key through one handle, `var Draft =
+rx.NewSnapshotState("draft", "")` and `{{ d := Draft.Use(ctx) }}` in each: one
+signal, stored and restored by its key, as a handle of URL state is
+(`docs/urlstate.md`, "One key for a layout and its pages"). A snapshot the
+layout holds, shared or its own, keeps its value across a navigation in place
+to a new entry: the new page shows the layout's value, whether the server or
+its view rendered it with the initial one; back and forward set each to the
+entry's record, or to its initial value without one; a reload starts from the
+server's value, layout and page alike.
+A record holds the
 build: a deploy, and every rebuild of the program, drops all snapshots. Records
 are bounded: 65 536 characters each, 50 per tab, the oldest dropped first;
 without session storage, or once it refuses a write (reported once), they

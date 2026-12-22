@@ -83,7 +83,8 @@ var (
 // of that input, created before the registration or after, from start-up:
 // a 422 page that renders no password input at all (the branch was not
 // rendered) carries none in member o, its descriptor lists the field among
-// the sensitive ones, f.Values gives it zeroed; a row's field in every row.
+// the sensitive ones, f.Values gives it zeroed; a row's field in every row,
+// which the descriptor names once, without an index.
 // A field ui.Sensitive names already stays as it is.
 func TestRegisteredPasswordsAreSensitive(t *testing.T) {
 	beforeStart(t)
@@ -103,7 +104,7 @@ func TestRegisteredPasswordsAreSensitive(t *testing.T) {
 		if body := rw.Body.String(); rw.Code != http.StatusUnprocessableEntity || strings.Contains(body, "hunter2") || strings.Contains(body, "pin0") || !strings.Contains(body, `"o":`) {
 			t.Errorf("%s: %d %s", name, rw.Code, body)
 		}
-		if d := render.DescribeForm(name); !slices.Equal(d.Sensitive, []string{"Password"}) {
+		if d := render.DescribeForm(name); !slices.Equal(d.Sensitive, []string{"Password", "Users.Pin"}) {
 			t.Errorf("%s: the descriptor lists %v as sensitive", name, d.Sensitive)
 		}
 	}
@@ -158,5 +159,47 @@ func TestRegisteredPasswordsLocalType(t *testing.T) {
 	NewForm("uiAud3.local", func(cx *Cx, in aud3Registered) error { return nil })
 	if d := render.DescribeForm("uiAud3.local"); len(d.Sensitive) != 0 {
 		t.Errorf("the local type's form lists %v as sensitive", d.Sensitive)
+	}
+}
+
+// Rule "A row's password field is sensitive in every row": a 422 page that
+// writes a row's field registered as a password input as text inputs, in
+// two rows, gives none of the texts sent for it back, after a failure and
+// after Again: not in the controls, f.Values or member o; the real form's
+// descriptor names it once, without an index.
+func TestRegisteredRowPasswordIsSensitive(t *testing.T) {
+	type aud3Team struct {
+		Email string
+		Users []struct{ Name, Pin string }
+	}
+	beforeStart(t)
+	form := NewForm("uiAud3.rows", func(cx *Cx, in aud3Team) error {
+		if in.Email == "again" {
+			return Again(in)
+		}
+		return Invalid("Email", "is taken")
+	})
+	registerPasswords(map[any][]string{(*aud3Team)(nil): {"Users.0.Pin"}})
+	page := Page(func(*http.Request) templ.Component {
+		return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+			for _, path := range []string{"Email", "Users.0.Pin", "Users.1.Pin"} {
+				if err := templruntime.RenderAttributes(ctx, w, w, "input", ref.FormField(ctx, form, path, "value", nil)); err != nil {
+					return err
+				}
+			}
+			_, err := fmt.Fprintf(w, "<p>%+v</p>", ref.FormValues(ctx, form, aud3Team{}).Users)
+			return err
+		})
+	})
+	withPageData(t)
+	for _, email := range []string{"taken", "again"} {
+		rw := submit(page, "/signup?_form=uiAud3.rows", "Email="+email+"&Users.0.Name=n&Users.0.Pin=pin0&Users.1.Name=m&Users.1.Pin=pin1", false, nil)
+		body := rw.Body.String()
+		if strings.Contains(body, "pin0") || strings.Contains(body, "pin1") || !strings.Contains(body, `"o":`) || !strings.Contains(body, "[{Name:n Pin:} {Name:m Pin:}]") {
+			t.Errorf("%s: %d %s", email, rw.Code, body)
+		}
+	}
+	if d := render.DescribeForm("uiAud3.rows"); !slices.Equal(d.Sensitive, []string{"Users.Pin"}) {
+		t.Errorf("the descriptor lists %v as sensitive", d.Sensitive)
 	}
 }

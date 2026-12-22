@@ -31,6 +31,10 @@ func (r *rewriter) queries() {
 			if !ok {
 				return true
 			}
+			if h := r.stateUse(call); h != nil {
+				r.handleChecks(h, call, shards[fd.Name.Name] != nil, fd.Name.Name)
+				return true
+			}
 			id, _, _ := callee(nil, nil, call.Fun)
 			fn, ok := r.pkg.Info.Uses[id].(*types.Func)
 			if !ok || !isRxFunc(fn) || !slices.Contains([]string{"Query", "QueryFlag", "Snapshot", "LocalStorage", "SessionStorage", "Memory"}, fn.Name()) || len(call.Args) < 2 {
@@ -59,6 +63,28 @@ func (r *rewriter) queries() {
 		})
 	}
 	r.keysTwice()
+}
+
+// handleChecks refuses at call, a Use of the handle h of URL state or a
+// snapshot, the error of its declaration (storedhandle.go), a handle whose
+// declaration the generator cannot read (h.stop: no package-level variable
+// the constructor declares), and the Use in the shard named shard, as the
+// direct call is refused there.
+func (r *rewriter) handleChecks(h *storedHandle, call *ast.CallExpr, inShard bool, shard string) {
+	what := "URL state"
+	if h.name == "Snapshot" {
+		what = "snapshot state"
+	}
+	switch {
+	case h.err != "":
+		r.errorAt(call.Pos(), h.err)
+	case h.stop != "":
+		// Not a package-level variable the constructor declares: each Use
+		// may be another handle of the key, which the server refuses.
+		r.errorAt(call.Pos(), h.stop)
+	case inShard:
+		r.errorAt(call.Pos(), h.written+" declares "+what+" inside the shard "+shard+"; declare it in the page and pass the signal as an argument")
+	}
 }
 
 // storageKey checks the key of a call of name (LocalStorage,

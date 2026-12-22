@@ -8,24 +8,33 @@ import { setImmediate as settle } from "node:timers/promises";
 import { start, captureErrors } from "./testStart.mjs";
 import { h, makeDocument, withWindow } from "./fakeDom.mjs";
 import { FakeFormData, SubmitEvent, json, response } from "./formFake.mjs";
+import { morph } from "../morph.js";
 
 
 // page builds a sign-in form whose Email and Password inputs carry the
 // field marker, the form's marker formMarker, and starts it with fetch,
 // which answers each request with answer(), or with what the promise it
-// returns resolves to; a path of hints gets them as its marker's 4th member.
-const page = (t, { formMarker = '["signin"]', answer, attrs = {}, hints = {} } = {}) => {
+// returns resolves to; a path of hints gets them as its marker's 4th member;
+// the controls of more follow them.
+const page = (t, { formMarker = '["signin"]', answer, attrs = {}, hints = {}, more = [] } = {}) => {
   const original = globalThis.FormData;
   globalThis.FormData = FakeFormData;
   t.after(() => {
     globalThis.FormData = original;
   });
   const marker = (path) => [["signin", {}], path, `ts:signin:${path}`, ...(path in hints ? [hints[path]] : [])];
-  const field = (path) => h("input", { name: path, value: "typed", "data-ts-field": JSON.stringify(marker(path)), ...attrs[path] });
+  // What the visitor typed, unless attrs give the value: the author wrote
+  // none, which the runtime restores after a 422 in place.
+  const field = (path) => {
+    const el = h("input", { name: path, "data-ts-field": JSON.stringify(marker(path)), ...attrs[path] });
+    if (!("value" in (attrs[path] ?? {}))) el.value = "typed";
+    return el;
+  };
   const email = field("Email");
   const password = field("Password");
-  const remember = h("input", { name: "Remember", type: "checkbox", checked: "" });
-  const form = h("form", { method: "post", action: "/?_form=signin", "data-ts-form": formMarker }, email, password, remember);
+  const remember = h("input", { name: "Remember", type: "checkbox" });
+  remember.checked = true; // the visitor's
+  const form = h("form", { method: "post", action: "/?_form=signin", "data-ts-form": formMarker }, email, password, remember, ...more);
   const doc = makeDocument(h("html", {}, h("body", {}, form)));
   withWindow(doc, "http://localhost/");
   const fetch = () => Promise.resolve(answer()).then((parts) => response(...parts));
@@ -108,6 +117,87 @@ test("a sensitive control is emptied after a 422 in place; the others keep what 
   assert.equal(p.email.value, "typed");
 });
 
+// A row's sensitive field, which the marker names without its index
+// (Users.Pin), is emptied in every row whatever control writes it, as the
+// server's 422 page shows it empty; a row's other field keeps what was
+// typed.
+test("a sensitive row field's controls are emptied in every row after a 422 in place", async (t) => {
+  // A control named Users.Pin, without an index, is taken as sensitive
+  // too; the server knows no such field and answers a body that sends one
+  // 400 (internal/render TestSensitiveRowLeaf), so no 422 shows it.
+  const rows = ["Users.0.Pin", "Users.7.Pin", "Users.Pin", "Users.0.Name"].map((name) => h("input", { name }));
+  for (const el of rows) el.value = "typed";
+  const p = page(t, { formMarker: '["signin",0,"",[],["Users.Pin"]]', more: rows, answer: () => [422, json, JSON.stringify({ errors: { Email: "x" } })] });
+  await p.submit();
+  assert.deepEqual(rows.map((el) => el.value), ["", "", "", "typed"]);
+  assert.equal(p.email.value, "typed");
+});
+
+// After a 422 in place a sensitive field's control shows what the server's
+// 422 page shows for it (internal/coherence/blocks TestSecretKinds422Page):
+// what its author wrote, at the top and in a row: a text input its own
+// value, a password input none, a textarea its text, radios, a select and
+// a multiple select the author's choice; a checkbox written with Field
+// unchecked, as the server writes it on a page that shows an outcome, and
+// one written without Field its author's checked.
+test("a sensitive control shows what its author wrote after a 422 in place, as the server's page does", async (t) => {
+  const kinds = (prefix) => {
+    const marker = (path) => JSON.stringify([["signin", {}], path, `ts:signin:${path}`]);
+    const field = (tag, path, attrs, ...children) => h(tag, { name: path, "data-ts-field": marker(path), ...attrs }, ...children);
+    const option = (v, attrs = {}) => h("option", { value: v, ...attrs }, v);
+    return {
+      text: field("input", `${prefix}Text`, { value: "mine" }),
+      pass: field("input", `${prefix}Pass`, { type: "password" }),
+      note: field("textarea", `${prefix}Note`, {}, "author"),
+      agree: field("input", `${prefix}Agree`, { type: "checkbox", value: "true", checked: "" }),
+      own: h("input", { name: `${prefix}Own`, type: "checkbox", value: "true", checked: "" }),
+      x: field("input", `${prefix}Mode`, { type: "radio", value: "x" }),
+      y: field("input", `${prefix}Mode`, { type: "radio", value: "y", checked: "" }),
+      plan: field("select", `${prefix}Plan`, {}, option("a"), option("b", { selected: "" })),
+      tags: field("select", `${prefix}Tags`, { multiple: "" }, option("a"), option("b", { selected: "" })),
+    };
+  };
+  const top = kinds("");
+  const row = kinds("Users.3.");
+  const sensitive = ["Text", "Note", "Agree", "Own", "Mode", "Plan", "Tags"].flatMap((f) => [f, `Users.${f}`]);
+  const p = page(t, { formMarker: JSON.stringify(["signin", 0, "", [], sensitive]), more: [...Object.values(top), ...Object.values(row)], answer: () => [422, json, JSON.stringify({ errors: { Email: "x" } })] });
+  for (const c of [top, row]) {
+    // What the visitor chose before submitting.
+    c.text.value = c.pass.value = c.note.value = "typed";
+    c.own.checked = false;
+    [c.x.checked, c.y.checked] = [true, false];
+    c.plan.value = "a";
+    c.tags.options[0].selected = true;
+    c.tags.options[1].selected = false;
+  }
+  await p.submit();
+  for (const [name, c] of [["top", top], ["row", row]]) {
+    const shown = [c.text.value, c.pass.value, c.note.value, c.agree.checked, c.own.checked, c.x.checked, c.y.checked, c.plan.value, c.tags.selectedOptions.map((o) => o.value)];
+    assert.deepEqual(shown, ["mine", "", "author", false, true, false, true, "b", ["b"]], name);
+  }
+});
+
+// A block that renders the form again after a 422 in place (one that reads
+// its errors) renders it with no outcome (the submission set it to null):
+// its author's attributes, morphed in after restoreSensitive ran (showErrors
+// restores, then sets the errors). morph writes defaults, never the live
+// state, so the controls keep what the server's 422 page shows: a checkbox
+// written with Field stays unchecked beside the author's checked.
+test("a block rendered again after a 422 in place leaves a sensitive control as the server's page shows it", async (t) => {
+  const marker = (path) => JSON.stringify([["signin", {}], path, `ts:signin:${path}`]);
+  const controls = () => [
+    h("input", { name: "Agree", type: "checkbox", value: "true", checked: "", "data-ts-field": marker("Agree") }),
+    h("select", { name: "Plan", "data-ts-field": marker("Plan") }, h("option", { value: "a" }, "a"), h("option", { value: "b", selected: "" }, "b")),
+  ];
+  const [agree, plan] = controls();
+  const p = page(t, { formMarker: '["signin",0,"",[],["Agree","Plan"]]', more: [agree, plan], answer: () => [422, json, JSON.stringify({ errors: { Email: "x" } })] });
+  plan.value = "a";
+  await p.submit();
+  morph(p.form, p.remember, null, controls());
+  assert.ok(p.form.childNodes.includes(agree) && p.form.childNodes.includes(plan), "the controls are kept");
+  assert.deepEqual([agree.checked, plan.value], [false, "b"]);
+});
+
 // A password input is never given back, sensitive or not (aud3): one no
 // ui.Sensitive names, a row's field among them, is emptied as a sensitive
 // control is; a text input from the start keeps what was typed.
@@ -148,6 +238,61 @@ test("a sensitive control is emptied after a stay that keeps the values", async 
   await p.submit();
   assert.equal(p.password.value, "");
   assert.equal(p.email.value, "typed");
+});
+
+// A checkbox written with Field keeps its author's checked after a stay
+// that keeps the values: the stay shows no outcome, and the server's page
+// of that state writes the author's checked; after a 422 it is unchecked.
+test("a sensitive checkbox written with Field keeps its author's checked after a stay, unchecked after a 422", async (t) => {
+  for (const [answer, want] of [
+    [() => [204, { "X-Templstack-Stay": "keep" }], true],
+    [() => [422, json, JSON.stringify({ errors: { Email: "x" } })], false],
+  ]) {
+    const agree = h("input", { name: "Agree", type: "checkbox", value: "true", checked: "", "data-ts-field": JSON.stringify([["signin", {}], "Agree", "ts:signin:Agree"]) });
+    const p = page(t, { formMarker: '["signin",0,"",[],["Agree"]]', more: [agree], answer });
+    agree.checked = false; // the visitor's
+    await p.submit();
+    assert.equal(agree.checked, want);
+  }
+});
+
+// A control whose value attribute its author wrote, which the visitor sent
+// as it was: the server's 422 page shows that value too, so it stays.
+test("a sensitive control that sent the value its author wrote keeps it", async (t) => {
+  const p = page(t, { formMarker: '["signin",0,"",[],["Password"]]', attrs: { Password: { value: "typed" } }, answer: () => [422, json, JSON.stringify({ errors: { Email: "x" } })] });
+  await p.submit();
+  assert.equal(p.password.value, "typed");
+});
+
+// A bound control whose value attribute holds what was sent (a block's
+// render writes its signal there) is emptied, its signal too: its default
+// is no author's.
+test("a bound sensitive control whose value attribute holds what was sent is emptied", async (t) => {
+  const p = page(t, {
+    formMarker: '["signin",0,"",[],["Password"]]',
+    attrs: { Password: { value: "typed", "data-ts-model": JSON.stringify([[0, "t", "typed"]]) } },
+    answer: () => [422, json, JSON.stringify({ errors: { Email: "x" } })],
+  });
+  await p.submit();
+  assert.deepEqual([p.password.value, p.signals.get("0").get()], ["", ""]);
+});
+
+// The radios of one name are one control: a group where the visitor picked
+// another radio while the request was in flight is left as they chose; an
+// untouched group goes back to its author's checked.
+test("a sensitive radio group picked again during the submission keeps the pick; an untouched one gets its author's", async (t) => {
+  const gate = Promise.withResolvers();
+  const group = (name) => ["x", "y", "z"].map((v) => h("input", { name, type: "radio", value: v, ...(v === "y" ? { checked: "" } : {}) }));
+  const [moved, untouched] = [group("Mode"), group("Size")];
+  const p = page(t, { formMarker: '["signin",0,"",[],["Mode","Size"]]', more: [...moved, ...untouched], answer: () => gate.promise.then(() => [422, json, JSON.stringify({ errors: { Email: "x" } })]) });
+  for (const radios of [moved, untouched]) [radios[0].checked, radios[1].checked] = [true, false]; // the visitor picks x
+  await p.submit();
+  [moved[0].checked, moved[2].checked] = [false, true]; // then z, in flight
+  gate.resolve();
+  await settle();
+  await settle();
+  assert.deepEqual(moved.map((r) => r.checked), [false, false, true]);
+  assert.deepEqual(untouched.map((r) => r.checked), [false, true, false]);
 });
 
 test("a form marker with sensitive fields is checked", (t) => {
@@ -253,11 +398,12 @@ test("a button, fieldset or output named by a sensitive field is left alone", as
   assert.deepEqual(seen, []);
 });
 
-// A select-multiple sends each selected option: all of them are deselected,
-// also when the first one's value is "".
-test("a sensitive select-multiple loses every selected option", async (t) => {
+// A select-multiple sends each selected option: all of them are deselected
+// when its author selected none, also when the first one's value is "".
+test("a sensitive select-multiple loses every option the visitor selected", async (t) => {
   const p = page(t, { formMarker: '["signin",0,"",[],["Codes"]]', answer: () => [422, json, JSON.stringify({ errors: { Email: "x" } })] });
-  const options = [h("option", { value: "", selected: "" }, "none"), h("option", { value: "a", selected: "" }, "a"), h("option", { value: "b" }, "b")];
+  const options = [h("option", { value: "" }, "none"), h("option", { value: "a" }, "a"), h("option", { value: "b" }, "b")];
+  options[0].selected = options[1].selected = true; // the visitor's
   const codes = h("select", { name: "Codes", multiple: "" }, ...options);
   p.form.appendChild(codes);
   const seen = [];
@@ -270,7 +416,8 @@ test("a sensitive select-multiple loses every selected option", async (t) => {
 test("a sensitive select-multiple chosen again during the submission keeps its options", async (t) => {
   const gate = Promise.withResolvers();
   const p = page(t, { formMarker: '["signin",0,"",[],["Codes"]]', answer: () => gate.promise.then(() => [422, json, JSON.stringify({ errors: { Email: "x" } })]) });
-  const options = [h("option", { value: "a", selected: "" }, "a"), h("option", { value: "b" }, "b")];
+  const options = [h("option", { value: "a" }, "a"), h("option", { value: "b" }, "b")];
+  options[0].selected = true; // the visitor's
   p.form.appendChild(h("select", { name: "Codes", multiple: "" }, ...options));
   await p.submit();
   options[1].selected = true;

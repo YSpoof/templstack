@@ -143,6 +143,13 @@ func (r *rewriter) seedIdent(obj types.Object, keys *[]string) bool {
 	if call == nil {
 		return false
 	}
+	if h := r.stateUse(call); h != nil { // a handle's Use: its direct call's rule
+		if h.stop != "" || h.err != "" || h.name == "Snapshot" {
+			return false
+		}
+		*keys = append(*keys, h.key)
+		return true
+	}
 	switch rxCall(r.pkg.Info, call) {
 	case "Query", "QueryFlag":
 		key := r.pkg.Info.Types[call.Args[1]].Value

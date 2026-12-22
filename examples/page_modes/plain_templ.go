@@ -9,16 +9,14 @@ package main
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-import (
-	. "github.com/yspoof/templstack/rx"
-	"github.com/yspoof/templstack/ui"
-)
+import "github.com/yspoof/templstack/ui"
 
 import templstackref "github.com/yspoof/templstack/rx/ref"
 
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
 // PlainPage loads no runtime: links load documents, the form sends a GET.
+// Its q is the layout's, through the handle search.
 //
 //templstack:page csr=false
 func PlainPage() templ.Component {
@@ -38,7 +36,7 @@ func PlainPage() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		q := Query(ctx, "q", "")
+		q := search.Use(ctx)
 		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)

@@ -387,6 +387,7 @@ func (c *Client) serve(r *http.Request) *Answer {
 // serveTo is serve through rw, which writes to rec.
 func (c *Client) serveTo(rec *httptest.ResponseRecorder, rw http.ResponseWriter, r *http.Request) *Answer {
 	c.t.Helper()
+	target := r.URL.RequestURI() // the handler may change r
 	func() {
 		defer func() {
 			v := recover()
@@ -408,7 +409,7 @@ func (c *Client) serveTo(rec *httptest.ResponseRecorder, rw http.ResponseWriter,
 	}
 	c.jar.SetCookies(c.pageURL(r.URL.Path), kept)
 	c.noteAnswer(r, result.StatusCode)
-	return &Answer{Status: result.StatusCode, Header: result.Header, Body: rec.Body.String(), t: c.t, plain: c.plain(), local: c.local()}
+	return &Answer{Status: result.StatusCode, Header: result.Header, Body: rec.Body.String(), t: c.t, method: r.Method, target: target, plain: c.plain(), local: c.local()}
 }
 
 // otherForms returns, for each cookie, the deletion of the same cookie in

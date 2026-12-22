@@ -13,5 +13,5 @@ import (
 // and after one interaction (internal/differ). The csr=false page has no
 // view.
 func TestDifferPageModes(t *testing.T) {
-	differ.Run(t, differ.Tree{Name: "page_modes", Handler: Handler, Pages: differ.Patterns("/about", "/tool", "/{$}")})
+	differ.Run(t, differ.Tree{Name: "page_modes", Handler: Handler, Pages: differ.Patterns("/about", "/list", "/tool", "/{$}")})
 }

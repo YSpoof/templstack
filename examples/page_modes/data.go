@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"sync/atomic"
 
+	"github.com/yspoof/templstack/rx"
 	"github.com/yspoof/templstack/ui"
 )
 
@@ -33,3 +34,14 @@ var tip = ui.NewResource0("pagemodes.tip", func(cx *ui.Cx) (string, error) {
 
 // summary is an island: a shard the page places with Defer.
 var summary = ui.NewShard1("pagemodes.summary", Summary)
+
+// search is the filter text, ?q= in the address: the layout's search box
+// and the pages that read it declare it through this one handle, so all of
+// them hold one signal (docs/urlstate.md, "One key for a layout and its
+// pages").
+var search = rx.NewQueryState("q", "")
+
+// note is a draft the layout's note box and the list and about pages share,
+// a snapshot: kept by the history entry, restored by Back and Forward
+// (docs/reactivity.md, "Snapshots").
+var note = rx.NewSnapshotState("note", "")

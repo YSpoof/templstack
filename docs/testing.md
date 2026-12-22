@@ -24,7 +24,8 @@ func TestHome(t *testing.T) {
   both modes. Requests reach the handler as a server hands them over: the
   request line in origin form (`r.RequestURI` is `/path?query`, `r.URL` has
   no scheme or host), the client's host in `r.Host`. Redirects are not
-  followed: a 303 is an answer.
+  followed: a 303 is an answer, and `Follow` sends the next request ("Following
+  a redirect").
 - Every request returns an `*Answer`: `Status`, `Header` and `Body` as the
   handler wrote them. `Clean()` returns `Body` without the framework's
   markup, every `data-templstack-*` attribute included (below): assert on
@@ -45,6 +46,7 @@ func TestHome(t *testing.T) {
   | --- | --- |
   | `Get` | `text/html`, or the client's `Header` |
   | `Navigate`, `NavigateFrom` | `text/html`, over an `Accept` of the client's `Header` |
+  | `Follow`, `FollowFrom` | those of the helper they send: `Get`'s for a document redirect, `Navigate`'s or `NavigateFrom`'s for the runtime's |
   | `Do` | only what the request and the client's `Header` carry: a program's |
   | `ViewNavigate`, `PrefetchView`, `PageData` | none: a page data request |
   | `Call`, `Stream`, `StreamFirst`, `Resource`, `ResourceByName`, `Refresh`, `Live`, `Submit`, `DirectHook` | none: the client's `Header` only |
@@ -58,6 +60,41 @@ func TestHome(t *testing.T) {
   stack.
 - With more than one route tree, a client of one tree's `Handler()` reaches
   only what that handler serves; a test of two trees makes two clients.
+
+## Following a redirect
+
+```go
+func TestSignUpLands(t *testing.T) {
+	c := uitest.New(t, Handler())
+	posted := c.Submit("/signup", signUp, url.Values{"Name": {"linus"}, "Age": {"42"}}, uitest.InPlace())
+	page := c.Follow(posted)
+	if page.Status != http.StatusOK || !strings.Contains(page.Clean(), "Saved") {
+		t.Errorf("landing: %d\n%s", page.Status, page.Clean())
+	}
+}
+```
+
+`c.Follow(a)` sends the one request that comes next for the redirecting
+answer `a`, with the client's cookies (the ones `a` set included), and returns
+its answer, which may redirect again: call `Follow` again, there is no hop
+limit.
+
+| The answer `a` | What follows | Sent as |
+| --- | --- | --- |
+| 301, 302, 303 with `Location` | `GET` of the address, as a document | `Get` |
+| 307, 308 of a `GET` | the same | `Get` |
+| 204 with the destination (`Redirect()`): `Navigate`, `Submit` with `InPlace()`, `Call`, `ViewNavigate` | a navigation in place | `Navigate` |
+
+A relative `Location` is resolved against the request's URL, its fragment is
+dropped and the path and query go as written. `FollowFrom(from, a)` is the
+runtime's redirect as `NavigateFrom(from, …)` sends it, with the head digest of
+the page `from` on screen. It fails the test for a document redirect, which
+loads a new document and leaves no page on screen: use `Follow`.
+
+`Follow` fails the test for a nil answer, one that is no redirect, an address
+of another origin, a destination the runtime refuses (relative, or `//`), and
+a 307 or 308 of a request that was not a `GET`, which a browser repeats with
+its body: send that with `Do`.
 
 ## Clean bodies
 
@@ -73,6 +110,45 @@ written by hand at `/_templstack/runtime.js`), the `modulepreload` links of
 stylesheet's link element. Nothing else changes, so a test can compare exact
 markup, also after a framework upgrade. A marker without the token, such as one in visitor data, stays, as
 the browser ignores it. A test that checks a framework attribute reads `Body`.
+
+## Comparing two answers
+
+`Stable()` returns the whole answer as one text, for `==` or a map key: the
+status, a `Name: value` line per header value (sorted by name, each name's
+values in the order sent; `\`, CR and LF written `\\`, `\r` and `\n`, a name's
+colon `\x3a`), a blank line and the body. What the framework makes anew for
+every answer reads as a placeholder wherever it stands: the render's token
+(`⟦TOKEN⟧`, or `⟦TOKEN1⟧`, `⟦TOKEN2⟧` for a call's answer with several shard
+renders), the nonce of `ui.Scripts()` (`⟦NONCE⟧`, in a
+`Content-Security-Policy` header too), the session cookie's token
+(`⟦SESSION⟧`), the flash cookie's expiry and tag (`⟦FLASHSEAL⟧`), and a direct
+upload hook's sealed token (`⟦UPLOAD⟧`) and `expires` number (`⟦EXPIRES⟧`).
+Each is read from where the framework wrote it and replaced only when it has
+the exact shape the framework writes; a nonce, which the application makes,
+only when it has 16 characters or more of base64 or hex. Anything else stays
+as sent: a token-shaped string in visitor data, an application's own cookie
+named `session` whose value is no session token, a short nonce. A `⟦` of the answer is written `⟦⟦`, so two
+texts are equal only when the answers are equal but for replaced values: a
+byte of a marker, a `data-ts-` value, a header or its values' order that
+differs differs in the texts. A body sent with `Content-Encoding: gzip` is
+compared decoded, its `Content-Length` the decoded length; `Item` and
+`Carried` leave out the `Content-Length` of the answer they come from.
+
+Use it to prove two answers alike, as a refused name and an unknown one:
+
+```go
+func TestRefusedAnswersAsUnknown(t *testing.T) {
+	c := uitest.New(t, hidden.Handler())
+	refused, unknown := c.Get("/admin/posts/123"), c.Get("/admin/posts/123/x")
+	if refused.Stable() != unknown.Stable() {
+		t.Errorf("the refused page tells itself apart:\n%s\n----\n%s", refused.Stable(), unknown.Stable())
+	}
+}
+```
+
+Use `Clean()` to check markup of your own: it drops the framework's markers
+and attributes, so a difference in them, the leak an alike test looks for,
+would not show.
 
 ## Cookies and a second visitor
 
