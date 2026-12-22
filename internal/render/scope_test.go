@@ -195,7 +195,7 @@ func TestNextStateLimits(t *testing.T) {
 	// A type the codec cannot carry could never keep its value: refused,
 	// as a marker that captured it would be (fix-shard-state-travels).
 	for _, typ := range []reflect.Type{
-		reflect.TypeFor[func()](), reflect.TypeFor[int64](), reflect.TypeFor[map[string]int](), reflect.TypeFor[*int](),
+		reflect.TypeFor[func()](), reflect.TypeFor[int64](), reflect.TypeFor[map[string]int](), reflect.TypeFor[*[]int](),
 		reflect.TypeFor[any](), reflect.TypeFor[struct {
 			A int `json:"a"`
 		}](), reflect.TypeFor[struct{ a int }](), reflect.TypeFor[struct{ wideStruct }](),

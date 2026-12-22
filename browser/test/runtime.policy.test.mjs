@@ -283,7 +283,7 @@ test("drop: an effect function whose call is dropped stops quietly", async (t) =
 // Scenario "Unknown policy", and the other malformed entries. null is the
 // zero procedure, below.
 test("a procedure entry of another form skips its binding", async (t) => {
-  for (const entry of [["p", "overlap"], ["p"], ["p", "drop", 0], ["p", "overlap", -2], ["", "drop"], [1, "drop"], ["p", "Drop"], "", 1, { name: "p" }]) {
+  for (const entry of [["p", "overlap"], ["p"], ["p", "drop", -1], ["p", "overlap", -2], ["", "drop"], [1, "drop"], ["p", "Drop"], "", 1, { name: "p" }]) {
     const { errors, click, requests } = page(t, entry);
     click();
     await settle();

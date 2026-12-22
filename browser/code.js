@@ -23,56 +23,111 @@ export const importCode = (name) => import(new URL(name, import.meta.url));
 const loaders = new WeakMap();
 
 /**
+ * codeLimit is how long an import that a shard answer or start-up waits
+ * for may take, in milliseconds: an import cannot be aborted, and one that
+ * hangs would hold them for good. Past it the import fails with an error
+ * whose short is "timeout". A navigation waits within its own bound
+ * (navigatePending.js).
+ */
+export const codeLimit = 30_000;
+
+/**
  * installCode makes the runtime of document load code modules with
  * importModule(name) and merge the expressions each exports into table, the
  * one object every binding of the document looks expressions up in. Each
  * module is imported once per document; one that failed stays failed for
- * the document, so a later answer that names it fails too.
+ * the document, so a later answer that names it fails too. A limited
+ * wait fails alone, past codeLimit or once its signal aborts: the import
+ * goes on, and serves the waits after it, a navigation's included.
  */
 export const installCode = (document, table, importModule = importCode) => {
-  const loads = new Map(); // name -> the promise of its merge
-  loaders.set(document, (name) => {
-    if (!loads.has(name)) {
-      const merged = Promise.resolve()
-        .then(() => importModule(name))
-        .then((module) => {
-          Object.assign(table, module.default);
-        });
-      loads.set(name, merged);
-    }
-    return loads.get(name);
+  const loads = new Map(); // name -> what startLoad returned for it
+  loaders.set(document, (name, limited, signal) => {
+    if (!loads.has(name)) loads.set(name, startLoad(() => importModule(name), table));
+    const load = loads.get(name);
+    return limited ? withinLimit(name, load, signal) : load.merged;
   });
 };
 
 /**
- * loadCode returns a promise that resolves once the code modules names are
- * loaded for document, and rejects when one fails, when a name is no code
- * module's (only those are imported: the name keeps the import in the
- * runtime directory) or when no runtime installed a loader; null when names
- * is empty, so an answer without guarded code waits for nothing.
+ * startLoad imports a module with load and merges its expressions into
+ * table: merged is the promise of that. waits holds the limited waits not
+ * yet ended, which one reaction on merged settles, so a wait that ends
+ * first (a hung import polled again and again) leaves nothing on merged;
+ * null once merged has settled.
  */
-export const loadCode = (document, names) => {
+const startLoad = (load, table) => {
+  const merged = Promise.resolve()
+    .then(load)
+    .then((module) => {
+      Object.assign(table, module.default);
+    });
+  const state = { merged, waits: new Set() };
+  const settle = (how) => (value) => {
+    const { waits } = state;
+    state.waits = null;
+    for (const wait of waits) wait[how](value);
+  };
+  merged.then(settle("resolve"), settle("reject"));
+  return state;
+};
+
+/**
+ * withinLimit waits for load, the load of the code module name: it rejects
+ * with short "timeout" once codeLimit passed, and with signal's reason
+ * (signal is optional) once it aborts. Whichever comes first clears the
+ * timer and the abort listener.
+ */
+const withinLimit = (name, load, signal) => {
+  if (load.waits === null) return load.merged;
+  if (signal?.aborted) return Promise.reject(signal.reason);
+  const wait = Promise.withResolvers();
+  const end = (how) => (value) => {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", aborted);
+    load.waits?.delete(waiter);
+    wait[how](value);
+  };
+  const waiter = { resolve: end("resolve"), reject: end("reject") };
+  const aborted = () => waiter.reject(signal.reason);
+  const timer = setTimeout(() => waiter.reject(Object.assign(new Error(`templstack: the code module ${name} did not load within ${codeLimit} ms`), { short: "timeout" })), codeLimit);
+  signal?.addEventListener("abort", aborted);
+  load.waits.add(waiter);
+  return wait.promise;
+};
+
+/**
+ * loadCode returns a promise that resolves once the code modules names are
+ * loaded for document, and rejects when one fails or, limited, takes more
+ * than codeLimit or signal (optional, limited only) aborts, when a name is
+ * no code module's (only those are imported: the name keeps the import in
+ * the runtime directory) or when no runtime installed a loader; null when
+ * names is empty, so an answer without guarded code waits for nothing.
+ */
+export const loadCode = (document, names, limited = true, signal = undefined) => {
   if (names.length === 0) return null;
-  const load = loaders.get(document);
+  const loadOne = loaders.get(document);
   const bad = names.find((name) => !isCodeName(name));
   if (bad !== undefined) return Promise.reject(new Error(`templstack: ${JSON.stringify(bad)} names no code module`));
-  if (load === undefined) return Promise.reject(new Error("templstack: no runtime loads code modules in this document"));
-  return Promise.all(names.map(load));
+  if (loadOne === undefined) return Promise.reject(new Error("templstack: no runtime loads code modules in this document"));
+  return Promise.all(names.map((name) => loadOne(name, limited, signal)));
 };
 
 /**
  * loadPageCode is loadCode of the modules that the signal table under
- * nodes, a page's with token, names.
+ * nodes, a navigation's destination with token, names: within the
+ * navigation's own bound, without codeLimit.
  */
-export const loadPageCode = (document, nodes, token) => loadCode(document, codeNames(nodes, token));
+export const loadPageCode = (document, nodes, token) => loadCode(document, codeNames(nodes, token), false);
 
 /**
  * loadAnswerCode is loadCode of the modules that the signal table of a
  * shard answer names: html is its text, token its token, doc the document
- * that parses it. Only a text that holds `"m":[` is parsed for it: the
- * server writes the member so whenever it names a module.
+ * that parses it, signal the request's, whose abort ends the wait. Only a
+ * text that holds `"m":[` is parsed for it: the server writes the member
+ * so whenever it names a module.
  */
-export const loadAnswerCode = (doc, html, token) => loadCode(doc, html.includes('"m":[') ? codeNames(parseHtml(html, doc), token) : []);
+export const loadAnswerCode = (doc, html, token, signal) => loadCode(doc, html.includes('"m":[') ? codeNames(parseHtml(html, doc), token) : [], true, signal);
 
 /**
  * buildProbe is the code name the server reserves for refusedCode: no

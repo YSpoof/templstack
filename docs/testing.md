@@ -634,8 +634,12 @@ func TestSignUp(t *testing.T) {
   its stored token with the form; serve the URLs from the test
   (`httptest.Server`). A begin or complete refused with field errors is the
   answer `Submit` returns. `uitest.Stored("Cover", ref, name, typ, size)`
-  sends a sealed token instead, to test the function alone. A stored field
-  without either is sent empty.
+  sends a sealed token instead, to test the function alone;
+  `uitest.StoredExpired` with the same arguments sends one whose life has
+  ended, the field error `ui.UploadExpired`; `uitest.StoredAsText("Cover",
+  "photo.jpg")` sends the text a browser without JavaScript sends, the field
+  error `ui.UploadNeedsScript`. Both are worded by `ui.ProblemText`, and the
+  function does not run. A stored field without any of them is not sent.
   `c.DirectHook("/page", form, "begin", body)` sends one hook request,
   `"begin"`, `"sign"`, `"complete"` or `"abort"` with its JSON body, and
   returns its answer whatever the status: the guard's 401 for the plain

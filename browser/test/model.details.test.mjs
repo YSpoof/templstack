@@ -9,6 +9,9 @@ import { captureErrors, start } from "./testStart.mjs";
 import { Element, comment, fakeFetch, h, makeDocument, on } from "./fakeDom.mjs";
 import { append } from "./fakeBuild.mjs";
 import "./fakeDomExtra.mjs";
+import { releaseEach } from "./testStart.mjs";
+
+releaseEach(); // a request left unanswered ends with its page
 
 /**
  * Details stands for a details element as browsers have it: open reflects
@@ -311,9 +314,10 @@ test("a click on a checkbox of the signal is kept when its shard is rendered aga
   const { signals } = start(doc, {}, { fetch });
   await tasks();
   const state = signals.get('"1:0"');
+  // The clock first: the request's time limit is set and cleared on it.
+  clock(t, { apis: ["setTimeout"] });
   signals.get("0").set("round 1"); // a request leaves with the details closed
   await settle();
-  clock(t, { apis: ["setTimeout"] });
   click(box, true); // the click's task waits for the tick
   assert.equal(state.get(), true);
   doc.fragments.set("again", () => bound(false));

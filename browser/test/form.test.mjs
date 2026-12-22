@@ -10,6 +10,9 @@ import { start } from "./testStart.mjs";
 import { answerOf, form, formLimits, isErrorKey } from "../form.js";
 import { comment, h, makeDocument, withWindow } from "./fakeDom.mjs";
 import { FakeFormData, SubmitEvent, response } from "./formFake.mjs";
+import { releaseEach } from "./testStart.mjs";
+
+releaseEach(); // a request left unanswered ends with its page
 
 const table = JSON.parse(readFileSync(new URL("../testdata/forms.json", import.meta.url), "utf8"));
 

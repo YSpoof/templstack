@@ -370,6 +370,10 @@ func (t *translator) switchStmt(s *ast.SwitchStmt) string {
 		tag = t.fresh("switch$")
 		head = append(head, "let "+tag+" = "+t.expr(s.Tag)+";")
 	}
+	var tagType types.Type // nil for a tagless switch
+	if s.Tag != nil {
+		tagType = t.typeOf(s.Tag)
+	}
 	var cases []string
 	for _, c := range s.Body.List {
 		clause := c.(*ast.CaseClause)
@@ -377,9 +381,10 @@ func (t *translator) switchStmt(s *ast.SwitchStmt) string {
 		if clause.List != nil {
 			values := make([]string, len(clause.List))
 			for i, e := range clause.List {
-				values[i] = t.expr(e)
+				// case nil of an optional tag compares with null.
+				values[i] = t.valueAs(e, tagType)
 				if s.Tag != nil && len(t.errs) == before {
-					values[i] = t.operate(e.Pos(), token.EQL, t.typeOf(s.Tag), tag, values[i])
+					values[i] = t.operate(e.Pos(), token.EQL, tagType, tag, values[i])
 				}
 			}
 			label = "case " + strings.Join(values, " || ")

@@ -44,6 +44,10 @@ var handed ui.Shard0
 // does not run.
 var late ui.Shard0
 
+// limited has a constant TimeLimit; lifted NoLimit; unbound a TimeLimit
+// whose duration is not a constant.
+var limited, lifted, unbound ui.Shard0
+
 // delay is a variable, not a constant.
 var delay = 300 * time.Millisecond
 
@@ -60,6 +64,9 @@ func init() {
 	}
 	handed = ui.NewShard0("shardinit.handed", List)
 	keep(&handed)
+	limited = ui.NewShard0("shardinit.limited", List, ui.Live(), ui.TimeLimit(pause), ui.Every(2*time.Second))
+	lifted = ui.NewShard0("shardinit.lifted", List, ui.TimeLimit(ui.NoLimit))
+	unbound = ui.NewShard0("shardinit.unbound", List, ui.TimeLimit(delay))
 }
 
 var setLate = func() { late = ui.NewShard0("shardinit.late", List) }

@@ -11,6 +11,9 @@ import { timersOf } from "../device.js";
 import { comment, makeDocument, testToken } from "./fakeDom.mjs";
 import { flush } from "./frameworkEventsFake.mjs";
 import { button, calls, click, item, page0, posts, resourcePage, respond, seen, text } from "./resourceFake.mjs";
+import { releaseEach } from "./testStart.mjs";
+
+releaseEach(); // a request left unanswered ends with its page
 
 const refreshed = (request, names = posts) => request.respond(200, "application/json", '["t",""]', "", { "X-Templstack-Resources": names });
 

@@ -84,7 +84,8 @@ var shardWords = []struct {
 	{"lazy", 1, 0, 0, false},
 	{"debounce", 2, 1, 10_000, true},
 	{"every", 3, 1000, 86_400_000, true},
-	{"live", 4, 0, 1<<53 - 1, true},
+	{"limit", 4, 0, 1<<31 - 1, true},
+	{"live", 5, 0, 1<<53 - 1, true},
 }
 
 var wordForm = regexp.MustCompile(`^([a-z]+)(?:=(0|[1-9][0-9]{0,15}))?$`)

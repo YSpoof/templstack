@@ -67,7 +67,8 @@ func shapeOf(descriptor string) (*shape, error) {
 }
 
 // shape is a parsed type descriptor: kind is one of i f t b for a scalar,
-// [ for a slice of elem, { for a struct of fields in order.
+// ? for an optional value of the scalar elem, [ for a slice of elem, { for
+// a struct of fields in order.
 type shape struct {
 	kind   byte
 	elem   *shape
@@ -90,6 +91,8 @@ func parseDescriptor(s string, depth int) (*shape, string, error) {
 	switch c := s[0]; {
 	case c == 'i' || c == 'f' || c == 't' || c == 'b':
 		return &shape{kind: c}, s[1:], nil
+	case c == '?' && len(s) > 1 && strings.IndexByte("iftb", s[1]) >= 0:
+		return &shape{kind: '?', elem: &shape{kind: s[1]}}, s[2:], nil
 	case (c == '[' || c == '{') && depth == maxValueDepth:
 		return nil, "", fmt.Errorf("more than %d levels of slices and structs", maxValueDepth)
 	case c == '[':
@@ -161,6 +164,12 @@ func (v *validator) value(t *shape) error {
 		return err
 	}
 	kind := tok.Kind()
+	if t.kind == '?' {
+		if kind == 'n' {
+			return nil
+		}
+		t = t.elem
+	}
 	switch {
 	case kind == 'n':
 		return errNull

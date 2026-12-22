@@ -58,7 +58,7 @@ func (t *translator) procCall(c *ast.CallExpr, sel *ast.SelectorExpr) string {
 		return ""
 	}
 	t.async = true
-	return "(await " + t.procReceiver(sel.X) + ".call(" + t.args(c.Args) + "))"
+	return "(await " + t.procReceiver(sel.X) + ".call(" + t.callArgs("", c) + "))"
 }
 
 // procRoot reports whether c, a procedure's Call or a stream's Each, which

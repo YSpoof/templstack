@@ -181,7 +181,7 @@ const startAside = (fields) => {
   const { name, instance, words, payload } = marker;
   const component = !words.has("defer") && !words.has("lazy");
   const placed = [component ? "defer" : [...words.keys()][0]];
-  for (const word of ["debounce", "every"]) if (words.has(word)) placed.push(`${word}=${words.get(word)}`);
+  for (const word of ["debounce", "every", "limit"]) if (words.has(word)) placed.push(`${word}=${words.get(word)}`);
   if (words.has("live")) placed.push("live");
   const entries = payload.map((entry) => (Array.isArray(entry) ? entry[0] : entry));
   return [`<!--ts# ${name} ${instance} ${placed.join(" ")} ${JSON.stringify(entries)}-->`, component];

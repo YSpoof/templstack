@@ -90,7 +90,30 @@ the elements around the page region that scroll it (computed `overflow` of
 earlier positions kept in memory per entry (`docs/layouts.md`). The runtime leaves a
 click to the browser when a modifier key is held, for a non-primary button, a
 `download` link, a `target` other than `_self`, `rel="external"`, another
-origin, or a URL that differs only in its fragment.
+origin, or a URL that differs only in its fragment. A link inside an open shadow
+tree (a custom element's) is followed as any link, under both drivers, and its
+attributes on ancestors outside that tree (`data-templstack-replace`, `reload`,
+`noscroll`, `preload`) count as for a link of the page; so does a shadow
+link around slotted content that is clicked. Fetching ahead is partly as
+for a link of the page: press, touch and keyboard focus fetch it, hover
+only once the pointer enters the host from outside (a pointer moving inside
+one shadow tree sends the document no `pointerover`), and `visible` never,
+as the watch of visible links does not look inside shadow trees. One inside a closed shadow
+tree, which a click does not show, is the browser's: a document load (a
+Navigation API browser that names that link, not its host, as the
+navigation's source has it followed in place; whatwg/html#13384). Known
+limit: a click on a link inside a closed shadow tree whose host sits inside a
+link of the page cannot be told from a click on that outer link, so the
+outer link's address is followed in place instead, under the History driver
+for any such outer link, and under the Navigation API driver only when the
+outer link has `data-templstack-replace` or leads to the address of the
+entry a pending back or forward reached. Otherwise that driver goes to the
+inner link's address, the right destination: where the browser names the
+host as the navigation's source, in place with the outer link's attributes
+(its `noscroll`, the pending mark on it; its `data-templstack-reload`,
+`target` or `download` make it a document load), and where the browser
+names no source, as a document load
+(`browser/test/navigate.shadowLink.test.mjs`).
 
 A page of this application is a response with the header `X-Templstack-Page: BUILD`,
 sent for `GET` and `HEAD`; its script element has `data-templstack-build="BUILD"`.

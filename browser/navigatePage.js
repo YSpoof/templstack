@@ -13,7 +13,7 @@ import { call, elementNode, get, parseUrl, getAttribute, has, hasAttribute, node
 import { announceContent } from "./appEvents.js";
 import { between } from "./rerender.js";
 import { navigateWith } from "./expr.js";
-import { createPrefetch, preloadOf } from "./prefetch.js";
+import { closestAcross, createPrefetch, preloadOf, targetOf } from "./prefetch.js";
 import { adoptVisitor, createEntry, markTraversal } from "./snapshot.js";
 import { applyUrl, dropWrites, entryAddress, flushWrites, onlyUrlState, setAddressWriter, stateKeys, withoutUrlState } from "./urlState.js";
 import { holdKept, keepReport, keptAcross, leaveKept } from "./keepPage.js";
@@ -148,17 +148,22 @@ export const createPages = (document, startPage, driver, patterns, { views: view
   /**
    * linkOf returns the link an event happened in, as the plain object
    * followsInPlace takes, or null. Links are a and area elements with href,
-   * also a elements inside SVG.
+   * also a elements inside SVG. target is where the lookup starts: an
+   * element, or for an event the link of its composed path (prefetch.js
+   * targetOf). The link and the attributes on its ancestors are looked for
+   * on the target's own ancestors, from a shadow root on through its host
+   * (closestAcross), as for a link of the page; the shadow elements around
+   * the slot of a slotted link are not among them.
    */
   const linkOf = (target) => {
     if (target === null || typeof target !== "object" || !has(target, "closest")) return null;
-    const element = call(target, "closest", "a[href], area[href]");
+    const element = closestAcross(target, "a[href], area[href]");
     if (!element) return null;
     const href = parseUrl(getAttribute(element, "href"), get(document, "baseURI"))?.href ?? "";
     return {
       element,
       href,
-      reload: call(element, "closest", `[${reloadAttribute}]`) !== null,
+      reload: closestAcross(element, `[${reloadAttribute}]`) !== null,
       preload: preloadOf(element),
       rel: getAttribute(element, "rel") ?? "",
       download: hasAttribute(element, "download"),
@@ -167,11 +172,13 @@ export const createPages = (document, startPage, driver, patterns, { views: view
        * element's.
        */
       target: getAttribute(element, "target") ?? baseTarget(),
-      replace: call(element, "closest", `[${replaceAttribute}]`) !== null,
-      noscroll: call(element, "closest", `[${noscrollAttribute}]`) !== null,
+      replace: closestAcross(element, `[${replaceAttribute}]`) !== null,
+      noscroll: closestAcross(element, `[${noscrollAttribute}]`) !== null,
     };
   };
 
+  // linkAt returns the link event, a click, happened in (linkOf).
+  const linkAt = (event) => linkOf(targetOf(event));
   const follows = (link) => followsInPlace(link, location, list);
   /**
    * traverses reports whether a back or forward to url is shown in place:
@@ -555,5 +562,5 @@ export const createPages = (document, startPage, driver, patterns, { views: view
       }),
   };
 
-  return { active: activated.promise, isActive, flashed: () => shownFlashed, linkOf, follows, handles, traverses, loadDocument, mayGo, prepare, show, announce, refocus, scrollToFragment, scrollRegion, typedFirst, begin, end, serve, urlState, snapshots: entry };
+  return { active: activated.promise, isActive, flashed: () => shownFlashed, linkOf, linkAt, follows, handles, traverses, loadDocument, mayGo, prepare, show, announce, refocus, scrollToFragment, scrollRegion, typedFirst, begin, end, serve, urlState, snapshots: entry };
 };

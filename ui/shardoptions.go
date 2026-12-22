@@ -18,15 +18,25 @@ const (
 	everyMax    = 24 * time.Hour
 )
 
-// ShardOption says when the browser asks the server for a shard. Debounce,
-// Every and Live make one; pass them after the function to NewShard0 to
-// NewShard3.
-type ShardOption struct {
+// ShardOption says when the browser asks the server for a shard, and how
+// long it waits. Debounce, Every, Live and TimeLimit make one; pass them
+// after the function to NewShard0 to NewShard3. Each is a ResourceOption
+// too, which a resource refuses where it says.
+type ShardOption interface {
+	ResourceOption
+	shardOption()
+}
+
+// shardWord is the ShardOption of Debounce, Every and Live.
+type shardWord struct {
 	word string // the marker word's name
 	ms   int64  // its number, in milliseconds; Live's Reconnect bound, 0 for none
 	// audience is Live's Audience function, nil for none.
 	audience func(ctx context.Context) string
 }
+
+func (shardWord) shardOption()    {}
+func (shardWord) resourceOption() {}
 
 // Debounce makes a change of a signal argument wait d without a further
 // change before the request is sent, so a burst of keystrokes in a field
@@ -39,7 +49,7 @@ func Debounce(d time.Duration) ShardOption {
 	if d < time.Millisecond || d > debounceMax {
 		panic(fmt.Sprintf("ui: Debounce(%v): the delay must be from 1ms to %v", d, debounceMax))
 	}
-	return ShardOption{word: "debounce", ms: d.Milliseconds()}
+	return shardWord{word: "debounce", ms: d.Milliseconds()}
 }
 
 // Every renders each instance of the shard on the page again d after its
@@ -52,30 +62,36 @@ func Every(d time.Duration) ShardOption {
 	if d < everyMin || d > everyMax {
 		panic(fmt.Sprintf("ui: Every(%v): the interval must be from %v to %v", d, everyMin, everyMax))
 	}
-	return ShardOption{word: "every", ms: d.Milliseconds()}
+	return shardWord{word: "every", ms: d.Milliseconds()}
 }
 
 // optionWords returns the marker words of the options of shard name, in the
-// order debounce, every, whether it is live, whose word placedWords adds,
-// and its Audience function. It records a live shard's Reconnect bound, and
-// panics on a kind given twice or an option not made by Debounce, Every or
-// Live.
+// order debounce, every, limit, whether it is live, whose word placedWords
+// adds, and its Audience function. It records a live shard's Reconnect
+// bound, and panics on a kind given twice or an option not made by
+// Debounce, Every, Live or TimeLimit.
 func optionWords(name string, options []ShardOption) (words []string, live bool, audience func(context.Context) string) {
-	byWord := map[string]ShardOption{}
+	byWord := map[string]shardWord{}
+	var limits []LimitOption
 	for _, o := range options {
-		if o.word == "" {
-			panic(fmt.Sprintf("ui: shard %q: an option not made by ui.Debounce, ui.Every or ui.Live", name))
+		switch o := o.(type) {
+		case LimitOption:
+			limits = append(limits, o)
+		case shardWord:
+			if _, ok := byWord[o.word]; ok {
+				panic(fmt.Sprintf("ui: shard %q: the option %s is given twice", name, o.word))
+			}
+			byWord[o.word] = o
+		default:
+			panic(fmt.Sprintf("ui: shard %q: an option not made by ui.Debounce, ui.Every, ui.Live or ui.TimeLimit", name))
 		}
-		if _, ok := byWord[o.word]; ok {
-			panic(fmt.Sprintf("ui: shard %q: the option %s is given twice", name, o.word))
-		}
-		byWord[o.word] = o
 	}
 	for _, word := range []string{"debounce", "every"} {
 		if o, ok := byWord[word]; ok {
 			words = append(words, word+"="+strconv.FormatInt(o.ms, 10))
 		}
 	}
+	words = append(words, limitWords("shard", name, limits)...)
 	o, live := byWord[liveWord]
 	if o.ms > 0 {
 		reconnectBounds.Store(name, o.ms) // Reconnect's bound, written in the open frame

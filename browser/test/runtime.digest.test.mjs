@@ -9,6 +9,9 @@ import { captureErrors, reactive, start } from "./testStart.mjs";
 import { validDigest } from "../shardDigest.js";
 import { fakeFetch, h, makeDocument } from "./fakeDom.mjs";
 import { shard } from "./liveFake.mjs";
+import { releaseEach } from "./testStart.mjs";
+
+releaseEach(); // a request left unanswered ends with its page
 
 const shards = JSON.parse(readFileSync(new URL("../testdata/shards.json", import.meta.url), "utf8"));
 

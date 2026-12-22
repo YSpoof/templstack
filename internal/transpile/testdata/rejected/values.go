@@ -42,7 +42,7 @@ var Values = []any{
 	func() int { return len(posts) },          // want "len of []rejected.Post with the field Post.CreatedAt of type time.Time is not supported in a reactive expression; the browser holds"
 	func() { _ = parents },                    // want "capturing parents of type []rejected.Category with the field Category.Cover of type *rejected.Post is not supported in a reactive expression; the browser holds"
 	func() { _ = PopoverOptions{Title: "x"} }, // want "composite literal of type rejected.PopoverOptions with the field PopoverOptions.Actions of type templ.Component is not supported"
-	func() { b := &Panel{}; _ = b },           // want "taking the address of a value is not supported in a reactive expression: pointers do not travel; pass the value"
+	func() { b := &Panel{}; _ = b },           // want "taking the address of a value is not supported in a reactive expression: the browser holds no pointers; pass the value"
 	func() { _ = map[string]int{"a": 1} },     // want "composite literal of type map[string]int is not supported in a reactive expression; build a slice of structs"
 	func() { _ = [2]int{1, 2} },               // want "composite literal of type [2]int is not supported in a reactive expression; build a slice"
 	func(p Post) {},                           // want "parameter of type rejected.Post with the field Post.CreatedAt of type time.Time"

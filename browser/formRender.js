@@ -24,12 +24,13 @@ const sortedErrors = (errors) => Object.fromEntries(Object.keys(errors).sort().m
 /**
  * markerEntry returns the entry of the marker data-ts-form of the instance
  * key of the form of descriptor d, [NAME, MULTIPART, LIMIT, FIELDS,
- * SENSITIVE, SHARDS, RESOURCES] with null for a list the form does not
- * declare: [NAME] growing to [NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS,
- * RESOURCES] only as far as the form needs, as the server's
- * FormDescriptor.Marker writes it.
+ * SENSITIVE, SHARDS, RESOURCES, TIMELIMIT?] with null for a list the form
+ * does not declare: [NAME] growing to [NAME, LIMIT, KEY, FIELDS,
+ * SENSITIVE, SHARDS, RESOURCES, TIMELIMIT] only as far as the form needs,
+ * as the server's FormDescriptor.Marker writes it.
  */
-export const markerEntry = ([name, multipart, limit, direct, sensitive, shards, resources], key) => {
+export const markerEntry = ([name, multipart, limit, direct, sensitive, shards, resources, timeLimit], key) => {
+  if (timeLimit !== undefined) return [name, limit, key, direct ?? [], sensitive ?? [], shards ?? [], resources ?? [], timeLimit];
   const entry = [name];
   const declares = shards !== null || resources !== null;
   const lists = direct !== null || sensitive !== null || declares;

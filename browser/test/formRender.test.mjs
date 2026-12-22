@@ -175,6 +175,16 @@ test("f.Values gives back the input of the failed submission the page shows, els
   assert.deepEqual(formValues(formOf("f", "", {}, { texts: {}, input: { Email: "a@b", Count: "3" } }), initial, "{Email:t,Count:i}"), { Email: "a@b", Count: 3n });
 });
 
+test("f.Values gives back a choice not made as null and a made one as its value, as member o holds them", () => {
+  const type = "{Title:t,News:?b,Count:?i,Rate:?f,Pin:?i}";
+  const initial = { Title: "", News: null, Count: null, Rate: null, Pin: null };
+  const sent = (input) => formValues(formOf("f", "", {}, { texts: {}, input }), initial, type);
+  assert.deepEqual(sent({ Title: "a", News: null, Count: null, Rate: null, Pin: null }), { Title: "a", News: null, Count: null, Rate: null, Pin: null });
+  assert.deepEqual(sent({ Title: "", News: false, Count: "0", Rate: "1.5", Pin: null }), { Title: "", News: false, Count: 0n, Rate: 1.5, Pin: null });
+  assert.deepEqual(sent({ Title: "", News: true, Count: "-1", Rate: null, Pin: null }), { Title: "", News: true, Count: -1n, Rate: null, Pin: null });
+  assert.throws(() => sent({ Title: null, News: null, Count: null, Rate: null, Pin: null }), /string expected/);
+});
+
 test("f.At binds an instance; a key At refuses panics, naming the form", () => {
   const f = { ...formOf("shop.order", ""), at: (key) => ({ ...formOf("shop.order", key) }) };
   assert.equal(formAt(f, "a b/é").key, "a b/é");

@@ -19,28 +19,32 @@ export const failed = (name, short, status, cause) => failure(name, short, short
 /**
  * answer sends the request of sets and returns { items }, one { value } or
  * { error } per set, or { redirect }. A request that fails as a whole gives
- * each set its error: network, status N, stale page or malformed response.
- * One that got no answer is sent again while wanted(), a set of it still
- * the latest of its entry and read (reread).
+ * each set its error: network, status N, stale page, malformed response or
+ * timeout, once timer (policy.js limitTimer, which aborts signal) fired
+ * before the answer was read whole. One that got no answer is sent again
+ * while wanted(), a set of it still the latest of its entry and read
+ * (reread).
  */
-export const answer = async (cache, name, sets, signal, wanted) => {
+export const answer = async (cache, name, sets, signal, wanted, timer) => {
   const all = (error) => ({ items: sets.map(() => ({ error })) });
+  // A timeout reports no status: the answer did not arrive whole.
+  const lapsed = (short, status, error) => all(timer.fired() ? failed(name, "timeout", 0, error) : failed(name, short, status, error));
   let response;
   try {
     const text = JSON.stringify(sets.map((entry) => entry.args));
-    response = await reread(() => post(cache.fetch, resourcePath + encodeURIComponent(name), text, signal), signal, wanted);
+    response = await timer.bound(reread(() => post(cache.fetch, resourcePath + encodeURIComponent(name), text, signal), signal, wanted));
   } catch (error) {
-    return all(failed(name, "network", 0, error));
+    return lapsed("network", 0, error);
   }
   if (!response.ok) return all(failed(name, refusalText(response), response.status));
   const to = redirectOf(response);
   if (to !== null) return { redirect: to };
   let items;
   try {
-    items = await response.json();
+    items = await timer.bound(response.json());
     check(Array.isArray(items) && items.length === sets.length, "not one item per set");
   } catch (error) {
-    return all(failed(name, "malformed response", response.status, error));
+    return lapsed("malformed response", response.status, error);
   }
   return { items: items.map((item) => outcomeOf(name, item, response.status)) };
 };

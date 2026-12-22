@@ -250,6 +250,7 @@
       "dom.js",
       "signalTable.js",
       "formDirect.js",
+      "upload.js",
       "region.js"
     ],
     "dynamic": []
@@ -260,7 +261,8 @@
   },
   "formDirect.js": {
     "static": [
-      "procedure.js"
+      "procedure.js",
+      "policy.js"
     ],
     "dynamic": []
   },
@@ -537,7 +539,9 @@
       "carryView.js",
       "handlers.js",
       "reactive.js",
-      "refreshBrake.js"
+      "refreshBrake.js",
+      "navigatePending.js",
+      "policy.js"
     ],
     "dynamic": []
   },
@@ -811,7 +815,8 @@
       "reactive.js",
       "procedure.js",
       "resource.js",
-      "wire.js"
+      "wire.js",
+      "policy.js"
     ],
     "dynamic": []
   },
@@ -900,7 +905,9 @@
     "dynamic": []
   },
   "upload.js": {
-    "static": [],
+    "static": [
+      "policy.js"
+    ],
     "dynamic": []
   },
   "urlState.js": {

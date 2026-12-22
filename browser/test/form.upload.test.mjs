@@ -65,6 +65,7 @@ const page = (t, { marker = '["upload",8388608]', errors = {} } = {}) => {
     return promise;
   };
   const owner = createOwner(new Map());
+  t.after(() => owner.dispose()); // the page released: a submission left waiting ends with it
   const ctx = { forms: new Map(), shards: new Map(), owner, page: owner, resources: resourceCache(owner, null, fetch), view, fetch };
   const upload = form([JSON.parse(marker)[0], errors], ctx);
   bindForm(el, marker, ctx);

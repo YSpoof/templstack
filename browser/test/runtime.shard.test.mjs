@@ -7,6 +7,9 @@ import { serverUrl } from "../procedure.js";
 import { comment, fakeFetch, h, makeDocument, on } from "./fakeDom.mjs";
 import { withTimers } from "./liveFake.mjs";
 import { outlast } from "./rereadFake.mjs";
+import { releaseEach } from "./testStart.mjs";
+
+releaseEach(); // a request left unanswered ends with its page
 
 const shard = (name, instance, payload, ...content) => [
   comment(`ts# ${name} ${instance} ${JSON.stringify(payload)}`),

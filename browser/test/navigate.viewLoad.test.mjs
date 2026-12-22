@@ -6,11 +6,15 @@
 // hover, in either form of a slash tree's address) loads the module first
 // and sends the page data request: its click is the browser's. A module
 // that failed to load is not loaded again: its route stays the server's.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { h } from "./fakeDom.mjs";
 import { hover } from "./navigateHistoryFake.mjs";
-import { items, settle, setup, text, viewFile } from "./navigateViewFake.mjs";
+import { items, settle, setup, text, viewFile, viewRegion } from "./navigateViewFake.mjs";
+import { codeLimit, installCode } from "../code.js";
+import { clock } from "./taskEnd.mjs";
+
+const codeName = "code-00112233445566778899aabb.js";
 
 const press = (s, id) => s.doc.dispatchEvent({ type: "pointerdown", target: s.doc.getElementById(id), button: 0, pointerType: "mouse" });
 
@@ -93,3 +97,27 @@ for (const [id, address] of [["to/x/", "/x/"], ["to/y", "/y/"]]) {
     assert.deepEqual([s.methods(), s.renders, text(s.doc, "viewHeading")], [[`POST ${address}`, "POST /z/"], ["browser", "browser"], "z"]);
   });
 }
+
+test("a view's code module that loads past 30 s does not fail the view: navigation's own bound only, no code limit", async (t) => {
+  const s = await setup(t, { module: { ...viewRegion, code: codeName }, loaded: false });
+  const imported = Promise.withResolvers();
+  let asked = false;
+  installCode(s.doc, {}, () => ((asked = true), imported.promise));
+  clock(t);
+  s.doc.body.setAttribute("data-templstack-preload", "hover");
+  const hovered = hover(s.doc, "to/b");
+  // The hover's own wait passes; then the view's code module is imported.
+  for (let i = 0; i < 50 && !asked; i++) {
+    mock.timers.tick(10);
+    await settle();
+  }
+  assert.ok(asked);
+  mock.timers.tick(codeLimit);
+  await hovered;
+  await settle();
+  imported.resolve({ default: {} });
+  await settle();
+  s.click("to/b");
+  await settle();
+  assert.deepEqual(s.renders.at(-1), "browser", "the view's route is the browser's, not failed by a code limit");
+});

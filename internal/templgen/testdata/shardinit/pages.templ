@@ -62,3 +62,24 @@ templ Handed() {
 templ Late() {
 	@late.Defer(nil)
 }
+
+// Limited places limited, with a constant TimeLimit among other options.
+//
+//templstack:page
+templ Limited() {
+	@limited.Defer(nil)
+}
+
+// Lifted places lifted, whose limit is lifted with NoLimit.
+//
+//templstack:page
+templ Lifted() {
+	@lifted.Defer(nil)
+}
+
+// Unbound places unbound, whose TimeLimit is not a constant.
+//
+//templstack:page
+templ Unbound() {
+	@unbound.Defer(nil)
+}

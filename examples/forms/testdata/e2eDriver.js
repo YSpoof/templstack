@@ -27,6 +27,7 @@ const fillSignUp = (name) => {
   const form = $('form input[name="Age"]').form;
   form.elements.Name.value = name;
   form.elements.Age.value = "42";
+  form.elements.Newsletter.value = "true";
   form.elements["Address.City"].value = "Lisbon";
   form.elements.Password.value = "correct horse";
   form.elements.Terms.checked = true;

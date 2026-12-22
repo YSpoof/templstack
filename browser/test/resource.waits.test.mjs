@@ -11,6 +11,9 @@ import { guardMessage } from "../guard.js";
 import { comment, h } from "./fakeDom.mjs";
 import { flush } from "./frameworkEventsFake.mjs";
 import { button, click, item, page0, posts, resourcePage, respond, seen, text } from "./resourceFake.mjs";
+import { releaseEach } from "./testStart.mjs";
+
+releaseEach(); // a request left unanswered ends with its page
 
 const stats = "site.stats";
 

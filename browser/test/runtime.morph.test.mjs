@@ -7,6 +7,9 @@ import { settle } from "./taskEnd.mjs";
 import * as $ from "../expr.js";
 import { captureErrors, start } from "./testStart.mjs";
 import { Element, comment, fakeFetch, h, makeDocument, on, bound, serialize, useMoveBefore, withWindow } from "./fakeDom.mjs";
+import { releaseEach } from "./testStart.mjs";
+
+releaseEach(); // a request left unanswered ends with its page
 
 // same asserts that actual holds the very nodes of expected, in order:
 // deepEqual compares two elements by their public fields, not identity.

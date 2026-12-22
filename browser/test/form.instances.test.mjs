@@ -43,6 +43,7 @@ const page = (t, { url = "http://localhost/list?x=1", errors = {} } = {}) => {
     return promise;
   };
   const owner = createOwner(new Map());
+  t.after(() => owner.dispose()); // the page released: a submission left waiting ends with it
   const ctx = { forms: new Map(), shards: new Map(), owner, page: owner, resources: resourceCache(owner, null, fetch), view, fetch };
   const forms = {};
   for (const key of Object.keys(markers)) {

@@ -140,22 +140,18 @@ func TestDirectBegin(t *testing.T) {
 		t.Error("signs without Sign")
 	}
 	// Scenario "Field that is no stored field", and the declared file's
-	// rules.
+	// rules no real file breaks (the others: formdirectnames_test.go).
 	resetDirect()
 	for name, body := range map[string]string{
 		"a text field":      `{"field":"Title","name":"a.png","size":3}`,
 		"no field":          `{"field":"Nope","name":"a.png","size":3}`,
 		"a row of a field":  `{"field":"Files.0","name":"a.png","size":3}`,
 		"no name":           `{"field":"Cover","name":"","size":3}`,
-		"a long name":       `{"field":"Cover","name":"` + strings.Repeat("n", 256) + `","size":3}`,
 		"a control in type": `{"field":"Cover","name":"a.png","type":"image/\u0001","size":3}`,
 		"a long type":       `{"field":"Cover","name":"a.png","type":"` + strings.Repeat("t", 256) + `","size":3}`,
 		"a non-ASCII type":  `{"field":"Cover","name":"a.png","type":"imagé/png","size":3}`,
 		"a slash in name":   `{"field":"Cover","name":"a/b.png","size":3}`,
-		"a control in name": `{"field":"Cover","name":"a\u0001.png","size":3}`,
-		"a line break":      `{"field":"Cover","name":"a\n.png","size":3}`,
 		"a NUL in name":     `{"field":"Cover","name":"a\u0000.png","size":3}`,
-		"a C1 control":      `{"field":"Cover","name":"a\u0085.png","size":3}`,
 		"a negative size":   `{"field":"Cover","name":"a.png","size":-1}`,
 		"an unsafe size":    `{"field":"Cover","name":"a.png","size":9007199254740992}`,
 		"an invalid UTF-8":  "{\"field\":\"Cover\",\"name\":\"a\xff.png\",\"size\":3}",

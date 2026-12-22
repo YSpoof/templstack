@@ -164,7 +164,7 @@ func (t *translator) capture(id *ast.Ident, v *types.Var) string {
 // another handle would make the function read state. It reports whether
 // the capture may stand.
 func (t *translator) pureCapture(pos token.Pos, goExpr string, typ types.Type) bool {
-	if !t.funcValue || kindOf(typ).local() || kindOf(typ) == funcKind {
+	if !t.funcValue || kindOf(typ).value() || kindOf(typ) == funcKind {
 		return true
 	}
 	t.fail(pos, "capturing "+goExpr+" of type "+typeName(typ)+" in a function value"+notSupported+
@@ -175,7 +175,7 @@ func (t *translator) pureCapture(pos token.Pos, goExpr string, typ types.Type) b
 // carries reports a type a capture may have: a value that travels or a
 // signal, and under BrowserLocals any value.
 func (t *translator) carries(typ types.Type) bool {
-	return isSignal(typ) || travels(typ) || kindOf(typ) == optionalKind || t.browserLocals && kindOf(typ).value()
+	return isSignal(typ) || travels(typ) || t.browserLocals && kindOf(typ).value()
 }
 
 // addCapture records v with goExpr, the Go expression that names it at the
@@ -205,7 +205,7 @@ func (t *translator) unary(e *ast.UnaryExpr) string {
 		return "(!" + t.expr(e.X) + ")"
 	}
 	if e.Op == token.AND {
-		t.fail(e.Pos(), "taking the address of a value"+notSupported+": pointers do not travel; pass the value")
+		t.fail(e.Pos(), "taking the address of a value"+notSupported+": the browser holds no pointers; pass the value")
 		return ""
 	}
 	t.reject(e.Pos(), "operator "+e.Op.String()+" on "+typeName(t.typeOf(e.X)))
@@ -220,11 +220,6 @@ func (t *translator) binary(e *ast.BinaryExpr) string {
 		return ""
 	}
 	operand := t.operandType(e)
-	if kindOf(operand) == optionalKind && x != "null" && y != "null" {
-		// Go compares the pointers, which the browser does not have.
-		t.fail(e.OpPos, "comparing two optional strings"+notSupported+": Go compares the pointers; compare each with nil, then their values")
-		return ""
-	}
 	js := t.operate(e.OpPos, e.Op, operand, x, y)
 	if e.Op == token.MUL && kindOf(operand) == floatKind {
 		// Constant products never get here: expr writes them as literals.
@@ -243,7 +238,7 @@ func (t *translator) binary(e *ast.BinaryExpr) string {
 }
 
 // beside translates e, an operand of a binary expression whose other
-// operand is other: nil beside an optional string is null.
+// operand is other: nil beside an optional value is null.
 func (t *translator) beside(e, other ast.Expr) string {
 	if kindOf(t.typeOf(other)) == optionalKind {
 		return t.valueAs(e, t.typeOf(other))
@@ -346,6 +341,10 @@ func describe(n ast.Node) string {
 
 // operate is the translator's op of x and y, both of type typ.
 func (t *translator) operate(pos token.Pos, op token.Token, typ types.Type, x, y string) string {
+	if comparesPointers(op, typ, x, y) {
+		t.fail(pos, pointerComparison(typ))
+		return ""
+	}
 	if js, ok := structEqual(op, typ, x, y); ok {
 		return js
 	}
@@ -359,10 +358,38 @@ func (t *translator) operate(pos token.Pos, op token.Token, typ types.Type, x, y
 // Equal translates x == y, both of type typ, as the translator's == does,
 // and reports whether it can: a block's switch compares its tag so.
 func Equal(typ types.Type, x, y string) (string, bool) {
+	if comparesPointers(token.EQL, typ, x, y) {
+		return "", false
+	}
 	if js, ok := structEqual(token.EQL, typ, x, y); ok {
 		return js, true
 	}
 	return operator(token.EQL, kindOf(typ), x, y)
+}
+
+// comparesPointers reports x op y, both of type typ, where Go compares
+// pointers: == or != on two optional values, neither of them nil, or on
+// structs that hold one (holdsOptional).
+func comparesPointers(op token.Token, typ types.Type, x, y string) bool {
+	return (op == token.EQL || op == token.NEQ) && x != "null" && y != "null" && holdsOptional(typ)
+}
+
+// PointerComparison says why == on two values of type typ is refused when
+// typ holds optional values (pointerComparison), else "".
+func PointerComparison(typ types.Type) string {
+	if !holdsOptional(typ) {
+		return ""
+	}
+	return pointerComparison(typ)
+}
+
+// pointerComparison says why comparing two values of type typ, which
+// holds optional values, is refused.
+func pointerComparison(typ types.Type) string {
+	if kindOf(typ) == optionalKind {
+		return "comparing two optional " + typeName(pointee(typ)) + "s" + notSupported + ": Go compares the pointers; compare each with nil, then their values"
+	}
+	return "comparing two " + typeName(typ) + " values, which hold optional values," + notSupported + ": Go compares the pointers inside; compare the fields"
 }
 
 // wrapResult reduces js, the result of x op y on operands of type typ, to

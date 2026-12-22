@@ -23,13 +23,14 @@ import { countRequest, handOver } from "./busy.js";
 import { envelopeOf, refreshesPage, refreshNames, releaseRides, ridersText, rideShards, settleRides } from "./shardRefresh.js";
 import { resourceStamp } from "./resource.js";
 import { dropUnobserved, readsText, refreshResources, releaseReads, resourceHeader, rideResources, takeLive } from "./resourceRides.js";
-import { isDeclared, isShardNames } from "./policy.js";
+import { isDeclared, isShardNames, isTimeLimit, limitTimer, noTimeLimit, timeLimit, wordLimit } from "./policy.js";
 import { mediaType } from "./shardRequest.js";
 import { staleAnswer, staleText } from "./stale.js";
 import { bookkeeping, computed, runtimeState, signal, untracked } from "./reactive.js";
 import { call, get, getAttribute, has, hasAttribute, listen, set, setAttribute, unlisten } from "./dom.js";
 import { formParts, instanceKey, isName, tableForm } from "./signalTable.js";
-import { directEntries, uploadDirect } from "./formDirect.js";
+import { directEntries, directLimits, uploadDirect } from "./formDirect.js";
+import { uploadTimer } from "./upload.js";
 import { regionOwnerOf } from "./region.js";
 
 /**
@@ -370,7 +371,9 @@ const isPaths = (list) =>
  * LIMIT, KEY, FIELDS, SENSITIVE, SHARDS] with SENSITIVE [] or such paths
  * and SHARDS unique shard names, or [NAME, LIMIT, KEY, FIELDS, SENSITIVE,
  * SHARDS, RESOURCES] with SHARDS [] or such names and RESOURCES unique
- * resource names.
+ * resource names, or [NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS,
+ * RESOURCES, TIMELIMIT] with RESOURCES [] or such names and the time limit
+ * of the answer (ui.TimeLimit, policy.js isTimeLimit: 0 for none).
  */
 const isMarker = (parsed) => {
   if (!Array.isArray(parsed) || !isName(parsed[0])) return false;
@@ -394,6 +397,8 @@ const isMarker = (parsed) => {
       return settings() && someSensitive() && isShardNames(shards);
     case 7:
       return settings() && someSensitive() && isDeclared(shards) && isShardNames(resources);
+    case 8:
+      return settings() && someSensitive() && isDeclared(shards) && isDeclared(resources) && isTimeLimit(parsed[7]);
   }
   return false;
 };
@@ -493,10 +498,12 @@ export const bindForm = (el, value, ctx) => {
   let sensitive = []; // the sensitive fields (ui.Sensitive)
   let refreshes = []; // the shards the stay answer may render (ui.Refreshes)
   let resources = []; // the resources whose sets it may carry
+  let answerLimit = timeLimit; // the wait for the answer (ui.TimeLimit)
   try {
     const parsed = JSON.parse(value);
-    if (!isMarker(parsed)) throw new Error("[NAME], [NAME, LIMIT], [NAME, LIMIT, KEY], [NAME, 0, KEY, FIELDS], [NAME, LIMIT, KEY, FIELDS, SENSITIVE], [NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS] or [NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS, RESOURCES] expected");
+    if (!isMarker(parsed)) throw new Error("[NAME], [NAME, LIMIT], [NAME, LIMIT, KEY], [NAME, 0, KEY, FIELDS], [NAME, LIMIT, KEY, FIELDS, SENSITIVE], [NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS], [NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS, RESOURCES] or the same with TIMELIMIT expected");
     [name, limit = 0, key = "", direct = null, sensitive = [], refreshes = [], resources = []] = parsed;
+    answerLimit = wordLimit(parsed[7]);
     if (direct?.length === 0) direct = null;
   } catch (error) {
     console.error("templstack: binding data-ts-form skipped", error);
@@ -543,9 +550,17 @@ export const bindForm = (el, value, ctx) => {
     state.controller = controller;
     const unwatch = ctx.page.onDispose(() => controller.abort());
     /**
+     * The submission's time limit, armed when its request is sent (after
+     * direct uploads): answerLimit until its answer is read whole; with
+     * files, directLimits.stallMs without upload progress while the body
+     * is sent, then answerLimit. Past it the submission fails "timeout".
+     */
+    let timer = limitTimer(controller, noTimeLimit);
+    /**
      * drop ends what can abort the submission, once its answer was read.
      */
     const drop = () => {
+      timer.clear();
       unwatch();
       if (state.controller === controller) state.controller = null;
     };
@@ -593,7 +608,6 @@ export const bindForm = (el, value, ctx) => {
       redirect: "error",
       signal: controller.signal,
     };
-    if (limit > 0) init.onProgress = progress;
     // showErrors shows the field errors of a failed submission and ends it.
     const showErrors = (errors) => {
       emptySensitive(sent);
@@ -642,12 +656,13 @@ export const bindForm = (el, value, ctx) => {
       let response;
       try {
         dropUnobserved(ctx); // resource results nothing shows: the submission may change them
-        response = await ctx.fetch(url, init);
+        timer = uploadTimer(controller, init, { stallMs: directLimits.stallMs, answerLimit, progress: limit > 0 ? progress : null });
+        response = await timer.bound(ctx.fetch(url, init));
       } catch (error) {
         if (controller.signal.aborted) throw error;
         throw Object.assign(new Error("network"), { short: "network" });
       }
-      const answer = await answerOf(response);
+      const answer = await timer.bound(answerOf(response));
       // Read whole: from here cancelling and the release do nothing.
       drop();
       // The page was released meanwhile (a navigation in place): its form
@@ -701,8 +716,10 @@ export const bindForm = (el, value, ctx) => {
       if (shown === false) failure = ["redirect refused", response.status];
       else if (shown !== "document" && (ctx.page.disposed || region?.disposed === true)) emitOn(ctx.view, events);
     } catch (error) {
-      // A submission cancelled or released is no failure.
-      if (!controller.signal.aborted) failure = [error?.short ?? "network", error?.status ?? 0];
+      // A submission cancelled or released is no failure; one past its
+      // time limit is, with no status: its answer did not arrive whole.
+      if (timer.fired()) failure = ["timeout", 0];
+      else if (!controller.signal.aborted) failure = [error?.short ?? "network", error?.status ?? 0];
     } finally {
       releaseRides(rides);
       releaseReads(reads);

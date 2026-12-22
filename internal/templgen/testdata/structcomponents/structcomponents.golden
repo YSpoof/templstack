@@ -4,7 +4,7 @@
 testdata/structcomponents.Checked: stop=calls kit.Checked, whose body has an expression the browser cannot run: capturing o.Actions of type templ.Component is not supported in a reactive expression; read a field of it, or pass a value, a signal, a form, a procedure, a shard or an element reference (at internal/templgen/testdata/structcomponents/kit/kit.templ:35:5) navigation=
 testdata/structcomponents.Home: stop= navigation=
 testdata/structcomponents.Missing: stop=builds kit.ModalOptions without Actions, a component it holds: give every component field at the call (at missing.templ:9:13) navigation=
-testdata/structcomponents.Variable: stop=has an expression the browser cannot run: composite literal of type kit.ModalOptions with the field ModalOptions.Actions of type templ.Component is not supported in a reactive expression; the browser holds bools, integers, floats, strings and structs and slices of these: give the template a view type of the fields it reads, a time as an int of milliseconds or a ready string, an id as a string (at variable.templ:9:13) navigation=
+testdata/structcomponents.Variable: stop=has an expression the browser cannot run: composite literal of type kit.ModalOptions with the field ModalOptions.Actions of type templ.Component is not supported in a reactive expression; the browser holds bools, integers, floats, strings, optional ones (*bool, *int, *float64, *string) and structs and slices of these: give the template a view type of the fields it reads, a time as an int of milliseconds or a ready string, an id as a string (at variable.templ:9:13) navigation=
 == views
 // github.com/yspoof/templstack/internal/templgen/testdata/structcomponents.Home
 (() => {

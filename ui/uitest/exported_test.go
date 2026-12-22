@@ -108,6 +108,8 @@ var exported = []string{
 	"ServerEvent.Name string",
 	"Shown func(resource any, args ...any) ResourceSet",
 	"Stored func(field, ref, name, typ string, size int64) SubmitOption",
+	"StoredAsText func(field, text string) SubmitOption",
+	"StoredExpired func(field, ref, name, typ string, size int64) SubmitOption",
 	"SubmitOption struct",
 	"Value func[R any](a *Answer) R",
 }

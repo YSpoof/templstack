@@ -20,7 +20,7 @@ const nameForm = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
  * the largest generation of a live shard: those of the shared table, which
  * ui's Debounce and Every enforce too.
  */
-export const optionLimits = { debounceMinMs: 1, debounceMaxMs: 10_000, everyMinMs: 1000, everyMaxMs: 86_400_000, liveGenMax: Number.MAX_SAFE_INTEGER };
+export const optionLimits = { debounceMinMs: 1, debounceMaxMs: 10_000, everyMinMs: 1000, everyMaxMs: 86_400_000, liveGenMax: Number.MAX_SAFE_INTEGER, limitMaxMs: 2 ** 31 - 1 };
 
 /**
  * knownWords maps each word to the range of its number, or null for a word
@@ -31,10 +31,12 @@ const knownWords = new Map([
   ["lazy", null],
   ["debounce", [optionLimits.debounceMinMs, optionLimits.debounceMaxMs]],
   ["every", [optionLimits.everyMinMs, optionLimits.everyMaxMs]],
+  ["limit", [0, optionLimits.limitMaxMs]], // the time limit, 0 for none
   ["live", [0, optionLimits.liveGenMax]],
 ]);
 /**
- * rank orders the words: a placement word, then debounce, every, live.
+ * rank orders the words: a placement word, then debounce, every, limit,
+ * live.
  */
 const rank = (word) => Math.max(1, [...knownWords.keys()].indexOf(word));
 

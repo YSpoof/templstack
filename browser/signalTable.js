@@ -221,12 +221,17 @@ const isNames = (v) => v === null || (Array.isArray(v) && v.every((name) => type
  * parseDescriptors reads member d, the descriptors of forms, [NAME,
  * MULTIPART, LIMIT, FIELDS, SENSITIVE, SHARDS, RESOURCES] each: a name, a
  * bool, a whole number from 0, and null or an array of strings for each
- * list; each name once. It returns them by name.
+ * list, then TIMELIMIT for a form declared with ui.TimeLimit, whole
+ * milliseconds up to 2^31-1, 0 for none (policy.js isTimeLimit, written
+ * again here: this module imports no policy); each name once. It returns
+ * them by name.
  */
+const isDescriptorLimit = (ms) => Number.isInteger(ms) && ms >= 0 && ms <= 2 ** 31 - 1;
 const parseDescriptors = (entries) => {
   const byName = new Map();
   for (const d of entries) {
-    const ok = Array.isArray(d) && d.length === 7 && isName(d[0]) && typeof d[1] === "boolean" && Number.isSafeInteger(d[2]) && d[2] >= 0 && d.slice(3).every(isNames);
+    const sized = Array.isArray(d) && (d.length === 7 || (d.length === 8 && isDescriptorLimit(d[7])));
+    const ok = sized && isName(d[0]) && typeof d[1] === "boolean" && Number.isSafeInteger(d[2]) && d[2] >= 0 && d.slice(3, 7).every(isNames);
     if (!ok || byName.has(d[0])) throw new Error(`malformed form descriptor ${JSON.stringify(d)}`);
     byName.set(d[0], d);
   }

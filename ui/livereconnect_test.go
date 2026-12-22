@@ -21,13 +21,13 @@ func TestLiveReconnectOption(t *testing.T) {
 		mustPanic(t, d.String(), func() { Reconnect(d) }, "Reconnect", "1s to 30s")
 	}
 	for _, d := range []time.Duration{time.Second, 999500 * time.Microsecond, 30 * time.Second} {
-		if got := Live(Reconnect(d)).ms; got != d.Round(time.Millisecond).Milliseconds() {
+		if got := Live(Reconnect(d)).(shardWord).ms; got != d.Round(time.Millisecond).Milliseconds() {
 			t.Errorf("Reconnect(%v): %d ms", d, got)
 		}
 	}
 	mustPanic(t, "twice", func() { Live(Reconnect(2*time.Second), Reconnect(5*time.Second)) }, "Reconnect", "twice")
 	mustPanic(t, "nil", func() { Live(nil) }, "nil option")
-	if o := Live(); o.word != liveWord || o.ms != 0 {
+	if o := Live().(shardWord); o.word != liveWord || o.ms != 0 {
 		t.Errorf("Live() = %+v", o)
 	}
 }

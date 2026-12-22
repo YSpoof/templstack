@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -83,15 +84,16 @@ func serveDirect(rw http.ResponseWriter, r *http.Request, f *form, name string) 
 			Type  string `json:"type"`
 			Size  int64  `json:"size"`
 		}
-		if h.decode(&req) {
-			h.begin(FileInfo(req))
+		mangled := false
+		if h.decode(&req, &mangled) {
+			h.begin(FileInfo(req), mangled)
 		}
 	case "sign":
 		var req struct {
 			Token string `json:"token"`
 			Parts []int  `json:"parts"`
 		}
-		if h.decode(&req) {
+		if h.decode(&req, nil) {
 			h.sign(req.Token, req.Parts)
 		}
 	case "complete":
@@ -99,14 +101,14 @@ func serveDirect(rw http.ResponseWriter, r *http.Request, f *form, name string) 
 			Token string   `json:"token"`
 			Tags  []string `json:"tags"`
 		}
-		if h.decode(&req) {
+		if h.decode(&req, nil) {
 			h.complete(req.Token, req.Tags)
 		}
 	default:
 		var req struct {
 			Tokens []string `json:"tokens"`
 		}
-		if h.decode(&req) {
+		if h.decode(&req, nil) {
 			h.abort(req.Tokens)
 		}
 	}
@@ -114,10 +116,16 @@ func serveDirect(rw http.ResponseWriter, r *http.Request, f *form, name string) 
 
 // decode reads the body into req, refusing a member req does not have: 413
 // for a body over the limit, 400 for anything else that does not decode.
-func (h *hookRequest) decode(req any) bool {
+// With mangled, a body of UTF-8 whose strings escape a lone surrogate, as
+// JSON.stringify writes one, decodes with each such escape U+FFFD and sets
+// *mangled.
+func (h *hookRequest) decode(req any, mangled *bool) bool {
 	body, err := io.ReadAll(h.r.Body)
 	if err == nil {
 		err = json.Unmarshal(body, req, json.RejectUnknownMembers(true))
+		if err != nil && mangled != nil && utf8.Valid(body) && json.Unmarshal(body, req, json.RejectUnknownMembers(true), jsontext.AllowInvalidUTF8(true)) == nil {
+			err, *mangled = nil, true
+		}
 	}
 	switch {
 	case err == nil:
@@ -132,6 +140,12 @@ func (h *hookRequest) decode(req any) bool {
 
 // bad answers 400 (badRequest).
 func (h *hookRequest) bad() { badRequest(h.rw) }
+
+// refuse answers 422 with the field error p of field, worded for the
+// request: the browser shows it at the field and uploads nothing.
+func (h *hookRequest) refuse(field string, p render.Problem) {
+	writeFieldErrors(h.rw, map[string]string{field: wordProblem(h.cx, field, p, http.StatusUnprocessableEntity)})
+}
 
 // failed answers 500 for err, logged with the form's name and the hook.
 func (h *hookRequest) failed(err error) {
@@ -196,11 +210,18 @@ func (h *hookRequest) openBegun(raw string) (uploadToken, bool) {
 
 // begin serves the begin hook for the file f: Begin, then its answer
 // checked, sealed and sent, with the field error of the file if the
-// browser cannot upload it (UploadFailed).
-func (h *hookRequest) begin(f FileInfo) {
-	if !isStored(h.f, f.Field) || !fileName(f.Name) ||
+// browser cannot upload it (UploadFailed). A request no browser sends for
+// a real file is a 400; a name a real file can have and the server does
+// not take (fileName), or one with a lone surrogate (mangled, decode), is
+// the field error UploadFailed, before Begin.
+func (h *hookRequest) begin(f FileInfo, mangled bool) {
+	if !isStored(h.f, f.Field) || f.Name == "" || strings.ContainsAny(f.Name, "/\x00") ||
 		len(f.Type) > maxFileType || !printable(f.Type) || f.Size < 0 || f.Size > maxSafeInt {
 		h.bad()
+		return
+	}
+	if mangled || !fileName(f.Name) {
+		h.refuse(f.Field, render.UploadFailed)
 		return
 	}
 	var p Parts
@@ -215,7 +236,7 @@ func (h *hookRequest) begin(f FileInfo) {
 		}
 		if errors.Is(err, errTooManyParts) {
 			// The size is the visitor's claim: their error, not logged.
-			writeFieldErrors(h.rw, map[string]string{f.Field: wordProblem(h.cx, f.Field, render.UploadTooLarge, http.StatusUnprocessableEntity)})
+			h.refuse(f.Field, render.UploadTooLarge)
 			return
 		}
 		h.failed(fmt.Errorf("Begin's answer: %w", err))

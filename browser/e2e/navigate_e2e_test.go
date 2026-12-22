@@ -159,6 +159,8 @@ var (
 		`<span id="count"><!--ts$ `+navToken+` `+scriptKey+`.1 [[0,"i","1"]]-->1<!--/ts$ `+navToken+`--></span>`+
 		`<a id="toA" href="/a">To A</a>`)
 	notFound = page("Not found", "notFound", `<h1>Not found</h1>`)
+	// pageShadow is the page a link inside an open shadow root leads to.
+	pageShadow = page("Shadow", "shadow", `<h1>Shadow</h1>`)
 	// A page taller than the window, with a fragment link to its middle.
 	pageTall = page("Tall", "tall", `<h1>Tall</h1><a id="frag" href="#middle">To the middle</a>`+
 		`<div style="height:2000px"></div><div id="middle">Middle</div><div style="height:3000px"></div>`)
@@ -297,7 +299,9 @@ func server(q *requests, hide bool) http.Handler {
 				return
 			}
 			w.Write([]byte(pageBare))
-		case "/noHeader", "/attachment", "/otherBuild", "/shadow", "/shadowClosed", "/feeds/rss":
+		case "/shadow":
+			w.Write([]byte(pageShadow))
+		case "/noHeader", "/attachment", "/otherBuild", "/shadowClosed", "/feeds/rss":
 			if !runtime {
 				// The browser's document load: no content, the page stays.
 				w.WriteHeader(http.StatusNoContent)
@@ -539,10 +543,14 @@ func navigateInTheBrowser(t *testing.T, driver string) {
 		// no pending mark once the document load starts.
 		"marksAfterDocumentLoad": []any{false, false},
 
-		// g. A link inside a shadow root: the browser's.
+		// g. A link inside an open shadow root: followed in place, one
+		// entry added.
+		"shadowPath":     "/shadow",
+		"shadowHeading":  "Shadow",
+		"shadowAdded":    1.0,
 		"shadowRequests": 1.0,
 		"shadowMarker":   true,
-		// The same in a closed shadow root.
+		// A link inside a closed shadow root: the browser's.
 		"closedShadowRequests": 1.0,
 		"closedShadowMarker":   true,
 		"feedRequests":         1.0,
@@ -605,7 +613,7 @@ func navigateInTheBrowser(t *testing.T, driver string) {
 	// from ever dumping the page under --virtual-time-budget, so the new
 	// document cannot be observed from the page; the request shows it.
 	q.Lock()
-	for _, path := range []string{"/outside", "/reloading", "/shadow", "/shadowClosed", "/noHeader", "/feeds/rss", "/bare", "/redirect"} {
+	for _, path := range []string{"/outside", "/reloading", "/shadowClosed", "/noHeader", "/feeds/rss", "/bare", "/redirect"} {
 		if got := q.kinds[path]; len(got) == 0 || got[len(got)-1] != "navigate document" {
 			t.Errorf("%s: the browser asked for it as %q, want a document load (navigate document)", path, got)
 		}
@@ -617,8 +625,9 @@ func navigateInTheBrowser(t *testing.T, driver string) {
 		// Responses that are not pages of this build: the runtime's request,
 		// then the browser's document load.
 		"/noHeader": {4, 2}, "/attachment": {2, 1}, "/otherBuild": {2, 1},
-		// A link inside a shadow root is the browser's.
-		"/shadow": {1, 0}, "/shadowClosed": {1, 0},
+		// A link inside an open shadow root is followed in place; one inside
+		// a closed shadow root is the browser's.
+		"/shadow": {1, 1}, "/shadowClosed": {1, 0},
 		// Covered by /feeds/{} and named by !/feeds/rss: never a page.
 		"/feeds/rss": {1, 0},
 		// Another inline style in the head: fetched by the runtime, then

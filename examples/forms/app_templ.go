@@ -9,14 +9,14 @@ package main
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
 import (
 	"github.com/yspoof/templstack/on"
 	"github.com/yspoof/templstack/ui"
 
 	. "github.com/yspoof/templstack/rx"
 )
-
-import templstackref "github.com/yspoof/templstack/rx/ref"
 
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
@@ -378,28 +378,7 @@ func Page() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "</span></p><p><label>City <input name=\"Address.City\" value=\"")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		var templ_7745c5c3_Var7 string
-		templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(v.Address.City).Resolve(ctx)
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/forms/app.templ`, Line: 65, Col: 66}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "\"></label> <span class=\"city-error\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templstackref.TextRef("4a8d41d8.7", templstackref.FormError(ctx, signUp, "Address.City"), signUp).Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "</span></p><p><label>Password ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "</span></p><p><label>Newsletter ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -407,15 +386,11 @@ func Page() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<input type=\"password\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "<select")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "input", templstackref.FormField(ctx, signUp, "Password", "password", "", "passwordHint"))
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, " autocomplete=\"new-password\"")
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "select", templstackref.FormField(ctx, signUp, "Newsletter", "select", ""))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -429,19 +404,28 @@ func Page() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "></label> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, ">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templstackref.OpenSelectRef(ctx)
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "<span class=\"password-error\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<option value=\"\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "span", signUp.ErrorFor("Password"))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "option", templstackref.OptionSelectedRef(ctx, ""))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, " disabled")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "option", templstackref.OptionInitialRef(ctx, true))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -455,15 +439,7 @@ func Page() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, ">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templstackref.TextRef("4a8d41d8.8", templstackref.FormError(ctx, signUp, "Password"), signUp).Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "</span></p><p id=\"passwordHint\" class=\"password-hint\">At least 8 characters.</p><p><label>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, ">Choose…</option> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -471,11 +447,15 @@ func Page() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "<input type=\"checkbox\" value=\"true\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "<option value=\"true\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "input", templstackref.FormField(ctx, signUp, "Terms", "checked", "true"))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "option", templstackref.OptionSelectedRef(ctx, "true"))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "option", templstackref.OptionInitialRef(ctx, v.Newsletter != nil && *v.Newsletter))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -489,7 +469,7 @@ func Page() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "> I accept the terms</label> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, ">yes</option> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -497,11 +477,46 @@ func Page() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "<span class=\"terms-error\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<option value=\"false\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "span", signUp.ErrorFor("Terms"))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "option", templstackref.OptionSelectedRef(ctx, "false"))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "option", templstackref.OptionInitialRef(ctx, v.Newsletter != nil && !*v.Newsletter))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, ">no</option>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templstackref.CloseSelectRef(ctx)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "</select></label> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "<span class=\"newsletter-error\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "span", signUp.ErrorFor("Newsletter"))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -519,11 +534,32 @@ func Page() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("4a8d41d8.9", templstackref.FormError(ctx, signUp, "Terms"), signUp).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("4a8d41d8.7", templstackref.FormError(ctx, signUp, "Newsletter"), signUp).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "</span></p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "</span></p><p><label>City <input name=\"Address.City\" value=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var7 string
+		templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(v.Address.City).Resolve(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/forms/app.templ`, Line: 75, Col: 66}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "\"></label> <span class=\"city-error\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("4a8d41d8.8", templstackref.FormError(ctx, signUp, "Address.City"), signUp).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "</span></p><p><label>Password ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -531,11 +567,15 @@ func Page() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<button class=\"submit\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "<input type=\"password\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "disabled", "4a8d41d8.10", signUp.Pending(), signUp))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "input", templstackref.FormField(ctx, signUp, "Password", "password", "", "passwordHint"))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, " autocomplete=\"new-password\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -549,19 +589,7 @@ func Page() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, ">Sign up</button> <span class=\"failed\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templstackref.TextRef("4a8d41d8.11", failedText(signUp.Failed()), signUp).Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "</span></form><h2>Shopping list</h2>")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = itemList.Component().Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "></label> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -569,37 +597,11 @@ func Page() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "<button class=\"open\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "<span class=\"password-error\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "4a8d41d8.12", func() { addItem.Reset(); dialog.ShowModal() }, addItem, dialog))
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, ">Add items</button> ")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		{
-			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
-			templ_7745c5c3_Buffer := templ.GetBuffer()
-			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "<dialog class=\"add\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "dialog", dialog.Attr())
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "span", signUp.ErrorFor("Password"))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -617,11 +619,169 @@ func Page() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templ_7745c5c3_Err = templstackref.TextRef("4a8d41d8.9", templstackref.FormError(ctx, signUp, "Password"), signUp).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "</span></p><p id=\"passwordHint\" class=\"password-hint\">At least 8 characters.</p><p><label>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "<form")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "<input type=\"checkbox\" value=\"true\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "input", templstackref.FormField(ctx, signUp, "Terms", "checked", "true"))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "> I accept the terms</label> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "<span class=\"terms-error\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "span", signUp.ErrorFor("Terms"))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, ">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("4a8d41d8.10", templstackref.FormError(ctx, signUp, "Terms"), signUp).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "</span></p>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "<button class=\"submit\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "disabled", "4a8d41d8.11", signUp.Pending(), signUp))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, ">Sign up</button> <span class=\"failed\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("4a8d41d8.12", failedText(signUp.Failed()), signUp).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "</span></form><h2>Shopping list</h2>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = itemList.Component().Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "<button class=\"open\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "4a8d41d8.13", func() { addItem.Reset(); dialog.ShowModal() }, addItem, dialog))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, ">Add items</button> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "<dialog class=\"add\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "dialog", dialog.Attr())
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, ">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "<form")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -639,15 +799,15 @@ func Page() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "><p><label>Item <input name=\"Name\" autocomplete=\"off\"></label> <span class=\"item-error\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "><p><label>Item <input name=\"Name\" autocomplete=\"off\"></label> <span class=\"item-error\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("4a8d41d8.13", templstackref.FormError(ctx, addItem, "Name"), addItem).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("4a8d41d8.14", templstackref.FormError(ctx, addItem, "Name"), addItem).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "</span></p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "</span></p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -655,11 +815,11 @@ func Page() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "<button class=\"add-submit\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "<button class=\"add-submit\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "disabled", "4a8d41d8.14", addItem.Pending(), addItem))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "disabled", "4a8d41d8.15", addItem.Pending(), addItem))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -673,7 +833,7 @@ func Page() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, ">Add</button> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 63, ">Add</button> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -681,11 +841,11 @@ func Page() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "<button class=\"close\" type=\"button\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "<button class=\"close\" type=\"button\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "4a8d41d8.15", func() { dialog.Close() }, dialog))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "4a8d41d8.16", func() { dialog.Close() }, dialog))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -699,21 +859,21 @@ func Page() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, ">Done</button> <span class=\"add-failed\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, ">Done</button> <span class=\"add-failed\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("4a8d41d8.16", failedText(addItem.Failed()), addItem).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("4a8d41d8.17", failedText(addItem.Failed()), addItem).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "</span></form></dialog><h2>Shelf</h2><ul class=\"shelf\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 66, "</span></form></dialog><h2>Shelf</h2><ul class=\"shelf\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		templstackref.VaryIn(ctx)
 		templstackref.UseForm(ctx, renameRow)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "4a8d41d8.21", shelved, renameRow); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "4a8d41d8.22", shelved, renameRow); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
@@ -722,20 +882,20 @@ func Page() templ.Component {
 		for _, row := range shelved.Get(templstackref.Consumed(ctx)) {
 			rf := renameRow.At(row.ID)
 			v := templstackref.FormValues(ctx, rf, Rename{Title: row.Title})
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "<li data-templstack-key=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 67, "<li data-templstack-key=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var8 string
 			templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(row.ID).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/forms/app.templ`, Line: 88, Col: 35}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/forms/app.templ`, Line: 98, Col: 35}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 68, "\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -743,7 +903,7 @@ func Page() templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "<form")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, "<form")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -761,20 +921,20 @@ func Page() templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "><input name=\"Title\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 70, "><input name=\"Title\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var9 string
 			templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewAttributeExpression(v.Title).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/forms/app.templ`, Line: 90, Col: 40}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/forms/app.templ`, Line: 100, Col: 40}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var9)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "\"> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 71, "\"> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -782,11 +942,11 @@ func Page() templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "<button class=\"rename\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 72, "<button class=\"rename\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "disabled", "4a8d41d8.17", rf.Pending(), rf))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "disabled", "4a8d41d8.18", rf.Pending(), rf))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -800,27 +960,27 @@ func Page() templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, ">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 73, ">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templstackref.TextRef("4a8d41d8.18", If(rf.Pending(), "Saving…", "Rename"), rf).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = templstackref.TextRef("4a8d41d8.19", If(rf.Pending(), "Saving…", "Rename"), rf).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "</button> <span class=\"row-error\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 74, "</button> <span class=\"row-error\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templstackref.TextRef("4a8d41d8.19", templstackref.FormError(ctx, rf, "Title"), rf).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = templstackref.TextRef("4a8d41d8.20", templstackref.FormError(ctx, rf, "Title"), rf).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templstackref.TextRef("4a8d41d8.20", templstackref.FormError(ctx, rf, ""), rf).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = templstackref.TextRef("4a8d41d8.21", templstackref.FormError(ctx, rf, ""), rf).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "</span></form></li>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 75, "</span></form></li>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -832,7 +992,7 @@ func Page() templ.Component {
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 63, "</ul>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 76, "</ul>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -858,30 +1018,30 @@ func Items() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "<ul class=\"items\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 77, "<ul class=\"items\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for _, name := range listed() {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "<li>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 78, "<li>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var11 string
 			templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(name)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/forms/app.templ`, Line: 103, Col: 13}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/forms/app.templ`, Line: 113, Col: 13}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 66, "</li>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 79, "</li>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 67, "</ul>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 80, "</ul>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -905,9 +1065,9 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of app.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("4a8d41d8", "[[(toast) => (toast.get().Text === \"\"), [\"s{Kind:t,Text:t}\"]], [(toast) => toast.get().Kind, [\"s{Kind:t,Text:t}\"]], [(toast) => (f) => { toast.set(f); }, [\"s{Kind:t,Text:t}\"]], [(toast) => toast.get().Text, [\"s{Kind:t,Text:t}\"]], [(signUp) => signUp.error(\"\"), [\"F\"]], [(signUp) => signUp.error(\"Name\"), [\"F\"]], [(signUp) => signUp.error(\"Age\"), [\"F\"]], [(signUp) => signUp.error(\"Address.City\"), [\"F\"]], [(signUp) => signUp.error(\"Password\"), [\"F\"]], [(signUp) => signUp.error(\"Terms\"), [\"F\"]], [(signUp) => signUp.pending(), [\"F\"]], [(signUp) => { const failedText = (code) => { { let switch$ = code; switch (true) { case (switch$ === \"\"): { return \"\"; } break; case (switch$ === \"network\"): { return \"No connection: try again.\"; } break; } } return \"Something went wrong: try again.\"; }; return failedText(signUp.failed()); }, [\"F\"]], [(addItem, dialog) => () => { addItem.reset(); dialog.showModal(); }, [\"F\", \"r\"]], [(addItem) => addItem.error(\"Name\"), [\"F\"]], [(addItem) => addItem.pending(), [\"F\"]], [(dialog) => () => { dialog.close(); }, [\"r\"]], [(addItem) => { const failedText = (code) => { { let switch$ = code; switch (true) { case (switch$ === \"\"): { return \"\"; } break; case (switch$ === \"network\"): { return \"No connection: try again.\"; } break; } } return \"Something went wrong: try again.\"; }; return failedText(addItem.failed()); }, [\"F\"]], [(rf) => rf.pending(), [\"F\"]], [(rf) => $.cond(rf.pending(), \"Saving\\u2026\", \"Rename\"), [\"F\"]], [(rf) => rf.error(\"Title\"), [\"F\"]], [(rf) => rf.error(\"\"), [\"F\"]], [(c0, c1) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((shelved) => shelved.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_row = s1[i1];\n    const v_rf = ((renameRow, row_ID) => $.formAt(renameRow, row_ID))(c1, v_row[\"ID\"]);\n    const v_v = ((rf, row_Title) => $.formValues(rf, ({Title: row_Title}), \"{Title:t}\"))(v_rf, v_row[\"Title\"]);\n    b.row(o.length, ((row_ID) => row_ID)(v_row[\"ID\"]));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((row_ID) => row_ID)(v_row[\"ID\"]));\n    o += \"\\\"><form\";\n    o += b.formAttrs(v_rf);\n    o += \"><input name=\\\"Title\\\" value=\\\"\";\n    o += b.esc(((v_Title) => v_Title)(v_v[\"Title\"]));\n    o += \"\\\"> <button class=\\\"rename\\\"\";\n    o += b.attr(\"disabled\", false, \"4a8d41d8.17\", [v_rf]);\n    o += \">\";\n    o += b.text(\"4a8d41d8.18\", [v_rf]);\n    o += \"</button> <span class=\\\"row-error\\\">\";\n    o += b.text(\"4a8d41d8.19\", [v_rf]);\n    o += b.text(\"4a8d41d8.20\", [v_rf]);\n    o += \"</span></form></li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"q\", \"F\"]]]")
-	templstackref.RegisterCaptures("4a8d41d8", [][]string{{"s{Kind:t,Text:t}"}, {"s{Kind:t,Text:t}"}, {"s{Kind:t,Text:t}"}, {"s{Kind:t,Text:t}"}, {"F"}, {"F"}, {"F"}, {"F"}, {"F"}, {"F"}, {"F"}, {"F"}, {"F", "r"}, {"F"}, {"F"}, {"r"}, {"F"}, {"F"}, {"F"}, {"F"}, {"F"}, {"q", "F"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/forms.Page", "(() => {\nreturn [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nconst v_v = ((signUp) => $.formValues(signUp, ({Name: \"\", Age: 0n, Terms: false, Password: \"\", Address: ({City: \"\"})}), \"{Name:t,Age:i,Terms:b,Password:t,Address:{City:t}}\"))(c0);\nconst v_dialog = b.ref();\nconst v_toast = $.seed(b.state(\"{Kind:t,Text:t}\", (({Kind: \"\", Text: \"\"}))), [], \"5f0d163e:0\");\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Forms</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<p class=\\\"toast\\\" role=\\\"status\\\"\";\no += b.attr(\"hidden\", false, \"4a8d41d8.0\", [v_toast]);\no += b.attr(\"data-kind\", false, \"4a8d41d8.1\", [v_toast]);\no += b.on(\"t\", \"flash\", \"4a8d41d8.2\", [v_toast]);\no += \">\";\no += b.text(\"4a8d41d8.3\", [v_toast]);\no += \"</p><h1>Sign up</h1><form\";\no += b.formAttrs(c0);\no += \"><p class=\\\"form-error\\\" role=\\\"alert\\\">\";\no += b.text(\"4a8d41d8.4\", [c0]);\no += \"</p><p><label>Name <input\";\no += b.formField(c0, (\"Name\"), \"value\", \"\");\no += \" autocomplete=\\\"name\\\"></label> <span class=\\\"name-error\\\"\";\no += b.errorFor(c0, (\"Name\"), false);\no += \">\";\no += b.text(\"4a8d41d8.5\", [c0]);\no += \"</span></p><p><label>Age <input type=\\\"number\\\"\";\no += b.formField(c0, (\"Age\"), \"value\", \"\");\no += \"></label> <span class=\\\"age-error\\\"\";\no += b.errorFor(c0, (\"Age\"), false);\no += \">\";\no += b.text(\"4a8d41d8.6\", [c0]);\no += \"</span></p><p><label>City <input name=\\\"Address.City\\\" value=\\\"\";\no += b.esc(((v_Address_City) => v_Address_City)(v_v[\"Address\"][\"City\"]));\no += \"\\\"></label> <span class=\\\"city-error\\\">\";\no += b.text(\"4a8d41d8.7\", [c0]);\no += \"</span></p><p><label>Password <input type=\\\"password\\\"\";\no += b.formField(c0, (\"Password\"), \"password\", \"\", (\"passwordHint\"));\no += \" autocomplete=\\\"new-password\\\"></label> <span class=\\\"password-error\\\"\";\no += b.errorFor(c0, (\"Password\"), false);\no += \">\";\no += b.text(\"4a8d41d8.8\", [c0]);\no += \"</span></p><p id=\\\"passwordHint\\\" class=\\\"password-hint\\\">At least 8 characters.</p><p><label><input type=\\\"checkbox\\\" value=\\\"true\\\"\";\no += b.formField(c0, (\"Terms\"), \"checked\", \"true\");\nb.formBound(c0, (\"Terms\"));\no += \"> I accept the terms</label> <span class=\\\"terms-error\\\"\";\no += b.errorFor(c0, (\"Terms\"), false);\no += \">\";\no += b.text(\"4a8d41d8.9\", [c0]);\no += \"</span></p><button class=\\\"submit\\\"\";\no += b.attr(\"disabled\", false, \"4a8d41d8.10\", [c0]);\no += \">Sign up</button> <span class=\\\"failed\\\">\";\no += b.text(\"4a8d41d8.11\", [c0]);\no += \"</span></form><h2>Shopping list</h2>\";\no += b.island(\"component\", \"forms.items\", [], null);\no += \"<button class=\\\"open\\\"\";\no += b.on(\"e\", \"click\", \"4a8d41d8.12\", [c1, v_dialog]);\no += \">Add items</button> <dialog class=\\\"add\\\"\";\no += b.refAttr(v_dialog);\no += \"><form\";\no += b.formAttrs(c1);\no += \"><p><label>Item <input name=\\\"Name\\\" autocomplete=\\\"off\\\"></label> <span class=\\\"item-error\\\">\";\no += b.text(\"4a8d41d8.13\", [c1]);\no += \"</span></p><button class=\\\"add-submit\\\"\";\no += b.attr(\"disabled\", false, \"4a8d41d8.14\", [c1]);\no += \">Add</button> <button class=\\\"close\\\" type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"4a8d41d8.15\", [v_dialog]);\no += \">Done</button> <span class=\\\"add-failed\\\">\";\no += b.text(\"4a8d41d8.16\", [c1]);\no += \"</span></form></dialog><h2>Shelf</h2><ul class=\\\"shelf\\\">\";\nb.vary(1);\no += b.block(\"4a8d41d8.21\", [c2, c3]);\nb.vary(-1);\no += \"</ul>\";\nreturn o;\n}, [\"F\", \"F\", \"q\", \"F\"]];\n})()", "($q) => {\nreturn [[2, []]];\n}", []string{"signUp", "addItem", "shelved", "renameRow"}, func() []any { return []any{signUp, addItem, shelved, renameRow} })
+	templstackui.RegisterScript("4a8d41d8", "[[(toast) => (toast.get().Text === \"\"), [\"s{Kind:t,Text:t}\"]], [(toast) => toast.get().Kind, [\"s{Kind:t,Text:t}\"]], [(toast) => (f) => { toast.set(f); }, [\"s{Kind:t,Text:t}\"]], [(toast) => toast.get().Text, [\"s{Kind:t,Text:t}\"]], [(signUp) => signUp.error(\"\"), [\"F\"]], [(signUp) => signUp.error(\"Name\"), [\"F\"]], [(signUp) => signUp.error(\"Age\"), [\"F\"]], [(signUp) => signUp.error(\"Newsletter\"), [\"F\"]], [(signUp) => signUp.error(\"Address.City\"), [\"F\"]], [(signUp) => signUp.error(\"Password\"), [\"F\"]], [(signUp) => signUp.error(\"Terms\"), [\"F\"]], [(signUp) => signUp.pending(), [\"F\"]], [(signUp) => { const failedText = (code) => { { let switch$ = code; switch (true) { case (switch$ === \"\"): { return \"\"; } break; case (switch$ === \"network\"): { return \"No connection: try again.\"; } break; } } return \"Something went wrong: try again.\"; }; return failedText(signUp.failed()); }, [\"F\"]], [(addItem, dialog) => () => { addItem.reset(); dialog.showModal(); }, [\"F\", \"r\"]], [(addItem) => addItem.error(\"Name\"), [\"F\"]], [(addItem) => addItem.pending(), [\"F\"]], [(dialog) => () => { dialog.close(); }, [\"r\"]], [(addItem) => { const failedText = (code) => { { let switch$ = code; switch (true) { case (switch$ === \"\"): { return \"\"; } break; case (switch$ === \"network\"): { return \"No connection: try again.\"; } break; } } return \"Something went wrong: try again.\"; }; return failedText(addItem.failed()); }, [\"F\"]], [(rf) => rf.pending(), [\"F\"]], [(rf) => $.cond(rf.pending(), \"Saving\\u2026\", \"Rename\"), [\"F\"]], [(rf) => rf.error(\"Title\"), [\"F\"]], [(rf) => rf.error(\"\"), [\"F\"]], [(c0, c1) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((shelved) => shelved.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_row = s1[i1];\n    const v_rf = ((renameRow, row_ID) => $.formAt(renameRow, row_ID))(c1, v_row[\"ID\"]);\n    const v_v = ((rf, row_Title) => $.formValues(rf, ({Title: row_Title}), \"{Title:t}\"))(v_rf, v_row[\"Title\"]);\n    b.row(o.length, ((row_ID) => row_ID)(v_row[\"ID\"]));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((row_ID) => row_ID)(v_row[\"ID\"]));\n    o += \"\\\"><form\";\n    o += b.formAttrs(v_rf);\n    o += \"><input name=\\\"Title\\\" value=\\\"\";\n    o += b.esc(((v_Title) => v_Title)(v_v[\"Title\"]));\n    o += \"\\\"> <button class=\\\"rename\\\"\";\n    o += b.attr(\"disabled\", false, \"4a8d41d8.18\", [v_rf]);\n    o += \">\";\n    o += b.text(\"4a8d41d8.19\", [v_rf]);\n    o += \"</button> <span class=\\\"row-error\\\">\";\n    o += b.text(\"4a8d41d8.20\", [v_rf]);\n    o += b.text(\"4a8d41d8.21\", [v_rf]);\n    o += \"</span></form></li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"q\", \"F\"]]]")
+	templstackref.RegisterCaptures("4a8d41d8", [][]string{{"s{Kind:t,Text:t}"}, {"s{Kind:t,Text:t}"}, {"s{Kind:t,Text:t}"}, {"s{Kind:t,Text:t}"}, {"F"}, {"F"}, {"F"}, {"F"}, {"F"}, {"F"}, {"F"}, {"F"}, {"F"}, {"F", "r"}, {"F"}, {"F"}, {"r"}, {"F"}, {"F"}, {"F"}, {"F"}, {"F"}, {"q", "F"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/forms.Page", "(() => {\nreturn [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nconst v_v = ((signUp) => $.formValues(signUp, ({Name: \"\", Age: 0n, Newsletter: null, Terms: false, Password: \"\", Address: ({City: \"\"})}), \"{Name:t,Age:i,Newsletter:?b,Terms:b,Password:t,Address:{City:t}}\"))(c0);\nconst v_dialog = b.ref();\nconst v_toast = $.seed(b.state(\"{Kind:t,Text:t}\", (({Kind: \"\", Text: \"\"}))), [], \"5f0d163e:0\");\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Forms</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<p class=\\\"toast\\\" role=\\\"status\\\"\";\no += b.attr(\"hidden\", false, \"4a8d41d8.0\", [v_toast]);\no += b.attr(\"data-kind\", false, \"4a8d41d8.1\", [v_toast]);\no += b.on(\"t\", \"flash\", \"4a8d41d8.2\", [v_toast]);\no += \">\";\no += b.text(\"4a8d41d8.3\", [v_toast]);\no += \"</p><h1>Sign up</h1><form\";\no += b.formAttrs(c0);\no += \"><p class=\\\"form-error\\\" role=\\\"alert\\\">\";\no += b.text(\"4a8d41d8.4\", [c0]);\no += \"</p><p><label>Name <input\";\no += b.formField(c0, (\"Name\"), \"value\", \"\");\no += \" autocomplete=\\\"name\\\"></label> <span class=\\\"name-error\\\"\";\no += b.errorFor(c0, (\"Name\"), false);\no += \">\";\no += b.text(\"4a8d41d8.5\", [c0]);\no += \"</span></p><p><label>Age <input type=\\\"number\\\"\";\no += b.formField(c0, (\"Age\"), \"value\", \"\");\no += \"></label> <span class=\\\"age-error\\\"\";\no += b.errorFor(c0, (\"Age\"), false);\no += \">\";\no += b.text(\"4a8d41d8.6\", [c0]);\no += \"</span></p><p><label>Newsletter <select\";\no += b.formField(c0, (\"Newsletter\"), \"select\", \"\");\nb.formBound(c0, (\"Newsletter\"));\no += \">\";\nb.openSelect();\no += \"<option value=\\\"\\\"\";\no += b.optionSelected((\"\"));\no += \" disabled\";\no += b.optionInitial((true));\no += \">Choose\\u2026</option> <option value=\\\"true\\\"\";\no += b.optionSelected((\"true\"));\no += b.optionInitial(((v_Newsletter) => ((v_Newsletter !== null) && $.deref(v_Newsletter)))(v_v[\"Newsletter\"]));\no += \">yes</option> <option value=\\\"false\\\"\";\no += b.optionSelected((\"false\"));\no += b.optionInitial(((v_Newsletter) => ((v_Newsletter !== null) && (!$.deref(v_Newsletter))))(v_v[\"Newsletter\"]));\no += \">no</option>\";\nb.closeSelect();\no += \"</select></label> <span class=\\\"newsletter-error\\\"\";\no += b.errorFor(c0, (\"Newsletter\"), false);\no += \">\";\no += b.text(\"4a8d41d8.7\", [c0]);\no += \"</span></p><p><label>City <input name=\\\"Address.City\\\" value=\\\"\";\no += b.esc(((v_Address_City) => v_Address_City)(v_v[\"Address\"][\"City\"]));\no += \"\\\"></label> <span class=\\\"city-error\\\">\";\no += b.text(\"4a8d41d8.8\", [c0]);\no += \"</span></p><p><label>Password <input type=\\\"password\\\"\";\no += b.formField(c0, (\"Password\"), \"password\", \"\", (\"passwordHint\"));\no += \" autocomplete=\\\"new-password\\\"></label> <span class=\\\"password-error\\\"\";\no += b.errorFor(c0, (\"Password\"), false);\no += \">\";\no += b.text(\"4a8d41d8.9\", [c0]);\no += \"</span></p><p id=\\\"passwordHint\\\" class=\\\"password-hint\\\">At least 8 characters.</p><p><label><input type=\\\"checkbox\\\" value=\\\"true\\\"\";\no += b.formField(c0, (\"Terms\"), \"checked\", \"true\");\nb.formBound(c0, (\"Terms\"));\no += \"> I accept the terms</label> <span class=\\\"terms-error\\\"\";\no += b.errorFor(c0, (\"Terms\"), false);\no += \">\";\no += b.text(\"4a8d41d8.10\", [c0]);\no += \"</span></p><button class=\\\"submit\\\"\";\no += b.attr(\"disabled\", false, \"4a8d41d8.11\", [c0]);\no += \">Sign up</button> <span class=\\\"failed\\\">\";\no += b.text(\"4a8d41d8.12\", [c0]);\no += \"</span></form><h2>Shopping list</h2>\";\no += b.island(\"component\", \"forms.items\", [], null);\no += \"<button class=\\\"open\\\"\";\no += b.on(\"e\", \"click\", \"4a8d41d8.13\", [c1, v_dialog]);\no += \">Add items</button> <dialog class=\\\"add\\\"\";\no += b.refAttr(v_dialog);\no += \"><form\";\no += b.formAttrs(c1);\no += \"><p><label>Item <input name=\\\"Name\\\" autocomplete=\\\"off\\\"></label> <span class=\\\"item-error\\\">\";\no += b.text(\"4a8d41d8.14\", [c1]);\no += \"</span></p><button class=\\\"add-submit\\\"\";\no += b.attr(\"disabled\", false, \"4a8d41d8.15\", [c1]);\no += \">Add</button> <button class=\\\"close\\\" type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"4a8d41d8.16\", [v_dialog]);\no += \">Done</button> <span class=\\\"add-failed\\\">\";\no += b.text(\"4a8d41d8.17\", [c1]);\no += \"</span></form></dialog><h2>Shelf</h2><ul class=\\\"shelf\\\">\";\nb.vary(1);\no += b.block(\"4a8d41d8.22\", [c2, c3]);\nb.vary(-1);\no += \"</ul>\";\nreturn o;\n}, [\"F\", \"F\", \"q\", \"F\"]];\n})()", "($q) => {\nreturn [[2, []]];\n}", []string{"signUp", "addItem", "shelved", "renameRow"}, func() []any { return []any{signUp, addItem, shelved, renameRow} })
 }
 
 // init registers the fields that the templates of app.templ write as password inputs, by the type of their form's input,

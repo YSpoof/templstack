@@ -30,6 +30,10 @@ says `too large`.
   an error, when focus was in the form or on nothing; then, when the
   function set a flash, `templstack:flash`.
 - Anything else: `Failed()`, the errors shown stay.
+- No answer read whole within 30 s (the form's `ui.TimeLimit`), or for a
+  form with files 60 s without upload progress while the body is sent:
+  `Failed()` is `timeout`, as for `network`, and the visitor can submit
+  again; the submission may have run (`docs/timelimits.md`).
 
 `f.Cancel()`, a statement of an event handler only, stops the submission
 under way, of any form: `Pending()` becomes false, `Failed()` stays empty

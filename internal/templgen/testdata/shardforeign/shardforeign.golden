@@ -1,7 +1,7 @@
 == warnings
 
 == verdicts
-testdata/shardforeign.Built: stop=places the shard kit.Built, whose declaration the generator cannot read: declare it in its package as var Built = ui.NewShardN("name", Component, options), each option a call of ui.Debounce, ui.Every or ui.Live with constant durations (at built.templ:10:3) navigation=
+testdata/shardforeign.Built: stop=places the shard kit.Built, whose declaration the generator cannot read: declare it in its package as var Built = ui.NewShardN("name", Component, options), each option a call of ui.Debounce, ui.Every, ui.TimeLimit or ui.Live with constant durations (at built.templ:10:3) navigation=
 testdata/shardforeign.GuardAlone: stop=places the shard secret.Secret of the package github.com/yspoof/templstack/internal/templgen/testdata/shardforeign/admin/secret, which is behind the middleware of github.com/yspoof/templstack/internal/templgen/testdata/shardforeign/admin, which does not guard the view of this page: the server places it only where that middleware ran; put the page behind that middleware, declare the shard in a package outside it, or mark the page //templstack:server REASON (at guardalone.templ:10:3) navigation=
 testdata/shardforeign.GuardRead: stop= navigation=
 testdata/shardforeign.GuardWait: stop=places the shard secret.Secret of the package github.com/yspoof/templstack/internal/templgen/testdata/shardforeign/admin/secret, which is behind the middleware of github.com/yspoof/templstack/internal/templgen/testdata/shardforeign/admin, which does not guard the view of this page: the server places it only where that middleware ran; put the page behind that middleware, declare the shard in a package outside it, or mark the page //templstack:server REASON (at guardwait.templ:10:3) navigation=

@@ -125,7 +125,12 @@ Called as `@kit.Upload(post, "post")` inside `<form { post.Attrs()... }>`.
 At submit, not when a file is chosen:
 
 1. `begin`, file by file in form order. A 422 shows its errors and ends the
-   submission; the uploads begun are aborted.
+   submission; the uploads begun are aborted. A file name the server does
+   not take, with a control character (a tab or a line break: possible on
+   Linux), over 255 bytes or with a lone surrogate, is `begin`'s 422 with
+   the field error `could not be uploaded` (`ui.UploadFailed`), before
+   `Begin` runs. The runtime itself refuses a name over 255 bytes before
+   `begin`: `Failed()` is `too large`.
 2. The parts are PUT to their URLs, 4 at a time across the files, with
    `Header`, without cookies; an answer reached by a redirect fails the
    part at once.
@@ -135,17 +140,21 @@ At submit, not when a file is chosen:
    gets one fresh URL from `Sign` and one more try. Any other status fails
    the part for good.
 4. When every part of a file answered, `complete`; its answer is a stored
-   token, sealed by the framework.
+   token, sealed by the framework. `begin`, `sign` and `complete` each wait
+   30 s for their answer; past it the submission fails with `timeout`
+   (`docs/timelimits.md`).
 5. The form is sent URL-encoded, each file replaced by its stored token; the
    answers are handled as for any form. `Progress()` is 1 while it loads.
 
-A part failed for good, a missing collected header, or a 400 of `begin`,
-`sign` or `complete` aborts the uploads begun and shows
-`could not be uploaded` on the field. A missing collected header also logs
-a console error naming the CORS fix. That text, `needs JavaScript to
+A part failed for good, a missing collected header, or a 400 of `sign` or
+`complete` aborts the uploads begun and shows on the field the text
+`begin` answered for that file, `could not be uploaded` by default; a 400
+of `begin` itself, which only a request no browser sends for a real file
+gets (below), shows that English text. A missing collected header also
+logs a console error naming the CORS fix. That text, `needs JavaScript to
 upload` and `expired: choose the file again` below are the English
-defaults: `ui.ProblemText` words them (`docs/formfields.md`, "The
-application's words"). `f.Cancel()`, the page's release or
+defaults: `ui.ProblemText` words them on the server (`docs/formfields.md`,
+"The application's words"). `f.Cancel()`, the page's release or
 the page hidden stop everything and send one `abort` (with `keepalive` when
 it fits 64 KiB) for the files whose complete was not answered. After a 422 of
 the submission the completed uploads are reused by the next submit while
@@ -170,6 +179,11 @@ with a JSON body: the form's own address, behind the checks of a submission
 then `X-Templstack-Request: 1` (403), `application/json` (415), at most
 1 MiB (413), then the page's middleware and its page function (404), then
 strict decoding (400 for an unknown member). A form without `Direct` is 404.
+`begin` answers 400, before `Begin`, for a field that is no stored file
+field, an empty name or one with `/` or NUL, a type over 255 bytes or not
+printable ASCII, and a size outside 0 to 2⁵³−1: no browser sends those for
+a real file. A name a real file can have and the server does not take is
+the worded 422 of "What the runtime does" instead.
 
 ## Sealed references
 
@@ -235,7 +249,10 @@ Left to the application:
 `uitest.Direct(field, filename, content)` uploads through the hooks and real
 PUTs to URLs the test serves (`httptest.Server`), then submits;
 `uitest.Stored(field, ref, name, typ, size)` sends a sealed token to test the
-form's function alone (`docs/testing.md`).
+form's function alone; `uitest.StoredExpired` (same arguments) sends an
+expired one and `uitest.StoredAsText(field, text)` the text a browser
+without JavaScript sends, for the field errors `expired: choose the file
+again` and `needs JavaScript to upload` (`docs/testing.md`).
 
 ## Not there
 

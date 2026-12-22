@@ -13,6 +13,9 @@ import { comment, h, withWindow } from "./fakeDom.mjs";
 import { FakeFormData, SubmitEvent } from "./formFake.mjs";
 import { flush } from "./frameworkEventsFake.mjs";
 import { button, calls, click, item, page0, posts, resourcePage, respond, seen, text } from "./resourceFake.mjs";
+import { releaseEach } from "./testStart.mjs";
+
+releaseEach(); // a request left unanswered ends with its page
 
 const shared = JSON.parse(readFileSync(new URL("../testdata/procedures.json", import.meta.url), "utf8"));
 const save = ["app.save", "overlap", [], [posts]];

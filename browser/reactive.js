@@ -125,6 +125,7 @@ const canonical = (v) => {
     case "boolean":
       return ["b", v];
   }
+  if (v === null) return null; // a nil optional value
   if (Array.isArray(v)) return ["[", ...v.map(canonical)];
   const proto = v === null || typeof v !== "object" ? undefined : Object.getPrototypeOf(v);
   if (proto !== Object.prototype && proto !== null) throw new Error("not a value");

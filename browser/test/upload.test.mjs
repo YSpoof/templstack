@@ -175,3 +175,17 @@ test("an answer with a status outside 200 to 599 or an odd status text is a netw
     await assert.rejects(answer, TypeError, `${status} ${JSON.stringify(statusText)}`);
   }
 });
+
+test("onSent is called once the body is sent whole, before the answer", async (t) => {
+  fake(t);
+  const seen = [];
+  const answer = uploadFetch(url, { method: "POST", onProgress: (sent) => seen.push(sent), onSent: () => seen.push("sent") });
+  const xhr = FakeXhr.last;
+  xhr.progress(4096, 4096);
+  xhr.upload.listeners.load();
+  xhr.answer(204, {});
+  await answer;
+  assert.deepEqual(seen, [4096, "sent"]);
+  uploadFetch(url, { method: "POST" });
+  assert.equal(FakeXhr.last.upload.listeners.load, undefined, "no listener without onSent");
+});

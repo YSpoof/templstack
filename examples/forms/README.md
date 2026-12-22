@@ -24,7 +24,7 @@ Try: press `Sign up` with the fields empty: the errors show next to the
 fields and focus moves to the first one, which a screen reader announces
 with its error (`aria-invalid`, `aria-describedby`). Type a password that is
 too short: it is gone after the failure, while the other fields keep what
-you typed. Type `abc` as the age: `is not a
+you typed. Leave the newsletter on `Choose…`: `choose yes or no`, and the select shows `Choose…` again (a `*bool`). Type `abc` as the age: `is not a
 whole number`. Sign up as `ada`: the name is taken. Sign up as anyone else:
 the page shows `Welcome, ...!` once; reload and it is gone. Press `Add
 items`, then `Add` with the field empty: the error goes away as you type.

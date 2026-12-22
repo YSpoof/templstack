@@ -132,7 +132,7 @@ route tree examples/links
 /{$}  github.com/yspoof/templstack/examples/links.Home  SSR: //templstack:server it links with a typed parameter, which only the server writes, and with the address of a string, which a view does not take
   server  //templstack:server (at examples/links/app.templ:34:1)
   expr  has an expression the browser cannot run: calling links.ColorsColor, whose parameter hex has a type of the application, is not supported in a reactive expression: the link writes it with MarshalText and checks it with UnmarshalText, which run on the server only; to link to the page from the browser, give its parameter the type string or int (at examples/links/app.templ:42:17)
-  expr  has an expression the browser cannot run: taking the address of a value is not supported in a reactive expression: pointers do not travel; pass the value (at examples/links/app.templ:44:28)
+  expr  has an expression the browser cannot run: taking the address of a value is not supported in a reactive expression: the browser holds no pointers; pass the value (at examples/links/app.templ:44:28)
 pages with a view: 6 of 8; marked: 2 (todo: 0)
   expr  on 1 pages
   paramType  on 1 pages

@@ -4,6 +4,32 @@
 // above it are shared; it can give way to fetch once fetch reports
 // progress.
 
+import { limitTimer } from "./policy.js";
+
+/**
+ * uploadTimer arms the time limit of a submission's request, init, under
+ * controller (policy.js limitTimer) and returns it. Without progress,
+ * answerLimit until its answer is read whole. With progress, a multipart
+ * body: init reports its upload to progress(sent, total), stallMs without
+ * upload progress while the body is sent, then answerLimit from the
+ * moment it is sent whole (onSent); a body that never says so stays
+ * bounded by stallMs.
+ */
+export const uploadTimer = (controller, init, { stallMs, answerLimit, progress }) => {
+  if (progress === null) return limitTimer(controller, answerLimit);
+  const timer = limitTimer(controller, stallMs);
+  let sentWhole = false;
+  init.onProgress = (sent, total) => {
+    progress(sent, total);
+    if (!sentWhole) timer.restart(stallMs);
+  };
+  init.onSent = () => {
+    sentWhole = true;
+    timer.restart(answerLimit);
+  };
+  return timer;
+};
+
 /**
  * nullBody lists the statuses whose Response has no body.
  */
@@ -24,7 +50,8 @@ const headersOf = (xhr) => {
 /**
  * uploadFetch sends a request as fetch(url, init) does and resolves to the
  * Response of its answer. init: { method, headers, body, signal,
- * onProgress(sent, total) }, total 0 while unknown. No Content-Type is set
+ * onProgress(sent, total), onSent() }, total 0 while unknown; onSent once
+ * the body is sent whole. No Content-Type is set
  * unless headers name one: for a FormData body the browser writes it with
  * the boundary. It rejects with a TypeError for a network error and for an
  * answer that a redirect led to (XMLHttpRequest follows redirects; fetch
@@ -33,7 +60,7 @@ const headersOf = (xhr) => {
  */
 export const uploadFetch = (url, init = {}) => {
   const { promise, resolve, reject } = Promise.withResolvers();
-  const { method = "GET", headers = {}, body = null, signal = null, onProgress = null } = init;
+  const { method = "GET", headers = {}, body = null, signal = null, onProgress = null, onSent = null } = init;
   if (signal?.aborted) {
     reject(signal.reason);
     return promise;
@@ -50,6 +77,7 @@ export const uploadFetch = (url, init = {}) => {
   if (onProgress !== null) {
     xhr.upload.addEventListener("progress", (event) => onProgress(event.loaded, event.lengthComputable ? event.total : 0));
   }
+  if (onSent !== null) xhr.upload.addEventListener("load", () => onSent());
   xhr.addEventListener("load", () => {
     settled();
     if (xhr.responseURL !== target.href) {

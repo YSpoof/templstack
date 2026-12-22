@@ -82,11 +82,14 @@ ui.ProblemText(func(cx *ui.Cx, field string, p ui.Problem) string {
   cookies and headers, its viewer, and `ui.FormName(cx.Request())`, the form.
 - It runs on the server, once per field in error, before the 422 is
   written: the answer in place, the page rendered again (`f.Error`) and
-  `uitest`'s `FormErrors()` carry its text. `UploadFailed` is worded when
-  `begin` accepts a file, and the browser shows that text if the upload
-  fails after that; a 400 of `begin` itself (a file type the server does
-  not take) shows the browser's English `could not be uploaded`. `UploadTooLarge` is the field error of `begin`'s 422 for a
-  file over the part limit, which the browser shows at the field.
+  `uitest`'s `FormErrors()` carry its text. `UploadFailed` is worded by
+  `begin`: in its answer for a file it accepts, which the browser shows if
+  the upload fails after that, and in its 422 for a file name the server
+  does not take (a control character, a lone surrogate). Only a request no
+  browser sends for a real file gets `begin`'s plain 400, which the browser
+  shows as its English `could not be uploaded`. `UploadTooLarge` is the
+  field error of `begin`'s 422 for a file over the part limit, which the
+  browser shows at the field.
 - `""` leaves that field's English text; `ui.ProblemText(nil)` restores
   every default. An error the application writes (`ui.Invalid`) never
   reaches the function.
@@ -125,6 +128,8 @@ var offer = ui.NewForm("shop.offer", func(cx *ui.Cx, in Offer) error {
 
 - After the failure the placeholder shows again, and so it does for a text
   no option holds (`maybe` is `is not yes or no`).
+- `examples/forms` has one: its sign-up's `Newsletter` select, tested on the
+  server (`TestNewsletter`) and in Chrome (`TestNewsletterInTheBrowser`).
 - A checkbox wants `bool`: an unchecked box sends nothing, which a `*bool`
   reads as nil, never `false`. A select or a radio group that must be chosen
   wants `*bool` (or `*int`, `*float64`).
@@ -133,15 +138,19 @@ var offer = ui.NewForm("shop.offer", func(cx *ui.Cx, in Offer) error {
   value as its type writes it (`false`, `0`).
 - `*string` is refused: an empty text field sends `""`, which a `string`
   already holds.
-- The browser holds no pointer: a universal page that reads such a form's
-  input (`f.Values`) fails `templstack generate` (`… whose input has no
-  JavaScript form (the field Offer.PurchaseOnly of type *bool): write its
-  controls with f.Field, which gives back what was sent, …`), as any
-  construct the browser cannot render. Write the controls with `Field`
-  alone, their initial values (`selected`, `checked`) from a resource, or
-  keep the page on the server with `//templstack:server`. `Field`,
-  `ErrorFor`, `Error` and `Attrs` of the form render in the browser as for
-  any form.
+- A universal page reads such a form's input (`f.Values`) as any other:
+  after a failed submission the browser's render shows what the server's
+  does, nil for a choice not made, the value of one made
+  (`docs/values.md`, "Optional values"):
+
+  ```templ
+  {{ v := offer.Values(Offer{}) }}
+  <option value="true" selected?={ v.PurchaseOnly != nil && *v.PurchaseOnly }>Yes</option>
+  ```
+
+  Comparing two pointers (`v.A == v.B`, or `==` on structs that hold one)
+  fails `templstack generate`: Go compares the pointers, the browser holds
+  values; compare each with nil, then the values.
 
 ## Writing a control: `Field` and `ErrorFor`
 

@@ -21,6 +21,8 @@ var (
 	quote ui.Resource0[PostRow]
 	pair  ui.Resource2[int, string, int]
 	page  rx.Signal[int]
+	// picks takes an optional value: nil is a literal argument too.
+	picks ui.Resource2[*bool, int, int]
 )
 
 // ResourceCases are the expressions that read resources. ctx stands for the
@@ -29,6 +31,7 @@ func ResourceCases(ctx context.Context) map[string]any {
 	load := func() { count.Set(len(posts.Get(ctx, page.Get()))) }
 	return map[string]any{
 		"resourceGet":       posts.Get(ctx, page.Get()),
+		"resourceNil":       picks.Get(ctx, nil, 1) + picks.Get(ctx, nil, 2),
 		"resourceConstant":  quote.Get(ctx).Title,
 		"resourceLen":       len(posts.Get(ctx, 1)),
 		"resourceConsumed":  posts.Get(templstackref.Consumed(ctx), page.Get()),

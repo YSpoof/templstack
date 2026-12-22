@@ -34,6 +34,27 @@
    "words": ["lazy", "every=5000", "live=4294967300"],
    "payload": "[]",
    "comment": "ts# TOKEN tool.cards 2 lazy every=5000 live=4294967300 []"
+  },
+  {
+   "name": "tool.slow",
+   "instance": "5",
+   "words": ["every=5000", "limit=300", "live=1"],
+   "payload": "[]",
+   "comment": "ts# TOKEN tool.slow 5 every=5000 limit=300 live=1 []"
+  },
+  {
+   "name": "tool.patient",
+   "instance": "6",
+   "words": ["defer", "limit=0"],
+   "payload": "[]",
+   "comment": "ts# TOKEN tool.patient 6 defer limit=0 []"
+  },
+  {
+   "name": "tool.longest",
+   "instance": "7",
+   "words": ["limit=2147483647"],
+   "payload": "[]",
+   "comment": "ts# TOKEN tool.longest 7 limit=2147483647 []"
   }
  ],
  "limits": {
@@ -44,6 +65,7 @@
   "pollMinMs": 1000,
   "pollMaxMs": 86400000,
   "liveGenMax": 9007199254740991,
+  "limitMaxMs": 2147483647,
   "liveFrameMs": 100,
   "liveNames": 64,
   "liveLineBytes": 4096,
@@ -83,7 +105,13 @@
   "ts# TOKEN tool.cards 1 live=07 []",
   "ts# TOKEN tool.cards 1 live=1 live=1 []",
   "ts# TOKEN tool.cards 1 live=1 every=1000 []",
-  "ts# TOKEN tool.cards 1 every=1000000000 []"
+  "ts# TOKEN tool.cards 1 every=1000000000 []",
+  "ts# TOKEN tool.slow 1 limit []",
+  "ts# TOKEN tool.slow 1 limit=-1 []",
+  "ts# TOKEN tool.slow 1 limit=2147483648 []",
+  "ts# TOKEN tool.slow 1 limit=300 limit=300 []",
+  "ts# TOKEN tool.slow 1 limit=300 every=1000 []",
+  "ts# TOKEN tool.slow 1 live=1 limit=300 []"
  ],
  "liveFrames": ["open", "refresh", "event", "names", "resource", "attach", "value", "end", "fail", "ping", "reconnect", "shutdown"],
  "liveUpdate": {"conn": "k3J9aZ_-0123456789abcd", "token": "Zm9vYmFyYmF6cXV4LTEyMw", "frame": "[\"names\",[\"tool.cards\"],[],30000,\"Zm9vYmFyYmF6cXV4LTEyMw\"]", "resourcesFrame": "[\"names\",[\"tool.cards\"],[],30000,\"Zm9vYmFyYmF6cXV4LTEyMw\",[\"queue.rows\"]]"},

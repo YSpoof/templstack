@@ -72,6 +72,13 @@ var paths = []string{
 	"POST /forms?q=1&_form=pages.profile&_key=x+y Name=&Role=user",
 	"POST /forms?_form=pages.profile Name=&Role=gold",
 	"POST /forms?_form=pages.again Count=7&Agree=true&Picks=1&Note=%22n%22",
+	// Optional values: a form's choices that must be made, given back
+	// after a failed submission as nil, false, true and numbers, a
+	// resource's result holding them, a State of one (choices.templ).
+	"/choices",
+	"POST /choices?_form=pages.choices Title=a&News=&Seats=&Rate=&Pin=1234",
+	"POST /choices?_form=pages.choices Title=b&News=false&Seats=0&Rate=1.5&Pin=",
+	"POST /choices?_form=pages.choices Title=c&News=true&Seats=-1&Rate=0.5",
 	// A form a component reads as a handle of its package, shown again.
 	"POST /formhandles?_form=pages.profile Name=&Role=user",
 	// Fields described by hints (ui.DescribedBy), without and with errors,

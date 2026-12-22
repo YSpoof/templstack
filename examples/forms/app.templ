@@ -62,6 +62,16 @@ templ Page() {
 		<p class="form-error" role="alert">{ signUp.Error("") }</p>
 		<p><label>Name <input { signUp.Field("Name")... } autocomplete="name"/></label> <span class="name-error" { signUp.ErrorFor("Name")... }>{ signUp.Error("Name") }</span></p>
 		<p><label>Age <input type="number" { signUp.Field("Age")... }/></label> <span class="age-error" { signUp.ErrorFor("Age")... }>{ signUp.Error("Age") }</span></p>
+		<p>
+			<label>Newsletter
+				<select { signUp.Field("Newsletter")... }>
+					<option value="" disabled selected>Choose…</option>
+					<option value="true" selected?={ v.Newsletter != nil && *v.Newsletter }>yes</option>
+					<option value="false" selected?={ v.Newsletter != nil && !*v.Newsletter }>no</option>
+				</select>
+			</label>
+			<span class="newsletter-error" { signUp.ErrorFor("Newsletter")... }>{ signUp.Error("Newsletter") }</span>
+		</p>
 		<p><label>City <input name="Address.City" value={ v.Address.City }/></label> <span class="city-error">{ signUp.Error("Address.City") }</span></p>
 		<p><label>Password <input type="password" { signUp.Field("Password", ui.DescribedBy("passwordHint"))... } autocomplete="new-password"/></label> <span class="password-error" { signUp.ErrorFor("Password")... }>{ signUp.Error("Password") }</span></p>
 		<p id="passwordHint" class="password-hint">At least 8 characters.</p>

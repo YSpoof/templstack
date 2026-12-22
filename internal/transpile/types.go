@@ -32,22 +32,22 @@ const (
 	funcKind
 	structKind
 	sliceKind
-	// optionalKind is *string, a page's optional parameter: null or a
-	// string. Translated code compares it with nil, dereferences it and
-	// passes it on; no value holds one.
+	// optionalKind is a pointer to a scalar, *bool, *int (or another
+	// integer type), *float64 or *string, an optional value: null or the
+	// scalar. Translated code compares it with nil, dereferences it and
+	// passes it on; Go's pointer identity is never seen (holdsOptional).
 	optionalKind
 )
 
 func (k kind) scalar() bool { return k >= boolKind && k <= stringKind }
 
-// local reports a kind translated code holds in a variable, passes and
-// returns: a value or an optional string.
-func (k kind) local() bool { return k.value() || k == optionalKind }
-
-// value reports a kind that is a plain value: a scalar, a struct or a
-// slice. Only values can be struct fields, slice elements and signal
-// contents, and only values and signals can be captured.
-func (k kind) value() bool { return k.scalar() || k == structKind || k == sliceKind }
+// value reports a kind that is a plain value: a scalar, an optional
+// scalar, a struct or a slice. Only values can be struct fields, slice
+// elements and signal contents, and only values and signals can be
+// captured.
+func (k kind) value() bool {
+	return k.scalar() || k == optionalKind || k == structKind || k == sliceKind
+}
 
 // maxDepth ends the walk through nested function types, so a recursive type
 // such as `type F func(F)` is unsupported instead of an endless loop.
@@ -72,7 +72,8 @@ func kindAt(t types.Type, depth int) kind {
 	}
 	switch u := t.Underlying().(type) {
 	case *types.Pointer:
-		if types.Identical(u.Elem(), types.Typ[types.String]) {
+		// A named pointer type has methods and an identity of Go's own.
+		if _, named := t.(*types.Named); !named && kindAt(u.Elem(), depth+1).scalar() {
 			return optionalKind
 		}
 	case *types.Basic:
@@ -132,11 +133,11 @@ func blockingField(u *types.Struct, depth int) int {
 }
 
 // comparable reports a value type that == accepts: no slice anywhere
-// inside, and no field left out (leftOut), which Go compares and the
-// browser does not hold.
+// inside, no optional value, whose pointer Go compares, and no field left
+// out (leftOut), which Go compares and the browser does not hold.
 func comparable(t types.Type) bool {
 	switch kindOf(t) {
-	case sliceKind:
+	case sliceKind, optionalKind:
 		return false
 	case structKind:
 		if slices.ContainsFunc(slices.Collect(t.Underlying().(*types.Struct).Fields()), func(f *types.Var) bool { return leftOut(f.Type()) }) {
@@ -196,6 +197,21 @@ func (t *translator) leftOutRead(sel *ast.SelectorExpr, field types.Object) bool
 }
 
 func elem(t types.Type) types.Type { return t.Underlying().(*types.Slice).Elem() }
+
+// pointee is the scalar type an optional value of type t points to.
+func pointee(t types.Type) types.Type { return t.Underlying().(*types.Pointer).Elem() }
+
+// holdsOptional reports an optional value, or a struct with one inside:
+// Go's == compares the pointers there, which the browser does not hold.
+func holdsOptional(t types.Type) bool {
+	switch kindOf(t) {
+	case optionalKind:
+		return true
+	case structKind:
+		return slices.ContainsFunc(fields(t), func(f *types.Var) bool { return holdsOptional(f.Type()) })
+	}
+	return false
+}
 
 // isSignal reports an rx.Signal or rx.Computed of a value.
 func isSignal(t types.Type) bool { return kindOf(t) == signalKind }
@@ -289,7 +305,7 @@ func shortName(t types.Type) string {
 
 // viewHint says what to write instead of a struct with a field that is no
 // value.
-const viewHint = "; the browser holds bools, integers, floats, strings and structs and slices of these: " +
+const viewHint = "; the browser holds bools, integers, floats, strings, optional ones (*bool, *int, *float64, *string) and structs and slices of these: " +
 	"give the template a view type of the fields it reads, a time as an int of milliseconds or a ready string, an id as a string"
 
 func isEvent(t types.Type) bool { return isNamed(t, rxPath, "Event") }
@@ -320,8 +336,15 @@ func typeName(t types.Type) string {
 
 // convertClause names what to write instead of a sized or unsigned integer
 // type or float32, which have no JavaScript form: one integer type keeps
-// the Go and JavaScript sides identical. It is empty for any other type.
+// the Go and JavaScript sides identical; a pointer to one; a named pointer
+// type, which does not travel. It is empty for any other type.
 func convertClause(t types.Type) string {
+	if p, ok := types.Unalias(t).Underlying().(*types.Pointer); ok {
+		if _, named := types.Unalias(t).(*types.Named); named {
+			return "; a named pointer type does not travel; use " + typeName(types.NewPointer(p.Elem()))
+		}
+		return convertClause(p.Elem())
+	}
 	b, ok := types.Unalias(t).Underlying().(*types.Basic)
 	if !ok {
 		return ""
@@ -402,7 +425,7 @@ func descriptor(t types.Type) string {
 		}
 		return "{" + strings.Join(parts, ",") + "}"
 	case k == optionalKind:
-		return "?t"
+		return "?" + descriptor(pointee(t))
 	default:
 		return string(captureCodes[k])
 	}

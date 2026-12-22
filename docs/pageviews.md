@@ -186,9 +186,12 @@ resources:
 - A 422 page, while the browser renders views, carries in member `o` the
   texts sent and the input, never a sensitive, stored or file field's;
   `f.Values` in a browser render gives that input back until the next
-  submission. `f.Values` needs an input that travels (no file or stored
-  file field): read initial values from a resource. `{{ rf := f.At(key) }}`
-  translates; `At` inside an expression stays refused.
+  submission or until the page is left: back on the page, its view renders
+  it without the failure, as the server's `GET` does. `f.Values` needs an
+  input that travels (no file or stored file field; optional values
+  travel): read initial values from a
+  resource. `{{ rf := f.At(key) }}` translates; `At` inside an expression
+  stays refused.
 - `ui.NotFound(c)` in a universal template, `c` a call of a component of the
   module or `nil`: 404 on a document load; a view navigation's frame answer
   stays 200 and the browser renders `c`. `ui.Fail`, `ui.Redirect` and
@@ -515,7 +518,7 @@ browser is not sure, leaves the navigation to the server.
 In the view, `p == nil`, `p != nil`, `*p` and passing `p` to a component or
 a function that takes a `*string`, a link among them (`links.Docs(p)`,
 `links.Docs(nil)`), run as on the server; `*p` of nil panics in both. Two
-optional strings are not compared with each other (Go compares the
+optional values are not compared with each other (Go compares the
 pointers), and `&s` is refused: a view has no pointers of its own. A typed
 parameter (`UnmarshalText`), also optional, or an optional `*int` keeps the
 page on the server: `parameter c has type *Code, whose UnmarshalText runs

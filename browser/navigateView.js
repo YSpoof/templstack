@@ -72,7 +72,7 @@ export const readParam = (kind, escaped) => {
  * read.
  */
 const kindOf = (wildcard, type) => {
-  if (wildcard === "{}" && (type.kind === "t" || type.kind === "optional")) return "string";
+  if (wildcard === "{}" && (type.kind === "t" || (type.kind === "optional" && type.value.kind === "t"))) return "string";
   if (wildcard === "{}" && type.kind === "i") return "int";
   if (wildcard === "{...}" && type.kind === "slice" && type.element.kind === "t") return "[]string";
   return null;
@@ -242,7 +242,8 @@ export const createViews = (document, { list, views, slash = false, build, shown
       .then(() => importView(name))
       .then(async (module) => {
         const checked = viewModule(name, module);
-        await loadCode(document, checked.code === null ? [] : [checked.code]);
+        // Within navigation's own bound: no code limit of its own (code.js).
+        await loadCode(document, checked.code === null ? [] : [checked.code], false);
         modules.set(name, checked);
       })
       .catch((error) => fail(pattern, "has no view module", error));

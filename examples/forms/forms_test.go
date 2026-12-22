@@ -12,7 +12,7 @@ import (
 )
 
 func values(name, age, city string, terms bool) url.Values {
-	v := url.Values{"Name": {name}, "Age": {age}, "Address.City": {city}, "Password": {"correct horse"}}
+	v := url.Values{"Name": {name}, "Age": {age}, "Address.City": {city}, "Password": {"correct horse"}, "Newsletter": {"true"}}
 	if terms {
 		v.Set("Terms", "true")
 	}
@@ -31,7 +31,7 @@ func TestPage(t *testing.T) {
 // flash for linus: its value ends in a tag made with the process's key, so
 // only the parts around the tag are fixed.
 func flashCookie(setCookie string) bool {
-	return strings.HasPrefix(setCookie, "__Host-flash=success%3AWelcome%2C+linus%21|") &&
+	return strings.HasPrefix(setCookie, "__Host-flash=success%3AWelcome%2C+linus%21+Newsletter%3A+yes|") &&
 		strings.HasSuffix(setCookie, "; Path=/; Max-Age=60; HttpOnly; Secure; SameSite=Lax")
 }
 
@@ -83,6 +83,43 @@ func TestFieldHelper(t *testing.T) {
 	}
 }
 
+// TestNewsletter: a choice that must be made is a *bool. The placeholder
+// sent (nothing) is refused at the field and the select shows it again; "no"
+// is a choice, which the welcome names, as does "yes"; a text no option holds
+// shows the placeholder again.
+func TestNewsletter(t *testing.T) {
+	c := uitest.New(t, Handler())
+	const placeholder = `<option value="" disabled selected>Choose…</option>`
+	sent := values("linus", "42", "Lisbon", true)
+	sent.Del("Newsletter")
+	answer := c.Submit("/", signUp, sent)
+	if answer.Status != 422 || !strings.Contains(answer.Clean(), placeholder) || strings.Contains(answer.Clean(), `value="true" selected`) ||
+		!strings.Contains(answer.Clean(), `<span class="newsletter-error" aria-live="polite" id="ts:forms.signUp:Newsletter">choose yes or no</span>`) {
+		t.Errorf("not chosen: %d\n%s", answer.Status, answer.Clean())
+	}
+	if errs := c.Submit("/", signUp, sent, uitest.InPlace()).FormErrors(); !maps.Equal(errs, map[string]string{"Newsletter": "choose yes or no"}) {
+		t.Errorf("in place: %v", errs)
+	}
+	sent.Set("Newsletter", "maybe")
+	if answer := c.Submit("/", signUp, sent); answer.Status != 422 || !strings.Contains(answer.Clean(), placeholder) {
+		t.Errorf("maybe: %d\n%s", answer.Status, answer.Clean())
+	}
+	for _, tc := range []struct{ sent, welcome string }{{"false", "no"}, {"true", "yes"}} {
+		sent.Set("Newsletter", tc.sent)
+		answer := c.Submit("/", signUp, sent)
+		if _, text := answer.Flash(); answer.Status != http.StatusSeeOther || text != "Welcome, linus! Newsletter: "+tc.welcome {
+			t.Errorf("%s: %d %q", tc.sent, answer.Status, text)
+		}
+	}
+	// A failure for another field keeps the choice made.
+	sent.Set("Newsletter", "false")
+	sent.Set("Age", "5")
+	answer = c.Submit("/", signUp, sent)
+	if want := `<option value="false" selected>no</option>`; answer.Status != 422 || !strings.Contains(answer.Clean(), want) {
+		t.Errorf("kept: no %s in\n%s", want, answer.Clean())
+	}
+}
+
 // TestInPlace: with JavaScript, success is the redirect answer and a
 // failure the errors alone.
 func TestInPlace(t *testing.T) {
@@ -124,9 +161,9 @@ func TestRefused(t *testing.T) {
 // its cookie and is not stored; the next page shows none.
 func TestFlashShownOnce(t *testing.T) {
 	c := uitest.New(t, Handler())
-	c.SetCookie("flash", "success:Welcome, linus!")
+	c.SetCookie("flash", "success:Welcome, linus! Newsletter: yes")
 	page := c.Get("/")
-	if !strings.Contains(page.Body, `<p class="flash flash-success" role="status">Welcome, linus!</p>`) ||
+	if !strings.Contains(page.Body, `<p class="flash flash-success" role="status">Welcome, linus! Newsletter: yes</p>`) ||
 		page.Header.Get("Cache-Control") != "private, no-store" || !strings.HasPrefix(page.Header.Get("Set-Cookie"), "__Host-flash=; Path=/; Max-Age=0;") {
 		t.Errorf("with the flash: %v\n%s", page.Header, page.Body)
 	}

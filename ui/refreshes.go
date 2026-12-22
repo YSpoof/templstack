@@ -14,7 +14,7 @@ type ProcOption interface{ procOption() }
 func (CallPolicy) procOption() {}
 
 // FormOption changes a form created by NewForm: UploadLimit, Direct,
-// Sensitive or Refreshes.
+// Sensitive, Refreshes or TimeLimit.
 type FormOption interface{ formOption() }
 
 // RefreshOption is what Refreshes returns: an option of a procedure and of

@@ -21,6 +21,13 @@ test("islandsAside: a Component's content and the browser's empty defer are one;
   assert.equal(islandsAside(browser), '<p><!--ts# app.cards 0.1 defer every=5000 live ["0:0","10"]--><!--/ts#--></p>');
 });
 
+test("islandsAside keeps a shard's time limit: a limit the two renders write differently is a difference", () => {
+  const limited = (limit) => `<!--ts# T app.cards 0.1 defer every=5000 ${limit} []--><!--/ts# T-->`;
+  assert.equal(islandsAside(limited("limit=300")), '<!--ts# app.cards 0.1 defer every=5000 limit=300 []--><!--/ts#-->');
+  assert.notEqual(islandsAside(limited("limit=300")), islandsAside(limited("limit=0")));
+  assert.notEqual(islandsAside(limited("limit=300")), islandsAside(limited("")));
+});
+
 test("islandsAside keeps Defer's and Lazy's fallbacks, and every difference outside the comments' payloads", () => {
   const fallback = (text) => `<!--ts# T app.cards 0.1 lazy []--><i>${text}</i><!--/ts# T-->`;
   assert.notEqual(islandsAside(fallback("a")), islandsAside(fallback("b")));

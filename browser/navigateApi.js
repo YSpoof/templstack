@@ -138,11 +138,12 @@ export const installApi = (document, startPage, patterns, options) => {
   const precommit = typeof window.NavigationPrecommitController === "function";
 
   // The link of the click that starts a navigation, with the click
-  // itself, for browsers whose navigate event has no sourceElement (Chrome
-  // before 135). The navigate event follows the click in the same task.
+  // itself: the navigate event's sourceElement may be a shadow host
+  // (pageLink), and browsers before Chrome 135 have none. The navigate event
+  // follows the click in the same task.
   let clicked = null;
   listen(document, "click", (event) => {
-    const link = pages.linkOf(event.target);
+    const link = pages.linkAt(event);
     const handled = link !== null && pages.handles(event, link);
     // A waiting write of URL state goes to the entry it is for, before the
     // navigation starts, and before the click is recorded: its replaceState
@@ -196,22 +197,30 @@ export const installApi = (document, startPage, patterns, options) => {
 
   /**
    * pageLink returns the link a navigate event comes from, as linkOf gives
-   * it, when that link is followed in place, or null.
+   * it with the event's destination as href, when that link is followed in
+   * place, or null.
    */
   const pageLink = (event) => {
-    const remembered = clicked;
+    const source = "sourceElement" in event;
+    const href = event.destination.url;
+    // A click that a later listener cancelled started no navigation.
+    const click = clicked !== null && !clicked.event.defaultPrevented && clicked.link.href === href ? clicked.link : null;
+    // A navigation with no element as source, or none the browser names and
+    // not to the click's address, is not the click's (a script, a
+    // replaceState of the application's click listener): the browser keeps
+    // it, and the click's record stays for the navigation the click starts.
+    if (source ? event.sourceElement === null : click === null) return null;
     clicked = null;
-    if ("sourceElement" in event) {
-      // The same rule as for clicks, applied to the destination: the browser
-      // has already left out modifier keys and other buttons. Without a
-      // link as source (a script) the browser keeps the navigation.
-      const link = pages.linkOf(event.sourceElement);
-      return link !== null && pages.follows({ ...link, href: event.destination.url }) ? link : null;
-    }
-    // A click that a later listener cancelled started no navigation: a
-    // navigation in the same task comes from a script.
-    if (remembered === null || remembered.event.defaultPrevented) return null;
-    return remembered.link.href === event.destination.url ? remembered.link : null;
+    // The link of the click, from its composed path: the source of a link in
+    // a shadow tree may be its host (whatwg/html#13384). Else the source's,
+    // the same rule as for clicks: the browser has already left out
+    // modifier keys and other buttons. The destination is the browser's: a
+    // light-DOM link around the host of a closed shadow tree whose link was
+    // clicked lends its attributes, never its href.
+    const found = click ?? pages.linkOf(event.sourceElement);
+    if (found === null) return null;
+    const link = { ...found, href };
+    return pages.follows(link) ? link : null;
   };
 
   /**

@@ -116,7 +116,8 @@ func refreshableArgs(info *types.Info, call *ast.CallExpr) []ast.Expr {
 // shardOption returns the word of o, an option of a shard's declaration,
 // and its milliseconds: live for a call of ui.Live, debounce or every for
 // a call of ui.Debounce or ui.Every with a constant duration, rounded as
-// the server rounds it; "" for anything else.
+// the server rounds it, limit for one of ui.TimeLimit, its whole
+// milliseconds, 0 for ui.NoLimit; "" for anything else.
 func (s declSite) shardOption(o ast.Expr) (string, int64) {
 	opt, _ := ast.Unparen(o).(*ast.CallExpr)
 	switch {
@@ -124,7 +125,7 @@ func (s declSite) shardOption(o ast.Expr) (string, int64) {
 		return "", 0
 	case isFuncCall(s.info, opt, uiPath, "Live"):
 		return "live", 0
-	case !isFuncCall(s.info, opt, uiPath, "Debounce", "Every") || len(opt.Args) != 1:
+	case !isFuncCall(s.info, opt, uiPath, "Debounce", "Every", "TimeLimit") || len(opt.Args) != 1:
 		return "", 0
 	}
 	d := s.info.Types[opt.Args[0]].Value
@@ -132,8 +133,15 @@ func (s declSite) shardOption(o ast.Expr) (string, int64) {
 		return "", 0
 	}
 	ns, exact := constant.Int64Val(constant.ToInt(d))
-	if !exact {
+	switch name := funcOf(s.info, opt).Name(); {
+	case !exact:
 		return "", 0
+	case name != "TimeLimit":
+		return strings.ToLower(name), time.Duration(ns).Round(time.Millisecond).Milliseconds()
+	case ns == -1: // ui.NoLimit
+		return "limit", 0
+	case ns < int64(time.Millisecond):
+		return "", 0 // out of range: ui panics at the declaration
 	}
-	return strings.ToLower(funcOf(s.info, opt).Name()), time.Duration(ns).Round(time.Millisecond).Milliseconds()
+	return "limit", time.Duration(ns).Milliseconds()
 }

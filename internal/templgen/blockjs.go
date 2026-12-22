@@ -1,6 +1,7 @@
 package templgen
 
 import (
+	"cmp"
 	"fmt"
 	"go/ast"
 	"go/token"
@@ -669,10 +670,13 @@ func (bb *blockBuilder) switchStatement(n *parser.SwitchExpression, stmt ast.Stm
 		}
 		var tests []string
 		for _, e := range cc.List {
-			v, _ := bb.js(e, true)
+			v := "null" // case nil of an optional tag, as Go compares it
+			if !bb.r.pkg.Info.Types[e].IsNil() || !strings.HasPrefix(transpile.Descriptor(typ), "?") {
+				v, _ = bb.js(e, true)
+			}
 			test, ok := transpile.Equal(typ, t, v)
 			if !ok {
-				bb.failGo(e.Pos(), exprStop+"operator == on "+types.TypeString(typ, bb.r.qualifier)+" is not supported in a reactive expression")
+				bb.failGo(e.Pos(), exprStop+cmp.Or(transpile.PointerComparison(typ), "operator == on "+types.TypeString(typ, bb.r.qualifier)+" is not supported in a reactive expression"))
 				return
 			}
 			tests = append(tests, test)

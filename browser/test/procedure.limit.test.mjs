@@ -13,14 +13,14 @@
 // | ui.Latest: the first call replaced               | only the second can time out          |
 // | an optimistic guess, no answer                   | the value from before the guess       |
 // | the page released, before or with the limit     | nothing                               |
-// | an entry's limit of 100 ms, of no limit          | fails at 100 ms; never, no timer      |
+// | an entry's limit of 100 ms, of no limit (0)      | fails at 100 ms; never, no timer      |
 // | headers answered, the body never ends            | Failed() "timeout"                    |
 // | a leave handler's call after its page left       | its request aborted at 30 s, silently |
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as $ from "../expr.js";
-import { isTimeLimit, procedureEntry, timeLimit, withTimeLimit } from "../policy.js";
+import { isTimeLimit, noTimeLimit, procedureEntry, timeLimit, withTimeLimit, wordLimit } from "../policy.js";
 import { clock } from "./taskEnd.mjs";
 import { captureErrors, reactive, start } from "./testStart.mjs";
 import { fakeFetch, h, makeDocument, on, withWindow } from "./fakeDom.mjs";
@@ -235,10 +235,13 @@ test("an entry's own limit: 100 ms fails at 100 ms, none never fails and sets no
   assert.deepEqual([limited.state.textContent, limited.events], ["false|timeout", [timedOut]]);
   limited.owner.dispose();
 
-  const free = page(t, ["app.save", "drop", -1]);
+  const free = page(t, ["app.save", "drop", 0]);
   free.click();
   await flush();
-  assert.equal(clockOf.live(timeLimit), 0);
+  assert.equal(clockOf.live(timeLimit) + clockOf.live(0), 0, "no timer, not an instant one");
+  mock.timers.tick(10 * 60_000);
+  await flush();
+  assert.deepEqual([free.state.textContent, free.events], ["true|", []], "10 minutes: still pending, nothing failed");
   mock.timers.tick(2 ** 31 - 1);
   await flush();
   assert.deepEqual([free.state.textContent, free.events, free.requests[0].aborted], ["true|", [], false]);
@@ -400,10 +403,11 @@ test("call limits follow the shared table", () => {
       continue;
     }
     const read = procedureEntry(c.value);
-    assert.equal(read.limit, c.value.at(-1), JSON.stringify(c.value));
+    assert.equal(read.limit, wordLimit(c.value.at(-1)), JSON.stringify(c.value));
     assert.deepEqual(procedureEntry(c.value.slice(0, -1).length === 2 && c.value[1] === "overlap" ? c.value[0] : c.value.slice(0, -1)), { ...read, limit: timeLimit });
   }
-  assert.equal(timeLimits.noLimit, -1);
+  assert.equal(timeLimits.noLimit, 0);
+  assert.equal(procedureEntry(["p", "drop", timeLimits.noLimit]).limit, noTimeLimit);
 });
 
 // The helper alone, as other kinds of request will call it: the timer is

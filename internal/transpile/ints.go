@@ -65,7 +65,8 @@ func isRuneOrByte(t types.Type) bool {
 }
 
 // holdsSized reports a value type with a sized integer anywhere inside it:
-// the type itself, a slice's elements or a struct's fields.
+// the type itself, an optional value's, a slice's elements or a struct's
+// fields.
 func holdsSized(t types.Type) bool { return holdsSizedAt(t, 0) }
 
 func holdsSizedAt(t types.Type, depth int) bool {
@@ -75,6 +76,9 @@ func holdsSizedAt(t types.Type, depth int) bool {
 	switch u := types.Unalias(t).Underlying().(type) {
 	case *types.Slice:
 		return holdsSizedAt(u.Elem(), depth+1)
+	case *types.Pointer:
+		// An optional value: a pointer to a scalar.
+		return kindOf(t) == optionalKind && sized(u.Elem())
 	case *types.Struct:
 		for f := range u.Fields() {
 			if !leftOut(f.Type()) && holdsSizedAt(f.Type(), depth+1) {

@@ -74,7 +74,7 @@ func (t *translator) call(c *ast.CallExpr) string {
 				}
 				t.lateWrite(c, sel)
 			}
-			return t.expr(sel.X) + "." + method + "(" + t.args(c.Args) + ")"
+			return t.expr(sel.X) + "." + method + "(" + t.callArgs("", c) + ")"
 		}
 		switch m := t.method(sel, isEvent); {
 		case m == "PreventDefault":

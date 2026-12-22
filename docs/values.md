@@ -2,8 +2,8 @@
 
 Reactive expressions, handlers and the functions they call are translated
 to JavaScript (`docs/expressions.md`, `docs/functions.md`). This file says
-how their values behave on both sides: integers, floats, strings, structs
-and slices. Every rule here gives the same result in the browser as in Go,
+how their values behave on both sides: integers, floats, strings, optional
+values, structs and slices. Every rule here gives the same result in the browser as in Go,
 or is refused when the code is translated.
 
 ## Integers
@@ -73,7 +73,8 @@ by its type, not by its shape: a procedure call's body is an array of
 arguments, one per parameter, each read as its parameter's type
 (`internal/render/values.go`, `DecodeValue`; `browser/wire.js`,
 `encodeArgument`). The vocabulary is `int`, `float64`, `string`, `bool`,
-slices and structs of these, and `*string` as a page parameter.
+the optional values `*int`, `*float64`, `*string`, `*bool`, and slices and
+structs of these.
 
 | Go | JSON | Notes |
 | --- | --- | --- |
@@ -83,14 +84,14 @@ slices and structs of these, and `*string` as a page parameter.
 | `bool` | `true`, `false` | the one scalar that is a JSON value |
 | slice | an array: `["1","2"]`, `[]` | a nil slice is `[]`, so is an empty one; the decoder gives an empty, non-nil slice |
 | struct | an object: `{"Name":"Ann","Age":"30"}` | exactly its exported fields under their Go names, any order; a missing, unknown or repeated field is refused; file fields never travel |
-| `*string` | `null` or a string | a capture only (a page parameter), never in a value |
-| `time.Time`, `int64`, `uint`, `float32`, maps, pointers | none | no wire form: a procedure, shard or signal of that type panics at start (`type time.Time is not a value of the reactive vocabulary`); send `int(t.Unix())` or a string and convert |
+| `*bool`, `*int`, `*float64`, `*string` | `null` or the scalar's form: `true`, `"3"` | anywhere a value goes; each decoded one is a pointer of its own |
+| `time.Time`, `int64`, `uint`, `float32`, maps, other pointers | none | no wire form: a procedure, shard or signal of that type panics at start (`type time.Time is not a value of the reactive vocabulary`); send `int(t.Unix())` or a string and convert |
 
 Numbers are strings because a JSON number is a double: it loses an integer
 beyond 2^53 and cannot say `NaN`, `Infinity` or `-0`. A client that sends
 `21`, `"021"`, `"1e3"` for an int or `1.5` for a float64 gets a 400 naming
 the argument (`argument 1: ...`): the decoder is strict, as the browser's is,
-and `null` is no value but a `*string`'s. A negative number is the same
+and `null` is no value but an optional one's. A negative number is the same
 string with its minus sign. Inside the page's signal table, an HTML
 comment, `-`, `<`, `>` and `&` are written as the escapes `\u002d`, `\u003c`,
 `\u003e` and `\u0026`: JSON reads them as the characters, so a hand-written
@@ -99,9 +100,46 @@ reader that parses the table as JSON needs no special case.
 A hand-written test or client sends `["21","a",true]` for `(int, string,
 bool)`, not `[21,"a",true]`. The forms are pinned by `TestBrowserExamples`,
 `TestCanonicalNumbers` and `TestDecodeIsStrict` (`internal/render`) and
-`browser/test/runtime.types.test.mjs`, `wire.optional.test.mjs`. The wire
+`browser/test/runtime.types.test.mjs`, `wire.optional.test.mjs`; the
+optional values by the table `browser/testdata/optionals.json`, which both
+sides read. The wire
 format is not a compatibility promise (`docs/testing.md`, "What is
 promised"): prefer the test client's helpers to a hand-built body.
+
+## Optional values
+
+`*bool`, `*int`, `*float64` and `*string` are optional values: `nil`, or a
+value (a form's "A choice that must be made", `docs/formfields.md`). The
+browser holds `null` or the scalar, in a struct field, a slice element, a
+signal, a capture, a procedure's argument and result and a resource's
+result alike. `p == nil`, `p != nil`, `*p` (`nil` panics with Go's
+`invalid memory address or nil pointer dereference` on both sides),
+`p != nil && *p`, `*p == 3`, `switch p { case nil: … }` (a statement or a
+template's `switch`), passing `p` on, `nil` as an argument (`r.Get(ctx,
+nil)`) and a zero value (`nil`: a field left out, `var p *bool`,
+`make([]*int, n)`) behave as in Go.
+
+Go's pointer identity never travels, so what would show it is refused:
+
+```
+comparing two optional bools is not supported in a reactive expression: Go compares the pointers; compare each with nil, then their values
+comparing two app.Choice values, which hold optional values, is not supported in a reactive expression: Go compares the pointers inside; compare the fields
+assigning to *p is not supported in a reactive expression
+taking the address of a value is not supported in a reactive expression: the browser holds no pointers; pass the value
+calling new is not supported in a reactive expression
+```
+
+`*p = x`, `*p++` and `*p += 1` are assignments to `*p`; `switch p { case q:
+… }` of two optionals is a comparison of pointers, refused as `==` is.
+
+A pointer to anything else (a struct, a slice, a pointer) and `*float32`
+are no values. A named pointer type (`type P *int`) is none either, on
+both sides: `capturing p of type app.P is not supported in a reactive
+expression; a named pointer type does not travel; use *int`, and the
+server's `type app.P is not a value of the reactive vocabulary: a named
+pointer type does not travel; use *int`. A pointer to `int64` or another
+sized integer follows its scalar: a value of translated code only, never
+on the wire ("Only `int` travels").
 
 ## Floats
 
@@ -186,7 +224,7 @@ so does a slice of it, at a capture, `len`, `range`, a literal or a
 parameter:
 
 ```
-len of []catalog.Post with the field Post.ID of type uuid.UUID is not supported in a reactive expression; the browser holds bools, integers, floats, strings and structs and slices of these: give the template a view type of the fields it reads, a time as an int of milliseconds or a ready string, an id as a string
+len of []catalog.Post with the field Post.ID of type uuid.UUID is not supported in a reactive expression; the browser holds bools, integers, floats, strings, optional ones (*bool, *int, *float64, *string) and structs and slices of these: give the template a view type of the fields it reads, a time as an int of milliseconds or a ready string, an id as a string
 composite literal of type components.PopoverOptions with the field PopoverOptions.Actions of type templ.Component is not supported in a reactive expression; ...
 ```
 

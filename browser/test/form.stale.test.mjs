@@ -38,7 +38,7 @@ test("a submission carries the page's build, and a 412 of another build reloads 
   const quiet = console.error;
   console.error = () => {};
   t.after(() => (console.error = quiet));
-  await boot(doc, async (name) => {
+  const page = await boot(doc, async (name) => {
     if (name === "exprs.js") return { default: {} };
     if (name === "pages.js") return { default: null };
     // Navigation that installs nothing: a module that failed to load would
@@ -46,6 +46,7 @@ test("a submission carries the page's build, and a 412 of another build reloads 
     if (name === "navigate.js") return { install: () => {} };
     throw new Error(`no ${name} in this test`);
   });
+  t.after(() => page?.dispose()); // the submission the reload left ends with its page
   form.dispatchEvent(new SubmitEvent());
   await settle();
   await settle();

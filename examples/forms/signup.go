@@ -10,11 +10,14 @@ import (
 // SignUp is what the form sends: each field's name in the form is its Go
 // name, Address.City for the nested one.
 type SignUp struct {
-	Name     string
-	Age      int
-	Terms    bool
-	Password string
-	Address  struct{ City string }
+	Name string
+	Age  int
+	// Newsletter is nil until the visitor chooses: a bool could not tell "no"
+	// from "not chosen" (docs/formfields.md, "A choice that must be made").
+	Newsletter *bool
+	Terms      bool
+	Password   string
+	Address    struct{ City string }
 }
 
 // signUp checks the input; nothing is stored. Each problem is an error next
@@ -31,6 +34,9 @@ var signUp = ui.NewForm("forms.signUp", func(cx *ui.Cx, in SignUp) error {
 	if in.Age < 13 || in.Age > 150 {
 		errs = append(errs, ui.Invalid("Age", "must be from 13 to 150"))
 	}
+	if in.Newsletter == nil {
+		errs = append(errs, ui.Invalid("Newsletter", "choose yes or no"))
+	}
 	if len(in.Password) < 8 {
 		errs = append(errs, ui.Invalid("Password", "is at least 8 characters"))
 	}
@@ -46,7 +52,11 @@ var signUp = ui.NewForm("forms.signUp", func(cx *ui.Cx, in SignUp) error {
 	if len(errs) > 0 {
 		return errors.Join(errs...)
 	}
-	ui.Flash(cx, "success", "Welcome, "+name+"!")
+	choice := "no"
+	if *in.Newsletter {
+		choice = "yes"
+	}
+	ui.Flash(cx, "success", "Welcome, "+name+"! Newsletter: "+choice)
 	cx.Redirect("/")
 	return nil
 }, ui.Sensitive("Password"))

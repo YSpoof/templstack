@@ -21,6 +21,7 @@ import { afterBindings } from "./reactive.js";
 import { post, redirectOf, shardLimitProblems } from "./procedure.js";
 import { resourceStamp } from "./resource.js";
 import { shardState, signalInfo } from "./wire.js";
+import { limitTimer, noTimeLimit, wordLimit } from "./policy.js";
 
 const shardPath = "/_templstack/shard/";
 
@@ -31,8 +32,15 @@ const shardPath = "/_templstack/shard/";
  * and reports whether nothing was kept (runtime.js); elements() returns the
  * content's top-level elements. It returns queue(), which asks for one
  * request, the instance's timing (shardTiming.js) and ride().
+ *
+ * A request of its own has a time limit (words' limit, policy.js
+ * wordLimit): from its first send until its body is read whole and the
+ * code modules it names are loaded, resends included. Past it the request
+ * is aborted and fails "timeout", as on a network failure. A ride has its
+ * mutation's limit.
  */
 export const shardSend = ({ ctx, name, instance, label, start, end, words, args, replace, elements }) => {
+  const limit = wordLimit(words.get("limit"));
   let controller = null; // of the request under way
   let cancelled = null; // the request cancel stopped, which ends as no failure
   let onFailure = null; // what the next request that fails or is refused calls (failedNext)
@@ -73,7 +81,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
   /**
    * failure marks error with short, the text x.Failed() shows for it.
    */
-  const failure = (short, error) => Object.assign(error, { short });
+  const failure = (short, error) => Object.assign(error ?? new Error(String(error)), { short });
   const network = (error) => {
     throw failure("network", error);
   };
@@ -155,9 +163,10 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     controller?.abort();
     const mine = (controller = new AbortController());
     loadUnderWay = load;
+    let timer = limitTimer(mine, noTimeLimit); // armed once the request is sent
     // Superseded, or the shard's owner was released: the answer sets
-    // nothing and nothing is reported.
-    const superseded = () => controller !== mine || mine.signal.aborted;
+    // nothing and nothing is reported. Its own time limit is a failure.
+    const superseded = () => controller !== mine || (mine.signal.aborted && !timer.fired());
     const body = requestBody();
     const stamp = resourceStamp(ctx); // the resources refreshed after this send keep their refresh's value
     // A request the server would refuse is not sent: the content stays as it
@@ -182,6 +191,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       return;
     }
     overLimit.clear();
+    timer = limitTimer(mine, through === undefined ? limit : noTimeLimit);
     // A ride's answer may carry no content of the instance: its arguments
     // cover no change.
     sentArgs = through === undefined ? JSON.stringify(body.args) : null;
@@ -207,7 +217,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
           throw error;
         });
       };
-      const response = await reread(attempt, mine.signal).catch(network);
+      const response = await timer.bound(reread(attempt, mine.signal)).catch(network);
       // A ride released without an answer: the instance ends as it was.
       if (response === null) {
         ok = true;
@@ -232,6 +242,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
         // A refused destination was reported once; the same answer again
         // is not.
         if (to === refusedTo) return;
+        timer.clear();
         handOver(start, done); // the navigation's mark takes over
         if ((await follow(to, { replace: true, external: true, redirect: true })) === false) refusedTo = to;
         return;
@@ -246,16 +257,18 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
         return;
       }
       if (mediaType(response) !== "text/html") throw failure("malformed response", new Error(`status ${response.status} without HTML`));
-      const html = await response.text().catch(network);
+      const html = await timer.bound(response.text()).catch(network);
       if (superseded()) return;
       try {
         const token = responseToken(response, name, ctx.dev);
-        // The code modules the answer names load first (code.js).
-        const code = loadAnswerCode(ctx.document ?? ownerDocument(start), html, token);
+        // The code modules the answer names load first (code.js); the
+        // wait ends with the request.
+        const code = loadAnswerCode(ctx.document ?? ownerDocument(start), html, token, mine.signal);
         if (code !== null) {
-          await code;
+          await timer.bound(code);
           if (superseded()) return;
         }
+        timer.clear(); // read whole: the hold and the swap take no part of it
         // A listener of templstack:beforeshard may hold an answer that
         // changes the page (shardHold.js); without a hold it goes on in this
         // task. A held answer stays pending and is dropped as a superseded
@@ -287,17 +300,19 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
         }
       } catch (error) {
         // A valid answer the browser could not put on the page (its end
-        // comment was moved, say): not a malformed response.
-        throw failure("update failed", error);
+        // comment was moved, say): not a malformed response. A code module
+        // that did not load in time (code.js codeLimit) is a timeout.
+        throw error?.short === "timeout" ? error : failure("update failed", error);
       }
       poll = pollHeaderOf(response);
       state.ended("");
       ok = true;
     } catch (error) {
       if (superseded()) return;
-      state.ended((failed = error.short ?? "malformed response"));
+      state.ended((failed = timer.fired() ? "timeout" : (error.short ?? "malformed response")));
       console.error(`templstack: shard ${name} failed`, error);
     } finally {
+      timer.clear();
       if (controller === mine) {
         controller = null;
         if (!ok) sentArgs = null;
@@ -328,7 +343,8 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
         announce(start, "templstack:shard", { name, instance, elements: shown });
         announceContent(start, "shard", shown, { name, instance });
       }
-      if (failed !== null) announceFailure(start, "shard", name, status, failed);
+      // A timeout reports no status: the answer did not arrive whole.
+      if (failed !== null) announceFailure(start, "shard", name, failed === "timeout" ? 0 : status, failed);
     }
   };
 

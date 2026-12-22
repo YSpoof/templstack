@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { settle } from "./taskEnd.mjs";
 import { captureErrors, start } from "./testStart.mjs";
 import { comment, fakeFetch, makeDocument } from "./fakeDom.mjs";
+import { releaseEach } from "./testStart.mjs";
+
+releaseEach(); // a request left unanswered ends with its page
 
 const reactive = (ref, payload) => [comment(`ts$ ${ref} ${JSON.stringify(payload)}`), "x", comment("/ts$")];
 const table = { c: [[(a) => a.get(), "s"]], ab12: [[(a) => a.get(), "s"]] };

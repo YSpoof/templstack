@@ -18,6 +18,7 @@ func TestResourceSources(t *testing.T) {
 		reactive bool
 	}{
 		"resourceGet":       {`(posts, page) => posts.get(page.get())`, true},
+		"resourceNil":       {`(picks) => $.add(picks.get(null, 1n), picks.get(null, 2n))`, true},
 		"resourceConstant":  {`(quote) => quote.get().Title`, true},
 		"resourceLen":       {`(posts) => $.length(posts.get(1n))`, true},
 		"resourceConsumed":  {`(posts, page) => posts.get(page.get())`, true},

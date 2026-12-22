@@ -17,6 +17,7 @@ import (
 // a type descriptor and encoded as JSON. browser/wire.js is the other side.
 //
 //	type  = "i" | "f" | "t" | "b"           int, float64, string, bool
+//	      | "?" ( "i" | "f" | "t" | "b" )    optional value: *int, *float64, *string, *bool
 //	      | "[" type "]"                     slice
 //	      | "{" [ field { "," field } ] "}"  struct, fields in declaration order
 //	field = name ":" type
@@ -24,8 +25,10 @@ import (
 // An int is a decimal string, a float64 a number string as FloatEntry writes
 // it, a string a string, a bool a boolean, a slice an array (a nil slice
 // too) and a struct an object holding exactly its fields under their Go
-// names. Numbers travel as strings because JSON numbers lose 64-bit
-// integers and cannot say NaN. A struct's file and stored file fields never
+// names, an optional value null for nil and its scalar otherwise. Numbers
+// travel as strings because JSON numbers lose 64-bit integers and cannot
+// say NaN. A pointer's identity never travels: each optional value decodes
+// to a pointer of its own. A struct's file and stored file fields never
 // travel (leftOut): it travels without them, as if it had none.
 
 // maxValueDepth bounds how deeply structs and slices nest: at most this
@@ -75,6 +78,18 @@ func descriptorAt(t reflect.Type, depth int) (string, error) {
 		return "f", nil
 	case reflect.String:
 		return "t", nil
+	case reflect.Pointer:
+		// An optional value: nil or a pointer to a scalar, of no name, as
+		// the translator holds it.
+		if t.Name() != "" {
+			return "", fmt.Errorf("type %s is not a value of the reactive vocabulary: a named pointer type does not travel; use *%s", t, t.Elem())
+		}
+		switch t.Elem().Kind() {
+		case reflect.Bool, reflect.Int, reflect.Float64, reflect.String:
+			d, err := descriptorAt(t.Elem(), depth)
+			return "?" + d, err
+		}
+		return "", fmt.Errorf("type %s is not a value of the reactive vocabulary%s", t, convertClause(t.Elem()))
 	case reflect.Slice:
 		elem, err := descriptorAt(t.Elem(), depth+1)
 		return "[" + elem + "]", err
@@ -160,6 +175,11 @@ func appendEncoded(dst []byte, v reflect.Value) []byte {
 	case reflect.Float64:
 		dst, _ = jsontext.AppendQuote(dst, FloatEntry(v.Float()))
 		return dst
+	case reflect.Pointer:
+		if v.IsNil() {
+			return append(dst, "null"...)
+		}
+		return appendEncoded(dst, v.Elem())
 	case reflect.Slice:
 		dst = append(dst, '[')
 		for i := range v.Len() {
@@ -208,12 +228,14 @@ func TypedValue(v reflect.Value) ([]any, error) {
 const maxValueElements = 100_000
 
 // DecodeValue reads raw as a value of type t. It is strict, as the browser
-// is: a JSON value of the wrong kind, null, a number that is not in the
-// canonical form or outside its type, a missing, unknown or repeated struct
-// field, invalid UTF-8 and data after the value are errors. Struct fields
-// may come in any order. An empty array is an empty, non-nil slice. The
-// value is read in one pass from one decoder; nesting is bounded by the
-// type, which Descriptor limits, and size by maxValueElements.
+// is: a JSON value of the wrong kind, null where no optional value is, a
+// number that is not in the canonical form or outside its type, a missing,
+// unknown or repeated struct field, invalid UTF-8 and data after the value
+// are errors. Struct fields may come in any order. An empty array is an
+// empty, non-nil slice; an optional value is nil or a new pointer, shared
+// with nothing. The value is read in one pass from one decoder; nesting is
+// bounded by the type, which Descriptor limits, and size by
+// maxValueElements.
 func DecodeValue(raw jsontext.Value, t reflect.Type) (reflect.Value, error) {
 	if _, err := Descriptor(t); err != nil {
 		return reflect.Value{}, err
@@ -275,6 +297,15 @@ func (d *decoder) value(out reflect.Value) error {
 		return err
 	}
 	kind := tok.Kind()
+	if out.Kind() == reflect.Pointer {
+		// An optional value: null is nil, anything else its scalar.
+		if kind == 'n' {
+			out.SetZero()
+			return nil
+		}
+		out.Set(reflect.New(out.Type().Elem()))
+		out = out.Elem()
+	}
 	if kind == 'n' {
 		return errNull
 	}

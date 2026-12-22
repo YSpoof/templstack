@@ -29,8 +29,9 @@ var Rows = ui.NewResource1("pages.rows", func(cx *ui.Cx, n int) ([]Row, error) {
 // Count is a count of rows.
 var Count = ui.NewResource0("pages.count", func(cx *ui.Cx) (int, error) { return 42, nil })
 
-// Rename returns its argument renamed.
-var Rename = ui.NewProc1("pages.rename", func(cx *ui.Cx, s string) string { return "renamed " + s })
+// Rename returns its argument renamed. It has no time limit, so the page's
+// table, also where a comment carries it, names a procedure without one.
+var Rename = ui.NewProc1("pages.rename", func(cx *ui.Cx, s string) string { return "renamed " + s }, ui.TimeLimit(ui.NoLimit))
 
 // Echo writes its arguments back.
 var Echo = ui.NewResource2("pages.echo", func(cx *ui.Cx, s string, n int) (string, error) { return s + "/" + strconv.Itoa(n), nil })

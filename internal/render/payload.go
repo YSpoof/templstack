@@ -61,9 +61,11 @@ func ValidEventName(name string) bool {
 }
 
 // CommentEscaper makes a JSON payload safe inside an HTML comment. The
-// replaced characters occur only inside JSON strings, because numbers travel
-// as strings and signal identities are non-negative, so the \u escapes are
-// valid JSON and the comment cannot be ended or nested early.
+// replaced characters occur only inside JSON strings, because the numbers of
+// values travel as strings and every bare number a payload writes is
+// non-negative (identities, generations, limits: no time limit is 0,
+// WireLimit), so the \u escapes are valid JSON and the comment cannot be
+// ended or nested early.
 var CommentEscaper = strings.NewReplacer("-", `\u002d`, "<", `\u003c`, ">", `\u003e`, "&", `\u0026`)
 
 // Payload writes captures as the JSON array of the wire format, one entry
@@ -73,9 +75,9 @@ var CommentEscaper = strings.NewReplacer("-", `\u002d`, "<", `\u003c`, ">", `\u0
 // stream declared with ui.Restart, [name, policy, SHARDS] for one declared
 // with ui.Refreshes) or a shard, the name for a resource ([NAME, WORD...]
 // with the words of its options), [NAME, ERRORS] for a
-// form (FormCapture), [NAME, KEY, ERRORS] for an instance with a key, null
-// or the string for a *string, and the encoded value (EncodeValue) for any
-// other value. A derived value reached several times is written in full
+// form (FormCapture), [NAME, KEY, ERRORS] for an instance with a key, and
+// the encoded value (EncodeValue) for any other value, null for a nil
+// optional value. A derived value reached several times is written in full
 // once. A procedure, stream, shard, resource or form of no name, a handle
 // left at its zero value (an options field a caller leaves out), is null:
 // the browser reads its state as the server does, nothing pending and
@@ -206,14 +208,6 @@ func (w writer) entry(c any) (any, error) {
 		}
 		return full()
 	}
-	if p, ok := c.(*string); ok {
-		// An optional string, a page's *string parameter (type ?t): null
-		// for nil.
-		if p == nil {
-			return nil, nil
-		}
-		return EncodeValue(reflect.ValueOf(*p))
-	}
 	if c == nil {
 		return nil, fmt.Errorf("nil is not a value of the reactive vocabulary")
 	}
@@ -225,8 +219,8 @@ func (w writer) entry(c any) (any, error) {
 // travels beside it. What comes after the policy has it written, overlap
 // for the default: a restarting stream's mark, or the shards a procedure
 // declares with ui.Refreshes and fourth its resources ([] shards then for
-// none). A declared time limit comes last, its whole milliseconds, -1
-// for none: the policy is written then too.
+// none). A declared time limit comes last, its whole milliseconds, 0 for
+// none (WireLimit): the policy is written then too.
 func procEntry(name string) any {
 	policy := ProcPolicy(name)
 	written := cmp.Or(policy, "overlap")
@@ -243,7 +237,7 @@ func procEntry(name string) any {
 		entry = []any{name, written}
 	}
 	if limit := ProcTimeLimit(name); limit != 0 {
-		return append(entry, limit)
+		return append(entry, WireLimit(limit))
 	}
 	if len(entry) == 2 && policy == "" {
 		return name
@@ -255,6 +249,12 @@ func procEntry(name string) any {
 // (ui.TimeLimit) in whole milliseconds, -1 for none, 0 for the browser's
 // default, which travels as nothing.
 var ProcTimeLimit = func(name string) int64 { return 0 }
+
+// WireLimit returns the time limit ms, declared, as ProcTimeLimit and
+// FormTimeLimit return it, as every payload and marker writes it: 0 for
+// none (-1), since no payload carries a negative number (CommentEscaper).
+// The browser reads it back in one place (policy.js wordLimit).
+func WireLimit(ms int64) int64 { return max(ms, 0) }
 
 // signal returns the signal entry [id, TYPE, value] of identity id; kind
 // says in the error what holds the value.

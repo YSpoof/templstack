@@ -6,6 +6,7 @@
 // browser/testdata/direct.json.
 
 import { keepaliveTake } from "./procedure.js";
+import { limitTimer, noTimeLimit, timeLimit } from "./policy.js";
 
 /**
  * directLimits are the runtime's limits of direct uploads; the tests
@@ -135,30 +136,42 @@ export const uploadDirect = async ({ entries, fields, url, ctx, answerOf, state,
   };
   /**
    * hook sends a hook request and reads its answer: a 200's object, else
-   * as answerOf does. keepalive is set for the abort that outlives the
-   * uploads, without their signal.
+   * as answerOf does, within the runtime's time limit: past it the request
+   * is aborted and fails "timeout". keepalive is set for the abort that
+   * outlives the uploads, without their signal and without a limit.
    */
   const hook = async (word, body, keepalive = null) => {
     const lasting = keepalive !== null;
     if (!lasting) signal.throwIfAborted();
-    const response = await ctx.fetch(hookUrl(word), {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Templstack-Request": "1" },
-      body: JSON.stringify(body),
-      mode: "same-origin",
-      credentials: "same-origin",
-      redirect: "error",
-      ...(lasting ? { keepalive } : { signal }),
-    });
-    if (response.status !== 200) return answerOf(response);
-    let answer;
+    const timed = new AbortController();
+    const both = AbortSignal.any([signal, timed.signal]); // the uploads' end, or the limit
+    const timer = limitTimer({ signal: both, abort: () => timed.abort() }, lasting ? noTimeLimit : timeLimit);
     try {
-      answer = await response.json();
-    } catch {
-      throw malformed();
+      const response = await timer.bound(
+        ctx.fetch(hookUrl(word), {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Templstack-Request": "1" },
+          body: JSON.stringify(body),
+          mode: "same-origin",
+          credentials: "same-origin",
+          redirect: "error",
+          ...(lasting ? { keepalive } : { signal: both }),
+        }),
+      );
+      if (response.status !== 200) return await timer.bound(answerOf(response));
+      let answer;
+      try {
+        answer = await timer.bound(response.json());
+      } catch (error) {
+        throw error?.short === "timeout" ? error : malformed();
+      }
+      if (answer === null || typeof answer !== "object") throw malformed();
+      return answer;
+    } catch (error) {
+      throw timer.fired() ? Object.assign(new Error(`upload hook ${word}: no answer within ${timeLimit} ms`), { short: "timeout", cause: error }) : error;
+    } finally {
+      timer.clear();
     }
-    if (answer === null || typeof answer !== "object") throw malformed();
-    return answer;
   };
   const files = []; // the files to upload, in form order
   const tokens = new Map(); // entry index -> stored token
@@ -180,7 +193,7 @@ export const uploadDirect = async ({ entries, fields, url, ctx, answerOf, state,
       done += value.size;
       continue;
     }
-    files.push({ i, field, file: value, urls: [], tags: [], left: 0, signing: null, completed: false, failed: uploadFailed });
+    files.push({ i, field, file: value, urls: [], tags: [], left: 0, signing: null, lapsed: null, completed: false, failed: uploadFailed });
   }
   report();
   const fail = (errors) => {
@@ -200,15 +213,23 @@ export const uploadDirect = async ({ entries, fields, url, ctx, answerOf, state,
   };
   /**
    * sign asks URLs for the next parts of f, which come in order: the
-   * parts after f.urls, one request at a time per file.
+   * parts after f.urls, one request at a time per file. A sign past its
+   * time limit is never sent again: f keeps its rejection for every later
+   * call (a read-ahead's included).
    */
   const sign = (f) => {
+    if (f.lapsed !== null) return Promise.reject(f.lapsed);
     if (f.signing === null && f.urls.length < f.parts) {
       const first = f.urls.length + 1;
       const parts = Array.from({ length: Math.min(directLimits.signBatch, f.parts - first + 1) }, (_, j) => first + j);
-      f.signing = signParts(f, parts).finally(() => {
-        f.signing = null;
-      });
+      f.signing = signParts(f, parts)
+        .catch((error) => {
+          if (error?.short === "timeout") f.lapsed = error;
+          throw error;
+        })
+        .finally(() => {
+          f.signing = null;
+        });
     }
     return f.signing ?? Promise.resolve();
   };

@@ -3,7 +3,7 @@
 // limits. The numbers and the rules of the values are pinned by
 // testdata/preload.json.
 
-import { call, get, getAttribute, hasAttribute, listen, localName, ownerDocument, parseUrl } from "./dom.js";
+import { call, elementNode, get, getAttribute, has, hasAttribute, listen, localName, nodeType, ownerDocument, parseUrl } from "./dom.js";
 
 const preloadAttribute = "data-templstack-preload";
 export const prefetchDelay = 80; // ms a pointer or a keyboard focus rests on a link
@@ -19,14 +19,49 @@ const cacheLifetime = 30_000; // ms
 export const withoutHash = (url) => url.href.replace(/#.*$/, "");
 
 /**
+ * targetOf returns the node a link lookup for event starts from: the first
+ * link in its composed path, which lists the real target's ancestors in the
+ * flat tree (through open shadow roots, and from slotted content through
+ * its slot, so to a shadow link around that slot); else the path's first
+ * node; else the event's target.
+ */
+export const targetOf = (event) => {
+  const path = typeof event.composedPath === "function" ? event.composedPath() : [];
+  // nodeType read plainly: the window, a document and a shadow root are
+  // passed over without a lookup; a name that clobbers it (a form's field,
+  // the window's named element) can only pass over a node that is no link.
+  return path.find((node) => node.nodeType === elementNode && call(node, "matches", "a[href], area[href]")) ?? path[0] ?? event.target;
+};
+
+// fragmentNode is the nodeType of a shadow root (a DocumentFragment).
+const fragmentNode = 11;
+
+/**
+ * closestAcross is el's closest(selector) that goes on from a shadow root
+ * to its host, as a composed event does: an ancestor outside the shadow
+ * tree counts. Only a fragment's host is crossed: a detached link is its
+ * own root, whose host is a part of its URL.
+ */
+export const closestAcross = (el, selector) => {
+  let node = el;
+  while (node) {
+    const found = call(node, "closest", selector);
+    if (found !== null) return found;
+    const root = has(node, "getRootNode") ? call(node, "getRootNode") : null;
+    node = root !== null && nodeType(root) === fragmentNode && has(root, "host") ? get(root, "host") : null;
+  }
+  return null;
+};
+
+/**
  * preloadOf returns the data-templstack-preload that applies to el: "off"
  * when el or any ancestor carries off, else the value on the nearest element
  * that carries the attribute, or null. Off cannot be undone below it: data
  * inside a part of the page marked off could carry hover.
  */
 export const preloadOf = (el) => {
-  if (call(el, "closest", `[${preloadAttribute}=off]`) !== null) return "off";
-  const found = call(el, "closest", `[${preloadAttribute}]`);
+  if (closestAcross(el, `[${preloadAttribute}=off]`) !== null) return "off";
+  const found = closestAcross(el, `[${preloadAttribute}]`);
   return found === null ? null : getAttribute(found, preloadAttribute);
 };
 
@@ -300,11 +335,12 @@ export const createPrefetch = (document, { active, linkOf, prefetchable, address
   };
 
   listen(document, "pointerover", (event) => {
-    const link = linkOf(event.target);
+    const target = targetOf(event);
+    const link = linkOf(target);
     if (link?.element === hovered) return;
     clearTimeout(hoverTimer);
     hovered = link?.element ?? null;
-    if (allowed(event.target, "pointer") !== null) hoverTimer = setTimeout(() => fire(link.element, "pointer"), prefetchDelay);
+    if (allowed(target, "pointer") !== null) hoverTimer = setTimeout(() => fire(link.element, "pointer"), prefetchDelay);
   });
 
   listen(document, "pointerout", (event) => {
@@ -322,18 +358,18 @@ export const createPrefetch = (document, { active, linkOf, prefetchable, address
     (event) => {
       if (event.button !== 0 || !["mouse", "pen"].includes(event.pointerType)) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      fire(event.target, "press");
+      fire(targetOf(event), "press");
     },
     { passive: true },
   );
 
   // A touch is about to become a click: no delay.
-  listen(document, "touchstart", (event) => fire(event.target, "touch"), { passive: true });
+  listen(document, "touchstart", (event) => fire(targetOf(event), "touch"), { passive: true });
 
   // Only a focus the keyboard gave: a pointer's is followed by its click.
   listen(document, "focusin", (event) => {
     clearTimeout(focusTimer);
-    const link = allowed(event.target, "focus");
+    const link = allowed(targetOf(event), "focus");
     if (link !== null && call(link.element, "matches", ":focus-visible")) focusTimer = setTimeout(() => fire(link.element, "focus"), prefetchDelay);
   });
   listen(document, "focusout", () => clearTimeout(focusTimer));

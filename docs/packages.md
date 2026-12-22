@@ -47,10 +47,10 @@ digest.
   it when its fallback nears the viewport, and `Refresh`, in event handlers and `Effect`
   functions; `Shard` is any of them, and `Refreshable` is
   a `Shard` or a resource, what `Cx.Refresh` and `Refreshes` take in a procedure
-  (`docs/shardoptions.md`). `ResourceOption`, made by `Debounce(d)` and
-  `Live(...LiveOption)`, is passed after the function to `NewResource0` to
-  `NewResource3` (`docs/resources.md`, "Live"). `ShardOption`, made by `Debounce(d)`, `Every(d)` and
-  `Live(...LiveOption)`, is passed after the function to `NewShard0` to
+  (`docs/shardoptions.md`). `ResourceOption`, made by `Debounce(d)`,
+  `Live(...LiveOption)` and `TimeLimit(d)`, is passed after the function to `NewResource0` to
+  `NewResource3` (`docs/resources.md`, "Live"). `ShardOption`, an interface made by `Debounce(d)`, `Every(d)`,
+  `Live(...LiveOption)` and `TimeLimit(d)` (`docs/timelimits.md`), is passed after the function to `NewShard0` to
   `NewShard3` (`docs/shardoptions.md`); `Reconnect(d) LiveOption`, `d` from 1 s
   to 30 s, bounds the wait of a page after a lost live connection (default
   30 s).
@@ -97,8 +97,9 @@ digest.
   (a `RefreshOption`, also a `FormOption`), the shards and resources whose
   new content the answer may carry (`docs/singleflight.md`), and the call policy, `CallPolicy`
   with `Overlap` (default), `Drop`, `Latest`, `Queue` (`docs/server.md`);
-  `TimeLimit` (a `LimitOption`), how long the browser waits for a call's
-  answer, 30 s by default, `NoLimit` for no limit (`docs/timelimits.md`).
+  `TimeLimit` (a `LimitOption`, also a `FormOption`, `ResourceOption` and
+  `ShardOption`), how long the browser waits for a request's answer, 30 s by
+  default, `NoLimit` for no limit (`docs/timelimits.md`).
   Events: `Cx.Emit` (`docs/server.md`). Server events: `Event` (a string
   type), `NewEvent(name string, options ...LiveOption) Event`, with at most
   one `Audience` and one `Reconnect`; `Emit(ev Event, detail string)` to
@@ -120,7 +121,7 @@ digest.
   for live values, so the name must differ per visitor and change at every
   sign-in and sign-out (`docs/layouts.md`).
   Forms: `NewForm` with `FormOption` and its values `Refreshes`
-  (`docs/singleflight.md`), `UploadLimit`,
+  (`docs/singleflight.md`), `TimeLimit` (`docs/timelimits.md`), `UploadLimit`,
   `Sensitive` (fields never given back, `docs/forms.md`) and
   `Direct` (`DirectUpload` with `Begin`, `Sign`, `Complete`, `Abort`;
   `FileInfo`, `Parts`; a stored file field is a `StoredFile` or a slice of
@@ -260,3 +261,4 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | `Frames[V](a) ([]V, bool)` | a stream's values and whether it failed (`["fail"]` or `["shutdown"]`) |
 | `SubmitOption`: `InPlace()`, `File(field, name, content)`, `FileType(field, name, type, content)` | the runtime's submission; a file, its type from the extension or stated |
 | `SubmitOption`: `Direct(field, filename, content)`, `Stored(field, ref, name, typ, size)` | a stored file of a form with `ui.Direct`: uploaded through the hooks to URLs the test serves, or its token sealed (`docs/directuploads.md`) |
+| `SubmitOption`: `StoredExpired(field, ref, name, typ, size)`, `StoredAsText(field, text)` | a stored file field's expired token, or its text as without JavaScript: the field errors `ui.UploadExpired` and `ui.UploadNeedsScript` |

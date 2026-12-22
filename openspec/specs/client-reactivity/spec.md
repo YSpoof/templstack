@@ -1243,8 +1243,10 @@ page renders with `ui.Flashed`.
 run its function for each failed request the runtime announces while the
 element's part lives, after `Failed()` is set, `Pending()` ended and the
 policy turn ended, and after the document's listeners of `templstack:error`.
-`f.Kind`, `f.Name`, `f.Status` (an `int`, 0 without an answer) and `f.Reason`
-SHALL be the event's fields.
+`f.Kind`, `f.Name`, `f.Status` (an `int`, 0 without an answer, and 0 for a
+`timeout` whatever arrived before it) and `f.Reason` (`status N`, `network`,
+`timeout`, `malformed response`, `too large` and the others of the request's
+kind) SHALL be the event's fields.
 
 #### Scenario: Procedure answered 500
 - **WHEN** a page has `{ on.Failure(func(f on.RequestFailure) { msg.Set(f.Name + " " + Format(f.Status)) })... }` and a call of `posts.remove` is answered with status 500

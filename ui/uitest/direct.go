@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"time"
 
 	"github.com/yspoof/templstack/ui/internal/link"
 )
@@ -13,14 +14,18 @@ import (
 // Direct uploads (ui.Direct): the options that put a stored file in a
 // submission, by uploading it as the runtime does or by sealing its token.
 
-// stored is a stored file of a submission: a file to upload (Direct), or
-// one uploaded already (Stored).
+// stored is a stored file of a submission: a file to upload (Direct), one
+// uploaded already (Stored, StoredExpired), or the text a browser without
+// JavaScript sends (StoredAsText).
 type stored struct {
-	field string
-	file  *upload // Direct's
-	// Stored's.
+	option string // its name, for a failure
+	field  string
+	file   *upload // Direct's
+	// The others'.
 	ref, name, typ string
 	size           int64
+	expires        time.Time // StoredExpired's; zero for a fresh token
+	text           *string   // StoredAsText's
 }
 
 // Direct uploads the file filename holding content to the stored file
@@ -48,34 +53,61 @@ func Direct(field, filename string, content []byte) SubmitOption {
 // them, and no hook runs. A field that is no stored file field of the form
 // fails the test.
 func Stored(field, ref, name, typ string, size int64) SubmitOption {
-	f := stored{field: field, ref: ref, name: name, typ: typ, size: size}
+	return storedOption(stored{option: "uitest.Stored", field: field, ref: ref, name: name, typ: typ, size: size})
+}
+
+// StoredExpired is Stored with a token whose life has ended: the
+// submission gets the field error ui.UploadExpired, worded by
+// ui.ProblemText, and the form's function does not run.
+func StoredExpired(field, ref, name, typ string, size int64) SubmitOption {
+	return storedOption(stored{option: "uitest.StoredExpired", field: field, ref: ref, name: name, typ: typ, size: size, expires: time.Unix(1, 0)})
+}
+
+// StoredAsText puts text in the submission as the value of the stored file
+// field field, as a browser without JavaScript sends the chosen file's
+// name: the submission gets the field error ui.UploadNeedsScript, worded
+// by ui.ProblemText, and the form's function does not run. A field that is
+// no stored file field of the form fails the test.
+func StoredAsText(field, text string) SubmitOption {
+	return storedOption(stored{option: "uitest.StoredAsText", field: field, text: &text})
+}
+
+// storedOption returns the option that adds f to a submission.
+func storedOption(f stored) SubmitOption {
 	return SubmitOption{func(s *submission) { s.stored = append(s.stored, f) }}
 }
 
-// withStored returns a copy of values with the stored token of each stored
-// file of s added, for the form name, which posts to target, or the answer
-// of a hook that refused one with field errors.
+// withStored returns a copy of values with the value of each stored file
+// of s added, for the form name, which posts to target, or the answer of a
+// hook that refused one with field errors.
 func (c *Client) withStored(values url.Values, target, name string, s submission) (url.Values, *Answer) {
 	c.t.Helper()
 	out := url.Values{}
 	for key, list := range values {
 		out[key] = slices.Clone(list)
 	}
+	key := ""
+	if u, err := url.Parse(target); err == nil {
+		key = u.Query().Get("_key")
+	}
 	for _, f := range s.stored {
-		token := ""
-		if f.file == nil {
-			var err error
-			key := ""
-			if u, err := url.Parse(target); err == nil {
-				key = u.Query().Get("_key")
+		var value string
+		if f.file != nil {
+			if a := c.uploadDirect(target, f, &value); a != nil {
+				return nil, a
 			}
-			if token, err = link.SealStored(name, key, f.field, f.ref, f.name, f.typ, f.size); err != nil {
-				c.t.Fatalf("uitest.Stored: %v", err)
+		} else {
+			// Sealing checks the field, StoredAsText's too.
+			token, err := link.SealStored(name, key, f.field, f.ref, f.name, f.typ, f.size, f.expires)
+			if err != nil {
+				c.t.Fatalf("%s: %v", f.option, err)
 			}
-		} else if a := c.uploadDirect(target, f, &token); a != nil {
-			return nil, a
+			value = token
+			if f.text != nil {
+				value = *f.text
+			}
 		}
-		out.Add(f.field, token)
+		out.Add(f.field, value)
 	}
 	return out, nil
 }

@@ -16,7 +16,7 @@ import (
 )
 
 // SubmitOption is an option of Client.Submit: InPlace, File, FileType,
-// Direct or Stored.
+// Direct, Stored, StoredExpired or StoredAsText.
 type SubmitOption struct {
 	apply func(*submission)
 }
@@ -71,7 +71,8 @@ func FileType(field, filename, contentType string, content []byte) SubmitOption 
 // input cannot, such as "abc" for an int. A form with a file field is sent
 // as multipart/form-data, a file field without File as the empty part a
 // browser sends; any other form URL-encoded. A stored file field (ui.Direct)
-// without Direct or Stored is sent empty. form may be an instance,
+// without Direct, Stored, StoredExpired or StoredAsText is not sent, as
+// the runtime sends no file chosen. form may be an instance,
 // f.At(key): the submission carries its key.
 func (c *Client) Submit(page string, form any, values url.Values, options ...SubmitOption) *Answer {
 	c.t.Helper()
@@ -83,7 +84,7 @@ func (c *Client) Submit(page string, form any, values url.Values, options ...Sub
 	var s submission
 	for _, o := range options {
 		if o.apply == nil {
-			c.t.Fatalf("uitest.Submit: an option not made by InPlace, File, FileType, Direct or Stored")
+			c.t.Fatalf("uitest.Submit: an option not made by InPlace, File, FileType, Direct, Stored, StoredExpired or StoredAsText")
 		}
 		o.apply(&s)
 	}

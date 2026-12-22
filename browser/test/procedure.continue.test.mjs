@@ -11,6 +11,9 @@ import "./fakeDomExtra.mjs";
 import { flush, realEvents, shard, trigger } from "./frameworkEventsFake.mjs";
 import { after } from "../device.js";
 import { install, intersect } from "./fakeObservers.mjs";
+import { releaseEach } from "./testStart.mjs";
+
+releaseEach(); // a request left unanswered ends with its page
 
 const seen = [];
 const table = {

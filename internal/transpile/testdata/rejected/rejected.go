@@ -15,7 +15,7 @@ var (
 	items  []string
 	table  map[string]int
 	point  struct{ x int }
-	ptr    *int
+	ptr    **int
 	value  any
 	ch     chan int
 	small  int32
@@ -43,7 +43,7 @@ var Types = []any{
 	func() int { return table["a"] },                 // want "indexing a map[string]int"
 	func() int { return point.x },                    // want "reading a field of struct{x int} with the unexported field x of struct{x int}"
 	func(p struct{ x int }) {},                       // want "parameter of type struct{x int} with the unexported field x"
-	func() int { return *ptr },                       // want "pointer dereference"
+	func() int { return **ptr },                      // want "pointer dereference"
 	func() any { return value },                      // want "result of type any"
 	func() int { return value.(int) },                // want "type assertion"
 	func() { ch <- 1 },                               // want "send statement"
@@ -58,7 +58,7 @@ var Types = []any{
 	func() bool { return id64 == 0 },                 // want "capturing id64 of type int64 is not supported in a reactive expression; use int and convert at the boundary, as int(id)"
 	func() bool { return list.Get() == nil },         // want "nil"
 	func(a, b rx.Signal[int]) bool { return a == b }, // want "operator == on rx.Signal[int]"
-	func() { var p *int; _ = p },                     // want "var of type *int"
+	func() { var p **int; _ = p },                    // want "var of type **int"
 	func() { _ = float32(1) },                        // want "a constant of type float32 is not supported in a reactive expression; use float64"
 	func() [1]int { return [1]int{1} },               // want "result of type [1]int"
 	func(g func()) bool { return g == nil },          // want "nil"

@@ -512,12 +512,32 @@ failure SHALL fail the test, naming the step.
 ### Requirement: Stored files in a submission
 `uitest.Stored(field, ref, name, typ, size)` SHALL send a stored token for
 the field sealed as the framework seals one, so a test reaches the form's
-function without a store. A stored field without either option SHALL be
-sent empty.
+function without a store. `uitest.StoredExpired(field, ref, name, typ, size)`
+SHALL send one whose life has ended: the submission SHALL be answered with the
+field error `ui.UploadExpired`, worded by `ui.ProblemText`, and the form's
+function SHALL NOT run. `uitest.StoredAsText(field, text)` SHALL send `text` as
+the field's value, as a browser without JavaScript sends the chosen file's
+name: the submission SHALL be answered with the field error
+`ui.UploadNeedsScript`, worded by `ui.ProblemText`, and the function SHALL NOT
+run. A field that is no stored file field of the form SHALL fail the test,
+naming the option and the field. A stored field without any of these options
+and without `uitest.Direct` SHALL NOT be sent.
 
 #### Scenario: The function alone
 - **WHEN** a test submits with `uitest.Stored("Cover", "asset-1", "a.png", "image/png", 3)`
 - **THEN** the function receives `Cover` with those values and no hook runs
+
+#### Scenario: A token that expired
+- **WHEN** a test submits in place with `uitest.StoredExpired("Cover", "asset-1", "a.png", "image/png", 3)`, then for an instance with a fresh `uitest.Stored` for `Cover` and an expired one for `Files`, then as a document, with a function that words `UploadExpired`
+- **THEN** each answer is 422, its `FormErrors` hold only the expired field's text (`Cover`, `Files`, and for the document the function was told `Cover` and `UploadExpired`), and the form's function did not run (`ui/uitest` `TestStoredExpired`)
+
+#### Scenario: A file name where a token belongs
+- **WHEN** a test submits with `uitest.StoredAsText("Cover", "photo.jpg")` in place, with two of `Files`, and as a document, with a function that words `UploadNeedsScript`
+- **THEN** each answer is 422 with `FormErrors` of that field's worded text, the document's function was told `Cover` and `UploadNeedsScript`, and the form's function did not run (`ui/uitest` `TestStoredAsText`)
+
+#### Scenario: A field that is no stored field
+- **WHEN** a test gives `uitest.StoredExpired` or `uitest.StoredAsText` for `Title`, a text field
+- **THEN** the test fails with `"Title" is no stored file field of form fixture.direct`, naming the option (`ui/uitest` `TestStoredExpired`, `TestStoredAsText`)
 
 ### Requirement: Recording server events
 `uitest.RecordEmits(t)` SHALL return a recorder whose `Taken()` lists every
@@ -1122,3 +1142,13 @@ and it SHALL have consumed nothing: a flash set before it is shown by the
 #### Scenario: What LoadsDocument reads
 - **WHEN** `LoadsDocument()` reads a `204` with the build, one with the build and a redirect, a `204` without a build, a `200` with the build, and a `200` with the build and `X-Templstack-View: 1`
 - **THEN** it is true for the first only (`TestLoadsDocument`)
+
+### Requirement: A test's call gives nil for an optional parameter
+`Call`, `Refresh` and `Stream` SHALL take `nil` for a parameter that is an optional
+value (a pointer), as its nil, and a pointer to a value for it as that value;
+`nil` for any other parameter SHALL fail the test before the request, naming the
+parameter's type.
+
+#### Scenario: Nil and a pointer
+- **WHEN** an argument is `nil` for a `*bool`, `nil` for a `bool`, and a pointer to `3` for a `*int`
+- **THEN** the first is a nil `*bool`, the second is an error, and the third is the pointer's value `3` (`ui` `TestConvertArgOptionalNil`)

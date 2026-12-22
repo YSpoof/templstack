@@ -1,0 +1,62 @@
+package view
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// ChoicesPage reads optional values: a form's input whose choices must be
+// made, given back after a failed submission (nil, false, true, numbers),
+// a resource's result holding them, and a State of an optional bool.
+//
+//templstack:page
+templ ChoicesPage() {
+	{{ in := Choices.Values(Choice{Title: "start"}) }}
+	{{ plan := ChoicePlans.Get(ctx, 2) }}
+	{{ none := ChoicePlans.Get(ctx, 0) }}
+	{{ picked := State(ctx, in.News) }}
+	<form { Choices.Attrs()... }>
+		<input type="text" value={ in.Title } { Choices.Field("Title")... }/>
+		<select { Choices.Field("News")... }>
+			<option value="" disabled selected?={ in.News == nil }>Choose…</option>
+			<option value="true" selected?={ in.News != nil && *in.News }>yes</option>
+			<option value="false" selected?={ in.News != nil && !*in.News }>no</option>
+		</select>
+		<p { Choices.ErrorFor("News")... }>{ Choices.Error("News") }</p>
+		<input type="number" { Choices.Field("Seats")... }/>
+		<input type="number" step="any" { Choices.Field("Rate")... }/>
+		<input type="password" { Choices.Field("Pin")... }/>
+		if in.Seats != nil {
+			<p class="seats">{ strconv.Itoa(*in.Seats) }</p>
+		} else {
+			<p class="seats">no seats</p>
+		}
+		if in.Rate != nil && *in.Rate > 1 {
+			<p class="rate">high</p>
+		}
+		<p class="pin">{ strconv.FormatBool(in.Pin == nil) }</p>
+		<button>Save</button>
+	</form>
+	<p class="plan">{ plan.Name }/{ strconv.FormatBool(plan.Trial != nil && *plan.Trial) }/{ strconv.FormatBool(none.Trial == nil) }</p>
+	if plan.Seats != nil {
+		<p class="seats">{ strconv.Itoa(*plan.Seats) }</p>
+	}
+	if plan.Note != nil {
+		<p class="note">{ *plan.Note }</p>
+	}
+	for i, p := range plan.Picks {
+		if p == nil {
+			<i>{ strconv.Itoa(i) }: none</i>
+		} else {
+			<i>{ strconv.Itoa(i) }: { strconv.Itoa(*p) }</i>
+		}
+	}
+	<p class="picked">{ strconv.FormatBool(picked.Get() == nil) }</p>
+	switch in.News {
+		case nil:
+			<i>unchosen</i>
+		default:
+			<i>chosen</i>
+	}
+}

@@ -21,7 +21,7 @@ func external() int
 
 func pick[T any](a, b T) T { return a }
 
-func pointers(ps ...*int) int { return len(ps) }
+func pointers(ps ...**int) int { return len(ps) }
 
 // grown appends to its variadic parameter, whose array may be the
 // caller's.
@@ -163,7 +163,7 @@ func withMap(n int) int {
 	return len(m) + n
 }
 
-func pointerParam(p *int) int { return 1 }
+func pointerParam(p **int) int { return 1 }
 
 func mapParam(m map[string]int) int { return len(m) }
 
@@ -175,13 +175,13 @@ var Funcs = []any{
 	func() int { return external() },                 // want "calling external, which has no Go body"
 	func() int { return pick(1, 2) },                 // want "calling generic function pick"
 	func() int { return pick[int](1, 2) },            // want "calling generic function pick"
-	func() int { return pointers() },                 // want "parameter ps of pointers of type []*int"
+	func() int { return pointers() },                 // want "parameter ps of pointers of type []**int"
 	func() int { return grown(1) },                   // want "in function grown: append to xs, which holds a slice from elsewhere"
 	func() { split(3) },                              // want "calling split, which does not return exactly one result"
 	func() { noop() },                                // want "calling noop, which does not return exactly one result"
 	func() int { return named(1) },                   // want "calling named, which has a named result"
 	func() int { return show(count) },                // want "parameter s of show of type rx.Signal[int]"
-	func() bool { return pointer(1) != nil },         // want "result of pointer of type *int"
+	func() bool { return pointer(1) != nil },         // want "in function pointer: taking the address of a value is not supported"
 	func() int { f := lineTotal; return f(1, 2) },    // want "using function lineTotal except to call it"
 	func() int { return readRate() },                 // want "in function readRate: using package variable rate is not supported"
 	func() string { return badText() },               // want "in function badText: a string constant that is not valid UTF-8"
@@ -210,6 +210,6 @@ var Funcs = []any{
 	func() int { return withRecover(1) },             // want "in function withRecover: calling recover is not supported"
 	func() int { return withPointer(1) },             // want "in function withPointer: taking the address of a value is not supported"
 	func() int { return withMap(1) },                 // want "in function withMap: var of type map[string]int is not supported"
-	func() int { return callsPointer(1) },            // want "in function callsPointer: parameter p of pointerParam of type *int is not supported"
+	func() int { return callsPointer(1) },            // want "in function callsPointer: parameter p of pointerParam of type **int is not supported"
 	func() int { return mapParam(map[string]int{}) }, // want "parameter m of mapParam of type map[string]int is not supported"
 }

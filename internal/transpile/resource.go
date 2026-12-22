@@ -68,21 +68,23 @@ func (t *translator) resourceGet(c *ast.CallExpr, sel *ast.SelectorExpr) string 
 	case t.resourceFetches():
 		t.async = true
 		t.run = true
-		return "(await " + t.procReceiver(sel.X) + ".fetch(" + runParam + t.restArgs(c.Args[1:]) + "))"
+		return "(await " + t.procReceiver(sel.X) + ".fetch(" + runParam + strings.Join(append([]string{""}, t.resourceArgs(c)...), ", ") + "))"
 	default:
 		t.reactive = true
-		return t.procReceiver(sel.X) + ".get(" + t.args(c.Args[1:]) + ")"
+		return t.procReceiver(sel.X) + ".get(" + strings.Join(t.resourceArgs(c), ", ") + ")"
 	}
 	return ""
 }
 
-// restArgs translates the arguments that follow a first one: each with a
-// leading comma.
-func (t *translator) restArgs(list []ast.Expr) string {
-	if len(list) == 0 {
-		return ""
+// resourceArgs translates the arguments of r.Get(ctx, args...) after the
+// context, each as its parameter's type: nil for an optional value is null.
+func (t *translator) resourceArgs(c *ast.CallExpr) []string {
+	params := t.typeOf(c.Fun).Underlying().(*types.Signature).Params()
+	js := make([]string, len(c.Args)-1)
+	for i, arg := range c.Args[1:] {
+		js[i] = t.valueAs(arg, params.At(i+1).Type())
 	}
-	return ", " + t.args(list)
+	return js
 }
 
 // resourceFetches reports whether a resource read waits for the server:

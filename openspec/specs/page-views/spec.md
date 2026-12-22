@@ -645,7 +645,7 @@ island SHALL be listed by the page's live connection with generation 0, a
 refresh frame SHALL ask for exactly one shard request, and an open frame
 without a refresh frame none. The development checks (on the first load and
 after a view navigation) SHALL compare the islands' comments, without tokens,
-generations and the form of signal entries, skipping a `Component`'s body.
+generations and the form of signal entries, skipping a `Component`'s body; the words of the comment stand in it, a shard's `limit=MS` among them, so a limit that the two renders write differently, or one writes and the other not, is a difference.
 `browser/testdata/islands.json` pins the comments against the server's render
 (`rx/ref` `TestIslandsTwins`).
 
@@ -680,6 +680,10 @@ generations and the form of signal entries, skipping a `Component`'s body.
 #### Scenario: The checks
 - **WHEN** the server's first load and the browser's render are compared, where the islands agree and where a fallback differs
 - **THEN** the check is silent in the first case and reports in the second, a `Component`'s content and the empty `defer` being one
+
+#### Scenario: A time limit that differs
+- **WHEN** the islands of the two renders are compared with `limit=300` on both, with `limit=300` against `limit=0`, and with `limit=300` against none
+- **THEN** only the first pair is equal, and the compared text keeps the word (`<!--ts# app.cards 0.1 defer every=5000 limit=300 []-->`) (`browser` `blockIsland.check.test.mjs`: `islandsAside keeps a shard's time limit: a limit the two renders write differently is a difference`)
 
 ### Requirement: URL state and stored state in a view the browser renders
 A view's render SHALL start a URL-state signal from the destination URL's
@@ -846,14 +850,14 @@ A page that places a shard at page level with `Component`, `Defer` or
 placement's arguments on, SHALL have a view that writes `b.island(KIND, HANDLE, [ARGS],
 FALLBACK)`: KIND `component`, `defer` or `lazy`; HANDLE the shard's name
 alone, or `[NAME, WORDS…]` with the words of its declaration in the order
-`debounce=MS`, `every=MS`, `live`, read from `var x = ui.NewShardN("name",
+`debounce=MS`, `every=MS`, `limit=MS`, `live`, read from `var x = ui.NewShardN("name",
 F, options…)` of the page's package or of another package of the module
 (`@pkg.X.Component(…)`, X exported; a shard of a package behind middleware
 that guards code, placed where that middleware does not run for the page,
 SHALL stop the view with class `guardedCode`, as ui refuses the placement;
 reading its handle SHALL not), or from the one assignment of `x` in a
 `func init` for a shard whose component places it, each option a call of
-`ui.Live`, `ui.Debounce` or `ui.Every` with a constant duration; ARGS the
+`ui.Live`, `ui.Debounce`, `ui.Every` or `ui.TimeLimit` with a constant duration; ARGS the
 placement's arguments; FALLBACK `null` for `nil` and for `Component`, which
 has none, or a function that writes the call of a component of the module
 the view can render, of the page's package or another. The browser SHALL
@@ -1082,9 +1086,9 @@ its package, from the declaration `var x = ui.NewShardN("name", F,
 options...)`, or, for a declaration without a value, from the one assignment `x =
 CALL` among the top-level statements of a `func init`, whatever other statements
 the init holds. The name SHALL be a constant (a constant expression too), each
-option a call of `ui.Live`, `ui.Debounce` or `ui.Every` with a constant duration,
+option a call of `ui.Live`, `ui.Debounce`, `ui.Every` or `ui.TimeLimit` with a constant duration,
 in any order, and the view SHALL write the words in the order `debounce=MS`,
-`every=MS`, `live`. The address of the variable, `&x`, SHALL not make the
+`every=MS`, `limit=MS` (`limit=0` for `ui.NoLimit`), `live`. The address of the variable, `&x`, SHALL not make the
 declaration unreadable when it goes only to a parameter of type `ui.Refreshable`
 of a function of package `ui` (`ui.Refreshes(&x)`, `ui.Invalidate(&x)`), or to
 the registry of a package's generated forms file (`gen.RegisterHandles`), which
@@ -1093,12 +1097,12 @@ stop the view, class `shardDecl`: an assignment inside a structure of the init
 (an `if`), by a function literal, an address handed to any other function, or
 more than one assignment SHALL stop it with `places the shard X, whose declaration the generator cannot
 read: declare it in its package as var X = ui.NewShardN("name",
-Component, options), each option a call of ui.Debounce, ui.Every or ui.Live with
+Component, options), each option a call of ui.Debounce, ui.Every, ui.TimeLimit or ui.Live with
 constant durations`; a name that is not a constant with `places the shard X,
 whose name the generator cannot read: EXPR is not a constant; give ui.NewShardN a
 constant string`; an option that is not such a call with `places the shard X,
 whose option the generator cannot read: EXPR; each option a call of ui.Debounce,
-ui.Every or ui.Live with constant durations`. Each message SHALL end with the
+ui.Every, ui.TimeLimit or ui.Live with constant durations`. Each message SHALL end with the
 place of the placement.
 
 #### Scenario: Shards set in init among other statements
@@ -1106,8 +1110,8 @@ place of the placement.
 - **THEN** both pages have a view with no stop, whose placements are `b.island("defer", ["shardinit.list", "debounce=300", "live"], [], null)` and `b.island("component", ["shardinit.board", "debounce=300", "every=2000"], [], null)` (`internal/templgen` `TestShardInit`)
 
 #### Scenario: A name or an option that is not a constant
-- **WHEN** a page places a shard set in `init` with the name `nameOf(count)`, another with `ui.Debounce(delay)`, `delay` a variable, and another with an option `steady()` that a function makes
-- **THEN** each view stops, class `shardDecl`, with the message of the name, or of the option naming `ui.Debounce(delay)` or `steady()`, at the placement (`internal/templgen` `TestShardInit`; for a `ui.Debounce` or `ui.Every` that is not constant, `TestShardDeclarations`)
+- **WHEN** a page places a shard set in `init` with the name `nameOf(count)`, another with `ui.Debounce(delay)`, another with `ui.TimeLimit(delay)`, `delay` a variable, and another with an option `steady()` that a function makes
+- **THEN** each view stops, class `shardDecl`, with the message of the name, or of the option naming `ui.Debounce(delay)`, `ui.TimeLimit(delay)` or `steady()`, at the placement (`internal/templgen` `TestShardInit`; for a `ui.Debounce` or `ui.Every` that is not constant, `TestShardDeclarations`)
 
 #### Scenario: An assignment the generator cannot count on
 - **WHEN** a page places a shard assigned inside an `if` of an `init`, one whose address `keep(&handed)` goes to a function of the package, and one assigned by a function literal held in a package variable
@@ -1116,6 +1120,10 @@ place of the placement.
 #### Scenario: A shard of another package
 - **WHEN** a page places `kit.Cards.Component("a")` and `kit.Cards.Defer("b", kit.Loading())`, `kit.Cards` declared in package kit with `ui.Debounce(300*time.Millisecond), ui.Live()`, and `kit.Panel.Lazy(nil)`, `kit.Panel` assigned in kit's `init`; and another page places `kit.Built.Component()`, made by a function
 - **THEN** the first page has a view whose placements are `b.island("component", ["shardforeign.cards", "debounce=300", "live"], …)` and `b.island("lazy", "shardforeign.panel", [], null)`, and the second stops with `places the shard kit.Built, whose declaration the generator cannot read: declare it in its package as var Built = ui.NewShardN(…)` (`internal/templgen` `TestShardForeign`)
+
+#### Scenario: A time limit in a declaration
+- **WHEN** a page places `limited.Defer(nil)` declared in `init` with `ui.Live(), ui.TimeLimit(pause), ui.Every(2*time.Second)`, `pause` a constant of 300 ms, and `lifted.Defer(nil)` with `ui.TimeLimit(ui.NoLimit)`
+- **THEN** the views have no stop and place `b.island("defer", ["shardinit.limited", "every=2000", "limit=300", "live"], [], null)` and `b.island("defer", ["shardinit.lifted", "limit=0"], [], null)` (`internal/templgen` `TestShardInit`)
 
 ### Requirement: A page's reads include the components it renders at page level
 The `reads` of a page's view SHALL list, at its place in render order, the reads

@@ -8,6 +8,9 @@ import { parsing } from "./blockFake.mjs";
 import { flush } from "./frameworkEventsFake.mjs";
 import { reactive } from "./testStart.mjs";
 import { button, click, item, page0, posts, resourcePage, respond } from "./resourceFake.mjs";
+import { releaseEach } from "./testStart.mjs";
+
+releaseEach(); // a request left unanswered ends with its page
 
 const price = "shop.price";
 const rows = (p) => p.html.querySelectorAll("li").map((li) => li.textContent);

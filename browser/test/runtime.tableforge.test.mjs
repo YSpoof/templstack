@@ -7,6 +7,9 @@ import { settle } from "./taskEnd.mjs";
 import { captureErrors, reactive, start } from "./testStart.mjs";
 import { comment, fakeFetch, makeDocument } from "./fakeDom.mjs";
 import { pageTable } from "./markerFake.mjs";
+import { releaseEach } from "./testStart.mjs";
+
+releaseEach(); // a request left unanswered ends with its page
 
 const table = { a: [[(n) => n.get(), ["st"]]] };
 

@@ -11,6 +11,9 @@ import { captureErrors, reactive, start } from "./testStart.mjs";
 import { Element, comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
 import { pageTable } from "./markerFake.mjs";
 import { pageTableOf } from "../signalTable.js";
+import { releaseEach } from "./testStart.mjs";
+
+releaseEach(); // a request left unanswered ends with its page
 
 const table = {
   a: [

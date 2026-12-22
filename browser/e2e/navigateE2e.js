@@ -277,16 +277,24 @@ const first = async (seen) => {
   // The runtime warns before each document load: expected here.
   seen.refusedWarnings = globalThis.e2eErrors.splice(warnings).filter((line) => line.includes("loading the page instead")).length;
 
-  // g. A link inside a shadow root.
+  // g. A link inside an open shadow root: followed in place, one entry
+  // added.
   const host = document.createElement("div");
   host.attachShadow({ mode: "open" }).innerHTML = '<a href="/shadow">In a shadow root</a>';
   document.body.append(host);
-  host.shadowRoot.querySelector("a").click();
+  const entriesBeforeShadow = history.length;
+  seen.shadowPath = await navigated(() => host.shadowRoot.querySelector("a").click());
+  seen.shadowHeading = text("h1");
+  // Chrome keeps at most 50 entries; the steps before made about ten, and
+  // the document loads answered with 204 make none.
+  seen.shadowAdded = history.length - entriesBeforeShadow;
   seen.shadowRequests = await requested("/shadow", 1);
   await wait(300); // time for a request it should not make
   seen.shadowMarker = window.e2eMarker === true;
-  host.remove();
-  // The same in a closed shadow root.
+  // The steps below need no particular page: /shadow has the head of every
+  // page, as the one before had.
+  // A link inside a closed shadow root, which a click does not show: the
+  // browser's.
   const closedHost = document.createElement("div");
   const closed = closedHost.attachShadow({ mode: "closed" });
   closed.innerHTML = '<a href="/shadowClosed">In a closed shadow root</a>';

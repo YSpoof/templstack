@@ -13,6 +13,9 @@ import { streamFetch } from "./fakeStream.mjs";
 import { shard, withTimers } from "./liveFake.mjs";
 import { noAnswer } from "./rereadFake.mjs";
 import { withTransitions } from "./transitionFake.mjs";
+import { releaseEach } from "./testStart.mjs";
+
+releaseEach(); // a request left unanswered ends with its page
 
 const html = (text) => [200, "text/html; charset=utf-8", text];
 

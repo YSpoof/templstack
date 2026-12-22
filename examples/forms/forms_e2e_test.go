@@ -112,12 +112,12 @@ func TestFormsInTheBrowser(t *testing.T) {
 			"before": map[string]any{"error": "is required, at most 40 characters", "invalid": "true"},
 			"after":  map[string]any{"error": "", "invalid": nil},
 		},
-		"inPlaceFlash":       "Welcome, linus!",
+		"inPlaceFlash":       "Welcome, linus! Newsletter: yes",
 		"inPlaceFlashAgain":  false,
-		"documentFlash":      "Welcome, grace!",
+		"documentFlash":      "Welcome, grace! Newsletter: yes",
 		"documentFlashAgain": false,
 		"prefetch": map[string]any{
-			"prefetchStatus": 204.0, "shownBefore": "Welcome, grace!", "waitingBefore": true,
+			"prefetchStatus": 204.0, "shownBefore": "Welcome, grace! Newsletter: yes", "waitingBefore": true,
 			"shownAfter": "Hovered", "fetches": 2.0, "waitingAfter": false, "reported": []any{},
 		},
 	}

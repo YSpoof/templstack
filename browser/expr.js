@@ -100,7 +100,7 @@ export const panic = (msg) => {
 };
 
 /**
- * *p of an optional string, null or a string: nil panics as in Go.
+ * *p of an optional value, null or its scalar: nil panics as in Go.
  */
 export const deref = (p) => {
   if (p === null) throw new Panic("runtime error: invalid memory address or nil pointer dereference");

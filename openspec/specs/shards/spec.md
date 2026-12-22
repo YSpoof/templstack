@@ -722,6 +722,8 @@ expressions that read it SHALL update when it changes.
 `Failed()` on a shard variable SHALL be the empty string on the server. In
 the browser it SHALL hold, for the last request of that shard that ended in
 failure, `status N` (N the HTTP status of a non-2xx answer), `network`,
+`timeout` (no answer read whole within the request's time limit, capability
+`browser-runtime`, requirement "A shard request has a time limit"),
 `malformed response` (an answer that is not HTML), `update failed` (an answer
 the browser could not put on the page) or `too large` (a request not sent:
 over the server's limits). A success SHALL clear it; starting or superseding
@@ -742,6 +744,10 @@ a request SHALL NOT.
 #### Scenario: Not sent
 - **WHEN** a signal of the shard's scope grows past the server's limits and the browser does not send the request
 - **THEN** `results.Failed()` is `too large` and `results.Pending()` is `false`
+
+#### Scenario: No answer within the limit
+- **WHEN** a deferred shard's request has no answer for 30 seconds
+- **THEN** `Failed()` reads `timeout`, `Pending()` is false and one `templstack:error` with `{ kind: "shard", name: "stats", status: 0, reason: "timeout" }` is dispatched (`browser` `shard.limit.test.mjs`: `a deferred shard without an answer fails with timeout at 30 s, once, and is not sent again`)
 
 ### Requirement: Shard state per page
 Each shard name SHALL have one pending and one failure state per page,
@@ -966,10 +972,11 @@ deferred shard's place.
 
 ### Requirement: Shard options at registration
 `ui.NewShard0` to `ui.NewShard3` SHALL take, after the component function,
-any number of `ui.ShardOption` values, made only by `ui.Debounce`,
-`ui.Every` and `ui.Live`. A shard without options SHALL behave and render
-exactly as before. An option kind given twice SHALL make the constructor
-panic, naming the shard.
+any number of `ui.ShardOption` values, an interface made by `ui.Debounce`,
+`ui.Every`, `ui.Live` and `ui.TimeLimit`; `ui.TimeLimit` is also an option of
+procedures, forms and resources, the others of shards and resources only. A
+shard without options SHALL behave and render exactly as before. An option
+kind given twice SHALL make the constructor panic, naming the shard.
 
 #### Scenario: Registration with an option
 - **WHEN** a program declares `ui.NewShard1("hello.results", Results, ui.Debounce(300*time.Millisecond))`
@@ -1555,7 +1562,8 @@ that placed the shard.
 
 ### Requirement: Shard state of a type that does not travel
 State created inside a shard of a type the codec does not carry (`int64`,
-`time.Time`, a map, a pointer, an interface, a struct with an unexported,
+`time.Time`, a map, a pointer that is no optional value (`*bool`, `*int`,
+`*float64` and `*string` are), an interface, a struct with an unexported,
 embedded or tagged field) SHALL fail the shard's first render with an error
 that names the signal, the type and the shard instance, whether or not a
 marker captures it, as it could never keep its value.
@@ -1791,3 +1799,47 @@ change.
 #### Scenario: A change and a refresh in one handler
 - **WHEN** a handler sets an argument and calls `Refresh()` of the shard, in either order
 - **THEN** one request is sent, carrying the new values (`browser/test/shard.oneTaskKeeps.test.mjs`: `a handler's a change, then Refresh() sends one request` and `a handler's Refresh(), then a change sends one request`)
+
+### Requirement: Optional values in a shard's request
+A shard request SHALL carry optional values as `null` or the scalar, in a plain
+argument (a struct field or a slice element), in a signal argument and in a
+signal of the scope, and the server SHALL decode each by its type: `null` where
+no optional value is, and a value of another type or out of range where one is,
+SHALL be a 400 and the shard SHALL NOT run. A signal of an optional value
+created in a shard SHALL be restored from `null` or a value of the type sent for
+it, each a pointer of its own; a forged one, a float or `null` where the type is
+`int`, SHALL be recorded as an error that names the signal and leave the signal
+at its initial value.
+
+#### Scenario: Optional arguments and signals
+- **WHEN** a shard that takes a struct of a string, `[]string`, a `*bool` and `[]*int`, and a signal of a `*int`, is requested with the struct `{"Title":"a","Tags":["x"],"News":true,"Seats":[null,"2"]}` and the signal `null`, and with `{"Title":"","Tags":[],"News":null,"Seats":[]}`, the signal `"3"` and the scope's `{"1:1":["?b",null]}`
+- **THEN** both answer 200 (`ui` `TestShardOptionalValues`)
+
+#### Scenario: Forged optional values
+- **WHEN** the request holds `null` for a string field, for a string element and for the struct, `"true"` for an optional bool, `"1.5"` for an optional int element, `true` for an optional int signal, a signal of type `i` where `?i` is expected, `null` for a scoped `i` and `"x"` for a scoped `?b`
+- **THEN** each answers 400 and the shard does not run (`ui` `TestShardOptionalValues`)
+
+#### Scenario: Restored signals
+- **WHEN** a signal of a `*int` is restored from `?i` with `null`, `"-3"` and `"1.5"`, and from `i` with `null`, and the `-3` is restored twice
+- **THEN** the first is nil, the second `-3` as a pointer of its own each time, the other two are not restored and `RestoreError` names signal `1:2` (`internal/render` `TestRestoredOptional`)
+
+### Requirement: A shard declares its time limit
+`ui.NewShard0` to `ui.NewShard3` SHALL take an optional `ui.TimeLimit(d)`
+among their options, in any position beside `ui.Debounce`, `ui.Every` and
+`ui.Live`. It SHALL set how long the browser waits for one request of the
+shard, as "A shard request has a time limit" of `browser-runtime` says, in
+whole milliseconds rounded down; `ui.TimeLimit(ui.NoLimit)` SHALL lift it. A
+duration out of the range of procedures' (1 ms to 2^31-1 ms, else `ui.NoLimit`)
+and a second `ui.TimeLimit` SHALL panic at start-up with a message naming the
+shard, and the shard SHALL NOT be registered. The limit SHALL travel as the
+marker word `limit=MS` after `every` and before `live`, `limit=0` for
+`ui.NoLimit` and nothing for the default, so a page rendered without it is as
+it was. A shard with `ui.Every` and `ui.TimeLimit` SHALL be polled as before.
+
+#### Scenario: Words of a limited shard
+- **WHEN** a shard is declared with `ui.Every(5*time.Second), ui.TimeLimit(300*time.Millisecond), ui.Debounce(time.Millisecond)`, another with `ui.TimeLimit(ui.NoLimit), ui.Live()` and one with `ui.Debounce(200ms), ui.Every(10s)`
+- **THEN** their words are `debounce=1`, `every=5000`, `limit=300`; `limit=0`; and `debounce=200`, `every=10000`, and the first is polled (`ui` `TestShardTimeLimitWord`)
+
+#### Scenario: Out of range or twice
+- **WHEN** a shard is declared with `ui.TimeLimit(0)`, or with `ui.TimeLimit(time.Second), ui.Every(time.Second), ui.TimeLimit(time.Second)`, or with a nil option
+- **THEN** the program panics while starting, naming the shard (`ui: shard "x": ui.TimeLimit(0s) is out of range`, `ui: shard "x" is declared with 2 ui.TimeLimit; give at most one`, `an option not made by ui.Debounce, ui.Every, ui.Live or ui.TimeLimit`), and nothing is registered (`ui` `TestTimeLimitKindsRefused`)

@@ -16,13 +16,12 @@ import (
 // asks POST /_templstack/resource/NAME (resourceserve.go).
 
 // ResourceOption changes a resource created by NewResource0 to
-// NewResource3. Debounce and Live are those a resource accepts: with
-// Debounce the browser waits for a pause in the changes of the arguments
-// before it asks; with Live, ui.Invalidate makes every page that shows the
-// resource ask again (resourcelive.go).
+// NewResource3. Debounce, Live and TimeLimit are those a resource accepts:
+// with Debounce the browser waits for a pause in the changes of the
+// arguments before it asks; with Live, ui.Invalidate makes every page that
+// shows the resource ask again (resourcelive.go); TimeLimit bounds the
+// wait of each request.
 type ResourceOption interface{ resourceOption() }
-
-func (ShardOption) resourceOption() {}
 
 // Resource0 is a resource without arguments: a server function a template
 // reads with Get, on the server and in the browser.
@@ -90,8 +89,8 @@ type Resource3[A, B, C, T Value] struct {
 // skip them: a page function may return NoPage after reading its data.)
 //
 // The arguments and the result have the types of procedures (Value); any
-// other panics here. opts are at most one Debounce and one Live; Every, or
-// an option given twice, panics. With Live, ui.Invalidate and
+// other panics here. opts are at most one Debounce, one Live and one
+// TimeLimit; Every, or an option given twice, panics. With Live, ui.Invalidate and
 // ui.InvalidateFor make every open page that shows the resource ask again
 // for the argument sets it shows, one request per page: see
 // docs/resources.md.
@@ -162,8 +161,8 @@ func (q Resource3[A, B, C, T]) Get(ctx context.Context, a A, b B, c C) T {
 func (q Resource0[T]) Pending() bool { return false }
 
 // Failed returns why the last request of the resource failed ("status N",
-// "network", "malformed response"), the empty string after a success. On
-// the server it is always empty.
+// "network", "malformed response", "timeout"), the empty string after a
+// success. On the server it is always empty.
 func (q Resource0[T]) Failed() string { return "" }
 
 // Pending reports whether a request is under way. See Resource0.Pending.
@@ -219,13 +218,19 @@ func registerResource(name string, fn any, opts []ResourceOption) []string {
 }
 
 // resourceWords returns the marker words of the options of resource name,
-// debounce=MS for a Debounce, then live for Live, and its Live option, nil
-// for none. Every, an option given twice, or one made otherwise, panics.
-func resourceWords(name string, opts []ResourceOption) (words []string, live *ShardOption) {
-	var debounce *ShardOption
+// debounce=MS for a Debounce, limit=MS for a TimeLimit (limitWords), then
+// live for Live, and its Live option, nil for none. Every, an option given
+// twice, or one made otherwise, panics.
+func resourceWords(name string, opts []ResourceOption) (words []string, live *shardWord) {
+	var debounce *shardWord
+	var limits []LimitOption
 	for _, o := range opts {
-		s, _ := o.(ShardOption)
-		var slot **ShardOption
+		if l, ok := o.(LimitOption); ok {
+			limits = append(limits, l)
+			continue
+		}
+		s, _ := o.(shardWord)
+		var slot **shardWord
 		switch s.word {
 		case "debounce":
 			slot = &debounce
@@ -234,7 +239,7 @@ func resourceWords(name string, opts []ResourceOption) (words []string, live *Sh
 		case "every":
 			panic(fmt.Sprintf("ui: resource %q: ui.Every belongs to shards; a live resource (ui.Live) is refreshed by ui.Invalidate", name))
 		default:
-			panic(fmt.Sprintf("ui: resource %q: an option not made by ui.Debounce or ui.Live", name))
+			panic(fmt.Sprintf("ui: resource %q: an option not made by ui.Debounce, ui.Live or ui.TimeLimit", name))
 		}
 		if *slot != nil {
 			panic(fmt.Sprintf("ui: resource %q: the option %s is given twice", name, s.word))
@@ -244,6 +249,7 @@ func resourceWords(name string, opts []ResourceOption) (words []string, live *Sh
 	if debounce != nil {
 		words = append(words, "debounce="+strconv.FormatInt(debounce.ms, 10))
 	}
+	words = append(words, limitWords("resource", name, limits)...)
 	if live != nil {
 		words = append(words, liveWord)
 	}

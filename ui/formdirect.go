@@ -169,7 +169,12 @@ func tokenScope(name, key string) string { return name + "\n" + key }
 // sealToken returns t sealed under key for scope (tokenScope), and its
 // expiry, tokenLife from now in unix seconds.
 func sealToken(key []byte, scope string, t uploadToken) (token string, expires int64) {
-	t.Expires = time.Now().Add(tokenLife).Unix()
+	return sealUntil(key, scope, t, time.Now().Add(tokenLife))
+}
+
+// sealUntil is sealToken for a token that expires at expires.
+func sealUntil(key []byte, scope string, t uploadToken, expires time.Time) (token string, _ int64) {
+	t.Expires = expires.Unix()
 	payload, _ := json.Marshal(t) // strings and numbers: cannot fail
 	body := tokenPrefix + base64.RawURLEncoding.EncodeToString(payload)
 	return body + "." + tokenTag(key, scope, body), t.Expires
@@ -231,7 +236,7 @@ func openStored(values render.FormValues, f *form, scope string) {
 }
 
 func init() {
-	link.SealStored = func(form, key, field, ref, name, typ string, size int64) (string, error) {
+	link.SealStored = func(form, key, field, ref, name, typ string, size int64, expires time.Time) (string, error) {
 		f := lookupForm(form)
 		switch {
 		case f == nil:
@@ -239,7 +244,10 @@ func init() {
 		case f.direct == nil || !isStored(f, field):
 			return "", fmt.Errorf("%q is no stored file field of form %s", field, form)
 		}
-		token, _ := sealToken(storedKey(), tokenScope(form, key), uploadToken{Field: field, Ref: ref, Name: name, Type: typ, Size: size})
+		if expires.IsZero() {
+			expires = time.Now().Add(tokenLife)
+		}
+		token, _ := sealUntil(storedKey(), tokenScope(form, key), uploadToken{Field: field, Ref: ref, Name: name, Type: typ, Size: size}, expires)
 		return token, nil
 	}
 }

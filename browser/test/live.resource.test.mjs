@@ -11,6 +11,9 @@ import { comment, fakeFetch, h, makeDocument, withWindow } from "./fakeDom.mjs";
 import { FakeFormData, SubmitEvent } from "./formFake.mjs";
 import { connId, flush, livePage, nextWait, setVisibility, withTimers } from "./liveFake.mjs";
 import { button, item, page0, respond, table, text } from "./resourceFake.mjs";
+import { releaseEach } from "./testStart.mjs";
+
+releaseEach(); // a request left unanswered ends with its page
 
 const rows = "queue.rows";
 const q = [rows, "live"];

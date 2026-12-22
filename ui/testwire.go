@@ -59,8 +59,11 @@ const maxExactInt = 1 << 53
 
 // convertArg returns a as a value of type p: taken when assignable, else
 // converted from a default type of an untyped constant when nothing is
-// lost.
+// lost; nil is the nil of an optional value.
 func convertArg(a any, p reflect.Type) (reflect.Value, error) {
+	if a == nil && p.Kind() == reflect.Pointer {
+		return reflect.Zero(p), nil
+	}
 	if a == nil {
 		return reflect.Value{}, fmt.Errorf("nil, the parameter is of type %s", p)
 	}

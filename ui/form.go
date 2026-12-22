@@ -28,6 +28,9 @@ type form struct {
 	sensitive []string
 	run       func(cx *Cx, in reflect.Value) error
 	limit     int64 // the upload limit of a multipart form, else 0
+	// timeLimit is the time limit of the answer of a submission in place
+	// (TimeLimit), -1 for none, 0 for the default; its marker carries it.
+	timeLimit int64
 	direct    *DirectUpload
 	// refreshes returns the shards and resources the form declares
 	// (Refreshes).
@@ -115,7 +118,8 @@ func NewForm[T any](name string, fn func(cx *Cx, in T) error, opts ...FormOption
 		panic(fmt.Sprintf("ui: form %q: %v", name, err))
 	}
 	limit, direct, refreshes := formOptions(name, fields, opts)
-	f := &form{typ: typ, fields: fields, sensitive: render.SensitiveFields(fields), limit: limit, direct: direct, refreshes: refreshes, run: func(cx *Cx, in reflect.Value) error {
+	timeLimit := limitMillis("form", name, limitsAmong(opts))
+	f := &form{typ: typ, fields: fields, sensitive: render.SensitiveFields(fields), limit: limit, timeLimit: timeLimit, direct: direct, refreshes: refreshes, run: func(cx *Cx, in reflect.Value) error {
 		return fn(cx, in.Interface().(T))
 	}}
 	registerForm(name, f)
@@ -367,8 +371,8 @@ func (f Form[T]) ErrorFor(path string) templ.Attributes {
 func (f Form[T]) Pending() bool { return false }
 
 // Failed returns the reason the last submission in place failed (status
-// 500, network), or "". The browser gives it its meaning; on the server it
-// is always empty.
+// 500, network, timeout), or "". The browser gives it its meaning; on the
+// server it is always empty.
 func (f Form[T]) Failed() string { return "" }
 
 // Reset, as a statement of an event handler, clears the page's errors of f

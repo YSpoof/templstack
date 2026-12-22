@@ -153,11 +153,11 @@ func (t *translator) callable(c *ast.CallExpr, fn *types.Func, d funcDecl) bool 
 				t.valueSignature(c.Pos(), v.Type().Underlying().(*types.Signature))
 				continue
 			}
-			if !kindOf(v.Type()).local() {
+			if !kindOf(v.Type()).value() {
 				t.fail(c.Pos(), "parameter "+v.Name()+" of "+name+" of type "+typeName(v.Type())+notSupported+convertClause(v.Type())+handleClause(v.Type()))
 			}
 		}
-		if r := sig.Results().At(0).Type(); !kindOf(r).local() {
+		if r := sig.Results().At(0).Type(); !kindOf(r).value() {
 			t.fail(c.Pos(), "result of "+name+" of type "+typeName(r)+notSupported+convertClause(r))
 		}
 	}

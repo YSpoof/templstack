@@ -36,6 +36,11 @@ var FormUpload = func(name string) (limit int64, multipart bool) { return 0, fal
 // Package ui sets it.
 var FormDirect = func(name string) []string { return nil }
 
+// FormTimeLimit returns the time limit of the answer of a submission of
+// the form name (ui.TimeLimit) in whole milliseconds, -1 for none, 0 for
+// the browser's default, which travels as nothing. Package ui sets it.
+var FormTimeLimit = func(name string) int64 { return 0 }
+
 // FormRefreshes returns the names of the shards and of the resources the
 // form name declares with ui.Refreshes, nil for none. Package ui sets it.
 var FormRefreshes = func(name string) (shards, resources []string) { return nil, nil }

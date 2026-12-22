@@ -2,30 +2,39 @@ package ui
 
 import (
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/yspoof/templstack/internal/render"
 )
 
-// LimitOption is what TimeLimit returns: today an option of a procedure.
+// LimitOption is what TimeLimit returns: an option of a procedure, a
+// form, a resource and a shard.
 type LimitOption struct{ d time.Duration }
 
-func (LimitOption) procOption() {}
+func (LimitOption) procOption()     {}
+func (LimitOption) formOption()     {}
+func (LimitOption) resourceOption() {}
+func (LimitOption) shardOption()    {}
 
 // maxTimeLimit is the longest limit the browser's timer holds: 2^31-1
 // milliseconds, about 24.8 days.
 const maxTimeLimit = (1<<31 - 1) * time.Millisecond
 
 // TimeLimit sets the time the browser waits for the answer of a request,
-// given where the request's target is declared; today a procedure, as an
-// option of NewProc0 to NewProc3:
+// given where the request's target is declared: a procedure (NewProc0 to
+// NewProc3), a form (NewForm), a resource (NewResource0 to NewResource3)
+// or a shard (NewShard0 to NewShard3):
 //
 //	var export = ui.NewProc1("x.export", exportFn, ui.TimeLimit(3*time.Minute))
 //
-// Without it a call waits 30 seconds, from the moment its request is sent
-// until its answer is read whole: a call waiting in a Queue takes none of
-// it. Past it the browser aborts the request, which cancels its
-// cx.Context(), and the call fails with the reason "timeout"; the server
+// Without it a request waits 30 seconds, from the moment it is sent until
+// its answer is read whole: a call waiting in a Queue takes none of it; a
+// shard's includes its resends and the code its answer names; a form's
+// sets the wait for the answer once the body is sent, while a body with
+// files may also go 60 seconds without upload progress. Past it the
+// browser aborts the request, which cancels its cx.Context(), and the
+// request fails with the reason "timeout", never sent again; the server
 // may still run it to its end. TimeLimit(NoLimit) lifts the limit;
 // NoLimit is an untyped -1, so TimeLimit(-1 * time.Nanosecond) is the same
 // value. The limit travels in whole milliseconds, rounded down: a duration
@@ -60,10 +69,37 @@ func limitMillis(kind, name string, limits []LimitOption) int64 {
 	panic(fmt.Sprintf("ui: %s %q is declared with %d ui.TimeLimit; give at most one", kind, name, len(limits)))
 }
 
+// limitsAmong returns the TimeLimit options among opts.
+func limitsAmong[O any](opts []O) []LimitOption {
+	var limits []LimitOption
+	for _, o := range opts {
+		if l, ok := any(o).(LimitOption); ok {
+			limits = append(limits, l)
+		}
+	}
+	return limits
+}
+
+// limitWords returns the marker word of the TimeLimit among the options of
+// the declaration kind name, limit=MS with 0 for NoLimit
+// (render.WireLimit), none for the default, and panics as limitMillis does.
+func limitWords(kind, name string, limits []LimitOption) []string {
+	if ms := limitMillis(kind, name, limits); ms != 0 {
+		return []string{"limit=" + strconv.FormatInt(render.WireLimit(ms), 10)}
+	}
+	return nil
+}
+
 func init() {
 	render.ProcTimeLimit = func(name string) int64 {
 		if p := lookupProc(name); p != nil {
 			return p.limit
+		}
+		return 0
+	}
+	render.FormTimeLimit = func(name string) int64 {
+		if f := lookupForm(name); f != nil {
+			return f.timeLimit
 		}
 		return 0
 	}

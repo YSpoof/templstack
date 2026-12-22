@@ -65,7 +65,7 @@ func TestShardOptionLimits(t *testing.T) {
 		mustPanic(t, tc.what+" above", func() { tc.option(ms(tc.max + 1)) }, tc.what)
 	}
 	mustPanic(t, "fast polling", func() { Every(100 * time.Millisecond) }, "1s")
-	if o := Debounce(1499 * time.Microsecond); o.ms != 1 {
+	if o := Debounce(1499 * time.Microsecond).(shardWord); o.ms != 1 {
 		t.Errorf("rounded to %d ms", o.ms)
 	}
 }
@@ -77,7 +77,7 @@ func TestShardOptionsRefused(t *testing.T) {
 		NewShard0(name, func() templ.Component { return nil }, Every(time.Second), Every(2*time.Second))
 	}, name, "every")
 	name = uniqueShardName("zero")
-	mustPanic(t, "zero option", func() { NewShard0(name, func() templ.Component { return nil }, ShardOption{}) }, name)
+	mustPanic(t, "zero option", func() { NewShard0(name, func() templ.Component { return nil }, nil) }, name)
 }
 
 // Scenarios "Registration with an option", "Marker of a debounced shard" and

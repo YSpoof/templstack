@@ -39,9 +39,9 @@ import (
 // The stops of a shard placement, after "its body".
 const (
 	stopShardBlock      = "places a shard inside a block, which renders again in the browser: place it at page level, inside an element that state hides (hidden?={ … }), and with Lazy it loads when first shown"
-	stopShardDecl       = "places the shard %s, whose declaration the generator cannot read: declare it in its package as var %s = ui.NewShardN(\"name\", Component, options), each option a call of ui.Debounce, ui.Every or ui.Live with constant durations"
+	stopShardDecl       = "places the shard %s, whose declaration the generator cannot read: declare it in its package as var %s = ui.NewShardN(\"name\", Component, options), each option a call of ui.Debounce, ui.Every, ui.TimeLimit or ui.Live with constant durations"
 	stopShardName       = "places the shard %s, whose name the generator cannot read: %s is not a constant; give ui.NewShardN a constant string"
-	stopShardOption     = "places the shard %s, whose option the generator cannot read: %s; each option a call of ui.Debounce, ui.Every or ui.Live with constant durations"
+	stopShardOption     = "places the shard %s, whose option the generator cannot read: %s; each option a call of ui.Debounce, ui.Every, ui.TimeLimit or ui.Live with constant durations"
 	stopShardFallback   = "places a shard whose fallback is not nil or a call of a component: write nil or @Component(args) there"
 	stopTreeUnreadShard = "places the shard %s of the package %s, whose route tree %s does not generate (see its error): the generator cannot tell whether a middleware guards it; fix that error, or mark the page //templstack:server REASON"
 	stopGuardedShard    = "places the shard %s of the package %s, which is behind the middleware of %s: the server places it only where that middleware ran; put the page behind that middleware, declare the shard in a package outside it, or mark the page //templstack:server REASON"
@@ -206,7 +206,7 @@ func (r *rewriter) shardWords(handle ast.Expr) (string, string) {
 		}
 	}
 	list := []string{transpile.Quote(constant.StringVal(name))}
-	for _, word := range []string{"debounce", "every", "live"} {
+	for _, word := range []string{"debounce", "every", "limit", "live"} {
 		if w, ok := byWord[word]; ok {
 			list = append(list, transpile.Quote(w))
 		}

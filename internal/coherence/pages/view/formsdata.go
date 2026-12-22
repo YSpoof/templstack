@@ -21,7 +21,8 @@ type Profile struct {
 type Item struct{ Title string }
 
 // Profiles always fails, with errors whose texts need escaping, so that
-// every submission shows the page again with them.
+// every submission shows the page again with them. It has no time limit: its
+// marker and its descriptor in the page's table say so alike on both sides.
 var Profiles = ui.NewForm("pages.profile", func(cx *ui.Cx, in Profile) error {
 	errs := []error{ui.Invalid("", `the form <failed> & "stayed"`)}
 	if in.Name == "" {
@@ -31,7 +32,7 @@ var Profiles = ui.NewForm("pages.profile", func(cx *ui.Cx, in Profile) error {
 		errs = append(errs, ui.Invalid("Role", `is "taken" & <b>`))
 	}
 	return errors.Join(errs...)
-}, ui.Sensitive("Secret"))
+}, ui.Sensitive("Secret"), ui.TimeLimit(ui.NoLimit))
 
 // Picks is the input of a form shown again with its input (ui.Again).
 type Picks struct {

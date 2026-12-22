@@ -150,7 +150,7 @@ func reconnectBound(keys, events []string) int64 {
 // resource's endpoint, at each Invalidate: one request per page, data
 // instead of HTML. See docs/resources.md.
 func Live(options ...LiveOption) ShardOption {
-	live := ShardOption{word: liveWord}
+	live := shardWord{word: liveWord}
 	live.ms, live.audience = liveOptions("ui.Live", options)
 	return live
 }

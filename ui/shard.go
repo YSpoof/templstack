@@ -52,8 +52,8 @@ type Shard3[A, B, C any] struct {
 // among its arguments changes in the browser. Arguments and signal values
 // then arrive from the browser and are user input: fn has to validate them.
 //
-// options say when the browser asks: Debounce, Every, Live. Each kind at
-// most once; a second panics.
+// options say when the browser asks and how long it waits: Debounce,
+// Every, Live, TimeLimit. Each kind at most once; a second panics.
 func NewShard0(name string, fn func() templ.Component, options ...ShardOption) Shard0 {
 	registerShard(name, fn, options)
 	return Shard0{name: name, fn: fn}
@@ -145,7 +145,7 @@ func registerShard(name string, fn any, options []ShardOption) {
 	if shards.byName == nil {
 		shards.byName = map[string]*shard{}
 	}
-	polled := slices.ContainsFunc(options, func(o ShardOption) bool { return o.word == "every" })
+	polled := slices.ContainsFunc(options, func(o ShardOption) bool { w, _ := o.(shardWord); return w.word == "every" })
 	shards.byName[name] = &shard{fn: v, params: params, words: words, live: live, polled: polled, audience: audience}
 	attribute(shardEndpoint.key, name)
 }
@@ -310,9 +310,9 @@ func storageArguments(args []any, deferred bool) error {
 func (s Shard0) Pending() bool { return false }
 
 // Failed returns why the last request of the shard on the page failed:
-// "status N", "network", "malformed response", or "too large" for a request
-// the browser did not send; the empty string after a success. On the server
-// it is always empty.
+// "status N", "network", "malformed response", "timeout" (TimeLimit), or
+// "too large" for a request the browser did not send; the empty string
+// after a success. On the server it is always empty.
 func (s Shard0) Failed() string { return "" }
 
 // Pending reports whether the shard is being rendered again. See

@@ -18,7 +18,7 @@ const (
 	NotYesNo                             // a bool field's value is not on, true or false
 	UploadNeedsScript                    // a stored file field got no stored token, as without JavaScript
 	UploadExpired                        // a stored file field's token expired
-	UploadFailed                         // the browser could not upload a stored file field's file
+	UploadFailed                         // the browser could not upload a stored file field's file, or begin does not take its name
 	UploadTooLarge                       // a stored file field's file would take more parts than the limit
 )
 

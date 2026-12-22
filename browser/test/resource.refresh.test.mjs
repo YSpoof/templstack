@@ -13,6 +13,9 @@ import { flush } from "./frameworkEventsFake.mjs";
 import { captureErrors } from "./testStart.mjs";
 import { button, click, item, page0, posts, resourcePage, respond, text } from "./resourceFake.mjs";
 import "./fakeDomExtra.mjs";
+import { releaseEach } from "./testStart.mjs";
+
+releaseEach(); // a request left unanswered ends with its page
 
 const stats = "site.stats";
 

@@ -171,7 +171,9 @@ nothing, whatever else the page reads of the same resource. In
 page.
 
 The result travels whole: **every exported field of `T`**, also fields no
-template shows. Return a view type per resource with what the page shows
+template shows. An optional scalar field (`*bool`, `*int`, `*float64`,
+`*string`) travels as `nil` or its value; pointer identity does not travel:
+two fields never share one pointer in the browser (`docs/values.md`). Return a view type per resource with what the page shows
 (`PostRow`, not the database row with its staff note). A block's check of
 the fields it shows (`docs/structure.md`) does not cover a resource's result:
 reading it where the browser follows it publishes it.
@@ -223,7 +225,10 @@ does when an interface of the machine changes) is sent again as a shard's is
 (`docs/shards.md`, Request state): after 100 ms, backing off, up to five
 times, while a set of it is still the latest of its entry; meanwhile
 `Pending()` stays true and `Failed()` keeps its value. Only then does it fail
-with `network`; an answer of any status is never sent again. The page keeps up to 256 sets per name that nothing shows, so going
+with `network`; an answer of any status is never sent again. A request not
+read whole within 30 s, resends included, or the resource's `ui.TimeLimit`,
+fails every set of it with `timeout` as with `network`
+(`docs/timelimits.md`). The page keeps up to 256 sets per name that nothing shows, so going
 back to an earlier search reads from the page; a refreshed set nothing
 shows is dropped.
 

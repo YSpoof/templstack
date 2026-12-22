@@ -254,9 +254,12 @@ keeps it true, and so does the follow-up request after a kept value; a redirect
 answer keeps it true until the destination is shown or its load starts.
 `results.Failed()` holds the text of the last request that ended in failure:
 `status N` (a non-2xx answer, 400 and 413 included), `network`, `malformed
-response` (an answer that is not HTML), or `too large` (a request the browser
-did not send because it exceeds the server's limits, see Limits today). A
-successful render clears it; starting or superseding a request does not.
+response` (an answer that is not HTML), `timeout` (no answer read whole, with
+the code modules it names, within 30 s from the first send, resends
+included, or the shard's `ui.TimeLimit`: `docs/timelimits.md`), or `too
+large` (a request the browser did not send because it exceeds the server's
+limits, see Limits today). A successful render clears it; starting or
+superseding a request does not.
 
 A request that got no answer at all (its fetch failed: the network dropped,
 or Chrome's `net::ERR_NETWORK_CHANGED` when an interface of the machine gains

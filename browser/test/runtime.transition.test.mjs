@@ -7,6 +7,9 @@ import { clock, settle } from "./taskEnd.mjs";
 import { start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
 import { withTransitions } from "./transitionFake.mjs";
+import { releaseEach } from "./testStart.mjs";
+
+releaseEach(); // a request left unanswered ends with its page
 
 const shard = (name, instance, words, payload, ...content) => [comment(`ts# ${[name, instance, ...words].join(" ")} ${JSON.stringify(payload)}`), ...content, comment("/ts#")];
 const html = (text) => [200, "text/html", text];

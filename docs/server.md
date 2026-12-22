@@ -35,11 +35,14 @@ call.
 Arguments and result may be:
 
 - the scalars `bool`, `int`, `float64`, `string`, and named types of those;
+- optional scalars `*bool`, `*int`, `*float64`, `*string`: `nil` or the
+  value (`docs/values.md`, "Optional values"); pointer identity does not
+  travel: each one arrives as a pointer of its own, two never share one;
 - structs of exported, untagged fields of accepted types, and slices of
   accepted types, such as `[]int` or `[]person`.
 
 They nest at most 8 levels. Refused: other numeric types (`int32`, `int64`,
-`uint`, `float32`), arrays, maps, pointers, interfaces, functions, and structs with
+`uint`, `float32`), arrays, maps, other pointers, interfaces, functions, and structs with
 unexported, embedded or tagged fields. The Go compiler accepts any type here;
 the mistake shows when the program starts, with a panic that names the
 procedure and the type: `ui: procedure "NAME": argument 1 has type T, which

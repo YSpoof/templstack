@@ -382,7 +382,7 @@ export const installHistory = (document, startPage, patterns, options) => {
   };
 
   listen(document, "click", (event) => {
-    const link = pages.linkOf(event.target);
+    const link = pages.linkAt(event);
     if (link !== null && pages.handles(event, link)) follow(event, link);
   });
 

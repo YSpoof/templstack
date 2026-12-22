@@ -469,13 +469,16 @@ whose name has an error, when focus is in the form or on the body.
 - **THEN** focus stays on the search box
 
 ### Requirement: Failed enhanced submission
-Any other answer, a malformed 422 body, or a network error SHALL set
-`Failed()` as for procedures (`status N`, `network`, `malformed response`,
-`stale page` for a page of another build the visitor kept)
-and keep the errors shown; a redirect destination the navigation refuses
-SHALL set `redirect refused`, and a submission over the limits `too large`.
-A submission stopped by `f.Cancel()` or by the release of its page
-(`form-uploads`) SHALL NOT set `Failed()`.
+Any other answer, a malformed 422 body, a network error, or an answer not read
+whole within the form's time limit SHALL set `Failed()` as for procedures
+(`status N`, `network`, `timeout`, `malformed response`, `stale page` for a
+page of another build the visitor kept) and keep the errors shown; a redirect
+destination the navigation refuses SHALL set `redirect refused`, and a
+submission over the limits `too large`. A submission stopped by `f.Cancel()` or
+by the release of its page (`form-uploads`) SHALL NOT set `Failed()`. A
+`timeout` SHALL leave `Pending()` false and the visitor free to submit again,
+and SHALL NOT be sent again by the runtime ("A form submission in place has a
+time limit" of `browser-runtime`).
 
 #### Scenario: Server failure
 - **WHEN** the answer is 500
@@ -484,6 +487,10 @@ A submission stopped by `f.Cancel()` or by the release of its page
 #### Scenario: Stopped by the visitor
 - **WHEN** a handler calls `f.Cancel()` while the request is under way
 - **THEN** `Failed()` stays empty and the errors shown before stay
+
+#### Scenario: No answer within the limit
+- **WHEN** a submission has no answer for 30 seconds
+- **THEN** `Failed()` reads `timeout`, `Pending()` is false, one `templstack:error` with `{ kind: "form", name: "add", status: 0, reason: "timeout" }` is dispatched, and a second submit is sent (`browser` `form.limit.test.mjs`: `a submission without an answer fails with timeout at 30 s; a second submit is sent`)
 
 ### Requirement: Form state per page
 Errors, pending and failed state SHALL be held per page, form name and key,
@@ -1504,7 +1511,9 @@ whatever the setting), of the forms the route's view reaches that are placed for
 the render's request (the check of the server's render, `FormPlaced`, and of a
 view navigation, `viewFormsPlaced`), each once, sorted by name, as `[NAME,
 MULTIPART, LIMIT, DIRECT, SENSITIVE, SHARDS, RESOURCES]` with `null` for a list
-the form does not declare; the table's reader SHALL read it back. A form of a
+the form does not declare, and a last member TIMELIMIT (`ui.TimeLimit`, "A form
+declares its time limit") only for a form that declares one; the table's
+reader SHALL read it back. A form of a
 package behind middleware that did not run for the request, written in a branch
 the render does not take, SHALL have no descriptor, in the document and in the
 page a refused view navigation falls back to, so its name, upload limit, stored
@@ -1885,15 +1894,19 @@ created, at program start, with a message that names the field and what is
 allowed. After `ui.Again` a nil field SHALL show nothing: no `value`, no
 `checked`, no option marked, and the author's `selected` and `checked` SHALL
 stay; a pointer to a value shows that value. A function's own check of nil
-(`ui.Invalid`) SHALL come back at the field with the placeholder shown. A universal
-page whose view reads the form's input (`f.Values`) when the input has a
-pointer field, which the browser cannot hold, SHALL fail generation, as any
-expression the browser cannot run: the error names the form's input, the field
-and its type and gives three ways out, to write its controls with `f.Field`,
-which gives back what was sent, to read their initial values from a resource
-whose result the browser holds, and to mark the page `//templstack:server`;
-`-explain` SHALL print the same; the page that writes its controls with `Field`
-alone SHALL generate.
+(`ui.Invalid`) SHALL come back at the field with the placeholder shown. A
+universal page whose view reads the form's input (`f.Values`) when the input has
+a pointer field SHALL generate: an optional value travels as `null` or its
+scalar (capability `typed-values`, requirement "Optional values travel"), so
+the view shows what the server shows after a failed submission. An input that
+does not travel (a field of type `int64`, a `*int64`, or any other type the
+browser cannot hold) SHALL still fail generation, as any expression the browser
+cannot run: the error names the form's input, the field and its type and gives
+three ways out, to write its controls with `f.Field`, which gives back what was
+sent, to read their initial values from a resource whose result the browser
+holds, and to mark the page `//templstack:server`; `-explain` SHALL print the
+same. A template's `switch` on such a field SHALL take `case nil`, compared as
+Go does with nil, and SHALL refuse a `case` that names another optional value.
 
 #### Scenario: Absent, empty and a text
 - **WHEN** a body holds nothing, `Done=&Count=&Score=`, `Count=+&Score=%09`, `Done=true&Count=3&Score=0.5`, `Done=on`, or `Done=false&Count=0`
@@ -1924,12 +1937,16 @@ alone SHALL generate.
 - **THEN** the browser's markup equals the server's (`internal/coherence/blocks` `TestFormSelectsCoherence`)
 
 #### Scenario: A view that reads a pointer input
-- **WHEN** a universal page reads `offerForm.Values(Offer{Title: "a"})` of a form whose input has a `*bool` field `Done`, and the same page writes its controls with `Field` alone
-- **THEN** the first fails `templstack generate` with exit status 1, `app.templ:5:10: in page PKG.Page: has an expression the browser cannot run: offerForm.Values of offer.Offer, whose input has no JavaScript form (the field Offer.Done of type *bool): `, followed by `write its controls with f.Field`, `read their initial values from a resource` and `or mark the page //templstack:server`, and `-explain` names the field; the second generates (`cmd/templstack` `TestPointerFormValuesIsNotUniversal`)
+- **WHEN** a universal page reads `offerForm.Values(Offer{Title: "a"})` of a form whose input has a `*bool` field `Done` and writes a select over it with `Field`, and another page reads `sizedForm.Values(Sized{})` of an input with an `int64` field
+- **THEN** the first generates, and a generated file decodes the input as `{Title:t,Done:?b}`; the second fails `templstack generate` with exit status 1, `app.templ:5:10: in page PKG.Page: has an expression the browser cannot run: sizedForm.Values of offer.Sized, whose input has no JavaScript form (the field Sized.Size of type int64): `, followed by `write its controls with f.Field`, `read their initial values from a resource` and `or mark the page //templstack:server`, and `-explain` names the field (`cmd/templstack` `TestPointerFormValuesIsUniversal`)
 
 #### Scenario: A translation of a pointer input read
-- **WHEN** the translation of a view meets `choiceForm.Values(choiceInput{})` of a form whose input has a `*bool` field `PurchaseOnly`
-- **THEN** it is refused with `choiceForm.Values of rejected.choiceInput, whose input has no JavaScript form (the field choiceInput.PurchaseOnly of type *bool)` followed by `: write its controls with f.Field, which gives back what was sent, and read their initial values from a resource whose result the browser holds, or mark the page //templstack:server` (`internal/transpile` `TestRejected`, `testdata/rejected/formvalues.go`, whose expectation names the form's input, the field and its type)
+- **WHEN** the translation of a view meets `choiceForm.Values(choiceInput{})` of a form whose input has a `*int64` field (an optional value of a sized integer, no value) `PurchaseOnly`
+- **THEN** it is refused with `choiceForm.Values of rejected.choiceInput, whose input has no JavaScript form (the field choiceInput.PurchaseOnly of type *int64)` (`internal/transpile` `TestRejected`, `testdata/rejected/formvalues.go`)
+
+#### Scenario: A switch on a pointer field
+- **WHEN** a page's template switches on `v.Done` of `offerForm.Values(Offer{})` with `case nil` and a `default`, and another switches with `case w.Done`, `w` being another read of the same input
+- **THEN** the first generates and a generated file compares the tag with `=== null`; the second fails with `comparing two optional bools is not supported in a reactive expression: Go compares the pointers; compare each with nil, then their values` (`cmd/templstack` `TestPointerSwitchCases`)
 
 ### Requirement: The author's checked on a radio is its initial state
 On a radio with `f.Field`, a `checked` the author writes (bare, `checked?={ cond }`
@@ -2185,3 +2202,63 @@ call SHALL still build.
 #### Scenario: A hint in a generic helper
 - **WHEN** a generic helper `templ genericHinted[T any](f ui.Form[T], name string)` writes `f.Field(name, ui.DescribedBy("hint-" + name))`, called with a constant path, and another block writes `Signups.Field("Email", ui.DescribedBy("emailHint", name))`
 - **THEN** both blocks build, and a non-constant path of a form whose input is known still stops its block (`internal/templgen` `TestBlockFormPaths`)
+
+### Requirement: A failed submission shows optional values alike on the server and in the browser
+A page that shows a failed submission SHALL carry, in the member `o` of its
+table, the form's input with `null` for a pointer field that is nil (a control
+absent or empty) and the value of one made (`false`, `"0"`, `"1.5"`), and `null`
+for a sensitive pointer field, as the view's `f.Values` decodes it.
+
+#### Scenario: The input in member o
+- **WHEN** a form with `Title`, `News *bool`, `Count *int`, `Rate *float64` and a sensitive `Pin *int` fails with every choice nil and a `Pin`, with `false`, `0` and `1.5`, and with `true` and `-1`
+- **THEN** the member holds the input `{"Title":"a","News":null,"Count":null,"Rate":null,"Pin":null}`, `{"Title":"","News":false,"Count":"0","Rate":"1.5","Pin":null}` and `{"Title":"","News":true,"Count":"\u002d1","Rate":null,"Pin":null}` (`internal/render` `TestOutcomeMemberOptionalValues`)
+
+### Requirement: A choice in the example
+The sign-up example of `examples/forms` SHALL ask for a newsletter with a `*bool`
+select that begins with a disabled placeholder the author selects: nothing sent
+or `maybe` SHALL be refused at the field with the placeholder shown, `false` and
+`true` choices the welcome names, and a failure for another field keeps the
+choice made.
+
+#### Scenario: The newsletter choice
+- **WHEN** the example is submitted without `Newsletter`, in place, with `maybe`, with `false` and `true`, and with `Newsletter=false` and an age that fails
+- **THEN** the first is 422 with the placeholder selected and `choose yes or no` at the field (in place, `Newsletter` is the one error), `maybe` is 422 with the placeholder, the choices are 303 with `Welcome, linus! Newsletter: no` and `Newsletter: yes`, and the last is 422 with `<option value="false" selected>no</option>` (`examples/forms` `TestNewsletter`)
+
+### Requirement: A form declares its time limit
+`ui.NewForm` SHALL take an optional `ui.TimeLimit(d)` among its options. It
+SHALL set how long the browser waits for the answer of a submission in place,
+as "A form submission in place has a time limit" of `browser-runtime` says,
+in whole milliseconds rounded down; for a submission with files it SHALL set
+the wait for the answer once the body is sent, not the stall rule.
+`ui.TimeLimit(ui.NoLimit)` SHALL lift it. A duration out of the range of
+procedures' (1 ms to 2^31-1 ms, else `ui.NoLimit`) and a second
+`ui.TimeLimit` SHALL panic at start-up with a message naming the form
+(`ui: form "x": ...`), and the form SHALL NOT be registered. The limit SHALL
+travel as the eighth member of the form's marker `data-ts-form` and of its
+descriptor, in whole milliseconds from 1 to 2^31-1, `0` for `ui.NoLimit` (no
+payload carries a negative number: "A payload in an HTML comment is JSON after
+unescaping" of `page-rendering`), and nothing for the default: a form without
+it writes neither, so a page rendered without it is as it was. The runtime and
+the server's reader of a table SHALL read `0` as no limit, which sets no timer,
+and SHALL refuse a marker or a descriptor whose eighth member is below 0,
+above 2^31-1 or not a whole number, and the runtime SHALL skip the form.
+
+#### Scenario: Marker and descriptor of limited forms
+- **WHEN** a form is declared with `ui.TimeLimit(2*time.Minute)`, another with `ui.TimeLimit(ui.NoLimit)` and a third without
+- **THEN** the marker of the first ends with `120000`, the second with `0`, and the third is its name alone; the descriptors read the same eighth member and the third has seven (`ui` `TestFormTimeLimitMember`)
+
+#### Scenario: Out of range or twice
+- **WHEN** a form is declared with `ui.TimeLimit(-time.Second)` or with two `ui.TimeLimit`
+- **THEN** the program panics while starting, naming the form (`ui: form "x": ui.TimeLimit(-1s) is out of range`, `ui: form "x" is declared with 2 ui.TimeLimit`), and nothing is registered (`ui` `TestTimeLimitKindsRefused`)
+
+#### Scenario: The server reads a descriptor of eight members
+- **WHEN** a signal table holds the descriptors `["f",false,0,null,null,null,null]`, the same with `300`, `0` or `2147483647` as the eighth member, and the same with `-1`, `-2`, `2147483648`, `1.5`, `"300"` or a ninth member
+- **THEN** the first four are accepted and the others refused, and a descriptor with `TimeLimit: 300` writes a marker of eight members (`internal/render` `TestFormDescriptorTimeLimit`)
+
+#### Scenario: The browser reads descriptors and markers
+- **WHEN** the browser reads the table's descriptors with `300`, `0`, `-1`, `-2`, `2^31`, `1.5`, `"300"` and `null` as the eighth member, and binds forms whose marker ends with `300`, `0`, `-1` and `-2`
+- **THEN** `300` and `0` are read and the others refused, a marker with `300` or `0` binds and one with `-1` or `-2` is skipped with a console error, and a form's marker is its entry with every list written before the limit (`browser` `limit.wire.test.mjs`: `a form descriptor of eight members holds a time limit`, `a form marker whose limit is negative is malformed and skipped: 0 is none`, `a form's marker carries its limit last, with every list before it`)
+
+#### Scenario: No limit in a table comment
+- **WHEN** a table comment holds the descriptors of a form declared with `ui.TimeLimit(ui.NoLimit)`, one with `300` and one without a limit
+- **THEN** the comment's text holds no `-` and is JSON, the descriptors end with `0`, `300` and the seventh member, the server's reader takes it, the marker of the first has `0` as its eighth member, and the browser reads the first as no limit, the second as 300 ms and the third as the default (`internal/render` `TestFormLimitInComment`; `browser` `limit.wire.test.mjs`: `a table comment's procedures and forms without a limit read as none`)

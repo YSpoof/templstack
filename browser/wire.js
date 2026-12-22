@@ -34,6 +34,7 @@ export const reference = /^[0-9a-f]+\.[0-9]+$/;
 // A capture's type is written as a descriptor:
 //
 //   type  = "i" | "f" | "t" | "b"           int, float64, string, bool
+//         | "?" ( "i" | "f" | "t" | "b" )    optional value (*int, ...): null or the scalar
 //         | "[" type "]"                     slice
 //         | "{" [ field { "," field } ] "}"  struct, fields in declaration order
 //         | "s" type                         signal or derived value holding type
@@ -42,14 +43,13 @@ export const reference = /^[0-9a-f]+\.[0-9]+$/;
 //         | "h"                              shard
 //         | "F"                              form (form.js)
 //         | "q"                              resource (resource.js)
-//         | "?t"                             optional string (*string): null or a string
 //   field = name ":" type
 //
 // Parsed, a type is { kind } with kind one of i f t b, or { kind: "slice",
 // element }, { kind: "struct", fields: [[name, type], ...] }, { kind:
 // "signal", value } (value null: the payload entry says), { kind:
 // "procedure" }, { kind: "ref" }, { kind: "shard" }, { kind: "form" },
-// { kind: "resource" }, { kind: "optional" }.
+// { kind: "resource" }, { kind: "optional", value } (value a scalar's).
 
 const scalarKinds = new Set(["i", "f", "t", "b"]);
 export const isScalarType = (type) => scalarKinds.has(type.kind);
@@ -73,13 +73,14 @@ export const maxDepth = 8;
 
 /**
  * parseAt reads one type of text from index i and returns it with the index
- * after it. Signals, procedures, element references, shards, forms,
- * resources and optional strings exist only at the top of a capture's
- * type. depth counts the slices and structs around it.
+ * after it. Signals, procedures, element references, shards, forms and
+ * resources exist only at the top of a capture's type. depth counts the
+ * slices and structs around it.
  */
 const parseAt = (text, i, top, depth = 0) => {
   const c = text[i];
   if (scalarKinds.has(c)) return [{ kind: c }, i + 1];
+  if (c === "?" && scalarKinds.has(text[i + 1])) return [{ kind: "optional", value: { kind: text[i + 1] } }, i + 2];
   if ((c === "[" || c === "{") && depth === maxDepth) throw new Error(`more than ${maxDepth} levels of slices and structs`);
   if (c === "[") {
     const [element, j] = parseAt(text, i + 1, false, depth + 1);
@@ -112,7 +113,6 @@ const parseAt = (text, i, top, depth = 0) => {
   if (top && c === "h") return [{ kind: "shard" }, i + 1];
   if (top && c === "F") return [{ kind: "form" }, i + 1];
   if (top && c === "q") return [{ kind: "resource" }, i + 1];
-  if (top && c === "?" && text[i + 1] === "t") return [{ kind: "optional" }, i + 2];
   throw new Error(`type expected at ${i}`);
 };
 
@@ -203,8 +203,7 @@ export const decodeValue = (type, v) => {
       check(typeof v === "string", () => `string expected, got ${JSON.stringify(v)}`);
       return v;
     case "optional":
-      check(v === null || typeof v === "string", () => `string expected, got ${JSON.stringify(v)}`);
-      return v;
+      return v === null ? null : decodeValue(type.value, v);
     case "b":
       check(typeof v === "boolean", () => `bool expected, got ${JSON.stringify(v)}`);
       return v;
@@ -271,6 +270,8 @@ export const encodeValue = (type, v) => {
     case "b":
       check(typeof v === "boolean", () => `bool expected, got ${typeof v}`);
       return v;
+    case "optional":
+      return v === null ? null : encodeValue(type.value, v);
     case "slice":
       check(Array.isArray(v), "slice expected");
       return v.map((element) => encodeValue(type.element, element));
@@ -285,9 +286,11 @@ export const encodeValue = (type, v) => {
  * encodeArgument writes a procedure argument by its JavaScript value alone,
  * since the browser does not know the parameter types: an int is a BigInt,
  * a float64 a number, a slice an array and a struct a plain object, written
- * field by field in its own key order. The server decodes by its types.
+ * field by field in its own key order, a nil optional value null. The
+ * server decodes by its types.
  */
 export const encodeArgument = (v) => {
+  if (v === null) return null;
   switch (typeof v) {
     case "bigint":
       return int64Text(v);

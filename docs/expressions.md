@@ -704,7 +704,8 @@ in function bad: reading a next to a call that may change it
 ## What is rejected
 
 Anything not named above is rejected, including:
-- types: arrays, maps, pointers, interfaces, channels, `uintptr`, `float32`,
+- types: arrays, maps, pointers but optional values (`*bool`, `*int`,
+  `*float64`, `*string`: `docs/values.md`), interfaces, channels, `uintptr`, `float32`,
   integer types other than `int` where a value travels (`docs/values.md`),
   function values except as arguments of function parameters
   (`docs/values.md`, "Function values"), structs with unexported, embedded

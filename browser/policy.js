@@ -52,9 +52,29 @@ export const timeLimit = 30_000;
 export const noTimeLimit = -1;
 
 /**
- * isTimeLimit reports whether value is a time limit as it travels.
+ * isTimeLimit reports whether value is a time limit as it travels: whole
+ * milliseconds up to 2^31-1, 0 for none (ui.NoLimit). No payload carries a
+ * negative number: a table written in an HTML comment escapes every "-".
  */
-export const isTimeLimit = (value) => value === noTimeLimit || (Number.isInteger(value) && value >= 1 && value <= 2 ** 31 - 1);
+export const isTimeLimit = (value) => Number.isInteger(value) && value >= 0 && value <= 2 ** 31 - 1;
+
+/**
+ * wordLimit returns the time limit a request waits, given the number that
+ * travels (isTimeLimit): a shard's or a resource's word limit=MS, the last
+ * member of a procedure's entry, a form's TIMELIMIT. timeLimit without one
+ * (undefined), noTimeLimit for 0 (ui.NoLimit), else MS: it is the one
+ * place the runtime reads a limit from the wire, so 0 never arms a timer.
+ */
+export const wordLimit = (ms) => {
+  switch (ms) {
+    case undefined:
+      return timeLimit;
+    case 0:
+      return noTimeLimit;
+    default:
+      return ms;
+  }
+};
 
 /**
  * withTimeLimit makes one request, send(signal), aborted with signal, and
@@ -80,6 +100,43 @@ export const withTimeLimit = async (signal, ms, send, timedOut) => {
 };
 
 /**
+ * limitTimer arms the time limit of a request that controller aborts: once
+ * ms pass (noTimeLimit: never) it marks the request timed out (fired())
+ * and aborts it. restart(ms) arms it again for ms from now (an upload's
+ * progress, its answer once the body is sent). bound(promise) races
+ * promise with the limit, for a wait the abort cannot end (an import, a
+ * body that ignores the signal): past the limit it rejects with an error
+ * whose short is "timeout". clear() disarms it; an abort of controller by
+ * anything else does too, so a release or a newer request never becomes a
+ * timeout. controller is an AbortController, or { signal, abort } where
+ * signal also aborts with the page (AbortSignal.any) and abort() aborts
+ * the request alone.
+ */
+export const limitTimer = (controller, ms) => {
+  const expired = Promise.withResolvers();
+  expired.promise.catch(() => {}); // rejected also when nothing is bound
+  let fired = false;
+  let id;
+  const clear = () => {
+    clearTimeout(id);
+    controller.signal.removeEventListener("abort", clear);
+  };
+  const restart = (limit) => {
+    clear();
+    if (limit === noTimeLimit || fired || controller.signal.aborted) return;
+    controller.signal.addEventListener("abort", clear);
+    id = setTimeout(() => {
+      fired = true;
+      clear();
+      controller.abort();
+      expired.reject(Object.assign(new Error(`no progress within ${limit} ms`), { short: "timeout" }));
+    }, limit);
+  };
+  restart(ms);
+  return { fired: () => fired, bound: (promise) => Promise.race([promise, expired.promise]), clear, restart };
+};
+
+/**
  * procedureEntry reads a procedure's payload entry: { name, policy,
  * restart, shards, resources, limit }, shards and resources the names it
  * declares with ui.Refreshes: [NAME, POLICY, SHARDS] or [NAME, POLICY,
@@ -90,7 +147,7 @@ export const procedureEntry = (entry) => {
   const limited = Array.isArray(entry) && entry.length > 2 && typeof entry.at(-1) === "number";
   const read = entryOf(limited ? entry.slice(0, -1) : entry, limited);
   if (read === null || (limited && (read.restart || !isTimeLimit(entry.at(-1))))) fail(`procedure expected, got ${JSON.stringify(entry)}`);
-  return { ...read, limit: limited ? entry.at(-1) : timeLimit };
+  return { ...read, limit: wordLimit(limited ? entry.at(-1) : undefined) };
 };
 
 /**

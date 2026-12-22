@@ -9,6 +9,8 @@ import { noteView, restoreView } from "./carryView.js";
 import { pendingWrites } from "./handlers.js";
 import { whenFlushed } from "./reactive.js";
 import { brake } from "./refreshBrake.js";
+import { prepareLimit } from "./navigatePending.js";
+import { limitTimer } from "./policy.js";
 
 /**
  * createRefresh returns the refresh of the page of document for
@@ -33,9 +35,11 @@ export const createRefresh = (document, { busy, active, begin, end, fetchPage, p
    * replace; a page that cannot be shown in place, or a failed fetch,
    * reloads the document after the leave guard's question, and a visitor
    * who stays ends the refresh; a failure once the new body is in reloads
-   * without the question. A refresh while a navigation is under way
-   * does nothing: that navigation shows a fresh page. A later refresh or
-   * navigation aborts this one.
+   * without the question. The fetch and the parse take at most
+   * navigation's limit (prepareLimit): past it the document reloads, as a
+   * navigation's destination loads as a document. A refresh while a
+   * navigation is under way does nothing: that navigation shows a fresh
+   * page. A later refresh or navigation aborts this one.
    */
   let refreshing = null; // the controller of the refresh under way
   const refreshNow = async (go) => {
@@ -49,18 +53,21 @@ export const createRefresh = (document, { busy, active, begin, end, fetchPage, p
     const address = new URL(location.href);
     begin(null, null);
     const own = (refreshing = new AbortController());
+    const timer = limitTimer(own, prepareLimit);
     forgetPages(document);
     let body = null; // the old body, once the swap may have begun
     try {
-      const page = await fetchPage(address, own.signal);
+      const page = await timer.bound(fetchPage(address, own.signal));
       own.signal.throwIfAborted();
       if (page.redirect !== undefined) {
+        timer.clear();
         end();
         await go(page.redirect, { replace: true, external: true, redirect: true });
         return;
       }
-      const parsed = await parse(page);
+      const parsed = await timer.bound(parse(page));
       own.signal.throwIfAborted();
+      timer.clear();
       const view = noteView(document);
       body = get(document, "body");
       // A microtask later: the new page's mount handlers ran up to their
@@ -75,12 +82,13 @@ export const createRefresh = (document, { busy, active, begin, end, fetchPage, p
         ),
       );
     } catch (error) {
-      if (own.signal.aborted) return;
+      if (own.signal.aborted && !timer.fired()) return;
       console.warn("templstack: loading the page instead", error);
       // Once the new body is in, the old page is gone: staying would leave
       // a body without bindings, so the guard is not asked.
       if (!reload({ ask: body === null || get(document, "body") === body })) end();
     } finally {
+      timer.clear();
       if (refreshing === own) refreshing = null;
     }
   };

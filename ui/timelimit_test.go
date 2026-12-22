@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"fmt"
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,7 +19,7 @@ var (
 )
 
 // A declared limit travels last in the procedure's entry, in whole
-// milliseconds rounded down, -1 for none; the default travels as nothing.
+// milliseconds rounded down, 0 for none; the default travels as nothing.
 func TestTimeLimitInPayload(t *testing.T) {
 	for _, c := range []struct {
 		proc any
@@ -26,7 +28,7 @@ func TestTimeLimitInPayload(t *testing.T) {
 		{policyDefault, `["uiPolicyTest.default"]`},
 		{policyDrop, `[["uiPolicyTest.drop","drop"]]`},
 		{limitMinute, `[["uiTimeLimitTest.minute","overlap",180000]]`},
-		{limitNone, `[["uiTimeLimitTest.none","drop",-1]]`},
+		{limitNone, `[["uiTimeLimitTest.none","drop",0]]`},
 		{limitShards, `[["uiTimeLimitTest.shards","overlap",["uiRefreshesTest.list"],1]]`},
 		{limitLong, `[["uiTimeLimitTest.long","queue",[],["uiRefreshesTest.posts"],2147483647]]`},
 	} {
@@ -69,13 +71,13 @@ func TestTimeLimitRefused(t *testing.T) {
 // milliseconds the browser takes are those a declaration accepts.
 func TestSharedTimeLimits(t *testing.T) {
 	table := readProcedures(t).TimeLimits
-	if got := TimeLimit(NoLimit).millis("procedure", "x"); got != table.NoLimit {
-		t.Errorf("NoLimit travels as %d, the table's %d", got, table.NoLimit)
+	if got, err := render.Payload([]any{limitNone}); err != nil || !strings.HasSuffix(got, fmt.Sprintf(",%d]]", table.NoLimit)) {
+		t.Errorf("NoLimit travels as in %s (%v), the table's %d", got, err, table.NoLimit)
 	}
 	accepted := func(ms float64) (ok bool) {
 		defer func() { ok = recover() == nil }()
 		d := time.Duration(ms) * time.Millisecond
-		if ms == -1 {
+		if ms == float64(table.NoLimit) {
 			d = NoLimit
 		}
 		TimeLimit(d).millis("procedure", "x")

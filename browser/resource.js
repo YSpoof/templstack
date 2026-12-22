@@ -21,7 +21,7 @@ import { follow } from "./expr.js";
 import { announceFailure } from "./appEvents.js";
 import { countRequest, handOver } from "./busy.js";
 import { awaitRun } from "./device.js";
-import { isShardName } from "./policy.js";
+import { isShardName, limitTimer, timeLimit, wordLimit } from "./policy.js";
 import { joinLiveResource, liveCatchUp } from "./live.js";
 import { NotYet, bookkeeping, computed, observed, runtimeState, signal, untracked, whenFlushed } from "./reactive.js";
 import { answer, failed } from "./resourceAnswer.js";
@@ -87,7 +87,8 @@ const released = () => Object.assign(new Error("templstack: the resource's page 
  * over ("send", "sweep"); calls, the number of entries waiting for an
  * answer, and failed, the text of the last failure, which every reader of
  * the name shares (Pending, Failed). words are the options of the first
- * capture, null before one; view the object translated code uses
+ * capture, null before one, debounce and limit (its requests' time limit)
+ * read from them; view the object translated code uses
  * (resource), null before one. refreshed is the cache's count of refreshes at
  * the name's last one (resourceStamp). riding counts the mutations under
  * way whose rides include sets of the name (rideResources). gen is the
@@ -103,6 +104,7 @@ const stateOf = (cache, name) => {
     cache,
     words: null,
     debounce: 0,
+    limit: timeLimit,
     refreshed: 0,
     riding: 0,
     entries: new Map(),
@@ -278,12 +280,18 @@ const send = (state) => {
  * one for an entry a refresh asked for again, is ignored. A failure sets
  * Failed() of the name and announces templstack:error with kind resource;
  * the entries keep the value they had. A redirect is followed as a shard's.
+ * The request has the name's time limit until its answer is read whole:
+ * past it, it is aborted and fails "timeout" (resourceAnswer.js answer).
  */
 const request = async (state, sets) => {
   const { cache, name } = state;
   const sent = sets.map((entry) => [entry, ++entry.version]);
   const current = ([entry, version]) => state.entries.get(entry.key) === entry && entry.version === version;
   const signal = cache.controller.signal;
+  // The request's own signal: the page's release, or its time limit.
+  const timed = new AbortController();
+  const both = AbortSignal.any([signal, timed.signal]);
+  const timer = limitTimer({ signal: both, abort: () => timed.abort() }, state.limit);
   const done = countRequest(cache.root);
   // A retry goes for the sets still the latest of their entry: one that
   // nothing shows or waits for any more leaves the cache first, as send
@@ -294,7 +302,8 @@ const request = async (state, sets) => {
     return sent.some(current);
   };
   try {
-    const outcome = await answer(cache, name, sets, signal, retry);
+    const outcome = await answer(cache, name, sets, both, retry, timer);
+    timer.clear();
     if (signal.aborted) return;
     if (outcome.redirect !== undefined) {
       // A superseded request's redirect is ignored, as a shard's.
@@ -312,6 +321,7 @@ const request = async (state, sets) => {
     // Nothing above should throw; if it does, no set is left waiting.
     if (!signal.aborted) settleAll(state, sent.filter(current).map(([entry]) => [entry, { error: failed(name, "malformed response", 0, error) }]));
   } finally {
+    timer.clear();
     done();
   }
 };
@@ -465,18 +475,28 @@ const liveEnded = (state) => {
 /**
  * readEntry reads a captured resource's payload entry: NAME, or [NAME,
  * WORD...] with "debounce=MS" for a resource declared with ui.Debounce,
- * then "live" for one declared with ui.Live.
+ * then "limit=MS" for one declared with ui.TimeLimit (0 for none), then
+ * "live" for one declared with ui.Live. limit is the time limit of its
+ * requests (policy.js wordLimit).
  */
 const debounceWord = /^debounce=([1-9][0-9]{0,15})$/;
+const limitWord = /^limit=(0|[1-9][0-9]{0,9})$/;
 const readEntry = (entry) => {
-  if (isShardName(entry)) return { name: entry, words: "", debounce: 0, live: false };
+  if (isShardName(entry)) return { name: entry, words: "", debounce: 0, limit: timeLimit, live: false };
   const [name, ...words] = Array.isArray(entry) ? entry : [null];
   const live = words.at(-1) === "live";
-  const options = live ? words.slice(0, -1) : words;
-  const ms = options.length === 1 && typeof options[0] === "string" ? Number(debounceWord.exec(options[0])?.[1]) : 0;
-  const debounced = options.length === 0 || (ms >= optionLimits.debounceMinMs && ms <= optionLimits.debounceMaxMs);
-  check(isShardName(name) && words.length > 0 && options.length <= 1 && debounced, () => `resource expected, got ${JSON.stringify(entry)}`);
-  return { name, words: words.join(" "), debounce: ms, live };
+  let options = live ? words.slice(0, -1) : words;
+  // take returns the number of the first option word when it has form.
+  const take = (form) => {
+    const found = typeof options[0] === "string" ? form.exec(options[0]) : null;
+    if (found !== null) options = options.slice(1);
+    return found === null ? undefined : Number(found[1]);
+  };
+  const debounce = take(debounceWord) ?? 0;
+  const limit = take(limitWord);
+  const debounced = debounce === 0 || (debounce >= optionLimits.debounceMinMs && debounce <= optionLimits.debounceMaxMs);
+  check(isShardName(name) && words.length > 0 && options.length === 0 && debounced && !(limit > optionLimits.limitMaxMs), () => `resource expected, got ${JSON.stringify(entry)}`);
+  return { name, words: words.join(" "), debounce, limit: wordLimit(limit), live };
 };
 
 /** resourceName returns the name of a captured resource's payload entry. */
@@ -509,9 +529,9 @@ export const resourceName = (entry) => readEntry(entry).name;
  * cache (blockPage.js) asks nothing and never does.
  */
 export const resource = (captured, ctx) => {
-  const { name, words, debounce, live } = readEntry(captured);
+  const { name, words, debounce, limit, live } = readEntry(captured);
   const state = stateOf(ctx.resources, name);
-  if (state.words === null) Object.assign(state, { words, debounce });
+  if (state.words === null) Object.assign(state, { words, debounce, limit });
   check(state.words === words, () => `resource ${name} has the options ${JSON.stringify(state.words)} on this page, not ${JSON.stringify(words)}`);
   if (live && ctx.resources.fetch === ctx.loadFetch) joinLiveResource(ctx, ctx.resources.root, liveOf(state).member);
   state.view ??= {

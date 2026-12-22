@@ -26,8 +26,10 @@ export const pendingDelay = 200; // ms
  * prepareLimit is how long the preparation of a destination in place (its
  * fetch or the prefetched answer taken, its view, its code modules) may
  * take; then it loads as a document: the browser's own loading UI, which
- * the visitor can stop, and a fresh module cache (code.js keeps a hung
- * import for the whole document). 30 s, as the runtime's other give-ups.
+ * the visitor can stop, and a fresh module cache (code.js keeps an import
+ * that hangs for the whole document; only a shard answer's or start-up's
+ * wait for it gives up, at codeLimit, and navigation's has this bound
+ * alone). 30 s, as the runtime's other give-ups.
  */
 export const prepareLimit = 30_000; // ms
 

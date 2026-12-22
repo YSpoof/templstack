@@ -175,6 +175,12 @@ func encodeGo(v reflect.Value) string {
 			parts[i] = encodeGo(v.Index(i))
 		}
 		return "[" + strings.Join(parts, ",") + "]"
+	case reflect.Pointer:
+		// An optional value: nil, or its value, as the browser holds it.
+		if v.IsNil() {
+			return "nil"
+		}
+		return encodeGo(v.Elem())
 	}
 	return "?" + v.Kind().String()
 }
@@ -186,6 +192,7 @@ const jsEncoder = `const enc = (v) => {
     case "boolean": return "b:" + v;
     case "number": { if (Number.isNaN(v)) return "f:NaN"; const d = new DataView(new ArrayBuffer(8)); d.setFloat64(0, v); return "f:" + d.getBigUint64(0).toString(16); }
   }
+  if (v === null) return "nil";
   if (Array.isArray(v)) return "[" + v.map(enc).join(",") + "]";
   if (v !== null && typeof v === "object") return "{" + Object.keys(v).sort().map((k) => k + "=" + enc(v[k])).join(",") + "}";
   return "?" + typeof v;
@@ -204,8 +211,13 @@ func jsLiteral(t *testing.T, a any) string {
 		return strconv.FormatUint(v.Uint(), 10) + "n"
 	case reflect.Bool:
 		return strconv.FormatBool(v.Bool())
+	case reflect.Float64:
+		if v.Float() == 0 && math.Signbit(v.Float()) {
+			return "(-0)"
+		}
+		return "(" + strconv.FormatFloat(v.Float(), 'g', -1, 64) + ")"
 	case reflect.Pointer:
-		// An optional string: null or its string.
+		// An optional value: null or its value.
 		if v.IsNil() {
 			return "null"
 		}
@@ -480,9 +492,13 @@ func (e *emitter) switchStmt(s *ast.SwitchStmt) {
 		}
 		var tests []string
 		for _, x := range cc.List {
-			if tag != "" {
+			switch {
+			case tag != "" && e.pkg.Info.Types[x].IsNil():
+				// case nil of an optional tag, as the generator writes it.
+				tests = append(tests, tag+" === null")
+			case tag != "":
 				tests = append(tests, tag+" === "+e.expr(x))
-			} else {
+			default:
 				tests = append(tests, e.expr(x))
 			}
 		}

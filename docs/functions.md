@@ -80,12 +80,12 @@ The rejections, with their tests in
 
 ```
 calling generic function pick
-parameter ps of pointers of type []*int
+parameter ps of pointers of type []**int
 in function grown: append to xs, which holds a slice from elsewhere
 calling split, which does not return exactly one result
 calling named, which has a named result
 parameter s of show of type rx.Signal[int]
-result of pointer of type *int
+in function pointer: taking the address of a value
 calling rate, declared in money_linux.go, a file with build constraints,
 using function lineTotal except to call it
 in function readRate: using package variable rate
@@ -129,7 +129,7 @@ nil slice, which behaves as an empty one (`docs/values.md`). The body may not
 append to the parameter, whose array may be the caller's (`append to parts,
 which holds a slice from elsewhere`); a parameter of a type that does not
 travel is rejected as any parameter is (`parameter ps of pointers of type
-[]*int`). A variadic function literal, a variadic function value and a
+[]**int`). A variadic function literal, a variadic function value and a
 variadic shared function variable stay rejected. Programs:
 `internal/transpile/testdata/run/variadics.go`.
 

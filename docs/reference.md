@@ -348,6 +348,9 @@ are in `docs/packages.md`. Each line names the guide that explains the name.
 | an effect's own changes in a row | 100, then one run per second |
 | an effect's function still under way | reported after 30 s |
 | a procedure call's wait for its answer, from its request's send until its body is read | 30 s, then `timeout` (`browser/policy.js`); `ui.TimeLimit` changes it per procedure, from 1 ms to 2^31-1 ms, `NoLimit` lifts it (`docs/timelimits.md`) |
+| a shard request's wait, from its first send until its body is read and its code modules loaded, resends included; a resource request's, resends included | 30 s, then `timeout`; `ui.TimeLimit` changes it per shard or resource (`docs/timelimits.md`) |
+| a form submission in place: the wait for its answer; with files, a body sent without upload progress | 30 s, `ui.TimeLimit` changes it per form; 60 s; then `timeout` (`docs/timelimits.md`) |
+| a direct-upload hook's wait (`begin`, `sign`, `complete`); a code module a shard answer or start-up waits for; a page refresh's fetch and parse | 30 s, then `timeout`; 30 s, then `timeout`; 30 s, then a document load (`docs/timelimits.md`) |
 | a stream: duration, values, bytes per frame | 5 min, 10000, 1 MiB (the maximum; `browser/testdata/procedures.json`); `NoLimit` lifts the first two |
 | a stream's ping when idle | 15 s |
 | a restarting stream's wait | 1 s doubled to 30 s, plus at most a tenth; 0 to 5 s after `["shutdown"]` |
@@ -493,8 +496,8 @@ follows (`examples/runtime_events`):
   `kind` is `procedure`, `stream`, `shard`, `resource` or `form`; `reason` is the text
   `Failed()` shows; `status` is the answer's HTTP status as a number once
   its headers arrived, also when reading its body failed and `reason` is
-  `network`; it is 0 only when no answer arrived (no connection, a procedure
-  call's `timeout` past its time limit, `docs/timelimits.md`, a request
+  `network`; it is 0 when no answer arrived (no connection, a `timeout`
+  whatever arrived before it, `docs/timelimits.md`; a request
   refused in the browser as `too large`, fired when a shard first goes over
   the limits and again only after a request fit). A form submission the
   runtime refuses before sending it (over a limit) fires it too, with
