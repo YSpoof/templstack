@@ -43,12 +43,12 @@ const flush = async () => {
 };
 
 /**
- * page binds the form "post" with the marker and fetch's fake server:
+ * page binds the form "post" with the marker (mark) and fetch's fake server:
  * hooks answered by begin, sign, complete (each (body) => Response, or
  * undefined for the default), PUTs by put(url, init, n) (the nth PUT of
  * that URL, from 1), the submission by submit. Every request is recorded.
  */
-const page = (t, { files = [["Cover", file("a.png", 10)]], partSize = 4, signs = false, urls = null, failed, begin, sign, complete, put, submit } = {}) => {
+const page = (t, { mark = marker, files = [["Cover", file("a.png", 10)]], partSize = 4, signs = false, urls = null, failed, begin, sign, complete, put, submit } = {}) => {
   const original = globalThis.FormData;
   globalThis.FormData = FakeFormData;
   entries = [["Title", "Hello"], ...files];
@@ -60,7 +60,7 @@ const page = (t, { files = [["Cover", file("a.png", 10)]], partSize = 4, signs =
     $.navigateWith(null);
   });
   $.navigateWith({ go: () => Promise.withResolvers().promise, back: () => {} });
-  const el = h("form", { method: "post", "data-ts-form": marker }, h("input", { name: "Title" }), h("input", { name: "Cover", type: "file" }), h("input", { name: "Files", type: "file" }));
+  const el = h("form", { method: "post", "data-ts-form": mark }, h("input", { name: "Title" }), h("input", { name: "Cover", type: "file" }), h("input", { name: "Files", type: "file" }));
   const doc = makeDocument(h("html", {}, h("body", {}, el)));
   const view = withWindow(doc, "http://localhost/post");
   const requests = [];
@@ -112,7 +112,7 @@ const page = (t, { files = [["Cover", file("a.png", 10)]], partSize = 4, signs =
   // ctx.fetch forgets navigation's fetched pages, ctx.loadFetch does not.
   const ctx = { forms: new Map(), shards: new Map(), owner, page: owner, resources: resourceCache(owner, null, null), view, fetch: serve("fetch"), loadFetch: serve("loadFetch") };
   const post = form(["post", {}], ctx);
-  bindForm(el, marker, ctx);
+  bindForm(el, mark, ctx);
   const send = async () => {
     el.dispatchEvent(new SubmitEvent());
     await flush();
@@ -547,4 +547,15 @@ test("a file name too long is too large, nothing sent", async (t) => {
   const p = page(t, { files: [["Cover", file("é".repeat(128), 4)]] });
   await p.send();
   assert.deepEqual([p.post.failed(), p.requests.length], ["too large", 0]);
+});
+
+// A form declared with ui.Action sends its hooks and its submission to its
+// action, not to the document's URL.
+test("the hooks and the submission of a form with an action go to the action", async (t) => {
+  const p = page(t, { mark: '["post",0,"",["Cover","Files"],[],[],[],null,"/"]' });
+  await p.send();
+  const words = (word) => p.requests.filter((r) => new URL(r.url).searchParams.get("_upload") === word).map((r) => r.url);
+  assert.deepEqual(words("begin"), ["http://localhost/?_form=post&_upload=begin"]);
+  assert.deepEqual(words("complete"), ["http://localhost/?_form=post&_upload=complete"]);
+  assert.deepEqual(p.submissions().map((r) => r.url), ["http://localhost/?_form=post"]);
 });

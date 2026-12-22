@@ -36,10 +36,14 @@ import (
 // that declares shards (ui.Refreshes) has the marker [NAME, LIMIT, KEY,
 // FIELDS, SENSITIVE, SHARDS], SENSITIVE [] without sensitive fields, and
 // one that declares resources [NAME, LIMIT, KEY, FIELDS, SENSITIVE,
-// SHARDS, RESOURCES], SHARDS [] without shards. In a
-// shard rendered again (in its own answer or in a mutation's), or outside
-// HTTP, the action is "?_form=NAME" (and
-// "&_key=KEY"): the runtime posts to the document's URL. It panics when
+// SHARDS, RESOURCES], SHARDS [] without shards; one declared with
+// ui.TimeLimit adds TIMELIMIT, 0 for ui.NoLimit, RESOURCES [] without
+// resources, and one declared with ui.Action adds ACTION after it,
+// TIMELIMIT null for the default. In a shard rendered again (in its own
+// answer or in a mutation's), or outside HTTP, the action is "?_form=NAME"
+// (and "&_key=KEY"): the runtime posts to the document's URL. A form declared
+// with ui.Action has that action, with _form and _key appended, on every
+// render alike, and the runtime posts there. It panics when
 // form is no form, and when the form's package is behind middleware that
 // did not run for the render's request: a form is submitted only there.
 func FormRef(ctx context.Context, form any) templ.Attributer {
@@ -57,15 +61,19 @@ func FormRef(ctx context.Context, form any) templ.Attributer {
 	if d.Multipart {
 		attrs = append(attrs, templ.KeyValue[string, any]{Key: "enctype", Value: "multipart/form-data"})
 	}
-	marker, _ := json.Marshal(d.Marker(key)) // strings and a number: cannot fail
+	marker, _ := json.Marshal(d.Marker(key)) // strings, numbers and null: cannot fail
 	return append(attrs, templ.KeyValue[string, any]{Key: "data-ts-form", Value: render.Marker(ctx, string(marker))})
 }
 
 // formAction returns the action of the instance key of the form name in
-// the render of ctx. A shard rendered again writes "?_form=NAME" whichever
-// answer carries it, its own or a mutation's, whose request has the page's
-// address: one content, one digest.
+// the render of ctx: its declared action's (ui.Action) on every render. A
+// shard rendered again writes "?_form=NAME" whichever answer carries it,
+// its own or a mutation's, whose request has the page's address: one
+// content, one digest.
 func formAction(ctx context.Context, name, key string) string {
+	if action := render.FormFixedAction(name); action != "" {
+		return render.FixedFormAction(action, name, key)
+	}
 	var r *url.URL
 	if rc := render.From(ctx); rc != nil && rc.Request != nil && !rc.ShardRender {
 		r = rc.Request.URL

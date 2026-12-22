@@ -66,7 +66,7 @@ The hooks SHALL be served at the form's own address with
 checks of a submission (cross-site and cross-origin 403, another build 412,
 an unknown form 404, a bad key 400), then the page's middleware and the
 page function, which SHALL name a page (404). A `_upload` given twice or
-with another value SHALL be 400; a form without `Direct` 404.
+with another value SHALL be 400; a form without `Direct` 404. For a form declared with `ui.Action` the hooks SHALL be served at its action, with `_upload` added to its query, and at no other path (requirement "A form with an action is served at its address alone" of `forms`).
 
 #### Scenario: Cross-site hook
 - **WHEN** a hook request carries `Sec-Fetch-Site: cross-site`
@@ -87,6 +87,10 @@ with another value SHALL be 400; a form without `Direct` 404.
 #### Scenario: Form without the option
 - **WHEN** a request has `_upload=begin` for a form without `Direct`
 - **THEN** it is answered 404
+
+#### Scenario: A form with an action
+- **WHEN** the `begin` hook of a form declared with `ui.Action("/")` is posted at `/other` and at `/`
+- **THEN** at `/other` it answers as the hook of a form name nothing declares does, and at `/` it is not answered 404 (`ui` `TestActionUploadHooks`)
 
 ### Requirement: Hook requests are the runtime's
 A hook request SHALL carry `X-Templstack-Request: 1`, else 403; SHALL be

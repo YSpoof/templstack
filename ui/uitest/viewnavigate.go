@@ -51,20 +51,45 @@ import (
 // place from it.
 func (c *Client) ViewNavigate(from *Answer, path string, reads ...PageRead) *Answer {
 	c.t.Helper()
-	c.checkPath("uitest.ViewNavigate", path)
+	return c.viewRequest("uitest.ViewNavigate", false, from, path, reads)
+}
+
+// PrefetchView sends the prefetch of the view navigation of path from the
+// page from on screen, as the runtime sends it ahead of the click
+// (browser/navigateView.js post with a priority, navigateFetch.js
+// navigateHeaders): ViewNavigate's request marked X-Templstack-Prefetch: 1.
+// The answer is what ViewNavigate's is, the frame document with its items
+// included (Viewed), a prefetch consuming nothing: no flash, no one-time
+// value. A page that would show a flash is not fetched ahead: the short
+// answer NotFetchedAhead reads, which the runtime drops, and the click's
+// request fetches the page. Any other 204 without a redirect is dropped the
+// same way, LoadsDocument's too. The request is sent whether or not the
+// runtime would prefetch (as for ViewNavigate).
+func (c *Client) PrefetchView(from *Answer, path string, reads ...PageRead) *Answer {
+	c.t.Helper()
+	return c.viewRequest("uitest.PrefetchView", true, from, path, reads)
+}
+
+// viewRequest is ViewNavigate for helper, marked a prefetch when prefetch.
+func (c *Client) viewRequest(helper string, prefetch bool, from *Answer, path string, reads []PageRead) *Answer {
+	c.t.Helper()
+	c.checkPath(helper, path)
 	if from == nil {
-		c.t.Fatalf("uitest.ViewNavigate: the page on screen is nil")
+		c.t.Fatalf("%s: the page on screen is nil", helper)
 	}
 	shown := shownOf(from.Body)
 	if shown.build == "" {
-		c.t.Fatalf("uitest.ViewNavigate: the page on screen announces no build: the runtime navigates in place from none")
+		c.t.Fatalf("%s: the page on screen announces no build: the runtime navigates in place from none", helper)
 	}
 	body, types, err := pageDataBody(reads)
 	if err != nil {
-		c.t.Fatalf("uitest.ViewNavigate: %v", err)
+		c.t.Fatalf("%s: %v", helper, err)
 	}
 	r := c.request(http.MethodPost, path, link.CallRequest, "", body)
 	r.Header.Set("X-Templstack-Navigate", "1")
+	if prefetch {
+		r.Header.Set("X-Templstack-Prefetch", "1")
+	}
 	r.Header.Set("X-Templstack-Data", "1")
 	r.Header.Set("X-Templstack-Frame", shown.frame)
 	r.Header.Set("X-Templstack-Visitor", shown.visitor)
@@ -80,11 +105,11 @@ func (c *Client) ViewNavigate(from *Answer, path string, reads ...PageRead) *Ans
 		name, key, _, _ := link.ResourceSet(read.resource, read.args) // pageDataBody checked them
 		typ, value, ok := render.TableResult(a.Body, token, name, jsontext.Value(key))
 		if !ok {
-			c.t.Fatalf("uitest.ViewNavigate: the frame document holds no result of read %d", i+1)
+			c.t.Fatalf("%s: the frame document holds no result of read %d", helper, i+1)
 		}
 		item, err := json.Marshal([]any{typ, value})
 		if err != nil {
-			c.t.Fatalf("uitest.ViewNavigate: read %d: %v", i+1, err)
+			c.t.Fatalf("%s: read %d: %v", helper, i+1, err)
 		}
 		// The answer of the resource's own request that the result stands for.
 		header := http.Header{"Content-Type": {"application/json"}}
@@ -104,14 +129,27 @@ func (a *Answer) Viewed() bool {
 // LoadsDocument reports whether the answer is the short answer to a
 // navigation in place (NavigateFrom, ViewNavigate) to a page
 // of another head than the one on screen: 204 with the page's build in
-// X-Templstack-Page and no redirect. The runtime then loads the address as
-// a document, which is what c.Get(path) does. Redirect and Viewed are
-// false for it, and it consumed nothing: a flash waits for that load. The
-// prefetch's 204 "not fetched ahead" carries no build and answers a
-// prefetch only, which uitest never sends: the two cannot be confused.
+// X-Templstack-Page, no redirect and an empty body. The runtime then loads
+// the address as a document, which is what c.Get(path) does. Redirect and
+// Viewed are false for it, and it consumed nothing: a flash waits for that
+// load. A body in such an answer is page content the runtime never sees on
+// a real connection, which drops a 204's body, but the test client's
+// recorder keeps it: an answer that carries one is no short answer, so the
+// leak shows instead of being hidden. The prefetch's 204 "not fetched
+// ahead" (PrefetchView, NotFetchedAhead) carries no build.
 func (a *Answer) LoadsDocument() bool {
 	a.t.Helper()
-	return a.Status == http.StatusNoContent && a.Header.Get("X-Templstack-Page") != "" && a.Redirect() == ""
+	return a.Status == http.StatusNoContent && a.Header.Get("X-Templstack-Page") != "" && a.Redirect() == "" && a.Body == ""
+}
+
+// NotFetchedAhead reports whether the answer is the server's "not fetched
+// ahead" to a prefetch (PrefetchView): 204 with no redirect, no build in
+// X-Templstack-Page and an empty body, as for a page that would show a
+// flash. The runtime drops it and the click fetches the page; nothing was
+// consumed. LoadsDocument is false for it, which needs the build.
+func (a *Answer) NotFetchedAhead() bool {
+	a.t.Helper()
+	return a.Status == http.StatusNoContent && a.Header.Get("X-Templstack-Page") == "" && a.Redirect() == "" && a.Body == ""
 }
 
 // shown is what the runtime reads of the page on screen for a navigation:

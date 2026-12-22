@@ -213,3 +213,37 @@ test("a path that is no field path fails the render, as the server's panics", ()
   }
   assert.equal(m.errorFor(f, "Items.1.Title", true), ' id="ts:uiFormRender.plain:Items.1.Title"');
 });
+
+// A form declared with ui.Action: the view writes its action, the
+// server's, whatever the address (a view navigation's destination, the
+// not-found page), and its marker of nine members.
+test("a fixed action is written whatever the address", () => {
+  carry();
+  const ctx = at("/on/screen", { location: { pathname: "/missing/path", search: "?a=1" } });
+  assert.match(formMethods(ctx, esc).formAttrs(formOf("uiAction.save", "")), / action="\/\?save&amp;_form=uiAction.save" data-ts-form="TOKEN \[&#34;uiAction.save&#34;,0,&#34;&#34;,\[\],\[\],\[\],\[\],2000,&#34;\/\?save&#34;\]"$/);
+  assert.deepEqual(markerEntry(["f", false, 0, null, null, null, null, null, "/"], ""), ["f", 0, "", [], [], [], [], null, "/"]);
+  assert.deepEqual(markerEntry(["f", true, 9, null, ["P"], null, null, 0, "/a"], "k"), ["f", 9, "k", [], ["P"], [], [], 0, "/a"]);
+});
+
+// Security: a table whose descriptor holds an action of another origin, or
+// none after a null limit, is malformed whole.
+test("a descriptor's action is a same-origin path", () => {
+  const problem = (d) => {
+    const data = JSON.stringify({ d: [d] });
+    return takeTable([makeDocument(h("body", {}, comment(`ts= ${table.token} ${data}`)))], table.token)[0].problem;
+  };
+  const head = ["f", false, 0, null, null, null, null];
+  // Before the action, null is the default and 0 none; a negative number
+  // is refused, as for a limit alone.
+  assert.equal(problem([...head, null, "/?save"]), null);
+  assert.equal(problem([...head, 0, "/"]), null);
+  assert.notEqual(problem([...head, -1, "/"]), null);
+  // The browser's timer holds 2^31-1 ms at most, as the server checks.
+  assert.equal(problem([...head, 2 ** 31 - 1, "/"]), null);
+  assert.equal(problem([...head, 2 ** 31 - 1]), null);
+  assert.notEqual(problem([...head, 2 ** 31, "/"]), null);
+  assert.notEqual(problem([...head, 2 ** 31]), null);
+  for (const d of [[...head, null], [...head, null, "//evil.test/"], [...head, null, "/\\evil.test"], [...head, null, "https://evil.test/"], [...head, null, "/a#b"], [...head, null, 5], [...head, -2, "/"], [...head, null, "/", 1]]) {
+    assert.notEqual(problem(d), null, JSON.stringify(d));
+  }
+});

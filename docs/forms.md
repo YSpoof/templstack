@@ -190,15 +190,17 @@ existing `_form` replaced): `/search?q=go` posts to
 `/search?q=go&_form=hello.search`. Page URLs of a route tree answer `POST`
 when `_form` names a form; without `_form` they answer 405. A form in a
 layout posts to the page it is on, so on the error page of a path that names
-no page it answers 404; the action cannot be set (`{ f.Attrs()... }` stands
-without one), so a layout's control that must work there, a sign-out say, is
-a procedure (`docs/server.md`), which posts to its own endpoint. A page
+no page it answers 404; a layout's form that must work there, a dialog shown
+on every page say, is declared with `ui.Action` (below), and a control that
+needs no form, a sign-out say, may be a procedure (`docs/server.md`), which
+posts to its own endpoint. A page
 address longer than 4096 bytes, `_form` left out, is answered 414 before the
 form's function runs. In a shard rendered again the action is
 `?_form=NAME`, in its own answer and in a procedure's or form's answer it
 rides in alike: a shard's render is the same bytes whichever answer carries
 it, so a ridden render's digest gets the shard's own 204. The runtime posts
-to the document's URL.
+to the document's URL. A form declared with `ui.Action` is the exception to
+all of this: its action is the same on every render.
 
 A redirect rule of `ui.Rules` over a page with a form answers a submission
 to the old path with its own status, `_form` kept in the query: with 307 or
@@ -209,8 +211,9 @@ shows the page.
 The checks, in order: the cross-site check (403), the
 build of a submission in place (412), a malformed `_key` (400), a body neither
 URL-encoded nor multipart (415), all for any name; 404 for an unknown form,
-or for one whose directory's middleware the page's does not include, as for
-an unknown one;
+or for one whose directory's middleware the page's does not include, or for
+one declared with `ui.Action` at another path than its action's, as for an
+unknown one;
 they run before the page's middleware, also at a path that names no page, so
 they tell no page; then the middleware (405 without `_form`); then the page
 function (the 404 page for a path that names no page), the form's own body type (415:
@@ -225,6 +228,52 @@ middleware that reads it (`r.FormValue`, `r.ParseMultipartForm`); a
 multipart body a middleware parsed is decoded from its parse, and the files
 that parse stored are removed with the answer
 (`TestFormWrongBodyTypeAfterTheChain`).
+
+### One address on every page: `ui.Action`
+
+```go
+var save = ui.NewForm("persist.save", saveFn, ui.Action("/"))
+```
+
+A form declared with `ui.Action(path)` posts to `path` from every page: its
+action is `path` with `_form=NAME` (and `_key=KEY` for an instance,
+`f.At`) appended, on the server's page, in a shard rendered again, on an
+error page and in a page's view in the browser alike, and the runtime posts
+there in place, its direct upload hooks too. It is for a form of the root
+layout, such as a dialog, shown on every page, the not-found page included,
+whose function calls `cx.Stay()`: in place the visitor stays where they are,
+a 422's errors show in the form on screen, and the flash, the events, the
+shards of `ui.Refreshes`, the time limit and `f.Pending()` are as for any
+form.
+
+- One address: a submission or an upload hook of the form is served at
+  `path`'s path alone, compared as the escaped path the request holds (a
+  route tree redirects any other spelling first, and `ui.Action` takes the
+  canonical spelling only). At any other path, the missing path of the
+  not-found page included, it gets the 404 of a form name nothing declares,
+  before the form's function and its middleware's check. The query of
+  `path` is kept and not compared.
+- The page at `path` serves the form: it is behind the form's middleware,
+  as any page that shows the form. In development, a submission that
+  reaches an action that names no page is logged, once per form.
+- Without `cx.Stay` or `cx.Redirect` the visitor goes to `path` without
+  `_form` and `_key`; without JavaScript a submission always does (303), and
+  one that fails renders the page at `path` with status 422.
+  `ui.Action("/?save")` posts to `/?save&_form=NAME` and returns to `/?save`.
+- `path` is a local path in its canonical spelling, of printable ASCII
+  without a space, a backslash, a fragment, `{` or `}`, no `.` or `..`
+  segment, at most 4096 bytes, not below `/_templstack/`, whose query sets
+  none of `_form`, `_key` and `_upload`. Another one, or `ui.Action` given
+  twice, panics, naming the form. Its path is the page's address exactly as
+  the tree spells it, with its final slash in a tree whose addresses end in
+  one: another spelling answers 404 (the tree redirects the post to its
+  spelling, which a submission in place does not follow: it fails with
+  `network`), and development mode logs it, once per form, naming the
+  address to write.
+- A shard of `ui.Refreshes` behind middleware that did not run for the
+  action's page, a shard of a subdirectory for a root layout's form posted
+  to `/` say, is not rendered in the stay answer: its new content comes in
+  a second request, and the server logs it once.
 
 ## Answers
 

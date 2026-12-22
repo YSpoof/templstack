@@ -68,6 +68,7 @@ test("a view prefetch sends the head too; answered short, it is dropped as decli
   s.doc.body.setAttribute("data-templstack-preload", "hover");
   await hover(s.doc, "to/a");
   const ahead = posts(s.requests).at(-1)?.init.headers;
+  assert.ok(ahead && !Object.keys(ahead).some((name) => name.toLowerCase() === "accept"), "a data request asks for no HTML: no Accept header");
   s.click("to/a");
   await settle();
   assert.deepEqual([ahead?.["X-Templstack-Prefetch"], ahead?.["X-Templstack-Head"], s.methods(), s.renders, s.window.loads], ["1", "head1", ["POST /a", "POST /a"], ["browser"], []]);

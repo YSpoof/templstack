@@ -41,6 +41,7 @@ func routeNotFound(errorPages link.ErrorPages) http.Handler {
 				return
 			}
 		}
+		warnNoPage(r)
 		answerStatus(rw, r, noPages, http.StatusNotFound, errorPages)
 	})), missing: true}
 }

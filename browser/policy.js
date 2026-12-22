@@ -62,12 +62,14 @@ export const isTimeLimit = (value) => Number.isInteger(value) && value >= 0 && v
  * wordLimit returns the time limit a request waits, given the number that
  * travels (isTimeLimit): a shard's or a resource's word limit=MS, the last
  * member of a procedure's entry, a form's TIMELIMIT. timeLimit without one
- * (undefined), noTimeLimit for 0 (ui.NoLimit), else MS: it is the one
- * place the runtime reads a limit from the wire, so 0 never arms a timer.
+ * (undefined, or null before a form's ACTION), noTimeLimit for 0
+ * (ui.NoLimit), else MS: it is the one place the runtime reads a limit from
+ * the wire, so 0 never arms a timer.
  */
 export const wordLimit = (ms) => {
   switch (ms) {
     case undefined:
+    case null:
       return timeLimit;
     case 0:
       return noTimeLimit;

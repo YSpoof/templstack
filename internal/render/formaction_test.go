@@ -18,6 +18,7 @@ type formActionCase struct {
 	Key    string `json:"key"`
 	Action string `json:"action"`
 	Raw    bool   `json:"raw"`
+	Fixed  bool   `json:"fixed"`
 	Why    string `json:"why"`
 }
 
@@ -47,6 +48,9 @@ func TestFormActionTable(t *testing.T) {
 		}
 		if got := FormAction(u, c.Name, c.Key); got != c.Action {
 			t.Errorf("FormAction(%q, %q, %q) = %q, want %q", c.Target, c.Name, c.Key, got, c.Action)
+		}
+		if got := FixedFormAction(c.Target, c.Name, c.Key); c.Fixed && got != c.Action {
+			t.Errorf("FixedFormAction(%q, %q, %q) = %q, want %q", c.Target, c.Name, c.Key, got, c.Action)
 		}
 	}
 }

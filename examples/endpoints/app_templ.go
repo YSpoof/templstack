@@ -94,7 +94,8 @@ func Home() templ.Component {
 	})
 }
 
-// Missing is the error page. An endpoint never gets it: its own 404 is plain.
+// Missing is the error page. It also answers a swatch value Hex refuses, as
+// for any path that names nothing; an endpoint's own answers never use it.
 //
 //templstack:error
 func Missing(status int) templ.Component {

@@ -41,6 +41,10 @@ var FormDirect = func(name string) []string { return nil }
 // the browser's default, which travels as nothing. Package ui sets it.
 var FormTimeLimit = func(name string) int64 { return 0 }
 
+// FormFixedAction returns the action the form name declares (ui.Action), ""
+// for none. Package ui sets it.
+var FormFixedAction = func(name string) string { return "" }
+
 // FormRefreshes returns the names of the shards and of the resources the
 // form name declares with ui.Refreshes, nil for none. Package ui sets it.
 var FormRefreshes = func(name string) (shards, resources []string) { return nil, nil }
@@ -304,6 +308,30 @@ func FormAction(r *url.URL, name, key string) string {
 		return "?" + set
 	}
 	return path + "?" + strings.Join(append(WithoutFormQuery(r.RawQuery), set), "&")
+}
+
+// FixedFormAction returns the action of the instance key of the form name
+// declared with the action action (ui.Action, which checked it): action
+// with _form and _key appended as FormAction appends them, the same on
+// every page, in a shard rendered again and outside HTTP alike.
+func FixedFormAction(action, name, key string) string {
+	u, err := url.Parse(action)
+	if err != nil {
+		panic(fmt.Sprintf("render: the action %q of form %q does not parse: %v", action, name, err))
+	}
+	return FormAction(u, name, key)
+}
+
+// ValidFixedAction reports whether action has the shape of a form's action
+// as a marker or a descriptor carries it (ui.Action checks more): a path of
+// the page's origin, starting with one / and no backslash, of printable
+// ASCII without # and at most MaxDestination bytes, so no forged one makes
+// the runtime post to another origin (isFixedAction in browser/formMarker.js).
+func ValidFixedAction(action string) bool {
+	if len(action) == 0 || len(action) > MaxDestination || action[0] != '/' || strings.HasPrefix(action, "//") {
+		return false
+	}
+	return !strings.ContainsFunc(action, func(c rune) bool { return c <= ' ' || c > '~' || c == '\\' || c == '#' })
 }
 
 // WithoutFormQuery returns the pairs of the raw query without its _form

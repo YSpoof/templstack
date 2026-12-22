@@ -353,8 +353,8 @@ func shardEntry(p shardParam, placed jsontext.Value, values []reflect.Value, i i
 }
 
 // formTarget returns the URL that the form form, a declared form value or
-// an instance of one (Form.At), posts to from page, a path and query, and
-// the form's name.
+// an instance of one (Form.At), posts to from page, a path and query (its
+// action, for a form declared with Action), and the form's name.
 func formTarget(page string, form any) (target, name string, err error) {
 	name, key, ok := render.FormOf(form)
 	if !ok {
@@ -367,7 +367,11 @@ func formTarget(page string, form any) (target, name string, err error) {
 	if err != nil || !strings.HasPrefix(page, "/") || strings.HasPrefix(page, "//") || u.Host != "" {
 		return "", "", fmt.Errorf("the page %q is not a path that starts with one /", page)
 	}
-	action, err := url.Parse(render.FormAction(u, name, key))
+	written := render.FormAction(u, name, key)
+	if fixed := lookupForm(name).action; fixed != "" {
+		written = render.FixedFormAction(fixed, name, key)
+	}
+	action, err := url.Parse(written)
 	if err != nil {
 		return "", "", err
 	}
@@ -402,6 +406,7 @@ func requestHeaders(kind link.RequestKind, origin string) http.Header {
 		return h
 	case link.Navigation:
 		h.Set(navigateHeader, "1")
+		h.Set("Accept", "text/html") // browser/navigateFetch.js pageHeaders
 		return h
 	case link.CallRequest, link.ShardRequest, link.StreamRequest:
 		h.Set("Content-Type", "application/json")

@@ -26,19 +26,38 @@ func TestFeed(t *testing.T) {
 	}
 }
 
-// TestSwatch: the image is SVG, and a value its type refuses is a plain 404,
-// not the error page.
+// TestSwatch: the image is SVG, and a value its type refuses answers exactly
+// as a path that names nothing under /swatches: the error page Missing with
+// 404 for a request without Accept, the plain 404 for Accept: */*.
 func TestSwatch(t *testing.T) {
 	c := uitest.New(t, Handler())
 	response := c.Get("/swatches/e8590c")
 	if response.Status != http.StatusOK || response.Header.Get("Content-Type") != "image/svg+xml" || !strings.Contains(response.Body, `fill="#e8590c"`) {
 		t.Errorf("/swatches/e8590c: status %d, headers %v, body %s", response.Status, response.Header, response.Body)
 	}
+	unknown := c.Get("/swatches/e8590c/more")
+	if unknown.Status != http.StatusNotFound || !strings.Contains(unknown.Body, `<h1 class="missing">Not found</h1>`) {
+		t.Fatalf("/swatches/e8590c/more: status %d, body %s; want the error page", unknown.Status, unknown.Body)
+	}
+	plainUnknown := getAccepting(c, "/swatches/e8590c/more", "*/*")
+	if plainUnknown.Status != http.StatusNotFound || strings.Contains(plainUnknown.Body, "missing") {
+		t.Fatalf("/swatches/e8590c/more with Accept */*: status %d, body %q; want the plain 404", plainUnknown.Status, plainUnknown.Body)
+	}
 	for _, path := range []string{"/swatches/E8590C", "/swatches/e859"} {
-		if response := c.Get(path); response.Status != http.StatusNotFound || response.Body != "404 page not found\n" {
-			t.Errorf("%s: status %d, body %q; want the plain 404", path, response.Status, response.Body)
+		if response := c.Get(path); response.Status != unknown.Status || response.Clean() != unknown.Clean() {
+			t.Errorf("%s: status %d, body %s; want the unknown path's %d, %s", path, response.Status, response.Clean(), unknown.Status, unknown.Clean())
+		}
+		if response := getAccepting(c, path, "*/*"); response.Status != plainUnknown.Status || response.Body != plainUnknown.Body || response.Header.Get("Cache-Control") != "no-store" {
+			t.Errorf("%s with Accept */*: status %d, headers %v, body %q; want the plain %d, %q", path, response.Status, response.Header, response.Body, plainUnknown.Status, plainUnknown.Body)
 		}
 	}
+}
+
+// getAccepting is a GET of path that sends accept as its Accept header.
+func getAccepting(c *uitest.Client, path, accept string) *uitest.Answer {
+	r := httptest.NewRequest(http.MethodGet, path, nil)
+	r.Header.Set("Accept", accept)
+	return c.Do(r)
 }
 
 // TestEndpointsAreNotPages: an endpoint's answer is not marked as a page, so

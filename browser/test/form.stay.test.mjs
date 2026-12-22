@@ -16,8 +16,9 @@ import { resourceCache } from "../resource.js";
 
 // page binds form "add" (Name, Email, a Terms checkbox) with the rendered
 // errors, a fetch that waits for each request's answer, and records
-// navigations and templstack:error events.
-const page = (t, errors = {}) => {
+// navigations and templstack:error events; marker is its marker's value,
+// address the document's URL.
+const page = (t, errors = {}, marker = '["add"]', address = "http://localhost/items") => {
   const original = globalThis.FormData;
   globalThis.FormData = FakeFormData;
   t.after(() => {
@@ -31,9 +32,9 @@ const page = (t, errors = {}) => {
     Email: h("input", { name: "Email", value: "" }),
     Terms: h("input", { name: "Terms", type: "checkbox" }),
   };
-  const el = h("form", { method: "post", "data-ts-form": '["add"]' }, ...Object.values(inputs));
+  const el = h("form", { method: "post", "data-ts-form": marker }, ...Object.values(inputs));
   const doc = makeDocument(h("html", {}, h("body", {}, el)));
-  const view = withWindow(doc, "http://localhost/items");
+  const view = withWindow(doc, address);
   const requests = [];
   const fetch = (url, init) => {
     const { promise, resolve } = Promise.withResolvers();
@@ -44,7 +45,7 @@ const page = (t, errors = {}) => {
   t.after(() => owner.dispose()); // the page released: a submission left waiting ends with it
   const ctx = { forms: new Map(), shards: new Map(), owner, page: owner, resources: resourceCache(owner, null, fetch), view, fetch };
   const add = form(["add", errors], ctx);
-  bindForm(el, '["add"]', ctx);
+  bindForm(el, marker, ctx);
   const failures = [];
   doc.addEventListener("templstack:error", (e) => failures.push(e.detail.reason));
   const submit = async () => {
@@ -278,3 +279,38 @@ test("a stay that refreshes the page refreshes it instead of the shards", async 
   assert.deepEqual(p.gone, []);
 });
 
+
+// A form declared with ui.Action (a dialog of the root layout): from any
+// page, the not-found page included, it posts to its action, not to the
+// document's URL; a 422's errors show in the form on screen, and a stay
+// keeps the visitor where they are.
+test("a form with an action posts there from any page, shows its errors and stays", async (t) => {
+  for (const address of ["http://localhost/items?x=1#top", "http://localhost/missing/path"]) {
+    const p = page(t, {}, '["add",0,"",[],[],[],[],null,"/?save"]', address);
+    p.inputs.Name.typeInto("Ann", 3);
+    await p.submit();
+    assert.equal(p.requests[0].url, "http://localhost/?save&_form=add", address);
+    await p.answer(422, { "Content-Type": "application/json" }, '{"errors":{"Email":"is taken"}}');
+    assert.deepEqual(p.state(), { Name: "", Email: "is taken", "": "", failed: "", pending: false });
+    await p.submit();
+    assert.equal(p.requests[1].url, "http://localhost/?save&_form=add");
+    await p.answer(204, stay);
+    assert.deepEqual(p.gone, [], "a stay navigates nowhere");
+    assert.deepEqual(p.failures, []);
+    p.owner.dispose();
+  }
+});
+
+// An instance of such a form adds its key; a marker whose action names
+// another origin is not bound, so nothing is posted there.
+test("an instance's action carries its key; a forged action binds nothing", async (t) => {
+  const p = page(t, {}, '["add",0,"k 1",[],[],[],[],null,"/"]');
+  await p.submit();
+  assert.equal(p.requests[0].url, "http://localhost/?_form=add&_key=k+1");
+  const original = console.error;
+  console.error = () => {};
+  t.after(() => (console.error = original));
+  const q = page(t, {}, '["add",0,"",[],[],[],[],null,"//evil.test/"]');
+  await q.submit();
+  assert.equal(q.requests.length, 0);
+});

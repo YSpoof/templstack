@@ -136,8 +136,8 @@ func TestViewNavigateHead(t *testing.T) {
 
 // LoadsDocument is true for a 204 that carries the page's build and no
 // redirect only: not the redirect answer, not the frame document, not a
-// 204 of no page (the prefetch's "not fetched ahead", which uitest never
-// sends).
+// 204 of no page (the prefetch's "not fetched ahead", NotFetchedAhead),
+// not one that carries a body.
 func TestLoadsDocument(t *testing.T) {
 	answer := func(status int, header http.Header) *Answer { return &Answer{Status: status, Header: header, t: t} }
 	for name, tc := range map[string]struct {
@@ -148,10 +148,28 @@ func TestLoadsDocument(t *testing.T) {
 		"redirect":       {answer(204, http.Header{"X-Templstack-Page": {"b"}, "X-Templstack-Redirect": {"/x"}}), false},
 		"no page":        {answer(204, http.Header{}), false},
 		"page whole":     {answer(200, http.Header{"X-Templstack-Page": {"b"}}), false},
+		"body":           {&Answer{Status: 204, Header: http.Header{"X-Templstack-Page": {"b"}}, Body: "x", t: t}, false},
 		"frame document": {answer(200, http.Header{"X-Templstack-Page": {"b"}, "X-Templstack-View": {"1"}}), false},
 	} {
 		if got := tc.a.LoadsDocument(); got != tc.want {
 			t.Errorf("%s: %v, want %v", name, got, tc.want)
 		}
+	}
+}
+
+// Requirement "What each request carries": NavigateFrom sends
+// Accept: text/html as Navigate does, with the navigate header, the
+// same-origin site and the head on screen; Get sends no Accept.
+func TestNavigateFromSendsAcceptHTML(t *testing.T) {
+	s := newSpy()
+	c := New(t, s)
+	from := c.Get("/signin")
+	if s.last().Header.Values("Accept") != nil {
+		t.Errorf("Get: Accept %v", s.last().Header.Values("Accept"))
+	}
+	c.NavigateFrom(from, "/welcome")
+	h := s.last().Header
+	if h.Get("Accept") != "text/html" || h.Get("X-Templstack-Navigate") != "1" || h.Get("Sec-Fetch-Site") != "same-origin" {
+		t.Errorf("NavigateFrom: %v", h)
 	}
 }

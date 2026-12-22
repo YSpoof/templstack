@@ -55,7 +55,7 @@ var httpsGolden = map[string]string{
 	"Get": "GET / host=localhost tls=true\n" +
 		"Sec-Fetch-Site: none\n",
 	"Navigate": "GET / host=localhost tls=true\n" +
-		"Sec-Fetch-Site: same-origin\nX-Templstack-Navigate: 1\n",
+		"Accept: text/html\nSec-Fetch-Site: same-origin\nX-Templstack-Navigate: 1\n",
 	"Call": "POST /_templstack/call/fixture.greet host=localhost tls=true\n" +
 		"Content-Type: application/json\nOrigin: https://localhost\nSec-Fetch-Site: same-origin\nX-Templstack-Request: 1\n",
 	"Submit": "POST /signup?_form=fixture.signUp host=localhost tls=true\n" +

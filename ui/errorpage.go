@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"sync/atomic"
 
 	"github.com/a-h/templ"
@@ -24,7 +25,8 @@ import (
 // a view navigation (IsViewNavigation), which runs none of the page's
 // reads, and for a page data request shaped as one where no view is, a
 // path that names no page included; the plain answer of status, as http.Error writes it, when no
-// error page renders. A request that expects no page, a page data request
+// error page renders. A request that expects no page, a document load whose
+// Accept names no HTML (refusesPage), a page data request
 // without navigation, a form submission, and every request of a
 // resource, procedure, shard or stream's chain, gets the plain answer of
 // status too: no HTML where the client reads data. Cookies set before the
@@ -82,7 +84,7 @@ func ErrorPage(w http.ResponseWriter, r *http.Request, status int) {
 // page; the plain answer of status for any other.
 func answerStatus(w http.ResponseWriter, r *http.Request, page func(*http.Request) templ.Component, status int, errorPages link.ErrorPages) {
 	switch {
-	case !answersPage(r):
+	case !answersPage(w.Header(), r):
 		plainFailure(w, status)
 	case IsDataRequest(r):
 		w.Header().Set("Cache-Control", "no-store")
@@ -114,16 +116,51 @@ func answered(ctx context.Context) bool {
 	return v.(*atomic.Bool).Swap(true)
 }
 
-// answersPage reports whether r is answered with a page, as servePage
-// tells: a view navigation, or a GET or HEAD that is no page data request.
-// A page data request with the headers of a view navigation is answered
-// with one wherever its route has no view, a path that names no page
-// included.
-func answersPage(r *http.Request) bool {
+// answersPage reports whether the failure of r is answered with an error
+// page, as servePage tells: a view navigation, or a GET or HEAD that is no
+// page data request and asks for a page (refusesPage). A page data request
+// with the headers of a view navigation is answered with one wherever its
+// route has no view, a path that names no page included. A form post and
+// any other method get the plain answer. Every error answer of a route
+// tree asks it, a path that names no page's (answerStatus) and a page's
+// failure (answerPage), so a name a guard hides and one nothing declares
+// answer alike; h, the answer's header, gets refusesPage's Vary.
+func answersPage(h http.Header, r *http.Request) bool {
 	if IsDataRequest(r) {
 		return navigates(r) && r.Header.Values(frameHeader) != nil
 	}
-	return r.Method == http.MethodGet || r.Method == http.MethodHead
+	return isGetOrHead(r) && !refusesPage(h, r)
+}
+
+// refusesPage reports whether r, a GET or HEAD that is no page data
+// request, asks for no HTML in Accept (acceptsHTML): its failure gets the
+// plain answer, as fetch, curl and API clients read it, not the error page.
+// The runtime's navigation in place asks with Accept: text/html
+// (browser/navigateFetch.js pageHeaders).
+// For every such request it adds Vary: Accept to h, once: the error page
+// may be kept by the browser's cache (privateCache), so both forms name
+// what chose between them.
+func refusesPage(h http.Header, r *http.Request) bool {
+	if !isGetOrHead(r) || IsDataRequest(r) {
+		return false
+	}
+	if !varies(h, "Accept") {
+		h.Add("Vary", "Accept")
+	}
+	return !acceptsHTML(r.Header)
+}
+
+// varies reports whether the Vary lines of h name name, in any case, among
+// the comma-separated names of each.
+func varies(h http.Header, name string) bool {
+	for _, line := range h.Values("Vary") {
+		for v := range strings.SplitSeq(line, ",") {
+			if strings.EqualFold(strings.TrimSpace(v), name) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // callerErrorPages returns the error pages of the directory whose

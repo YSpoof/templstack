@@ -3,7 +3,6 @@ package render
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"math"
 	"slices"
 )
 
@@ -15,8 +14,10 @@ import (
 //	"d":[[NAME, MULTIPART, LIMIT, FIELDS, SENSITIVE, SHARDS, RESOURCES], ...]
 //
 // with an eighth member, TIMELIMIT, for a form declared with ui.TimeLimit,
-// one per form, sorted by name: the forms the page's view reaches, while
-// the browser renders views (FormsInBrowser), and the forms UseForm noted.
+// 0 for none (WireLimit), and a ninth, ACTION, for a form declared with
+// ui.Action, whose TIMELIMIT is then null for the default; one per form,
+// sorted by name: the forms the page's view reaches, while the browser
+// renders views (FormsInBrowser), and the forms UseForm noted.
 // FIELDS, SENSITIVE, SHARDS and RESOURCES are null where the form declares
 // none, so the marker's shape follows from the descriptor alone. All of it
 // is public: every marker of the form holds it.
@@ -34,6 +35,9 @@ type FormDescriptor struct {
 	// TimeLimit is the time limit of the answer of a submission
 	// (FormTimeLimit): whole milliseconds, -1 for none, 0 for the default.
 	TimeLimit int64
+	// Action is the action the form declares (FormFixedAction), "" for
+	// none.
+	Action string
 }
 
 // DescribeForm returns the descriptor of the form name.
@@ -44,18 +48,22 @@ func DescribeForm(name string) FormDescriptor {
 	_, d.Sensitive = FormSpec(name)
 	d.Shards, d.Resources = FormRefreshes(name)
 	d.TimeLimit = FormTimeLimit(name)
+	d.Action = FormFixedAction(name)
 	return d
 }
 
 // Marker returns the entry of the marker data-ts-form of the instance key
 // ("" for the form itself): [NAME], growing to [NAME, LIMIT, KEY, FIELDS,
-// SENSITIVE, SHARDS, RESOURCES, TIMELIMIT] only as far as the form needs
-// (ref.FormRef documents each shape).
+// SENSITIVE, SHARDS, RESOURCES, TIMELIMIT, ACTION] only as far as the form
+// needs (ref.FormRef documents each shape).
 func (d FormDescriptor) Marker(key string) []any {
 	list := func(paths []string) []string { return append([]string{}, paths...) } // [] for none
-	entry := []any{d.Name, d.Limit, key, list(d.Direct), list(d.Sensitive), list(d.Shards), d.Resources, WireLimit(d.TimeLimit)}
+	entry := []any{d.Name, d.Limit, key, list(d.Direct), list(d.Sensitive), list(d.Shards), d.Resources, d.wireLimit(), d.Action}
 	n := 1 // the members up to the last one the form has
 	switch {
+	case d.Action != "":
+		entry[6] = list(d.Resources)
+		n = 9
 	case d.TimeLimit != 0:
 		entry[6] = list(d.Resources)
 		n = 8
@@ -76,14 +84,27 @@ func (d FormDescriptor) Marker(key string) []any {
 }
 
 // Wire returns the descriptor as member d holds it, the JSON of a nil list
-// null (json.FormatNilSliceAsNull), the time limit last only when declared,
-// 0 for none (WireLimit).
+// null (json.FormatNilSliceAsNull), the time limit only when declared or
+// before an action (wireLimit), the action last only when declared.
 func (d FormDescriptor) Wire() []any {
 	wire := []any{d.Name, d.Multipart, d.Limit, d.Direct, d.Sensitive, d.Shards, d.Resources}
-	if d.TimeLimit != 0 {
-		return append(wire, WireLimit(d.TimeLimit))
+	switch {
+	case d.Action != "":
+		return append(wire, d.wireLimit(), d.Action)
+	case d.TimeLimit != 0:
+		return append(wire, d.wireLimit())
 	}
 	return wire
+}
+
+// wireLimit returns the time limit as the marker and the descriptor write
+// it: 0 for none (WireLimit), nil, JSON null, for the default, which only a
+// form with an action writes.
+func (d FormDescriptor) wireLimit() any {
+	if d.TimeLimit == 0 {
+		return nil
+	}
+	return WireLimit(d.TimeLimit)
 }
 
 // FormsInBrowser reports whether the browser renders page views, in
@@ -139,8 +160,10 @@ func (rc *Context) formMember() []jsontext.Value {
 // descriptors as formMember writes them: [NAME, MULTIPART, LIMIT, FIELDS,
 // SENSITIVE, SHARDS, RESOURCES] with a name, a bool, a whole number from 0
 // and four arrays of strings or nulls, then a time limit for a form that
-// declares one, a whole number from 0 (none) to 2^31-1; each name once
-// (parseDescriptors in browser/signalTable.js).
+// declares one, whole milliseconds from 0 (none) to 2^31-1 (limitOK), or
+// that or null, the default, then an action (ValidFixedAction) for a form
+// that declares one; each name once (parseDescriptors in
+// browser/signalTable.js).
 func formDescriptorsOK(list []jsontext.Value) bool {
 	seen := map[string]bool{}
 	notString := func(v jsontext.Value) bool { return v.Kind() != '"' }
@@ -148,7 +171,7 @@ func formDescriptorsOK(list []jsontext.Value) bool {
 		var name string
 		var limit uint64
 		var parts []jsontext.Value
-		if e.Kind() != '[' || json.Unmarshal(e, &parts) != nil || (len(parts) != 7 && !timeLimitOK(parts)) || parts[0].Kind() != '"' || parts[2].Kind() != '0' ||
+		if e.Kind() != '[' || json.Unmarshal(e, &parts) != nil || (len(parts) != 7 && !timeLimitOK(parts) && !actionOK(parts)) || parts[0].Kind() != '"' || parts[2].Kind() != '0' ||
 			json.Unmarshal(parts[0], &name) != nil || name == "" || seen[name] ||
 			(parts[1].Kind() != 't' && parts[1].Kind() != 'f') || json.Unmarshal(parts[2], &limit) != nil {
 			return false
@@ -165,8 +188,27 @@ func formDescriptorsOK(list []jsontext.Value) bool {
 }
 
 // timeLimitOK reports whether parts, a descriptor's members, are eight with
-// a time limit last: whole milliseconds from 0 (none) to 2^31-1.
+// a time limit last (limitOK).
 func timeLimitOK(parts []jsontext.Value) bool {
+	return len(parts) == 8 && limitOK(parts[7])
+}
+
+// maxLimit is the longest time limit the browser's timer holds, in
+// milliseconds (isDescriptorLimit in browser/signalTable.js).
+const maxLimit = 1<<31 - 1
+
+// limitOK reports whether v is a time limit as a descriptor holds it:
+// whole milliseconds from 0 (none, WireLimit) to maxLimit.
+func limitOK(v jsontext.Value) bool {
 	var ms int64
-	return len(parts) == 8 && parts[7].Kind() == '0' && json.Unmarshal(parts[7], &ms) == nil && ms >= 0 && ms <= math.MaxInt32
+	return v.Kind() == '0' && json.Unmarshal(v, &ms) == nil && ms >= 0 && ms <= maxLimit
+}
+
+// actionOK reports whether parts, a descriptor's members, are nine with a
+// time limit (limitOK) or null, the default, then an action
+// (ValidFixedAction).
+func actionOK(parts []jsontext.Value) bool {
+	var action string
+	return len(parts) == 9 && (parts[7].Kind() == 'n' || limitOK(parts[7])) &&
+		parts[8].Kind() == '"' && json.Unmarshal(parts[8], &action) == nil && ValidFixedAction(action)
 }

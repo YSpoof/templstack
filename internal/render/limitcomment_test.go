@@ -147,7 +147,13 @@ func TestCommentPayloadsStayJSON(t *testing.T) {
 	withFakes(t, values)
 	withFakeResources(t)
 	withLimitedProcs(t, limitProcs)
-	withFormLimits(t, map[string]int64{"f": -1, "g": math.MaxInt32})
+	withFormLimits(t, map[string]int64{"f": -1, "g": math.MaxInt32, "fa": -1, "ha": 300})
+	// Forms declared with ui.Action, in each shape of the limit before it:
+	// none, the default (null), declared.
+	fixed := FormFixedAction
+	t.Cleanup(func() { FormFixedAction = fixed })
+	actions := map[string]string{"fa": "/a-b", "ga": "/", "ha": "/x?y=-1"}
+	FormFixedAction = func(name string) string { return actions[name] }
 	withOutcomeSpec[input](t)
 	withFormsInBrowser(t, true, nil)
 	withViewFile(t)
@@ -168,7 +174,18 @@ func TestCommentPayloadsStayJSON(t *testing.T) {
 		captures = append(captures, fakeProc(name))
 	}
 	captures = append(captures, &fakeDerived{id: ID{Key: 8, N: 8}, ref: "ab.1", captures: captures})
-	for _, p := range []string{payloadOf(t, nil, captures...), payloadOf(t, rc, captures...)} {
+	var markers []string
+	for name, last := range map[string]string{"fa": `[],0,"/a-b"]`, "ga": `[],null,"/"]`, "ha": `[],300,"/x?y=-1"]`} {
+		raw, err := json.Marshal(DescribeForm(name).Marker(""))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasSuffix(string(raw), last) {
+			t.Errorf("marker %s, want it to end in %s", raw, last)
+		}
+		markers = append(markers, string(raw))
+	}
+	for _, p := range append(markers, payloadOf(t, nil, captures...), payloadOf(t, rc, captures...)) {
 		if err := notJSON(CommentEscaper.Replace(p)); err != nil {
 			t.Errorf("a marker payload escaped as a comment is not JSON: %v", err)
 		}
@@ -179,6 +196,9 @@ func TestCommentPayloadsStayJSON(t *testing.T) {
 		}
 		rc.UseForm("f")
 		rc.UseForm("g")
+		for name := range actions {
+			rc.UseForm(name)
+		}
 		rc.KeepResource(ResourceRead{Name: "posts.list", Args: jsontext.Value(`["-1"]`), Value: []resourcePoint{{-1, "-"}}})
 		rc.ConsumeResource("posts.list", jsontext.Value(`["-1"]`))
 		return nil
@@ -192,7 +212,7 @@ func TestCommentPayloadsStayJSON(t *testing.T) {
 	_ = page
 
 	body := commentBody(t, rc.SignalTable())
-	for _, member := range []string{`"s":[`, `"f":[`, `"r":[`, `"v":[`, `"d":[`, `"o":[`} {
+	for _, member := range []string{`"s":[`, `"f":[`, `"r":[`, `"v":[`, `"d":[`, `"o":[`, `null,0,"/a\u002db"]`, `null,null,"/"]`, `null,300,"/x?y=\u002d1"]`} {
 		if !strings.Contains(body, member) {
 			t.Errorf("no member %s in %s", member, body)
 		}

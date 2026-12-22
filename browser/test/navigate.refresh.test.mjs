@@ -132,6 +132,7 @@ for (const driver of ["history", "api"]) {
     assert.equal(s.window.scrolls?.length, scrolls);
     assert.deepEqual(s.events, [{ url: "https://site.test/a", driver, swap: "body", render: "server", status: 200, refresh: true }]);
     assert.equal(s.requests.at(-1).init.headers["X-Templstack-Navigate"], "1");
+    assert.equal(s.requests.at(-1).init.headers.Accept, "text/html");
   });
 
   // Scenario "Scroll moved by the swap": a scroll the swap or the binding

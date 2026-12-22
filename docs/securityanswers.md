@@ -231,7 +231,11 @@ and a page data request or form post refused on a path that names no page,
 get the status, body (`404 page not found`) and headers (`Content-Type`,
 `X-Content-Type-Options`, `Cache-Control: no-store`) of a name nothing
 declares: every plain 404 is `http.NotFound`'s [`ui/fail.go`,
-`ui/notfoundalike_test.go`: `TestRefusedNameAnswersAsUnknown`]. So do a code
+`ui/notfoundalike_test.go`: `TestRefusedNameAnswersAsUnknown`]. So does a
+submission or an upload hook of a form declared with `ui.Action` at a path
+other than its action's, before any middleware and the form's function
+[`ui/formaction_test.go`: `TestActionOneAddress`, `TestActionUploadHooks`],
+so it reaches its function at one address alone. So do a code
 module (`runtime-HASH/code-ID.js`) and a page's view module (`view-X.js`)
 whose guard answers `ui.ErrorPage(w, r, 404)`, and a name no module has, for
 every method: a `GET` or `HEAD`, also with `If-None-Match` or
@@ -263,10 +267,24 @@ wrapper, or set such headers only on the application's own answers;
 `Cache-Control`, which the framework sets once the chain ran: answer
 `ui.ErrorPage`.
 
+An application's own not-found written outside the tree (an outer middleware
+or handler wrapped around `Handler()`) can never equal a refusal written
+inside it: the root middleware's cookie writes, the development-mode host
+refusal, the canonical-spelling redirects and the 405 answers all happen
+inside and differ. Hide a name inside the tree: a guard that answers
+`ui.ErrorPage`.
+
 A guarded page answers as a path that names no page: under a directory whose
 guard answers `ui.ErrorPage(w, r, 404)`, a page's address and one that names
 no page get the same status, body and headers for every kind of request, well
 formed or not [`ui/uitest/pagesalike_test.go`: `TestGuardedPageAnswersAsNoPage`].
+A document load's error answer follows `Accept`: the error page for none or
+one that names HTML, the plain no-store answer for any other, both with
+`Vary: Accept` (`docs/errorpage.md`); one function decides it for a guarded
+page, a guarded handler, a page that fails with 404 and a path that names no
+page, so they stay alike under every `Accept`, as a refused code module and
+an unknown name do [`ui/erroraccept_test.go`: `TestErrorAnswerFollowsAccept`,
+`TestCodeModuleAnswersAlikeUnderAccept`].
 A guard that refuses otherwise, with a redirect to its sign-in page or a 401,
 answers both alike too: what it writes before `next` does not depend on
 whether the address names a page, a view navigation's redirect answer
@@ -282,6 +300,21 @@ Those answers come behind the page's own chain, a group's or a parameter
 directory's too, with the page's pattern and path values; an endpoint's 405
 behind the endpoint's; a path that names no page answers
 as a guard's `ui.ErrorPage(w, r, 404)` does, also beside a group's page. A
+handler's path value that does not decode (an int that does not parse, a
+segment that is empty, `.`, `..`, malformed, or holds `/`, `\` or NUL) answers
+exactly as a path that names nothing under the same directory, written behind
+the chain that already ran, for every method and `Accept`; so does a segment
+exactly `%2F` under a catch-all, which names nothing
+[`internal/routes/handlertest/badvalue_test.go`:
+`TestBadHandlerValueAnswersAsUnknown`, `TestEscapedSlashSegmentNamesNothing`].
+A handler that lists its methods answers another method with 405, `Allow`
+and `no-store` whatever the path value, a bad one included, where a path
+that names nothing answers 404, so its pattern is visible; a catch-all
+handler without a method list takes every method and hides it
+[`TestMethodNotAllowedIsNotStored`]. A cross-site request with an unsafe
+method is refused with 403 at a path that names nothing, while a handler
+marked open, or a protected one for an origin `ui.TrustOrigin` admits,
+is reached (`TestTrustedOriginReachesOnlyEndpoints`, below). A
 middleware so sees every method and both slash forms of a page's address,
 with a body bounded at 1 MiB (`docs/middleware.md`, what a directory's
 middleware sees).

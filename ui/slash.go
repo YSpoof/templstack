@@ -27,6 +27,7 @@ func routeRedirect(w http.ResponseWriter, r *http.Request, to string, status int
 		return
 	}
 	w.Header().Add("Vary", navigateHeader)
+	warnSlashRedirect(r, to)
 	safe := r.Method == http.MethodGet || r.Method == http.MethodHead
 	if form, _ := render.RedirectForm(to); safe && navigates(r) && form != render.Refused {
 		writeRedirectAnswer(w, to, currentBuild())

@@ -6,9 +6,11 @@
 // submission, the controls' values come from what the page's table holds
 // of it (member o). The static part of a form's marker is its descriptor,
 // which the page's table carries (signalTable.js formDescriptor); the
-// action is built from the page's address (formAction.js).
+// action is built from the page's address (formAction.js), or from the one
+// the form declares (ui.Action, formMarker.js fixedAction).
 
 import { formAction, queryEscape } from "./formAction.js";
+import { fixedAction } from "./formMarker.js";
 import { formDescriptor } from "./signalTable.js";
 import { untracked } from "./reactive.js";
 import { Panic, registerForms, text } from "./expr.js";
@@ -24,13 +26,16 @@ const sortedErrors = (errors) => Object.fromEntries(Object.keys(errors).sort().m
 /**
  * markerEntry returns the entry of the marker data-ts-form of the instance
  * key of the form of descriptor d, [NAME, MULTIPART, LIMIT, FIELDS,
- * SENSITIVE, SHARDS, RESOURCES, TIMELIMIT?] with null for a list the form
- * does not declare: [NAME] growing to [NAME, LIMIT, KEY, FIELDS,
- * SENSITIVE, SHARDS, RESOURCES, TIMELIMIT] only as far as the form needs,
- * as the server's FormDescriptor.Marker writes it.
+ * SENSITIVE, SHARDS, RESOURCES, TIMELIMIT?, ACTION?] with null for a list
+ * the form does not declare: [NAME] growing to [NAME, LIMIT, KEY, FIELDS,
+ * SENSITIVE, SHARDS, RESOURCES, TIMELIMIT, ACTION] only as far as the form
+ * needs, as the server's FormDescriptor.Marker writes it.
  */
-export const markerEntry = ([name, multipart, limit, direct, sensitive, shards, resources, timeLimit], key) => {
-  if (timeLimit !== undefined) return [name, limit, key, direct ?? [], sensitive ?? [], shards ?? [], resources ?? [], timeLimit];
+export const markerEntry = ([name, multipart, limit, direct, sensitive, shards, resources, timeLimit, action], key) => {
+  if (timeLimit !== undefined) {
+    const entry = [name, limit, key, direct ?? [], sensitive ?? [], shards ?? [], resources ?? [], timeLimit];
+    return action === undefined ? entry : [...entry, action];
+  }
   const entry = [name];
   const declares = shards !== null || resources !== null;
   const lists = direct !== null || sensitive !== null || declares;
@@ -124,14 +129,15 @@ export const formMethods = (ctx, esc) => {
   const shown = (form) => untracked(() => form.errors());
   return {
     /**
-     * formAttrs writes { f.Attrs()... }: method, the action, the enctype of
-     * a multipart form, and the marker data-ts-form. A form without a
+     * formAttrs writes { f.Attrs()... }: method, the action (the declared
+     * one of ui.Action, else the page's address's), the enctype of a
+     * multipart form, and the marker data-ts-form. A form without a
      * descriptor in the page's table throws, which fails the render.
      */
     formAttrs(form) {
       const d = formDescriptor(form.name);
       if (d === undefined) throw new Error(`form ${JSON.stringify(form.name)} has no descriptor in the page's table`);
-      const action = formAction(ctx.location ?? ctx.view.location, form.name, form.key);
+      const action = d[8] === undefined ? formAction(ctx.location ?? ctx.view.location, form.name, form.key) : fixedAction(d[8], form.name, form.key);
       const enctype = d[1] ? ` enctype="multipart/form-data"` : "";
       return ` method="post" action="${esc(action)}"${enctype} data-ts-form="${marker(JSON.stringify(markerEntry(d, form.key)))}"`;
     },

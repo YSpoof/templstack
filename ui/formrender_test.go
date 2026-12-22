@@ -59,6 +59,10 @@ func formRenderInstance(t *testing.T, name, key string) any {
 		return instanceOf(formRenderRes, key)
 	case "formsDirect":
 		return instanceOf(formDirect, key)
+	case "uiAction.save": // formaction_test.go: a fixed action
+		return instanceOf(actionSave, key)
+	case "uiAction.quoted": // formactionslash_test.go: quotes in its query
+		return instanceOf(actionQuoted, key)
 	}
 	t.Fatalf("no form %q", name)
 	return nil

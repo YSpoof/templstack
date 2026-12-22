@@ -82,6 +82,34 @@
     null,
     null
    ]
+  },
+  {
+   "name": "uiAction.save",
+   "descriptor": [
+    "uiAction.save",
+    false,
+    0,
+    null,
+    null,
+    null,
+    null,
+    2000,
+    "/?save"
+   ]
+  },
+  {
+   "name": "uiAction.quoted",
+   "descriptor": [
+    "uiAction.quoted",
+    false,
+    0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    "/q?a='b\"c"
+   ]
   }
  ],
  "attrs": [
@@ -156,6 +184,24 @@
    "key": "7",
    "target": "/d",
    "html": " method=\"post\" action=\"/d?_form=formsDirect&amp;_key=7\" data-ts-form=\"TOKEN [&#34;formsDirect&#34;,0,&#34;7&#34;,[&#34;Cover&#34;,&#34;Files&#34;]]\""
+  },
+  {
+   "form": "uiAction.save",
+   "key": "",
+   "target": "/posts?page=2",
+   "html": " method=\"post\" action=\"/?save&amp;_form=uiAction.save\" data-ts-form=\"TOKEN [&#34;uiAction.save&#34;,0,&#34;&#34;,[],[],[],[],2000,&#34;/?save&#34;]\""
+  },
+  {
+   "form": "uiAction.save",
+   "key": "k 1",
+   "target": "/missing/path",
+   "html": " method=\"post\" action=\"/?save&amp;_form=uiAction.save&amp;_key=k+1\" data-ts-form=\"TOKEN [&#34;uiAction.save&#34;,0,&#34;k 1&#34;,[],[],[],[],2000,&#34;/?save&#34;]\""
+  },
+  {
+   "form": "uiAction.quoted",
+   "key": "",
+   "target": "/p",
+   "html": " method=\"post\" action=\"/q?a=&#39;b&#34;c&amp;_form=uiAction.quoted\" data-ts-form=\"TOKEN [&#34;uiAction.quoted&#34;,0,&#34;&#34;,[],[],[],[],null,&#34;/q?a=&#39;b\\&#34;c&#34;]\""
   }
  ],
  "fields": [

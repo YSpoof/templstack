@@ -2,7 +2,7 @@
 // a form (ui.TimeLimit): a shard's marker word and a resource's entry word
 // limit=MS, a procedure entry's last member and a form's marker and
 // descriptor member TIMELIMIT MS, 0 for none everywhere; nothing for the
-// default. No payload carries a negative number: a table written in an
+// default, or null before a form's ACTION (ui.Action). No payload carries a negative number: a table written in an
 // HTML comment escapes every "-" (CommentEscaper), which is JSON only
 // inside a string.
 
@@ -27,6 +27,7 @@ test("a shard's limit word reads in its place and range", () => {
 
 test("a limit word's milliseconds: the default without it, none for 0", () => {
   assert.equal(wordLimit(undefined), timeLimit);
+  assert.equal(wordLimit(null), timeLimit, "null before a form's action");
   assert.equal(wordLimit(0), noTimeLimit);
   assert.equal(wordLimit(300), 300);
 });
@@ -44,6 +45,19 @@ test("a form's marker carries its limit last, with every list before it", () => 
   assert.deepEqual(markerEntry(["f", false, 0, null, null, null, null, 120000], ""), ["f", 0, "", [], [], [], [], 120000]);
   assert.deepEqual(markerEntry(["f", true, 5, null, null, ["s"], null, 0], "k"), ["f", 5, "k", [], [], ["s"], [], 0]);
   assert.deepEqual(markerEntry(["f", false, 0, null, null, null, null], ""), ["f"]);
+  // Before an action: null for the default, 0 for none.
+  assert.deepEqual(markerEntry(["f", false, 0, null, null, null, null, null, "/"], ""), ["f", 0, "", [], [], [], [], null, "/"]);
+  assert.deepEqual(markerEntry(["f", false, 0, null, null, null, null, 0, "/"], "k"), ["f", 0, "k", [], [], [], [], 0, "/"]);
+});
+
+test("a form descriptor of nine members holds null, the default, or a time limit before its action", () => {
+  const table = (d) => JSON.stringify({ d: [d] });
+  for (const limit of [null, 0, 300, 2 ** 31 - 1]) {
+    assert.equal(parseTable(table(["f", false, 0, null, null, null, null, limit, "/"])).descriptors.get("f")[7], limit, String(limit));
+  }
+  for (const bad of [-1, -2, 2 ** 31, 1.5, "300", "null"]) {
+    assert.throws(() => parseTable(table(["f", false, 0, null, null, null, null, bad, "/"])), Error, JSON.stringify(bad));
+  }
 });
 
 test("a form descriptor of eight members holds a time limit", () => {
@@ -80,6 +94,20 @@ test("a form marker whose limit is negative is malformed and skipped: 0 is none"
 const procedureComment =
   '{"s":[[3,"=","ab.1",[["a","drop",0],["b","overlap",180000],["c","queue",[],["s"],0],["d","overlap",["sh"],0],["e","latest",2147483647],["f","drop"]]]]}';
 const formComment = '{"d":[["f",false,0,null,null,null,null,0],["g",false,0,null,null,null,null,300],["h",false,0,null,null,null,null]]}';
+const actionComment =
+  '{"d":[["fa",false,0,null,null,null,null,0,"/a\\u002db"],["ga",false,0,null,null,null,null,null,"/"],["ha",false,0,null,null,null,null,300,"/x?y=\\u002d1"]]}';
+
+test("a table comment's forms with an action read their limit: none, the default, declared", () => {
+  const descriptors = parseTable(actionComment).descriptors;
+  assert.deepEqual(
+    ["fa", "ga", "ha"].map((name) => wordLimit(markerEntry(descriptors.get(name), "").at(7))),
+    [noTimeLimit, timeLimit, 300],
+  );
+  assert.deepEqual(
+    ["fa", "ga", "ha"].map((name) => descriptors.get(name)[8]),
+    ["/a-b", "/", "/x?y=-1"],
+  );
+});
 
 test("a table comment's procedures and forms without a limit read as none", () => {
   assert.doesNotThrow(() => parseTable(procedureComment));

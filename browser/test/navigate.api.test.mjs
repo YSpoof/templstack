@@ -35,6 +35,8 @@ test("a navigation from a marked link is shown in place", async (t) => {
   assert.equal(result.options.scroll, "manual");
   assert.equal(typeof result.options.precommitHandler, "function");
   assert.equal(requests[0].init.headers["X-Templstack-Navigate"], "1");
+  // It asks for a document, so an error answer is the error page.
+  assert.equal(requests[0].init.headers.Accept, "text/html");
   assert.equal(path(), "/b");
   assert.equal(doc.body.getAttribute("class"), "/b");
   assert.equal(started[0], doc.body);

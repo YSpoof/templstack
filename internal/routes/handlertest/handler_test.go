@@ -369,8 +369,8 @@ func TestGroups(t *testing.T) {
 }
 
 // TestEndpoints runs handlers: URL and parameters like a page's, no
-// layouts, every method or those listed, a plain 404 for a parameter that
-// does not convert.
+// layouts, every method or those listed, the answer of a path that names
+// nothing for a parameter that does not convert.
 func TestEndpoints(t *testing.T) {
 	serve(t, endpoints.Handler(), []exchange{
 		{"GET", "/", 200, "app.Layout{app.Home}"},
@@ -385,13 +385,14 @@ func TestEndpoints(t *testing.T) {
 		{"GET", "/api/users/7", 200, "user GET 7"},
 		{"POST", "/api/users/7", 200, "user POST 7"},
 		{"PUT", "/api/users/7", 405, ""},
-		{"GET", "/api/users/x", 404, "404 page not found\n"}, // plain, not the error page
+		{"GET", "/api/users/x", 404, "app.Layout{app.Oops 404}"}, // as /api/nothing
 		{"GET", "/api/files", 200, "files []"},
 		{"GET", "/api/files/a/b", 200, "files [a|b]"},
 		{"GET", "/posts/feed", 200, "feed"},
 		{"GET", "/posts/7", 200, "app.Layout{posts.Post 7}"},
 		{"POST", "/posts/feed", 405, ""},
 		{"GET", "/nothing", 404, "app.Layout{app.Oops 404}"},
+		{"GET", "/api/nothing", 404, "app.Layout{app.Oops 404}"},
 		{"HEAD", "/api/ping", 200, ""},
 		{"GET", "/api/ping", 405, ""},
 		{"GET", "/api/both", 200, "both GET"},

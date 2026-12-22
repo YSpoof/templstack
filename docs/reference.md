@@ -13,7 +13,7 @@ explains them. Every entry was checked against the code.
 | `X-Templstack-Frame`, `X-Templstack-Visitor` | request, beside `X-Templstack-Data: 1` and `X-Templstack-Navigate: 1`: a view navigation, with the frame digest and the visitor's tag of the page on screen; answered for a page whose view `pages.js` names, else as the page data request; `docs/pageviews.md` |
 | `X-Templstack-View: 1` | response of a view navigation: the page's layouts around an empty page region and the reads' results, which the view fills; without it, the page as its `GET` navigation answers it; `docs/pageviews.md` |
 | `X-Templstack-Token` | response of a shard request: the token of that render; `docs/security.md` |
-| `X-Templstack-Navigate: 1` | request: the runtime's fetch of a page; a page that redirects answers it with 204 and `X-Templstack-Redirect` in place of a 3xx, and a page answers without the module preload links; `docs/navigation.md`, `docs/redirects.md` |
+| `X-Templstack-Navigate: 1` | request: the runtime's fetch of a page, sent with `Accept: text/html` so that an error answers with the error page (`docs/errorpage.md`); a page that redirects answers it with 204 and `X-Templstack-Redirect` in place of a 3xx, and a page answers without the module preload links; `docs/navigation.md`, `docs/redirects.md` |
 | `X-Templstack-Head: DIGEST` | request, beside `X-Templstack-Navigate: 1` (a view navigation's too): the head digest of the page on screen. A page that rendered with 200 and another digest, or none (`csr=false`), is answered `204 No Content` with `X-Templstack-Page` and `Cache-Control: no-store`, no body, none of the render's cookies but those of `ui.OncePerRequest` and no deletion of the flash: the runtime loads the address as a document. An error page, a failure, a redirect and a prefetch are answered as without it; it never changes what a visitor may read; `docs/navigation.md` |
 | `X-Templstack-Emit` | response of a procedure call, status 200 or 204: the events `cx.Emit` sent, `[["name","detail"],...]`; `docs/server.md` |
 | `X-Templstack-Prefetch: 1` | request, beside `X-Templstack-Navigate: 1`: a page fetched ahead, on press by default, which a click may use or never; a server may leave it out of its analytics, not of its page views (most mouse clicks use one), and must answer it as any page fetch; `docs/navigation.md` |
@@ -130,7 +130,11 @@ A submission in place of a form declared with `ui.Refreshes` adds the pair
 `_resources`, the resources' sets the page shows (`docs/singleflight.md`);
 a field's name never starts with `_`.
 A form's submission is a `POST` to its page's own URL with `_form` (and
-`_key` for an instance); the hooks of direct uploads add
+`_key` for an instance), or, for a form declared with `ui.Action(path)`, to
+`path` with them from every page, served at `path`'s path alone (404 as an
+unknown name elsewhere; its marker and its descriptor end with the time
+limit, `0` for the default, then `path`; `docs/forms.md`, "One address on
+every page"); the hooks of direct uploads add
 `_upload=begin|sign|complete|abort` with a JSON body, so `_upload` is a
 reserved query name of a form's address (`docs/directuploads.md`).
 

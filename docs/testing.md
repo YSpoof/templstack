@@ -29,11 +29,13 @@ func TestHome(t *testing.T) {
   handler wrote them. `Clean()` returns `Body` without the framework's
   markup, every `data-templstack-*` attribute included (below): assert on
   those attributes in `Body`.
-- `Get(path)` loads a page as a document; `Navigate(path)` as the runtime's
-  navigation in place, where a page that redirects answers 204 and
+- `Get(path)` loads a page as a document, with no `Accept` header;
+  `Navigate(path)` as the runtime's navigation in place, with `Accept:
+  text/html` as the runtime sends it, where a page that redirects answers 204 and
   `Redirect()` reads the destination. `Navigate` names no page on screen, so
   the page always comes back whole; `NavigateFrom(from, path)` is the
-  runtime's request from the page `from` on screen (below). A typed link is
+  runtime's request from the page `from` on screen (below), with the same
+  `Accept`. A typed link is
   passed as `string(link)`.
 - A helper fails the test with `t.Fatalf` on the `t` of the client, before
   any request when the test is wrong (a shard given to `Call`, a path without
@@ -544,6 +546,14 @@ It sends the request whether or not the runtime would make it
 address itself, with the redirect); with the default `ServerNavigation`, the
 page answers it as a POST without the header.
 
+`c.PrefetchView(from, path, uitest.Read(res, args...)...)` sends the same
+request marked `X-Templstack-Prefetch: 1`, as the runtime sends it ahead of
+the click, and answers what `ViewNavigate` answers (the frame document, with
+`a.Item(i)`), a prefetch consuming nothing. A page that would show a flash is
+not fetched ahead: `a.NotFetchedAhead()` reports that `204` without a build,
+a redirect or a body (`LoadsDocument()` is false for it), the runtime drops
+it and the click fetches the page, so the flash waits.
+
 ```go
 func TestViewOfThePage(t *testing.T) {
 	ui.ServerNavigation(false)
@@ -565,6 +575,9 @@ destination that renders with another head answers `204` with the build and
 no redirect, which `a.LoadsDocument()` reports (`Redirect()` and `Viewed()`
 stay false): the runtime then loads the address as a document, as `c.Get`
 does, and the short answer consumed nothing, so a flash waits for that load.
+`LoadsDocument` also needs the body empty: a real connection drops a 204's
+body, but the test client's recorder keeps it, so page content written into
+the short answer is no "load as a document" answer, it shows.
 Every navigation in place the runtime makes sends the head, a redirect's next
 destination too: follow a redirect with `NavigateFrom(from, a.Redirect())`.
 
@@ -611,7 +624,9 @@ func TestSignUp(t *testing.T) {
 ```
 
 - `c.Submit(page, form, values)` posts `values` where the form declared as
-  `form` posts from `page`, as a browser without JavaScript does: a success
+  `form` posts from `page` (to its action from every page for a form
+  declared with `ui.Action`; the upload hooks too), as a browser without
+  JavaScript does: a success
   is a 303, a failure the page again with 422, which `Clean()` shows.
   `values` may hold what the input cannot, such as `"abc"` for an `int`;
   field names are the form's, rows included (`Items.0.Description`).

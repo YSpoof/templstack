@@ -110,8 +110,11 @@ func TestRequestHeaders(t *testing.T) {
 		t.Errorf("GET: %s %v", r.Host, r.Header)
 	}
 	c.Navigate("/")
-	if r := s.last(); r.Header.Get("X-Templstack-Navigate") != "1" || r.Header.Get("Sec-Fetch-Site") != "same-origin" {
+	if r := s.last(); r.Header.Get("X-Templstack-Navigate") != "1" || r.Header.Get("Sec-Fetch-Site") != "same-origin" || r.Header.Get("Accept") != "text/html" {
 		t.Errorf("Navigate: %v", r.Header)
+	}
+	if c.Get("/"); s.last().Header.Values("Accept") != nil {
+		t.Errorf("GET: %v", s.last().Header)
 	}
 	a := c.Call(fixture.Greet, "Ada")
 	r = s.last()

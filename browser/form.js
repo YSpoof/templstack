@@ -23,42 +23,18 @@ import { countRequest, handOver } from "./busy.js";
 import { envelopeOf, refreshesPage, refreshNames, releaseRides, ridersText, rideShards, settleRides } from "./shardRefresh.js";
 import { resourceStamp } from "./resource.js";
 import { dropUnobserved, readsText, refreshResources, releaseReads, resourceHeader, rideResources, takeLive } from "./resourceRides.js";
-import { isDeclared, isShardNames, isTimeLimit, limitTimer, noTimeLimit, timeLimit, wordLimit } from "./policy.js";
+import { limitTimer, noTimeLimit, timeLimit, wordLimit } from "./policy.js";
 import { mediaType } from "./shardRequest.js";
 import { staleAnswer, staleText } from "./stale.js";
 import { bookkeeping, computed, runtimeState, signal, untracked } from "./reactive.js";
 import { call, get, getAttribute, has, hasAttribute, listen, set, setAttribute, unlisten } from "./dom.js";
-import { formParts, instanceKey, isName, tableForm } from "./signalTable.js";
+import { formDescriptor, formParts, instanceKey, isName, tableForm } from "./signalTable.js";
 import { directEntries, directLimits, uploadDirect } from "./formDirect.js";
 import { uploadTimer } from "./upload.js";
 import { regionOwnerOf } from "./region.js";
+import { fixedAction, formLimits, isErrorKey, isMarker, withForm } from "./formMarker.js";
 
-/**
- * The limits of a submission, the server's. A multipart form's limit of its
- * body comes with its marker.
- */
-export const formLimits = { bodyBytes: 1048576, pairs: 1000, nameBytes: 256, fileNameBytes: 255, rows: 1000 };
-
-/**
- * A field path: up to 8 exported ASCII identifiers joined by dots, with at
- * most one row index (decimal without leading zeros, below formLimits.rows)
- * between two of them, at most 256 bytes; "" names the form's own error.
- */
-const segment = /^[A-Z][A-Za-z0-9_]*$/;
-const rowIndex = /^(0|[1-9][0-9]*)$/;
-export const isErrorKey = (key) => {
-  if (key === "") return true;
-  if (typeof key !== "string" || key.length > formLimits.nameBytes) return false;
-  const segments = key.split(".");
-  let index = -1; // the place of the row index, the one between two names
-  for (const [i, s] of segments.entries()) {
-    if (segment.test(s)) continue;
-    if (index >= 0 || i === 0 || i === segments.length - 1 || !rowIndex.test(s) || Number(s) >= formLimits.rows) return false;
-    index = i;
-  }
-  const names = index < 0 ? segments.length : segments.length - 1;
-  return names <= 8;
-};
+export { formLimits, isErrorKey };
 
 /**
  * isErrors reports whether v is a map of error keys to messages.
@@ -343,67 +319,6 @@ const focusFirst = (el, errors) => {
 };
 
 /**
- * withForm returns the document's URL without its hash, with _form set to
- * name and _key to key, or without _key for the form itself (key "").
- */
-const withForm = (location, name, key) => {
-  const url = new URL(location.href);
-  url.hash = "";
-  url.searchParams.set("_form", name);
-  url.searchParams.delete("_key");
-  if (key !== "") url.searchParams.set("_key", key);
-  return url.href;
-};
-
-/**
- * isPaths reports whether list is an array of unique field paths, not
- * empty.
- */
-const isPaths = (list) =>
-  Array.isArray(list) && list.length > 0 && list.every((field) => field !== "" && isErrorKey(field)) && new Set(list).size === list.length;
-
-/**
- * isMarker reports whether parsed is a form marker: [NAME], [NAME, LIMIT]
- * with a limit above 0, [NAME, LIMIT, KEY] with a limit of 0 or more,
- * [NAME, 0, KEY, FIELDS] with KEY "" or a key and FIELDS unique field
- * paths, [NAME, LIMIT, KEY, FIELDS, SENSITIVE] with FIELDS [] or, for a
- * limit of 0, such paths, and SENSITIVE unique field paths, or [NAME,
- * LIMIT, KEY, FIELDS, SENSITIVE, SHARDS] with SENSITIVE [] or such paths
- * and SHARDS unique shard names, or [NAME, LIMIT, KEY, FIELDS, SENSITIVE,
- * SHARDS, RESOURCES] with SHARDS [] or such names and RESOURCES unique
- * resource names, or [NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS,
- * RESOURCES, TIMELIMIT] with RESOURCES [] or such names and the time limit
- * of the answer (ui.TimeLimit, policy.js isTimeLimit: 0 for none).
- */
-const isMarker = (parsed) => {
-  if (!Array.isArray(parsed) || !isName(parsed[0])) return false;
-  const [, limit, key, fields, sensitive, shards, resources] = parsed;
-  // The settings a marker of five to seven elements starts with.
-  const settings = () =>
-    Number.isSafeInteger(limit) && limit >= 0 && (key === "" || isName(key)) && Array.isArray(fields) && (fields.length === 0 || (limit === 0 && isPaths(fields)));
-  const someSensitive = () => Array.isArray(sensitive) && (sensitive.length === 0 || isPaths(sensitive));
-  switch (parsed.length) {
-    case 1:
-      return true;
-    case 2:
-      return Number.isSafeInteger(limit) && limit > 0;
-    case 3:
-      return Number.isSafeInteger(limit) && limit >= 0 && isName(key);
-    case 4:
-      return limit === 0 && (key === "" || isName(key)) && isPaths(fields);
-    case 5:
-      return settings() && isPaths(sensitive);
-    case 6:
-      return settings() && someSensitive() && isShardNames(shards);
-    case 7:
-      return settings() && someSensitive() && isDeclared(shards) && isShardNames(resources);
-    case 8:
-      return settings() && someSensitive() && isDeclared(shards) && isDeclared(resources) && isTimeLimit(parsed[7]);
-  }
-  return false;
-};
-
-/**
  * heldOf returns what control holds of what it sends: its checked state for
  * a checkbox or radio, its selected options for a select-multiple, its
  * value for the others.
@@ -499,12 +414,18 @@ export const bindForm = (el, value, ctx) => {
   let refreshes = []; // the shards the stay answer may render (ui.Refreshes)
   let resources = []; // the resources whose sets it may carry
   let answerLimit = timeLimit; // the wait for the answer (ui.TimeLimit)
+  let action = null; // the address it posts to (ui.Action), null for the document's
   try {
     const parsed = JSON.parse(value);
-    if (!isMarker(parsed)) throw new Error("[NAME], [NAME, LIMIT], [NAME, LIMIT, KEY], [NAME, 0, KEY, FIELDS], [NAME, LIMIT, KEY, FIELDS, SENSITIVE], [NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS], [NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS, RESOURCES] or the same with TIMELIMIT expected");
+    if (!isMarker(parsed)) throw new Error("[NAME], [NAME, LIMIT], [NAME, LIMIT, KEY], [NAME, 0, KEY, FIELDS], [NAME, LIMIT, KEY, FIELDS, SENSITIVE], [NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS], [NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS, RESOURCES] or the same with TIMELIMIT, then ACTION, expected");
     [name, limit = 0, key = "", direct = null, sensitive = [], refreshes = [], resources = []] = parsed;
     answerLimit = wordLimit(parsed[7]);
+    action = parsed[8] ?? null;
     if (direct?.length === 0) direct = null;
+    // The action is the author's: where the page's table describes the
+    // form, a marker's action, or its lack of one, is the descriptor's.
+    const d = formDescriptor(name);
+    if (d !== undefined && (d[8] ?? null) !== action) throw new Error(`the marker's action ${JSON.stringify(action)} is not its form's ${JSON.stringify(d[8] ?? null)}`);
   } catch (error) {
     console.error("templstack: binding data-ts-form skipped", error);
     return;
@@ -619,7 +540,9 @@ export const bindForm = (el, value, ctx) => {
       end();
     };
     try {
-      const url = withForm(get(get(el, "ownerDocument"), "defaultView").location, name, key);
+      // The document's URL, or the form's action (ui.Action) on every page.
+      const current = get(get(el, "ownerDocument"), "defaultView").location;
+      const url = action === null ? withForm(current, name, key) : new URL(fixedAction(action, name, key), current.href).href;
       let dropStored = () => {};
       if (direct !== null) {
         const uploaded = await uploadDirect({ entries, fields: direct, url, ctx, answerOf, state, controller, onProgress: progress });

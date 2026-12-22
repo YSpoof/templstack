@@ -127,7 +127,9 @@ form's marker; a keyed instance adds `_key=KEY` ("The key of a submission").
 A page URL SHALL answer `POST` when `_form` names a registered form. In a
 shard rendered again the `action` SHALL be `?_form=NAME` (and `&_key=KEY`).
 The runtime SHALL post to the document's URL without hash with `_form` set,
-and `_key` as the action has it.
+and `_key` as the action has it. A form declared with `ui.Action` SHALL be
+the exception to all of this: its action is the same on every render
+(requirement "A form declares the address it posts to").
 
 #### Scenario: Action of a page with a query
 - **WHEN** `/search?q=go` renders `<form { signup.Attrs()... }>`
@@ -1512,7 +1514,9 @@ the render's request (the check of the server's render, `FormPlaced`, and of a
 view navigation, `viewFormsPlaced`), each once, sorted by name, as `[NAME,
 MULTIPART, LIMIT, DIRECT, SENSITIVE, SHARDS, RESOURCES]` with `null` for a list
 the form does not declare, and a last member TIMELIMIT (`ui.TimeLimit`, "A form
-declares its time limit") only for a form that declares one; the table's
+declares its time limit") only for a form that declares one, and for a form
+declared with `ui.Action` the member TIMELIMIT, `null` for the default, then
+ACTION ("The marker and the descriptor carry the action"); the table's
 reader SHALL read it back. A form of a
 package behind middleware that did not run for the request, written in a branch
 the render does not take, SHALL have no descriptor, in the document and in the
@@ -2241,7 +2245,10 @@ unescaping" of `page-rendering`), and nothing for the default: a form without
 it writes neither, so a page rendered without it is as it was. The runtime and
 the server's reader of a table SHALL read `0` as no limit, which sets no timer,
 and SHALL refuse a marker or a descriptor whose eighth member is below 0,
-above 2^31-1 or not a whole number, and the runtime SHALL skip the form.
+above 2^31-1 or not a whole number, and the runtime SHALL skip the form; a `null` SHALL be read as the default
+only before a ninth member, the action of a form declared with `ui.Action`
+(requirement "The marker and the descriptor carry the action"), where the
+limit is as strict otherwise.
 
 #### Scenario: Marker and descriptor of limited forms
 - **WHEN** a form is declared with `ui.TimeLimit(2*time.Minute)`, another with `ui.TimeLimit(ui.NoLimit)` and a third without
@@ -2252,7 +2259,7 @@ above 2^31-1 or not a whole number, and the runtime SHALL skip the form.
 - **THEN** the program panics while starting, naming the form (`ui: form "x": ui.TimeLimit(-1s) is out of range`, `ui: form "x" is declared with 2 ui.TimeLimit`), and nothing is registered (`ui` `TestTimeLimitKindsRefused`)
 
 #### Scenario: The server reads a descriptor of eight members
-- **WHEN** a signal table holds the descriptors `["f",false,0,null,null,null,null]`, the same with `300`, `0` or `2147483647` as the eighth member, and the same with `-1`, `-2`, `2147483648`, `1.5`, `"300"` or a ninth member
+- **WHEN** a signal table holds the descriptors `["f",false,0,null,null,null,null]`, the same with `300`, `0` or `2147483647` as the eighth member, and the same with `-1`, `-2`, `2147483648`, `1.5`, `"300"` or a ninth member that is no action
 - **THEN** the first four are accepted and the others refused, and a descriptor with `TimeLimit: 300` writes a marker of eight members (`internal/render` `TestFormDescriptorTimeLimit`)
 
 #### Scenario: The browser reads descriptors and markers
@@ -2262,3 +2269,236 @@ above 2^31-1 or not a whole number, and the runtime SHALL skip the form.
 #### Scenario: No limit in a table comment
 - **WHEN** a table comment holds the descriptors of a form declared with `ui.TimeLimit(ui.NoLimit)`, one with `300` and one without a limit
 - **THEN** the comment's text holds no `-` and is JSON, the descriptors end with `0`, `300` and the seventh member, the server's reader takes it, the marker of the first has `0` as its eighth member, and the browser reads the first as no limit, the second as 300 ms and the third as the default (`internal/render` `TestFormLimitInComment`; `browser` `limit.wire.test.mjs`: `a table comment's procedures and forms without a limit read as none`)
+
+### Requirement: A form declares the address it posts to
+`ui.NewForm` SHALL take an optional `ui.Action(path)` among its options. The
+form's `action` SHALL then be `path` with `_form=NAME` (and `_key=KEY` for an
+instance, `f.At(key)`) appended as `f.Attrs()` appends them, on every render
+alike and with the same bytes: the server's page whatever its address, a
+shard rendered again, an error page (the not-found page included), the page's
+view rendered in the browser, and a render outside HTTP. A form without the
+option SHALL be as it was. A submission SHALL be answered as for any form:
+without `cx.Stay` and without a redirect the destination SHALL be `path`
+without `_form` and `_key` (`/?save` stays `/?save`), a submission without
+JavaScript SHALL answer 303 to it, and one that fails SHALL render the page at
+`path` with status 422 and the errors in it; in place a failure SHALL answer
+the 422 with its errors as data, and `cx.Stay` SHALL answer a stay.
+`uitest` and the browser SHALL build the action as the server does (the
+shared table `browser/testdata/formaction.json`).
+
+#### Scenario: The action on every render
+- **WHEN** a form declared with `ui.Action("/?save")` is rendered for the page `/posts/3?x=1`, for the path `/missing/path`, as a shard rendered again, outside HTTP, and as the instance `k 1`
+- **THEN** its `action` is `/?save&_form=refForm.save` each time (`/?save&_form=refForm.save&_key=k+1` for the instance) and its marker ends with `,null,"/?save"]` (`rx/ref` `TestFormRefFixedAction`)
+
+#### Scenario: A form without the option
+- **WHEN** a form declared without `ui.Action` is rendered
+- **THEN** its marker and its descriptor have no ninth member, and its marker is its name alone when it has no other setting (`internal/render` `TestFormDescriptorAction`; `rx/ref` `TestFormRefFixedAction`)
+
+#### Scenario: The not-found page
+- **WHEN** the not-found page of a tree renders the form declared with `ui.Action("/?save")` for `GET /missing/path?q=1`
+- **THEN** the answer is 404 and the form's action is `/?save&_form=uiAction.save` (`ui` `TestActionOnTheNotFoundPage`)
+
+#### Scenario: The browser's render writes it
+- **WHEN** a view renders in the browser at `/missing/path?a=1` the attributes of a form declared with `ui.Action("/?save")` and a time limit of 2 s, and the server renders that form, its instance `k 1` and a form declared with `ui.Action("/q?a='b\"c")`
+- **THEN** the browser writes ` action="/?save&amp;_form=uiAction.save" data-ts-form="TOKEN [&#34;uiAction.save&#34;,0,&#34;&#34;,[],[],[],[],2000,&#34;/?save&#34;]"`, and the server's bytes equal those of the shared fixture (`browser` `formRender.test.mjs`: `a fixed action is written whatever the address`; `ui` `TestFormRenderTable` with `browser/testdata/formrender.json`)
+
+#### Scenario: Both sides build the same action
+- **WHEN** each fixed case of `browser/testdata/formaction.json` (`/`, `/?save`, `/a/b?x=1&y` with the key `7 8`, `/caf%C3%A9/`, `/p?`, `/q?a='b"c`) is built by the server's `FixedFormAction` and the browser's `fixedAction`
+- **THEN** both give the case's action (`internal/render` `TestFormActionTable`; `browser` `formAction.test.mjs`: `a fixed action is the server's for each fixed case of formaction.json`)
+
+#### Scenario: Where the visitor goes
+- **WHEN** a form declared with `ui.Action("/?save")` is submitted with valid values at `/?save&_form=uiAction.save` without JavaScript and in place, and at `/?_form=uiAction.save` without JavaScript
+- **THEN** the first answers 303 with `Location: /?save`, the second 204 with `X-Templstack-Redirect: /?save`, and the third 303 with `Location: /` (`ui` `TestActionOneAddress`)
+
+#### Scenario: A failure without JavaScript and in place
+- **WHEN** the function answers `ui.Invalid("Email", "is bad")` to a submission at the action
+- **THEN** without JavaScript the answer is 422 with the page holding `<p>is bad</p>`, and in place it is 422 with `{"errors":{"Email":"is bad"}}` (`ui` `TestActionOneAddress`)
+
+#### Scenario: A stay
+- **WHEN** the function calls `cx.Stay()` for a submission in place at the action
+- **THEN** the answer is 204 with the stay header `1` (`ui` `TestActionOneAddress`)
+
+#### Scenario: uitest posts where the browser does
+- **WHEN** the target of `/other?x=1` and of `/missing` (and the instance `k 1`) is asked for the form declared with `ui.Action("/?save")`, and of `/a` for one declared with `ui.Action("/")`
+- **THEN** the targets are `/?save&_form=uiAction.save`, `/?save&_form=uiAction.save&_key=k+1` and `/?_form=uiAction.direct` (`ui` `TestActionFormTarget`)
+
+### Requirement: An action is checked when the form is created
+`ui.Action(path)` SHALL take a local path in its canonical spelling and a
+form SHALL be given at most one. Creating a form SHALL panic, naming it
+(`ui: form "NAME": ui.Action("PATH") ...`), for a path that is not a local
+path that starts with one `/` (printable ASCII without a space or a
+backslash, no scheme, host or user, at most 4096 bytes), that holds a
+fragment, that does not parse as a URL or whose query does not parse, that is
+not the canonical spelling of its path (such as a lower-case escape, a
+repeated slash, a `.` or `..` segment, a character a browser escapes), that has a `.` or `..` segment once escapes are read,
+that holds `{` or `}` (an address, not a page pattern), that lies below
+`/_templstack/`, or whose query sets `_form`, `_key` or `_upload`, and for
+`ui.Action` given twice (`ui: form "NAME": ui.Action is given 2 times`). A
+canonical path and query SHALL be accepted, beside `ui.Sensitive` and
+`ui.TimeLimit`.
+
+#### Scenario: Not a local path
+- **WHEN** a form is declared with `ui.Action` of `""`, `save`, `//evil.example/`, `/\evil.example/`, `https://evil.example/`, `/a b`, or `/` followed by 4096 bytes
+- **THEN** creating it panics with `ui: form "NAME": ui.Action(...) is no local path that starts with one /` (`ui` `TestActionRefused`)
+
+#### Scenario: A fragment
+- **WHEN** a form is declared with `ui.Action("/a#b")`
+- **THEN** creating it panics saying the path holds a fragment (`ui` `TestActionRefused`)
+
+#### Scenario: A path or query that does not parse
+- **WHEN** a form is declared with `ui.Action("/a%zz")` or `ui.Action("/?a=%zz")`
+- **THEN** creating it panics saying it does not parse (`ui` `TestActionRefused`)
+
+#### Scenario: Not the canonical spelling
+- **WHEN** a form is declared with `ui.Action` of `/a%2fb`, `/a//b`, `/a/./b`, `/a/../b` or `/a"b`
+- **THEN** creating it panics saying the path is not the canonical spelling, and the message writes the canonical one (`ui` `TestActionRefused`)
+
+#### Scenario: A dot segment written escaped
+- **WHEN** a form is declared with `ui.Action("/a/%2E%2E/b")`
+- **THEN** creating it panics saying it has a `.` or `..` segment (`ui` `TestActionRefused`)
+
+#### Scenario: A page pattern
+- **WHEN** a form is declared with `ui.Action` of `/{id}`, `/a%7Bb` or `/?q={x}`
+- **THEN** creating it panics saying it holds `{` or `}` (`ui` `TestActionRefused`)
+
+#### Scenario: The framework's files
+- **WHEN** a form is declared with `ui.Action("/_templstack/x")`
+- **THEN** creating it panics saying it lies below `/_templstack/` (`ui` `TestActionRefused`)
+
+#### Scenario: A query the framework writes
+- **WHEN** a form is declared with `ui.Action` of `/?_form=x`, `/?a=1&_key=1` or `/?%5Fupload`
+- **THEN** creating it panics saying the query sets `_form`, `_key` or `_upload` (`ui` `TestActionRefused`)
+
+#### Scenario: Given twice
+- **WHEN** a form is declared with `ui.Action("/")` and `ui.Action("/a")`
+- **THEN** creating it panics with `ui.Action is given 2 times` (`ui` `TestActionRefused`)
+
+#### Scenario: Canonical paths are accepted
+- **WHEN** a form is declared with `ui.Action` of `/`, `/?save`, `/a/b/`, `/caf%C3%A9`, `/a?x=1&y` or `/a(b)!$&'*+,;=:@~`, with `ui.Sensitive("A")` and `ui.TimeLimit(time.Second)`
+- **THEN** creating it does not panic (`ui` `TestActionRefused`)
+
+### Requirement: A form with an action is served at its address alone
+A submission of a form with an action, and an upload hook of it
+("Hook requests are form requests" of `direct-uploads`), SHALL be served at
+the path of `path` alone, compared as the escaped path of the request, which
+a route tree has made canonical. At any other path, one that names a page
+and one that names none, it SHALL answer as a form name nothing declares
+answers, with the same status, body and headers but `Date`, before the form's
+function and without running it, in place and without JavaScript. The query
+of `path` SHALL be kept and not compared. The form's package's middleware
+SHALL still have run at `path`: a form of a guarded directory whose action
+names a page outside the guard SHALL answer there as an unknown name, and at
+a page inside the guard a visitor the guard refuses SHALL get what an
+unknown name gets there, one it admits SHALL be served. The page at `path`
+SHALL be the page's address exactly as the tree spells it, with its final
+slash in a tree whose addresses end in one: an action beside it SHALL answer
+as an unknown name, and in development a warning (`ui: the action of a form
+is not its page's address as the tree spells it, so its submissions get 404:
+write that one`) naming the form, its action and the address SHALL be logged
+once per form, where the request is refused or where the tree redirects the
+post to its own spelling, and none without development mode. An action whose
+path names no page SHALL answer 404, and in development a warning (`ui: the
+action of a form names no page, so its submissions get 404: give ui.Action
+the address of a page that serves the form`) SHALL be logged once per form,
+and none without development mode. Another spelling of the action's path
+SHALL get the redirect of the tree to the canonical one, where the post is
+served. A form without an action posted at a path that names no page SHALL
+answer as an unknown name does.
+
+#### Scenario: Another path answers as an unknown name
+- **WHEN** the form declared with `ui.Action("/?save")` is posted, in place and without JavaScript, at `/other`, `/other?save`, `/missing` and `/other/`, and a name nothing declares is posted at the same addresses
+- **THEN** each answer is 404 with the status, body and headers but `Date` of the unknown name's, and the function ran no time (`ui` `TestActionOneAddress`)
+
+#### Scenario: The action's query is not compared
+- **WHEN** the same form is posted at `/?_form=uiAction.save`, the query `save` left out
+- **THEN** it is served and the destination is `/` (`ui` `TestActionOneAddress`)
+
+#### Scenario: The not-found page's form works at the action
+- **WHEN** the form of the not-found page is posted in place at `/?save` and at `/missing/path`
+- **THEN** the first is served (204) and the second answers 404 (`ui` `TestActionOnTheNotFoundPage`)
+
+#### Scenario: An upload hook
+- **WHEN** the `begin` hook of the form declared with `ui.Action("/")` and `ui.Direct` is posted at `/other` and at `/`
+- **THEN** at `/other` it answers as an unknown name does, with the same status, body and headers, and at `/` it is not answered 404 (`ui` `TestActionUploadHooks`)
+
+#### Scenario: A guarded form
+- **WHEN** a form of a guarded directory is declared with the action `/pub`, a page outside the guard, and posted there, and another with `/hidden/x`, a page inside it, and posted there by a visitor the guard refuses and by one it admits
+- **THEN** the first answers as an unknown name; the second answers as an unknown name for the refused visitor and 204 for the admitted one; the function ran only for the admitted one (`ui` `TestActionOfAGuardedForm`)
+
+#### Scenario: Beside the tree's final slash
+- **WHEN** the form declared with `ui.Action("/sa")` is posted at `/sa/?_form=...`, the tree's address of its page, and the form declared with `ui.Action("/sb/?x=1")` at `/sb?x=1&_form=...`, twice each, in development and not
+- **THEN** each answer equals an unknown name's 404, and in development one warning per form names the form, its declared action and the tree's address, and none is logged otherwise (`ui` `TestActionBesideTheTreesSlash`)
+
+#### Scenario: Where the tree redirects the post
+- **WHEN** a post at `/sa?_form=...` passes the checks and the tree redirects it with 308 to `/sa/?_form=...`, in development
+- **THEN** the redirect is written and the warning is logged once with the address `/sa/` (`ui` `TestActionSlashRedirectWarns`)
+
+#### Scenario: An action that names no page
+- **WHEN** the form declared with `ui.Action("/nowhere")` is posted twice at `/nowhere`, in development, and the form declared with `ui.Action("/?save")` at `/missing`
+- **THEN** both answers are 404, one warning names the form `uiAction.nowhere`, and the post at another path than the action's logs none (`ui` `TestActionNamesNoPage`)
+
+#### Scenario: No warning in production
+- **WHEN** the same post is made without development mode
+- **THEN** the answer is 404 and nothing is logged (`ui` `TestActionNamesNoPageQuietInProduction`)
+
+#### Scenario: Another spelling of the path
+- **WHEN** the form declared with `ui.Action("/other")` is posted at `/%6Fther?_form=...` in a tree with the rules of `ui.Rules`
+- **THEN** the answer is 307 to `/other?_form=uiAction.other`, where the post is served with 204 (`ui` `TestActionOtherSpelling`)
+
+#### Scenario: A known form at a path that names no page
+- **WHEN** a form without an action and a name nothing declares are posted at `/missing`, in place and without JavaScript, in a tree with error pages and in one without
+- **THEN** the two answers are alike in status, body and headers but `Date` (`ui` `TestKnownFormAtAPathThatNamesNoPage`)
+
+### Requirement: The marker and the descriptor carry the action
+The marker `data-ts-form` of a form declared with `ui.Action` SHALL be
+`[NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS, RESOURCES, TIMELIMIT, ACTION]`
+and its descriptor in the page's table `[NAME, MULTIPART, LIMIT, DIRECT,
+SENSITIVE, SHARDS, RESOURCES, TIMELIMIT, ACTION]`: the action is the ninth
+member, as declared, after the time limit, which is `null` for the default
+(only before an action), `0` for `ui.NoLimit` and never a negative number. A
+form without an action SHALL write neither, byte for byte as before. Both
+sides SHALL accept a marker and a descriptor of nine members whose time limit
+is `null` or from `0` to 2^31-1 and whose action is a path of the page's
+origin (starts with one `/`, no backslash, no `#`, printable ASCII without a
+space), and refuse the others, a marker or a descriptor of eight members
+whose eighth is `null` among them. The runtime SHALL wait the default for a
+`null`, set no timer for a `0`, and never set a timer of 0 ms.
+
+#### Scenario: Marker and descriptor with an action
+- **WHEN** the descriptors of forms with the actions `/` (the default limit), `/?save` (`ui.NoLimit`, multipart, limit 9, key `k`) and `/a` (300 ms) are written, and those of forms without an action
+- **THEN** the markers are `["f",0,"",[],[],[],[],null,"/"]`, `["f",9,"k",[],[],[],[],0,"/?save"]` and `["f",0,"",[],[],[],[],300,"/a"]`, the descriptors `["f",false,0,null,null,null,null,null,"/"]`, `["f",true,9,null,null,null,null,0,"/?save"]` and `["f",false,0,null,null,null,null,300,"/a"]`, and the forms without an action `["f"]`, `["f",0,"k",[],[],["s"],[],300]` and `["f",false,0,null,null,null,null]` as before (`internal/render` `TestFormDescriptorAction`)
+
+#### Scenario: The limit before an action, declared
+- **WHEN** forms are declared with `ui.Action("/open"), ui.TimeLimit(ui.NoLimit)`, with `ui.Action("/")` alone and with `ui.Action("/?save"), ui.TimeLimit(2*time.Second)`, and a page's table comment holds descriptors with an action and each limit
+- **THEN** their markers and descriptors end with `0,"/open"]`, `null,"/"]` and `2000,"/?save"]`, and the comment and each marker escaped as one are JSON (`ui` `TestActionTimeLimitWire`; `internal/render` `TestCommentPayloadsStayJSON`)
+
+#### Scenario: The server reads a descriptor of nine members
+- **WHEN** a table holds descriptors whose eighth and ninth members are `null,"/"`, `0,"/"`, `300,"/a/b?x=1"` and `2147483647,"/"`; `null` alone; `"/"` alone; `-1,"/"`, `-2,"/"`, `2147483648,"/"`, and `0` with `""`, `a`, `//evil.example/`, `/\evil.example/`, `https://evil.example/`, `/a#b`, `/a b`, `1` or a tenth member
+- **THEN** the first four are accepted and every other is refused, and `2147483647` alone is accepted and `2147483648` alone refused (`internal/render` `TestFormDescriptorAction`)
+
+#### Scenario: The browser reads a descriptor of nine members
+- **WHEN** the browser reads a table whose descriptor ends with `null,"/?save"`, `0,"/"`, `2^31-1,"/"` or `2^31-1`, and one that ends with `-1,"/"`, `2^31,"/"`, `2^31`, `null`, `null,"//evil.test/"`, `null,"/\evil.test"`, `null,"https://evil.test/"`, `null,"/a#b"`, `null,5`, `-2,"/"` or `null,"/",1`
+- **THEN** the first four are read and each of the others makes the table malformed (`browser` `formRender.test.mjs`: `a descriptor's action is a same-origin path`)
+
+#### Scenario: The marker's shape
+- **WHEN** the browser checks the markers `[...,limit,action]` of nine members with `limit` `null`, `0` or `300` and an action `/`, `/?save`, `/a/b?x=1&y` or `/caf%C3%A9/`, and with a limit `-1`, `-2`, `1.5`, `2^31`, `"300"` or none, with an action `""`, `save`, `//evil.test/`, `/\evil.test/`, `https://evil.test/`, `/a#b`, `/a b`, a tab, `/é`, `1`, `null` or a path of 4097 bytes, a limit `null` of eight members, and a tenth member
+- **THEN** the first are markers and the others are not, and a limit `0` of eight members is one (`browser` `formAction.test.mjs`: `a marker of nine members carries a same-origin action`)
+
+#### Scenario: A render in the browser writes the entry
+- **WHEN** the descriptor `["f",false,0,null,null,null,null,null,"/"]` and `["f",true,9,null,["P"],null,null,0,"/a"]` (key `k`) are written as markers
+- **THEN** the entries are `["f",0,"",[],[],[],[],null,"/"]` and `["f",9,"k",[],["P"],[],[],0,"/a"]` (`browser` `formRender.test.mjs`: `a fixed action is written whatever the address`)
+
+### Requirement: A form post's failure is plain
+A failure answered to a form post, a document's or the runtime's, and to any
+request other than a `GET`, `HEAD` or view navigation SHALL be the plain answer
+of its status with `Cache-Control: no-store`, never the error page, decided by
+the same function as for a path that names no page ("An error answer follows
+Accept" of `routing`). A form post to a page whose function ends in `NoPage` or
+`ui.Fail(404)`, or that its guard refuses with `ui.ErrorPage(w, r, 404)`, SHALL
+answer as a post to a path that names no page: the plain `404 page not found`,
+alike in status, body and every header but `Date`. The runtime reports a
+failed submission with the answer's status.
+
+#### Scenario: A post to a page that names nothing
+- **WHEN** a placed form is posted as a document and in place to `/hidden/nothing`, to a page its guard refuses with `ui.ErrorPage(404)`, to a page whose function ends in `NoPage` and to one that ends in `Fail(404)`, in a tree with an error page
+- **THEN** the first answer is the plain `404 page not found\n` with `Cache-Control: no-store`, and the other three equal it in status, body and every header but `Date` (`ui` `TestFormPostToNoPageAnswersAsUnknown`)

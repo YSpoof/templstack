@@ -54,7 +54,8 @@ page rendered before needs nothing new:
 - a resource: the entry word `limit=MS`, after `debounce` and before
   `live`, `limit=0` for no limit;
 - a form: the eighth member of its marker `data-ts-form` and of its
-  descriptor, 0 for no limit (`internal/render/formdesc.go`).
+  descriptor, 0 for no limit; before a ninth, the action of `ui.Action`,
+  `null` for the default (`internal/render/formdesc.go`).
 
 `ShardOption` is an interface: `Debounce`, `Every`, `Live` and `TimeLimit`
 make one; `Debounce`, `Every` and `Live` stay options of shards and

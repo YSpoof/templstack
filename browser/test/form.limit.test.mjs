@@ -2,7 +2,7 @@
 // 30 s from its send until its answer is read whole; with files (a body
 // that reports progress) 60 s without upload progress while the body is
 // sent (formDirect.js directLimits.stallMs), then 30 s for the answer. The
-// marker's TIMELIMIT sets the answer's limit (-1: none). Past a limit the
+// marker's TIMELIMIT sets the answer's limit (0: none). Past a limit the
 // submission is aborted and fails with "timeout" as on a network failure,
 // and a new submission can be sent; it is never sent again by itself.
 // f.Cancel() and the page's release stay silent.
@@ -13,7 +13,7 @@
 // | an answer at 29.9 s                             | the answer, no timer left              |
 // | headers answered, the body never ends           | Failed() "timeout"                     |
 // | released or cancelled before the limit          | nothing, then or later                 |
-// | TIMELIMIT 300, -1                               | fails at 300 ms; never, no timer       |
+// | TIMELIMIT 300, 0                                | fails at 300 ms; never, no timer       |
 // | files: progress every 50 s for 200 s            | still sending                          |
 // | files: no progress for 60 s                     | Failed() "timeout"                     |
 // | files: the body sent, no answer                 | Failed() "timeout" 30 s later          |

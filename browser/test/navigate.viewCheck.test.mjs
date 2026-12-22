@@ -43,7 +43,7 @@ test("after the first view navigation to a route: once idle, one GET of the URL 
   const [swaps, entries] = [s.swaps.length, s.window.history.length];
   await s.idle();
   assert.deepEqual(s.methods(), ["POST /a", "GET /a"]);
-  assert.deepEqual(checks(s)[0].init.headers, { "X-Templstack-Navigate": "1", "X-Templstack-Prefetch": "1" });
+  assert.deepEqual(checks(s)[0].init.headers, { Accept: "text/html", "X-Templstack-Navigate": "1", "X-Templstack-Prefetch": "1" });
   // The server's region of /a is the fake's, not the view's.
   assert.equal(s.reports().length, 1);
   assert.match(s.reports()[0], /^templstack: page \/a, rendered by its view on a navigation: the browser renders it differently from the server: /);

@@ -95,6 +95,15 @@ func Handler() http.Handler {
 		case pattern != "":
 			templstackMux.ServeHTTP(w, in)
 			return
+		default:
+			// The mux's 405, never stored, as every error answer.
+			notAllowed := answer
+			answer = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if w.Header().Get("Cache-Control") == "" {
+					w.Header().Set("Cache-Control", "no-store")
+				}
+				notAllowed.ServeHTTP(w, r)
+			})
 		}
 		// The other form's 308, or the mux's 405 for a method no pattern of
 		// the path takes, behind the route's own middleware.
@@ -163,7 +172,7 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		templstackH := templstackui.Behind(nil, templstackui.RouteProtect(http.HandlerFunc(func(templstackW http.ResponseWriter, templstackR *http.Request) {
 			templstackP1, templstackOK := templstackString(templstackR.PathValue("item"))
 			if !templstackOK {
-				http.NotFound(templstackW, templstackR)
+				templstackui.RouteNotFound(templstackNotFound).ServeHTTP(templstackW, templstackR)
 				return
 			}
 			templstackr_api__items.Item(templstackW, templstackR, templstackP1, []string{})
@@ -175,12 +184,12 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		templstackH := templstackui.Behind(nil, templstackui.RouteProtect(http.HandlerFunc(func(templstackW http.ResponseWriter, templstackR *http.Request) {
 			templstackP1, templstackOK := templstackString(templstackR.PathValue("item"))
 			if !templstackOK {
-				http.NotFound(templstackW, templstackR)
+				templstackui.RouteNotFound(templstackNotFound).ServeHTTP(templstackW, templstackR)
 				return
 			}
 			templstackP2, templstackOK := templstackRest(templstackR, 3)
 			if !templstackOK {
-				http.NotFound(templstackW, templstackR)
+				templstackui.RouteNotFound(templstackNotFound).ServeHTTP(templstackW, templstackR)
 				return
 			}
 			templstackr_api__items.Item(templstackW, templstackR, templstackP1, templstackP2)

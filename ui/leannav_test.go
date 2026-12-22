@@ -62,7 +62,8 @@ func TestNavigationAnswerLeavesOutPreloadLinks(t *testing.T) {
 }
 
 // Both bodies exist, so a page answer, an error page included, varies by
-// the navigate header, once, next to a Vary the application set.
+// the navigate header, once, next to a Vary the application set; a failure
+// varies by Accept too, which chooses the error page or the plain answer.
 func TestPageAnswersVaryByNavigate(t *testing.T) {
 	vary := func(rec *httptest.ResponseRecorder) []string { return rec.Header().Values("Vary") }
 	errorPage := statusPages(showStatus("err"))
@@ -70,14 +71,15 @@ func TestPageAnswersVaryByNavigate(t *testing.T) {
 		what   string
 		h      http.Handler
 		status int
+		vary   []string
 	}{
-		{"page", servePage(pageFn(layoutPage("t", "b")), nil), http.StatusOK},
-		{"error page", servePage(pageFn(NotFound(nil)), errorPage), http.StatusNotFound},
-		{"fail", servePage(pageFn(Fail(403)), errorPage), http.StatusForbidden},
+		{"page", servePage(pageFn(layoutPage("t", "b")), nil), http.StatusOK, []string{navigateHeader}},
+		{"error page", servePage(pageFn(NotFound(nil)), errorPage), http.StatusNotFound, []string{navigateHeader}},
+		{"fail", servePage(pageFn(Fail(403)), errorPage), http.StatusForbidden, []string{"Accept", navigateHeader}},
 	} {
 		for _, headers := range [][]string{nil, {navigateHeader, "1"}} {
 			rec := fetchPage(test.h, headers...)
-			if rec.Code != test.status || !slices.Equal(vary(rec), []string{navigateHeader}) {
+			if rec.Code != test.status || !slices.Equal(vary(rec), test.vary) {
 				t.Errorf("%s %v: %d, Vary %q", test.what, headers, rec.Code, vary(rec))
 			}
 		}

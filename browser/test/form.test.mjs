@@ -384,6 +384,27 @@ test("a failed submission dispatches templstack:error; a 422 does not", async (t
   }
 });
 
+// An unknown form name, a guard's refusal and a page that ends in NoPage
+// answer a post with the plain 404 (docs/errorpage.md): a failed submission
+// with status 404, Failed() and one event, whatever the body, which is
+// never read as errors.
+test("a submission answered 404 fails with status 404 and its body is not read as errors", async (t) => {
+  for (const [headers, body] of [
+    [{ "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }, "404 page not found\n"],
+    [{ "Content-Type": "application/json" }, '{"errors":{"Email":"x"}}'],
+  ]) {
+    const p = page(t, { errors: { Email: "kept" } });
+    const log = [];
+    p.doc.addEventListener("templstack:error", (e) => log.push(e.detail));
+    p.submit();
+    await settle();
+    p.requests[0].respond(404, headers, body);
+    await settle();
+    assert.deepEqual(p.texts(), ["kept", "", "false", "status 404"], body);
+    assert.deepEqual(log, [{ kind: "form", name: "signup", status: 404, reason: "status 404" }], body);
+  }
+});
+
 test("a submission refused before it is sent or whose redirect is refused dispatches templstack:error", async (t) => {
   const large = page(t);
   const log = [];

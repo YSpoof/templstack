@@ -41,6 +41,15 @@ export const navigateHeaders = (priority, document = null) => {
 };
 
 /**
+ * pageHeaders returns the headers of a navigation's request for a page
+ * document (navigateHeaders) with Accept: text/html: the server answers
+ * an error with its error page only to a request that asks for HTML, and
+ * fetch would send *\/*. A view navigation's page data request is no such
+ * request.
+ */
+export const pageHeaders = (priority, document = null) => ({ Accept: "text/html", ...navigateHeaders(priority, document) });
+
+/**
  * createFetch returns what fetches pages for the navigation of document,
  * whose program announces build (null for none):
  *
@@ -113,7 +122,7 @@ export const createFetch = (document, build) => {
   const fetchPage = async (url, signal, priority = null) => {
     const stamp = pageStamp();
     const response = await fetch(url, {
-      headers: navigateHeaders(priority, document),
+      headers: pageHeaders(priority, document),
       credentials: "same-origin",
       redirect: "manual",
       signal,

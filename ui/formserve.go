@@ -163,14 +163,15 @@ func checkFormRequest(rw http.ResponseWriter, r *http.Request) bool {
 }
 
 // findForm is the part of checkForm after checkFormRequest: the form _form
-// names, or 404, and the body's bound.
+// names, or 404, also for a form with an action at another path (postedAt),
+// and the body's bound.
 func findForm(rw http.ResponseWriter, r *http.Request) (*form, bool) {
 	query := r.URL.Query()
 	name := query.Get(formQuery)
 	_, hook := query[uploadQuery]
 	_, multipart := multipartBoundary(r)
 	f := lookupForm(name)
-	if f == nil || !servedHere(r.Context(), formEndpoint.key, name) || hook && f.direct == nil {
+	if f == nil || !servedHere(r.Context(), formEndpoint.key, name) || hook && f.direct == nil || !f.postedAt(r, name) {
 		http.NotFound(rw, r)
 		return nil, false
 	}

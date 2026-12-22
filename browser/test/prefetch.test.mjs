@@ -360,8 +360,8 @@ test("a prefetch carries X-Templstack-Prefetch besides X-Templstack-Navigate and
   await settle();
   const headers = s.requests.map((r) => r.init.headers);
   assert.deepEqual(headers, [
-    { "X-Templstack-Navigate": "1", "X-Templstack-Prefetch": "1", "X-Templstack-Head": "head1" },
-    { "X-Templstack-Navigate": "1", "X-Templstack-Head": "head1" },
+    { Accept: "text/html", "X-Templstack-Navigate": "1", "X-Templstack-Prefetch": "1", "X-Templstack-Head": "head1" },
+    { Accept: "text/html", "X-Templstack-Navigate": "1", "X-Templstack-Head": "head1" },
   ]);
 });
 

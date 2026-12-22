@@ -16,6 +16,7 @@ import (
 // change of this list. What only generated code calls is in package
 // ui/gen.
 var exported = []string{
+	"Action",
 	"After",
 	"AfterKeyed",
 	"Again",

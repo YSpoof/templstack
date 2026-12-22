@@ -212,7 +212,7 @@ func TestRequestHeaders(t *testing.T) {
 	runtime := map[string]string{"Sec-Fetch-Site": "same-origin", "Origin": origin, requestHeader: "1", "Content-Type": "application/json"}
 	for kind, want := range map[link.RequestKind]map[string]string{
 		link.DocumentLoad:      {"Sec-Fetch-Site": "none"},
-		link.Navigation:        {"Sec-Fetch-Site": "same-origin", navigateHeader: "1"},
+		link.Navigation:        {"Sec-Fetch-Site": "same-origin", navigateHeader: "1", "Accept": "text/html"},
 		link.CallRequest:       runtime,
 		link.ShardRequest:      runtime,
 		link.StreamRequest:     runtime,

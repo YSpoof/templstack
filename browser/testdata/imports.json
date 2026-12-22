@@ -251,7 +251,8 @@
       "signalTable.js",
       "formDirect.js",
       "upload.js",
-      "region.js"
+      "region.js",
+      "formMarker.js"
     ],
     "dynamic": []
   },
@@ -274,9 +275,18 @@
     ],
     "dynamic": []
   },
+  "formMarker.js": {
+    "static": [
+      "formAction.js",
+      "policy.js",
+      "signalTable.js"
+    ],
+    "dynamic": []
+  },
   "formRender.js": {
     "static": [
       "formAction.js",
+      "formMarker.js",
       "signalTable.js",
       "reactive.js",
       "expr.js",

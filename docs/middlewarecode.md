@@ -223,6 +223,11 @@ if name := ui.FormName(r); name != "" && !slices.Contains(public[r.URL.Path], na
 }
 ```
 
+A form declared with `ui.Action` is submitted at its action's path alone,
+whatever page shows it: a root layout's dialog with `ui.Action("/")` posts
+to `/` from `/login` too, so the gate lists its name under `/`, and its
+submissions at any other path answer 404 before the gate runs.
+
 Or keep the signed-in pages in a directory with a middleware of its own (a
 `//templstack:group` directory adds no URL segment): their forms then answer
 404 at a public page, before the body is read. Either way a form's function

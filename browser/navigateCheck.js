@@ -11,7 +11,7 @@ import { compareMarkup, markup, pageComments } from "./block.js";
 import { between } from "./rerender.js";
 import { regionOf } from "./region.js";
 import { headRegion, pageRegion } from "./navigateSwap.js";
-import { navigateHeaders } from "./navigateFetch.js";
+import { pageHeaders } from "./navigateFetch.js";
 import { parsePage } from "./parsePage.js";
 import { get } from "./dom.js";
 import { islandsAside } from "./blockIsland.js";
@@ -70,7 +70,7 @@ export const checkNavigation = async (document, { url, copy, head, readAnswer })
   try {
     await idle(get(document, "defaultView"));
     if (!unchanged()) return;
-    const response = await fetch(url, { headers: navigateHeaders("low"), credentials: "same-origin", redirect: "manual", priority: "low" });
+    const response = await fetch(url, { headers: pageHeaders("low"), credentials: "same-origin", redirect: "manual", priority: "low" });
     const page = await readAnswer(response, url, "low", undefined);
     if (page.text === undefined || !unchanged()) return;
     const { next, token } = parsePage(document, page, head);

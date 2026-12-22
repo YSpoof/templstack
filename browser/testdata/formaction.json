@@ -1,5 +1,5 @@
 {
- "about": "The action of a form, as the server's FormAction (internal/render/form.go) writes it and the browser's formAction (browser/formAction.js) builds it: target is the request target the browser sends for its address (location.pathname and location.search), a fragment after # included, which neither side sends; raw marks a target no browser sends, which the server can still get. Read by internal/render/formaction_test.go and browser/test/formAction.test.mjs.",
+ "about": "The action of a form, as the server's FormAction (internal/render/form.go) writes it and the browser's formAction (browser/formAction.js) builds it: target is the request target the browser sends for its address (location.pathname and location.search), a fragment after # included, which neither side sends; raw marks a target no browser sends, which the server can still get; fixed marks a target that is the action a form declares (ui.Action), from which both sides write its action on every page. Read by internal/render/formaction_test.go and browser/test/formAction.test.mjs.",
  "cases": [
   {"target": "/posts", "name": "contact", "key": "", "action": "/posts?_form=contact"},
   {"target": "/", "name": "contact", "key": "", "action": "/?_form=contact"},
@@ -36,6 +36,12 @@
   {"target": "/_templstack/shard/x?a=1", "name": "f", "key": "", "action": "?_form=f", "why": "a shard rendered again"},
   {"target": "/%5Ftemplstack/shard/x", "name": "f", "key": "2", "action": "?_form=f&_key=2", "why": "the decoded path counts"},
   {"target": "/_templstackx", "name": "f", "key": "", "action": "/_templstackx?_form=f"},
-  {"target": "/p?", "name": "f", "key": "", "action": "/p?_form=f", "raw": true, "why": "the browser drops an empty query"}
+  {"target": "/p?", "name": "f", "key": "", "action": "/p?_form=f", "raw": true, "why": "the browser drops an empty query"},
+  {"target": "/", "name": "f", "key": "", "action": "/?_form=f", "fixed": true, "why": "fixed: a form declared with ui.Action(target) has this action on every page (FixedFormAction, fixedAction)"},
+  {"target": "/?save", "name": "f", "key": "", "action": "/?save&_form=f", "fixed": true},
+  {"target": "/a/b?x=1&y", "name": "f", "key": "7 8", "action": "/a/b?x=1&y&_form=f&_key=7+8", "fixed": true},
+  {"target": "/caf%C3%A9/", "name": "f", "key": "", "action": "/caf%C3%A9/?_form=f", "fixed": true},
+  {"target": "/p?", "name": "f", "key": "", "action": "/p?_form=f", "fixed": true, "raw": true, "why": "an empty query declared"},
+  {"target": "/q?a='b\"c", "name": "f", "key": "", "action": "/q?a='b\"c&_form=f", "fixed": true, "raw": true, "why": "quotes declared in the query stay as written; the attribute escapes them (formrender.json)"}
  ]
 }

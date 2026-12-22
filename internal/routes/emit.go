@@ -185,6 +185,15 @@ func Handler() http.Handler {
 		case pattern != "":
 			templstackMux.ServeHTTP(w, in)
 			return
+		default:
+			// The mux's 405, never stored, as every error answer.
+			notAllowed := answer
+			answer = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if w.Header().Get("Cache-Control") == "" {
+					w.Header().Set("Cache-Control", "no-store")
+				}
+				notAllowed.ServeHTTP(w, r)
+			})
 		}
 		// The other form's 308, or the mux's 405 for a method no pattern of
 		// the path takes, behind the route's own middleware.
@@ -639,11 +648,12 @@ func (e *emitter) convert(r *route, withTail bool, fail string) (vars map[string
 
 // handler writes the registration of a handler: one pattern per method it
 // lists, or one without a method. A parameter that does not convert gets
-// the plain 404, not the error page: a handler's answers are its own.
+// the answer of a path that names nothing (RouteNotFound), behind the
+// middleware that already ran: a value no handler takes names no address.
 func (e *emitter) handler(r *route, withTail bool) {
 	b := &e.b
 	patterns := r.patterns(withTail)
-	vars, code := e.convert(r, withTail, "http.NotFound(templstackW, "+reqName+")\n\t\t\treturn")
+	vars, code := e.convert(r, withTail, e.support+".RouteNotFound(templstackNotFound).ServeHTTP(templstackW, "+reqName+")\n\t\t\treturn")
 	body := fmt.Sprintf("func(templstackW http.ResponseWriter, %s *http.Request) {\n%s\t\t%s\n\t}", reqName, code, e.call(r.page, vars, "templstackW", reqName))
 	body = "http.HandlerFunc(" + body + ")"
 	if !r.page.open && !safe(r.page.methods) {

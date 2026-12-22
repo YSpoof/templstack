@@ -3051,7 +3051,8 @@ release of the page SHALL end the request silently and clear its timer.
 ### Requirement: A form submission in place has a time limit
 A form's submission in place SHALL have a time limit in the browser. A
 submission without files SHALL have 30 seconds, or the form's declared limit
-(the eighth member of its marker, `0` meaning none and setting no timer), in
+(the eighth member of its marker, `0` meaning none and setting no timer, and
+`null` before an action the default), in
 total from its send until its answer is read whole. A submission with files,
 whose body reports its progress, SHALL have 60 seconds without upload progress
 while the body is sent, each progress event starting them again, and then the
@@ -3085,6 +3086,10 @@ aborted.
 - **WHEN** a form's marker ends with `300`, and another's with `0`
 - **THEN** the first fails at 300 ms, not before, and the second sets no timer and stays pending whatever time passes (`browser` `form.limit.test.mjs`: `a marker's limit of 300 ms fails then; 0 sets no timer`)
 
+#### Scenario: The limit before an action
+- **WHEN** forms whose markers end with `null,"/"`, `0,"/"` and `300,"/"` are submitted in place
+- **THEN** the first waits 30 seconds, the second sets no limit timer and the third waits 300 ms, and none sets a timer of 0 ms (`browser` `formAction.test.mjs`: `the time limit before an action: null the default, 0 none, MS`)
+
 #### Scenario: Upload progress
 - **WHEN** a submission with files reports progress every 50 seconds for 200 seconds, and then none for 60 seconds
 - **THEN** it is still pending after the 200 seconds, nothing fails at 59.999 seconds without progress, and at 60 seconds it fails `timeout` and its request is aborted (`browser` `form.limit.test.mjs`: `files: upload progress keeps a submission going past 60 s; 60 s without progress ends it`)
@@ -3104,3 +3109,33 @@ aborted.
 #### Scenario: No limit with files
 - **WHEN** a submission with files of a form whose marker ends with `0` has no upload progress for 60 seconds, another has its body reported sent and gets no answer for ten minutes, and a third never reports progress
 - **THEN** the first fails `timeout` at 60 seconds after its last progress, the second sets no timer after its body is sent, stays pending and reads its answer whenever it comes, and the third fails `timeout` 60 seconds from its start (`browser` `limit.rest.test.mjs`: `files under ui.NoLimit: 60 s without upload progress still fails the submission`, `files under ui.NoLimit: once the body is sent no answer timer runs`, `files under ui.NoLimit: a body that never reports progress is bounded by the 60 s from its start`)
+
+### Requirement: The runtime posts a form to its action
+The runtime SHALL post a form whose marker has an action (a form declared
+with `ui.Action`, requirement "The marker and the descriptor carry the
+action" of `forms`) in place to that action with `_form` and, for an
+instance, `_key` appended as the server writes them, resolved against the
+document, from every page: its upload hooks go there too, and not to the
+document's URL. A 422's errors SHALL show in the form on screen, and a stay
+SHALL navigate nowhere. A marker whose action is not an action of the page's
+origin SHALL be refused as a malformed marker: the form is not bound and
+nothing is posted. Where the page's table describes the form, the marker's
+action, or its lack of one, SHALL equal the descriptor's, else the binding is
+skipped as a malformed marker is, with a console error; without a descriptor
+(a page without a view) the marker decides.
+
+#### Scenario: From any page
+- **WHEN** a form with the marker `["add",0,"",[],[],[],[],null,"/?save"]` is submitted at `http://localhost/items?x=1#top` and at `http://localhost/missing/path`, answered with 422 holding `{"errors":{"Email":"is taken"}}`, submitted again and answered with a stay
+- **THEN** both submissions are posted to `http://localhost/?save&_form=add`, the 422 sets the error `is taken` on `Email` and clears `Name`'s, and the stay navigates nowhere and fails nothing (`browser` `form.stay.test.mjs`: `a form with an action posts there from any page, shows its errors and stays`)
+
+#### Scenario: An instance and a forged action
+- **WHEN** a form with the marker `["add",0,"k 1",[],[],[],[],null,"/"]` is submitted, and one with the marker `["add",0,"",[],[],[],[],null,"//evil.test/"]`
+- **THEN** the first posts to `http://localhost/?_form=add&_key=k+1` and the second is not bound, so nothing is posted (`browser` `form.stay.test.mjs`: `an instance's action carries its key; a forged action binds nothing`)
+
+#### Scenario: The hooks go to the action
+- **WHEN** a form with the marker `["post",0,"",["Cover","Files"],[],[],[],null,"/"]` uploads its files
+- **THEN** its `begin` and `complete` hooks and its submission are posted to `http://localhost/?_form=post&_upload=begin`, `...&_upload=complete` and `http://localhost/?_form=post` (`browser` `form.direct.test.mjs`: `the hooks and the submission of a form with an action go to the action`)
+
+#### Scenario: A marker that is not its descriptor's
+- **WHEN** a page whose table describes `fa.equal` with the action `/`, `fa.other` with `/`, `fa.added` with none and `fa.dropped` with `/` holds forms with the marker actions `/`, `/evil`, `/evil` and none, and a form with the marker action `/x` that the table does not describe, each submitted in place at `http://localhost/items`
+- **THEN** the first posts to `http://localhost/?_form=fa.equal`, the next three are skipped with a console error and post nothing, and the last posts to `http://localhost/x?_form=fa.none` (`browser` `formAction.test.mjs`: `a marker's action must be its descriptor's`)

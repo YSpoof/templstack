@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -60,7 +61,13 @@ func wantRedirect(t *testing.T, what string, rec *httptest.ResponseRecorder, sta
 	if rec.Code != status || rec.Header().Get("Location") != to || rec.Body.Len() != 0 {
 		t.Errorf("%s: %d Location %q body %q; want %d to %q", what, rec.Code, rec.Header().Get("Location"), rec.Body, status, to)
 	}
-	if rec.Header().Get("Vary") != navigateHeader || rec.Header().Get(pageHeader) != "" || rec.Header().Get(redirectHeader) != "" {
+	// An error answer varies by Accept too (answersPage), also when its
+	// page redirects: that name comes first, and only there.
+	vary := rec.Header().Values("Vary")
+	if len(vary) == 2 && vary[0] == "Accept" && strings.Contains(what, "error page") {
+		vary = vary[1:]
+	}
+	if !slices.Equal(vary, []string{navigateHeader}) || rec.Header().Get(pageHeader) != "" || rec.Header().Get(redirectHeader) != "" {
 		t.Errorf("%s: headers %v", what, rec.Header())
 	}
 }

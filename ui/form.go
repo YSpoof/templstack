@@ -32,6 +32,9 @@ type form struct {
 	// (TimeLimit), -1 for none, 0 for the default; its marker carries it.
 	timeLimit int64
 	direct    *DirectUpload
+	// action is the address the form posts to from every page (Action),
+	// "" for the page's own.
+	action string
 	// refreshes returns the shards and resources the form declares
 	// (Refreshes).
 	refreshes func() declared
@@ -39,6 +42,12 @@ type form struct {
 	// runtime was logged: once per form, since a visitor chooses the header
 	// that makes a submission the runtime's.
 	againWarned atomic.Bool
+	// noPageWarned is set once the warning of an action that names no page
+	// was logged (warnNoPage).
+	noPageWarned atomic.Bool
+	// slashWarned is set once the warning of an action beside the tree's
+	// final slash was logged (warnSlash).
+	slashWarned atomic.Bool
 }
 
 // FormRows is the number of rows a row field holds at most: a row's index
@@ -95,7 +104,8 @@ var forms struct {
 // input type T: a field one form writes as a password input is never given
 // back by another form of T either. The option Refreshes declares the shards and resources whose
 // new content the answer of a submission in place that stays (cx.Stay) may
-// carry.
+// carry. The option Action makes the form post to one address from every
+// page.
 //
 // A field of type StoredFile, or []StoredFile for an input with multiple,
 // is filled by uploads that go straight from the browser to storage: its
@@ -119,7 +129,8 @@ func NewForm[T any](name string, fn func(cx *Cx, in T) error, opts ...FormOption
 	}
 	limit, direct, refreshes := formOptions(name, fields, opts)
 	timeLimit := limitMillis("form", name, limitsAmong(opts))
-	f := &form{typ: typ, fields: fields, sensitive: render.SensitiveFields(fields), limit: limit, timeLimit: timeLimit, direct: direct, refreshes: refreshes, run: func(cx *Cx, in reflect.Value) error {
+	action := actionOf(name, opts)
+	f := &form{typ: typ, fields: fields, sensitive: render.SensitiveFields(fields), limit: limit, timeLimit: timeLimit, direct: direct, action: action, refreshes: refreshes, run: func(cx *Cx, in reflect.Value) error {
 		return fn(cx, in.Interface().(T))
 	}}
 	registerForm(name, f)

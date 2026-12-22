@@ -59,7 +59,33 @@ one up is tried, and so on; the status stays 404, 500 or the chosen one througho
 `broken` fails). The plain answer comes only when none renders. Without an error
 page an unknown path gets an empty 404 and a failing page a plain 500
 (`golden/noerror`); when every error page fails the answer is the plain one too
-(`golden/brokenerror`). A page's URL with another method keeps its 405. A page
+(`golden/brokenerror`). A page's URL with another method keeps its 405.
+
+Who gets the error page and who the plain answer of the status (its status
+text, `Cache-Control: no-store`): a document load, a `GET` or `HEAD` that is no
+page data request, gets the page when it has no `Accept` header at all, or when
+its `Accept` names `text/html` or `application/xhtml+xml` (without case) with a
+quality above 0, as every browser navigation does; an `Accept` that names
+neither, as `*/*`, `text/*`, `application/json` or an image type (what `fetch`,
+curl and API clients send), or names them with `q=0`, gets the plain answer.
+Both forms carry `Vary: Accept`: the page is `private, no-cache`, which the
+browser's cache may keep. No header makes an exception: the runtime's
+navigation in place, its prefetch, its refresh and its development check send
+`Accept: text/html` to get the page, and `uitest`'s `Navigate` and
+`NavigateFrom` send it too (`Get` sends none); a view navigation gets the page
+as before; a form post (a document's or the runtime's, also one whose page
+then ends in `NoPage` or `ui.Fail`), a page data request without navigation,
+any other method and every request of an endpoint's chain get the plain
+answer, which the runtime reports as a failed submission with its status.
+One function (`answersPage`) decides it for an unknown path, a guard's
+`ui.ErrorPage`, and a page's failure, `NoPage`, `ui.Fail`, a resource's
+`cx.Fail` and a 500, so a name a guard hides and one nothing declares answer
+alike under every `Accept` and method (`ui/erroraccept_test.go`:
+`TestErrorAnswerFollowsAccept`; `ui/formnopage_test.go`). A page that
+renders answers whatever `Accept` says: `@ui.NotFound(c)` shows the author's
+own content `c` with status 404 under any `Accept`, so a page that must answer
+exactly as a path that names nothing ends in `ui.Fail(404)` (or its
+resource's `cx.Fail(404)`) instead. A page
 can decide that its data does not exist: `posts/post.templ` wraps its answer
 with `@ui.NotFound(missing(id))` when `find(id)` finds no post: status 404.
 An error page sets its title with `@ui.Head()` as a page does

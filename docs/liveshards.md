@@ -195,6 +195,14 @@ a time and then the latest names; any answer but 204, or none within
 token of its own update under way. A 412 is a page of another build, as for
 the connection: it reloads, or, kept by the visitor, shows `refused`.
 
+A live shard that a shard's answer brings joins the page's connection,
+opening it when none is open, and leaves when it is rendered out; the
+connection closes when nothing live is left. A page that shows no live shard
+opens no connection: a live shard that should exist only while some content
+is shown belongs inside a plain shard that renders it, not in a live shard
+that renders nothing (a live shard on the page keeps the connection open
+whatever it renders).
+
 A restarting stream attaches to the connection with its ordinary stream
 request and `X-Templstack-Attach: CONN.ID`, ID a number the page chose
 (`docs/streams.md`); the server answers 409 `X-Templstack-Attach: stale`
