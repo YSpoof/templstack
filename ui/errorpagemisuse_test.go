@@ -139,7 +139,7 @@ func TestErrorPageHead(t *testing.T) {
 	h := errChainTree(t, nil, refusingWith(nil, http.StatusNotFound))
 	get := getPage(h, "/admin/x", nil)
 	head := httptest.NewRecorder()
-	h.ServeHTTP(head, httptest.NewRequest(http.MethodHead, "/admin/x", nil))
+	h.ServeHTTP(head, htmlRequest(http.MethodHead, "/admin/x"))
 	if head.Code != http.StatusNotFound || !samePage(head, get) || !reflect.DeepEqual(head.Header(), get.Header()) {
 		t.Errorf("HEAD: %d %v\n%s\nGET: %d %v", head.Code, head.Header(), head.Body, get.Code, get.Header())
 	}

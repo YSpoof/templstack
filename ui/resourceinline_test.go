@@ -38,9 +38,18 @@ func markResource(next http.Handler) http.Handler {
 	})
 }
 
-// getPage serves a GET of path to h; edit changes the request first.
+// htmlRequest is a request of method for target that asks for HTML, as a
+// browser's document load: Accept: text/html.
+func htmlRequest(method, target string) *http.Request {
+	r := httptest.NewRequest(method, target, nil)
+	r.Header.Set("Accept", "text/html")
+	return r
+}
+
+// getPage serves a GET of path to h with Accept: text/html, as a browser
+// sends it; edit changes the request first.
 func getPage(h http.Handler, path string, edit func(r *http.Request)) *httptest.ResponseRecorder {
-	r := httptest.NewRequest(http.MethodGet, path, nil)
+	r := htmlRequest(http.MethodGet, path)
 	if edit != nil {
 		edit(r)
 	}

@@ -1,0 +1,10 @@
+package keytree
+
+import . "github.com/yspoof/templstack/rx"
+
+// Late declares the key the layout declares after its children: refused.
+//
+//templstack:page
+templ Late() {
+	@shown(Query(ctx, "late", 1))
+}

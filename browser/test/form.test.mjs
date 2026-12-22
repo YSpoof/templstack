@@ -371,6 +371,10 @@ test("a failed submission dispatches templstack:error; a 422 does not", async (t
     [(r) => r.respond(422, { "Content-Type": "application/json" }, "<html>"), { status: 422, reason: "malformed response" }],
     [(r) => r.fail(new TypeError("offline")), { status: 0, reason: "network" }],
     [errorsAnswer, null],
+    // A well-formed 422 is never a failure: an error of the whole form
+    // alone (the key ""), or none.
+    [(r) => r.respond(422, { "Content-Type": "application/json" }, '{"errors":{"":"x"}}'), null],
+    [(r) => r.respond(422, { "Content-Type": "application/json" }, '{"errors":{}}'), null],
   ]) {
     const p = page(t);
     const log = [];

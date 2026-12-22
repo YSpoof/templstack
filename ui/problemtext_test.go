@@ -24,6 +24,7 @@ var portuguese = map[Problem]string{
 	UploadExpired:     "expirou: escolha o arquivo de novo",
 	UploadFailed:      "não pôde ser enviado",
 	UploadTooLarge:    "é grande demais",
+	FormTooLarge:      "o envio é grande demais",
 }
 
 // worded records each call of the function of setWords: the form, the
@@ -71,7 +72,7 @@ func TestProblemDefaults(t *testing.T) {
 	for p, want := range map[Problem]string{
 		NotWholeNumber: "is not a whole number", NotNumber: "is not a number", NotYesNo: "is not yes or no",
 		UploadNeedsScript: "needs JavaScript to upload", UploadExpired: "expired: choose the file again", UploadFailed: "could not be uploaded",
-		UploadTooLarge: "is too large",
+		UploadTooLarge: "is too large", FormTooLarge: "413 request body too large",
 	} {
 		if p.String() != want {
 			t.Errorf("%d: %q, want %q", p, p.String(), want)

@@ -15,7 +15,7 @@ import (
 // derived value and form that the render's markers capture is written once,
 // in one comment the render places at its end,
 //
-//	<!--ts= TOKEN {"s":[ENTRY,...],"f":[[NAME,ERRORS],...],"m":[MODULE,...],"r":[RESULT,...],"l":[[NAME,GEN],...],"v":[FILE,PAYLOAD,[RESULT,...]],"d":[DESCRIPTOR,...],"o":[OUTCOME],"k":[[ID,TYPE,SITE,KEYS],...]}-->
+//	<!--ts= TOKEN {"s":[ENTRY,...],"f":[[NAME,ERRORS],...],"m":[MODULE,...],"r":[RESULT,...],"l":[[NAME,GEN],...],"v":[FILE,PAYLOAD,[RESULT,...]],"d":[DESCRIPTOR,...],"u":[[FORM,FIELD,TEXT],...],"o":[OUTCOME],"k":[[ID,TYPE,SITE,KEYS],...]}-->
 //
 // (m names the code modules whose expressions the markers use, which the
 // browser loads before it binds them: UseCode), and its markers refer to
@@ -26,7 +26,9 @@ import (
 // live resource among them (liveGenEntries); v, in development mode
 // only, the page view the page region recorded and the region's reads, for
 // the browser's development check (RecordView); d, the descriptors of the
-// forms a render in the browser writes (formdesc.go); o, the failed
+// forms a render in the browser writes (formdesc.go); u, the application's
+// words for a file of a direct form that could not be uploaded
+// (formuploadtexts.go); o, the failed
 // submission a 422 page shows (formoutcome.go); k, on a render that has a
 // render key, every State of the page region (keepMember). A signal entry is
 // [id, TYPE, value] (with the binding of URL state, a snapshot or a storage
@@ -78,8 +80,9 @@ type table struct {
 	// for none.
 	view *viewRecord
 	// usedForms are the names of the forms UseForm noted, sorted
-	// (formdesc.go).
-	usedForms []string
+	// (formdesc.go); directForms those UseDirectForm noted
+	// (formuploadtexts.go).
+	usedForms, directForms []string
 	// states are the States created in the page region, in render order;
 	// seeds the site and the keys of each classified one, by identity text
 	// (SeedKeys); renderKey says that the render has a render key
@@ -327,16 +330,17 @@ func (rc *Context) FrameTable() string {
 // tableComment writes the table comment of signals, the render's forms and
 // the code modules it used, the results of its consumer reads of resources
 // and the generations of the live ones (liveGenEntries), in development
-// mode its page view (viewMember), the descriptors of its forms (formMember)
-// and the failed submission it shows (outcomeMember), and the page
+// mode its page view (viewMember), the descriptors of its forms (formMember),
+// the words of its direct forms (uploadMember) and the failed submission it
+// shows (outcomeMember), and the page
 // region's States on a render that has a render key (keepMember).
 func (rc *Context) tableComment(signals []jsontext.Value) string {
-	forms, resources, live, view, descriptors, outcome, keep := rc.table.formEntries, rc.resourceEntries(false), rc.liveGenEntries(), rc.viewMember(), rc.formMember(), rc.outcomeMember(), rc.table.keepMember()
+	forms, resources, live, view, descriptors, uploads, outcome, keep := rc.table.formEntries, rc.resourceEntries(false), rc.liveGenEntries(), rc.viewMember(), rc.formMember(), rc.uploadMember(), rc.outcomeMember(), rc.table.keepMember()
 	var code []jsontext.Value
 	for _, name := range rc.table.code {
 		code = append(code, jsontext.Value(`"`+name+`"`)) // code-HEX.js: nothing to escape
 	}
-	if len(signals)+len(forms)+len(code)+len(resources)+len(view)+len(descriptors)+len(outcome)+len(keep) == 0 {
+	if len(signals)+len(forms)+len(code)+len(resources)+len(view)+len(descriptors)+len(uploads)+len(outcome)+len(keep) == 0 {
 		return ""
 	}
 	var b strings.Builder
@@ -353,6 +357,7 @@ func (rc *Context) tableComment(signals []jsontext.Value) string {
 	writeMember(&b, &sep, "l", live)
 	writeMember(&b, &sep, "v", view)
 	writeMember(&b, &sep, "d", descriptors)
+	writeMember(&b, &sep, "u", uploads)
 	writeMember(&b, &sep, "o", outcome)
 	writeMember(&b, &sep, "k", keep)
 	b.WriteString("}-->")

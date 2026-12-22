@@ -29,7 +29,8 @@ func TestHome(t *testing.T) {
   handler wrote them. `Clean()` returns `Body` without the framework's
   markup, every `data-templstack-*` attribute included (below): assert on
   those attributes in `Body`.
-- `Get(path)` loads a page as a document, with no `Accept` header;
+- `Get(path)` loads a page as a document, with `Accept: text/html` as a
+  browser sends it, or the `Accept` the test set in the client's `Header`;
   `Navigate(path)` as the runtime's navigation in place, with `Accept:
   text/html` as the runtime sends it, where a page that redirects answers 204 and
   `Redirect()` reads the destination. `Navigate` names no page on screen, so
@@ -37,6 +38,20 @@ func TestHome(t *testing.T) {
   runtime's request from the page `from` on screen (`docs/testingfeatures.md`, "Resources"), with the same
   `Accept`. A typed link is
   passed as `string(link)`.
+- The `Accept` each helper sends decides an error answer: the error page for
+  one that names `text/html`, the plain answer for none (`docs/errorpage.md`).
+
+  | Helper | `Accept` |
+  | --- | --- |
+  | `Get` | `text/html`, or the client's `Header` |
+  | `Navigate`, `NavigateFrom` | `text/html`, over an `Accept` of the client's `Header` |
+  | `Do` | only what the request and the client's `Header` carry: a program's |
+  | `ViewNavigate`, `PrefetchView`, `PageData` | none: a page data request |
+  | `Call`, `Stream`, `StreamFirst`, `Resource`, `ResourceByName`, `Refresh`, `Live`, `Submit`, `DirectHook` | none: the client's `Header` only |
+
+  A request built with `httptest.NewRequest` and served to the handler
+  directly has no `Accept`: its error answer is the plain one. Use the
+  client, or set `Accept: text/html` for the error page.
 - A helper fails the test with `t.Fatalf` on the `t` of the client, before
   any request when the test is wrong (a shard given to `Call`, a path without
   a leading `/`). A panic of the handler fails it with the value and the
@@ -135,6 +150,14 @@ the current one, so no request of theirs is answered 412. `ViewNavigate`
 sends the build its page on screen announces (`docs/testingfeatures.md`, "Resources"), and with
 `NavigateFrom` its head digest in `X-Templstack-Head`, none for a page that
 announces none (`csr=false`), as the runtime does.
+
+A `from` that announces no build (an error answer without the runtime, such as
+a middleware's 503) fails `ViewNavigate` and `PrefetchView`: the runtime never
+navigates in place from such a page. To test "the page was loaded, then its
+dependency went down", take `from` with `Get` before turning the dependency
+down, with the same client (its cookies decide the visitor's tag), then call
+`ViewNavigate(from, path)`. A request from no page at all is a forged one:
+send it with `Do`.
 
 ## Subtests
 

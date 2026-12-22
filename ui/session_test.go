@@ -233,7 +233,7 @@ func TestSessionPagesAreNotStored(t *testing.T) {
 				test.h.ServeHTTP(w, r)
 			})
 		}
-		h.ServeHTTP(rw, httptest.NewRequest("GET", "/", nil))
+		h.ServeHTTP(rw, htmlRequest("GET", "/"))
 		if got := rw.Header().Values("Cache-Control"); len(got) != 1 || got[0] != test.want {
 			t.Errorf("%s: Cache-Control %q, want %q", test.name, got, test.want)
 		}
@@ -302,7 +302,9 @@ func TestErrorPageCookies(t *testing.T) {
 		}
 	}
 	rw := httptest.NewRecorder()
-	servePage(page, errorPages).ServeHTTP(rw, localRequest("GET", "/"))
+	r := localRequest("GET", "/")
+	r.Header.Set("Accept", "text/html")
+	servePage(page, errorPages).ServeHTTP(rw, r)
 	if got := setCookies(rw); rw.Code != 403 || len(got) != 1 || !strings.HasPrefix(got[0], "secondError=1;") {
 		t.Errorf("%d, Set-Cookie %q; want the cookie of the error page that rendered only", rw.Code, got)
 	}

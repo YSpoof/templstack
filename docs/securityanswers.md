@@ -278,8 +278,8 @@ A guarded page answers as a path that names no page: under a directory whose
 guard answers `ui.ErrorPage(w, r, 404)`, a page's address and one that names
 no page get the same status, body and headers for every kind of request, well
 formed or not [`ui/uitest/pagesalike_test.go`: `TestGuardedPageAnswersAsNoPage`].
-A document load's error answer follows `Accept`: the error page for none or
-one that names HTML, the plain no-store answer for any other, both with
+A document load's error answer follows `Accept`: the error page for one that
+names HTML, the plain no-store answer for any other and for none, both with
 `Vary: Accept` (`docs/errorpage.md`); one function decides it for a guarded
 page, a guarded handler, a page that fails with 404 and a path that names no
 page, so they stay alike under every `Accept`, as a refused code module and

@@ -65,7 +65,7 @@ const computed = {
   ],
   "carryView.js": ["call(el, method);"], // opening: show or showModal
   "current.js": ["setAttribute(el, name, value);"], // setMark: the runtime's marks, constants
-  "handlers.js": ["view[name] = () => {", "view[name] = () => {"], // functions of a plain object: geometry's names, then pointer's
+  "handlers.js": ["view[name] = () => {", "view[name] = () => {", "view[name] = () => {"], // functions of a plain object: geometry's names, then pointer's, then the modifier keys
   "keep.js": ["else if (getAttributeNS(to, null, name) !== value) setAttributeNS(to, null, name, value);"], // Keep's names: class, hidden, open, aria-*, data-*
   "liveConnection.js": ["else setAttribute(root, stateAttribute, state);"], // a constant
   "model.js": ["el[name] = next;"], // follow: value, checked or open

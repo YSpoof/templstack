@@ -130,7 +130,10 @@ cannot use (func(e Event) literal) (value of type func(e rx.Event)) as func() va
 (A toast stack with no script: `examples/toasts`.) `on.Flash` runs for the
 flash of an answer that does not navigate (a redirect's is rendered with
 `ui.Flashed`); `on.Failure` for a failed call, shard request, stream read or
-form submission, not a 422 with field errors. Fields: `docs/expressions.md`,
+form submission. A form's well-formed 422 is not a failure, whatever its
+errors are keyed by (one of the whole form, key `""`, included): the form
+shows them, so a general "the save failed" message here never doubles
+them; a 422 the runtime cannot read is one (`malformed response`). Fields: `docs/expressions.md`,
 Handlers of a flash or a failure. A `templstack:flash` that a page script
 dispatches on the document reaches no `on.Flash` handler: the runtime calls
 them itself, not through the event, so a script can neither forge nor

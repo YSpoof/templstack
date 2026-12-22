@@ -206,7 +206,7 @@ func TestActionOnTheNotFoundPage(t *testing.T) {
 	captureCallLog(t)
 	h := actionTree()
 	rw := httptest.NewRecorder()
-	h.ServeHTTP(rw, httptest.NewRequest(http.MethodGet, "/missing/path?q=1", nil))
+	h.ServeHTTP(rw, htmlRequest(http.MethodGet, "/missing/path?q=1"))
 	if rw.Code != http.StatusNotFound || !strings.Contains(rw.Body.String(), `action="/?save&amp;_form=uiAction.save"`) {
 		t.Fatalf("not-found page: %d %s", rw.Code, rw.Body.String())
 	}

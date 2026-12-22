@@ -151,6 +151,19 @@ test("a direct marker binds; a malformed one is skipped", () => {
       ['["f",0,"",["cover"]]', false],
       ['["f",0,5,["Cover"]]', false],
       ['["f",0,"",["Cover"],1]', false],
+      // A hook limit (ui.DirectUpload's HookLimit), tenth: whole ms, 0 for
+      // none, after a time limit and an action or null for each.
+      ['["f",0,"",["Cover"],[],[],[],null,null,5]', true],
+      ['["f",0,"",["Cover"],[],[],[],300,"/a",0]', true],
+      ['["f",0,"",["Cover"],[],[],[],null,null,2147483647]', true],
+      ['["f",0,"",["Cover"],[],[],[],null,null,-1]', false],
+      ['["f",0,"",["Cover"],[],[],[],null,null,2147483648]', false],
+      ['["f",0,"",["Cover"],[],[],[],null,null,1.5]', false],
+      ['["f",0,"",["Cover"],[],[],[],null,null,"5"]', false],
+      ['["f",0,"",["Cover"],[],[],[],null,null,null]', false],
+      ['["f",0,"",["Cover"],[],[],[],-1,null,5]', false],
+      ['["f",0,"",["Cover"],[],[],[],null,"a",5]', false],
+      ['["f",0,"",["Cover"],[],[],[],null,null,5,1]', false],
     ]) {
       const before = skipped.length;
       const owner = createOwner(new Map());
@@ -171,7 +184,7 @@ test("a file goes in parts to the store, then the form with its stored token", a
   assert.equal(begin.url, "http://localhost/post?_form=post&_upload=begin");
   assert.deepEqual(begin.init.headers, { "Content-Type": "application/json", "X-Templstack-Request": "1" });
   assert.equal(begin.init.mode, "same-origin");
-  assert.equal(begin.init.redirect, "error");
+  assert.equal(begin.init.redirect, "manual", "a redirect is an answer the hook reads");
   const puts = p.puts();
   assert.deepEqual(
     puts.map((r) => r.url),
@@ -444,8 +457,9 @@ test("a begin 400 is the field's error", async (t) => {
   assert.deepEqual([p.post.error("Cover"), p.post.failed()], [uploadFailed, ""]);
 });
 
-// A hook that fails otherwise is failed(), as a submission's failure.
-test("a hook's 500 or network error is failed()", async (t) => {
+// A hook answered with another status is failed(), as a submission's
+// failure; one without an answer fails its file (formDirect.limit.test.mjs).
+test("a hook's 500 is failed()", async (t) => {
   const p = page(t, { begin: () => new Response("500", { status: 500 }) });
   await p.send();
   assert.deepEqual([p.post.failed(), p.post.error("Cover")], ["status 500", ""]);

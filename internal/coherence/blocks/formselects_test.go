@@ -191,6 +191,13 @@ func choiceOutcome(t *testing.T, body string, again bool) *render.FormOutcome {
 // none, and returns its blocks as choiceRegions does.
 func outcomeRegions(t *testing.T, name string, c templ.Component, o *render.FormOutcome) []region {
 	t.Helper()
+	_, found := outcomePage(t, name, c, o)
+	return found
+}
+
+// outcomePage is outcomeRegions with the page the server wrote too.
+func outcomePage(t *testing.T, name string, c templ.Component, o *render.FormOutcome) (string, []region) {
+	t.Helper()
 	rc := &render.Context{Request: httptest.NewRequest("GET", "http://localhost/", nil)}
 	ctx := render.With(context.Background(), rc)
 	table := map[string]any{"d": []any{render.DescribeForm("blocks.choice").Wire()}}
@@ -210,7 +217,7 @@ func outcomeRegions(t *testing.T, name string, c templ.Component, o *render.Form
 	for i := range found {
 		found[i].Table, found[i].Location = string(d), "/"
 	}
-	return found
+	return b.String(), found
 }
 
 // TestFormLocksCoherence renders the FormLocks case, editable and not, on

@@ -39,10 +39,23 @@ const fileNameBytes = 255;
 const malformed = () => Object.assign(new Error("malformed response"), { short: "malformed response" });
 
 /**
+ * unanswered is the error of a hook request of word that got no answer:
+ * cause, a network failure, ended it or the body of its answer.
+ */
+const unanswered = (word, cause) => Object.assign(new Error(`upload hook ${word}: network`), { short: "network", unanswered: true, cause });
+
+/**
+ * redirected is the error of a hook answered with a redirect, an answer no
+ * hook gives (an authentication proxy's, say): the submission fails as for
+ * a refused redirect (form.js).
+ */
+const redirected = (word) => Object.assign(new Error(`upload hook ${word}: redirect refused`), { short: "redirect refused", status: 0 });
+
+/**
  * failedFor is the error that ends the uploads with the field error of
  * errors.
  */
-const failedFor = (errors) => Object.assign(new Error("upload failed"), { errors });
+const failedFor = (errors, cause) => Object.assign(new Error("upload failed", { cause }), { errors });
 
 /**
  * directEntries returns the entries of data, a form's FormData, for a
@@ -110,17 +123,20 @@ const wait = (ms, signal) => {
  * forget }, the entries with each file replaced by its stored token and the
  * function that drops those tokens once the submission succeeded, or to
  * { errors } for field errors that end the submission: a hook's 422, or
- * for a file that could not be uploaded the text its begin answered,
- * uploadFailed without one. url is the form's
- * address, ctx.fetch sends the hook requests and ctx.loadFetch the parts,
- * answerOf reads a hook's non-200 answer (form.js), state keeps the stored
- * tokens of the page's form (reused after a failed submission),
- * onProgress(sent, total) follows the bytes.
+ * for a file that could not be uploaded, a hook without an answer included,
+ * the text its begin answered, uploadFailed without one. url is the form's
+ * address, hookLimit the wait for each hook's answer (ui.DirectUpload's
+ * HookLimit, policy.js wordLimit), texts the application's words for a
+ * file not uploaded by field, which the page's table carried
+ * (signalTable.js uploadTexts) and begin's answer replaces, ctx.fetch sends the hook requests and
+ * ctx.loadFetch the parts, answerOf reads a hook's non-200 answer
+ * (form.js), state keeps the stored tokens of the page's form (reused
+ * after a failed submission), onProgress(sent, total) follows the bytes.
  * Aborting controller stops everything, and the uploads begun and not
  * completed are aborted at the server, as when the page is hidden. Any
  * other failure rejects, its short reason for failed().
  */
-export const uploadDirect = async ({ entries, fields, url, ctx, answerOf, state, controller, onProgress }) => {
+export const uploadDirect = async ({ entries, fields, url, hookLimit = timeLimit, texts, ctx, answerOf, state, controller, onProgress }) => {
   state.stored ??= new WeakMap(); // File -> Map(field -> { stored, expires })
   const run = new AbortController(); // stops every request and wait
   const { signal } = run;
@@ -137,15 +153,18 @@ export const uploadDirect = async ({ entries, fields, url, ctx, answerOf, state,
   /**
    * hook sends a hook request and reads its answer: a 200's object, else
    * as answerOf does, within the runtime's time limit: past it the request
-   * is aborted and fails "timeout". keepalive is set for the abort that
-   * outlives the uploads, without their signal and without a limit.
+   * is aborted and fails "timeout". A request without an answer, past its
+   * limit or failed at the network, its answer's body included, rejects
+   * with unanswered set; a redirect is an answer (redirected). keepalive
+   * is set for the abort that outlives the uploads, without their signal
+   * and without a limit, whose answer, a redirect included, nobody reads.
    */
   const hook = async (word, body, keepalive = null) => {
     const lasting = keepalive !== null;
     if (!lasting) signal.throwIfAborted();
     const timed = new AbortController();
     const both = AbortSignal.any([signal, timed.signal]); // the uploads' end, or the limit
-    const timer = limitTimer({ signal: both, abort: () => timed.abort() }, lasting ? noTimeLimit : timeLimit);
+    const timer = limitTimer({ signal: both, abort: () => timed.abort() }, lasting ? noTimeLimit : hookLimit);
     try {
       const response = await timer.bound(
         ctx.fetch(hookUrl(word), {
@@ -154,21 +173,25 @@ export const uploadDirect = async ({ entries, fields, url, ctx, answerOf, state,
           body: JSON.stringify(body),
           mode: "same-origin",
           credentials: "same-origin",
-          redirect: "error",
-          ...(lasting ? { keepalive } : { signal: both }),
+          ...(lasting ? { keepalive, redirect: "error" } : { signal: both, redirect: "manual" }),
         }),
-      );
+      ).catch((error) => {
+        if (signal.aborted || timer.fired()) throw error;
+        throw unanswered(word, error);
+      });
+      if (response.type === "opaqueredirect") throw redirected(word);
       if (response.status !== 200) return await timer.bound(answerOf(response));
       let answer;
       try {
         answer = await timer.bound(response.json());
       } catch (error) {
-        throw error?.short === "timeout" ? error : malformed();
+        if (error?.short === "timeout" || signal.aborted) throw error;
+        throw error instanceof SyntaxError ? malformed() : unanswered(word, error);
       }
       if (answer === null || typeof answer !== "object") throw malformed();
       return answer;
     } catch (error) {
-      throw timer.fired() ? Object.assign(new Error(`upload hook ${word}: no answer within ${cappedLimit(timeLimit)} ms`), { short: "timeout", cause: error }) : error;
+      throw timer.fired() ? Object.assign(new Error(`upload hook ${word}: no answer within ${cappedLimit(hookLimit)} ms`), { short: "timeout", unanswered: true, cause: error }) : error;
     } finally {
       timer.clear();
     }
@@ -193,19 +216,20 @@ export const uploadDirect = async ({ entries, fields, url, ctx, answerOf, state,
       done += value.size;
       continue;
     }
-    files.push({ i, field, file: value, urls: [], tags: [], left: 0, signing: null, lapsed: null, completed: false, failed: uploadFailed });
+    files.push({ i, field, file: value, urls: [], tags: [], left: 0, signing: null, lapsed: null, completed: false, failed: texts?.get(field) ?? uploadFailed });
   }
   report();
-  const fail = (errors) => {
-    throw failedFor(errors);
+  const fail = (errors, cause) => {
+    throw failedFor(errors, cause);
   };
   /**
-   * fileHook sends a hook request about f: a 400 ends the uploads with f's
-   * field error, a 422 with its errors (sign's with f's field error).
+   * fileHook sends a hook request about f: a 400, or no answer, ends the
+   * uploads with f's field error, a 422 with its errors (sign's with f's
+   * field error).
    */
   const fileHook = async (f, word, body) => {
     const answer = await hook(word, body).catch((error) => {
-      if (error?.status === 400) fail({ [f.field]: f.failed });
+      if (error?.status === 400 || error?.unanswered) fail({ [f.field]: f.failed }, error);
       throw error;
     });
     if (answer.errors !== undefined) fail(word === "sign" ? { [f.field]: f.failed } : answer.errors);
@@ -224,7 +248,7 @@ export const uploadDirect = async ({ entries, fields, url, ctx, answerOf, state,
       const parts = Array.from({ length: Math.min(directLimits.signBatch, f.parts - first + 1) }, (_, j) => first + j);
       f.signing = signParts(f, parts)
         .catch((error) => {
-          if (error?.short === "timeout") f.lapsed = error;
+          if (error?.cause?.short === "timeout") f.lapsed = error;
           throw error;
         })
         .finally(() => {

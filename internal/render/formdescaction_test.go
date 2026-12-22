@@ -62,7 +62,7 @@ func TestFormDescriptorAction(t *testing.T) {
 		{`["f",false,0,null,null,null,null,0,"/a#b"]`, false},
 		{`["f",false,0,null,null,null,null,0,"/a b"]`, false},
 		{`["f",false,0,null,null,null,null,0,1]`, false},
-		{`["f",false,0,null,null,null,null,0,"/",1]`, false},
+		{`["f",false,0,null,null,null,null,0,"/",1,2]`, false},
 		// The browser's timer holds 2^31-1 ms at most, as for TIMELIMIT
 		// alone.
 		{`["f",false,0,null,null,null,null,2147483647,"/"]`, true},

@@ -1526,8 +1526,11 @@ MULTIPART, LIMIT, DIRECT, SENSITIVE, SHARDS, RESOURCES]` with `null` for a list
 the form does not declare, and a last member TIMELIMIT (`ui.TimeLimit`, "A form
 declares its time limit") only for a form that declares one, and for a form
 declared with `ui.Action` the member TIMELIMIT, `null` for the default, then
-ACTION ("The marker and the descriptor carry the action"); the table's
-reader SHALL read it back. A form of a
+ACTION ("The marker and the descriptor carry the action"), and for a form whose
+direct uploads declare a hook limit a tenth member HOOKLIMIT after them, their
+`null`s standing for the default and for none ("A form's direct uploads declare
+how long their hooks wait" of `direct-uploads`); the table's reader SHALL read
+it back. A form of a
 package behind middleware that did not run for the request, written in a branch
 the render does not take, SHALL have no descriptor, in the document and in the
 page a refused view navigation falls back to, so its name, upload limit, stored
@@ -2079,7 +2082,10 @@ checked when sent.
 `ui.FormName(r)` SHALL return the name a `POST` asks for in the `_form` of its
 query, the first value, read as the framework reads it, from the method and the
 query alone and never from the body, and `""` for any other request: a `GET`,
-a `HEAD`, a `POST` without `_form` or with an empty one. A `POST` of a direct
+a `HEAD`, a `POST` without `_form` or with an empty one, except for the request
+a page hands `ui.ProblemText`'s function while it words a direct form's fields
+(requirement "A page words a direct form as that form" of `direct-uploads`),
+for which it SHALL return that form's name whatever the method and the query. A `POST` of a direct
 upload's hook (`_upload`) that carries `_form` SHALL get that name; one
 without `_form` names no form, the framework answers it before any middleware,
 and `FormName` returns `""`. A page data request that is sent with `_form` SHALL
@@ -2107,6 +2113,10 @@ the page shows the form.
 - **WHEN** `FormName` is asked about a `POST` whose body holds `_form=body`
 - **THEN** the body is unread and `r.Form` unset (`ui` `TestFormNameOfRequest`)
 
+#### Scenario: The form a page words
+- **WHEN** a page words the stored file fields of `formsDirect` for a function that calls `FormName(cx.Request())`, on a request `POST /x?_form=formsDirectNoSign`, and `FormName` is then asked about that request itself
+- **THEN** the function is told `formsDirect` for each field and the request's own answer is still `formsDirectNoSign` (`ui` `TestFormNameOutsideTheWording`, `TestUploadTextsNameTheirForm`)
+
 #### Scenario: A gate admits a public page's own form only
 - **WHEN** a gate at the root admits `/login` by its path and, for a `POST` there, only the forms its list names (`uiFormNameTest.login`), and `POST /login?_form=uiFormNameTest.close` (a form of the signed-in pages), the upload hook `POST /login?_upload=begin&_form=uiFormNameTest.direct` and `POST /login?_form=uiFormNameTest.login` arrive
 - **THEN** the first two answer 403 from the gate, no function runs and no upload begins, and the third answers 303 and its function runs (`ui` `TestFormNameGate`)
@@ -2118,7 +2128,10 @@ not decode SHALL be a `ui.Problem` with an English default, the text of its
 not a number`) and `ui.NotYesNo` (`is not yes or no`) for values that do not
 parse, and `ui.UploadNeedsScript`, `ui.UploadExpired`, `ui.UploadFailed` and
 `ui.UploadTooLarge` for stored file fields (capability `direct-uploads`,
-requirement "The application words the problems of stored files"). A row's
+requirement "The application words the problems of stored files"), and
+`ui.FormTooLarge` (`413 request body too large`) for a whole submission over
+its form's limits, the body's size or the count of fields, which is no field's
+error. A row's
 field SHALL be worded under its full path (`Items.1.Quantity`), and a `*bool`,
 `*int` or `*float64` field SHALL get the problem of its element.
 `ui.ProblemText(fn func(cx *ui.Cx, field string, p ui.Problem) string)` SHALL set
@@ -2128,16 +2141,29 @@ is the path and `cx` is the one the form's function would get, so
 server, before the answer is written, and the 422 JSON of the runtime, the 422
 page's `f.Error` and `uitest`'s `FormErrors()` SHALL carry the final text.
 `""` from `fn` SHALL leave the English default for that field, and
-`ui.ProblemText(nil)` SHALL restore every default. A field error the
+`ui.ProblemText(nil)` SHALL restore every default. A form submission over its
+form's limits SHALL be answered 413, `Cache-Control: no-store` and
+`Content-Type: text/plain; charset=utf-8`, with the text `fn` returns for
+`ui.FormTooLarge` and the field `""`, a document submission and one in place
+alike, and the function SHALL not run; the text SHALL be written as plain text,
+never as HTML. Without that text (no function set, `""` returned, or a panic of
+`fn`) the body SHALL be exactly `413 request body too large` and a line feed,
+as before this problem existed. The page in place SHALL keep reporting a
+server's 413 as `Failed()` `status 413` and the runtime's own size check as
+`too large`; the 413 of procedures, resources, shards and the direct-upload
+hooks SHALL not be worded. A field error the
 application wrote with `ui.Invalid` SHALL never reach `fn`. A panic in `fn`
 SHALL be recovered: the English text is used for that field and the failure is
 reported to `OnError`, a `Failure` of kind `form` with the form's name, the
-panic and its stack, and the status of the answer. The `Failed()` reasons are
+panic and its stack, and the status of the answer, or status 0 where the
+function words a direct form's stored field while a page renders (capability
+`direct-uploads`, requirement "A page words a direct form as that form"), which
+no answer carries. The `Failed()` reasons are
 codes, not sentences, and SHALL stay as they are.
 
 #### Scenario: English without a function
 - **WHEN** no function is set and a submission sends `Agree=maybe` for a `bool`
-- **THEN** each problem's `String()` is its English text and the 422 holds `is not yes or no` for `Agree`, whatever the request's cookies (`ui` `TestProblemDefaults`)
+- **THEN** each problem's `String()` is its English text, `FormTooLarge`'s being `413 request body too large`, and the 422 holds `is not yes or no` for `Agree`, whatever the request's cookies (`ui` `TestProblemDefaults`)
 
 #### Scenario: A function words a problem for the request
 - **WHEN** a function answers Portuguese for a request with the cookie `lang=pt` and `""` otherwise, and `Agree=maybe` is submitted with and without the cookie
@@ -2155,9 +2181,33 @@ codes, not sentences, and SHALL stay as they are.
 - **WHEN** the form's function fails a row with `ui.Invalid` (`must be positive`)
 - **THEN** the page shows `must be positive` and the function was not called (`ui` `TestProblemTextWordsDecoding`)
 
+#### Scenario: A submission over the limits is worded
+- **WHEN** a function answers Portuguese for a request with the cookie `lang=pt` and `""` otherwise, and the edit form receives a body of 1 MiB and more of `Email` and, in another submission, 1001 fields, each as a document submission and in place, with and without the cookie
+- **THEN** each answer is 413 with `Cache-Control: no-store` and `Content-Type: text/plain; charset=utf-8`, with the Portuguese text and a line feed for the requests with the cookie and `413 request body too large` and a line feed for the others, the form's function does not run, and the function was told the form `uiFormServe.edit`, the field `""` and `FormTooLarge` for each of the eight requests that reached it (`ui` `TestProblemTextWordsFormTooLarge`)
+
+#### Scenario: Without a function the line is the same as before
+- **WHEN** no function is set and a body over the limits is submitted, in place and as a document
+- **THEN** the answer is 413 with exactly `413 request body too large` and a line feed, the plain text type and `no-store`, and the form's function does not run (`ui` `TestProblemTextWordsFormTooLarge`)
+
+#### Scenario: A multipart submission that is too large
+- **WHEN** a form with a file field is posted as multipart with a body above its upload limit, with more than 1000 parts, with text values above 1 MiB together, and with one text value above what the parser keeps in memory, as a document and in place, with `ui.ProblemText` set and without
+- **THEN** each answers 413, `text/plain; charset=utf-8`, `no-store`, with the application's text for `FormTooLarge` and the field `""` when set and `413 request body too large` and a line feed without, and the form's function does not run (`ui` `TestProblemTextWordsFormTooLarge`)
+
+#### Scenario: The text is plain text
+- **WHEN** the function answers `<b>grande</b>` for `FormTooLarge`
+- **THEN** the 413 body is `<b>grande</b>` and a line feed, with `Content-Type: text/plain; charset=utf-8` (`ui` `TestProblemTextFormTooLargePlain`)
+
+#### Scenario: A panic of the function leaves the line
+- **WHEN** the function panics and a body of more than 1000 fields is submitted
+- **THEN** the answer is the 413 with exactly `413 request body too large` and a line feed, and `OnError` was told one failure of kind `form`, name `uiFormServe.edit` and status 413, with the panic `no words` and a stack (`ui` `TestProblemTextPanicFormTooLarge`)
+
 #### Scenario: Empty text is the default, nil restores
 - **WHEN** a function answers Portuguese for `N` and `""` for `Skip`, both sent as `x`, and later `ui.ProblemText(nil)` runs
 - **THEN** the errors are `N`: Portuguese, `Skip`: `is not a whole number`; after `nil` every problem is English again (`ui` `TestProblemTextEmptyIsDefault`, `TestProblemTextWordsDecoding`)
+
+#### Scenario: A panic while a page words a direct form
+- **WHEN** the function panics while a page that places a direct form renders
+- **THEN** the page renders without words for that form, and `OnError` was told one failure of kind `form` for each stored field worded, with the worded form's name and status 0 (`ui` `TestUploadTextsPanicIsTheWordedForms`)
 
 #### Scenario: A panic in the function
 - **WHEN** the function panics and a submission sends `Yes=maybe&Agree=maybe`
@@ -2169,7 +2219,7 @@ codes, not sentences, and SHALL stay as they are.
 
 #### Scenario: The exported names
 - **WHEN** the exported names of package `ui` are listed
-- **THEN** `Problem` and `ProblemText` are among them (`ui` `TestExportedNames`)
+- **THEN** `Problem`, `ProblemText` and `FormTooLarge` are among them (`ui` `TestExportedNames`)
 
 ### Requirement: A field's hints are written alike by the server and the browser
 A render in the browser of `{ f.Field(path, ui.DescribedBy(ids...))... }`
@@ -2263,8 +2313,10 @@ the server's reader of a table SHALL read `0` as no limit, which sets no timer,
 and SHALL refuse a marker or a descriptor whose eighth member is below 0,
 above 2^31-1 or not a whole number, and the runtime SHALL skip the form; a `null` SHALL be read as the default
 only before a ninth member, the action of a form declared with `ui.Action`
-(requirement "The marker and the descriptor carry the action"), where the
-limit is as strict otherwise.
+(requirement "The marker and the descriptor carry the action"), and before a
+tenth, the hook limit of its direct uploads ("A form's direct uploads declare
+how long their hooks wait" of `direct-uploads`), where the limit is as strict
+otherwise.
 
 #### Scenario: Marker and descriptor of limited forms
 - **WHEN** a form is declared with `ui.TimeLimit(2*time.Minute)`, another with `ui.TimeLimit(ui.NoLimit)` and a third without
@@ -2485,8 +2537,13 @@ sides SHALL accept a marker and a descriptor of nine members whose time limit
 is `null` or from `0` to 2^31-1 and whose action is a path of the page's
 origin (starts with one `/`, no backslash, no `#`, printable ASCII without a
 space), and refuse the others, a marker or a descriptor of eight members
-whose eighth is `null` among them. The runtime SHALL wait the default for a
-`null`, set no timer for a `0`, and never set a timer of 0 ms.
+whose eighth is `null` among them. A tenth member, the hook limit of the form's
+direct uploads ("A form's direct uploads declare how long their hooks wait" of
+`direct-uploads`), follows the action, which is `null` there for none, as the
+time limit is before an action: a marker or a descriptor of ten members is
+accepted on both sides as that requirement says, and one of eleven refused. The
+runtime SHALL wait the default for a `null`, set no timer for a `0`, and never
+set a timer of 0 ms.
 
 #### Scenario: Marker and descriptor with an action
 - **WHEN** the descriptors of forms with the actions `/` (the default limit), `/?save` (`ui.NoLimit`, multipart, limit 9, key `k`) and `/a` (300 ms) are written, and those of forms without an action
@@ -2497,16 +2554,16 @@ whose eighth is `null` among them. The runtime SHALL wait the default for a
 - **THEN** their markers and descriptors end with `0,"/open"]`, `null,"/"]` and `2000,"/?save"]`, and the comment and each marker escaped as one are JSON (`ui` `TestActionTimeLimitWire`; `internal/render` `TestCommentPayloadsStayJSON`)
 
 #### Scenario: The server reads a descriptor of nine members
-- **WHEN** a table holds descriptors whose eighth and ninth members are `null,"/"`, `0,"/"`, `300,"/a/b?x=1"` and `2147483647,"/"`; `null` alone; `"/"` alone; `-1,"/"`, `-2,"/"`, `2147483648,"/"`, and `0` with `""`, `a`, `//evil.example/`, `/\evil.example/`, `https://evil.example/`, `/a#b`, `/a b`, `1` or a tenth member
+- **WHEN** a table holds descriptors whose eighth and ninth members are `null,"/"`, `0,"/"`, `300,"/a/b?x=1"` and `2147483647,"/"`; `null` alone; `"/"` alone; `-1,"/"`, `-2,"/"`, `2147483648,"/"`, and `0` with `""`, `a`, `//evil.example/`, `/\evil.example/`, `https://evil.example/`, `/a#b`, `/a b`, `1` or a tenth and an eleventh member
 - **THEN** the first four are accepted and every other is refused, and `2147483647` alone is accepted and `2147483648` alone refused (`internal/render` `TestFormDescriptorAction`)
 
 #### Scenario: The browser reads a descriptor of nine members
-- **WHEN** the browser reads a table whose descriptor ends with `null,"/?save"`, `0,"/"`, `2^31-1,"/"` or `2^31-1`, and one that ends with `-1,"/"`, `2^31,"/"`, `2^31`, `null`, `null,"//evil.test/"`, `null,"/\evil.test"`, `null,"https://evil.test/"`, `null,"/a#b"`, `null,5`, `-2,"/"` or `null,"/",1`
-- **THEN** the first four are read and each of the others makes the table malformed (`browser` `formRender.test.mjs`: `a descriptor's action is a same-origin path`)
+- **WHEN** the browser reads a table whose descriptor ends with `null,"/?save"`, `0,"/"`, `2^31-1,"/"` or `2^31-1`, and one that ends with `-1,"/"`, `2^31,"/"`, `2^31`, `null`, `null,"//evil.test/"`, `null,"/\evil.test"`, `null,"https://evil.test/"`, `null,"/a#b"`, `null,5`, `-2,"/"`, `null,"/",-1` or `null,"/",1,2`, and ones that end with `null,"/",1` and `null,null,0` (a hook limit)
+- **THEN** the first four and the last two are read and each of the others makes the table malformed (`browser` `formRender.test.mjs`: `a descriptor's action is a same-origin path`)
 
 #### Scenario: The marker's shape
-- **WHEN** the browser checks the markers `[...,limit,action]` of nine members with `limit` `null`, `0` or `300` and an action `/`, `/?save`, `/a/b?x=1&y` or `/caf%C3%A9/`, and with a limit `-1`, `-2`, `1.5`, `2^31`, `"300"` or none, with an action `""`, `save`, `//evil.test/`, `/\evil.test/`, `https://evil.test/`, `/a#b`, `/a b`, a tab, `/é`, `1`, `null` or a path of 4097 bytes, a limit `null` of eight members, and a tenth member
-- **THEN** the first are markers and the others are not, and a limit `0` of eight members is one (`browser` `formAction.test.mjs`: `a marker of nine members carries a same-origin action`)
+- **WHEN** the browser checks the markers `[...,limit,action]` of nine members with `limit` `null`, `0` or `300` and an action `/`, `/?save`, `/a/b?x=1&y` or `/caf%C3%A9/`, and with a limit `-1`, `-2`, `1.5`, `2^31`, `"300"` or none, with an action `""`, `save`, `//evil.test/`, `/\evil.test/`, `https://evil.test/`, `/a#b`, `/a b`, a tab, `/é`, `1`, `null` or a path of 4097 bytes, a limit `null` of eight members, and markers of ten members `[...,null,ACTION,HOOKLIMIT]` with an action `/` or `null` and a hook limit `1`, with an action `//evil.test/`, `https://evil.test/`, `save` or `""` before it, with a hook limit `-1`, `1.5`, `2^31`, `"1"`, `null` or none, and a marker of eleven members
+- **THEN** the first are markers and the others are not, a limit `0` of eight members is one, a marker of ten members is one when its action, as in nine members, is `null` or a path of the page's origin and its tenth is a whole number from 0 to 2^31-1, and the eleventh member is refused (`browser` `formAction.test.mjs`: `a marker of nine members carries a same-origin action`; `form.direct.test.mjs`: `a direct marker binds; a malformed one is skipped`)
 
 #### Scenario: A render in the browser writes the entry
 - **WHEN** the descriptor `["f",false,0,null,null,null,null,null,"/"]` and `["f",true,9,null,["P"],null,null,0,"/a"]` (key `k`) are written as markers

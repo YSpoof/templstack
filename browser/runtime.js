@@ -27,7 +27,7 @@ import { uploadFetch } from "./upload.js";
 import { createOwner } from "./reactive.js";
 import { bind, check, holdScoped, own, readsKept, redeclaration } from "./wire.js";
 import { applyCarried, carriedValues } from "./carry.js";
-import { codeNames, dropTable, pageTable, releaseTable, reportSkipped, takeTable } from "./signalTable.js";
+import { adoptUploads, codeNames, dropTable, pageTable, releaseTable, reportSkipped, takeTable } from "./signalTable.js";
 import { importCode, installCode, loadCode, refusedCode } from "./code.js";
 import { capLimits } from "./policy.js";
 import { between, rerender } from "./rerender.js";
@@ -440,6 +440,7 @@ export const start = (root, table, options = {}) => {
   // from the table before the walk; its requests change nothing on the
   // server, so they keep navigation's fetched pages, as a load does.
   const signalTable = pageTable(root, token);
+  adoptUploads(signalTable);
   // In development, the check of the page's view takes the region's markup
   // as the walk meets it (keepRegion), and runs once the page is bound.
   const viewCheck = dev && importView !== null && signalTable.view !== null ? { view: signalTable.view, start: null, server: null } : undefined;
@@ -483,8 +484,10 @@ export const start = (root, table, options = {}) => {
  * (region.js), and the cache takes the region's resource results before
  * its bindings run. Returns the new region's owner.
  */
-export const startPageRegion = (document, region, token) =>
-  startRegion(document, region, token, (first, stop, ctx) => {
+export const startPageRegion = (document, region, token) => {
+  // The region shown: its table's words of direct uploads are the page's.
+  adoptUploads(region.signalTable);
+  return startRegion(document, region, token, (first, stop, ctx) => {
     // The region's resource results come first: its bindings read them.
     // Those refreshed since the page was fetched keep their refresh's. A
     // region the browser rendered had them before its render, and binds its
@@ -493,6 +496,7 @@ export const startPageRegion = (document, region, token) =>
     else region.view.bind(ctx);
     walk(first, stop, ctx);
   });
+};
 
 // ---------------------------------------------------------------------------
 // Start-up in the browser. In node there is no document and nothing happens.

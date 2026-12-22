@@ -1,0 +1,12 @@
+package keytree
+
+import . "github.com/yspoof/templstack/rx"
+
+// KindsApart declares the layout's URL state key as a snapshot and its
+// snapshot key as URL state: fine.
+//
+//templstack:page
+templ KindsApart() {
+	@shown(Snapshot(ctx, "page", 1))
+	@shown(Query(ctx, "draft", 1))
+}

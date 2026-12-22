@@ -14,8 +14,11 @@ import (
 //	"d":[[NAME, MULTIPART, LIMIT, FIELDS, SENSITIVE, SHARDS, RESOURCES], ...]
 //
 // with an eighth member, TIMELIMIT, for a form declared with ui.TimeLimit,
-// 0 for none (WireLimit), and a ninth, ACTION, for a form declared with
-// ui.Action, whose TIMELIMIT is then null for the default; one per form,
+// 0 for none (WireLimit), a ninth, ACTION, for a form declared with
+// ui.Action, whose TIMELIMIT is then null for the default, and a tenth,
+// HOOKLIMIT, for a form whose direct uploads declare how long their hooks
+// wait (ui.DirectUpload's HookLimit), 0 for none, whose TIMELIMIT and
+// ACTION are then null for the default and for none; one per form,
 // sorted by name: the forms the page's view reaches, while the browser
 // renders views (FormsInBrowser), and the forms UseForm noted.
 // FIELDS, SENSITIVE, SHARDS and RESOURCES are null where the form declares
@@ -38,6 +41,10 @@ type FormDescriptor struct {
 	// Action is the action the form declares (FormFixedAction), "" for
 	// none.
 	Action string
+	// HookLimit is the time limit of the answer of each hook of its direct
+	// uploads (FormHookLimit): whole milliseconds, -1 for none, 0 for the
+	// default.
+	HookLimit int64
 }
 
 // DescribeForm returns the descriptor of the form name.
@@ -49,18 +56,22 @@ func DescribeForm(name string) FormDescriptor {
 	d.Shards, d.Resources = FormRefreshes(name)
 	d.TimeLimit = FormTimeLimit(name)
 	d.Action = FormFixedAction(name)
+	d.HookLimit = FormHookLimit(name)
 	return d
 }
 
 // Marker returns the entry of the marker data-ts-form of the instance key
 // ("" for the form itself): [NAME], growing to [NAME, LIMIT, KEY, FIELDS,
-// SENSITIVE, SHARDS, RESOURCES, TIMELIMIT, ACTION] only as far as the form
-// needs (ref.FormRef documents each shape).
+// SENSITIVE, SHARDS, RESOURCES, TIMELIMIT, ACTION, HOOKLIMIT] only as far
+// as the form needs (ref.FormRef documents each shape).
 func (d FormDescriptor) Marker(key string) []any {
 	list := func(paths []string) []string { return append([]string{}, paths...) } // [] for none
-	entry := []any{d.Name, d.Limit, key, list(d.Direct), list(d.Sensitive), list(d.Shards), d.Resources, d.wireLimit(), d.Action}
+	entry := []any{d.Name, d.Limit, key, list(d.Direct), list(d.Sensitive), list(d.Shards), d.Resources, d.wireLimit(), d.wireAction(), WireLimit(d.HookLimit)}
 	n := 1 // the members up to the last one the form has
 	switch {
+	case d.HookLimit != 0:
+		entry[6] = list(d.Resources)
+		n = 10
 	case d.Action != "":
 		entry[6] = list(d.Resources)
 		n = 9
@@ -85,10 +96,13 @@ func (d FormDescriptor) Marker(key string) []any {
 
 // Wire returns the descriptor as member d holds it, the JSON of a nil list
 // null (json.FormatNilSliceAsNull), the time limit only when declared or
-// before an action (wireLimit), the action last only when declared.
+// before an action (wireLimit), the action only when declared or before a
+// hook limit (wireAction), the hook limit last only when declared.
 func (d FormDescriptor) Wire() []any {
 	wire := []any{d.Name, d.Multipart, d.Limit, d.Direct, d.Sensitive, d.Shards, d.Resources}
 	switch {
+	case d.HookLimit != 0:
+		return append(wire, d.wireLimit(), d.wireAction(), WireLimit(d.HookLimit))
 	case d.Action != "":
 		return append(wire, d.wireLimit(), d.Action)
 	case d.TimeLimit != 0:
@@ -105,6 +119,16 @@ func (d FormDescriptor) wireLimit() any {
 		return nil
 	}
 	return WireLimit(d.TimeLimit)
+}
+
+// wireAction returns the action as the marker and the descriptor write
+// it: nil, JSON null, for none, which only a form with a hook limit
+// writes.
+func (d FormDescriptor) wireAction() any {
+	if d.Action == "" {
+		return nil
+	}
+	return d.Action
 }
 
 // FormsInBrowser reports whether the browser renders page views, in
@@ -136,17 +160,8 @@ func (rc *Context) UseForm(name string) {
 // is left out: its descriptor is for those its middleware admitted, and a
 // render that writes it fails on both sides.
 func (rc *Context) formMember() []jsontext.Value {
-	names := slices.Clone(rc.table.usedForms)
-	if rc.RouteView != "" && (rc.BrowserView || FormsInBrowser()) {
-		for _, name := range ViewForms(rc.RouteView) {
-			if rc.Request == nil || FormPlaced(rc.Request.Context(), name) == nil {
-				names = append(names, name)
-			}
-		}
-	}
-	slices.Sort(names)
 	var entries []jsontext.Value
-	for _, name := range slices.Compact(names) {
+	for _, name := range rc.describedForms() {
 		raw, err := json.Marshal(DescribeForm(name).Wire(), json.FormatNilSliceAsNull(true))
 		if err != nil {
 			panic(err) // names, paths, a bool and a number: cannot fail
@@ -156,13 +171,29 @@ func (rc *Context) formMember() []jsontext.Value {
 	return entries
 }
 
+// describedForms returns the names of the forms whose descriptors member d
+// holds (formMember), each once, sorted.
+func (rc *Context) describedForms() []string {
+	names := slices.Clone(rc.table.usedForms)
+	if rc.RouteView != "" && (rc.BrowserView || FormsInBrowser()) {
+		for _, name := range ViewForms(rc.RouteView) {
+			if rc.Request == nil || FormPlaced(rc.Request.Context(), name) == nil {
+				names = append(names, name)
+			}
+		}
+	}
+	slices.Sort(names)
+	return slices.Compact(names)
+}
+
 // formDescriptorsOK reports whether list, the entries of member d, are
 // descriptors as formMember writes them: [NAME, MULTIPART, LIMIT, FIELDS,
 // SENSITIVE, SHARDS, RESOURCES] with a name, a bool, a whole number from 0
 // and four arrays of strings or nulls, then a time limit for a form that
 // declares one, whole milliseconds from 0 (none) to 2^31-1 (limitOK), or
 // that or null, the default, then an action (ValidFixedAction) for a form
-// that declares one; each name once (parseDescriptors in
+// that declares one, then a hook limit (limitOK) for a form that declares
+// one, its action then null for none; each name once (parseDescriptors in
 // browser/signalTable.js).
 func formDescriptorsOK(list []jsontext.Value) bool {
 	seen := map[string]bool{}
@@ -171,7 +202,7 @@ func formDescriptorsOK(list []jsontext.Value) bool {
 		var name string
 		var limit uint64
 		var parts []jsontext.Value
-		if e.Kind() != '[' || json.Unmarshal(e, &parts) != nil || (len(parts) != 7 && !timeLimitOK(parts) && !actionOK(parts)) || parts[0].Kind() != '"' || parts[2].Kind() != '0' ||
+		if e.Kind() != '[' || json.Unmarshal(e, &parts) != nil || (len(parts) != 7 && !timeLimitOK(parts) && !actionOK(parts) && !hookLimitOK(parts)) || parts[0].Kind() != '"' || parts[2].Kind() != '0' ||
 			json.Unmarshal(parts[0], &name) != nil || name == "" || seen[name] ||
 			(parts[1].Kind() != 't' && parts[1].Kind() != 'f') || json.Unmarshal(parts[2], &limit) != nil {
 			return false
@@ -208,7 +239,20 @@ func limitOK(v jsontext.Value) bool {
 // time limit (limitOK) or null, the default, then an action
 // (ValidFixedAction).
 func actionOK(parts []jsontext.Value) bool {
+	return len(parts) == 9 && (parts[7].Kind() == 'n' || limitOK(parts[7])) && fixedActionOK(parts[8])
+}
+
+// hookLimitOK reports whether parts, a descriptor's members, are ten with
+// a time limit (limitOK) or null, an action (ValidFixedAction) or null,
+// then a hook limit (limitOK).
+func hookLimitOK(parts []jsontext.Value) bool {
+	return len(parts) == 10 && (parts[7].Kind() == 'n' || limitOK(parts[7])) &&
+		(parts[8].Kind() == 'n' || fixedActionOK(parts[8])) && limitOK(parts[9])
+}
+
+// fixedActionOK reports whether v is an action as a descriptor holds it
+// (ValidFixedAction).
+func fixedActionOK(v jsontext.Value) bool {
 	var action string
-	return len(parts) == 9 && (parts[7].Kind() == 'n' || limitOK(parts[7])) &&
-		parts[8].Kind() == '"' && json.Unmarshal(parts[8], &action) == nil && ValidFixedAction(action)
+	return v.Kind() == '"' && json.Unmarshal(v, &action) == nil && ValidFixedAction(action)
 }

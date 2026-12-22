@@ -97,7 +97,7 @@ func TestHookAfterTheAnswer(t *testing.T) {
 		id, _ = r.Context().Value(idKey{}).(string)
 		SetCookie(r.Context(), "late", "1", 0)
 	})
-	around.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/x", nil))
+	around.ServeHTTP(rec, htmlRequest(http.MethodGet, "/x"))
 	if code != 500 || body != "<p>error</p>" || id != "req-7" {
 		t.Errorf("hook saw %d %q, id %q", code, body, id)
 	}

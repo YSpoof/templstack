@@ -172,7 +172,9 @@ func TestFailByMethod(t *testing.T) {
 	}
 	srv := httptest.NewServer(h)
 	defer srv.Close()
-	res, err := http.Head(srv.URL)
+	head, _ := http.NewRequest(http.MethodHead, srv.URL, nil)
+	head.Header.Set("Accept", "text/html") // as a browser's
+	res, err := http.DefaultClient.Do(head)
 	if err != nil {
 		t.Fatal(err)
 	}

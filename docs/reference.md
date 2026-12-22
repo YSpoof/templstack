@@ -510,8 +510,10 @@ follows (`examples/runtime_events`):
   refused in the browser as `too large`, fired when a shard first goes over
   the limits and again only after a request fit). A form submission the
   runtime refuses before sending it (over a limit) fires it too, with
-  `reason` `too large` and `status` 0, besides setting `Failed()`. Not fired for a form's 422 with
-  field errors, a call that was dropped (superseded, replaced by its policy,
+  `reason` `too large` and `status` 0, besides setting `Failed()`. Not fired for a form's well-formed 422
+  (its errors, one of the whole form under the key `""` included, are shown
+  by the form; a 422 the runtime cannot read fires it as `malformed
+  response`), a call that was dropped (superseded, replaced by its policy,
   redirected, a stream whose part of the page was released, or a procedure
   whose page was released), a
   form submission stopped by `f.Cancel()` or by the release of its page, a

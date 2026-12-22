@@ -159,13 +159,14 @@ func TestLoadsDocument(t *testing.T) {
 
 // Requirement "What each request carries": NavigateFrom sends
 // Accept: text/html as Navigate does, with the navigate header, the
-// same-origin site and the head on screen; Get sends no Accept.
+// same-origin site and the head on screen; Get sends it too, as a
+// browser's document load.
 func TestNavigateFromSendsAcceptHTML(t *testing.T) {
 	s := newSpy()
 	c := New(t, s)
 	from := c.Get("/signin")
-	if s.last().Header.Values("Accept") != nil {
-		t.Errorf("Get: Accept %v", s.last().Header.Values("Accept"))
+	if got := s.last().Header.Values("Accept"); len(got) != 1 || got[0] != "text/html" {
+		t.Errorf("Get: Accept %v", got)
 	}
 	c.NavigateFrom(from, "/welcome")
 	h := s.last().Header

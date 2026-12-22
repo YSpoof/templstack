@@ -45,13 +45,15 @@ func request(t *testing.T, server *httptest.Server, method, path string) (int, s
 	return response.StatusCode, body
 }
 
-// fetch is request with the whole response.
+// fetch is request with the whole response. It asks for HTML as a
+// browser does (Accept: text/html).
 func fetch(t *testing.T, server *httptest.Server, method, path string) (*http.Response, string) {
 	t.Helper()
 	req, err := http.NewRequest(method, server.URL+path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header.Set("Accept", "text/html")
 	response, err := server.Client().Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -90,10 +92,12 @@ func checkBuild(t *testing.T, server *httptest.Server, path string) string {
 }
 
 // serve sends one request to the generated handler and returns the
-// recorded answer: redirects are not followed.
+// recorded answer: redirects are not followed. It asks for HTML as a
+// browser does (Accept: text/html), unless headers name another Accept.
 func serve(t *testing.T, method, target, body string, headers ...string) *httptest.ResponseRecorder {
 	t.Helper()
 	r := httptest.NewRequest(method, target, strings.NewReader(body))
+	r.Header.Set("Accept", "text/html")
 	for i := 0; i+1 < len(headers); i += 2 {
 		r.Header.Set(headers[i], headers[i+1])
 	}

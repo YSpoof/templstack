@@ -541,9 +541,11 @@ func TestSiblingErrorPage(t *testing.T) {
 	})
 }
 
-// request serves one request with headers through h.
+// request serves one request with headers through h, asking for HTML as a
+// browser does (Accept: text/html), unless header names another Accept.
 func request(h http.Handler, method, path string, header ...string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(method, path, nil)
+	r.Header.Set("Accept", "text/html")
 	for i := 0; i+1 < len(header); i += 2 {
 		r.Header.Set(header[i], header[i+1])
 	}

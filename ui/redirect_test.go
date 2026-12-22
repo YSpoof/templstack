@@ -14,10 +14,11 @@ import (
 	"github.com/yspoof/templstack/internal/render"
 )
 
-// serve sends a request with method to h; navigate adds the header of the
-// runtime's navigation in place.
+// serve sends a request with method to h with Accept: text/html, as a
+// browser sends it; navigate adds the header of the runtime's navigation
+// in place.
 func serve(h http.Handler, method string, navigate bool) *httptest.ResponseRecorder {
-	r := httptest.NewRequest(method, "/private", nil)
+	r := htmlRequest(method, "/private")
 	if navigate {
 		r.Header.Set(navigateHeader, "1")
 	}

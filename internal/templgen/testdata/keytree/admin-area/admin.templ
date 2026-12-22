@@ -1,0 +1,29 @@
+package admin
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout is inside the root's layout, of another package: it declares the
+// root layout's key (refused once, for all its pages), a key of its own, and
+// one after a return that may run.
+//
+//templstack:layout
+templ Layout() {
+	{{ page := QueryFlag(ctx, "page") }}
+	{{ filter := Query(ctx, "filter", "") }}
+	{{ if ui.Request(ctx) == nil { return nil } }}
+	{{ guarded := Query(ctx, "guarded", "") }}
+	<section>
+		<p>{ strconv.FormatBool(page.Get()) } { filter.Get() } { guarded.Get() }</p>
+		{ children... }
+	</section>
+}
+
+// shown shows its signal in a text.
+templ shown(p Signal[string]) {
+	<p>{ p.Get() }</p>
+}

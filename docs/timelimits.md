@@ -13,7 +13,7 @@ A timeout is never sent again by itself (`ui/timelimit.go`,
 | shard request (`docs/shards.md`) | 30 s in total from its first send until its body is read whole and the code modules it names are loaded, its resends after a lost connection included; a `holdShard` and the swap take none | sets it | `Failed()` `timeout`, `templstack:error` with status 0, `Pending()` ends, a deferred shard's fallback stays, a polled shard polls again after the backoff of a failure | never: the next change, refresh or poll asks again |
 | resource read or refresh (`docs/resources.md`) | 30 s per request, its resends included | sets it | every set of the request fails `timeout`, `Failed()` and `templstack:error` once, handlers awaiting the read reject; a request superseded meanwhile reports nothing | never |
 | form submission in place (`docs/formsbrowser.md`) | without files 30 s from its send until its answer is read whole; with files 60 s without upload progress while the body is sent, then 30 s for the answer; a body whose end the browser never reports waits at most 60 s after its last progress | sets the answer's wait (the 30 s); the 60 s without progress is fixed | `Failed()` `timeout`, `templstack:error` with status 0, `Pending()` ends and the visitor can submit again | never |
-| direct-upload hooks `begin`, `sign`, `complete` (`docs/directuploads.md`) | 30 s each; a part keeps its 60 s without progress | none | the submission fails `timeout`, the uploads begun are aborted at the server | never |
+| direct-upload hooks `begin`, `sign`, `complete` (`docs/directuploads.md`) | 30 s each; a part keeps its 60 s without progress | `ui.DirectUpload`'s `HookLimit` sets it | its file fails as a part that failed for good does: the field shows `could not be uploaded` as `begin` worded it, `Failed()` `""`, no `templstack:error`; the uploads begun are aborted at the server | never |
 | a code module that a shard answer or start-up waits for | 30 s (`browser/code.js` `codeLimit`) | none | the shard fails `timeout`; start-up fails as for a module that failed to load; only that wait fails: the import goes on and serves later waits, a navigation's too | never |
 | `cx.RefreshPage` / `ui.RefreshPage` | navigation's 30 s for the fetch and the parse (`browser/navigatePending.js` `prepareLimit`) | none | the page loads as a document, as a navigation's destination does | the document load |
 
@@ -21,9 +21,10 @@ A timeout is never sent again by itself (`ui/timelimit.go`,
 
 A `timeout` reports status 0 whatever arrived before it: the answer did not
 arrive whole. Its `reason` is `timeout` on the event of the request's own
-kind; a direct-upload hook's on its form's (`kind` `form`), a code module's
-on the shard whose answer named it (`kind` `shard`). A page refresh past its
-limit sends no event: it loads as a document, as when its fetch fails.
+kind; a code module's on the shard whose answer named it (`kind` `shard`).
+A direct-upload hook past its limit sends no event: its file fails at the
+field, as a part that failed for good. A page refresh past its limit sends
+none either: it loads as a document, as when its fetch fails.
 
 ## Declaring a limit
 
@@ -55,14 +56,17 @@ page rendered before needs nothing new:
   `live`, `limit=0` for no limit;
 - a form: the eighth member of its marker `data-ts-form` and of its
   descriptor, 0 for no limit; before a ninth, the action of `ui.Action`,
-  `null` for the default (`internal/render/formdesc.go`).
+  `null` for the default (`internal/render/formdesc.go`);
+- a form's hook limit (`ui.DirectUpload`'s `HookLimit`, same range): the
+  tenth member of the marker and of the descriptor, 0 for no limit, the
+  eighth and the ninth then `null` for the default and for no action.
 
 `ShardOption` is an interface: `Debounce`, `Every`, `Live` and `TimeLimit`
 make one; `Debounce`, `Every` and `Live` stay options of shards and
 resources only.
 
 A test of a timeout in a browser need not wait 30 s: `uitest.CapTimeLimits`
-shortens the limits of the requests that time out on the page for its length (not a navigation's wait, the page refresh or start-up's code modules), and `uitest.DeclaredTimeLimits` lists the
+shortens the limits of the requests that time out on the page for its length, a direct-upload hook's included (not a navigation's wait, the page refresh or start-up's code modules), and `uitest.DeclaredTimeLimits` lists the
 declared ones (`docs/testingfeatures.md` "Time limits in tests").
 
 ## What stays silent

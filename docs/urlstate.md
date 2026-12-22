@@ -56,7 +56,19 @@ declares one key twice where it evaluates both exactly once, written inline or t
 component of its package it renders there (`@Filter()` twice), is refused at
 generation, even when nothing renders that template, unless an unconditional
 `@ui.Redirect`, `@ui.Moved` or `@ui.Fail` (not `ui.NotFound`) ends the render
-between the two: declare it once and pass the signal. URL state belongs to the page
+between the two: declare it once and pass the signal. A page and its layouts
+are one render, and so is an error page, which renders inside them in place
+of the page: a key that a page, an error page or an inner layout declares
+exactly once where a layout around it declares it exactly once too fails
+generation of the route tree, at the inner declaration (`... declares the key
+"page" that the layout app.Layout around it declares too ...`); a layout
+cannot hand a page its signal, so use another key, or declare it in one of
+the two. Two pages under one layout may declare one key. Generation does not
+see, and the render decides: a declaration that may not run (also after a
+`return` that may run), one through a component of another package, pages and
+layouts written as Go functions, a layout's key after `{ children... }`
+under a page that ends the render, and a tree generated one directory at a
+time without its root. URL state belongs to the page
 render: `Query` inside a shard fails (`Query declares URL state ... inside
 shard instance ...; declare it in the page and pass the signal as an
 argument`); pass the signal to the shard instead, which then renders again when

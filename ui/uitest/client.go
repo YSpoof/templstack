@@ -150,6 +150,8 @@ func (c *Client) copied() *Client {
 
 // Get loads the page at path, a path with an optional query, as a browser
 // loads a document: a page that redirects answers with a 3xx and Location.
+// It sends Accept: text/html, which a browser names, unless the client's
+// Header holds an Accept: a path that names nothing gets the error page.
 // Pass a typed link as string(link).
 func (c *Client) Get(path string) *Answer {
 	c.t.Helper()
@@ -191,7 +193,9 @@ func (c *Client) NavigateFrom(from *Answer, path string) *Answer {
 // for what no other helper sends: a refused or a forged request, a header
 // of the framework. The client's Header goes under r's headers; the
 // cookies of the client are added unless r has a Cookie header, and the
-// cookies of the answer are kept. No other header is added. As the host is
+// cookies of the answer are kept. No other header is added, no Accept
+// either: a request without one gets the plain error answer, as a
+// program's does. As the host is
 // replaced, the refusal of another host in development mode cannot be
 // reached through Do of a client of New.
 func (c *Client) Do(r *http.Request) *Answer {
@@ -307,7 +311,11 @@ func (c *Client) request(method, target string, kind link.RequestKind, contentTy
 	}
 	r := c.newRequest(context.Background(), method, target, reader)
 	addHeader(r.Header, c.Header)
-	addHeader(r.Header, c.requestHeaders(kind))
+	own := c.requestHeaders(kind)
+	if kind == link.DocumentLoad && c.Header.Values("Accept") != nil {
+		own.Del("Accept") // the test's own, as a browser's of its choice
+	}
+	addHeader(r.Header, own)
 	if contentType != "" {
 		r.Header.Set("Content-Type", contentType)
 	}

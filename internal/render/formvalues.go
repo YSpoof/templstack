@@ -54,6 +54,9 @@ const (
 	UploadExpired
 	UploadFailed
 	UploadTooLarge
+	// The whole submission, over its form's limits (ErrFormTooLarge): the
+	// text of package ui's 413, not a field error.
+	FormTooLarge
 )
 
 // String returns the English text of p.
@@ -73,6 +76,8 @@ func (p Problem) String() string {
 		return "could not be uploaded"
 	case UploadTooLarge:
 		return "is too large"
+	case FormTooLarge:
+		return "413 request body too large"
 	}
 	return fmt.Sprintf("Problem(%d)", int(p))
 }

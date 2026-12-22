@@ -59,6 +59,7 @@ var exported = []string{
 	"FormName",
 	"FormOption",
 	"FormRows",
+	"FormTooLarge",
 	"Go",
 	"Head",
 	"Hosts",

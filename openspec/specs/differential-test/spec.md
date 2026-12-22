@@ -102,9 +102,12 @@ a list's start comment; a render's token, which an island's content loaded by a 
 - **THEN** they are equal; and they differ for a marker reference, a shard name, an island's fallback, a marker kind, the names a keep attribute lists, and for a token-shaped word in a text node, in an island's body, in the markup or in another attribute (`internal/differ` `TestDifferSetAside`)
 
 ### Requirement: An ssr=false page renders its view in both runs
-The server never renders an `ssr=false` page's content in a navigation: the test
-SHALL expect `browser` as the rendering of its navigation in both runs, and
-compare the regions as for any page.
+A navigation in place to an `ssr=false` page is rendered by its view in the
+browser, with server navigations on too: the test SHALL expect `browser` as the
+rendering of its navigation in both runs, and compare the regions as for any
+page. The server still renders such a page whole where its view does not render
+it (a view navigation that falls back, a prefetch, a form shown again), so a
+page of this mode is not left out of what generation checks.
 
 #### Scenario: The tool page of page_modes
 - **WHEN** the test of `page_modes` navigates to `/tool`, marked `//templstack:page ssr=false`

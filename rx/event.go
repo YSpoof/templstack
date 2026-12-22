@@ -107,6 +107,28 @@ func (e Event) Button() int { return 0 }
 // Buttons: see Button.
 func (e Event) Buttons() int { return 0 }
 
+// CtrlKey, ShiftKey, AltKey and MetaKey report whether that modifier key was
+// held down when the event fired: the ctrlKey, shiftKey, altKey and metaKey
+// of a key, mouse or pointer event. A dialog's links close it on a plain
+// click, while a modified click opens the link elsewhere and the page stays:
+//
+//	<dialog { on.Click(func(e Event) { if e.TargetMatches("a") && !e.CtrlKey() && !e.MetaKey() && !e.ShiftKey() { open.Set(false) } })... }>
+//
+// They read the event, so a handler of on.Window or on.Document may call
+// them, and they are read once per run, as the position reads. They are false
+// for an event without them (a change, a custom event). On the server they
+// are false.
+func (e Event) CtrlKey() bool { return false }
+
+// ShiftKey: see CtrlKey.
+func (e Event) ShiftKey() bool { return false }
+
+// AltKey: see CtrlKey.
+func (e Event) AltKey() bool { return false }
+
+// MetaKey: see CtrlKey.
+func (e Event) MetaKey() bool { return false }
+
 // TargetMatches reports whether the event started on an element that
 // matches selector, or inside one, within the element the handler is on: a
 // list's click handler tells a click on one of its buttons or links from a

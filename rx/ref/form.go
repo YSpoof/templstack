@@ -39,7 +39,9 @@ import (
 // SHARDS, RESOURCES], SHARDS [] without shards; one declared with
 // ui.TimeLimit adds TIMELIMIT, 0 for ui.NoLimit, RESOURCES [] without
 // resources, and one declared with ui.Action adds ACTION after it,
-// TIMELIMIT null for the default. In a shard rendered again (in its own
+// TIMELIMIT null for the default; one whose direct uploads declare a hook
+// limit (ui.DirectUpload's HookLimit) adds HOOKLIMIT after ACTION, 0 for
+// ui.NoLimit, TIMELIMIT and ACTION null for the default and for none. In a shard rendered again (in its own
 // answer or in a mutation's), or outside HTTP, the action is "?_form=NAME"
 // (and "&_key=KEY"): the runtime posts to the document's URL. A form declared
 // with ui.Action has that action, with _form and _key appended, on every
@@ -58,6 +60,10 @@ func FormRef(ctx context.Context, form any) templ.Attributer {
 	// The marker's static part is the form's descriptor, which a render in
 	// the browser writes the marker from (render.FormDescriptor).
 	d := render.DescribeForm(name)
+	if d.Direct != nil {
+		// Its words for a file not uploaded travel in the table (member u).
+		render.From(ctx).UseDirectForm(name)
+	}
 	if d.Multipart {
 		attrs = append(attrs, templ.KeyValue[string, any]{Key: "enctype", Value: "multipart/form-data"})
 	}

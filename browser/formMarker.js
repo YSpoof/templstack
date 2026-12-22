@@ -89,7 +89,10 @@ const isPaths = (list) =>
  * RESOURCES, TIMELIMIT] with RESOURCES [] or such names and the time limit
  * of the answer (ui.TimeLimit, policy.js isTimeLimit: 0 for none), or
  * [NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS, RESOURCES, TIMELIMIT,
- * ACTION] with TIMELIMIT that or null for the default, and the action of a form declared with ui.Action (isFixedAction).
+ * ACTION] with TIMELIMIT that or null for the default, and the action of a form declared with ui.Action (isFixedAction),
+ * or [NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS, RESOURCES, TIMELIMIT,
+ * ACTION, HOOKLIMIT] with ACTION that or null for none and the time limit
+ * of each direct-upload hook's answer (ui.DirectUpload's HookLimit).
  */
 export const isMarker = (parsed) => {
   if (!Array.isArray(parsed) || !isName(parsed[0])) return false;
@@ -117,6 +120,8 @@ export const isMarker = (parsed) => {
       return settings() && someSensitive() && isDeclared(shards) && isDeclared(resources) && isTimeLimit(parsed[7]);
     case 9:
       return settings() && someSensitive() && isDeclared(shards) && isDeclared(resources) && (parsed[7] === null || isTimeLimit(parsed[7])) && isFixedAction(parsed[8]);
+    case 10:
+      return settings() && someSensitive() && isDeclared(shards) && isDeclared(resources) && (parsed[7] === null || isTimeLimit(parsed[7])) && (parsed[8] === null || isFixedAction(parsed[8])) && isTimeLimit(parsed[9]);
   }
   return false;
 };

@@ -1,0 +1,16 @@
+package keytree
+
+import (
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Ends ends the render: the layout's key declared after its children is
+// never reached (fine), the one before is (refused).
+//
+//templstack:page
+templ Ends() {
+	@shown(Query(ctx, "late", 1))
+	@shown(Query(ctx, "page", 1))
+	@ui.Redirect("/")
+}

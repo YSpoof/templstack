@@ -69,7 +69,10 @@ the upload:
   and file name) is above it, or the text, the parts or a name are over the
   limits of the server, nothing is sent and `Failed()` says `too large`. The
   server stays the authority: a body the estimate puts just under the limit
-  can still get its 413.
+  can still get its 413, which `Failed()` reports as `status 413`, its body
+  unread: the template words that code, as it words `too large`; the text
+  of `ui.ProblemText` for `ui.FormTooLarge` is for the visitor without
+  JavaScript, whose browser shows the 413's body as the page.
 
 An error goes away when the visitor edits its field: an `input` or `change`
 event from a control of the form whose `name` has an error removes that

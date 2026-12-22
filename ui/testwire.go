@@ -403,6 +403,7 @@ func requestHeaders(kind link.RequestKind, origin string) http.Header {
 	}
 	switch kind {
 	case link.DocumentLoad:
+		h.Set("Accept", "text/html") // as every browser names it for a document
 		return h
 	case link.Navigation:
 		h.Set(navigateHeader, "1")

@@ -1,0 +1,52 @@
+package keytree
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout declares URL state, a snapshot, a key through a component of its
+// package, a storage signal, a key under a condition, and a key after its
+// children.
+//
+//templstack:layout
+templ Layout() {
+	{{ page := Query(ctx, "page", 1) }}
+	{{ draft := Snapshot(ctx, "draft", "") }}
+	{{ stored := LocalStorage(ctx, "stored", 1) }}
+	<!DOCTYPE html>
+	<html>
+		<head>
+			@ui.Scripts()
+		</head>
+		<body>
+			<p>{ strconv.Itoa(page.Get()) } { draft.Get() } { strconv.Itoa(stored.Get()) }</p>
+			@sorter()
+			if page.Get() > 1 {
+				@shown(Query(ctx, "maybe", 1))
+			}
+			{ children... }
+			@shown(Query(ctx, "late", 1))
+		</body>
+	</html>
+}
+
+// sorter declares a key.
+templ sorter() {
+	{{ sort := Query(ctx, "sort", "") }}
+	<p>{ sort.Get() }</p>
+}
+
+// maybe declares a key when on.
+templ maybe(on bool) {
+	if on {
+		@shown(Query(ctx, "page", 1))
+	}
+}
+
+// shown shows its signal in a text.
+templ shown(p Signal[int]) {
+	<p>{ strconv.Itoa(p.Get()) }</p>
+}

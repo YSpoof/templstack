@@ -65,8 +65,27 @@ export const eventView = (el, event) => {
       return at[name];
     };
   }
+  let held = null;
+  for (const name of modifiers) {
+    view[name] = () => {
+      held ??= readModifiers(event);
+      return held[name];
+    };
+  }
   return view;
 };
+
+/**
+ * modifiers are the properties a handler reads from its event as booleans:
+ * the modifier keys held while a key or pointer event fired.
+ */
+const modifiers = ["ctrlKey", "shiftKey", "altKey", "metaKey"];
+
+/**
+ * readModifiers reads all of modifiers from event at once, false for one
+ * that is not the boolean true (a change event has none).
+ */
+const readModifiers = (event) => Object.fromEntries(modifiers.map((name) => [name, event[name] === true]));
 
 /**
  * pointer are the properties a handler reads from its event as rounded

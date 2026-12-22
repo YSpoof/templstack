@@ -1,0 +1,10 @@
+package keytree
+
+import . "github.com/yspoof/templstack/rx"
+
+// Solo has no layout: its declaration of the layout's key is fine.
+//
+//templstack:page bare
+templ Solo() {
+	@shown(Query(ctx, "page", 1))
+}

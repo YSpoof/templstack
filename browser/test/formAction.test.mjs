@@ -66,8 +66,8 @@ test("a fixed action is the server's for each fixed case of formaction.json", ()
 
 // Security: a marker's action is a path of the page's origin, never
 // another's, whatever a forged marker says; the time limit before it may
-// be null, the default, in a marker of nine members only; 0 is none and a
-// negative number is refused, as for a limit alone.
+// be null, the default, in a marker of nine or ten members only; 0 is none
+// and a negative number is refused, as for a limit alone.
 test("a marker of nine members carries a same-origin action", () => {
   const head = ["f", 0, "", [], [], [], []];
   for (const action of ["/", "/?save", "/a/b?x=1&y", "/caf%C3%A9/"]) {
@@ -81,7 +81,13 @@ test("a marker of nine members carries a same-origin action", () => {
   }
   assert.ok(!isMarker([...head, null]), "null is the default before an action only");
   assert.ok(isMarker([...head, 0]), "0 is none");
-  assert.ok(!isMarker([...head, null, "/", 1]));
+  // A tenth member is the hooks' limit of a direct form: the action
+  // before it is checked as in nine, and an eleventh is refused.
+  assert.ok(isMarker([...head, null, "/", 1]));
+  assert.ok(isMarker([...head, null, null, 1]), "no action before a hook limit");
+  for (const action of ["//evil.test/", "https://evil.test/", "save", ""]) assert.ok(!isMarker([...head, null, action, 1]), JSON.stringify(action));
+  for (const limit of [-1, 1.5, 2 ** 31, "1", null, undefined]) assert.ok(!isMarker([...head, null, "/", limit]), String(limit));
+  assert.ok(!isMarker([...head, null, "/", 1, 1]));
 });
 
 /**

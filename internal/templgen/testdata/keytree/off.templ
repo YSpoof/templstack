@@ -1,0 +1,12 @@
+package keytree
+
+import . "github.com/yspoof/templstack/rx"
+
+// Off is ssr=false: the server renders it with its layouts wherever it
+// renders it (a navigation, a prefetch), and the browser in their scope, so
+// its declaration of the layout's key is refused.
+//
+//templstack:page ssr=false
+templ Off() {
+	@shown(Query(ctx, "page", 1))
+}

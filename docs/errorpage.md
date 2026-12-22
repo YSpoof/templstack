@@ -69,17 +69,21 @@ page an unknown path gets an empty 404 and a failing page a plain 500
 
 Who gets the error page and who the plain answer of the status (its status
 text, `Cache-Control: no-store`): a document load, a `GET` or `HEAD` that is no
-page data request, gets the page when it has no `Accept` header at all, or when
-its `Accept` names `text/html` or `application/xhtml+xml` (without case) with a
-quality above 0, as every browser navigation does; an `Accept` that names
-neither, as `*/*`, `text/*`, `application/json` or an image type (what `fetch`,
-curl and API clients send), or names them with `q=0`, gets the plain answer.
+page data request, gets the page only when its `Accept` names `text/html` or
+`application/xhtml+xml` (without case) with a quality above 0, as every
+browser navigation does; a request without `Accept` (Go's `http.Client` sends
+none), an empty one, and one that names neither, as `*/*`, `text/*`,
+`application/json` or an image type (what `fetch`, curl and API clients send),
+or names them with `q=0`, gets the plain answer. So a directory whose clients
+are programs declares nothing: they get the plain answer.
 Both forms carry `Vary: Accept`: the page is `private, no-cache`, which the
 browser's cache may keep. No header makes an exception: the runtime's
 navigation in place, its prefetch, its refresh and its development check send
-`Accept: text/html` to get the page, and `uitest`'s `Navigate` and
-`NavigateFrom` send it too (`Get` sends none); a view navigation gets the page
-as before; a form post (a document's or the runtime's, also one whose page
+`Accept: text/html` to get the page, and `uitest`'s `Get`, `Navigate` and
+`NavigateFrom` send it too (`docs/testing.md`); a request shaped as a view
+navigation (a page data request with the navigate and frame headers) gets the
+page whatever its `Accept`, at any path of a route tree, so that one to a page that
+fails and one to a path that names nothing answer alike; a form post (a document's or the runtime's, also one whose page
 then ends in `NoPage` or `ui.Fail`), a page data request without navigation,
 any other method and every request of a resource's, procedure's, shard's or
 stream's chain get the plain answer (a route of `//templstack:handler` is a
@@ -93,7 +97,10 @@ alike under every `Accept` and method (`ui/erroraccept_test.go`:
 renders answers whatever `Accept` says: `@ui.NotFound(c)` shows the author's
 own content `c` with status 404 under any `Accept`, so a page that must answer
 exactly as a path that names nothing ends in `ui.Fail(404)` (or its
-resource's `cx.Fail(404)`) instead. A page
+resource's `cx.Fail(404)`) instead, but for the build header of a view
+navigation's answer in a tree without an error page (`X-Templstack-Page`,
+which tells the path matches a page with a view, as `pages.js` does;
+`ui/viewnavalike_test.go`: `TestViewNavigationNoPageAnswers`). A page
 can decide that its data does not exist: `posts/post.templ` wraps its answer
 with `@ui.NotFound(missing(id))` when `find(id)` finds no post: status 404.
 An error page sets its title with `@ui.Head()` as a page does

@@ -1,127 +1,62 @@
 // The time limit of the hook requests of direct uploads (formDirect.js):
 // begin, sign and complete each wait 30 s for their answer read whole;
-// past it the uploads fail as on a network failure of that hook, with the
-// reason "timeout", and the uploads begun are aborted at the server through
-// the abort hook, which has no limit. The parts keep their 60 s without
-// progress. A lapse belongs to its submission; a sign that fails with a
-// network error is sent again when a part needs it, as before the limits.
-import { mock, test } from "node:test";
+// past it, or after a network failure, the hook fails its file as a part
+// that failed for good does: the field shows the text its begin answered
+// (uploadFailed without one), the submission ends with field errors, no
+// templstack:error, Failed() "", and the uploads begun are aborted at the
+// server through the abort hook, which has no limit. The parts keep their
+// 60 s without progress. A lapse belongs to its submission; a read-ahead
+// sign that fails with a network error is sent again when a part needs it,
+// as before the limits.
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import * as $ from "../expr.js";
-import { timeLimit } from "../policy.js";
-import { bindForm, form } from "../form.js";
-import { createOwner } from "../reactive.js";
-import { h, makeDocument, withWindow } from "./fakeDom.mjs";
-import { SubmitEvent } from "./formFake.mjs";
-import { resourceCache } from "../resource.js";
+import { capLimits, timeLimit } from "../policy.js";
+import { directLimits, uploadFailed } from "../formDirect.js";
 import { flush } from "./liveFake.mjs";
 import { abortListeners, timers } from "./limitFake.mjs";
+import { page, tick, worded } from "./formDirectFake.mjs";
 
-const marker = '["post",0,"",["Cover"]]';
 
-/** formData is the FormData of a form whose file has size bytes. */
-const formData = (size) =>
-  class {
-    [Symbol.iterator]() {
-      return [
-        ["Title", "Hello"],
-        ["Cover", new File([new Uint8Array(size)], "a.png", { type: "image/png" })],
-      ][Symbol.iterator]();
-    }
-  };
-
-const json = (body) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
-
-const answers = {
-  begin: () => json({ token: "begun:a", partSize: 4, parts: 1, urls: [], header: {}, collect: "", signs: true }),
-  sign: () => json({ urls: ["https://store.test/a/1"] }),
-  complete: () => json({ stored: "stored:a", expires: Math.floor(Date.now() / 1000) + 86400 }),
-  abort: () => new Response(null, { status: 204 }),
-};
-
-/**
- * page binds the form "post" with direct uploads through a fake server
- * whose hook hangs never answers (until the request aborts, unless
- * ignoreAbort) until answered(); answer(word)
- * answers a hanging one. Every hook request is recorded. With parts, the
- * file has that many 1-byte parts and begin signs the first four; with
- * holdPuts, every part waits for puts.release(). The first request of the
- * hook failFirst fails with a network error.
- */
-const page = (t, hangs, { ignoreAbort = false, parts = 0, holdPuts = false, failFirst = null } = {}) => {
-  let hanging = hangs;
-  const original = globalThis.FormData;
-  globalThis.FormData = formData(parts === 0 ? 4 : parts);
-  const own = { ...answers };
-  if (parts > 0) {
-    own.begin = () => json({ token: "begun:a", partSize: 1, parts, urls: [1, 2, 3, 4].map((n) => `https://store.test/a/${n}`), header: {}, collect: "", signs: true });
-    own.sign = () => json({ urls: [`https://store.test/a/5`] });
-  }
-  const puts = Promise.withResolvers();
-  if (!holdPuts) puts.resolve();
-  t.after(() => {
-    globalThis.FormData = original;
-    $.navigateWith(null);
-  });
-  $.navigateWith({ go: () => Promise.withResolvers().promise, back: () => {} });
-  const el = h("form", { method: "post", "data-ts-form": marker }, h("input", { name: "Title" }), h("input", { name: "Cover", type: "file" }));
-  const doc = makeDocument(h("html", {}, h("body", {}, el)));
-  const view = withWindow(doc, "http://localhost/post");
-  const hooks = [];
-  const held = new Map();
-  const fetch = (url, init) => {
-    const word = new URL(url).searchParams.get("_upload");
-    if (word === null && init.method === "PUT") {
-      return puts.promise.then(() => {
-        init.onProgress(1, 1);
-        return new Response(null, { status: 200 });
-      });
-    }
-    if (word === null) return Promise.resolve(new Response(null, { status: 204, headers: { "X-Templstack-Stay": "1" } }));
-    hooks.push({ word, init });
-    if (word === failFirst && hooks.filter((r) => r.word === word).length === 1) return Promise.reject(new TypeError("Failed to fetch"));
-    if (word !== hanging) return Promise.resolve(own[word]());
-    const { promise, resolve, reject } = Promise.withResolvers();
-    if (!ignoreAbort) init.signal?.addEventListener("abort", () => reject(init.signal.reason));
-    held.set(word, resolve);
-    return promise;
-  };
-  const owner = createOwner(new Map());
-  const ctx = { forms: new Map(), shards: new Map(), owner, page: owner, resources: resourceCache(owner, null, null), view, fetch, loadFetch: fetch };
-  const post = form(["post", {}], ctx);
-  bindForm(el, marker, ctx);
-  const failures = [];
-  doc.addEventListener("templstack:error", (e) => failures.push(e.detail));
-  const send = async () => {
-    el.dispatchEvent(new SubmitEvent());
-    await flush();
-  };
-  const answered = () => (hanging = null);
-  return { post, owner, hooks, failures, send, puts, answered, answer: (word) => held.get(word)(own[word]()), words: () => hooks.map((r) => r.word) };
-};
-
-const tick = async (ms) => {
-  mock.timers.tick(ms);
-  await flush();
-};
+/** fieldError is the field error of a file whose hook word failed. */
+const fieldError = (word) => (word === "begin" ? uploadFailed : worded);
 
 for (const word of ["begin", "sign", "complete"]) {
-  test(`a ${word} without an answer fails the uploads with timeout at 30 s`, async (t) => {
+  test(`a ${word} without an answer fails its file at 30 s, as a part that failed for good`, async (t) => {
     const clockOf = timers(t);
     const p = page(t, word);
     await p.send();
     assert.equal(p.words().at(-1), word);
     assert.equal(clockOf.live(timeLimit), 1, "one timer for the hook");
     await tick(timeLimit - 1);
-    assert.deepEqual([p.post.pending(), p.failures], [true, []]);
+    assert.deepEqual([p.post.pending(), p.post.error("Cover"), p.failures], [true, "", []]);
     await tick(1);
-    assert.deepEqual([p.post.pending(), p.post.failed()], [false, "timeout"]);
-    assert.deepEqual(p.failures, [{ kind: "form", name: "post", status: 0, reason: "timeout" }]);
+    assert.deepEqual([p.post.pending(), p.post.failed(), p.post.error("Cover")], [false, "", fieldError(word)]);
+    assert.deepEqual(p.failures, [], "no templstack:error: the field shows it");
     const aborted = word === "begin" ? [] : ["abort"];
     assert.deepEqual(p.words().slice(p.words().indexOf(word) + 1), aborted, "the uploads begun are aborted, never the hook sent again");
     assert.equal(clockOf.live(timeLimit), 0);
   });
+
+  test(`a ${word} that fails at the network fails its file`, async (t) => {
+    timers(t);
+    const p = page(t, null, { failFirst: word });
+    await p.send();
+    assert.deepEqual([p.post.pending(), p.post.failed(), p.post.error("Cover"), p.failures], [false, "", fieldError(word), []]);
+    const aborted = word === "begin" ? [] : ["abort"];
+    assert.deepEqual(p.words().slice(p.words().indexOf(word) + 1), aborted, "the uploads begun are aborted, never the hook sent again");
+  });
 }
+
+test("a cancel while a hook waits is silent, also after its limit's moment", async (t) => {
+  timers(t);
+  const p = page(t, "complete");
+  await p.send();
+  p.post.cancel();
+  await flush();
+  await tick(timeLimit);
+  assert.deepEqual([p.post.pending(), p.post.failed(), p.post.error("Cover"), p.failures], [false, "", "", []]);
+  assert.deepEqual(p.words(), ["begin", "sign", "complete", "abort"]);
+});
 
 test("a hook answered just before its limit goes on and leaves no timer", async (t) => {
   const clockOf = timers(t);
@@ -170,7 +105,7 @@ test("no timer outlives its page, also when a hook's fetch ignores the abort", a
   assert.equal(clockOf.live(timeLimit), 0, "the release clears the hook's timer");
 });
 
-test("a read-ahead sign past its limit is not sent again: the part that needs it fails the uploads with timeout", async (t) => {
+test("a read-ahead sign past its limit is not sent again: the part that needs it fails its file", async (t) => {
   timers(t);
   const p = page(t, "sign", { parts: 5, holdPuts: true });
   await p.send();
@@ -179,16 +114,16 @@ test("a read-ahead sign past its limit is not sent again: the part that needs it
   assert.deepEqual([p.post.pending(), p.post.failed()], [true, ""], "a read-ahead's failure waits for the part that needs it");
   p.puts.resolve();
   await flush();
-  assert.deepEqual([p.post.pending(), p.post.failed()], [false, "timeout"]);
+  assert.deepEqual([p.post.pending(), p.post.failed(), p.post.error("Cover"), p.failures], [false, "", worded, []]);
   assert.deepEqual(p.words(), ["begin", "sign", "abort"], "sign never sent again");
 });
 
-test("a sign past its limit in the middle of a file fails the uploads with timeout, sent once", async (t) => {
+test("a sign past its limit in the middle of a file fails its file, sent once", async (t) => {
   timers(t);
   const p = page(t, "sign", { parts: 5 });
   await p.send();
   await tick(timeLimit);
-  assert.deepEqual([p.post.pending(), p.post.failed()], [false, "timeout"]);
+  assert.deepEqual([p.post.pending(), p.post.failed(), p.post.error("Cover")], [false, "", worded]);
   assert.deepEqual(p.words(), ["begin", "sign", "abort"]);
 });
 
@@ -197,10 +132,10 @@ test("after a sign past its limit failed the uploads, a new submission of the fo
   const p = page(t, "sign");
   await p.send();
   await tick(timeLimit);
-  assert.deepEqual([p.post.pending(), p.post.failed()], [false, "timeout"]);
+  assert.deepEqual([p.post.pending(), p.post.error("Cover")], [false, worded]);
   p.answered();
   await p.send();
-  assert.deepEqual([p.post.pending(), p.post.failed(), p.failures.length], [false, "", 1], "no lapse kept from the failed submission");
+  assert.deepEqual([p.post.pending(), p.post.failed(), p.post.error("Cover"), p.failures.length], [false, "", "", 0], "no lapse kept from the failed submission");
   assert.deepEqual(p.words(), ["begin", "sign", "abort", "begin", "sign", "complete"]);
   assert.equal(clockOf.live(timeLimit), 0);
 });
@@ -214,4 +149,80 @@ test("a read-ahead sign that fails with a network error is sent again by the par
   await flush();
   assert.deepEqual([p.post.pending(), p.post.failed(), p.failures], [false, "", []]);
   assert.deepEqual(p.words(), ["begin", "sign", "sign", "complete"]);
+});
+
+// The hook limit a form declares (ui.DirectUpload's HookLimit): the tenth
+// member of its marker, 0 for none.
+const hookMarker = (ms) => `["post",0,"",["Cover"],[],[],[],null,null,${ms}]`;
+
+for (const word of ["begin", "sign", "complete"]) {
+  test(`a ${word} waits the declared hook limit, not 30 s, then fails its file`, async (t) => {
+    const clockOf = timers(t);
+    const p = page(t, word, { mark: hookMarker(120000) });
+    await p.send();
+    assert.deepEqual([clockOf.live(120000), clockOf.live(timeLimit)], [1, 0]);
+    await tick(120000 - 1);
+    assert.deepEqual([p.post.pending(), p.post.error("Cover")], [true, ""]);
+    await tick(1);
+    assert.deepEqual([p.post.pending(), p.post.failed(), p.post.error("Cover"), p.failures], [false, "", fieldError(word), []]);
+    assert.equal(clockOf.live(120000), 0);
+  });
+}
+
+test("a hook limit of 0 (ui.NoLimit) arms no timer: the hook waits for its answer", async (t) => {
+  const clockOf = timers(t);
+  const p = page(t, "complete", { mark: hookMarker(0) });
+  await p.send();
+  assert.equal(clockOf.live(timeLimit), 0, "no hook timer");
+  await tick(10 * timeLimit);
+  assert.deepEqual([p.post.pending(), p.post.error("Cover")], [true, ""]);
+  p.answer("complete");
+  await flush();
+  assert.deepEqual([p.post.pending(), p.post.failed(), p.post.error("Cover"), p.failures], [false, "", "", []]);
+});
+
+test("a part keeps its 60 s without progress under a hook limit", async (t) => {
+  const clockOf = timers(t);
+  const p = page(t, null, { mark: hookMarker(1000), holdPuts: true });
+  await p.send();
+  assert.deepEqual(p.words(), ["begin", "sign"]);
+  assert.deepEqual([clockOf.live(directLimits.stallMs), clockOf.live(1000)], [1, 0], "the part's stall timer, no hook's");
+});
+
+for (const [ms, cap, at] of [
+  [120000, 250, 250],
+  [100, 250, 100],
+]) {
+  test(`under a test's cap of ${cap} ms a hook limit of ${ms} ms fails its file at ${at} ms`, async (t) => {
+    const clockOf = timers(t);
+    capLimits(cap);
+    t.after(() => capLimits(null));
+    const p = page(t, "begin", { mark: hookMarker(ms) });
+    await p.send();
+    assert.equal(clockOf.live(at), 1);
+    await tick(at - 1);
+    assert.equal(p.post.pending(), true);
+    await tick(1);
+    assert.deepEqual([p.post.pending(), p.post.error("Cover"), p.failures], [false, uploadFailed, []]);
+  });
+}
+
+test("under a test's cap a hook limit of 0 stays unlimited, beside a hook with none declared, capped", async (t) => {
+  const clockOf = timers(t);
+  capLimits(250);
+  t.after(() => capLimits(null));
+  const unlimited = page(t, "complete", { mark: hookMarker(0) });
+  await unlimited.send();
+  assert.deepEqual([clockOf.live(250), clockOf.live(timeLimit)], [0, 0], "no timer for the hook of limit 0");
+  const declared = page(t, "complete");
+  await declared.send();
+  assert.deepEqual([clockOf.live(250), clockOf.live(timeLimit)], [1, 0], "the default 30 s is capped");
+  await tick(250);
+  assert.deepEqual([declared.post.pending(), declared.post.error("Cover"), declared.failures], [false, worded, []]);
+  assert.deepEqual([unlimited.post.pending(), unlimited.post.error("Cover")], [true, ""], "still waiting past the cap");
+  await tick(10 * timeLimit);
+  assert.deepEqual([unlimited.post.pending(), unlimited.post.failed(), unlimited.failures], [true, "", []]);
+  unlimited.answer("complete");
+  await flush();
+  assert.deepEqual([unlimited.post.pending(), unlimited.post.failed(), unlimited.post.error("Cover"), unlimited.failures], [false, "", "", []]);
 });

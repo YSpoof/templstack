@@ -54,7 +54,7 @@ Calls:
 | `Format(v)` | `string`, the text form of a scalar; see "Text form" |
 | `s.Get()`, `s.Set(v)` | read and write a `Signal` |
 | `s.SetOptimistic(v)` | show a guess for a `Signal`; a statement of the handler's or `Effect` function's own body (`docs/reactivity.md`) |
-| `e.Value()`, `e.Checked()`, `e.Key()`, `e.Detail()`, `e.Open()`, `e.ScrollLeft()` and the other scroll and size methods, `e.ClientX()` and the other pointer methods | read the handler's `Event`; see "Events" |
+| `e.Value()`, `e.Checked()`, `e.Key()`, `e.Detail()`, `e.Open()`, `e.ScrollLeft()` and the other scroll and size methods, `e.ClientX()` and the other pointer methods, `e.CtrlKey()` and the other modifier keys | read the handler's `Event`; see "Events" |
 | `ui.Go(to)`, `ui.Replace(to)`, `ui.Back()`, `ui.BackOr(to)` | start a navigation in the browser, adding an entry, replacing the current one, going back, or back with `to` when there is no entry to go back to (`docs/redirects.md`); only in a handler or the function of an `Effect`, elsewhere `navigating outside a handler` |
 | `Dispatch(name)`, `Dispatch(name, detail)` | dispatch an event of the application; only in a handler or the function of an `Effect` (`docs/handlers.md`) |
 | `r.Focus()`, `r.FocusFirst(selector)`, `r.FocusLast(selector)`, `r.Blur()`, `r.Select()`, `r.ScrollIntoView(options...)`, `r.Click()`, `r.ShowModal()`, `r.Show()`, `r.Close()`, `r.ShowPopover()`, `r.ShowPopoverAt(anchor)`, `r.HidePopover()`, `r.Reset()`, `r.RequestSubmit()`, `r.RequestFullscreen()`, `r.ScrollToChild(i, options...)` | act on the element of an `ElementRef` `r`; only in a handler or the function of an `Effect` (`docs/refs.md`) |
@@ -401,6 +401,7 @@ parameter of type `Event`:
 | `e.PageX()`, `e.PageY()` | `int`, the same from the top left of the whole page |
 | `e.PointerType()` | `string`, `"mouse"`, `"touch"` or `"pen"` for a pointer event, "" for another event |
 | `e.Button()`, `e.Buttons()` | `int`, the button that changed and the buttons held down, as the DOM numbers them |
+| `e.CtrlKey()`, `e.ShiftKey()`, `e.AltKey()`, `e.MetaKey()` | `bool`, whether that modifier key was held when the event fired, false for an event without it |
 | `e.TargetMatches(selector)` | `bool`, whether the event started on or inside an element that matches the constant CSS selector, below the handler's element |
 | `e.TargetData(selector, name)` | `string`, the attribute `data-NAME` of that element, "" without one |
 | `e.PreventDefault()` | a statement: prevents the event's default action (`docs/handleroptions.md`) |
@@ -457,7 +458,7 @@ In Chrome the keyboard's context menu (Shift+F10, the menu key) is also a `conte
 not a pointer event; `e.Button()` and `e.Buttons()` read `button` (0 the
 main button, 2 the secondary one) and `buttons` (a bit per button held: 1,
 2, 4; a pen's tip is 1) with the rule of the position reads: once, 0 where
-the event has none. A handler cannot wait for a later event, such as the
+the event has none. `e.CtrlKey()`, `e.ShiftKey()`, `e.AltKey()` and `e.MetaKey()` read the event's modifier keys, false where the event has none. A dialog of links closes on a plain click, while a modified click opens the link in another tab and the page stays: `if e.TargetMatches("#body a") && !e.CtrlKey() && !e.MetaKey() && !e.ShiftKey() { open.Set(false) }`. To bind a shortcut use `on.Keys("ctrl", "k")` (`docs/handleroptions.md`); these methods read the state inside a handler. A handler cannot wait for a later event, such as the
 `pointerup` of a press: a long press is a signal that the press sets and the
 release clears, and a timer that reads it (`docs/browsercalls.md`, "Waiting
 a moment"):

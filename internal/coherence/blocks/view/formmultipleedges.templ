@@ -1,0 +1,113 @@
+package view
+
+import . "github.com/yspoof/templstack/rx"
+
+// FormMultipleSpellings is a block of multiple selects with a form's Field,
+// each writing multiple its own way (plainMultiple): bare, multiple="multiple",
+// multiple="", in capitals and multiple="false", which HTML reads as multiple
+// too. Each author selects a.
+templ FormMultipleSpellings() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() >= 0 {
+		<form { Choices.Attrs()... }>
+			<select multiple { Choices.Field("Tags")... }>
+				<option value="a" selected>a</option>
+				<option value="b">b</option>
+				<option value="c">c</option>
+			</select>
+			<select multiple="multiple" { Choices.Field("Tags")... }>
+				<option value="a" selected>a</option>
+				<option value="b">b</option>
+				<option value="c">c</option>
+			</select>
+			<select multiple="" { Choices.Field("Tags")... }>
+				<option value="a" selected>a</option>
+				<option value="b">b</option>
+				<option value="c">c</option>
+			</select>
+			<select MULTIPLE { Choices.Field("Tags")... }>
+				<option value="a" selected>a</option>
+				<option value="b">b</option>
+				<option value="c">c</option>
+			</select>
+			<select multiple="false" { Choices.Field("Tags")... }>
+				<option value="a" selected>a</option>
+				<option value="b">b</option>
+				<option value="c">c</option>
+			</select>
+		</form>
+	}
+}
+
+// FormMultipleBlocks is a page of multiple selects with a form's Field
+// whose options partly stand in a block of their own inside the select, an
+// if and a for over state: the options outside it are marked, those inside
+// are the block's, never marked, and keep their author's selected. The
+// third select stands in a block itself, which renders it whole: its inner
+// if is no block of its own, and its options are marked all.
+templ FormMultipleBlocks() {
+	{{ n := State(ctx, 0) }}
+	{{ ids := State(ctx, []int{1, 2, 3}) }}
+	<form { Choices.Attrs()... }>
+		<select multiple { Choices.Field("Tags")... }>
+			<option value="a" selected>a</option>
+			<option value="b">b</option>
+			if n.Get() >= 0 {
+				<option value="c" selected>c</option>
+				<option value="d">d</option>
+			}
+		</select>
+		<select multiple { Choices.Field("Nums")... }>
+			<option value="0">zero</option>
+			<option value="9" selected>nine</option>
+			for _, v := range ids.Get() {
+				<option value={ v } selected?={ v == 2 }>{ v }</option>
+			}
+		</select>
+		if n.Get() >= 0 {
+			<select multiple { Choices.Field("Tags")... }>
+				<option value="a" selected>a</option>
+				<option value="b">b</option>
+				if n.Get() >= 0 {
+					<option value="c" selected>c</option>
+					<option value="d">d</option>
+				}
+			</select>
+		}
+	</form>
+}
+
+// FormMultipleSpreads is a block of multiple selects with a form's Field
+// whose disabled a spread writes, which generation does not see: the first
+// select's, the second's option x, which its author selects.
+templ FormMultipleSpreads() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() >= 0 {
+		<form { Choices.Attrs()... }>
+			<select multiple { Choices.Field("Tags")... } { templ.Attributes{"disabled": true}... }>
+				<option value="a" selected>a</option>
+				<option value="b">b</option>
+			</select>
+			<select multiple { Choices.Field("Tags")... }>
+				<option value="a" selected>a</option>
+				<option value="b">b</option>
+				<option value="x" selected { templ.Attributes{"disabled": true}... }>x</option>
+			</select>
+		</form>
+	}
+}
+
+// FormMultipleWeights is a block of a multiple select with a form's Field
+// over a []float64, whose options hold 1 and 1.0: values compare as texts.
+templ FormMultipleWeights() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() >= 0 {
+		<form { Choices.Attrs()... }>
+			<select multiple { Choices.Field("Weights")... }>
+				<option value="1">one</option>
+				<option value="1.0">one point zero</option>
+				<option value="2.5">two and a half</option>
+			</select>
+		</form>
+	}
+}

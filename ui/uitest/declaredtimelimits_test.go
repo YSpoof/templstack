@@ -25,12 +25,29 @@ var (
 	declaredShard      = ui.NewShard0("declaredLimits.shard", func() templ.Component { return nil }, ui.TimeLimit(2*time.Minute+1500*time.Microsecond))
 	declaredShardFree  = ui.NewShard0("declaredLimits.shardFree", func() templ.Component { return nil }, ui.Every(time.Minute), ui.TimeLimit(ui.NoLimit))
 	declaredShardNone  = ui.NewShard0("declaredLimits.shardNone", func() templ.Component { return nil })
-	declaredAnythingIn = []any{declaredProc, declaredProcFree, declaredProcNone, declaredForm, declaredFormFree, declaredFormNone, declaredResource, declaredResFree, declaredResNone, declaredShard, declaredShardFree, declaredShardNone}
+	declaredUpload     = ui.NewForm("declaredLimits.upload", saveCover, ui.Direct(coverHooks(3*time.Minute)), ui.TimeLimit(time.Minute))
+	declaredUploadFree = ui.NewForm("declaredLimits.uploadFree", saveCover, ui.Direct(coverHooks(ui.NoLimit)))
+	declaredUploadNone = ui.NewForm("declaredLimits.uploadNone", saveCover, ui.Direct(coverHooks(0)))
+	declaredAnythingIn = []any{declaredProc, declaredProcFree, declaredProcNone, declaredForm, declaredFormFree, declaredFormNone, declaredResource, declaredResFree, declaredResNone, declaredShard, declaredShardFree, declaredShardNone, declaredUpload, declaredUploadFree, declaredUploadNone}
 )
+
+// saveCover is the function of the direct forms of the list.
+func saveCover(*ui.Cx, struct{ Cover ui.StoredFile }) error { return nil }
+
+// coverHooks are direct-upload hooks that wait limit for their answers.
+func coverHooks(limit time.Duration) ui.DirectUpload {
+	return ui.DirectUpload{
+		Begin:     func(*ui.Cx, ui.FileInfo) (ui.Parts, error) { return ui.Parts{}, nil },
+		Complete:  func(*ui.Cx, string, []string) error { return nil },
+		Abort:     func(*ui.Cx, string) {},
+		HookLimit: limit,
+	}
+}
 
 // DeclaredTimeLimits lists the declarations that name a time limit, of
 // every kind, sorted by kind then name; ui.NoLimit as itself, a declaration
-// without a limit not at all.
+// without a limit not at all. A form's hook limit (ui.DirectUpload's
+// HookLimit) is of the kind "upload", beside its own as a "form".
 func TestDeclaredTimeLimits(t *testing.T) {
 	_ = declaredAnythingIn
 	var got []TimeLimit
@@ -42,12 +59,15 @@ func TestDeclaredTimeLimits(t *testing.T) {
 	want := []TimeLimit{
 		{"form", "declaredLimits.form", 5 * time.Minute},
 		{"form", "declaredLimits.formFree", ui.NoLimit},
+		{"form", "declaredLimits.upload", time.Minute},
 		{"procedure", "declaredLimits.proc", 3 * time.Minute},
 		{"procedure", "declaredLimits.procFree", ui.NoLimit},
 		{"resource", "declaredLimits.resource", 10 * time.Second},
 		{"resource", "declaredLimits.resourceFree", ui.NoLimit},
 		{"shard", "declaredLimits.shard", 2*time.Minute + time.Millisecond},
 		{"shard", "declaredLimits.shardFree", ui.NoLimit},
+		{"upload", "declaredLimits.upload", 3 * time.Minute},
+		{"upload", "declaredLimits.uploadFree", ui.NoLimit},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("got\n%v\nwant\n%v", got, want)

@@ -474,15 +474,20 @@ A templ component marked `//templstack:error` with the signature
 status 404, for a page whose render fails, with status 500 and no detail
 of the failure on the page, and for a page that failed with `ui.Fail`, with
 the status it chose, for the requests that ask for a page ("An error answer
-follows Accept"): a request without `Accept`, as `uitest`'s `Get` sends, and one that names `text/html` or
-`application/xhtml+xml`, as every browser navigation and the runtime's
-navigation in place do. Its response SHALL carry the page header, so
+follows Accept"): one that names `text/html` or `application/xhtml+xml` in its
+`Accept`, as every browser navigation, the runtime's navigation in place and
+`uitest`'s `Get` send. A request without `Accept` does not ask for a page: it
+gets the plain answer. Its response SHALL carry the page header, so
 in-place navigation shows it, as the requirement "The page header" of
 `client-navigation` says; a plain error answer carries none.
 
 #### Scenario: Path that names no page
-- **WHEN** an error page exists and `GET /nothing-here` is requested without an `Accept` header
-- **THEN** the response has status 404, the error page rendered with `status` equal to `404`, and the page header
+- **WHEN** an error page exists and `GET /admin/nothing` is requested with `Accept: text/html`
+- **THEN** the response has status 404, the error page rendered with `status` equal to `404` (`ui` `TestErrorAnswerFollowsAccept`)
+
+#### Scenario: Path that names no page, without Accept
+- **WHEN** an error page exists and `GET /admin/nothing` is requested without an `Accept` header
+- **THEN** the response has status 404, the plain `404 page not found` with `Cache-Control: no-store` and no error page (`ui` `TestErrorAnswerFollowsAccept`)
 
 #### Scenario: Failing page
 - **WHEN** a page's render returns an error with the message `db down`
@@ -722,7 +727,7 @@ error at generation.
 - **THEN** each answer is 404 and equals, in status, body and every header but `Date`, that of `/admin/nothing` or `/admin/users/1/nothing` (`/open/…` for the other), and the values that decode (`/admin/files/a/b`, `/admin/users/7`, `/open/files/a%20b`, `/open/users/7`) reach the handlers (`internal/routes/handlertest` `TestBadHandlerValueAnswersAsUnknown`)
 
 #### Scenario: A segment that is exactly %2F
-- **WHEN** `GET /admin/files/a/%2F` is requested with no `Accept` behind a middleware of `admin` that refuses with 403, and then past it with `Accept: text/html` and with `Accept: */*`
+- **WHEN** `GET /admin/files/a/%2F` is requested with `Accept: text/html` behind a middleware of `admin` that refuses with 403, and then past it with `Accept: text/html` and with `Accept: */*`
 - **THEN** the first answers 403 with `admin`'s error page for 403, the second 404 with `admin`'s error page, the third the plain `404 page not found` with `Cache-Control: no-store` (`internal/routes/handlertest` `TestEscapedSlashSegmentNamesNothing`)
 
 #### Scenario: The generated handler
@@ -2444,17 +2449,18 @@ endpoint that upgrades a `GET` asks it before upgrading.
 
 ### Requirement: An error answer follows Accept
 The failure of a `GET` or `HEAD` that is no page data request SHALL be
-answered with the error page only when the request has no `Accept` header, or
-when one of the media ranges of its `Accept` lines is `text/html` or
-`application/xhtml+xml` with a quality above 0. The lines SHALL be split on
+answered with the error page only when one of the media ranges of its
+`Accept` lines is `text/html` or `application/xhtml+xml` with a quality above
+0. The lines SHALL be split on
 commas, all of them, each range compared without case and exactly (not as a
 substring) after its parameters are cut off; its quality is its first `q`
 parameter, 1 without one, and a `q` that is no qvalue (`0` or `1` with at
 most three decimals, `1` only as `1.000`) names nothing. A comma inside a
 quoted parameter value ends the range, which the framework does not
 understand: `text/html;foo="a,b";q=0` names `text/html`. Any other request
-(`*/*`, `text/*`, `application/json`, an empty header present, `q=0`) SHALL get
-the plain answer of the status with `Cache-Control: no-store`. Both forms SHALL
+(none, as Go's `http.Client` and other programs send it, `*/*`, `text/*`,
+`application/json`, an empty header present, `q=0`) SHALL get the plain answer
+of the status with `Cache-Control: no-store`. Both forms SHALL
 carry `Vary: Accept`, added once, after a `Vary` the chain set, name by name
 without case, to every such request, also where there is no error page. One
 function SHALL decide it for every error answer, so a name a guard hides and a
@@ -2465,12 +2471,16 @@ whatever its `Accept`. A page that renders SHALL answer whatever `Accept` says,
 and carry no `Vary: Accept`.
 
 #### Scenario: Accept absent or naming HTML
-- **WHEN** `GET`, `HEAD` and the runtime's navigation in place ask `/admin/nothing`, a page its guard refuses with `ui.ErrorPage(404)`, a handler its guard refuses and a page whose render fails with `Fail(404)`, with no `Accept`, `text/html`, `TEXT/HTML`, ` text/html `, `application/xhtml+xml`, `text/html, */*;q=0.8`, `text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8`, `text/html;level=1;q=0.5`, `text/html;q=0.001`, `text/html;q=1.000`, `text/html;q=1.`, the two lines `application/json` and `text/html`, `text/html;q=0, application/xhtml+xml`, or `text/html;foo="a,b";q=0`
+- **WHEN** `GET`, `HEAD` and the runtime's navigation in place ask `/admin/nothing`, a page its guard refuses with `ui.ErrorPage(404)`, a handler its guard refuses and a page whose render fails with `Fail(404)`, with `text/html`, `TEXT/HTML`, ` text/html `, `application/xhtml+xml`, `text/html, */*;q=0.8`, `text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8`, `text/html;level=1;q=0.5`, `text/html;q=0.001`, `text/html;q=1.000`, `text/html;q=1.`, the two lines `application/json` and `text/html`, `text/html;q=0, application/xhtml+xml`, or `text/html;foo="a,b";q=0`
 - **THEN** each answer is 404 with `admin`'s error page as `text/html; charset=utf-8` and `Vary` holding `Accept`, and the four answers of one request are equal in status, body and every header but `Date` (`ui` `TestErrorAnswerFollowsAccept`, `TestAcceptsHTML`)
 
 #### Scenario: Accept naming no HTML
-- **WHEN** the same four addresses are asked with `text/html;q=0`, `text/html ; Q=0.000`, `text/html;q=abc`, `text/html;q=2`, `text/html;q=1.001`, `text/html;q=0.0001`, `text/html;q=-1`, `text/htmlx`, `text/html/x`, `*/*`, `text/*`, `application/json`, `image/avif,image/webp,*/*`, an empty `Accept`, `,;,=,`, or the two lines `application/json` and `*/*`
+- **WHEN** the same four addresses are asked with no `Accept` header, `text/html;q=0`, `text/html ; Q=0.000`, `text/html;q=abc`, `text/html;q=2`, `text/html;q=1.001`, `text/html;q=0.0001`, `text/html;q=-1`, `text/htmlx`, `text/html/x`, `*/*`, `text/*`, `application/json`, `image/avif,image/webp,*/*`, an empty `Accept`, `,;,=,`, or the two lines `application/json` and `*/*`
 - **THEN** each answer is the plain 404 with `Cache-Control: no-store` and `Vary` holding `Accept`, and the four answers of one request are equal in status, body and every header but `Date` (`ui` `TestErrorAnswerFollowsAccept`, `TestAcceptsHTML`)
+
+#### Scenario: An empty Accept line
+- **WHEN** a request whose head reads `Accept:` with nothing after it, which `net/http` reads as the one line `""`, asks `/admin/nothing`
+- **THEN** the answer is the plain 404 `404 page not found` with `Cache-Control: no-store` and the `Vary` of the request without the header (`ui` `TestErrorAnswerFollowsAccept`)
 
 #### Scenario: A page that fails with 500
 - **WHEN** a page whose render fails with 500 is asked with each `Accept` of the two scenarios above
@@ -2499,6 +2509,22 @@ and carry no `Vary: Accept`.
 #### Scenario: A view navigation
 - **WHEN** a view navigation with no `Accept`, and with `Accept: */*`, is made to a path that names no page, to a page its guard refuses with `ui.ErrorPage(404)` and to a page that ends in `NoPage`
 - **THEN** each answer is 404 with the error page in place, the three equal in status, body and every header but `Date` (`ui` `TestViewNavigationToNoPageAnswersAlike`)
+
+#### Scenario: A view navigation a guard refuses
+- **WHEN** a request shaped as a view navigation asks a page its guard refuses with `ui.ErrorPage(404)`, a path under that guard that names nothing, and a path that names nothing anywhere, in a tree with an error page and in one without
+- **THEN** the answers are equal byte for byte in each tree; a guard that refuses with `http.NotFound` writes its own plain text instead, as documented (`ui` `TestViewNavigationRefusedAnswersAsUnknown`)
+
+#### Scenario: A view navigation to a page that ends itself
+- **WHEN** a view navigation asks a page whose reads ran and that ends in `ui.NoPage` or `ui.Fail(404)`, and a path that names nothing
+- **THEN** with an error page the answers are equal; without one they differ by `X-Templstack-Page` alone, which the page's answer carries: it says the path matches a page with a view, which the list of pages tells every visitor past the directory's guards (`ui` `TestViewNavigationNoPageAnswers`)
+
+#### Scenario: A read's chain refuses
+- **WHEN** the chain of a read refuses with `ui.ErrorPage` and with `http.NotFound`, in a page data request and in a view navigation, in both trees
+- **THEN** the two answer alike, the build header included (`ui` `TestReadRefusalCarriesTheBuild`)
+
+#### Scenario: HEAD with an empty Accept line
+- **WHEN** a HEAD whose head reads `Accept:` with nothing after it asks a path that names nothing, through a real server
+- **THEN** the answer has no body, `Vary: Accept`, `Cache-Control: no-store`, and the headers of a HEAD without `Accept` (`ui/uitest` `TestHeadEmptyAccept`)
 
 #### Scenario: A render that ends past its deadline
 - **WHEN** a path that names no page and a page that ends in `NoPage` are asked with a context whose deadline passed

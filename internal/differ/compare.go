@@ -152,9 +152,9 @@ func compareSnaps(a, b *snap) (markup, ids, title string) {
 	return markup, ids, title
 }
 
-// compare compares run a (server navigations) with run b (browser). The
-// server never renders an ssr=false page (csr): a navigation to it renders
-// its view in both runs.
+// compare compares run a (server navigations) with run b (browser). A
+// navigation in place to an ssr=false page (csr) renders its view in both
+// runs.
 func compare(a, b outcome, csr bool) comparison {
 	var c comparison
 	var why []string

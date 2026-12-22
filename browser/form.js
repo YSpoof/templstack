@@ -28,7 +28,7 @@ import { mediaType } from "./shardRequest.js";
 import { staleAnswer, staleText } from "./stale.js";
 import { bookkeeping, computed, runtimeState, signal, untracked } from "./reactive.js";
 import { call, get, getAttribute, has, hasAttribute, listen, set, setAttribute, unlisten } from "./dom.js";
-import { formDescriptor, formParts, instanceKey, isName, tableForm } from "./signalTable.js";
+import { formDescriptor, formParts, instanceKey, isName, tableForm, uploadTexts } from "./signalTable.js";
 import { directEntries, directLimits, uploadDirect } from "./formDirect.js";
 import { uploadTimer } from "./upload.js";
 import { regionOwnerOf } from "./region.js";
@@ -414,12 +414,14 @@ export const bindForm = (el, value, ctx) => {
   let refreshes = []; // the shards the stay answer may render (ui.Refreshes)
   let resources = []; // the resources whose sets it may carry
   let answerLimit = timeLimit; // the wait for the answer (ui.TimeLimit)
+  let hookLimit = timeLimit; // the wait for each direct-upload hook's answer (ui.DirectUpload's HookLimit)
   let action = null; // the address it posts to (ui.Action), null for the document's
   try {
     const parsed = JSON.parse(value);
-    if (!isMarker(parsed)) throw new Error("[NAME], [NAME, LIMIT], [NAME, LIMIT, KEY], [NAME, 0, KEY, FIELDS], [NAME, LIMIT, KEY, FIELDS, SENSITIVE], [NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS], [NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS, RESOURCES] or the same with TIMELIMIT, then ACTION, expected");
+    if (!isMarker(parsed)) throw new Error("[NAME], [NAME, LIMIT], [NAME, LIMIT, KEY], [NAME, 0, KEY, FIELDS], [NAME, LIMIT, KEY, FIELDS, SENSITIVE], [NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS], [NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS, RESOURCES] or the same with TIMELIMIT, then ACTION, then HOOKLIMIT, expected");
     [name, limit = 0, key = "", direct = null, sensitive = [], refreshes = [], resources = []] = parsed;
     answerLimit = wordLimit(parsed[7]);
+    hookLimit = wordLimit(parsed[9]);
     action = parsed[8] ?? null;
     if (direct?.length === 0) direct = null;
     // The action is the author's: where the page's table describes the
@@ -545,7 +547,7 @@ export const bindForm = (el, value, ctx) => {
       const url = action === null ? withForm(current, name, key) : new URL(fixedAction(action, name, key), current.href).href;
       let dropStored = () => {};
       if (direct !== null) {
-        const uploaded = await uploadDirect({ entries, fields: direct, url, ctx, answerOf, state, controller, onProgress: progress });
+        const uploaded = await uploadDirect({ entries, fields: direct, url, hookLimit, texts: uploadTexts(name), ctx, answerOf, state, controller, onProgress: progress });
         if (uploaded.errors !== undefined) {
           showErrors(uploaded.errors);
           return;

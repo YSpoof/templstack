@@ -1,0 +1,15 @@
+package keytree
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Flag declares it by QueryFlag: refused.
+//
+//templstack:page
+templ Flag() {
+	{{ page := QueryFlag(ctx, "page") }}
+	<p>{ strconv.FormatBool(page.Get()) }</p>
+}

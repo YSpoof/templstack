@@ -148,6 +148,10 @@ type Generator struct {
 	// renderKeys are the render keys of the templates of the packages
 	// generated, by template file (renderkeyrewrite.go).
 	renderKeys map[string][]RenderKey
+	// stateKeys are the keys of URL state and snapshots that each template
+	// of the packages generated declares exactly once, by qualified name
+	// (keytree.go).
+	stateKeys map[string]templKeys
 }
 
 // viewText is a page's view as the generator registers it: its source and

@@ -144,7 +144,8 @@ func failedText(code string) string {
   place under way; why the last one failed (`status 500`, `network`, `too
   large`, `malformed response`, `redirect refused`), a code for the template
   to map, as `failedText` above does, not a sentence for the visitor. The
-  field errors the framework writes are worded by `ui.ProblemText`
+  field errors the framework writes, and the 413 of a submission over the
+  form's limits (`ui.FormTooLarge`), are worded by `ui.ProblemText`
   (`docs/formfields.md`, "The application's words").
 - `f.Reset()`, a statement of an event handler only, clears the page's
   errors of the form and its `Failed()`: the button that opens a dialog

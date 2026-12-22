@@ -41,6 +41,12 @@ var FormDirect = func(name string) []string { return nil }
 // the browser's default, which travels as nothing. Package ui sets it.
 var FormTimeLimit = func(name string) int64 { return 0 }
 
+// FormHookLimit returns the time limit of the answer of each begin, sign
+// and complete of the direct uploads of the form name (ui.DirectUpload's
+// HookLimit) in whole milliseconds, -1 for none, 0 for the browser's
+// default, which travels as nothing. Package ui sets it.
+var FormHookLimit = func(name string) int64 { return 0 }
+
 // FormFixedAction returns the action the form name declares (ui.Action), ""
 // for none. Package ui sets it.
 var FormFixedAction = func(name string) string { return "" }

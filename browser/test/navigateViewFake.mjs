@@ -105,7 +105,8 @@ const filled = (doc, html) => {
  * (the frame document, or the full page for another frame); a page's
  * answer "region [PATH, HTML]" is the page of PATH whose region holds HTML,
  * "raw TEXT" a document of TEXT alone, no page; reads(path), the table's resource results of path's page;
- * loaded, the view module imported before the test starts, by a server
+ * words(path), the table's words of direct uploads (member u) of path's
+ * page, none for null; loaded, the view module imported before the test starts, by a server
  * navigation to /b, the first to the route, which the test starts on then;
  * gate, a promise the import of pages.js waits for: the view navigation is
  * created once it settles;
@@ -114,7 +115,7 @@ const filled = (doc, html) => {
  * each navigation's detail.render since the test started, and methods(),
  * each page request's "METHOD path" since then.
  */
-export const setup = async (t, { module = viewRegion, views = { "/{}": nameOf(module) }, slash = false, post = () => undefined, reads = (path) => [["posts.list", [path.slice(1)], "[t]", items(path.slice(1))]], loaded = true, gate = null, ...options } = {}) => {
+export const setup = async (t, { module = viewRegion, views = { "/{}": nameOf(module) }, slash = false, post = () => undefined, reads = (path) => [["posts.list", [path.slice(1)], "[t]", items(path.slice(1))]], words = () => null, loaded = true, gate = null, ...options } = {}) => {
   const imports = [];
   const importView = async (name) => {
     if (name === "pages.js") {
@@ -127,7 +128,8 @@ export const setup = async (t, { module = viewRegion, views = { "/{}": nameOf(mo
   };
   const extra = (path) => {
     const own = options.extra?.(path) ?? {};
-    return { ...own, layout: [...(own.layout ?? []), comment(`ts= ${JSON.stringify({ r: reads(path) })}`)] };
+    const u = words(path);
+    return { ...own, layout: [...(own.layout ?? []), comment(`ts= ${JSON.stringify(u === null ? { r: reads(path) } : { r: reads(path), u })}`)] };
   };
   // As the server: the frame document when the frame on screen is the
   // page's (frame1, frame2 under /c), else the full page.

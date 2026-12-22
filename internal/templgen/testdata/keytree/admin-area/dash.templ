@@ -1,0 +1,14 @@
+package admin
+
+import . "github.com/yspoof/templstack/rx"
+
+// Dash declares the root layout's snapshot key and the admin layout's key:
+// both refused; and the key the admin layout declares after a return that
+// may run: fine.
+//
+//templstack:page
+templ Dash() {
+	@shown(Snapshot(ctx, "draft", ""))
+	@shown(Query(ctx, "filter", ""))
+	@shown(Query(ctx, "guarded", ""))
+}

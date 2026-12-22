@@ -58,7 +58,7 @@ func TestWalkTokenNotLogged(t *testing.T) {
 		var log strings.Builder
 		debugLog(t, &log)
 		Page(func(*http.Request) templ.Component { return announcing(&token, how) }).
-			ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/x", nil))
+			ServeHTTP(httptest.NewRecorder(), htmlRequest(http.MethodGet, "/x"))
 		check("page "+how, token, &log)
 
 		// With an error page that fails the same way: both failures are logged.
@@ -67,7 +67,7 @@ func TestWalkTokenNotLogged(t *testing.T) {
 		route(
 			func(*http.Request) templ.Component { return announcing(&token, how) },
 			oneErrorPage(func(*http.Request) templ.Component { return announcing(&errorToken, how) }),
-		).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/x", nil))
+		).ServeHTTP(httptest.NewRecorder(), htmlRequest(http.MethodGet, "/x"))
 		check("route page "+how, token, &log)
 		check("route page error page "+how, errorToken, &log)
 
@@ -129,7 +129,7 @@ func TestWalkErrorPageIsAPage(t *testing.T) {
 		h := route(func(*http.Request) templ.Component { return announcing(&token, how) }, oneErrorPage(errorDocument))
 		for _, method := range []string{http.MethodGet, http.MethodHead} {
 			rec := httptest.NewRecorder()
-			h.ServeHTTP(rec, httptest.NewRequest(method, "/x", nil))
+			h.ServeHTTP(rec, htmlRequest(method, "/x"))
 			body, header := rec.Body.String(), rec.Header().Get(pageHeader)
 			if rec.Code != http.StatusInternalServerError || header == "" || header != currentBuild() {
 				t.Errorf("%s %s: status %d, %s %q", how, method, rec.Code, pageHeader, header)

@@ -47,17 +47,23 @@ const maxTimeLimit = (1<<31 - 1) * time.Millisecond
 // enforces nothing: see docs/timelimits.md.
 func TimeLimit(d time.Duration) LimitOption { return LimitOption{d} }
 
-// millis returns the limit as it travels, in whole milliseconds, -1 for
-// NoLimit, and panics, naming the declaration kind name, on one out of
-// range.
+// millis returns the limit as it travels (limitAsSent), naming the
+// declaration kind name on one out of range.
 func (o LimitOption) millis(kind, name string) int64 {
+	return limitAsSent(o.d, kind, name, fmt.Sprintf("ui.TimeLimit(%v)", o.d))
+}
+
+// limitAsSent returns the limit d as it travels, in whole milliseconds, -1
+// for NoLimit, and panics on one out of range, naming the declaration kind
+// name and what gave d.
+func limitAsSent(d time.Duration, kind, name, what string) int64 {
 	switch {
-	case o.d == NoLimit:
+	case d == NoLimit:
 		return -1
-	case o.d < time.Millisecond || o.d > maxTimeLimit:
-		panic(fmt.Sprintf("ui: %s %q: ui.TimeLimit(%v) is out of range: give from 1ms to %v, or ui.NoLimit for no limit", kind, name, o.d, maxTimeLimit))
+	case d < time.Millisecond || d > maxTimeLimit:
+		panic(fmt.Sprintf("ui: %s %q: %s is out of range: give from 1ms to %v, or ui.NoLimit for no limit", kind, name, what, maxTimeLimit))
 	}
-	return o.d.Milliseconds()
+	return d.Milliseconds()
 }
 
 // limitMillis returns the milliseconds of the TimeLimit among the options
@@ -96,8 +102,9 @@ func limitWord(ms int64) []string {
 
 // declaredLimits returns the time limits the declarations of this process
 // name, as ui/uitest DeclaredTimeLimits lists them: procedures, forms,
-// resources and shards declared with TimeLimit, by kind, then name; a
-// stream takes none.
+// resources and shards declared with TimeLimit, and the hook limits of
+// forms (DirectUpload's HookLimit) as the kind "upload", by kind, then
+// name; a stream takes none.
 func declaredLimits() []link.DeclaredLimit {
 	var list []link.DeclaredLimit
 	add := func(kind, name string, ms int64) {
@@ -123,6 +130,7 @@ func declaredLimits() []link.DeclaredLimit {
 	forms.RLock()
 	for name, f := range forms.byName {
 		add("form", name, f.timeLimit)
+		add("upload", name, f.hookLimit)
 	}
 	forms.RUnlock()
 	shards.RLock()
@@ -147,6 +155,12 @@ func init() {
 	render.FormTimeLimit = func(name string) int64 {
 		if f := lookupForm(name); f != nil {
 			return f.timeLimit
+		}
+		return 0
+	}
+	render.FormHookLimit = func(name string) int64 {
+		if f := lookupForm(name); f != nil {
+			return f.hookLimit
 		}
 		return 0
 	}

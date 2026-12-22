@@ -270,6 +270,7 @@ func TestGuardedPageForAVisitor(t *testing.T) {
 		r := httptest.NewRequest(c.method, c.target, strings.NewReader("Title=a"))
 		r.AddCookie(&http.Cookie{Name: "user", Value: "ann"})
 		r.Header.Set("Sec-Fetch-Site", "same-origin")
+		r.Header.Set("Accept", "text/html") // a browser's: a 404 shows the error page
 		for i := 0; i < len(c.header); i += 2 {
 			r.Header.Set(c.header[i], c.header[i+1])
 		}

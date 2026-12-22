@@ -122,10 +122,44 @@ templ Form(initial string) {
 	</form>
 }
 
-// Unbound selects are left alone: no binding, or multiple.
+// Unbound selects are left alone: no binding, or multiple, whichever of
+// Bind, BindAt and BindField binds it.
 templ Unbound(initial string) {
 	{{ color := State(ctx, "red") }}
+	{{ rows := State(ctx, []Row{{Key: 1, Kind: "film"}}) }}
+	{{ profile := State(ctx, Profile{Color: "blue"}) }}
 	<select name="plain"><option selected?={ initial == "a" }>a</option></select>
 	<select multiple { Bind(color)... }><option selected>red</option></select>
+	<select multiple { BindAt(rows, 1, "Kind")... }><option selected>film</option><option>book</option></select>
+	<select multiple { BindField(profile, "Color")... }><option selected>blue</option><option>red</option></select>
 	<select><option { OptionValue(initial)... }>a</option></select>
+}
+
+// FormMultiple writes a multiple select with a form's Field: its options
+// mark every text sent. One has a value, one only text, one its author
+// selects, which holds until the page shows an outcome of the form, and the
+// select is disabled when locked.
+templ FormMultiple(locked bool) {
+	<form { signup.Attrs()... }>
+		<select multiple disabled?={ locked } { signup.Field("Tags")... }>
+			<option value="a">a</option>
+			<option>text only</option>
+			<option value="c" selected>c</option>
+		</select>
+	</form>
+}
+
+// FormMultipleState writes an option of a form's multiple select whose
+// value reads state outside a block: written once, which warns, as in a
+// select with a binding. In a block it follows the state.
+templ FormMultipleState() {
+	{{ extra := State(ctx, "x") }}
+	<form { signup.Attrs()... }>
+		<select multiple { signup.Field("Tags")... }>
+			<option value={ extra.Get() }>extra</option>
+			for _, c := range []string{"a", "b"} {
+				<option value={ c }>{ c }</option>
+			}
+		</select>
+	</form>
 }

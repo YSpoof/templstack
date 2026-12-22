@@ -15,7 +15,7 @@ import (
 // fetchPage serves page for a GET of "/" with the headers and returns the
 // recorded answer.
 func fetchPage(h http.Handler, headers ...string) *httptest.ResponseRecorder {
-	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r := htmlRequest(http.MethodGet, "/")
 	for i := 0; i+1 < len(headers); i += 2 {
 		r.Header.Set(headers[i], headers[i+1])
 	}

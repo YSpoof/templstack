@@ -29,6 +29,7 @@ type Profile struct {
 type Signup struct {
 	Plan  string
 	Notes string
+	Tags  []string
 }
 
 var signup = ui.NewForm("templgenTest.boundselect", func(cx *ui.Cx, in Signup) error { return nil })

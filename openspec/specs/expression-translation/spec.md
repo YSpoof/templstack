@@ -2114,3 +2114,13 @@ translate with `null` for the literal `nil`, as any argument of that type.
 #### Scenario: A literal nil argument
 - **WHEN** an expression adds `picks.Get(ctx, nil, 1)` and `picks.Get(ctx, nil, 2)` of a resource of a `*bool` and an `int`
 - **THEN** it is `(picks) => $.add(picks.get(null, 1n), picks.get(null, 2n))`, reactive (`internal/transpile` `TestResourceSources`: the case `resourceNil`)
+
+### Requirement: Translating the modifier keys
+`e.CtrlKey()`, `e.ShiftKey()`, `e.AltKey()` and `e.MetaKey()` SHALL translate
+to the event view's `ctrlKey`, `shiftKey`, `altKey` and `metaKey`, wherever a
+pointer fact of the event translates, also in a handler of `on.Window` or
+`on.Document`.
+
+#### Scenario: A click that a modifier leaves alone
+- **WHEN** `func(e rx.Event) { if e.TargetMatches("a") && !e.CtrlKey() && !e.MetaKey() && !e.ShiftKey() || e.AltKey() { count.Set(1) } }` is translated
+- **THEN** the output reads `e.ctrlKey()`, `e.metaKey()`, `e.shiftKey()` and `e.altKey()` (`internal/transpile` `TestEventSources`: `modifiedClick`)

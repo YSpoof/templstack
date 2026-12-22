@@ -26,16 +26,14 @@ const sortedErrors = (errors) => Object.fromEntries(Object.keys(errors).sort().m
 /**
  * markerEntry returns the entry of the marker data-ts-form of the instance
  * key of the form of descriptor d, [NAME, MULTIPART, LIMIT, FIELDS,
- * SENSITIVE, SHARDS, RESOURCES, TIMELIMIT?, ACTION?] with null for a list
- * the form does not declare: [NAME] growing to [NAME, LIMIT, KEY, FIELDS,
- * SENSITIVE, SHARDS, RESOURCES, TIMELIMIT, ACTION] only as far as the form
- * needs, as the server's FormDescriptor.Marker writes it.
+ * SENSITIVE, SHARDS, RESOURCES, TIMELIMIT?, ACTION?, HOOKLIMIT?] with null
+ * for a list the form does not declare: [NAME] growing to [NAME, LIMIT,
+ * KEY, FIELDS, SENSITIVE, SHARDS, RESOURCES, TIMELIMIT, ACTION, HOOKLIMIT]
+ * only as far as the form needs, as the server's FormDescriptor.Marker
+ * writes it.
  */
-export const markerEntry = ([name, multipart, limit, direct, sensitive, shards, resources, timeLimit, action], key) => {
-  if (timeLimit !== undefined) {
-    const entry = [name, limit, key, direct ?? [], sensitive ?? [], shards ?? [], resources ?? [], timeLimit];
-    return action === undefined ? entry : [...entry, action];
-  }
+export const markerEntry = ([name, multipart, limit, direct, sensitive, shards, resources, ...rest], key) => {
+  if (rest.length > 0) return [name, limit, key, direct ?? [], sensitive ?? [], shards ?? [], resources ?? [], ...rest];
   const entry = [name];
   const declares = shards !== null || resources !== null;
   const lists = direct !== null || sensitive !== null || declares;
@@ -137,7 +135,7 @@ export const formMethods = (ctx, esc) => {
     formAttrs(form) {
       const d = formDescriptor(form.name);
       if (d === undefined) throw new Error(`form ${JSON.stringify(form.name)} has no descriptor in the page's table`);
-      const action = d[8] === undefined ? formAction(ctx.location ?? ctx.view.location, form.name, form.key) : fixedAction(d[8], form.name, form.key);
+      const action = (d[8] ?? null) === null ? formAction(ctx.location ?? ctx.view.location, form.name, form.key) : fixedAction(d[8], form.name, form.key);
       const enctype = d[1] ? ` enctype="multipart/form-data"` : "";
       return ` method="post" action="${esc(action)}"${enctype} data-ts-form="${marker(JSON.stringify(markerEntry(d, form.key)))}"`;
     },

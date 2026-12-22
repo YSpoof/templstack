@@ -1,0 +1,10 @@
+package keytree
+
+import . "github.com/yspoof/templstack/rx"
+
+// Stored declares the layout's storage key: one signal, fine.
+//
+//templstack:page
+templ Stored() {
+	@shown(LocalStorage(ctx, "stored", 1))
+}

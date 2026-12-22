@@ -110,7 +110,7 @@ func TestViewNavigationToNoPageAnswersAlike(t *testing.T) {
 func TestContextDoneVariesByAccept(t *testing.T) {
 	h := noPageTree(t)
 	for _, target := range []string{"/hidden/nothing", "/hidden/none"} {
-		r := httptest.NewRequest(http.MethodGet, target, nil)
+		r := htmlRequest(http.MethodGet, target)
 		ctx, cancel := context.WithDeadline(r.Context(), time.Unix(1, 0))
 		defer cancel()
 		status, _, header := acceptAnswer(h, r.WithContext(ctx))

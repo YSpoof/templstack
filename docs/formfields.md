@@ -75,9 +75,11 @@ ui.ProblemText(func(cx *ui.Cx, field string, p ui.Problem) string {
 - `p` is `ui.NotWholeNumber`, `ui.NotNumber` or `ui.NotYesNo` (a value that
   does not parse), or `ui.UploadNeedsScript`, `ui.UploadExpired`,
   `ui.UploadFailed` or `ui.UploadTooLarge` (stored file fields,
-  `docs/directuploads.md`);
+  `docs/directuploads.md`), or `ui.FormTooLarge` (the submission's body or
+  field count over its form's limits);
   `p.String()` is its English text.
-- `field` is the path, `Items.0.Qty` for a row's field. `cx` is the
+- `field` is the path, `Items.0.Qty` for a row's field; `""` for
+  `ui.FormTooLarge`, a problem of the whole form. `cx` is the
   submission's, the one the form's function would get: its request's
   cookies and headers, its viewer, and `ui.FormName(cx.Request())`, the form.
 - It runs on the server, once per field in error, before the 422 is
@@ -87,15 +89,27 @@ ui.ProblemText(func(cx *ui.Cx, field string, p ui.Problem) string {
   the upload fails after that, and in its 422 for a file name the server
   does not take (a control character, a lone surrogate). Only a request no
   browser sends for a real file gets `begin`'s plain 400, which the browser
-  shows as its English `could not be uploaded`. `UploadTooLarge` is the
+  shows as its English `could not be uploaded`. For `UploadFailed` the
+  function also runs while a page that places a direct form renders, with
+  the page's request (a GET, or another form's post) whose
+  `ui.FormName(cx.Request())` is the form worded and `cx.FormKey()` `""`:
+  word from the request's language, not from posted values; its words
+  travel in the page's table, for a file whose `begin` gets no answer. A
+  panic there is logged (`ui.OnError`) as the worded form's failure, of
+  status 0. `UploadTooLarge` is the
   field error of `begin`'s 422 for a file over the part limit, which the
-  browser shows at the field.
+  browser shows at the field. `FormTooLarge` is the body of the form's
+  413, written as plain text (never HTML), for a document submission and
+  one in place alike; without a text it is `413 request body too large`, as
+  before. The page in place does not show it: its `Failed()` is `status
+  413` (`docs/formsbrowser.md`).
 - `""` leaves that field's English text; `ui.ProblemText(nil)` restores
   every default. An error the application writes (`ui.Invalid`) never
   reaches the function.
 - Not covered: `Failed()`, a code such as `network` that the template maps
-  (`docs/forms.md`, "The template"); the plain-text bodies of 400, 413 and
-  415; log lines, panics and generation errors.
+  (`docs/forms.md`, "The template"); the plain-text bodies of 400 and 415,
+  and the 413 of procedures, resources, shards and the direct-upload hooks
+  (programs read those); log lines, panics and generation errors.
 
 ## A choice that must be made
 

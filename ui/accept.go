@@ -6,22 +6,21 @@ import (
 )
 
 // acceptsHTML reports whether h, a request's header, asks for an HTML
-// document: it has no Accept line at all, or one of the media ranges of its
-// Accept lines, split on commas, is text/html or application/xhtml+xml,
+// document: one of the media ranges of its Accept lines, split on commas,
+// is text/html or application/xhtml+xml,
 // compared without case, with a quality above 0. A range that is not one of
 // those two, as */*, text/* or application/json, or whose quality is no
-// qvalue, asks for nothing here. A quoted parameter value is not read as
+// qvalue, asks for nothing here; so does a request without Accept, as Go's
+// http.Client and other programs send it, and an empty Accept line, which
+// net/http reads as one line "". Browsers name text/html for a document
+// load, and the runtime for its fetches of a page. A quoted parameter value is not read as
 // one: a comma inside it ends the range, so text/html;foo="a,b";q=0 names
 // text/html; harmless, as one function decides every error answer from it,
 // a guarded name's and an unknown one's alike. The work is one pass over
 // the lines, without a copy, bounded by the size of the header the server
 // admits (http.Server.MaxHeaderBytes).
 func acceptsHTML(h http.Header) bool {
-	lines := h.Values("Accept")
-	if lines == nil {
-		return true
-	}
-	for _, line := range lines {
+	for _, line := range h.Values("Accept") {
 		for r := range strings.SplitSeq(line, ",") {
 			if htmlRange(r) {
 				return true

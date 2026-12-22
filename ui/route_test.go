@@ -44,9 +44,11 @@ func pages(list ...templ.Component) func(*http.Request, int) []func() templ.Comp
 	}
 }
 
+// get serves a request with method for /x to h with Accept: text/html, as
+// a browser sends it.
 func get(h http.Handler, method string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(method, "/x", nil))
+	h.ServeHTTP(rec, htmlRequest(method, "/x"))
 	return rec
 }
 

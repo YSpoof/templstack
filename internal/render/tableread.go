@@ -104,7 +104,7 @@ var codeModuleName = regexp.MustCompile(`^code-[0-9a-f]{24}\.js$`)
 // development render, v, [FILE,
 // PAYLOAD, READS] with a view module's name, an array, and an array of
 // resource entries as r's; each form descriptor of d well formed, each name
-// once (formDescriptorsOK); the outcome of o (formOutcomesOK); the page
+// once (formDescriptorsOK); the words of u (uploadTextsOK); the outcome of o (formOutcomesOK); the page
 // region's States of k (keepEntriesOK). A repeated member counts last, as
 // JSON.parse keeps it.
 func parseTable(text string) (parsedTable, bool) {
@@ -115,7 +115,7 @@ func parseTable(text string) (parsedTable, bool) {
 	lists := map[string][]jsontext.Value{}
 	for name, v := range members {
 		var list []jsontext.Value
-		if !slices.Contains([]string{"s", "f", "m", "r", "l", "v", "d", "o", "k"}, name) || v.Kind() != '[' || json.Unmarshal(v, &list) != nil {
+		if !slices.Contains([]string{"s", "f", "m", "r", "l", "v", "d", "u", "o", "k"}, name) || v.Kind() != '[' || json.Unmarshal(v, &list) != nil {
 			return parsedTable{}, false
 		}
 		lists[name] = list
@@ -152,7 +152,7 @@ func parseTable(text string) (parsedTable, bool) {
 	if view, has := lists["v"]; has && !viewMemberOK(view) {
 		return parsedTable{}, false
 	}
-	if !formDescriptorsOK(lists["d"]) || !formOutcomesOK(lists["o"]) || !keepEntriesOK(lists["k"]) {
+	if !formDescriptorsOK(lists["d"]) || !uploadTextsOK(lists["u"]) || !formOutcomesOK(lists["o"]) || !keepEntriesOK(lists["k"]) {
 		return parsedTable{}, false
 	}
 	return tbl, true

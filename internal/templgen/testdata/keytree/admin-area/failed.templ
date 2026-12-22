@@ -1,0 +1,11 @@
+package admin
+
+import . "github.com/yspoof/templstack/rx"
+
+// Failed renders inside both layouts in place of a page: its declaration
+// of the admin layout's key is refused.
+//
+//templstack:error
+templ Failed(status int) {
+	@shown(Query(ctx, "filter", ""))
+}

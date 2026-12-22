@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"bufio"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -15,12 +16,14 @@ import (
 )
 
 // acceptLines are Accept headers, as the lines a request carries (none for
-// a request without the header), and whether each asks for an HTML page.
+// a request without the header), and whether each asks for an HTML page:
+// none does without the header, as Go's http.Client and other programs
+// send it.
 var acceptLines = []struct {
 	lines []string
 	page  bool
 }{
-	{nil, true},
+	{nil, false},
 	{[]string{"text/html"}, true},
 	{[]string{"TEXT/HTML"}, true},
 	{[]string{" text/html "}, true},
@@ -74,8 +77,10 @@ func TestAcceptsHTML(t *testing.T) {
 
 // acceptTree serves the directory admin below the root of errorPageTree:
 // behind admin's chain (errGuard), the page /admin/x, whose render fails
-// with X-Fail's status, the handler /admin/h, and every other path below
-// /admin, which names no page.
+// with X-Fail's status or ends in NoPage (X-Fail: nopage), the handler
+// /admin/h, the handler /admin/v/{id}, whose value that is no int answers
+// as a path that names nothing, as generated code does, and every other
+// path below /admin, which names no page.
 func acceptTree(t *testing.T) http.Handler {
 	withRouteView(t, viewIndex)
 	withPageData(t)
@@ -83,6 +88,9 @@ func acceptTree(t *testing.T) http.Handler {
 	admin := &link.Middleware{Package: "example.com/errpage/admin", Own: []func(http.Handler) http.Handler{errGuard("admin")}, ErrorPages: pages}
 	page := func(r *http.Request) templ.Component {
 		c := text("<p>page</p>")
+		if r.Header.Get("X-Fail") == "nopage" {
+			return noPage // as generated code returns it, unwrapped
+		}
 		if s := r.Header.Get("X-Fail"); s != "" {
 			status, _ := strconv.Atoi(s)
 			c = Fail(status)
@@ -93,6 +101,13 @@ func acceptTree(t *testing.T) http.Handler {
 	mux.Handle("GET /admin/x", behind(admin, servePage(page, pages)))
 	mux.Handle("/admin/h", behind(admin, http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		_, _ = rw.Write([]byte("handler"))
+	})))
+	mux.Handle("/admin/v/{id}", behind(admin, http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if _, err := strconv.Atoi(r.PathValue("id")); err != nil {
+			routeNotFound(pages).ServeHTTP(rw, r)
+			return
+		}
+		_, _ = rw.Write([]byte("value"))
 	})))
 	mux.Handle("/admin/", behind(admin, routeNotFound(pages)))
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
@@ -126,10 +141,13 @@ func acceptSend(h http.Handler, method, target string, lines []string, pairs ...
 // for each Accept of acceptLines, a page, a handler and a page whose render
 // fails with 404, each refused by its guard's ErrorPage(404), answer as a
 // path that names no page: status, body and every header but Date. The
-// answer is the error page where Accept asks for HTML or is absent, the
-// plain no-store 404 elsewhere, both with Vary: Accept. A page that fails
-// with 500 follows Accept too. The runtime's navigation in place has no
-// exception: it gets the page because it sends Accept: text/html.
+// answer is the error page where Accept asks for HTML, the plain no-store
+// 404 elsewhere, both with Vary: Accept: a request without Accept gets the
+// plain answer, as a program sends it. A handler's value
+// that does not decode and a page that ends in NoPage answer as the path
+// too. A page that fails with 500 follows Accept too. The runtime's
+// navigation in place has no exception: it gets the page because it sends
+// Accept: text/html.
 func TestErrorAnswerFollowsAccept(t *testing.T) {
 	h := acceptTree(t)
 	for _, k := range []struct {
@@ -169,6 +187,17 @@ func TestErrorAnswerFollowsAccept(t *testing.T) {
 				t.Errorf("%s, a page that fails with 500: %d %q %v", what, s, b, hd)
 			}
 		}
+	}
+	// An empty Accept line, as net/http reads "Accept:" from the wire, is
+	// one line with no range: the plain answer, as without the header.
+	r, err := http.ReadRequest(bufio.NewReader(strings.NewReader("GET /admin/nothing HTTP/1.1\r\nHost: example.com\r\nAccept:\r\n\r\n")))
+	if err != nil || !slices.Equal(r.Header.Values("Accept"), []string{""}) {
+		t.Fatalf("Accept: read as %q, %v", r.Header.Values("Accept"), err)
+	}
+	empty := httptest.NewRecorder()
+	h.ServeHTTP(empty, r)
+	if _, _, none := acceptSend(h, http.MethodGet, "/admin/nothing", nil); empty.Code != http.StatusNotFound || empty.Body.String() != "404 page not found\n" || empty.Header().Get("Cache-Control") != "no-store" || !slices.Equal(empty.Header().Values("Vary"), none.Values("Vary")) {
+		t.Errorf("empty Accept: %d %q %v", empty.Code, empty.Body, empty.Header())
 	}
 	// A page that renders answers whatever Accept says.
 	if s, b, hd := acceptSend(h, http.MethodGet, "/admin/x", []string{"application/json"}); s != http.StatusOK || !strings.Contains(b, "<p>page</p>") || slices.Contains(hd.Values("Vary"), "Accept") {

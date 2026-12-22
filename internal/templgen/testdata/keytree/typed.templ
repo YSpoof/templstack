@@ -1,0 +1,11 @@
+package keytree
+
+import . "github.com/yspoof/templstack/rx"
+
+// Typed declares it with another type: refused.
+//
+//templstack:page
+templ Typed() {
+	{{ page := Query(ctx, "page", "") }}
+	<p>{ page.Get() }</p>
+}

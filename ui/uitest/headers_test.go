@@ -53,7 +53,7 @@ func describe(r *http.Request) string {
 // change them.
 var httpsGolden = map[string]string{
 	"Get": "GET / host=localhost tls=true\n" +
-		"Sec-Fetch-Site: none\n",
+		"Accept: text/html\nSec-Fetch-Site: none\n",
 	"Navigate": "GET / host=localhost tls=true\n" +
 		"Accept: text/html\nSec-Fetch-Site: same-origin\nX-Templstack-Navigate: 1\n",
 	"Call": "POST /_templstack/call/fixture.greet host=localhost tls=true\n" +

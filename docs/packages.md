@@ -123,7 +123,8 @@ digest.
   Forms: `NewForm` with `FormOption` and its values `Refreshes`
   (`docs/singleflight.md`), `TimeLimit` (`docs/timelimits.md`), `UploadLimit`,
   `Sensitive` (fields never given back, `docs/forms.md`) and
-  `Direct` (`DirectUpload` with `Begin`, `Sign`, `Complete`, `Abort`;
+  `Direct` (`DirectUpload` with `Begin`, `Sign`, `Complete`, `Abort`,
+  `HookLimit`;
   `FileInfo`, `Parts`; a stored file field is a `StoredFile` or a slice of
   them: `docs/directuploads.md`), `Form`
   (`Attrs`, `Error`, `Values`, `Field` and `ErrorFor` (a control's name,
@@ -134,7 +135,8 @@ digest.
   (`docs/forms.md`); `ProblemText(fn func(cx *Cx, field string, p Problem)
   string)` words the field errors the framework writes, `Problem` (`NotWholeNumber`,
   `NotNumber`, `NotYesNo`, `UploadNeedsScript`, `UploadExpired`,
-  `UploadFailed`, `UploadTooLarge`; `String` the English default) (`docs/formfields.md`, "The
+  `UploadFailed`, `UploadTooLarge`, and `FormTooLarge`, the text of a form's
+  413, for the field `""`; `String` the English default) (`docs/formfields.md`, "The
   application's words"); a file field is a `*multipart.FileHeader` or a slice of
   them; a slice of structs holds rows, whose fields `Form.Name(rows, i,
   field)` names (`Items.0.Price`), and `Again(in)` shows the form again with
@@ -165,7 +167,7 @@ digest.
   `BindOption`, `OptionValue` (an option a component makes for a bound
   select: `value`, and `selected` when the select holds it; `ref.OptionValueRef`
   for Go helpers, `docs/bindings.md`), `Class`, `Computed`, `Debounce`, `Derived`, `Dispatch`,
-  `Effect`, `ElementByID`, `ElementRef` (`docs/refs.md`), `Event` (`Value`, `Checked`, `Key`, `Detail`, `Open`, `ScrollLeft`, `ScrollTop`, `ScrollWidth`, `ScrollHeight`, `ClientWidth`, `ClientHeight`, `ClientX`, `ClientY`, `PageX`, `PageY`, `PointerType`, `Button`, `Buttons`, `TargetMatches`, `TargetData`, `PreventDefault`), `Format`,
+  `Effect`, `ElementByID`, `ElementRef` (`docs/refs.md`), `Event` (`Value`, `Checked`, `Key`, `Detail`, `Open`, `ScrollLeft`, `ScrollTop`, `ScrollWidth`, `ScrollHeight`, `ClientWidth`, `ClientHeight`, `ClientX`, `ClientY`, `PageX`, `PageY`, `PointerType`, `Button`, `Buttons`, `CtrlKey`, `ShiftKey`, `AltKey`, `MetaKey`, `TargetMatches`, `TargetData`, `PreventDefault`), `Format`,
   `If`, `Join` (attributes passed to a component, `docs/templates.md`), `Lazy`,
   `LiveState` (`State` that something on the page keeps current, `docs/layouts.md`),
   `Ref`, `Signal`, `State`, `Style`, `Text`, `With`, `Without`;

@@ -26,7 +26,7 @@ import (
 // reads, and for a page data request shaped as one where no view is, a
 // path that names no page included; the plain answer of status, as http.Error writes it, when no
 // error page renders. A request that expects no page, a document load whose
-// Accept names no HTML (refusesPage), a page data request
+// Accept names no HTML or that has none (refusesPage), a page data request
 // without navigation, a form submission, and every request of a
 // resource, procedure, shard or stream's chain, gets the plain answer of
 // status too: no HTML where the client reads data. Cookies set before the
@@ -133,8 +133,9 @@ func answersPage(h http.Header, r *http.Request) bool {
 }
 
 // refusesPage reports whether r, a GET or HEAD that is no page data
-// request, asks for no HTML in Accept (acceptsHTML): its failure gets the
-// plain answer, as fetch, curl and API clients read it, not the error page.
+// request, asks for no HTML in Accept, or sends none (acceptsHTML): its
+// failure gets the plain answer, as fetch, curl, Go's http.Client and API
+// clients read it, not the error page.
 // The runtime's navigation in place asks with Accept: text/html
 // (browser/navigateFetch.js pageHeaders).
 // For every such request it adds Vary: Accept to h, once: the error page

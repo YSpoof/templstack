@@ -1,0 +1,11 @@
+package golayout
+
+import . "github.com/yspoof/templstack/rx"
+
+// Page declares the Go layout's key: not seen, fine.
+//
+//templstack:page
+templ Page() {
+	{{ key := Query(ctx, "gokey", "") }}
+	<p>{ key.Get() }</p>
+}

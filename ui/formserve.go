@@ -281,7 +281,9 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 	values, cleanup, err := decodeBody(r, f)
 	if err != nil {
 		if _, tooBig := errors.AsType[*http.MaxBytesError](err); tooBig || errors.Is(err, render.ErrFormTooLarge) {
-			http.Error(rw, "413 request body too large", http.StatusRequestEntityTooLarge)
+			// The application's text, plain, of the whole form's problem.
+			cx := &Cx{ctx: r.Context(), request: r, form: true}
+			http.Error(rw, wordProblem(cx, "", render.FormTooLarge, http.StatusRequestEntityTooLarge), http.StatusRequestEntityTooLarge)
 			return nil, true
 		}
 		badRequest(rw)

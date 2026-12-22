@@ -20,20 +20,21 @@ var Signups = ui.NewForm("blocks.signup", func(cx *ui.Cx, in Signup) error { ret
 // each field, and radios over Must, a choice that must be made; Secret is
 // sensitive.
 type Choice struct {
-	Yes    bool
-	Count  int
-	Plan   string
-	Tier   string
-	Late   string
-	Note   string
-	Must   *bool
-	Tags   []string
-	Nums   []int
-	Rows   []ChoiceRow
-	Keep   bool
-	Lock   bool
-	Picks  []string
-	Secret []string
+	Yes     bool
+	Count   int
+	Plan    string
+	Tier    string
+	Late    string
+	Note    string
+	Must    *bool
+	Tags    []string
+	Nums    []int
+	Rows    []ChoiceRow
+	Keep    bool
+	Lock    bool
+	Picks   []string
+	Secret  []string
+	Weights []float64
 }
 
 // ChoiceRow is a row of a Choice: a choice that must be made.

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -113,8 +114,17 @@ func TestRequestHeaders(t *testing.T) {
 	if r := s.last(); r.Header.Get("X-Templstack-Navigate") != "1" || r.Header.Get("Sec-Fetch-Site") != "same-origin" || r.Header.Get("Accept") != "text/html" {
 		t.Errorf("Navigate: %v", r.Header)
 	}
-	if c.Get("/"); s.last().Header.Values("Accept") != nil {
+	if c.Get("/"); s.last().Header.Get("Accept") != "text/html" {
 		t.Errorf("GET: %v", s.last().Header)
+	}
+	// Get sends the Accept the test set instead; Do adds none.
+	own := c.With(t)
+	own.Header.Set("Accept", "application/json")
+	if own.Get("/"); !slices.Equal(s.last().Header.Values("Accept"), []string{"application/json"}) {
+		t.Errorf("GET, the test's Accept: %v", s.last().Header)
+	}
+	if c.Do(httptest.NewRequest(http.MethodGet, "/", nil)); s.last().Header.Values("Accept") != nil {
+		t.Errorf("Do: %v", s.last().Header)
 	}
 	a := c.Call(fixture.Greet, "Ada")
 	r = s.last()

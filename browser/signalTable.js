@@ -225,8 +225,10 @@ const isNames = (v) => v === null || (Array.isArray(v) && v.every((name) => type
  * milliseconds up to 2^31-1, 0 for none (policy.js isTimeLimit, written
  * again here: this module imports no policy), or that or null for the
  * default, then ACTION for a form declared with ui.Action (formMarker.js
- * isFixedAction, written again here: a path of the page's origin); each
- * name once. It returns them by name.
+ * isFixedAction, written again here: a path of the page's origin), then
+ * HOOKLIMIT for a form whose direct uploads declare one, as TIMELIMIT,
+ * after a TIMELIMIT or null and an ACTION or null; each name once. It
+ * returns them by name.
  */
 const isDescriptorLimit = (ms) => Number.isInteger(ms) && ms >= 0 && ms <= 2 ** 31 - 1;
 const isDescriptorAction = (a) => typeof a === "string" && a.length <= 4096 && /^\/(?!\/)[!-~]*$/.test(a) && !/[\\#]/.test(a);
@@ -234,7 +236,8 @@ const parseDescriptors = (entries) => {
   const byName = new Map();
   for (const d of entries) {
     const acted = (d?.[7] === null || isDescriptorLimit(d?.[7])) && isDescriptorAction(d?.[8]);
-    const sized = Array.isArray(d) && (d.length === 7 || (d.length === 8 && isDescriptorLimit(d[7])) || (d.length === 9 && acted));
+    const hooked = (d?.[7] === null || isDescriptorLimit(d?.[7])) && (d?.[8] === null || isDescriptorAction(d?.[8])) && isDescriptorLimit(d?.[9]);
+    const sized = Array.isArray(d) && (d.length === 7 || (d.length === 8 && isDescriptorLimit(d[7])) || (d.length === 9 && acted) || (d.length === 10 && hooked));
     const ok = sized && isName(d[0]) && typeof d[1] === "boolean" && Number.isSafeInteger(d[2]) && d[2] >= 0 && d.slice(3, 7).every(isNames);
     if (!ok || byName.has(d[0])) throw new Error(`malformed form descriptor ${JSON.stringify(d)}`);
     byName.set(d[0], d);
@@ -257,14 +260,32 @@ const parseOutcome = (entries) => {
 };
 
 /**
+ * parseUploads reads member u, the application's words for a file of a
+ * direct form that could not be uploaded, [FORM, FIELD, TEXT] each: a
+ * form's name, a field and a text, each form's field once (the server's
+ * uploadTextsOK). It returns them as a Map by form of Maps by field.
+ */
+const parseUploads = (entries) => {
+  const byForm = new Map();
+  for (const e of entries) {
+    const ok = Array.isArray(e) && e.length === 3 && isName(e[0]) && typeof e[1] === "string" && e[1] !== "" && typeof e[2] === "string";
+    if (!ok || byForm.get(e[0])?.has(e[1])) throw new Error(`malformed upload words ${JSON.stringify(e)}`);
+    if (!byForm.has(e[0])) byForm.set(e[0], new Map());
+    byForm.get(e[0]).set(e[1], e[2]);
+  }
+  return byForm;
+};
+
+/**
  * parseTable reads the JSON of a table and checks it whole: members s, f,
- * m, r, l, v, d, o and k only, arrays; each signal or derived entry well formed, each
+ * m, r, l, v, d, u, o and k only, arrays; each signal or derived entry well formed, each
  * identity once; each form entry [NAME, ERRORS] or [NAME, KEY, ERRORS], each
  * name and key once, keyed by instanceKey; each code module name well
  * formed; each resource entry well formed, each name and arguments (keyOf)
  * once; the live resources' generations (checkLive); the page's view
  * (parseView), null without one; the forms' descriptors
- * (parseDescriptors); the outcome (parseOutcome); the page region's States
+ * (parseDescriptors); the words of direct uploads (parseUploads); the
+ * outcome (parseOutcome); the page region's States
  * (checkKeep). It throws for a
  * table that fails any check. The values are checked when a reference
  * decodes them, against the type the expression expects, and a resource's
@@ -274,7 +295,7 @@ export const parseTable = (text) => {
   const table = JSON.parse(text);
   if (table === null || typeof table !== "object" || Array.isArray(table)) throw new Error("a signal table is an object");
   for (const member of Object.keys(table)) {
-    if (!["s", "f", "m", "r", "l", "v", "d", "o", "k"].includes(member)) throw new Error(`unknown member ${JSON.stringify(member)}`);
+    if (!["s", "f", "m", "r", "l", "v", "d", "u", "o", "k"].includes(member)) throw new Error(`unknown member ${JSON.stringify(member)}`);
     if (!Array.isArray(table[member])) throw new Error(`member ${member} is not an array`);
   }
   const signals = new Map();
@@ -298,7 +319,7 @@ export const parseTable = (text) => {
   const resources = checkResources(table.r ?? []);
   const live = checkLive(table.l ?? []);
   const view = table.v === undefined ? null : parseView(table.v);
-  return { signals, forms, code, resources, live, view, descriptors: parseDescriptors(table.d ?? []), outcome: parseOutcome(table.o ?? []), keep: checkKeep(table.k) };
+  return { signals, forms, code, resources, live, view, descriptors: parseDescriptors(table.d ?? []), uploads: parseUploads(table.u ?? []), outcome: parseOutcome(table.o ?? []), keep: checkKeep(table.k) };
 };
 
 /**
@@ -337,15 +358,18 @@ export const dropTable = (nodes, token) => {
  * returns the state of the table that the markers of that render resolve
  * their references in, with nodes without the table. Without a token there
  * is none: no marker counts. A table that fails parseTable is refused
- * whole, reported once.
+ * whole, reported once. A table that is no page's (page false) sets the
+ * words of the forms it carries (keepUploads); a page's are adopted once
+ * its page is shown (adoptUploads).
  */
-export const takeTable = (nodes, token) => {
-  const state = { signals: null, forms: null, resources: null, live: null, view: null, descriptors: null, outcome: null, keep: null, problem: "missing", reported: false };
+export const takeTable = (nodes, token, page = false) => {
+  const state = { signals: null, forms: null, resources: null, live: null, view: null, descriptors: null, uploads: null, outcome: null, keep: null, problem: "missing", reported: false };
   const [node, rest] = dropTable(nodes, token);
   if (node === null) return [state, rest];
   try {
     Object.assign(state, parseTable(node.data.slice(token.length + 5)), { problem: null });
     for (const [name, d] of state.descriptors) descriptors.set(name, d);
+    if (!page) keepUploads(state);
   } catch (error) {
     state.problem = "malformed";
     state.reported = true;
@@ -364,6 +388,45 @@ const descriptors = new Map();
 /** formDescriptor returns the descriptor of the form name a table carried, or undefined. */
 export const formDescriptor = (name) => descriptors.get(name);
 
+/**
+ * uploads holds the words of direct uploads of every table taken (member
+ * u), by form, as descriptors are kept: the forms of a later render, a
+ * navigation's included, read them.
+ */
+const uploads = new Map();
+
+/**
+ * keepUploads sets, from state, the table of an answer that is no page's
+ * (a shard's, a stay's), the words of each form it carries words or a
+ * descriptor for to exactly the table's, none clearing them: they are the
+ * request's, which may differ from the page's. A form the table carries
+ * neither for keeps its words: a shard that places a direct form whose
+ * words are the default writes neither, so after a change of language
+ * without a page shown the form keeps the page's words.
+ */
+const keepUploads = (state) => {
+  for (const name of new Set([...state.descriptors.keys(), ...state.uploads.keys()])) {
+    if (state.uploads.has(name)) uploads.set(name, state.uploads.get(name));
+    else uploads.delete(name);
+  }
+};
+
+/**
+ * adoptUploads replaces every form's words with those of state, the table
+ * of the page being shown (runtime.js start, startPageRegion), none when it
+ * has none: the words are the request's.
+ */
+export const adoptUploads = (state) => {
+  uploads.clear();
+  for (const [name, texts] of state.uploads ?? []) uploads.set(name, texts);
+};
+
+/**
+ * uploadTexts returns the words a table carried for the files of the form
+ * name that could not be uploaded, a Map by field, or undefined.
+ */
+export const uploadTexts = (name) => uploads.get(name);
+
 /** pages holds the table state of each root start bound, for pageTableOf. */
 const pages = new WeakMap();
 
@@ -372,7 +435,7 @@ const pages = new WeakMap();
  * adopted, as takeTable does, and returns its state.
  */
 export const pageTable = (root, token) => {
-  const [state] = takeTable([root], token);
+  const [state] = takeTable([root], token, true);
   pages.set(root, state);
   return state;
 };
@@ -395,6 +458,7 @@ export const releaseTable = (state) => {
   state.resources = null;
   state.view = null;
   state.descriptors = null;
+  state.uploads = null;
   state.outcome = null;
   state.problem = "released";
 };

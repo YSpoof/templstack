@@ -10,7 +10,8 @@
 // | declared 100 ms                                   | timeout at 100 ms                      |
 // | declared no limit (0)                             | no timer                               |
 // | submission with files, no progress                | timeout at 250 ms, at every restart    |
-// | direct-upload hook, code import                   | timeout at 250 ms                      |
+// | direct-upload hook                                | its file fails at 250 ms               |
+// | code import                                       | timeout at 250 ms                      |
 // | cap 0, -1, 1.5, "200", 2^31                       | none, one console error                |
 // | no option                                         | the 30 s default                       |
 // | start-up under the page's option                  | its code module fails at 250 ms      |
@@ -25,6 +26,7 @@ import { prepareLimit } from "../navigatePending.js";
 import { runtimeUrl } from "../bind.js";
 import { bindForm, form } from "../form.js";
 import { uploadFetch } from "../upload.js";
+import { uploadFailed } from "../formDirect.js";
 import { createOwner } from "../reactive.js";
 import { resourceCache } from "../resource.js";
 import { captureErrors, reactive, releaseEach, start } from "./testStart.mjs";
@@ -267,7 +269,7 @@ test("files: the answer's wait once the body is sent is capped too", async (t) =
 
 // 3. A direct-upload hook -------------------------------------------------
 
-test("a direct-upload hook that never answers fails the submission with timeout at the cap", async (t) => {
+test("a direct-upload hook that never answers fails its file at the cap", async (t) => {
   const clockOf = timers(t);
   cap(t, capMs);
   const original = globalThis.FormData;
@@ -306,7 +308,7 @@ test("a direct-upload hook that never answers fails the submission with timeout 
   await tick(capMs - 1);
   assert.deepEqual([post.pending(), failures], [true, []]);
   await tick(1);
-  assert.deepEqual([post.pending(), post.failed(), failures], [false, "timeout", [timedOut("form", "post")]]);
+  assert.deepEqual([post.pending(), post.failed(), post.error("Cover"), failures], [false, "", uploadFailed, []]);
 });
 
 // 4. A shard answer's code modules ---------------------------------------

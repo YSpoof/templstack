@@ -472,7 +472,8 @@ time.Millisecond)` is the whole of it.
 
 `uitest.DeclaredTimeLimits()` lists the declarations that name a limit, to
 pin them or to find the long ones: each is a `uitest.TimeLimit` of the kind
-(`"procedure"`, `"form"`, `"resource"` or `"shard"`), the name and the limit
+(`"procedure"`, `"form"`, `"resource"` or `"shard"`, and `"upload"` for a
+form's `ui.DirectUpload` `HookLimit`), the name and the limit
 (`ui.NoLimit` for `ui.TimeLimit(ui.NoLimit)`), in whole milliseconds; sorted by kind, then name. A declaration without it, or a stream,
 is not listed.
 

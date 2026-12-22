@@ -1,0 +1,35 @@
+# Tasks
+
+## 1. A hook with no answer fails its file
+
+- [x] 1.1 A `begin`, `sign` or `complete` without an answer at 30 s fails its file: field error, `Failed()` empty, no event, uploads begun aborted, hook sent once, no timer left (`browser` `formDirect.limit.test.mjs`: `a begin without an answer fails its file at 30 s, as a part that failed for good`, `a sign ...`, `a complete ...`)
+- [x] 1.2 A hook that fails at the network, or whose 200 body the network cuts, fails its file at once (`formDirect.limit.test.mjs`: `a begin that fails at the network fails its file`, `a sign ...`, `a complete ...`; `formDirect.answers.test.mjs`: `a begin whose 200 body the network cuts fails its file`, `a sign ...`, `a complete ...`)
+- [x] 1.3 A cancel, a release and a failure after either stay silent (`formDirect.limit.test.mjs`: `a cancel while a hook waits is silent, also after its limit's moment`, `a release while a hook waits is silent, also after its limit's moment; the abort hook has no limit`; `formDirect.answers.test.mjs`: `a network failure that arrives after a cancel stays silent`, `a network failure that arrives after the page is hidden stays silent`)
+- [x] 1.4 A hook answered just before its limit wins and leaves no timer (`formDirect.limit.test.mjs`: `a hook answered just before its limit goes on and leaves no timer`)
+- [x] 1.5 A read-ahead `sign` past its limit is not sent again and fails the file at the part that needs it; a `sign` in the middle of a file fails it, sent once (`formDirect.limit.test.mjs`: `a read-ahead sign past its limit is not sent again: the part that needs it fails its file`, `a sign past its limit in the middle of a file fails its file, sent once`)
+- [x] 1.6 A read-ahead `sign` lost at the network is asked again by the part that needs it; a lapse belongs to its submission (`formDirect.limit.test.mjs`: `a read-ahead sign that fails with a network error is sent again by the part that needs it`, `after a sign past its limit failed the uploads, a new submission of the form succeeds`)
+- [x] 1.7 One file's lapse aborts the other's parts and one abort carries both uploads (`formDirect.answers.test.mjs`: `one file's hook without an answer aborts the other's parts; one abort carries both uploads`)
+- [x] 1.8 No timer or listener outlives a hook; a part keeps its 60 s (`formDirect.limit.test.mjs`: `no timer outlives its page, also when a hook's fetch ignores the abort`, `no abort listener is left after 50 submissions with direct uploads`, `a part keeps its 60 s without progress under a hook limit`)
+
+## 2. An answered hook keeps its outcome
+
+- [x] 2.1 A redirect is an answer: `redirect refused`, event with status 0, uploads begun aborted, `redirect: "manual"` on the three hooks and `"error"` on abort (`formDirect.answers.test.mjs`: `a begin answered with a redirect fails the submission: redirect refused, with the event`, `a sign ...`, `a complete ...`; `form.direct.test.mjs`: `a file goes in parts to the store, then the form with its stored token`)
+- [x] 2.2 A 200 that is no object is `malformed response`; a 500 is `status 500`; a begin 400 is the field's error; a begin or complete 422 shows its errors (`formDirect.answers.test.mjs`: `a 200 whose body is no JSON, or no object, stays malformed`; `form.direct.test.mjs`: `a hook's 500 is failed()`, `a begin 400 is the field's error`, `a begin 422 shows its errors and aborts the uploads begun`, `a complete 422 shows its errors`)
+
+## 3. `HookLimit`
+
+- [x] 3.1 The tenth member of the marker and of the descriptor, the default writing nothing (`ui` `TestDirectHookLimitMember`; `internal/render` `TestFormDescriptorHookLimit`)
+- [x] 3.2 A value out of range panics naming the form and the field (`ui` `TestDirectHookLimitRefused`)
+- [x] 3.3 The server's reader takes ten members and refuses eleven and the malformed (`internal/render` `TestFormDescriptorHookLimit`, `TestFormDescriptorAction`)
+- [x] 3.4 The browser reads ten-member descriptors and markers, refuses eleven and the malformed, and writes the entry as the server does (`browser` `form.direct.test.mjs`: `a direct marker binds; a malformed one is skipped`; `formAction.test.mjs`: `a marker of nine members carries a same-origin action`; `limit.wire.test.mjs`: `a table comment's direct forms read their hook limit: none, declared`; `formRender.test.mjs`: `the marker grows only as far as the form needs`, `a descriptor's action is a same-origin path`)
+- [x] 3.5 The hooks wait the declared limit, `0` sets no timer, a test's cap shortens it, as `browser-runtime` "A test's cap shortens the limit timers" says (`formDirect.limit.test.mjs`: `a begin waits the declared hook limit, not 30 s, then fails its file`, `a sign ...`, `a complete ...`, `a hook limit of 0 (ui.NoLimit) arms no timer: the hook waits for its answer`, `under a test's cap of 250 ms a hook limit of 120000 ms fails its file at 250 ms`, `under a test's cap of 250 ms a hook limit of 100 ms fails its file at 100 ms`; `limit.cap.test.mjs`: `a direct-upload hook that never answers fails its file at the cap`)
+- [x] 3.6 A form rendered in the browser waits its declared limit (`formDirect.answers.test.mjs`: `a direct form rendered in the browser waits its declared hook limit and shows the table's words`)
+- [x] 3.7 `uitest.DeclaredTimeLimits` lists kind `upload`, as `test-helpers` "A test lists the declared time limits" says (`ui/uitest` `TestDeclaredTimeLimits`)
+
+## 4. The words of a file not uploaded
+
+- [x] 4.1 Member `u` written by a page that places a direct form, nothing when the words are the default (`ui` `TestDirectPageCarriesUploadTexts`; `internal/render` `TestUploadMember`; `ui` `TestFormUploadTexts`)
+- [x] 4.2 Both readers take and refuse member `u` (`browser` `signalTable.test.mjs`: `accepted tables are read whole`, `refused tables throw`; `internal/render` `TestTableEntriesShared`)
+- [x] 4.3 A `begin` without an answer shows the table's words, begin's answer replaces them, another form's or field's are not taken (`browser` `formDirect.texts.test.mjs`: `a begin without an answer shows the words the page's table carried`, `begin's answer replaces the table's words`, `another form's or field's words are not taken: the English default`)
+- [x] 4.4 The words follow the page shown and the forms a table carries (`formDirect.texts.test.mjs`: `a page shown without words clears every form's: a begin without an answer shows English`, `a page's table taken and not shown (a view navigation prepared, then dropped) leaves the words`, `a shard answer's words for a form are exactly its words`, `a shard answer that describes a form and words none clears its words`, `a shard answer about another form leaves a form's words`; `navigate.uploadWords.test.mjs`: `a navigation in place to a page without words clears them; back to one with words sets them`, `a view navigation to a page without words clears them`)
+- [x] 4.5 The request handed to `ProblemText` names the form, and a panic there is the form's failure of status 0 (`ui` `TestUploadTextsNameTheirForm`, `TestFormNameOutsideTheWording`, `TestUploadTextsPanicIsTheWordedForms`)

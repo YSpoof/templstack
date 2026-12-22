@@ -1,0 +1,11 @@
+package keytree
+
+import . "github.com/yspoof/templstack/rx"
+
+// SiblingA declares a key SiblingB declares too, each in its own render:
+// fine.
+//
+//templstack:page
+templ SiblingA() {
+	@shown(Query(ctx, "tab", 1))
+}

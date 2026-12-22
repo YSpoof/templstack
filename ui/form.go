@@ -32,6 +32,9 @@ type form struct {
 	// (TimeLimit), -1 for none, 0 for the default; its marker carries it.
 	timeLimit int64
 	direct    *DirectUpload
+	// hookLimit is the time limit of the answer of each hook of its direct
+	// uploads (DirectUpload's HookLimit), as timeLimit holds it.
+	hookLimit int64
 	// action is the address the form posts to from every page (Action),
 	// "" for the page's own.
 	action string
@@ -129,8 +132,9 @@ func NewForm[T any](name string, fn func(cx *Cx, in T) error, opts ...FormOption
 	}
 	limit, direct, refreshes := formOptions(name, fields, opts)
 	timeLimit := limitMillis("form", name, limitsAmong(opts))
+	hookLimit := direct.hookMillis(name)
 	action := actionOf(name, opts)
-	f := &form{typ: typ, fields: fields, sensitive: render.SensitiveFields(fields), limit: limit, timeLimit: timeLimit, direct: direct, action: action, refreshes: refreshes, run: func(cx *Cx, in reflect.Value) error {
+	f := &form{typ: typ, fields: fields, sensitive: render.SensitiveFields(fields), limit: limit, timeLimit: timeLimit, direct: direct, hookLimit: hookLimit, action: action, refreshes: refreshes, run: func(cx *Cx, in reflect.Value) error {
 		return fn(cx, in.Interface().(T))
 	}}
 	registerForm(name, f)

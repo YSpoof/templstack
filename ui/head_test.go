@@ -143,7 +143,7 @@ func TestHeadAttribute(t *testing.T) {
 	rec := httptest.NewRecorder()
 	route(func(*http.Request) templ.Component { return noPage },
 		oneErrorPage(func(*http.Request) templ.Component { return layoutPage("Missing", "gone") }),
-	).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	).ServeHTTP(rec, htmlRequest(http.MethodGet, "/"))
 	if m := headAttr.FindStringSubmatch(rec.Body.String()); rec.Code != 404 || m == nil || m[1] != digests[0] {
 		t.Errorf("error page: %d %q, want 404 and digest %s", rec.Code, rec.Body.String(), digests[0])
 	}

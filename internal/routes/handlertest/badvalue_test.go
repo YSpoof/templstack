@@ -103,7 +103,7 @@ func TestBadHandlerValueAnswersAsUnknown(t *testing.T) {
 func TestEscapedSlashSegmentNamesNothing(t *testing.T) {
 	h := realhandler.Handler()
 	const target = "/admin/files/a/%2F"
-	if s, b, _ := badValueSend(h, http.MethodGet, target, "-", "X-Refuse", "admin", "X-Status", "403"); s != http.StatusForbidden || !strings.Contains(b, "admin oops 403") {
+	if s, b, _ := badValueSend(h, http.MethodGet, target, "text/html", "X-Refuse", "admin", "X-Status", "403"); s != http.StatusForbidden || !strings.Contains(b, "admin oops 403") {
 		t.Errorf("refused by admin's middleware: %d %q", s, b)
 	}
 	if s, b, _ := badValueSend(h, http.MethodGet, target, "text/html"); s != http.StatusNotFound || !strings.Contains(b, "admin oops 404") {

@@ -99,6 +99,37 @@ func (o *Output) Pages() []Page {
 	return out
 }
 
+// Chain is a function the tree renders inside its layouts, in a render
+// of its own: a page, or an error page, which renders in place of a page.
+// Each is named by its package's import path: example.com/app/posts.Index.
+type Chain struct {
+	Component string
+	Layouts   []string // outermost first
+}
+
+// Chains returns the tree's pages and error pages, each with its layouts.
+func (o *Output) Chains() []Chain {
+	chain := func(f *fn, layouts []*fn) Chain {
+		c := Chain{Component: f.dir.ImportPath + "." + f.name}
+		for _, l := range layouts {
+			c.Layouts = append(c.Layouts, l.dir.ImportPath+"."+l.name)
+		}
+		return c
+	}
+	var out []Chain
+	for _, r := range o.routes {
+		if r.page.kind == pageKind {
+			out = append(out, chain(r.page, r.layouts))
+		}
+	}
+	for _, d := range o.tree.dirs {
+		if d.errorPage != nil {
+			out = append(out, chain(d.errorPage, o.tree.layouts(d)))
+		}
+	}
+	return out
+}
+
 // views returns the line of TreeSpec.Views when Config.Views asks for it:
 // the pattern of each route of a page (both of a page with an optional or
 // rest parameter, with its tail and without) and its component, whose view

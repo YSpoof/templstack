@@ -275,6 +275,7 @@ var eventMethods = map[string]string{
 	"ClientWidth": "clientWidth", "ClientHeight": "clientHeight",
 	"ClientX": "clientX", "ClientY": "clientY", "PageX": "pageX", "PageY": "pageY",
 	"PointerType": "pointerType", "Button": "button", "Buttons": "buttons",
+	"CtrlKey": "ctrlKey", "ShiftKey": "shiftKey", "AltKey": "altKey", "MetaKey": "metaKey",
 }
 
 // eventReceiver names the event parameter of the root literal, the only

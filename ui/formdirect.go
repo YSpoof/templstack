@@ -87,6 +87,13 @@ type DirectUpload struct {
 	// that crosses complete, a visitor replaying the request): do nothing
 	// unless the upload is still pending. A panic is logged.
 	Abort func(cx *Cx, ref string)
+	// HookLimit is how long the browser waits for the answer of each
+	// begin, sign and complete: 0 for the default 30 seconds, NoLimit for
+	// none, else from 1ms to about 24.8 days in whole milliseconds, as
+	// TimeLimit takes it (another value panics, naming the form). A hook
+	// without an answer within it fails its file, as a part that failed for
+	// good does. The abort, sent with keepalive, has no limit.
+	HookLimit time.Duration
 }
 
 // Direct makes the stored file fields of a form's input (StoredFile,
@@ -124,6 +131,15 @@ func directOption(name string, fields map[string]render.FormField, directs []*Di
 		fail("ui.Direct: Begin, Complete and Abort are required, Sign is optional")
 	}
 	return d
+}
+
+// hookMillis returns the hook limit of d, the hooks of the form name, as
+// it travels (limitAsSent), 0 for the default and without d.
+func (d *DirectUpload) hookMillis(name string) int64 {
+	if d == nil || d.HookLimit == 0 {
+		return 0
+	}
+	return limitAsSent(d.HookLimit, "form", name, "ui.DirectUpload's HookLimit "+d.HookLimit.String())
 }
 
 // Sealed tokens: "ts1." + the payload's JSON in unpadded base64url + "." +

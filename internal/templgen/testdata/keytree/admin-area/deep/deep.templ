@@ -1,0 +1,13 @@
+package deep
+
+import . "github.com/yspoof/templstack/rx"
+
+// Deep declares the admin layout's key, which is not around it: fine; and
+// the root layout's snapshot key: refused.
+//
+//templstack:page
+templ Deep() {
+	{{ filter := Query(ctx, "filter", "") }}
+	{{ draft := Snapshot(ctx, "draft", "") }}
+	<p>{ filter.Get() } { draft.Get() }</p>
+}

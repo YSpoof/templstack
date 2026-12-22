@@ -2871,7 +2871,10 @@ answer or the page's start-up waits for) SHALL end: with its answer; silently
 when its page is released, a newer request of the same target supersedes it,
 or the application cancels it; or after its time limit with the reason
 `timeout`, through the path a `network` failure takes (`Failed()`,
-`templstack:error`, the pending state ended). A `timeout` SHALL report status
+`templstack:error`, the pending state ended), but for a hook of direct uploads,
+which past its limit fails its file as a part that failed for good does, with
+the field's error, `Failed()` empty and no event (capability `direct-uploads`,
+"Hook requests have a time limit"). A `timeout` SHALL report status
 0 whatever arrived before it, a body that never ended included: the answer
 did not arrive whole. It SHALL NEVER be sent again by the runtime: its outcome
 is unknown, as `network`'s is for a call or a submission, and the server may
@@ -3149,9 +3152,12 @@ re-armed by every progress, and the answer's wait once the body is sent),
 direct-upload hooks and their parts' stall, and a shard answer's wait for its
 code modules. A request that lapses SHALL fail as the uncapped one does: the
 reason `timeout`, status 0, `templstack:error` with the kind, the name, status
-0 and reason `timeout`, the request aborted. A declared limit below the cap
-SHALL stay, `ui.NoLimit` SHALL stay unlimited and set no timer, and without
-the option the default of 30 seconds and every declared limit SHALL hold. The
+0 and reason `timeout`, the request aborted; a direct-upload hook that lapses
+fails its file as it does uncapped, with the field's error, `Failed()` empty
+and no event ("Hook requests have a time limit" of `direct-uploads`). A
+declared limit below the cap SHALL stay, `ui.NoLimit` SHALL stay unlimited and
+set no timer, a hook waiting `min(its form's HookLimit, cap)`, and without the
+option the default of 30 seconds and every declared limit SHALL hold. The
 cap acts where a timer is armed and never on the wire: the limits the server
 writes are not changed.
 
@@ -3189,7 +3195,11 @@ writes are not changed.
 
 #### Scenario: A direct-upload hook that never answers
 - **WHEN** a cap of 250 ms is on and the begin hook of a direct upload never answers
-- **THEN** the hook has one timer of 250 ms and none of 30 s, the submission is pending at 249 ms, and at 250 ms it fails with `Failed()` `timeout` and the event `{ kind: "form", name: "post", status: 0, reason: "timeout" }` (`browser` `limit.cap.test.mjs`: `a direct-upload hook that never answers fails the submission with timeout at the cap`)
+- **THEN** the hook has one timer of 250 ms and none of 30 s, the submission is pending at 249 ms, and at 250 ms the file fails: `Pending()` is false, the field `Cover` shows `could not be uploaded`, `Failed()` is empty and no `templstack:error` is dispatched (`browser` `limit.cap.test.mjs`: `a direct-upload hook that never answers fails its file at the cap`)
+
+#### Scenario: A hook's declared limit under a cap
+- **WHEN** a cap of 250 ms is on and the begin hook of a form whose marker ends with the hook limit `120000`, and in another run `100`, never answers
+- **THEN** the hook has one timer of 250 ms for the first and of 100 ms for the second, the file fails at that moment and not before, with the field's error `could not be uploaded` and no event (`browser` `formDirect.limit.test.mjs`: `under a test's cap of 250 ms a hook limit of 120000 ms fails its file at 250 ms`, `under a test's cap of 250 ms a hook limit of 100 ms fails its file at 100 ms`)
 
 #### Scenario: A shard answer's wait for a code module
 - **WHEN** a cap of 250 ms is on and a shard's answer names a code module whose import takes 1000 ms

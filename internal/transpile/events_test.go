@@ -30,6 +30,7 @@ func TestEventSources(t *testing.T) {
 		"targetMatches":      `(count) => (e) => { if (e.targetMatches("button, a")) { count.set(1n); } }`,
 		"targetData":         `(label) => (e) => { label.set(e.targetData("li[data-key]", "track-id2")); }`,
 		"pointerFacts":       `(count) => (e) => { if ((e.pointerType() === "pen")) { count.set($.add(e.button(), e.buttons())); } }`,
+		"modifiedClick":      `(count) => (e) => { if (((((e.targetMatches("a") && (!e.ctrlKey())) && (!e.metaKey())) && (!e.shiftKey())) || e.altKey())) { count.set(1n); } }`,
 		"longPressDown":      `(held, flag) => (e$, run$) => { held.set(true); $.after(run$, 1, 600, () => { if (held.get()) { flag.set(true); } }); }`,
 		"longPressUp":        `(held) => () => { held.set(false); }`,
 		"pointer":            `(count) => (e) => { count.set($.add($.add($.add(e.clientX(), e.clientY()), e.pageX()), e.pageY())); }`,

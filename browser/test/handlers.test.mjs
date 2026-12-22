@@ -168,6 +168,41 @@ test("the event view reads the pointer type and buttons", () => {
   assert.equal(eventView(null, { buttons: NaN }).buttons(), 0n);
 });
 
+// Requirement "Modifier keys of the event": ctrlKey, shiftKey, altKey and
+// metaKey as booleans, read once, false where the event has none or a
+// value that is not the boolean true.
+test("the event view reads the modifier keys", () => {
+  let reads = 0;
+  const event = {
+    get ctrlKey() {
+      reads++;
+      return true;
+    },
+    shiftKey: true,
+    altKey: false,
+  };
+  const view = eventView(null, event);
+  assert.equal(reads, 0);
+  assert.deepEqual([view.ctrlKey(), view.shiftKey(), view.altKey(), view.metaKey(), view.ctrlKey()], [true, true, false, false, true]);
+  assert.equal(reads, 1);
+  const key = eventView(element({}), { key: "a", shiftKey: true });
+  assert.deepEqual([key.ctrlKey(), key.shiftKey(), key.altKey(), key.metaKey()], [false, true, false, false]);
+  const change = eventView(null, { type: "change" });
+  assert.deepEqual([change.ctrlKey(), change.shiftKey(), change.altKey(), change.metaKey()], [false, false, false, false]);
+  const forged = eventView(null, { ctrlKey: "yes", shiftKey: 1, altKey: {}, metaKey: [true] });
+  assert.deepEqual([forged.ctrlKey(), forged.shiftKey(), forged.altKey(), forged.metaKey()], [false, false, false, false]);
+});
+
+// A getter that throws is not caught, as the other members of the event.
+test("the event view lets a modifier getter that throws throw", () => {
+  const view = eventView(null, {
+    get ctrlKey() {
+      throw new Error("hostile");
+    },
+  });
+  assert.throws(() => view.ctrlKey(), /hostile/);
+});
+
 // Requirement "Data of the matched element": the data attribute of the
 // element targetMatches matches, "" without a match or the attribute.
 test("targetData reads a data attribute of the element targetMatches matches", () => {

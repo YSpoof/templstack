@@ -28,7 +28,8 @@ func TestFeed(t *testing.T) {
 
 // TestSwatch: the image is SVG, and a value its type refuses answers exactly
 // as a path that names nothing under /swatches: the error page Missing with
-// 404 for a request without Accept, the plain 404 for Accept: */*.
+// 404 for a document load (Get sends Accept: text/html), the plain 404 for
+// Accept: */*.
 func TestSwatch(t *testing.T) {
 	c := uitest.New(t, Handler())
 	response := c.Get("/swatches/e8590c")

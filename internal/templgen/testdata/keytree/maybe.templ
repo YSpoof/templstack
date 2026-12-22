@@ -1,0 +1,12 @@
+package keytree
+
+import . "github.com/yspoof/templstack/rx"
+
+// Maybe declares the layout's key where it may not run, and a key the
+// layout declares under a condition: fine.
+//
+//templstack:page
+templ Maybe() {
+	@maybe(true)
+	@shown(Query(ctx, "maybe", 1))
+}

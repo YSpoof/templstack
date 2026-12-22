@@ -61,6 +61,11 @@ var EventCases = map[string]any{
 			count.Set(e.Button() + e.Buttons())
 		}
 	},
+	"modifiedClick": func(e rx.Event) {
+		if e.TargetMatches("a") && !e.CtrlKey() && !e.MetaKey() && !e.ShiftKey() || e.AltKey() {
+			count.Set(1)
+		}
+	},
 	// The long press of docs/expressions.md: on.PointerDown sets held and
 	// starts a timer that reads it, on.PointerUp clears it.
 	"longPressDown": func() {

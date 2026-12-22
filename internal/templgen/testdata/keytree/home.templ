@@ -1,0 +1,10 @@
+package keytree
+
+import . "github.com/yspoof/templstack/rx"
+
+// Home declares the layout's key with its type: refused.
+//
+//templstack:page
+templ Home() {
+	@shown(Query(ctx, "page", 1))
+}

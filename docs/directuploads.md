@@ -66,6 +66,12 @@ func save(cx *ui.Cx, in Post) error { /* attach in.Cover.Ref, once */ }
   whose URL answered 403 (expired).
 - `Complete(cx, ref, tags)` runs once every part answered 2xx. Check the
   real size at the store here (S3: `ListParts` or `HeadObject`).
+- `HookLimit`, optional, is how long the browser waits for the answer of
+  each `begin`, `sign` and `complete`: 0 for the default 30 s, `ui.NoLimit`
+  for none, else from 1 ms to 2^31-1 ms in whole milliseconds, as
+  `ui.TimeLimit` takes it (`docs/timelimits.md`); another value panics at
+  start, naming the form. `ui.TimeLimit` on the form sets the wait for the
+  form's own answer only. The `abort` hook has no limit.
 - `Abort(cx, ref)` is best effort: a cancel, a part that failed for good, the
   page left. It can arrive for an upload already completed (a cancel that
   crosses complete, a visitor replaying the request): do nothing unless the
@@ -120,6 +126,26 @@ func failedText(code string) string {
 
 Called as `@kit.Upload(post, "post")` inside `<form { post.Attrs()... }>`.
 
+A `Complete` that may pass 30 s, such as one that completes a multipart
+upload of hundreds of parts at a slow store and then checks its size, gets
+a longer `HookLimit`:
+
+```go
+var archive = ui.NewForm("backups.archive", saveArchive, ui.Direct(ui.DirectUpload{
+	Begin:     beginArchive,
+	Sign:      signArchive,
+	Complete:  completeAndCheckSize, // up to a minute at the store
+	Abort:     abortArchive,
+	HookLimit: 3 * time.Minute,
+}))
+```
+
+`Abort` can arrive while `Complete` still runs for the same ref: a
+`complete` whose limit passed in the browser is followed at once by
+`abort`, and the server's `Complete` goes on. Make the two safe against
+each other per ref: serialize them, or let `Abort` do nothing once
+`Complete` has begun.
+
 ## What the runtime does
 
 At submit, not when a file is chosen:
@@ -141,16 +167,34 @@ At submit, not when a file is chosen:
    the part for good.
 4. When every part of a file answered, `complete`; its answer is a stored
    token, sealed by the framework. `begin`, `sign` and `complete` each wait
-   30 s for their answer; past it the submission fails with `timeout`
-   (`docs/timelimits.md`).
+   `HookLimit`, 30 s by default, for their answer read whole; one without
+   an answer by then, or whose request or answer's body fails at the
+   network, fails its file as a part that failed for good does (below). A
+   hook whose limit passed is never sent again. A `sign` asked ahead, while
+   the parts before still upload, that is lost at the network is asked
+   again: one `sign` per file is under way at a time, and each try of a
+   part asks again, at most once, when it starts with fewer than 4 URLs
+   left or waits for its own; a lost `sign` that a part waits for fails the
+   file. A redirect is an answer: it fails the submission (below).
 5. The form is sent URL-encoded, each file replaced by its stored token; the
    answers are handled as for any form. `Progress()` is 1 while it loads.
 
-A part failed for good, a missing collected header, or a 400 of `sign` or
-`complete` aborts the uploads begun and shows on the field the text
-`begin` answered for that file, `could not be uploaded` by default; a 400
-of `begin` itself, which only a request no browser sends for a real file
-gets (below), shows that English text. A missing collected header also
+A part failed for good, a missing collected header, a 400 of `sign` or
+`complete`, or one of them without an answer, aborts the uploads begun and
+shows on the field the text `begin` answered for that file, `could not be
+uploaded` by default; a 400 of `begin` itself, which only a request no
+browser sends for a real file gets (below), or a `begin` without an
+answer, shows the text the page's table carried for that field: where
+`ui.ProblemText` words `ui.UploadFailed` otherwise than the default for
+the page's request, a page that places the form (`ref.FormRef`), or whose
+view renders it in the browser, writes those words in its table (member
+`u`, `[FORM, FIELD, TEXT]`), shown as text, never HTML; a page whose words
+are the default writes nothing. The submission then ends as one with field errors: `Failed()` is
+`""` and no `templstack:error` is sent. Any other answer of a hook (a 500,
+a 403, a 404, another build's 412) fails the submission with `Failed()`
+`status N` (`stale page` for a 412) and `templstack:error`, the field
+empty; a redirect (a 3xx, such as a proxy's to a sign-in page) with
+`redirect refused` and status 0; the uploads begun are aborted. A missing collected header also
 logs a console error naming the CORS fix. That text, `needs JavaScript to
 upload` and `expired: choose the file again` below are the English
 defaults: `ui.ProblemText` words them on the server (`docs/formfields.md`,
@@ -218,7 +262,9 @@ replica cannot be completed or submitted on another.
   request cost the store a create and an abort.
 - **Unfinished uploads**: a lifecycle rule at the store
   (`AbortIncompleteMultipartUpload`), and a sweep of assets completed but
-  never saved after some hours. Saving after a validation failure must be
+  never saved after some hours. A `begin` that got no answer in the
+  browser may still have created the upload at the store: the browser
+  never learnt its ref, so nothing aborts it but that rule. Saving after a validation failure must be
   safe to repeat: the next submit sends the same references.
 
 ## Enforced, and left to the application

@@ -1,0 +1,21 @@
+package keyreturn
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Guarded declares one key twice after a return that may run: both run or
+// neither, so it is refused.
+templ Guarded() {
+	{{ if ui.Request(ctx) == nil { return nil } }}
+	@shown(Query(ctx, "k", 1))
+	@shown(Query(ctx, "k", 1))
+}
+
+// shown shows its signal in a text.
+templ shown(p Signal[int]) {
+	<p>{ strconv.Itoa(p.Get()) }</p>
+}

@@ -1,0 +1,11 @@
+package keytree
+
+import . "github.com/yspoof/templstack/rx"
+
+// Failed renders inside the layout in place of a page: its declaration of
+// the layout's key is refused.
+//
+//templstack:error
+templ Failed(status int) {
+	@shown(Query(ctx, "page", status))
+}

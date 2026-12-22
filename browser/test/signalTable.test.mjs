@@ -12,8 +12,13 @@ const { token } = data;
 
 test("accepted tables are read whole", () => {
   for (const c of data.accepted) {
-    const { signals, forms, resources, descriptors, outcome } = parseTable(c.data);
+    const { signals, forms, resources, descriptors, outcome, uploads } = parseTable(c.data);
     assert.deepEqual([...signals.values()], c.table.s ?? [], c.name);
+    assert.deepEqual(
+      [...uploads].flatMap(([form, texts]) => [...texts].map(([field, text]) => [form, field, text])),
+      c.table.u ?? [],
+      c.name,
+    );
     assert.deepEqual([...descriptors.values()], c.table.d ?? [], c.name);
     const o = c.table.o?.[0];
     assert.deepEqual(outcome, o === undefined ? null : { name: o[0], key: o[1], texts: o[2], input: o[3] }, c.name);

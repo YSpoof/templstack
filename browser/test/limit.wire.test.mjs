@@ -126,3 +126,29 @@ test("a table comment's procedures and forms without a limit read as none", () =
     assert.throws(() => procedureEntry(["a", "drop", bad]), /procedure expected/, String(bad));
   }
 });
+
+// The tables of internal/render/formdeschooklimit_test.go: a direct form's
+// hook limit (ui.DirectUpload's HookLimit) is the tenth member, read as a
+// form's own limit is; a malformed one fails the table.
+const hookComment = '{"d":[["fh",false,0,["Cover"],null,null,null,null,null,0],["gh",false,0,["Cover"],null,null,null,300,"/a",120000]]}';
+
+test("a table comment's direct forms read their hook limit: none, declared", () => {
+  const descriptors = parseTable(hookComment).descriptors;
+  assert.deepEqual(
+    ["fh", "gh"].map((name) => wordLimit(markerEntry(descriptors.get(name), "").at(9))),
+    [noTimeLimit, 120000],
+  );
+  assert.deepEqual(
+    ["fh", "gh"].map((name) => markerEntry(descriptors.get(name), "").slice(7, 9)),
+    [
+      [null, null],
+      [300, "/a"],
+    ],
+  );
+  for (const bad of ["-1", "1.5", "2147483648", '"5"', "null", "5,1"]) {
+    assert.throws(() => parseTable(`{"d":[["f",false,0,["Cover"],null,null,null,null,null,${bad}]]}`), /malformed form descriptor/, bad);
+  }
+  for (const bad of ['-1,null,5', 'null,"a",5', "null,1,5"]) {
+    assert.throws(() => parseTable(`{"d":[["f",false,0,["Cover"],null,null,null,${bad}]]}`), /malformed form descriptor/, bad);
+  }
+});

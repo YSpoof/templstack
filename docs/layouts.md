@@ -183,7 +183,13 @@ region's handler stops after it. A layout's run goes on across region swaps.
 A layout's block (an `if`, `for` or `switch` over state, `docs/structure.md`)
 keeps its rows across them; a page's block starts again with its page. Storage signals are one signal per key for the
 whole page; URL state and snapshots are registered by the part that declared
-them. A layout's call or form whose redirect is shown by a region swap
+them, and a key of either is declared once in a page and its layouts: one a
+layout and a page under it both declare exactly once fails generation
+(`docs/urlstate.md`). Generation does not see a declaration that may not run,
+a key declared through a component of another package, pages and layouts
+written as Go functions, or a tree generated one directory at a time without
+its root:
+the render decides there. A layout's call or form whose redirect is shown by a region swap
 dispatches its events, as when the page is replaced.
 
 ## A layout's shards

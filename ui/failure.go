@@ -32,7 +32,9 @@ type Failure struct {
 	// Status is the status of the answer: 500; for an error page the status
 	// it was rendered for; 200 for a stream that ends with its fail frame;
 	// for a panic of the function given to ProblemText the status of the
-	// answer that carries the default text (422, or 200 for an upload).
+	// answer that carries the default text (422, or 200 for an upload), 0
+	// while a page renders the words of a direct form, which no answer
+	// carries.
 	// For a request a middleware handed on twice it is 500, though the
 	// first run's answer stands.
 	Status int

@@ -44,7 +44,8 @@ func TestLegacy(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		answer := client.Do(&http.Request{Method: c.method, URL: u, Header: http.Header{}})
+		// A browser's request: Accept names HTML, so a 404 shows the error page.
+		answer := client.Do(&http.Request{Method: c.method, URL: u, Header: http.Header{"Accept": {"text/html"}}})
 		got := answer.Body
 		if c.status == http.StatusTemporaryRedirect {
 			got = answer.Header.Get("Location")

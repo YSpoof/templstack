@@ -90,6 +90,10 @@ test("the marker grows only as far as the form needs", () => {
   assert.deepEqual(markerEntry(["f", true, 5, null, null, null, null], ""), ["f", 5]);
   assert.deepEqual(markerEntry(["f", false, 0, null, null, [], null], ""), ["f", 0, "", [], [], []]);
   assert.deepEqual(markerEntry(["f", false, 0, null, null, null, []], "k"), ["f", 0, "k", [], [], [], []]);
+  // A hook limit (ui.DirectUpload's HookLimit) is the tenth member, the
+  // time limit and the action null before it for the default and none.
+  assert.deepEqual(markerEntry(["f", false, 0, ["Cover"], null, null, null, null, null, 5], ""), ["f", 0, "", ["Cover"], [], [], [], null, null, 5]);
+  assert.deepEqual(markerEntry(["f", false, 0, ["Cover"], null, null, null, 300, "/a", 0], "k"), ["f", 0, "k", ["Cover"], [], [], [], 300, "/a", 0]);
 });
 
 test("templ.Raw goes in unescaped; a script element is reported once in development", () => {
@@ -243,7 +247,10 @@ test("a descriptor's action is a same-origin path", () => {
   assert.equal(problem([...head, 2 ** 31 - 1]), null);
   assert.notEqual(problem([...head, 2 ** 31, "/"]), null);
   assert.notEqual(problem([...head, 2 ** 31]), null);
-  for (const d of [[...head, null], [...head, null, "//evil.test/"], [...head, null, "/\\evil.test"], [...head, null, "https://evil.test/"], [...head, null, "/a#b"], [...head, null, 5], [...head, -2, "/"], [...head, null, "/", 1]]) {
+  // A hook limit (ui.DirectUpload's HookLimit) is a tenth member.
+  assert.equal(problem([...head, null, "/", 1]), null);
+  assert.equal(problem([...head, null, null, 0]), null);
+  for (const d of [[...head, null], [...head, null, "//evil.test/"], [...head, null, "/\\evil.test"], [...head, null, "https://evil.test/"], [...head, null, "/a#b"], [...head, null, 5], [...head, -2, "/"], [...head, null, "/", -1], [...head, null, "/", 1, 2], [...head, null, null], [...head, null, "/", null]]) {
     assert.notEqual(problem(d), null, JSON.stringify(d));
   }
 });
