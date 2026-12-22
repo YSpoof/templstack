@@ -1,0 +1,15 @@
+package slash
+
+// Note is the page for /note/: it shows the form Same, whose action is the
+// address as the tree spells it, and the form Other, whose action differs
+// by the final slash alone.
+//
+//templstack:page
+templ Note() {
+	<form id="same" { Same.Attrs()... }>
+		<input name="Text" value="x"/>
+	</form>
+	<form id="other" { Other.Attrs()... }>
+		<input name="Text" value="x"/>
+	</form>
+}

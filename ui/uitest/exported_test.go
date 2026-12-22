@@ -37,6 +37,8 @@ var exported = []string{
 	"Answer.Status int",
 	"Answer.Stayed func() (stayed, keepValues bool)",
 	"Answer.Viewed func() bool",
+	"CapTimeLimits func(t testing.TB, d time.Duration)",
+	"CapTimeLimitsForProcess func(d time.Duration)",
 	"Client struct",
 	"Client.Call func(proc any, args ...any) *Answer",
 	"Client.Cookie func(name string) string",
@@ -65,6 +67,7 @@ var exported = []string{
 	"Client.Submit func(page string, form any, values url.Values, options ...SubmitOption) *Answer",
 	"Client.ViewNavigate func(from *Answer, path string, reads ...PageRead) *Answer",
 	"Client.With func(t testing.TB) *Client",
+	"DeclaredTimeLimits func() []TimeLimit",
 	"Direct func(field, filename string, content []byte) SubmitOption",
 	"Embedded func[T any](page *Answer, resource any, args ...any) (T, bool)",
 	"Emits struct",
@@ -113,6 +116,10 @@ var exported = []string{
 	"StoredAsText func(field, text string) SubmitOption",
 	"StoredExpired func(field, ref, name, typ string, size int64) SubmitOption",
 	"SubmitOption struct",
+	"TimeLimit struct",
+	"TimeLimit.Kind string",
+	"TimeLimit.Limit time.Duration",
+	"TimeLimit.Name string",
 	"Value func[R any](a *Answer) R",
 }
 

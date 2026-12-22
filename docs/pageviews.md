@@ -51,7 +51,7 @@ served without views.
   ignored (but for an `ssr=false` page) and such a `POST` is answered as
   without it (405 for a page without a form). `docs/securityanswers.md`
   lists its checks, and `uitest.PageData` sends it in tests, which turn
-  it on and restore it (`docs/testing.md`).
+  it on and restore it (`docs/testingfeatures.md`).
 
 Every page has a page region, inside its layouts or the framework's default
 document (`docs/layouts.md`); `templstack generate -explain ./examples`

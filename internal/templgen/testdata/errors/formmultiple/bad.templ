@@ -1,0 +1,24 @@
+package formmultiple
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Bad(kind string, locked bool, n float64) {
+	{{ show := State(ctx, false) }}
+	<select multiple if kind != "" { disabled } { prefs.Field("Tags")... }><option value="a" selected>a</option></select>
+	<select multiple disabled?={ len(kind) > 0 } { prefs.Field("Tags")... }><option value="a" selected>a</option></select>
+	<select multiple disabled?={ show.Get() } { prefs.Field("Tags")... }><option value="a" selected>a</option></select>
+	<select multiple disabled { prefs.Field("Tags")... }><option value="a" selected>a</option></select>
+	<select multiple disabled?={ locked } { prefs.Field("Tags")... }><option value="a" selected>a</option></select>
+	<select multiple disabled?={ can(ctx, "edit") } { prefs.Field("Tags")... }><option value="a">a</option></select>
+	<select multiple { prefs.Field("Tags")... }><option value="a" selected disabled?={ can(ctx, "x") }>a</option></select>
+	<select multiple { prefs.Field("Tags")... }><option value="a" selected if locked { disabled }>a</option></select>
+	<select multiple { prefs.Field("Tags")... }><option value="a" disabled?={ can(ctx, "x") }>a</option></select>
+	<select multiple { prefs.Field("Tags")... }><option value={ n }>a</option></select>
+	<select multiple { prefs.Field("Tags")... }><option>{ kind } { kind }</option></select>
+	<select multiple { prefs.Field("Tags")... }><option>{ label(kind) }</option></select>
+	<select multiple { prefs.Field("Tags")... }><option if locked { value="a" }>a</option></select>
+	<select { prefs.Field("One")... }><option value={ n }>a</option></select>
+	<select { prefs.Field("One")... }><option>{ kind } { kind }</option></select>
+	<select { prefs.Field("One")... }><option>{ label(kind) }</option></select>
+	<select { prefs.Field("One")... }><option if locked { value="a" }>a</option></select>
+}

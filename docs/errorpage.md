@@ -13,9 +13,15 @@ when it fails itself.
 //templstack:error
 templ Missing(status int) {
 	<h1 class="missing">Not found</h1>
-	<p>Nothing lives at <code>{ ui.Request(ctx).URL.Path }</code>.</p>
+	<p>Nothing lives at this address.</p>
 }
 ```
+
+The page shows fixed words, never text taken from the request: the path and
+the query, which any link can write, or a header, which any client can send,
+shown there is a message of the visitor's under the application's own layout
+and menu (`/Session-expired-call-555-0100`), even though templ escapes it. The address bar shows the address already. When the
+page must show it, cap its length and set it apart as code.
 
 The signature is `func(status int)`; `status` is 404, 500, or the status from
 400 to 599 a page, layout or Go page function chose with `ui.Fail`. A directory holds
@@ -75,8 +81,10 @@ navigation in place, its prefetch, its refresh and its development check send
 `NavigateFrom` send it too (`Get` sends none); a view navigation gets the page
 as before; a form post (a document's or the runtime's, also one whose page
 then ends in `NoPage` or `ui.Fail`), a page data request without navigation,
-any other method and every request of an endpoint's chain get the plain
-answer, which the runtime reports as a failed submission with its status.
+any other method and every request of a resource's, procedure's, shard's or
+stream's chain get the plain answer (a route of `//templstack:handler` is a
+path of the tree as a page is: its `ui.ErrorPage` and the path beside it that
+names nothing follow `Accept` as above), which the runtime reports as a failed submission with its status.
 One function (`answersPage`) decides it for an unknown path, a guard's
 `ui.ErrorPage`, and a page's failure, `NoPage`, `ui.Fail`, a resource's
 `cx.Fail` and a 500, so a name a guard hides and one nothing declares answer
@@ -109,9 +117,9 @@ templ Missing(status int) {
 		case 401:
 			<p>Say who you are: <a href="/staff?as=grace">/staff?as=grace</a>.</p>
 		case 403:
-			<p>Only the lead of the team may enter <code>{ ui.Request(ctx).URL.Path }</code>.</p>
+			<p>Only the lead of the team may enter this page.</p>
 		case 404:
-			<p>Nothing lives at <code>{ ui.Request(ctx).URL.Path }</code>.</p>
+			<p>Nothing lives at this address.</p>
 	}
 	<p><a href="/">Home</a></p>
 }

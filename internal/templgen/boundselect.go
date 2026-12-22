@@ -1,10 +1,12 @@
 package templgen
 
 import (
+	"cmp"
 	"go/ast"
 	"go/token"
 	"go/types"
 	"html"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -30,35 +32,72 @@ import (
 // and writes {{ templstackref.OpenSelectRef(ctx) }} before the select's
 // children and {{ templstackref.CloseSelectRef(ctx) }} after them, between
 // which the render's state (render.Context.Bound) holds the value the
-// binding recorded. A bound textarea whose template writes no content gets
-// { templstackref.BoundTextRef(ctx) }: the value, once, as text. An option
+// binding recorded. A multiple select with a form's Field, written
+// multiple outside a condition, gets
+// {{ templstackref.OpenMultipleRef(ctx, disabled) }} instead: its options
+// mark every text sent, and the selected their author writes, given
+// { templstackref.MultipleInitialRef(ctx, on, disabled)... }, stays while
+// no outcome shows, or the option is disabled; disabled is the condition of
+// the select's own disabled (implicitPass.disabled), read only when an
+// option writes selected of its own, else false. A bound textarea whose template
+// writes no content gets { templstackref.BoundTextRef(ctx) }: the value,
+// once, as text. An option
 // a component makes is the component's: it writes OptionValue itself.
 
 // insertColumn is where the source map places the code the pass inserts:
 // beyond prefixColumn's range, a column of its own for each insertion.
 const insertColumn = 2 * prefixColumn
 
-// The selects whose options the pass marks: one bound by a binding, and
-// one with a form's Field and no binding, whose options keep the selected
-// their author writes, the form's initial value, until a submission sent
-// one (OptionInitialRef).
+// The selects whose options the pass marks: one bound by a binding; one
+// with a form's Field and no binding, whose options keep the selected their
+// author writes, the form's initial value, until a submission sent one
+// (OptionInitialRef); and a multiple one with a form's Field and no
+// binding, whose options keep it until the page shows an outcome of the
+// form, which marks every option sent (OpenMultipleRef).
 const (
 	boundSelect = 1 + iota
 	formSelect
+	formMultiple
 )
 
 // selectKind returns which select the element n is whose options the pass
-// marks, or 0: none, also a multiple one, which a binding does not take.
+// marks, or 0: none, also a multiple one with a binding, which does not
+// take it, or whose multiple is written by a condition.
 func (p *implicitPass) selectKind(n *parser.Element) int {
 	switch {
-	case !strings.EqualFold(n.Name, "select") || hasAttr(n.Attributes, "multiple"):
+	case !strings.EqualFold(n.Name, "select"):
 		return 0
+	case hasAttr(n.Attributes, "multiple"):
+		if slices.ContainsFunc(n.Attributes, plainMultiple) && !p.binds(n.Attributes) && p.formField(n.Attributes) {
+			return formMultiple
+		}
 	case p.binds(n.Attributes):
 		return boundSelect
 	case p.formField(n.Attributes):
 		return formSelect
 	}
 	return 0
+}
+
+// selectAttrs returns the attributes of the element n, a select, as the
+// template writes them, before the pass makes a reactive one a spread: what
+// the disabled of a form's multiple select is read from (boundContent);
+// nil for another element.
+func selectAttrs(n *parser.Element) []parser.Attribute {
+	if !strings.EqualFold(n.Name, "select") {
+		return nil
+	}
+	return slices.Clone(n.Attributes)
+}
+
+// plainMultiple reports whether a writes multiple always: multiple, or
+// multiple="…", outside a condition.
+func plainMultiple(a parser.Attribute) bool {
+	switch a.(type) {
+	case *parser.BoolConstantAttribute, *parser.ConstantAttribute:
+		return attrName(a) == "multiple"
+	}
+	return false
 }
 
 // formField reports whether attrs spread the Field of a ui.Form.
@@ -82,16 +121,26 @@ func (p *implicitPass) formField(attrs []parser.Attribute) bool {
 	return false
 }
 
-// boundContent writes what the binding of the element n adds to its
-// children, once the pass went through them: the open and the close of a
-// bound select; the value of a bound textarea without content, and one
-// line feed before the content of one with content, which the HTML parser
-// drops after <textarea>, so a content that starts with a line break keeps
-// it.
-func (p *implicitPass) boundContent(n *parser.Element, bound bool) {
+// boundContent writes what the binding of the element n, a select of kind
+// (selectKind) or else, adds to its children, once the pass went through
+// them: the open and the close of a bound select, a form's multiple one's
+// with the condition of its disabled, read from attrs, its attributes as
+// written, when initials, some option of it writes selected of its own
+// (MultipleInitialRef), else false; the value of a bound textarea without
+// content, and one line feed before the content of one with content, which
+// the HTML parser drops after <textarea>, so a content that starts with a
+// line break keeps it.
+func (p *implicitPass) boundContent(n *parser.Element, kind int, attrs []parser.Attribute, initials bool) {
 	switch {
-	case bound:
+	case kind != 0:
 		open := &parser.GoCode{Expression: p.atElement(n, refAlias+".OpenSelectRef(ctx)")}
+		if kind == formMultiple {
+			disabled := "false"
+			if initials {
+				disabled, _ = p.disabled(attrs)
+			}
+			open = &parser.GoCode{Expression: p.inserted(n.Range.From, refAlias+".OpenMultipleRef(ctx, "+cmp.Or(disabled, "false")+")")}
+		}
 		end := &parser.GoCode{Expression: p.atElement(n, refAlias+".CloseSelectRef(ctx)")}
 		n.Children = append(append([]parser.Node{open}, n.Children...), end)
 	case !strings.EqualFold(n.Name, "textarea") || !p.binds(n.Attributes) && !p.formField(n.Attributes):
@@ -139,7 +188,10 @@ func (p *implicitPass) inserted(at parser.Position, code string) parser.Expressi
 // option makes the element n, an option of the bound select the pass is
 // in, mark itself selected (see above). In a form's select the selected its
 // author writes is the initial value (initial), moved last, after the mark:
-// an option both initial and marked writes selected once. It reports
+// an option both initial and marked writes selected once; in a form's
+// multiple select it keeps it while the option or the select is disabled
+// (MultipleInitialRef), the option's disabled, as a checkbox's, its own
+// (disabled), the select's evaluated as the select opens. It reports
 // selected written by the author in a select bound by a binding, a value
 // the generator cannot follow, and an option without a value whose text is
 // not one text or one { expr }; an option that spreads OptionValue is its
@@ -148,10 +200,18 @@ func (p *implicitPass) option(n *parser.Element) {
 	if p.inSelect == 0 || !strings.EqualFold(n.Name, "option") {
 		return
 	}
-	if p.inSelect == formSelect {
-		var initials []parser.Attribute
-		n.Attributes, initials = splitAttr(n.Attributes, "selected")
-		p.initial(initials, "selected", "OptionInitialRef", "")
+	if p.inSelect == formSelect || p.inSelect == formMultiple {
+		rest, initials := splitAttr(n.Attributes, "selected")
+		switch {
+		case p.inSelect == formSelect:
+			p.initial(initials, "selected", "OptionInitialRef", "")
+		case len(initials) > 0:
+			p.initials++
+			if disabled, ok := p.disabled(n.Attributes); ok {
+				p.initial(initials, "selected", "MultipleInitialRef", ", "+disabled)
+			}
+		}
+		n.Attributes = rest
 		defer func() { n.Attributes = append(n.Attributes, initials...) }()
 	}
 	value, ok := -1, true
@@ -163,7 +223,7 @@ func (p *implicitPass) option(n *parser.Element) {
 		case name == "value":
 			value = i
 		case conditional && hasAttr([]parser.Attribute{c}, "value"):
-			p.templError(c.Range.From, "an option of a bound select writes its value once, outside a condition")
+			p.templError(c.Range.From, "an option of "+markedSelect+" writes its value once, outside a condition")
 			ok = false
 		case selected:
 			p.templError(attrStart(a), removeSelected)
@@ -192,7 +252,7 @@ func (p *implicitPass) option(n *parser.Element) {
 			return
 		}
 		if p.inBlock == 0 && p.readsState(expr) {
-			p.warn(a.Expression, rendersOnce+"; an option's value in a bound select is written once: to follow the state, write the options in a block inside the select, a for over the signal's list")
+			p.warn(a.Expression, rendersOnce+"; an option's value in "+markedSelect+" is written once: to follow the state, write the options in a block inside the select, a for over the signal's list")
 		}
 		n.Attributes[value] = &parser.SpreadAttributes{Expression: p.wrap(a.Expression, rxAlias+".OptionValue(", start, end), Range: a.Range}
 	case *parser.ConstantAttribute:
@@ -200,7 +260,7 @@ func (p *implicitPass) option(n *parser.Element) {
 	case *parser.BoolConstantAttribute:
 		n.Attributes = insertAttr(n.Attributes, value+1, p.mark(a.Range.From, "OptionSelectedRef", `""`))
 	default:
-		p.templError(attrStart(a), "an option of a bound select writes its value as value=\"text\" or value={ expr }")
+		p.templError(attrStart(a), "an option of "+markedSelect+" writes its value as value=\"text\" or value={ expr }")
 	}
 }
 
@@ -273,8 +333,9 @@ func (p *implicitPass) checked(n *parser.Element) {
 }
 
 // disabled returns the Go of the condition on which attrs write disabled,
-// a checkbox's beside its own checked and a form's Field: "false" without
-// one, "true" for disabled, cond for disabled?={ cond }, evaluated again,
+// a checkbox's beside its own checked and a form's Field, or an option's
+// with selected of its own in a form's multiple select, or that select's:
+// "false" without one, "true" for disabled, cond for disabled?={ cond }, evaluated again,
 // so without a call (twiceSafe). It reports
 // disabled inside a conditional attribute and another condition. A
 // disabled a spread writes is not seen: the box counts as enabled.
@@ -284,7 +345,7 @@ func (p *implicitPass) disabled(attrs []parser.Attribute) (string, bool) {
 		switch a := a.(type) {
 		case *parser.ConditionalAttribute:
 			if hasAttr([]parser.Attribute{a}, "disabled") {
-				p.templError(a.Range.From, "a checkbox with a form's Field and checked of its own writes disabled outside a condition: disabled?={ cond }")
+				p.templError(a.Range.From, disabledOwner+" writes disabled outside a condition: disabled?={ cond }")
 				return "", false
 			}
 		case *parser.BoolExpressionAttribute:
@@ -293,7 +354,7 @@ func (p *implicitPass) disabled(attrs []parser.Attribute) (string, bool) {
 			}
 			expr, start, end := p.goExpr(a.Expression)
 			if expr == nil || !twiceSafe(p.info, expr) {
-				p.templError(a.Range.From, `a checkbox with a form's Field and checked of its own evaluates the condition of disabled?={ cond } twice, so it calls nothing there: write {{ ro := can(ctx, "edit") }} before the element and disabled?={ ro }`)
+				p.templError(a.Range.From, disabledOwner+` evaluates the condition of disabled?={ cond } twice, so it calls nothing there: write {{ ro := can(ctx, "edit") }} before the element and disabled?={ ro }`)
 				return "", false
 			}
 			cond = a.Expression.Value[start:end]
@@ -335,7 +396,7 @@ func (p *implicitPass) textMark(n *parser.Element) (parser.Attribute, bool) {
 		case *parser.StringExpression:
 			expr, start, end := p.goExpr(c.Expression)
 			if expr != nil && !twiceSafe(p.info, expr) {
-				p.errorAt(expr.Pos(), "an option of a bound select without a value attribute evaluates its text twice, for its mark and as text, so the text calls nothing: write {{ t := label(c) }} before the option and { t } as its text, or value={ … }")
+				p.errorAt(expr.Pos(), "an option of "+markedSelect+" without a value attribute evaluates its text twice, for its mark and as text, so the text calls nothing: write {{ t := label(c) }} before the option and { t } as its text, or value={ … }")
 				return nil, false
 			}
 			if expr != nil && p.optionType(expr) {
@@ -344,7 +405,7 @@ func (p *implicitPass) textMark(n *parser.Element) (parser.Attribute, bool) {
 			return nil, false
 		}
 	}
-	p.templError(n.Range.From, "an option of a bound select whose text is more than one text or one { expr } needs a value attribute: value=\"text\" or value={ expr }")
+	p.templError(n.Range.From, "an option of "+markedSelect+" whose text is more than one text or one { expr } needs a value attribute: value=\"text\" or value={ expr }")
 	return nil, false
 }
 
@@ -439,7 +500,7 @@ func (p *implicitPass) optionType(expr ast.Expr) bool {
 			return true
 		}
 	}
-	p.errorAt(expr.Pos(), "the value of an option of a bound select has type "+types.TypeString(t, nil)+": write a string or an int, whose text the binding compares")
+	p.errorAt(expr.Pos(), "the value of an option of "+markedSelect+" has type "+types.TypeString(t, nil)+": write a string or an int, whose text the select compares: value={ int(v) } for another integer type, a string you format for any other")
 	return false
 }
 
@@ -516,6 +577,14 @@ func (p *implicitPass) templError(at parser.Position, msg string) {
 // select.
 const removeSelected = "remove selected from this option: the binding of its select marks the option whose value the select holds"
 
+// disabledOwner names the elements whose disabled the generator evaluates
+// again (implicitPass.disabled), and markedSelect the selects whose options
+// it marks.
+const (
+	disabledOwner = "a checkbox with checked of its own, or an option with selected of its own and its multiple select, with a form's Field,"
+	markedSelect  = "a select with a binding or a form's Field"
+)
+
 // boundLines are the builder's JavaScript of the nodes the implicit pass
 // inserts, by their code: the open and the close of a bound select, the
 // content of a bound textarea.
@@ -536,6 +605,9 @@ func (bb *blockBuilder) boundNode(n parser.Node) bool {
 		code = n.Expression.Value
 	}
 	line, ok := boundLines[code]
+	if n, multiple := n.(*parser.GoCode); multiple && strings.HasPrefix(code, refAlias+".OpenMultipleRef(") {
+		line, ok = bb.openMultiple(n), true
+	}
 	if ok {
 		bb.allow("boundSelect")
 		bb.line(line)
@@ -543,9 +615,23 @@ func (bb *blockBuilder) boundNode(n parser.Node) bool {
 	return ok
 }
 
+// openMultiple returns the builder's line of OpenMultipleRef, the open of a
+// multiple select with a form's Field, n: its disabled condition evaluated.
+func (bb *blockBuilder) openMultiple(n *parser.GoCode) string {
+	disabled := "false"
+	if list := bb.r.goStatements(n); len(list) == 1 {
+		if s, ok := list[0].(*ast.ExprStmt); ok {
+			if call, ok := s.X.(*ast.CallExpr); ok && len(call.Args) == 2 {
+				disabled, _ = bb.js(call.Args[1], true)
+			}
+		}
+	}
+	return "b.openMultiple(" + disabled + ");"
+}
+
 // markMethods are the builder's methods of the marks the implicit pass
 // writes on an option, by their form.
-var markMethods = map[string]string{"OptionSelectedRef": "b.optionSelected", "OptionTextRef": "b.optionText", "OptionInitialRef": "b.optionInitial", "CheckedInitialRef": "b.checkedInitial", "CheckboxInitialRef": "b.checkboxInitial"}
+var markMethods = map[string]string{"OptionSelectedRef": "b.optionSelected", "OptionTextRef": "b.optionText", "OptionInitialRef": "b.optionInitial", "MultipleInitialRef": "b.multipleInitial", "CheckedInitialRef": "b.checkedInitial", "CheckboxInitialRef": "b.checkboxInitial"}
 
 // selectedMarkSpread writes the spread of a mark the implicit pass wrote on
 // an option, call, and reports whether it is one.

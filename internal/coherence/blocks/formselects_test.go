@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -43,6 +44,9 @@ var formSelectCases = []struct {
 	{"Must=false", true},
 	{"Tags=b", false},
 	{"Tags=a&Tags=b", true},
+	{"Tags=b&Tags=c+d&Nums=1&Nums=3", false},
+	{"Tags=e&Tags=zz&Nums=2", true},
+	{"Tags=zz&Nums=x", false},
 	{"Rows.0.Pick=", false},
 	{"Rows.0.Pick=true", false},
 	{"Rows.0.Pick=false", true},
@@ -99,9 +103,28 @@ func TestFormSelectsCoherence(t *testing.T) {
 		if !reflect.DeepEqual(boxes, wantBoxes) {
 			t.Errorf("%v: checked %q, want %q", c, boxes, wantBoxes)
 		}
-		// A multiple select is not marked: its author's selected stays.
-		if !strings.Contains(r.Body, `<option value="a" selected>a</option> <option value="b">b</option>`) {
-			t.Errorf("%v: the multiple select is marked: %q", formSelectCases[i], r.Body)
+		// A multiple select marks every option sent, none for a field not
+		// sent; its author's selected holds while the page shows no outcome
+		// of the form.
+		wantMany := []string{"Tags=a,c d", "Nums=2"}
+		if c.body != "" && !other(c.body) {
+			sent, _ := url.ParseQuery(c.body)
+			wantMany = nil
+			for _, s := range []struct {
+				name    string
+				options []string
+			}{{"Tags", []string{"a", "b", "c d", "e"}}, {"Nums", []string{"1", "2", "3"}}} {
+				var marked []string
+				for _, o := range s.options {
+					if slices.Contains(sent[s.name], o) {
+						marked = append(marked, o)
+					}
+				}
+				wantMany = append(wantMany, s.name+"="+strings.Join(marked, ","))
+			}
+		}
+		if got := multipleSelected(r.Body); !reflect.DeepEqual(got, wantMany) {
+			t.Errorf("%v: the multiple selects mark %q, want %q", c, got, wantMany)
 		}
 		// A row's *bool shows the text sent; nil keeps the placeholder.
 		rowSel := map[string]string{"Rows.0.Pick=true": `<option value="true" selected>yes`, "Rows.0.Pick=false": `<option value="false" selected>no`}[formSelectCases[i].body]
@@ -134,26 +157,44 @@ func TestFormSelectsCoherence(t *testing.T) {
 // writes it. A body of an Email is the failure of Signups (other).
 func choiceRegions(t *testing.T, name string, c templ.Component, body string, again bool) []region {
 	t.Helper()
+	if body == "" {
+		return outcomeRegions(t, name, c, nil)
+	}
+	return outcomeRegions(t, name, c, choiceOutcome(t, body, again))
+}
+
+// choiceOutcome returns the failed submission body of Choices, or of
+// Signups for a body of an Email (other); again, the outcome ui.Again
+// leaves: the input decoded, the paths sent, no text.
+func choiceOutcome(t *testing.T, body string, again bool) *render.FormOutcome {
+	t.Helper()
+	form, typ := "blocks.choice", reflect.TypeFor[view.Choice]()
+	if other(body) {
+		form, typ = "blocks.signup", reflect.TypeFor[view.Signup]()
+	}
+	spec, _ := render.FormSpec(form)
+	sent, err := render.DecodeForm(strings.NewReader(body), typ, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := &render.FormOutcome{Name: form, Input: sent.Input, Errors: map[string]string{"": "x"}, Texts: sent.Texts}
+	if again {
+		o.Texts, o.Sent = nil, map[string]bool{}
+		for path := range sent.Texts {
+			o.Sent[path] = true
+		}
+	}
+	return o
+}
+
+// outcomeRegions renders c on the server showing the outcome o, nil for
+// none, and returns its blocks as choiceRegions does.
+func outcomeRegions(t *testing.T, name string, c templ.Component, o *render.FormOutcome) []region {
+	t.Helper()
 	rc := &render.Context{Request: httptest.NewRequest("GET", "http://localhost/", nil)}
 	ctx := render.With(context.Background(), rc)
 	table := map[string]any{"d": []any{render.DescribeForm("blocks.choice").Wire()}}
-	if body != "" {
-		form, typ := "blocks.choice", reflect.TypeFor[view.Choice]()
-		if other(body) {
-			form, typ = "blocks.signup", reflect.TypeFor[view.Signup]()
-		}
-		spec, _ := render.FormSpec(form)
-		sent, err := render.DecodeForm(strings.NewReader(body), typ, spec)
-		if err != nil {
-			t.Fatal(err)
-		}
-		o := &render.FormOutcome{Name: form, Input: sent.Input, Errors: map[string]string{"": "x"}, Texts: sent.Texts}
-		if again {
-			o.Texts, o.Sent = nil, map[string]bool{}
-			for path := range sent.Texts {
-				o.Sent[path] = true
-			}
-		}
+	if o != nil {
 		ctx = render.WithFormOutcome(ctx, o)
 		table["o"] = outcomeMember(t, o)
 	}
@@ -211,6 +252,36 @@ func TestFormLocksCoherence(t *testing.T) {
 			t.Errorf("%v: checked %v, want %v: %q", c, got, want, r.Body)
 		}
 	}
+}
+
+// multipleSelect is a multiple select of a page: its name and options;
+// optionTag an option: its attributes and text; optionValue its value.
+var (
+	multipleSelect = regexp.MustCompile(`(?s)<select multiple[^>]*? name="(\w+)"[^>]*>(.*?)</select>`)
+	optionTag      = regexp.MustCompile(`<option([^>]*)>([^<]*)`)
+	optionValue    = regexp.MustCompile(` value="([^"]*)"`)
+)
+
+// multipleSelected returns the options each multiple select of body marks
+// selected, in order, as NAME=V1,V2: the value attribute, or else the
+// text.
+func multipleSelected(body string) []string {
+	var selects []string
+	for _, s := range multipleSelect.FindAllStringSubmatch(body, -1) {
+		var marked []string
+		for _, o := range optionTag.FindAllStringSubmatch(s[2], -1) {
+			if !strings.Contains(o[1], " selected") {
+				continue
+			}
+			if v := optionValue.FindStringSubmatch(o[1]); v != nil {
+				marked = append(marked, v[1])
+			} else {
+				marked = append(marked, o[2])
+			}
+		}
+		selects = append(selects, s[1]+"="+strings.Join(marked, ","))
+	}
+	return selects
 }
 
 // other reports a body of Signups, another form of the page.

@@ -13,7 +13,8 @@ import (
 // OptionValueRef is the generated form of OptionValue, and what the
 // generator writes for value={ v } on an option of a bound select: value
 // with v's text form, then selected when the bound select open in the
-// render of ctx holds v and no option before had it. Outside a bound select
+// render of ctx holds v and no option before had it, or, a multiple one,
+// holds v among its values. Outside a bound select
 // it writes the value alone.
 func OptionValueRef[T ~string | ~int](ctx context.Context, v T) templ.Attributer {
 	text := render.FormatValue(reflect.ValueOf(v))
@@ -49,6 +50,23 @@ func OptionTextRef[T ~string | ~int](ctx context.Context, v T) templ.Attributer 
 func OptionInitialRef[T ~bool](ctx context.Context, on T) templ.Attributer {
 	rc := render.From(ctx)
 	return selected(bool(on) && (rc == nil || !rc.Matched()))
+}
+
+// MultipleInitialRef is what the generator writes for selected written by
+// the author on an option of a multiple select with a form's Field, on its
+// condition on, after the option's own mark, disabled the condition of the
+// option's own disabled: selected while the page gives back no texts of the
+// select's field (no outcome of the form, a sensitive field), while the
+// option or the select is disabled, which sends nothing the visitor chose
+// (OpenMultipleRef), and inside a block of the select, whose options are
+// not marked. Else the texts given decide alone. An option its mark
+// selected already writes it once.
+func MultipleInitialRef[T, D ~bool](ctx context.Context, on T, disabled D) templ.Attributer {
+	rc := render.From(ctx)
+	if rc == nil {
+		return selected(bool(on))
+	}
+	return selected(bool(on) && !rc.Chosen() && (bool(disabled) || !rc.Matched()))
 }
 
 // CheckedInitialRef is what the generator writes for checked written by
@@ -106,6 +124,21 @@ func chosen(ctx context.Context, text string) bool {
 func OpenSelectRef(ctx context.Context) {
 	if rc := render.From(ctx); rc != nil {
 		rc.OpenSelect()
+	}
+}
+
+// OpenMultipleRef is what the generator writes first among the options of
+// a multiple select with a form's Field and no binding: while the page
+// gives back the texts of the field (an outcome of the form shows, and the
+// field is not sensitive), every option whose value is among them is
+// selected, none when none was sent, and the selected its author writes
+// gives way (MultipleInitialRef); before, the author's stay. disabled is
+// the condition of the select's own disabled, false when no option writes
+// selected of its own: a disabled select sends nothing, and keeps its
+// author's selected beside the options marked.
+func OpenMultipleRef[D ~bool](ctx context.Context, disabled D) {
+	if rc := render.From(ctx); rc != nil {
+		rc.OpenMultiple(bool(disabled))
 	}
 }
 

@@ -21,8 +21,8 @@ func TestRoutes(t *testing.T) {
 		{"/books", 200, `<a href="/books/2">Middlemarch</a>`},
 		{"/books/2", 200, `<h1 class="title">Middlemarch</h1>`},
 		{"/books/7", 404, `<h1 class="notFound">Not found</h1>`},
-		{"/books/two", 404, `<code>/books/two</code>`},
-		{"/nowhere", 404, `<code>/nowhere</code>`},
+		{"/books/two", 404, `<p>Nothing lives at this address.</p>`},
+		{"/nowhere", 404, `<p>Nothing lives at this address.</p>`},
 	} {
 		answer := client.Get(c.path)
 		if answer.Status != c.status || !strings.Contains(answer.Body, c.want) || !strings.Contains(answer.Body, "<nav>") {

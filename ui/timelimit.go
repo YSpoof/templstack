@@ -1,11 +1,15 @@
 package ui
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/yspoof/templstack/internal/render"
+	"github.com/yspoof/templstack/ui/internal/link"
 )
 
 // LimitOption is what TimeLimit returns: an option of a procedure, a
@@ -80,17 +84,60 @@ func limitsAmong[O any](opts []O) []LimitOption {
 	return limits
 }
 
-// limitWords returns the marker word of the TimeLimit among the options of
-// the declaration kind name, limit=MS with 0 for NoLimit
-// (render.WireLimit), none for the default, and panics as limitMillis does.
-func limitWords(kind, name string, limits []LimitOption) []string {
-	if ms := limitMillis(kind, name, limits); ms != 0 {
-		return []string{"limit=" + strconv.FormatInt(render.WireLimit(ms), 10)}
+// limitWord returns the marker word of a limit of ms milliseconds as
+// limitMillis returns it: limit=MS with 0 for NoLimit (render.WireLimit),
+// none for the default.
+func limitWord(ms int64) []string {
+	if ms == 0 {
+		return nil
 	}
-	return nil
+	return []string{"limit=" + strconv.FormatInt(render.WireLimit(ms), 10)}
+}
+
+// declaredLimits returns the time limits the declarations of this process
+// name, as ui/uitest DeclaredTimeLimits lists them: procedures, forms,
+// resources and shards declared with TimeLimit, by kind, then name; a
+// stream takes none.
+func declaredLimits() []link.DeclaredLimit {
+	var list []link.DeclaredLimit
+	add := func(kind, name string, ms int64) {
+		switch {
+		case ms == 0:
+		case ms < 0:
+			list = append(list, link.DeclaredLimit{Kind: kind, Name: name, Limit: NoLimit})
+		default:
+			list = append(list, link.DeclaredLimit{Kind: kind, Name: name, Limit: time.Duration(ms) * time.Millisecond})
+		}
+	}
+	procs.RLock()
+	for name, p := range procs.byName {
+		switch {
+		case p.stream != nil:
+		case p.resource:
+			add("resource", name, p.limit)
+		default:
+			add("procedure", name, p.limit)
+		}
+	}
+	procs.RUnlock()
+	forms.RLock()
+	for name, f := range forms.byName {
+		add("form", name, f.timeLimit)
+	}
+	forms.RUnlock()
+	shards.RLock()
+	for name, s := range shards.byName {
+		add("shard", name, s.limit)
+	}
+	shards.RUnlock()
+	slices.SortFunc(list, func(a, b link.DeclaredLimit) int {
+		return cmp.Or(strings.Compare(a.Kind, b.Kind), strings.Compare(a.Name, b.Name))
+	})
+	return list
 }
 
 func init() {
+	link.DeclaredLimits = declaredLimits
 	render.ProcTimeLimit = func(name string) int64 {
 		if p := lookupProc(name); p != nil {
 			return p.limit

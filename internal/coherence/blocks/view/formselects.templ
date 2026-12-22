@@ -6,8 +6,9 @@ import . "github.com/yspoof/templstack/rx"
 // int, and strings: one whose first option is a disabled placeholder, the
 // author's initial, one with an enabled option of the empty value, one
 // whose placeholder comes last, one over a *bool, with radios over it too,
-// the later one checked by its author; a multiple select, which is not
-// marked; a select over a *bool of a row; checkboxes their author checks,
+// the later one checked by its author; multiple selects over strings, one
+// option without a value and two in an optgroup, and over ints, which
+// mark every option sent; a select over a *bool of a row; checkboxes their author checks,
 // one written disabled, and a group over a slice;
 // and textareas with a form's Field: one
 // empty, which shows what was sent, and two with content of their own, one
@@ -47,6 +48,15 @@ templ FormSelects() {
 			<select multiple { Choices.Field("Tags")... }>
 				<option value="a" selected>a</option>
 				<option value="b">b</option>
+				<optgroup label="more">
+					<option selected>c d</option>
+					<option value={ "e" }>e</option>
+				</optgroup>
+			</select>
+			<select multiple { Choices.Field("Nums")... }>
+				for _, v := range []int{1, 2, 3} {
+					<option value={ v } selected?={ v == 2 }>num</option>
+				}
 			</select>
 			<select { Choices.Field(Choices.Name("Rows", 0, "Pick"))... }>
 				<option value="" disabled selected>Choose…</option>
@@ -76,4 +86,74 @@ templ FormLocks(s Settings) {
 			<input type="checkbox" value="true" checked disabled?={ !s.Editable } { Choices.Field("Keep")... }/>
 		</form>
 	}
+}
+
+// FormMultiples is a block of multiple selects with a form's Field whose
+// author selects a: one enabled, with a duplicate value, an option whose
+// text an expression writes over two lines, one of the empty value, a
+// disabled one its author selects and options a component makes; one
+// written disabled; one disabled when s is not editable; one multiple only
+// when s is editable, and one multiple by a conditional attribute, which
+// are not marked; one over a sensitive field; and a single select with
+// options a component makes.
+templ FormMultiples(s Settings) {
+	{{ n := State(ctx, 0) }}
+	if n.Get() >= 0 {
+		<form { Choices.Attrs()... }>
+			<select multiple { Choices.Field("Tags")... }>
+				<option value="a" selected>a</option>
+				<option value="b">b</option>
+				<option value="b">b again</option>
+				<option>{ "c\n  d" }</option>
+				<option value="">none</option>
+				<option value="x" disabled selected>x</option>
+				@TagOptions()
+			</select>
+			<select multiple disabled { Choices.Field("Tags")... }>
+				<option value="a" selected>a</option>
+				<option value="b">b</option>
+			</select>
+			<select multiple disabled?={ !s.Editable } { Choices.Field("Tags")... }>
+				<option value="a" selected>a</option>
+				<option value="b">b</option>
+			</select>
+			<select multiple?={ s.Editable } { Choices.Field("Tags")... }>
+				<option value="a" selected>a</option>
+				<option value="b">b</option>
+			</select>
+			<select if s.Editable { multiple } { Choices.Field("Tags")... }>
+				<option value="a" selected>a</option>
+				<option value="b">b</option>
+			</select>
+			<select multiple { Choices.Field("Secret")... }>
+				<option value="a" selected>a</option>
+				<option value="b">b</option>
+			</select>
+			<select { Choices.Field("Plan")... }>
+				@TagOptions()
+			</select>
+		</form>
+	}
+}
+
+// TagOptions makes options for the select it stands in: e with
+// OptionValue, and f, which its author selects.
+templ TagOptions() {
+	<option { OptionValue("e")... }>e</option>
+	<option value="f" selected>f</option>
+}
+
+// FormSecrets is a form whose block, inside it, holds a multiple select of
+// the sensitive Secret whose author selects a: the form's attributes stand
+// outside the block.
+templ FormSecrets() {
+	<form { Choices.Attrs()... }>
+		{{ n := State(ctx, 0) }}
+		if n.Get() >= 0 {
+			<select multiple { Choices.Field("Secret")... }>
+				<option value="a" selected>a</option>
+				<option value="b">b</option>
+			</select>
+		}
+	</form>
 }

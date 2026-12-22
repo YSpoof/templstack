@@ -9,7 +9,7 @@ import (
 	"github.com/yspoof/templstack/ui/uitest/internal/fixture"
 )
 
-// The recipes of docs/testing.md that need no helper of their own.
+// The recipes of docs/testing.md and docs/testingfeatures.md that need no helper of their own.
 
 // Recipe "A shard requested signed out": the placement a signed-in client
 // took is refreshed by a client without the session, which reads the

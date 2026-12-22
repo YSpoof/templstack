@@ -292,6 +292,10 @@ render SHALL run.
 - **WHEN** a GET or HEAD carries the header, or a POST without it arrives
 - **THEN** the answer is the page, the form submission's or 405, as before
 
+#### Scenario: A page that ends in Fail
+- **WHEN** a data request, with no navigation header, with `X-Templstack-Navigate: 1` alone and with a frame digest alone, and with no `Accept`, with `*/*` and with `text/html`, goes to `/hidden/fail` and `/hidden/forbid`, pages whose functions end in `Fail(404)` and `Fail(403)`
+- **THEN** each answers 200 as `application/json` with `Cache-Control: no-store` and no error page in its body: the page function is not run, so the failure is not met; only a view navigation (both headers) runs the page (`ui` `TestBareDataRequestToFailAnswersItems`)
+
 ### Requirement: The reads of a view
 The generator SHALL write with each view its reads, a function of the
 page's parameters listing every read of its first render, or null when a

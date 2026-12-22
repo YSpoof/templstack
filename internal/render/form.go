@@ -198,12 +198,12 @@ func pointed(v reflect.Value) (value reflect.Value, given bool) {
 	return v.Elem(), !v.IsNil()
 }
 
-// FieldSent returns the first of the texts the page shows for the field
-// path (member o's TEXTS), whatever the field's type: the first text sent
-// for it, as sent; after ui.Again, its value as Format writes it. ok is
-// false when the page shows none: the field was not sent, or field
+// FieldTexts returns the texts the page shows for the field path (member
+// o's TEXTS), whatever the field's type: the texts sent for it, as sent;
+// after ui.Again, its value as Format writes it, a slice's each. It is
+// empty when the page shows none: the field was not sent, or field
 // refuses it.
-func (o *FormOutcome) FieldSent(path string) (text string, ok bool) {
+func (o *FormOutcome) FieldTexts(path string) []string {
 	texts := map[string][]string{}
 	switch _, _, shown := o.field(path); {
 	case o.Texts == nil:
@@ -211,10 +211,25 @@ func (o *FormOutcome) FieldSent(path string) (text string, ok bool) {
 	case shown && o.passwords[rowless(path)] == "":
 		texts[path] = o.Texts[path]
 	}
-	if len(texts[path]) == 0 {
+	return texts[path]
+}
+
+// Sensitive reports whether path names a sensitive field of o's form
+// (FormSpec): the page never gives it back, and the form's descriptor
+// names it, so the browser knows it too.
+func (o *FormOutcome) Sensitive(path string) bool {
+	_, sensitive := FormSpec(o.Name)
+	return slices.Contains(sensitive, path)
+}
+
+// FieldSent returns the first of the texts the page shows for the field
+// path (FieldTexts); ok is false when the page shows none.
+func (o *FormOutcome) FieldSent(path string) (text string, ok bool) {
+	texts := o.FieldTexts(path)
+	if len(texts) == 0 {
 		return "", false
 	}
-	return texts[path][0], true
+	return texts[0], true
 }
 
 // FieldChecked reports whether a checkbox or radio of the field path whose

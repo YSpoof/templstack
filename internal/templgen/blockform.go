@@ -281,15 +281,24 @@ func (r *rewriter) useForms(bb *blockBuilder) string {
 	return b.String()
 }
 
+// readsDescriptor reports whether the JavaScript source reads a form's
+// descriptor: it writes the form's attributes, or opens a form's multiple
+// select.
+func readsDescriptor(source string) bool {
+	return strings.Contains(source, "b.formAttrs(") || strings.Contains(source, "b.openMultiple(")
+}
+
 // writesForm reports whether the builder's function, or the form of a
-// component it calls, writes a form's attributes.
+// component it calls, writes a form's attributes or opens a form's
+// multiple select, which reads the form's descriptor (its sensitive
+// fields).
 func (bb *blockBuilder) writesForm() bool {
 	var writes func(f *componentForm) bool
 	writes = func(f *componentForm) bool {
 		if f == nil {
 			return false
 		}
-		if strings.Contains(f.source, "b.formAttrs(") {
+		if readsDescriptor(f.source) {
 			return true
 		}
 		for _, d := range f.deps {
@@ -299,7 +308,7 @@ func (bb *blockBuilder) writesForm() bool {
 		}
 		return false
 	}
-	if strings.Contains(bb.out.String(), "b.formAttrs(") {
+	if readsDescriptor(bb.out.String()) {
 		return true
 	}
 	for name := range bb.called {

@@ -424,10 +424,9 @@ func (pr *pathRules) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// already, so neither a rule nor a handler beside the tree (an
 	// http.ServeMux decodes segments) sees it. A request without a path
 	// (CONNECT host:port) has no spelling: it goes to next untouched.
-	escaped := r.URL.EscapedPath()
 	// An unsafe request from another site or origin gets the one refusal
 	// instead, as at every address (refuseCrossOrigin).
-	if canonical := canonicalPath(escaped); r.RequestURI != "*" && escaped != "" && canonical != escaped {
+	if canonical, escaped := CanonicalPath(r), r.URL.EscapedPath(); escaped != "" && canonical != escaped {
 		if refuseCrossOrigin(w, r, false) {
 			return
 		}
@@ -499,6 +498,28 @@ func underAssets(p string) bool {
 
 // unreserved holds the unreserved characters of RFC 3986.
 const unreserved = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
+
+// CanonicalPath returns the canonical spelling of r's path, escaped and
+// without the query: the path that a generated Handler, and Rules, redirect r
+// to (307; a navigation in place gets the redirect answer of
+// docs/redirects.md for the same path), for every method and before any
+// middleware, whatever the path names; r.URL.EscapedPath() itself when r is in
+// its canonical spelling and for the request target *. An empty path (CONNECT
+// host:port, an absolute-form request line without a path) gives /; Rules
+// hands such a request on unchanged. CanonicalPath(r) == r.URL.EscapedPath()
+// asks whether r is in its canonical spelling: a router of the application's
+// own that routes by that path stays in step with the tree
+// (docs/routing.md). It reads r.URL as the caller left it, so after
+// http.StripPrefix or a rewrite it answers for the rewritten path: call it on
+// the request as received. r.URL must not be nil, as for every handler of
+// net/http.
+func CanonicalPath(r *http.Request) string {
+	escaped := r.URL.EscapedPath() // valid escapes, whatever Path and RawPath hold
+	if r.RequestURI == "*" {
+		return escaped
+	}
+	return canonicalPath(escaped)
+}
 
 // canonicalPath returns the canonical spelling of the escaped path p, as
 // the generated templstackCanonical does: the normal form of RFC 3986 for

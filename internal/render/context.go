@@ -14,6 +14,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 )
@@ -101,13 +102,16 @@ type Context struct {
 
 // choice is the value of the last binding of a select or a textarea, known
 // unless the binding gave none (a form's field shows a failed submission
-// only), and, while the options of a bound select are written, open, with
-// matched once one of them was marked and blocks, the blocks open around
-// the select.
+// only), the values of a form's field, every text shown for it, given when
+// the page gives them back, and, while the options of a bound select are
+// written, open, multiple and disabled for a form's multiple one, with
+// matched once one of them was marked, last whether the last option
+// written was, and blocks, the blocks open around the select.
 type choice struct {
-	value                       string
-	known, open, matched, shown bool
-	blocks                      int
+	value                                                        string
+	values                                                       []string
+	known, given, open, matched, multiple, disabled, shown, last bool
+	blocks                                                       int
 }
 
 // Bound records value, the text form of the value of a binding that writes
@@ -117,39 +121,85 @@ func (rc *Context) Bound(value string, known bool) {
 	rc.choice = choice{value: value, known: known}
 }
 
+// BoundTexts records texts, the texts a form's field shows (rx/ref
+// formBound): the first as Bound's value, known when there is one, and all
+// of them for a multiple select (OpenMultiple), given when the page gives
+// the field's texts back: it shows an outcome of the form, and the field is
+// not sensitive.
+func (rc *Context) BoundTexts(texts []string, given bool) {
+	var first string
+	if len(texts) > 0 {
+		first = texts[0]
+	}
+	rc.Bound(first, len(texts) > 0)
+	rc.choice.values, rc.choice.given = texts, given
+}
+
 // OpenSelect opens the bound select whose binding Bound recorded last: its
 // options are written next.
 func (rc *Context) OpenSelect() {
-	rc.choice.open, rc.choice.matched, rc.choice.blocks = true, false, len(rc.blocks)
+	c := &rc.choice
+	c.open, c.matched, c.multiple, c.disabled, c.blocks = true, false, false, false, len(rc.blocks)
+}
+
+// OpenMultiple opens a multiple select with a form's Field, whose field
+// BoundTexts recorded last: while the page gives its texts back, every
+// option whose value is among them is marked, none when none was sent, and
+// the selected its author writes gives way, unless the select is disabled,
+// which sends nothing (Matched).
+func (rc *Context) OpenMultiple(disabled bool) {
+	rc.OpenSelect()
+	rc.choice.multiple, rc.choice.disabled = true, disabled
 }
 
 // CloseSelect closes the bound select: an option written after it is no
 // option of it.
 func (rc *Context) CloseSelect() { rc.choice.open = false }
 
-// Choose reports whether the option of value v is the one the open bound
-// select marks selected: the first whose value equals the bound one. An
-// option of a block inside the select is none: the browser renders the
-// block again alone, where no select is open.
+// Choose reports whether the option of value v is one the open bound
+// select marks selected: the first whose value equals the bound one; in a
+// multiple select, each whose value is among the bound values. An option
+// of a block inside the select is none: the browser renders the block
+// again alone, where no select is open.
 func (rc *Context) Choose(v string) bool {
-	if !rc.Marking() || rc.choice.matched || v != rc.choice.value {
-		return false
+	c := &rc.choice
+	switch {
+	case !rc.Marking():
+		c.last = false
+	case c.multiple:
+		c.last = slices.Contains(c.values, v)
+	case c.matched || v != c.value:
+		c.last = false
+	default:
+		c.matched, c.last = true, true
 	}
-	rc.choice.matched = true
-	return true
+	return c.last
 }
 
-// Marking reports whether the open bound select marks the option of its
-// value here: it knows one, and no block opened inside it.
+// Chosen reports whether Choose marked the option written last: its
+// author's selected is written once (MultipleInitialRef).
+func (rc *Context) Chosen() bool { return rc.choice.last }
+
+// Marking reports whether the open bound select marks the options of its
+// value here: it knows one, a multiple one that its texts are given, and no
+// block opened inside it.
 func (rc *Context) Marking() bool {
 	c := &rc.choice
-	return c.open && c.known && len(rc.blocks) == c.blocks
+	known := c.known
+	if c.multiple {
+		known = c.given
+	}
+	return c.open && known && len(rc.blocks) == c.blocks
 }
 
-// Matched reports whether an earlier option of the open bound select,
-// marking here, holds its value: the selected an author writes on a later
-// option gives way (OptionInitialRef).
-func (rc *Context) Matched() bool { return rc.Marking() && rc.choice.matched }
+// Matched reports whether the selected an author writes on an option of
+// the open bound select, marking here, gives way (OptionInitialRef,
+// MultipleInitialRef): an earlier option holds its value, or the select is
+// an enabled multiple one, whose options the texts given decide alone.
+func (rc *Context) Matched() bool {
+	c := &rc.choice
+	return rc.Marking() && (c.matched || c.multiple && !c.disabled)
+}
 
 // Sent reports whether the value Bound recorded last is known: a form's
 // field shows a text sent for it (CheckedInitialRef).

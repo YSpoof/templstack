@@ -28,6 +28,7 @@ var exported = []string{
 	"Back",
 	"BackOr",
 	"CallPolicy",
+	"CanonicalPath",
 	"CodeRequest",
 	"Cookie",
 	"CopyText",

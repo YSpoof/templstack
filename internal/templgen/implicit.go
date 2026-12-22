@@ -90,10 +90,11 @@ type implicitPass struct {
 	// boundText is set inside a textarea that has a Bind spread, inSelect
 	// inside a select whose options the pass marks, to its kind; refs tells
 	// that the pass wrote code of package rx/ref, insertions counts what it
-	// inserted (boundselect.go); edited, that it changed the markup alone
-	// (the line feed of a textarea with content of its own).
-	boundText, refs, edited bool
-	inSelect, insertions    int
+	// inserted and initials the options of a form's multiple select that
+	// write selected of their own (boundselect.go); edited, that it changed
+	// the markup alone (the line feed of a textarea with content of its own).
+	boundText, refs, edited        bool
+	inSelect, insertions, initials int
 	// shard is set while the pass is inside the template of a shard.
 	shard *shardScope
 	// signalParams is set inside a template that takes a signal.
@@ -210,13 +211,14 @@ func (p *implicitPass) nodes(nodes []parser.Node, after parser.Node, all bool) [
 		case *parser.Element:
 			p.option(n) // before attributes: its value is the binding's (boundselect.go)
 			p.checked(n)
+			attrs := selectAttrs(n) // before attributes, which make a reactive disabled a spread
 			p.attributes(n.Attributes)
-			bound, inSelect, kind := p.boundText, p.inSelect, p.selectKind(n)
+			bound, inSelect, kind, initials := p.boundText, p.inSelect, p.selectKind(n), p.initials
 			p.boundText = bound || strings.EqualFold(n.Name, "textarea") && p.binds(n.Attributes)
 			p.inSelect = cmp.Or(kind, inSelect)
 			n.Children = p.nodes(n.Children, nil, true)
 			p.boundText, p.inSelect = bound, inSelect
-			p.boundContent(n, kind != 0)
+			p.boundContent(n, kind, attrs, p.initials > initials)
 		case *parser.TemplElementExpression:
 			p.componentArgs(n.Expression)
 			n.Children = p.nodes(n.Children, nil, false)

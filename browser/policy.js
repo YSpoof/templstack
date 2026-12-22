@@ -50,13 +50,36 @@ export const isDeclared = (list) => (Array.isArray(list) && list.length === 0) |
  */
 export const timeLimit = 30_000;
 export const noTimeLimit = -1;
+const maxLimit = 2 ** 31 - 1;
 
 /**
  * isTimeLimit reports whether value is a time limit as it travels: whole
  * milliseconds up to 2^31-1, 0 for none (ui.NoLimit). No payload carries a
  * negative number: a table written in an HTML comment escapes every "-".
  */
-export const isTimeLimit = (value) => Number.isInteger(value) && value >= 0 && value <= 2 ** 31 - 1;
+export const isTimeLimit = (value) => Number.isInteger(value) && value >= 0 && value <= maxLimit;
+
+/**
+ * capLimits caps every limit timer of this document for a test (uitest
+ * CapTimeLimits): none waits longer than ms. The page announces it once, at
+ * start-up (bind.js readTimeCap); null or undefined lifts it, as does a
+ * value that is not whole milliseconds from 1 to 2^31-1, with a console
+ * error. It acts where a timer is armed (cappedLimit), never on the wire:
+ * a declared limit below it stays, noTimeLimit stays unlimited.
+ */
+let cap = Infinity;
+export const capLimits = (ms) => {
+  const lifted = ms === null || ms === undefined;
+  const valid = Number.isInteger(ms) && ms >= 1 && ms <= maxLimit;
+  if (!lifted && !valid) console.error(`templstack: the time-limit cap ${JSON.stringify(ms)} is not whole milliseconds from 1 to ${maxLimit}; nothing is capped`);
+  cap = valid ? ms : Infinity;
+};
+
+/**
+ * cappedLimit returns how long a limit timer of ms waits: ms, or the cap
+ * (capLimits) when that is shorter; noTimeLimit stays noTimeLimit.
+ */
+export const cappedLimit = (ms) => (ms === noTimeLimit ? ms : Math.min(ms, cap));
 
 /**
  * wordLimit returns the time limit a request waits, given the number that
@@ -88,7 +111,7 @@ export const wordLimit = (ms) => {
 export const withTimeLimit = async (signal, ms, send, timedOut) => {
   if (ms === noTimeLimit) return send(signal);
   const timer = new AbortController();
-  const id = setTimeout(() => timer.abort(), ms);
+  const id = setTimeout(() => timer.abort(), cappedLimit(ms));
   const clear = () => clearTimeout(id);
   signal.addEventListener("abort", clear, { once: true });
   try {
@@ -112,9 +135,11 @@ export const withTimeLimit = async (signal, ms, send, timedOut) => {
  * anything else does too, so a release or a newer request never becomes a
  * timeout. controller is an AbortController, or { signal, abort } where
  * signal also aborts with the page (AbortSignal.any) and abort() aborts
- * the request alone.
+ * the request alone. A test's cap (capLimits) shortens every wait of it
+ * unless capped is false: the page refresh's, whose lapse is no timeout
+ * the page sees but a document load.
  */
-export const limitTimer = (controller, ms) => {
+export const limitTimer = (controller, ms, { capped = true } = {}) => {
   const expired = Promise.withResolvers();
   expired.promise.catch(() => {}); // rejected also when nothing is bound
   let fired = false;
@@ -127,12 +152,13 @@ export const limitTimer = (controller, ms) => {
     clear();
     if (limit === noTimeLimit || fired || controller.signal.aborted) return;
     controller.signal.addEventListener("abort", clear);
+    const wait = capped ? cappedLimit(limit) : limit;
     id = setTimeout(() => {
       fired = true;
       clear();
       controller.abort();
-      expired.reject(Object.assign(new Error(`no progress within ${limit} ms`), { short: "timeout" }));
-    }, limit);
+      expired.reject(Object.assign(new Error(`no progress within ${wait} ms`), { short: "timeout" }));
+    }, wait);
   };
   restart(ms);
   return { fired: () => fired, bound: (promise) => Promise.race([promise, expired.promise]), clear, restart };

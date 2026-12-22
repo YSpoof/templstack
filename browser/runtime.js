@@ -11,7 +11,7 @@
 import { follow, navigateWith, reloadPage, text } from "./expr.js";
 import { documentNavigation } from "./navigateDocument.js";
 import { call, commentNode, elementNode, firstChild, get, insertBefore, isHtmlNoscript, listen, localName, nextSibling, nodeType, ownerDocument, parentNode, removeChild, setAttribute, textNode } from "./dom.js";
-import { bindElement, readBuild, readContentName, readDev, readToken, readWorker } from "./bind.js";
+import { bindElement, readBuild, readContentName, readDev, readTimeCap, readToken, readWorker } from "./bind.js";
 import { bindEffect } from "./effectMarker.js";
 import { announce, announceContent, documentOf, windowOf } from "./appEvents.js";
 import { markCurrent, markLinks } from "./current.js";
@@ -29,6 +29,7 @@ import { bind, check, holdScoped, own, readsKept, redeclaration } from "./wire.j
 import { applyCarried, carriedValues } from "./carry.js";
 import { codeNames, dropTable, pageTable, releaseTable, reportSkipped, takeTable } from "./signalTable.js";
 import { importCode, installCode, loadCode, refusedCode } from "./code.js";
+import { capLimits } from "./policy.js";
 import { between, rerender } from "./rerender.js";
 import { bindBlock, blockStart, checkView, markup, pageComments } from "./block.js";
 import { bindRegion, keepShard, regionMarker, regionOf, startRegion } from "./region.js";
@@ -540,6 +541,8 @@ export const boot = async (document, load = loader(document)) => {
   // take the links a second time.
   if (document[started]) return null;
   document[started] = true;
+  // A test's cap of the limit timers (uitest.CapTimeLimits), read once.
+  capLimits(readTimeCap(document));
   // Every runtime request carries the page's build; one of another build
   // reloads the page (stale.js): through the navigation once installed, so a
   // leave guard asks once and the browser does not ask again; before that,

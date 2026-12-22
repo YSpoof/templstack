@@ -184,10 +184,12 @@ func FormField(ctx context.Context, form any, path, kind string, own any, hints 
 }
 
 // formBound records, for the options of a select and the content of a
-// textarea (render.Context.Bound), the text the failed submission o sent
-// for path, whatever the field's type (render.FormOutcome.FieldSent), or
-// that the render knows none: without one, or for a field it did not send,
-// whose select keeps the author's selected (OptionInitialRef).
+// textarea (render.Context.BoundTexts), the texts the failed submission o
+// sent for path, whatever the field's type (render.FormOutcome.FieldTexts),
+// the first of which a select or textarea shows and every one a multiple
+// select, given unless the field is sensitive, or that the render knows
+// none: without one, or for a field it did not send, whose select keeps the
+// author's selected (OptionInitialRef).
 func formBound(ctx context.Context, o *render.FormOutcome, path string) {
 	rc := render.From(ctx)
 	switch {
@@ -195,7 +197,7 @@ func formBound(ctx context.Context, o *render.FormOutcome, path string) {
 	case o == nil:
 		rc.Bound("", false)
 	default:
-		rc.Bound(o.FieldSent(path))
+		rc.BoundTexts(o.FieldTexts(path), !o.Sensitive(path))
 		rc.BoundOutcome()
 	}
 }

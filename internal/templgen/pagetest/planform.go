@@ -25,3 +25,13 @@ type Must struct {
 }
 
 var mustForm = ui.NewForm("pagetest.must", func(*ui.Cx, Must) error { return nil })
+
+// Multi is the input of multiForm: multiple selects over slices, and a
+// single one over Pick.
+type Multi struct {
+	Tags []string
+	Nums []int
+	Pick string
+}
+
+var multiForm = ui.NewForm("pagetest.multi", func(*ui.Cx, Multi) error { return nil })

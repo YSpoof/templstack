@@ -71,7 +71,7 @@ func run(job *Job) {
   goes out at once, later ones in the interval make one more frame at its
   end, so the last call is always followed by a frame. A busy audience
   delays no other; a frame for everyone starts each audience's interval. The interval runs on the caller's clock: fake time in a
-  `testing/synctest` bubble (`docs/testing.md`).
+  `testing/synctest` bubble (`docs/testingfeatures.md`).
 - A live shard can also be polled (`ui.Every`): a request a frame causes
   restarts the poll timer.
 

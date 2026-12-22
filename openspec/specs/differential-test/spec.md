@@ -152,8 +152,8 @@ as `equal (time-driven known entry)` and keep the entry's reason, and the test
 SHALL log that the page was equal in this run; a page of it that differs SHALL
 be excused by what the entry reads and fail beyond it as for any entry. An
 entry without `sometimes` is strict, for its difference is by design, the same
-in every run, and its equal page fails. `streams /{$}`, `runtime_events /{$}`
-and `shard_options /{$}` SHALL be time-driven, and no other entry. A page that differs and is not on
+in every run, and its equal page fails. `streams /{$}`, `runtime_events /{$}`,
+`shard_options /{$}` and `triggers /{$}` SHALL be time-driven, and no other entry. A page that differs and is not on
 the list SHALL fail with the difference, the requests of both runs and the errors
 each reported. The list SHALL hold pages whose output changes from one render to
 the next, which two runs cannot make equal: `streams /{$}` (the time of its
@@ -163,8 +163,10 @@ run's development check raises by one), `runtime_events /{$}`, `keep /{$}` and
 navigation loads the island with one more request, by design; `shard_options` also
 has a time-driven island), `live_layout /plain` and `live_layout /plain/more` (the
 layout's frame digest changes with every render, so the server answers the view
-navigation with the full page, and only the render is excused). All seven pages
-SHALL be equal beyond their entries.
+navigation with the full page, and only the render is excused), `triggers /{$}` (the seconds its interval
+trigger counts: the entry reads the count in its `ticks` span and nothing else,
+so one run that settles after the first second and one before it are equal).
+All eight pages SHALL be equal beyond their entries.
 
 #### Scenario: A listed page that differs
 - **WHEN** `streams /{$}` is navigated in both runs and the regions differ in the time
@@ -184,7 +186,11 @@ SHALL be equal beyond their entries.
 
 #### Scenario: Which entries are time-driven
 - **WHEN** the entries of the list are read
-- **THEN** exactly `streams /{$}`, `runtime_events /{$}` and `shard_options /{$}` are marked `sometimes` (`internal/differ` `TestKnownTimeDrivenEntries`)
+- **THEN** exactly `streams /{$}`, `runtime_events /{$}`, `shard_options /{$}` and `triggers /{$}` are marked `sometimes` (`internal/differ` `TestKnownTimeDrivenEntries`)
+
+#### Scenario: The triggers entry reads the seconds alone
+- **WHEN** two runs of `triggers /{$}` differ in the count of its `ticks` span alone, of one digit and of two, and then in that count and in the count of its `seen` span
+- **THEN** the first two are equal as the entry reads them and the third fails with a `markup: ` difference (`internal/differ` `TestKnownTriggersReadsTheTicks`)
 
 #### Scenario: Every entry is narrow
 - **WHEN** the entries of the list are read

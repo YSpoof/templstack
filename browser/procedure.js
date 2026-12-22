@@ -5,7 +5,7 @@
 import { follow, refreshPage } from "./expr.js";
 import { announceFailure, announceFlash, documentOf, emitOn, emittedEvents, flashOf } from "./appEvents.js";
 import { countRequest, handOver } from "./busy.js";
-import { callGate, procedureEntry, withTimeLimit } from "./policy.js";
+import { callGate, cappedLimit, procedureEntry, withTimeLimit } from "./policy.js";
 import { streamRequest } from "./stream.js";
 import { attachedRequest } from "./liveStreams.js";
 import { restarting } from "./streamRestart.js";
@@ -189,7 +189,7 @@ const request = async (fetch, name, body, signal, lasting, ride, limit) => {
 const callAnswer = async (fetch, name, text, signal, lasting, limit) => {
   const release = lasting ? keepaliveTake(text) : null;
   try {
-    return await withTimeLimit(signal, limit, (limited) => answered(fetch, name, text, limited, release !== null), (error) => failure(name, `no answer within ${limit} ms`, "timeout", error));
+    return await withTimeLimit(signal, limit, (limited) => answered(fetch, name, text, limited, release !== null), (error) => failure(name, `no answer within ${cappedLimit(limit)} ms`, "timeout", error));
   } finally {
     release?.();
   }

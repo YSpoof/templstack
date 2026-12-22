@@ -38,7 +38,7 @@ templ Home() {
 templ Missing(status int) {
 	if status == 404 {
 		<h1 class="notFound">Not found</h1>
-		<p>Nothing lives at <code>{ ui.Request(ctx).URL.Path }</code>.</p>
+		<p>Nothing lives at this address.</p>
 	} else {
 		<h1 class="failed">Something went wrong</h1>
 	}

@@ -465,7 +465,7 @@ func writeScripts(ctx context.Context, w io.Writer) error {
 	if !navigating(ctx) {
 		links = preloadLinks(nonce) + generatedLinks(exprs, pages, nonce) + viewLink(ctx, nonce) + codeLinksMark(ctx, nonce) + recoverScript(ctx, nonce)
 	}
-	_, err := io.WriteString(w, links+runtimeScriptStart()+nonce+render.TokenAttribute(ctx)+buildAttribute(ctx)+headAttribute(ctx)+dev+workerAttribute(ctx)+visitorAttribute(ctx)+names+`></script>`)
+	_, err := io.WriteString(w, links+runtimeScriptStart()+nonce+render.TokenAttribute(ctx)+buildAttribute(ctx)+headAttribute(ctx)+dev+timeCapAttribute()+workerAttribute(ctx)+visitorAttribute(ctx)+names+`></script>`)
 	return err
 }
 

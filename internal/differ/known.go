@@ -44,6 +44,14 @@ type reading struct {
 // strict, without sometimes, when its difference is by design: the same
 // in every run, whatever the time.
 var knownDifferences = map[string]known{
+	// The page counts the seconds it has been shown (examples/triggers,
+	// on.Interval): a run captures its region 250 ms after the page last
+	// changed, in real time, before the first tick (0) unless the machine
+	// stalled for most of a second, so the two runs may capture another
+	// count (sometimes). With the count read as N, the regions are equal;
+	// the size and the line of the end of the page (seen) are the same in
+	// every run and stay compared.
+	"triggers /{$}": {why: "the page counts the seconds it is shown: a run that settles after the first tick captures another count", reads: []reading{{regexp.MustCompile(`(<span class="ticks">(?:<!--[^>]*-->)?)[0-9]+`), "${1}N"}}, sometimes: true},
 	// The page shows the server's time from the clock stream
 	// (examples/streams/clock.go): the two runs render seconds apart, or in
 	// the same second when they ran quickly (sometimes). With the time read

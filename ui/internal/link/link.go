@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"time"
 
 	"github.com/a-h/templ"
 )
@@ -192,6 +193,13 @@ type ResourceRead struct {
 	Args     []any
 }
 
+// DeclaredLimit is the time limit one declaration of kind (procedure, form,
+// resource or shard) named Name was given: ui.NoLimit for no limit.
+type DeclaredLimit struct {
+	Kind, Name string
+	Limit      time.Duration
+}
+
 // ResourceInfo is a resource a tree serves, as Resources lists it: its
 // name, the types of its parameters and of its result, whether it is live,
 // and Encode, which returns the path and the body of a request of it with
@@ -356,4 +364,11 @@ var (
 	LocalHost func(host string) bool
 	// BadHost returns why host cannot be an entry of ui.Hosts, or "".
 	BadHost func(host string) string
+	// DeclaredLimits lists the time limits the program's declarations name,
+	// by kind, then name.
+	DeclaredLimits func() []DeclaredLimit
+	// SetTimeCap sets the cap of every limit timer the runtime of the
+	// pages this process serves arms, in milliseconds (ui/uitest
+	// CapTimeLimits), 0 for none; it returns the cap it replaced.
+	SetTimeCap func(ms int64) (previous int64)
 )

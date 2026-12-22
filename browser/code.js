@@ -9,6 +9,7 @@
 // development the same import loads a page's view (member v, blockPage.js).
 
 import { codeNames, isCodeName } from "./signalTable.js";
+import { cappedLimit } from "./policy.js";
 import { parseHtml } from "./shardRequest.js";
 
 /**
@@ -42,10 +43,10 @@ export const codeLimit = 30_000;
  */
 export const installCode = (document, table, importModule = importCode) => {
   const loads = new Map(); // name -> what startLoad returned for it
-  loaders.set(document, (name, limited, signal) => {
+  loaders.set(document, (name, limited, signal, capped) => {
     if (!loads.has(name)) loads.set(name, startLoad(() => importModule(name), table));
     const load = loads.get(name);
-    return limited ? withinLimit(name, load, signal) : load.merged;
+    return limited ? withinLimit(name, load, signal, capped) : load.merged;
   });
 };
 
@@ -74,11 +75,12 @@ const startLoad = (load, table) => {
 
 /**
  * withinLimit waits for load, the load of the code module name: it rejects
- * with short "timeout" once codeLimit passed, and with signal's reason
+ * with short "timeout" once codeLimit (capped: a test's cap, policy.js
+ * capLimits, when shorter) passed, and with signal's reason
  * (signal is optional) once it aborts. Whichever comes first clears the
  * timer and the abort listener.
  */
-const withinLimit = (name, load, signal) => {
+const withinLimit = (name, load, signal, capped) => {
   if (load.waits === null) return load.merged;
   if (signal?.aborted) return Promise.reject(signal.reason);
   const wait = Promise.withResolvers();
@@ -90,7 +92,8 @@ const withinLimit = (name, load, signal) => {
   };
   const waiter = { resolve: end("resolve"), reject: end("reject") };
   const aborted = () => waiter.reject(signal.reason);
-  const timer = setTimeout(() => waiter.reject(Object.assign(new Error(`templstack: the code module ${name} did not load within ${codeLimit} ms`), { short: "timeout" })), codeLimit);
+  const ms = capped ? cappedLimit(codeLimit) : codeLimit;
+  const timer = setTimeout(() => waiter.reject(Object.assign(new Error(`templstack: the code module ${name} did not load within ${ms} ms`), { short: "timeout" })), ms);
   signal?.addEventListener("abort", aborted);
   load.waits.add(waiter);
   return wait.promise;
@@ -103,14 +106,16 @@ const withinLimit = (name, load, signal) => {
  * no code module's (only those are imported: the name keeps the import in
  * the runtime directory) or when no runtime installed a loader; null when
  * names is empty, so an answer without guarded code waits for nothing.
+ * Only a shard answer's wait is capped (capped, loadAnswerCode): start-up's
+ * and a navigation's are not a timeout the page sees.
  */
-export const loadCode = (document, names, limited = true, signal = undefined) => {
+export const loadCode = (document, names, limited = true, signal = undefined, capped = false) => {
   if (names.length === 0) return null;
   const loadOne = loaders.get(document);
   const bad = names.find((name) => !isCodeName(name));
   if (bad !== undefined) return Promise.reject(new Error(`templstack: ${JSON.stringify(bad)} names no code module`));
   if (loadOne === undefined) return Promise.reject(new Error("templstack: no runtime loads code modules in this document"));
-  return Promise.all(names.map((name) => loadOne(name, limited, signal)));
+  return Promise.all(names.map((name) => loadOne(name, limited, signal, capped)));
 };
 
 /**
@@ -125,9 +130,9 @@ export const loadPageCode = (document, nodes, token) => loadCode(document, codeN
  * shard answer names: html is its text, token its token, doc the document
  * that parses it, signal the request's, whose abort ends the wait. Only a
  * text that holds `"m":[` is parsed for it: the server writes the member
- * so whenever it names a module.
+ * so whenever it names a module. Its wait is the one a test's cap covers.
  */
-export const loadAnswerCode = (doc, html, token, signal) => loadCode(doc, html.includes('"m":[') ? codeNames(parseHtml(html, doc), token) : [], true, signal);
+export const loadAnswerCode = (doc, html, token, signal) => loadCode(doc, html.includes('"m":[') ? codeNames(parseHtml(html, doc), token) : [], true, signal, true);
 
 /**
  * buildProbe is the code name the server reserves for refusedCode: no

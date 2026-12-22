@@ -26,6 +26,8 @@ func init() {
 		"github.com/yspoof/templstack/internal/templgen/pagetest.FwdShard":      "c98874ec",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.FwdStyled":     "725a05dd",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.List":          "9079066f",
+		"github.com/yspoof/templstack/internal/templgen/pagetest.MixedForm":     "fd0883e5",
+		"github.com/yspoof/templstack/internal/templgen/pagetest.MultiForm":     "56c4731c",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.MustForm":      "911313f8",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.Page":          "617f5314",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.Pairs":         "b57563a6",
@@ -40,6 +42,7 @@ func init() {
 	})
 	templstackui.RegisterHandles(map[string]any{
 		"github.com/yspoof/templstack/internal/templgen/pagetest.choiceForm": &choiceForm,
+		"github.com/yspoof/templstack/internal/templgen/pagetest.multiForm":  &multiForm,
 		"github.com/yspoof/templstack/internal/templgen/pagetest.mustForm":   &mustForm,
 		"github.com/yspoof/templstack/internal/templgen/pagetest.planForm":   &planForm,
 		"github.com/yspoof/templstack/internal/templgen/pagetest.signIn":     &signIn,

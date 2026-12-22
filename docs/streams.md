@@ -130,4 +130,4 @@ handler; a server event (`docs/serverevents.md`) tells of a happening.
 
 In a test, `c.StreamFirst(n, clock)` reads the first `n` values and then
 cancels the stream, as a page that goes away does, and `Live.Attach` reads
-it on a page's live connection (`docs/testing.md`).
+it on a page's live connection (`docs/testingfeatures.md`).

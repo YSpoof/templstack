@@ -105,7 +105,8 @@
       "refs.js",
       "reactive.js",
       "wire.js",
-      "resource.js"
+      "resource.js",
+      "signalTable.js"
     ],
     "dynamic": []
   },
@@ -163,6 +164,7 @@
   "code.js": {
     "static": [
       "signalTable.js",
+      "policy.js",
       "shardRequest.js"
     ],
     "dynamic": []
@@ -758,6 +760,7 @@
       "carry.js",
       "signalTable.js",
       "code.js",
+      "policy.js",
       "rerender.js",
       "block.js",
       "region.js",

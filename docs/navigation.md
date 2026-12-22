@@ -170,7 +170,9 @@ it for 80 ms (`:focus-visible`; a focus a pointer gave does not count, its click
 follows anyway). `data-templstack-preload="visible"` fetches on all of those and
 also once the link has been in the viewport for 200 ms, at most once per page
 shown, with low request priority where the browser has it; links in a shard's
-new content are watched too. Any other value, empty included, fetches on press
+new content are watched too, but only the page's own tree: a link inside a shadow
+tree is not watched for visibility, while hover, press, touch and focus fetch it
+across an open shadow tree and a click there is followed in place. Any other value, empty included, fetches on press
 only, as no value does.
 At most 2 prefetches are under way at once, those of a pointer, a press, a touch or a
 focus before the waiting `visible` ones, and at most 8 `visible` ones per page

@@ -6,7 +6,7 @@
 // browser/testdata/direct.json.
 
 import { keepaliveTake } from "./procedure.js";
-import { limitTimer, noTimeLimit, timeLimit } from "./policy.js";
+import { cappedLimit, limitTimer, noTimeLimit, timeLimit } from "./policy.js";
 
 /**
  * directLimits are the runtime's limits of direct uploads; the tests
@@ -168,7 +168,7 @@ export const uploadDirect = async ({ entries, fields, url, ctx, answerOf, state,
       if (answer === null || typeof answer !== "object") throw malformed();
       return answer;
     } catch (error) {
-      throw timer.fired() ? Object.assign(new Error(`upload hook ${word}: no answer within ${timeLimit} ms`), { short: "timeout", cause: error }) : error;
+      throw timer.fired() ? Object.assign(new Error(`upload hook ${word}: no answer within ${cappedLimit(timeLimit)} ms`), { short: "timeout", cause: error }) : error;
     } finally {
       timer.clear();
     }
@@ -250,7 +250,7 @@ export const uploadDirect = async ({ entries, fields, url, ctx, answerOf, state,
     const key = `${f.i}:${n}`;
     const part = new AbortController();
     const stalled = () => part.abort();
-    let timer = setTimeout(stalled, directLimits.stallMs);
+    let timer = setTimeout(stalled, cappedLimit(directLimits.stallMs));
     const stopPart = () => part.abort(signal.reason);
     signal.addEventListener("abort", stopPart, { once: true });
     try {
@@ -263,7 +263,7 @@ export const uploadDirect = async ({ entries, fields, url, ctx, answerOf, state,
         signal: part.signal,
         onProgress: (sent) => {
           clearTimeout(timer);
-          timer = setTimeout(stalled, directLimits.stallMs);
+          timer = setTimeout(stalled, cappedLimit(directLimits.stallMs));
           loading.set(key, sent);
           report();
         },

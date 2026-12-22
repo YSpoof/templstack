@@ -1,0 +1,43 @@
+package pagetest
+
+// MultiForm writes multiple selects with a form's Field: one over strings
+// whose author selects a and the option without a value, c d, inside an
+// optgroup, and one over ints whose author selects 2.
+templ MultiForm() {
+	<form { multiForm.Attrs()... }>
+		<select multiple { multiForm.Field("Tags")... }>
+			<option value="a" selected>a</option>
+			<option value="b">b</option>
+			<optgroup label="more">
+				<option selected>c d</option>
+				<option value={ "e" }>e</option>
+			</optgroup>
+		</select>
+		<select multiple { multiForm.Field("Nums")... }>
+			for _, v := range []int{1, 2, 3} {
+				<option value={ v } selected?={ v == 2 }>num</option>
+			}
+		</select>
+	</form>
+}
+
+// MixedForm writes a single select with a form's Field, a multiple one
+// disabled when locked, whose author selects a and a disabled option x,
+// and the single select again.
+templ MixedForm(locked bool) {
+	<form { multiForm.Attrs()... }>
+		<select { multiForm.Field("Pick")... }>
+			<option value="p" selected>p</option>
+			<option value="q">q</option>
+		</select>
+		<select multiple disabled?={ locked } { multiForm.Field("Tags")... }>
+			<option value="a" selected>a</option>
+			<option value="b">b</option>
+			<option value="x" disabled selected>x</option>
+		</select>
+		<select { multiForm.Field("Pick")... }>
+			<option value="p" selected>p</option>
+			<option value="q">q</option>
+		</select>
+	</form>
+}

@@ -230,7 +230,7 @@ function names it with `cx.Refresh` and succeeds.
 
 `c.Showing(placements...)` sends the placements' requests with the next
 call or submission in place; `a.Rendered(p)` reads the render the answer
-carries for `p` ([testing.md](testing.md#shards)):
+carries for `p` ([testingfeatures.md](testingfeatures.md#shards)):
 
 ```go
 page := c.Get("/")

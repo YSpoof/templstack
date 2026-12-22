@@ -205,8 +205,8 @@ func (q Resource3[A, B, C, T]) Refresh() { panic(refreshResourceOnServer) }
 // returns the words of its options.
 func registerResource(name string, fn any, opts []ResourceOption) []string {
 	v := namedFunc("resource", name, fn)
-	words, live := resourceWords(name, opts)
-	p := &proc{fn: v, params: checkedParams("resource", name, v), resource: true}
+	words, live, limit := resourceWords(name, opts)
+	p := &proc{fn: v, params: checkedParams("resource", name, v), resource: true, limit: limit}
 	if live != nil {
 		p.live, p.audience = true, live.audience
 	}
@@ -218,10 +218,11 @@ func registerResource(name string, fn any, opts []ResourceOption) []string {
 }
 
 // resourceWords returns the marker words of the options of resource name,
-// debounce=MS for a Debounce, limit=MS for a TimeLimit (limitWords), then
-// live for Live, and its Live option, nil for none. Every, an option given
+// debounce=MS for a Debounce, limit=MS for a TimeLimit (limitWord), then
+// live for Live, its Live option, nil for none, and the TimeLimit's
+// milliseconds (limitMillis). Every, an option given
 // twice, or one made otherwise, panics.
-func resourceWords(name string, opts []ResourceOption) (words []string, live *shardWord) {
+func resourceWords(name string, opts []ResourceOption) (words []string, live *shardWord, limit int64) {
 	var debounce *shardWord
 	var limits []LimitOption
 	for _, o := range opts {
@@ -249,11 +250,12 @@ func resourceWords(name string, opts []ResourceOption) (words []string, live *sh
 	if debounce != nil {
 		words = append(words, "debounce="+strconv.FormatInt(debounce.ms, 10))
 	}
-	words = append(words, limitWords("resource", name, limits)...)
+	limit = limitMillis("resource", name, limits)
+	words = append(words, limitWord(limit)...)
 	if live != nil {
 		words = append(words, liveWord)
 	}
-	return words, live
+	return words, live, limit
 }
 
 // lookupResource returns the resource name, or nil when there is none.

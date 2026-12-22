@@ -67,10 +67,11 @@ func Every(d time.Duration) ShardOption {
 
 // optionWords returns the marker words of the options of shard name, in the
 // order debounce, every, limit, whether it is live, whose word placedWords
-// adds, and its Audience function. It records a live shard's Reconnect
+// adds, its Audience function, and the TimeLimit's milliseconds
+// (limitMillis). It records a live shard's Reconnect
 // bound, and panics on a kind given twice or an option not made by
 // Debounce, Every, Live or TimeLimit.
-func optionWords(name string, options []ShardOption) (words []string, live bool, audience func(context.Context) string) {
+func optionWords(name string, options []ShardOption) (words []string, live bool, audience func(context.Context) string, limit int64) {
 	byWord := map[string]shardWord{}
 	var limits []LimitOption
 	for _, o := range options {
@@ -91,12 +92,13 @@ func optionWords(name string, options []ShardOption) (words []string, live bool,
 			words = append(words, word+"="+strconv.FormatInt(o.ms, 10))
 		}
 	}
-	words = append(words, limitWords("shard", name, limits)...)
+	limit = limitMillis("shard", name, limits)
+	words = append(words, limitWord(limit)...)
 	o, live := byWord[liveWord]
 	if o.ms > 0 {
 		reconnectBounds.Store(name, o.ms) // Reconnect's bound, written in the open frame
 	}
-	return words, live, o.audience
+	return words, live, o.audience, limit
 }
 
 // placedWords returns the option words of shard name, none for a shard that

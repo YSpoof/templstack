@@ -1058,8 +1058,9 @@ sent with a text no option holds (a record deleted meanwhile, a forged id)
 SHALL keep the author's `selected`, so the placeholder or stored value stays and the browser never
 shows the first enabled option. An option both marked and written `selected`
 by the author SHALL write `selected` once, after its own mark. Server and view
-SHALL write the same bytes. A `<select multiple>` with `f.Field` SHALL mark
-nothing and keep the author's `selected`. A `<textarea>` that the template
+SHALL write the same bytes. A `<select multiple>` with `f.Field` SHALL be
+marked by the rule of requirement "A form's multiple select shows what was
+sent", not by this one. A `<textarea>` that the template
 leaves empty SHALL get the text sent as its content, escaped, written with
 one more line feed in front when the text starts with a line break (HTML drops
 the first), alike on the server and in the browser; both also without
@@ -1161,8 +1162,8 @@ nor any control of a sensitive field.
 - **THEN** the first render writes no `value` on the first four; the browser's submission of it (`S=&N=&B=&P=&Fixed=true`) answers 422 with the error `is not yes or no` for `B`; the failure writes `value="a"`, `value="2"`, `value="true"` and `value="false"`, and `Fixed` keeps `value="true"`; after `ui.Again` they write `value="again"`, `value="0"`, `value="true"`, none for the nil `P`, and `Fixed` keeps its value (`ui` `TestHiddenInputs`)
 
 #### Scenario: A multiple select
-- **WHEN** a block has `<select multiple { f.Field("Tags")... }>` whose first option the author writes `selected`, and the submission sends `Tags=b`, or `Tags=a&Tags=b` and the function returns `ui.Again`
-- **THEN** the options are not marked: the server's and the browser's markup keep `<option value="a" selected>` and `<option value="b">` (`internal/coherence/blocks` `TestFormSelectsCoherence`, the cases `Tags=b` and `Tags=a&Tags=b`)
+- **WHEN** a block has `<select multiple { f.Field("Tags")... }>` whose first option, `a`, the author writes `selected`, with options `b`, `c d` (no value) and `e`, and a second one over `Nums []int` whose option `2` the author selects, rendered for no submission, for the failure of another form (`Email=a`), for a failure that sends `Tags=b`, and for `Tags=a&Tags=b` with the function returning `ui.Again`
+- **THEN** the first two mark the author's `a`, `c d` and `2`; the third marks `b` alone in `Tags` and none in `Nums`; the last marks `a` and `b`; the server's and the browser's markup are equal each time (`internal/coherence/blocks` `TestFormSelectsCoherence`, the cases `Tags=b` and `Tags=a&Tags=b` and the cases with no submission and with `Email=`)
 
 #### Scenario: A row's pointer field in a block
 - **WHEN** a block has a select over a `*bool` field of a row, `f.Field(f.Name("Rows", 0, "Pick"))`, with a disabled `Choose…` the author selects, and the submission sends `Rows.0.Pick=` or `Rows.0.Pick=true`, or, after `ui.Again`, `Rows.0.Pick=false` or `Rows.0.Pick=`
@@ -1172,13 +1173,18 @@ nor any control of a sensitive field.
 When `ui.Again` replaced the input, `Field` SHALL write the input's value
 instead: `value` with a string as it is or a number or a `bool` in its shortest
 form (`true`, `false`), `checked` when the option's value decodes to the field's
-value, or to one of a slice's, and on a `<select>` the first option whose value
-equals the value as `Format` writes it (a `bool` field's `true` or `false`),
-under the rule of "Values written by Field" for the author's `selected`. The
+value, or to one of a slice's, and on a `<select>` that is not `multiple` the
+first option whose value equals the value as `Format` writes it (a `bool`
+field's `true` or `false`), under the rule of "Values written by Field" for
+the author's `selected`. The
 zero value SHALL show only for a field the submission SENT (`0`, `false`: the
 visitor's "No" stays chosen, in a text input too); for a field it did not send
 the zero value shows nothing: no `value`, no `checked`, and a select keeps the
 author's `selected`. A field not sent whose value is not zero shows its value.
+A slice field SHALL show its values whether or not the submission sent it, an
+empty slice none: each option of a `<select multiple>` whose value is among
+them, as `Format` writes each (a number in its shortest form), is marked
+(requirement "A form's multiple select shows what was sent").
 A pointer field SHALL show nothing while it is nil, also when the submission
 sent it: no `value`, no `checked`, no option marked, so the author's
 `selected` and a radio's `checked` stay; a pointer to a value SHALL show that
@@ -1211,6 +1217,10 @@ submission did not send, or holds nil, keeps the author's `checked`.
 #### Scenario: Selects after Again
 - **WHEN** after `ui.Again` a submission that sent `Yes=false&Count=2&Tier=` is shown, then one that sent `Plan=pro` alone
 - **THEN** the first marks `true` and `false`, `2`, the author's `Choose…` and the empty option, and the second `true` (the author's), none for `Count`, `Choose…` and `pro`, and `gold` (`internal/templgen/pagetest` `TestFormSelectAfterAgain`)
+
+#### Scenario: A multiple select after Again
+- **WHEN** after `ui.Again` a submission that sent `Tags=e&Nums=3&Nums=1` is shown, and one that sent nothing, to a page with two multiple selects over `Tags` and `Nums`; and a submission that sent `Yes=true` whose function set `Tags` to `[b]`, to a page whose select over `Tags` has the options `a` (the author's), `b` and a disabled `x` (the author's)
+- **THEN** the first marks `e` in `Tags` and `1` and `3` in `Nums`, the second none, and the third marks `b` (and keeps the disabled `x`), though `Tags` was not sent; a block of such selects writes the same markup on the server and in the browser (`internal/templgen/pagetest` `TestFormMultipleSelectMarksEveryTextSent`, the cases with `ui.Again`; `TestFormMixedSelects`, the cases of `Nums=1` again; `internal/coherence/blocks` `TestFormMultiplesCoherence`, the case `again Tags=[b] not sent`)
 
 #### Scenario: A pointer field after Again
 - **WHEN** after `ui.Again` the input holds `*bool` fields `No` pointing to `false`, `Yes` nil though the submission sent it, `Unset` nil, and `Count` a `*int` pointing to `0`
@@ -1802,8 +1812,8 @@ report the failure as `network`.
 - **THEN** one request was sent and the form's error shows `network` (`browser` `networkChange.reads.test.mjs`)
 
 ### Requirement: The author's selected in a form's select is its initial state
-On an option of a select with `f.Field`, a `selected` the author writes
-(plain, `selected?={ … }` or in a conditional attribute) SHALL be the form's
+On an option of a select that is not `multiple`, with `f.Field`, a `selected`
+the author writes (plain, `selected?={ … }` or in a conditional attribute) SHALL be the form's
 initial state, for instance an edit form's, or a disabled placeholder's: it
 SHALL show while nothing was sent FOR THE SELECT'S FIELD, also after a failed
 submission that did not send the field (a disabled placeholder is left out of
@@ -1824,7 +1834,9 @@ bound with `Bind`. One limit stands: options a block inside the select renders
 (an `if` or a `for` over state there) are not marked, so after a failed
 submission they show the author's initial option, not the one sent; the whole
 select goes inside the block, or the options outside one (`docs/bindings.md`,
-`docs/formfields.md`).
+`docs/formfields.md`). A `<select multiple>` with `f.Field` follows requirement
+"A form's multiple select shows what was sent", whose options follow the
+rules of this one for their value and their refusals.
 
 #### Scenario: Initial and sent
 - **WHEN** a form's select has options `free`, `pro` and `team` whose `selected` is `selected?={ c == initial }` with `initial` `team`, and is rendered first, then after a failed submission that sent `pro`, then one that sent `gold`
@@ -1839,8 +1851,8 @@ select goes inside the block, or the options outside one (`docs/bindings.md`,
 - **THEN** the placeholder stays selected, as on the first render, and sending `Plan=pro` marks the placeholder and `pro`, the browser showing `pro` (`internal/templgen/pagetest` `TestFormSelectKeepsTheInitialOfAFieldNotSent`, `TestFormSelectMarksTheTextSent`; `browser/test/boundSelect.test.mjs`: `a form's select keeps the author's selected for a field not sent and for a sent text no option holds`; `ui` `TestAgainShowsTheFieldsSent`)
 
 #### Scenario: A multiple select
-- **WHEN** a select with `multiple` has `f.Field`
-- **THEN** it is not marked and keeps the author's `selected`, as sent and after `ui.Again`, on the server and in the browser's block alike (`internal/coherence/blocks` `TestFormSelectsCoherence`, the cases `Tags=b` and `Tags=a&Tags=b`, which compare the two and expect `<option value="a" selected>a</option> <option value="b">b</option>`)
+- **WHEN** a page writes a select with `f.Field("Pick")` whose option `p` the author selects, a multiple select with `f.Field("Tags")`, and the single select again, and a failure sends `Pick=q&Tags=b`
+- **THEN** each single select marks `p` and `q` (the author's `p` stays, `q` is the text sent, the browser showing `q`), whatever the multiple select between them marks (`internal/templgen/pagetest` `TestFormMixedSelects`, the case `Pick=q&Tags=b`; `internal/render` `TestChooseInAMultipleSelect`)
 
 ### Requirement: A password field is written as no other control that shows what was sent
 A field path written by `Field` both as a password input and as a control that
@@ -2009,12 +2021,16 @@ and a function literal SHALL be refused. `disabled` SHALL be read over all the
 attributes of the checkbox, those of the conditional that writes its `checked`
 included. `templstack generate` SHALL refuse a `disabled` written inside a
 condition (`if`), also the one that writes `checked`, and any condition that
-calls something, with `a checkbox with a form's Field and checked of its own
-writes disabled outside a condition: disabled?={ cond }` and `a checkbox with
-a form's Field and checked of its own evaluates the condition of
-disabled?={ cond } twice, so it calls nothing there: write {{ ro :=
-can(ctx, "edit") }} before the element and disabled?={ ro }`. A `disabled`
-that a spread writes SHALL NOT be seen: the box counts as enabled.
+calls something, with `a checkbox with checked of its own, or an option with
+selected of its own and its multiple select, with a form's Field, writes
+disabled outside a condition: disabled?={ cond }` and `a checkbox with checked
+of its own, or an option with selected of its own and its multiple select, with
+a form's Field, evaluates the condition of disabled?={ cond } twice, so it
+calls nothing there: write {{ ro := can(ctx, "edit") }} before the element and
+disabled?={ ro }`; the same rule and the same two texts hold for the `disabled`
+of an option with `selected` of its own and of its multiple select, with a
+form's Field (requirement "A form's multiple select shows what was sent"). A
+`disabled` that a spread writes SHALL NOT be seen: the box counts as enabled.
 The server, the view and a block the browser renders SHALL write the same
 markup. A checkbox without a `checked` of its own SHALL be written as before:
 checked when sent.
@@ -2037,7 +2053,7 @@ checked when sent.
 
 #### Scenario: A box that cannot be paired with its disabled
 - **WHEN** a template writes a checkbox with `checked` and `f.Field` beside `if kind != "" { disabled }`, `disabled?={ len(kind) > 0 }`, `disabled?={ show.Get() }`, `disabled`, `disabled?={ locked }`, `if locked { checked disabled }`, `disabled?={ !locked || kind == "" }`, `disabled?={ *held }` (a `*bool`) or `disabled?={ can(ctx, "edit") }`
-- **THEN** generation fails for the first and the sixth with `writes disabled outside a condition: disabled?={ cond }`, and for the second, the third and the ninth with `evaluates the condition of disabled?={ cond } twice, so it calls nothing there: write {{ ro := can(ctx, "edit") }} before the element and disabled?={ ro }`, and accepts the fourth, the fifth, the seventh and the eighth (`internal/templgen` `TestErrors`, the case `formcheckbox`, its errors at `bad.templ:7:46`, `8:46`, `9:46`, `12:38` and `15:46`, none for its lines 10, 11, 13 and 14)
+- **THEN** generation fails for the first and the sixth with `a checkbox with checked of its own, or an option with selected of its own and its multiple select, with a form's Field, writes disabled outside a condition: disabled?={ cond }`, and for the second, the third and the ninth with `a checkbox with checked of its own, or an option with selected of its own and its multiple select, with a form's Field, evaluates the condition of disabled?={ cond } twice, so it calls nothing there: write {{ ro := can(ctx, "edit") }} before the element and disabled?={ ro }`, and accepts the fourth, the fifth, the seventh and the eighth (`internal/templgen` `TestErrors`, the case `formcheckbox`, its errors at `bad.templ:7:46`, `8:46`, `9:46`, `12:38` and `15:46`, none for its lines 10, 11, 13 and 14)
 
 #### Scenario: Which expressions are evaluated twice
 - **WHEN** the generator asks of an expression whether it may be evaluated twice: identifiers and selectors (`a`, `s.Editable`, `ps.Editable`), unary and binary operators (`!s.Editable`, `(a && !b)`, `a || b`, `n == 0`, `-n > 2`, `n*2+1 >= n%3`), a dereference (`*p`, `*s.P`), indexes (`m["x"]`, `s.N[n+1] == 0`), a constant, a conversion to a basic type (`B(a)`, `bool(B(a)) != b`, `string(rune(n)) == "x"`) and a constant `len("abc") == n`; and `can("edit")`, `!can("edit")`, `a && can("edit")`, `s.Locked()`, `len(s.N) > 0`, `m[name()]`, `<-ch`, a function literal called, `*ptr()` and `F(nil)(a)`
@@ -2449,6 +2465,14 @@ answer as an unknown name does.
 - **WHEN** a form without an action and a name nothing declares are posted at `/missing`, in place and without JavaScript, in a tree with error pages and in one without
 - **THEN** the two answers are alike in status, body and headers but `Date` (`ui` `TestKnownFormAtAPathThatNamesNoPage`)
 
+#### Scenario: A form at the address of a generated tree
+- **WHEN** the form declared with the action `/note`, in the generated tree whose addresses end without a slash (`browser/e2e/formslash/plain`), and the one declared with `/note/`, in the tree whose addresses end in one (`slash`), each the action that is the page's address as its tree spells it, are submitted from `/` as a document and in place, and the page is got
+- **THEN** the document submission answers 303 to the address and the in-place one 204 with the redirect to the address, the function ran once for each, the page's form renders `action="ADDRESS?_form=NAME"`, and in development no warning is logged (`ui/uitest` `TestFormActionAtTheTreesAddress`)
+
+#### Scenario: A form beside the slash of a generated tree
+- **WHEN** the form declared with the action `/note/`, in the tree whose addresses end without a slash, and the one declared with `/note`, in the tree whose addresses end in a slash, are submitted at their actions as a document and in place, and posted at the tree's address with `_form=NAME`, as a document and in place, and a name nothing declares is posted at that address the same way, in production and then in development
+- **THEN** the post at the action's path answers 308 with `Location` the tree's address with `?_form=NAME` and the function ran no time; the post at the tree's address answers 404, equal to the unknown name's in status, every header but `Date` and body; in development one warning (`ui: the action of a form is not its page's address as the tree spells it`) names the form, its action and the tree's address, however many posts, and in production none is logged; the page renders the action as declared, with the final slash the tree does not spell (`ui/uitest` `TestFormActionBesideTheTreesSlash`)
+
 ### Requirement: The marker and the descriptor carry the action
 The marker `data-ts-form` of a form declared with `ui.Action` SHALL be
 `[NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS, RESOURCES, TIMELIMIT, ACTION]`
@@ -2502,3 +2526,105 @@ failed submission with the answer's status.
 #### Scenario: A post to a page that names nothing
 - **WHEN** a placed form is posted as a document and in place to `/hidden/nothing`, to a page its guard refuses with `ui.ErrorPage(404)`, to a page whose function ends in `NoPage` and to one that ends in `Fail(404)`, in a tree with an error page
 - **THEN** the first answer is the plain `404 page not found\n` with `Cache-Control: no-store`, and the other three equal it in status, body and every header but `Date` (`ui` `TestFormPostToNoPageAnswersAsUnknown`)
+
+### Requirement: A form's multiple select shows what was sent
+A `<select multiple>` with a form's `Field` and no binding, whose `multiple` is
+written outside a condition (`multiple`, `multiple="multiple"`), SHALL, once the
+page shows an outcome of that form instance (a failed submission, or the input
+`ui.Again` replaced it with) and its field is not sensitive, mark `selected`
+each option whose value is among the texts the page shows for its field, none
+when none was sent, so a second save sends what the visitor chose. The texts
+SHALL be those the page shows for the field (`Values written by Field`): as
+sent, after a failed submission; after `ui.Again` the values of the slice, as
+`Format` writes each, whether or not the submission sent the field. An option
+without a `value` SHALL be compared by its text, collapsed as HTML does; an
+option SHALL be compared as the options of a select that is not `multiple` are,
+exactly as written, and every option that holds a text sent SHALL be marked, a
+duplicate value on each. The `selected` its author writes (plain,
+`selected?={ … }` or in a conditional attribute) SHALL be the form's initial
+state and SHALL stay while the page shows no outcome of the form instance (a
+first render, the failure of another form or another instance), for a sensitive
+field, which marks nothing, on an option written `disabled` (or
+`disabled?={ cond }` true in that render), which sends nothing the visitor
+chose, and on every option of a select written `disabled` (or
+`disabled?={ cond }` true in that render), beside the options that hold a text
+sent; otherwise it SHALL give way to the texts, so that an option the visitor
+unselected stays unselected. The `disabled` of the select SHALL be read only
+where one of its options writes `selected` of its own, once, by the rule of the
+`disabled` of a checkbox with `checked` of its own (requirement "The author's
+checked on a checkbox is its initial state"): written outside a condition, and
+a condition that is safe to evaluate again; else `templstack generate` SHALL
+fail with the text shared with the checkbox and the option, and nothing is
+read, nor refused, in a select none of whose options writes `selected`. The
+options of the select SHALL follow the rules and the refusals of the options of
+a single select with a binding or a form's Field, whose texts say `a select
+with a binding or a form's Field` (requirement "An option whose value the
+generator cannot follow", capability `client-reactivity`), and the limit of its
+blocks: an option a block inside the select renders is not marked. A select
+whose `multiple` a condition writes (`multiple?={ cond }`, `if cond { multiple }`)
+SHALL NOT be marked, and a multiple select bound with `Bind`, `BindAt` or
+`BindField` SHALL stay as it is, unbound. An option a child component makes SHALL
+be marked when it spreads `OptionValue`, and a `selected` written inside the
+component SHALL stay, as in a single select. The server, the view and a block
+the browser renders SHALL write the same markup, and a template without a
+multiple select with a form's `Field` SHALL generate the same bytes as before.
+
+#### Scenario: Every text sent is marked
+- **WHEN** a page writes a multiple select over `Tags` whose option `a` and the option without a `value`, `c d`, inside an `<optgroup>`, the author selects, with options `b` and `e`, and a second over `Nums []int` whose `2`, among `1`, `2` and `3` written by a `for`, the author selects; rendered for no submission, for the failure of another form (`Plan=pro`), and for failures that send `Tags=b&Tags=c+d&Tags=e&Nums=1&Nums=3`, `Tags=zz&Nums=x`, `Nums=2`, and, after `ui.Again`, `Tags=e&Nums=3&Nums=1` and nothing
+- **THEN** the selected options are `a`, `c d` and `2` for the first two; `b`, `c d`, `e` and `1`, `3`; none and none; none and `2`; `e` and `1`, `3`; and none and none; no option is selected twice (`internal/templgen/pagetest` `TestFormMultipleSelectMarksEveryTextSent`)
+
+#### Scenario: A document submission
+- **WHEN** two multiple selects of one form, `Tags` (the author selects `a` and `c`) and `Nums` (the author selects `2`), are shown first, then after a failed document submission that sends `Tags=b&Tags=c&Nums=1&Nums=3`, `Tags=b&Tags=zz`, `Nums=2` and nothing
+- **THEN** the first render selects `a`, `c` and `2`, and the 422 pages select `b`, `c`, `1`, `3`; `b`; `2`; and none (`ui` `TestFormMultipleSelectShowsWhatWasSent`)
+
+#### Scenario: Values, texts and duplicates, as the browser writes them
+- **WHEN** a block with `Tags` options `a` (the author's), `b`, `b again` (value `b`), one whose text an expression writes over two lines (`c\n  d`), one of the empty value and two a component makes, is rendered on the server and in the browser for no submission and for `Tags=b`, `Tags=` and `Tags=c+d&Tags=e&Tags=a&Plan=e&Secret=b`, editable and not
+- **THEN** the options marked, apart from the author's disabled option `x` and the component's `f`, are `a`; both `b`; the one of the empty value; and `a`, `c d` and `e`; and the browser's markup equals the server's each time (`internal/coherence/blocks` `TestFormMultiplesCoherence`, the cases `Tags=b`, `Tags=` and `Tags=c+d&Tags=e&Tags=a&Plan=e&Secret=b`)
+
+#### Scenario: The author's selected while the page shows no outcome
+- **WHEN** the select above is rendered for no submission, and with `Yes=true` (a failure of its form that did not send `Tags`)
+- **THEN** the first marks the author's `a`, `x` and `f`; the second marks the author's disabled `x` and the component's `f` only: `a` gave way and no option is marked by the field; the browser's markup equals the server's both times (`internal/coherence/blocks` `TestFormMultiplesCoherence`, the cases `none` and `Yes=true`)
+
+#### Scenario: A disabled option and a select written disabled
+- **WHEN** a multiple select over `Tags` is written `disabled?={ locked }` with the options `a` (the author selects it), `b` and a disabled `x` (the author selects it), and is rendered for no submission, for the failures that send `Pick=q&Tags=b` and `Nums=1` (no `Tags`), and, after `ui.Again` with `Tags` set to `[b]`, for `Nums=1`, for `locked` false and true
+- **THEN** for `locked` false it marks `a` and `x`, `b` and `x`, `x` alone and `b` and `x`; for `locked` true `a` and `x`, `a`, `b` and `x`, `a` and `x` and `a`, `b` and `x` (`internal/templgen/pagetest` `TestFormMixedSelects`)
+
+#### Scenario: A disabled select in the browser
+- **WHEN** a block has a select over `Tags` with the options `a` (the author's) and `b` written `disabled`, another written `disabled?={ !s.Editable }`, and is rendered on the server and in the browser for `Editable` true and false, for no submission and for the failures `Yes=true`, `Tags=b` and `Tags=`
+- **THEN** the select written `disabled` marks `a` for every outcome, and `b` too when `Tags=b` was sent; the other, when editable, marks `a` for no submission and, once an outcome shows, the texts alone (none for `Yes=true`, `b` for `Tags=b`, none for `Tags=`), and when not editable marks as the first; the browser's markup equals the server's each time (`internal/coherence/blocks` `TestFormMultiplesCoherence`)
+
+#### Scenario: A sensitive field marks nothing
+- **WHEN** a multiple select over a field the form names sensitive has `a` as its author's option, rendered for a failure that sends `Secret=b`, on the server and in the browser
+- **THEN** `a` stays selected and `b` is not, and the browser's markup equals the server's (`internal/coherence/blocks` `TestFormMultiplesCoherence`, the case `Tags=c+d&Tags=e&Tags=a&Plan=e&Secret=b`)
+
+#### Scenario: A sensitive field whose form's attributes stand outside the block
+- **WHEN** forms render in the browser, the route has no view, the `<form>` stands outside a block and the block holds a multiple select of a sensitive field with an author-selected option, and the submission fails
+- **THEN** the block notes the form, so the page's table carries the form's descriptor, and the server and the browser both keep the author's `selected` and mark nothing (`internal/coherence/blocks` `TestFormSecretsCoherence`)
+
+#### Scenario: An option both sent and kept writes selected once
+- **WHEN** an option that its author selected is among the texts sent and is disabled, or stands in a select written disabled
+- **THEN** the option carries `selected` once, on the server and in the browser (`internal/coherence/blocks` `TestFormMultiplesCoherence`; `internal/templgen/pagetest` `TestFormMixedSelects`; `browser/test/boundSelect.test.mjs`)
+
+#### Scenario: A multiple written by a condition
+- **WHEN** a select over `Tags` is written `multiple?={ s.Editable }` and another `if s.Editable { multiple }`, each with the author's `a`, and a failure sends `Tags=b`
+- **THEN** neither is marked: both keep the author's `a` only, on the server and in the browser (`internal/coherence/blocks` `TestFormMultiplesCoherence`, the case `Tags=b`)
+
+#### Scenario: Options a component makes
+- **WHEN** a component writes `<option { OptionValue("e")... }>e</option>` and `<option value="f" selected>f</option>`, a multiple select and a single one over `Plan` place it, and a failure sends `Tags=c+d&Tags=e&Tags=a&Plan=e`
+- **THEN** the multiple select marks the component's `e` and keeps its `f`, and so does the single select (`e` and `f`), and the browser's markup equals the server's (`internal/coherence/blocks` `TestFormMultiplesCoherence`, the case `Tags=c+d&Tags=e&Tags=a&Plan=e&Secret=b`)
+
+#### Scenario: What the render and the browser's block keep
+- **WHEN** the render marks the options of a multiple select whose texts are `b` and `c` (a duplicate `b` too), one disabled, one whose texts the page does not give back, one that was sent none, and a single select after them
+- **THEN** it marks each option among the texts, and the author's `selected` gives way (`Matched`) only for an enabled select given its texts, none sent included, while the disabled one keeps it and the one not given marks nothing; the single select marks the first match only; and the browser's `openMultiple`, `chosen` and `multipleInitial` do the same, for no outcome, for another field's, for the texts sent, and for the disabled select or option (`internal/render` `TestChooseInAMultipleSelect`; `browser/test/boundSelect.test.mjs`: `a form's multiple select marks every option sent; its author's selected holds while the page shows no outcome`, `a disabled form's multiple select, or a disabled option, keeps its author's selected beside the options sent`)
+
+#### Scenario: A disabled that cannot be read twice
+- **WHEN** a template writes `<select multiple { prefs.Field("Tags")... }>` whose option `a` is selected by its author, beside `if kind != "" { disabled }`, `disabled?={ len(kind) > 0 }`, `disabled?={ show.Get() }`, `disabled` and `disabled?={ locked }`; a select whose option `a` is not selected, beside `disabled?={ can(ctx, "edit") }`; an option `a` selected by its author beside `disabled?={ can(ctx, "x") }` and another beside `if locked { disabled }`; and an option `a` not selected beside `disabled?={ can(ctx, "x") }`
+- **THEN** generation fails at the first, the second and the third select, with `a checkbox with checked of its own, or an option with selected of its own and its multiple select, with a form's Field, writes disabled outside a condition: disabled?={ cond }` for the `if` (select and option) and with `a checkbox with checked of its own, or an option with selected of its own and its multiple select, with a form's Field, evaluates the condition of disabled?={ cond } twice, so it calls nothing there: write {{ ro := can(ctx, "edit") }} before the element and disabled?={ ro }` for a condition that calls; at the option beside `disabled?={ can(ctx, "x") }` with the second text and at the one beside `if locked { disabled }` with the first; and it accepts `disabled`, `disabled?={ locked }`, and the two with nothing selected, whatever their `disabled` (`internal/templgen` `TestErrors`, the case `formmultiple`, its errors at `bad.templ:7:19`, `8:19`, `9:19`, `13:73` and `14:73`, none for its lines 10, 11, 12 and 15)
+
+#### Scenario: Options a select with a form's Field cannot follow
+- **WHEN** a multiple select over `Tags` and a single select over `One`, both with a form's `Field`, hold an option with `value={ n }` of a `float64`, one whose text is `{ kind } { kind }`, one whose text is `{ label(kind) }` and one whose value is written in an `if`
+- **THEN** generation fails at each of the eight with the text of the option of `a select with a binding or a form's Field`, whose `value` of the wrong type adds the way out `value={ int(v) } for another integer type, a string you format for any other` (`internal/templgen` `TestErrors`, the case `formmultiple`, its errors at `bad.templ:16:62` to `23:44`)
+
+#### Scenario: A template without a multiple form select
+- **WHEN** the goldens of the generator's cases are generated again
+- **THEN** their bytes are those they held before this change, a multiple select bound with `Bind` is left as written, and the case's warning for a `value={ … }` that reads state says `an option's value in a select with a binding or a form's Field is written once` (`internal/templgen` `TestGolden`, case `boundselect`; `TestWarnings`, case `boundselect`)

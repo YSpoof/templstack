@@ -491,7 +491,7 @@ server := &http.Server{Addr: *addr, Handler: ui.Hosts(mux, *addr), ReadHeaderTim
 in its canonical spelling before any rule or handler sees it. A
 handler of the application mounted beside the tree without `ui.Rules` sees
 paths as sent (`GET /%68ealthz` reaches `/healthz`): compare the canonical
-form, or route by `Serves`.
+form, `ui.CanonicalPath(r)`, or route by `Serves`.
 
 An application with a router of its own, which routes by raw path and has no
 `http.ServeMux`, asks the tree before it hands a request over: `Serves(r)`,
@@ -519,6 +519,35 @@ whose value does not convert, as
 answers its 404. `Serves` runs no middleware, looks at neither the host nor
 development mode, reads no body and has no effect: any goroutine may call it
 (`TestServes`, `internal/routes/handlertest`).
+
+The tree as the fallback of a raw-path router: to give a path that neither
+the tree nor the old handler has the tree's error page behind the tree's
+middleware, hand the tree only a GET or HEAD in its canonical spelling,
+`ui.CanonicalPath(r) == r.URL.EscapedPath()`, called on the request as
+received (after `http.StripPrefix` or a rewrite it answers for the rewritten
+path). The tree redirects any other spelling to the canonical one (307; a
+navigation in place gets the redirect answer of `docs/redirects.md`), for
+every method, before any middleware, whatever the path names: `/%61ssets/x.js`
+or `//assets/x.js`, unknown to a raw-path router, would get the tree's redirect
+to the old handler's `/assets/x.js` where the old handler's own guard answered
+before. Every other request goes to the old handler (`examples/routing/legacy.go`,
+`TestLegacy`). `oldServes` matches exactly as the old router matches: a router
+that matches the decoded path, or without regard to case, owns `/reports%2Fx`
+or `/Reports/x` too, so test the same form it routes by. `Serves` comes first,
+so a spelling under the old prefix whose canonical form is a tree path
+(`/reports/../books`) gets the tree's redirect to that tree path:
+
+```go
+p := r.URL.EscapedPath()
+switch {
+case Serves(r):
+	tree.ServeHTTP(w, r)
+case !oldServes(p) && (r.Method == http.MethodGet || r.Method == http.MethodHead) && ui.CanonicalPath(r) == p:
+	tree.ServeHTTP(w, r) // the tree's error page
+default:
+	old.ServeHTTP(w, r)
+}
+```
 
 To hand dependencies such as a database to pages, procedures and shards, wrap
 the handler and put them in the request's context; components read them from
@@ -586,7 +615,9 @@ belongs to the browser files and is never given to a page. The request target
 `*` (`OPTIONS *`) is not redirected; it gets 400.
 
 A rule of the application's own that runs before the handler and reads the
-path (an allowlist, a method rule) compares the canonical spelling, or asks
+path (an allowlist, a method rule) compares the canonical spelling
+(`ui.CanonicalPath(r)` of the request as received, the path of that
+redirect), or asks
 `Serves` and lets the handler redirect first. `ui.Page` and `ui.Assets`
 mounted on a mux of the application's own get no redirect: `ui.Assets` serves
 its names under their plain spelling only, and a page behind `ui.Page` sees

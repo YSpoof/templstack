@@ -23,7 +23,7 @@ func TestStaffRoom(t *testing.T) {
 		want   string
 	}{
 		{"", http.StatusUnauthorized, `<h1 class="status">401 Unauthorized</h1>`},
-		{"?as=ada", http.StatusForbidden, `<h1 class="status">403 Forbidden</h1>`},
+		{"?as=ada", http.StatusForbidden, `<p>Only the lead of the team may enter this page.</p>`},
 		{"?as=grace", http.StatusOK, `<h1 class="roomTitle">Staff room</h1>`},
 	} {
 		for _, navigate := range []string{"", "1"} {
@@ -59,7 +59,7 @@ func TestChosenStatuses(t *testing.T) {
 		{"/notfound", http.StatusNotFound, `<h1 class="noSuch">No such thing</h1>`, `class="status"`},
 		{"/thing/lamp", http.StatusOK, `<h1 class="thing">lamp</h1>`, `class="noThing"`},
 		{"/thing/sofa", http.StatusNotFound, `<h1 class="noThing">No thing called sofa</h1>`, `class="status"`},
-		{"/nowhere", http.StatusNotFound, `<code>/nowhere</code>`, ""},
+		{"/nowhere", http.StatusNotFound, `<p>Nothing lives at this address.</p>`, "nowhere"},
 		{"/broken", http.StatusInternalServerError, `<h1 class="status">500 Internal Server Error</h1>`, ""},
 	} {
 		answer := client.Get(c.path)

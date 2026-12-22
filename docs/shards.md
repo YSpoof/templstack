@@ -381,7 +381,7 @@ argument, an instance nested too deep, a wrong argument count or type).
 ## The request on the wire
 
 For testing with `curl`. A Go test does not write the body: `ui/uitest` does
-(`examples/shards/shards_test.go`, `docs/testing.md`). The body has exactly three
+(`examples/shards/shards_test.go`, `docs/testing.md`, `docs/testingfeatures.md`). The body has exactly three
 members. `args` holds one entry per parameter: a signal as `[id, TYPE, value]`
 (a number for a signal outside every shard and the page region, `"INSTANCE:n"`
 for one inside, `"0:n"` for one in the page region), a

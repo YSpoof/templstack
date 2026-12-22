@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/uitest"
@@ -19,7 +20,7 @@ import (
 	"github.com/yspoof/templstack/ui/uitest/internal/owned"
 )
 
-// The tests below are the snippets of docs/testing.md and docs/testingguards.md, which
+// The tests below are the snippets of docs/testing.md, docs/testingfeatures.md and docs/testingguards.md, which
 func TestListPushed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c := uitest.New(t, Handler())
@@ -293,14 +294,14 @@ func TestSaveTellsPages(t *testing.T) {
 	}
 }
 
-// TestDocsSnippets: every Go snippet of docs/testing.md and
-// docs/testingguards.md is a test of this file, so the guides' code runs.
+// TestDocsSnippets: every Go snippet of docs/testing.md, docs/testingfeatures.md
+// and docs/testingguards.md is a test of this file, so the guides' code runs.
 func TestDocsSnippets(t *testing.T) {
 	source, err := os.ReadFile("example_test.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"docs/testing.md", "docs/testingguards.md"} {
+	for _, path := range []string{"docs/testing.md", "docs/testingfeatures.md", "docs/testingguards.md"} {
 		guide, err := os.ReadFile("../../" + path)
 		if err != nil {
 			t.Fatal(err)
@@ -313,6 +314,22 @@ func TestDocsSnippets(t *testing.T) {
 			if !strings.Contains(string(source), s[1]) {
 				t.Errorf("a snippet of %s is no test of example_test.go:\n%s", path, s[1])
 			}
+		}
+	}
+}
+
+func TestExportTimesOutInABrowser(t *testing.T) {
+	uitest.CapTimeLimits(t, 300*time.Millisecond)
+	srv := httptest.NewServer(Handler())
+	defer srv.Close()
+	// open srv.URL in a browser and click "Export": Failed() reads
+	// "timeout" after 300 ms, not after the declared 3 minutes
+}
+
+func TestNoLongLimits(t *testing.T) {
+	for _, l := range uitest.DeclaredTimeLimits() {
+		if l.Limit > 5*time.Minute { // ui.NoLimit is negative: not here
+			t.Errorf("%s %s waits %v", l.Kind, l.Name, l.Limit)
 		}
 	}
 }

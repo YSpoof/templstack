@@ -52,6 +52,7 @@
   "data-templstack-reload",
   "data-templstack-replace",
   "data-templstack-stored",
+  "data-templstack-timecap",
   "data-templstack-token",
   "data-templstack-transition",
   "data-templstack-visitor",

@@ -53,7 +53,7 @@ export const createRefresh = (document, { busy, active, begin, end, fetchPage, p
     const address = new URL(location.href);
     begin(null, null);
     const own = (refreshing = new AbortController());
-    const timer = limitTimer(own, prepareLimit);
+    const timer = limitTimer(own, prepareLimit, { capped: false }); // a lapse loads the document, no timeout the page sees
     forgetPages(document);
     let body = null; // the old body, once the swap may have begun
     try {

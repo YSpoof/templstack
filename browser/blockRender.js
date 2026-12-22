@@ -12,6 +12,7 @@ import { browserRefId, decodeRef, refIdentity } from "./refs.js";
 import { computed, isNotYet, signal, untracked } from "./reactive.js";
 import { encodeArgument, encodeValue, lookup, parseValueType, registryKey, signalInfo, varied } from "./wire.js";
 import { resourceName } from "./resource.js";
+import { formDescriptor } from "./signalTable.js";
 
 /**
  * markerMethods makes the builder's field bindings and leave guard
@@ -148,25 +149,35 @@ export const renderContext = (ctx, slots, flat = false) => {
    * choice is what the render knows of the select or textarea it binds, as
    * the server's render (render.Context.Bound): the value of the last
    * binding that writes the marker alone, known unless a form's field shows
-   * no failed submission, and while a bound select's options are written,
-   * open, with matched once one of them was marked and blocks, the blocks
-   * under way around the select.
+   * no failed submission, values, every text shown for a form's field,
+   * given when the page gives them back, and while a bound select's options
+   * are written, open, multiple and disabled for a form's multiple one, with
+   * matched once one of them was marked and blocks, the blocks under way
+   * around the select.
    */
-  let choice = { value: "", known: false, open: false, matched: false, blocks: 0 };
-  const bound = (value, known) => {
-    choice = { value, known, open: false, matched: false, blocks: 0 };
+  let choice = { value: "", known: false, values: [], given: false, open: false, matched: false, multiple: false, disabled: false, last: false, blocks: 0 };
+  const bound = (value, known, values = [], given = false) => {
+    choice = { value, known, values, given, open: false, matched: false, multiple: false, disabled: false, last: false, blocks: 0 };
   };
   /**
-   * chosen reports whether the option of value v is the one the open bound
-   * select marks; none of a block inside the select, which renders again
-   * alone.
+   * chosen reports whether the option of value v is one the open bound
+   * select marks: the first that holds its value, each that holds one of
+   * the values in a multiple one, which marks while its texts are given;
+   * none of a block inside the select, which renders again alone; last
+   * records the answer (render.Context.Chosen). matched is
+   * render.Context.Matched: the author's selected gives way.
    */
-  const marking = () => choice.open && choice.known && blocks === choice.blocks;
-  const chosen = (v) => {
-    if (!marking() || choice.matched || v !== choice.value) return false;
+  const openChoice = (multiple, disabled) => Object.assign(choice, { open: true, matched: false, multiple, disabled, blocks });
+  const marking = () => choice.open && (choice.multiple ? choice.given : choice.known) && blocks === choice.blocks;
+  const matched = () => marking() && (choice.matched || (choice.multiple && !choice.disabled));
+  const choose = (v) => {
+    if (!marking()) return false;
+    if (choice.multiple) return choice.values.includes(v);
+    if (choice.matched || v !== choice.value) return false;
     choice.matched = true;
     return true;
   };
+  const chosen = (v) => (choice.last = choose(v));
   const placed = new Set(); // the refs this render put on an element
   let blocks = 0; // the blocks under way
   /**
@@ -261,11 +272,13 @@ export const renderContext = (ctx, slots, flat = false) => {
      * openSelect and closeSelect are OpenSelectRef and CloseSelectRef around
      * the options of a bound select.
      */
-    openSelect() {
-      choice.open = true;
-      choice.matched = false;
-      choice.blocks = blocks;
-    },
+    openSelect: () => openChoice(false, false),
+    /**
+     * openMultiple is OpenMultipleRef before the options of a multiple
+     * select with a form's Field: each option among the texts given is
+     * marked; a disabled one keeps its author's selected beside them.
+     */
+    openMultiple: (disabled) => openChoice(true, disabled),
     closeSelect() {
       choice.open = false;
     },
@@ -292,7 +305,14 @@ export const renderContext = (ctx, slots, flat = false) => {
      * option of a form's select, when on and no earlier option holds the
      * value sent for its field.
      */
-    optionInitial: (on) => (on && !(marking() && choice.matched) ? " selected" : ""),
+    optionInitial: (on) => (on && !matched() ? " selected" : ""),
+    /**
+     * multipleInitial writes MultipleInitialRef: selected, the author's on
+     * an option of a form's multiple select, when on and the option or the
+     * select is disabled, or the texts of its field are not given; once on
+     * an option its mark selected already.
+     */
+    multipleInitial: (on, disabled) => (on && !choice.last && (disabled || !matched()) ? " selected" : ""),
     /**
      * checkedInitial writes CheckedInitialRef: checked, the author's on a
      * radio of a form's Field, when on and no text was sent for its field.
@@ -311,16 +331,18 @@ export const renderContext = (ctx, slots, flat = false) => {
     boundText: () => (/^[\n\r]/.test(choice.value) ? `\n${choice.value}` : choice.value),
     /**
      * formBound records, for the select, textarea, checkbox or radio of
-     * f.Field(path), the first text the failed submission the page shows
-     * sent for path, whatever the field's type, or that it knows none for a
+     * f.Field(path), the texts the failed submission the page shows sent
+     * for path, whatever the field's type, the first of which a select
+     * shows and every one a multiple select, given unless the form's
+     * descriptor names the field sensitive, or that it knows none for a
      * field not sent, and whether the page shows an outcome of the form, as
      * FormField of kind select, textarea or checked does
-     * (FormOutcome.FieldSent).
+     * (FormOutcome.FieldTexts).
      */
     formBound(form, path) {
       const outcome = form.outcome();
       const sent = outcome?.texts[path] ?? [];
-      bound(sent[0] ?? "", sent.length > 0);
+      bound(sent[0] ?? "", sent.length > 0, sent, Boolean(outcome) && !(formDescriptor(form.name)?.[4] ?? []).includes(path));
       choice.shown = Boolean(outcome);
     },
     /** effect writes EffectRef's comment. */

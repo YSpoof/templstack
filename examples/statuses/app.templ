@@ -62,9 +62,9 @@ templ Missing(status int) {
 		case 401:
 			<p>Say who you are: <a href="/staff?as=grace">/staff?as=grace</a>.</p>
 		case 403:
-			<p>Only the lead of the team may enter <code>{ ui.Request(ctx).URL.Path }</code>.</p>
+			<p>Only the lead of the team may enter this page.</p>
 		case 404:
-			<p>Nothing lives at <code>{ ui.Request(ctx).URL.Path }</code>.</p>
+			<p>Nothing lives at this address.</p>
 	}
 	<p><a href="/">Home</a></p>
 }

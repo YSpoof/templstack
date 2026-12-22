@@ -61,6 +61,10 @@ page rendered before needs nothing new:
 make one; `Debounce`, `Every` and `Live` stay options of shards and
 resources only.
 
+A test of a timeout in a browser need not wait 30 s: `uitest.CapTimeLimits`
+shortens the limits of the requests that time out on the page for its length (not a navigation's wait, the page refresh or start-up's code modules), and `uitest.DeclaredTimeLimits` lists the
+declared ones (`docs/testingfeatures.md` "Time limits in tests").
+
 ## What stays silent
 
 A request stopped by its page's release (a navigation in place), by a newer
@@ -81,6 +85,13 @@ only a function that watches it notices. Neither is ever sent again: show a
 retry, or make the function safe to run twice (`docs/server.md`). The server
 enforces nothing new: a proxy whose read timeout is shorter than the limit
 answers first (a `status 504`, say), and the request fails with that.
+
+Nothing on the page shows a `timeout` or a `network` failure by itself: a
+form, a call or a read that fails so changes the page only where a template
+reads its `Failed()` or a script listens to `templstack:error` (kind `form`,
+`procedure`, `shard`, `resource`). Since every request ends after its limit,
+a server that is merely slow reaches that failure: show `Failed()` beside
+each form, or one listener that tells the visitor.
 
 ## No limit, deliberately
 

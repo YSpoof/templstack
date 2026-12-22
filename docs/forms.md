@@ -105,7 +105,14 @@ func failedText(code string) string {
   has an error, `aria-invalid="true"` and `aria-describedby` naming the
   element of `{ f.ErrorFor(path)... }`, which follow the errors in place;
   `f.Field(path, ui.DescribedBy("hintID"))` names a hint shown always
-  before it.
+  before it. A `<select multiple>` over a slice field comes back with the
+  options whose value (or text, without one) was sent selected, none when
+  none was, on the server and in the browser alike; the `selected` its
+  options write holds until the page shows an outcome of the form, and on a
+  disabled option or select, which sends nothing; over a sensitive field it
+  marks nothing and keeps yours. Values compare as texts:
+  after `ui.Again` a number shows in its shortest form, so over `[]float64`
+  an option `value="1.0"` does not match `1`.
   The explicit style, `name="Address.City" value={ v.Address.City }`, works
   as well. See `docs/formfields.md`, "Writing a control".
 - `f.Error(field)` is the message of the field for the submission the page

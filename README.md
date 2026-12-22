@@ -264,6 +264,7 @@ own (`unshare`).
   uploads straight to object storage.
 - `docs/testing.md`: tests with `ui/uitest`.
 - `docs/testingguards.md`: tests of middleware and of the check inside a function.
+- `docs/testingfeatures.md`: tests of procedures, streams, shards, resources, forms and time limits.
 - `docs/forms.md`, `docs/formfields.md`, `docs/formsbrowser.md`,
   `docs/sessions.md`: POST forms, their fields and controls, what the
   runtime does with a submission; cookies and sessions.

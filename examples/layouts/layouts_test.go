@@ -37,7 +37,7 @@ func TestLayouts(t *testing.T) {
 		{"/posts/abc", 404, `<h3 class="postsMissing">`, []string{root, posts}},
 		{"/posts/7", 404, `<h3 class="postsMissing">`, []string{root, posts}},
 		// The root's error page for any other path.
-		{"/nowhere", 404, `<h1 class="missing">`, []string{root}},
+		{"/nowhere", 404, `<p>Nothing lives at this address.</p>`, []string{root}},
 		// A page marked root leaves out the posts layout; a layout marked root
 		// leaves it out for its own pages.
 		{"/posts/summary", 200, `<h2 class="summary">`, []string{root}},

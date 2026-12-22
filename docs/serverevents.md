@@ -132,4 +132,4 @@ age bounds it (11 minutes at most).
 
 `uitest.RecordEmits(t)` records the accepted emits without a connection, and
 `Client.Live(page)` opens a page's live connection and returns its frames,
-events included (`docs/testing.md`).
+events included (`docs/testingfeatures.md`).

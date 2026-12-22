@@ -252,7 +252,7 @@ PUTs to URLs the test serves (`httptest.Server`), then submits;
 form's function alone; `uitest.StoredExpired` (same arguments) sends an
 expired one and `uitest.StoredAsText(field, text)` the text a browser
 without JavaScript sends, for the field errors `expired: choose the file
-again` and `needs JavaScript to upload` (`docs/testing.md`).
+again` and `needs JavaScript to upload` (`docs/testingfeatures.md`).
 
 ## Not there
 

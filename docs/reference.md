@@ -40,6 +40,7 @@ explains them. Every entry was checked against the code.
 | `data-templstack-frameparts` | on the script element, in development only, beside `data-templstack-frame`: the frame's parts, by which the console names the first part that differs when a navigation replaces the body; `docs/layouts.md` |
 | `data-templstack-exprs`, `data-templstack-pages` | on the script element: the content names of the two code files, `exprs-X.js` and `pages-X.js`, that the runtime loads; `docs/middleware.md` |
 | `data-templstack-dev` | on the script element with `TEMPLSTACK_DEV=1`: the start; `docs/dev.md` |
+| `data-templstack-timecap` | on the script element, in a test only, while `uitest.CapTimeLimits` is on: the longest wait of a request's time limit, in milliseconds; never written in production; `docs/testingfeatures.md` |
 | `data-templstack-worker` | on the script element of a page under the tree's `ServiceWorker`: the runtime registers the service worker; `docs/serviceworker.md` |
 | `data-templstack-visitor` | on the script element of a page with a session (or a name `ui.SnapshotVisitor` gave): the visitor's tag, under which the runtime keeps snapshots and by which it decides that a layout stays on screen and whether the layout's live shards and `LiveState` values leave the frame comparison; `docs/securitystorage.md`, "Snapshots", `docs/layouts.md` |
 | `data-templstack-flashed` | on the script element of a page whose render showed a flash (`ui.Flashed`): the next navigation from it is fetched and replaces the body, so the flash goes; `docs/sessions.md`, `docs/layouts.md` |
@@ -295,7 +296,11 @@ printed, exit status 1, no file edited. With `-explain` it is a usage error.
 
 - `NAME_templ.go` beside each `NAME.templ`, and `routes_templstack.go` in the root of
   a route tree, which declares `Handler()`, `Serves(r)` (whether the tree has
-  something of its own for r's path, `docs/routing.md`) and
+  something of its own for r's path, `docs/routing.md`; with
+  `ui.CanonicalPath(r)` of the request as received, the path it redirects r
+  to (307; a navigation in place gets the redirect answer of
+  `docs/redirects.md`), a router of the application's own stays in step with
+  it) and
   `ServiceWorker(next, ui.Worker)` (`docs/serviceworker.md`): commit both (`docs/dev.md`).
 - `forms_templstack.go` in each package other than a `main` with a
   component whose browser form builds: it registers each such form's

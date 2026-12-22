@@ -261,10 +261,14 @@ an `<optgroup>` and the children given to a component:
   forged request) keeps yours too: the placeholder shows, never the first
   enabled option, which a second submission would send unseen. Your
   `selected` goes last among the option's attributes in what the generator
-  writes. A `<select multiple>` marks nothing: its options keep the
-  `selected` they write. After `ui.Again` the field's value counts as sent
+  writes. A binding does not take a `<select multiple>` (see below), so a
+  bound one marks nothing: its options keep the `selected` they write. A
+  `<select multiple>` with `f.Field` and no binding follows the form's rule
+  (`docs/formfields.md`, "Writing a control"): after a failure the options
+  sent are selected. After `ui.Again` the field's value counts as sent
   when the submission sent the field, the zero value too (`false`, `0`),
-  and a field it did not send keeps yours. Options a block
+  and a single select's field it did not send keeps yours; a multiple
+  select's slice is the function's, sent or not. Options a block
   inside the select renders (an `if` or a `for` over state there) are the
   exception: after a failed submission they show the author's initial
   option, not the one sent; put the whole select inside the block, or keep

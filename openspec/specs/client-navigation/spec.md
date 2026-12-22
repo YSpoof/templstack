@@ -3690,3 +3690,19 @@ submission, a view navigation's page data request) SHALL send no `Accept`.
 #### Scenario: The development check
 - **WHEN** the check of a page a view rendered fetches the page as a prefetch
 - **THEN** its headers are exactly `Accept: text/html`, `X-Templstack-Navigate: 1` and `X-Templstack-Prefetch: 1` (`browser/test/navigate.viewCheck.test.mjs`: `after the first view navigation to a route: once idle, one GET of the URL as a prefetch, one report of the first difference`)
+
+#### Scenario: A missing path followed in place
+- **WHEN** a visitor on `/` follows a link to `/absent/path`, a path the page list covers by a rest pattern and no page serves, under the server's navigation and under the views' (`ui.ServerNavigation`)
+- **THEN** the server saw one `GET` of `/absent/path` with `Accept: text/html` and `X-Templstack-Navigate: 1`, answered 404 with `Vary` naming `Accept` and `Cache-Control: private, no-cache`; the error page is shown in place, the document is not reloaded (a marker on `window` and the layout's own mark are kept), `templstack:navigate` reports the URL and the status 404, and nothing is logged as an error (`browser/e2e` `TestMissingPageInPlaceByAccept`: `server/inPlace`, `views/inPlace`)
+
+#### Scenario: The page's own fetch of a missing path
+- **WHEN** the page, after that, fetches `/absent/other` with the browser's default `Accept` (`*/*`) and then with `Accept: text/html`
+- **THEN** the first answers 404 as `text/plain; charset=utf-8` with `Cache-Control: no-store`, `Vary: Accept` and the body `404 page not found`, the server saw no `X-Templstack-Navigate`; the second answers 404 with the error page as `text/html`, `Vary` naming `Accept` and `Cache-Control: private, no-cache`; neither changes what is on screen (`TestMissingPageInPlaceByAccept`: `server/inPlace`, `views/inPlace`)
+
+#### Scenario: Back to the page
+- **WHEN** the visitor goes back from the missing path
+- **THEN** the home page is shown in place, with the marker and the layout's mark kept (`TestMissingPageInPlaceByAccept`: `server/inPlace`, `views/inPlace`)
+
+#### Scenario: A document load of a missing path
+- **WHEN** a tab loads `/absent/doc` as its first document, as a typed address does
+- **THEN** the server saw a `GET` whose `Sec-Fetch-Dest` is `document` and whose `Accept` names `text/html`, with no `X-Templstack-Navigate`, answered 404 with `Vary` naming `Accept` and `Cache-Control: private, no-cache`; the error page is shown, no marker nor layout mark is there (a fresh document), and nothing is logged as an error (`TestMissingPageInPlaceByAccept`: `server/document`, `views/document`)

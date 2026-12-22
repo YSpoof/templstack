@@ -189,6 +189,54 @@ test("a form's select keeps the author's selected for a field not sent and for a
   }
 });
 
+test("a form's multiple select marks every option sent; its author's selected holds while the page shows no outcome", () => {
+  const form = (outcome) => ({ outcome: () => outcome });
+  // a and c are the author's; b comes twice, its value sent once marks both.
+  for (const [outcome, want] of [
+    [null, [" selected", "", " selected", ""]],
+    [{ texts: { Other: ["x"] } }, ["", "", "", ""]],
+    [{ texts: { Tags: ["b", "c", "zz"] } }, ["", " selected", " selected", " selected"]],
+    [{ texts: { Tags: ["a"] } }, [" selected", "", "", ""]],
+  ]) {
+    const { b } = builder("");
+    b.formBound(form(outcome), "Tags");
+    b.openMultiple(false);
+    const got = [["a", true], ["b", false], ["c", true], ["b", false]].map(([v, initial]) => b.optionSelected(v) + b.multipleInitial(initial, false));
+    b.closeSelect();
+    assert.deepEqual(got, want, JSON.stringify(outcome));
+  }
+  // An option's value and text compare as the single select's do.
+  const { b } = builder("");
+  b.formBound(form({ texts: { Nums: ["2", "3"] } }), "Nums");
+  b.openMultiple(false);
+  assert.deepEqual([...options(b, 1n, 2n), b.optionText(" sky\n blue "), b.optionText(3n)], [` value="1"`, ` value="2" selected`, "", " selected"]);
+  // The next form's select marks one option again.
+  b.formBound(form({ texts: { Plan: ["pro"] } }), "Plan");
+  b.openSelect();
+  assert.deepEqual(options(b, "pro", "pro"), [` value="pro" selected`, ` value="pro"`]);
+});
+
+test("a disabled form's multiple select, or a disabled option, keeps its author's selected beside the options sent", () => {
+  const form = (outcome) => ({ outcome: () => outcome });
+  // [select disabled, outcome, want]: a, b and the author's disabled x.
+  for (const [disabled, outcome, want] of [
+    [true, null, [" selected", "", " selected"]],
+    [true, { texts: { Other: ["x"] } }, [" selected", "", " selected"]],
+    [true, { texts: { Tags: ["b"] } }, [" selected", " selected", " selected"]],
+    [false, { texts: { Tags: ["b"] } }, ["", " selected", " selected"]],
+    [false, { texts: { Other: ["x"] } }, ["", "", " selected"]],
+    [true, { texts: { Tags: ["a", "x"] } }, [" selected", "", " selected"]],
+    [false, { texts: { Tags: ["x"] } }, ["", "", " selected"]],
+  ]) {
+    const { b } = builder("");
+    b.formBound(form(outcome), "Tags");
+    b.openMultiple(disabled);
+    const got = [["a", true, false], ["b", false, false], ["x", true, true]].map(([v, initial, own]) => b.optionSelected(v) + b.multipleInitial(initial, own));
+    b.closeSelect();
+    assert.deepEqual(got, want, JSON.stringify([disabled, outcome]));
+  }
+});
+
 test("a form's radio keeps the author's checked while nothing was sent for its field", () => {
   const form = (outcome) => ({ outcome: () => outcome });
   for (const [outcome, want] of [

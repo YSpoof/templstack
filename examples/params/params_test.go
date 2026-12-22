@@ -42,7 +42,7 @@ func TestParameters(t *testing.T) {
 		{"/users/ada", 200, `<h1 class="profile">ada</h1><a href="/users/ada/likes">Likes of ada</a>`},
 		{"/users/ada/likes", 200, `<h1 class="likes">Likes of ada</h1>`},
 		{"/users/a%20b/likes", 200, `<h1 class="likes">Likes of a b</h1>`},
-		{"/users", 404, `<h1 class="missing">`},
+		{"/users", 404, `<p>No page answers this address.</p>`},
 	} {
 		answer := client.Get(c.path)
 		if answer.Status != c.status || !strings.Contains(answer.Body, c.want) || !strings.Contains(answer.Body, "<nav>") {

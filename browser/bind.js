@@ -490,6 +490,19 @@ export const readFlashed = (doc, options) => [...announcements(doc, options, "da
 export const readDev = (doc, options) => soleAnnouncement(doc, options, "data-templstack-dev");
 
 /**
+ * readTimeCap returns the cap of every limit timer doc's own script elements
+ * announce in data-templstack-timecap, as a number, NaN for a value that is
+ * not digits alone, as the server writes it (policy.js capLimits refuses
+ * what is not a whole number in its range), or null when none does
+ * (ui/uitest CapTimeLimits, a test's option).
+ */
+export const readTimeCap = (doc, options) => {
+  const announced = soleAnnouncement(doc, options, "data-templstack-timecap");
+  if (announced === null) return null;
+  return /^[0-9]+$/.test(announced) ? Number(announced) : NaN;
+};
+
+/**
  * readFrameParts returns the parts of the frame doc's own script element
  * announces in development mode (ui/frameparts.go), [[LABEL, DIGEST], ...],
  * or null.

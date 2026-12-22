@@ -130,6 +130,144 @@ func TestFormSelectAfterAgain(t *testing.T) {
 	}
 }
 
+// Requirement "A form's select shows what was sent", a multiple one:
+// before any submission its author's selected stay, several of them; after
+// a failed submission, also after ui.Again, exactly the options whose value
+// (or text, for one without a value) is among the texts sent are selected,
+// none for a field not sent. Another form's failure keeps the author's.
+func TestFormMultipleSelectMarksEveryTextSent(t *testing.T) {
+	for _, c := range []struct {
+		form, body string
+		again      bool
+		want       [][]string
+	}{
+		{"", "", false, [][]string{{"a", "c d"}, {"2"}}},
+		{"pagetest.choice", "Plan=pro", false, [][]string{{"a", "c d"}, {"2"}}},
+		{"pagetest.multi", "Tags=b&Tags=c+d&Tags=e&Nums=1&Nums=3", false, [][]string{{"b", "c d", "e"}, {"1", "3"}}},
+		{"pagetest.multi", "Tags=zz&Nums=x", false, [][]string{nil, nil}},
+		{"pagetest.multi", "Nums=2", false, [][]string{nil, {"2"}}},
+		{"pagetest.multi", "Tags=e&Nums=3&Nums=1", true, [][]string{{"e"}, {"1", "3"}}},
+		{"pagetest.multi", "", true, [][]string{nil, nil}},
+	} {
+		ctx := ui.NewContext(context.Background())
+		if c.form != "" {
+			fields, _ := render.FormSpec(c.form)
+			typ := reflect.TypeFor[Multi]()
+			if c.form == "pagetest.choice" {
+				typ = reflect.TypeFor[Choice]()
+			}
+			sent, err := render.DecodeForm(strings.NewReader(c.body), typ, fields)
+			if err != nil {
+				t.Fatal(err)
+			}
+			o := &render.FormOutcome{Name: c.form, Input: sent.Input, Errors: map[string]string{"": "x"}, Texts: sent.Texts}
+			if c.again {
+				o.Texts, o.Sent = nil, map[string]bool{}
+				for path := range sent.Texts {
+					o.Sent[path] = true
+				}
+			}
+			ctx = render.WithFormOutcome(ctx, o)
+		}
+		var b strings.Builder
+		if err := MultiForm().Render(ctx, &b); err != nil {
+			t.Fatal(err)
+		}
+		var got [][]string
+		for _, s := range strings.Split(b.String(), "<select")[1:] {
+			var marked []string
+			for _, m := range optionTags.FindAllStringSubmatch(s, -1) {
+				switch v := optionValue.FindStringSubmatch(m[1]); {
+				case strings.Count(m[1], " selected") > 1:
+					t.Errorf("an option selected twice: %s", m[0])
+				case !strings.Contains(m[1], " selected"):
+				case v != nil:
+					marked = append(marked, v[1])
+				default:
+					marked = append(marked, m[2])
+				}
+			}
+			got = append(got, marked)
+		}
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s %q again %v: selected %q, want %q in\n%s", c.form, c.body, c.again, got, c.want, b.String())
+		}
+	}
+}
+
+// Requirement "A form's select shows what was sent", a multiple one beside
+// single ones: each select marks its own field, a single one after a
+// multiple one and a multiple one after a single one alike; the disabled
+// option the author selects keeps its selected; written disabled
+// (disabled?={ locked } true), the multiple select shows the texts shown
+// and keeps its author's selected; after ui.Again the slice the function
+// set shows though it was not sent. An option both sent and kept as its
+// author's writes selected once.
+func TestFormMixedSelects(t *testing.T) {
+	for _, c := range []struct {
+		body   string
+		again  bool
+		locked bool
+		want   [][]string
+	}{
+		{"", false, false, [][]string{{"p"}, {"a", "x"}, {"p"}}},
+		{"", false, true, [][]string{{"p"}, {"a", "x"}, {"p"}}},
+		{"Pick=q&Tags=b", false, false, [][]string{{"p", "q"}, {"b", "x"}, {"p", "q"}}},
+		{"Pick=q&Tags=b", false, true, [][]string{{"p", "q"}, {"a", "b", "x"}, {"p", "q"}}},
+		{"Tags=a&Tags=x", false, true, [][]string{{"p"}, {"a", "x"}, {"p"}}},
+		{"Tags=x", false, false, [][]string{{"p"}, {"x"}, {"p"}}},
+		{"Nums=1", false, false, [][]string{{"p"}, {"x"}, {"p"}}},
+		{"Nums=1", false, true, [][]string{{"p"}, {"a", "x"}, {"p"}}},
+		{"Nums=1", true, false, [][]string{{"p"}, {"b", "x"}, {"p"}}},
+		{"Nums=1", true, true, [][]string{{"p"}, {"a", "b", "x"}, {"p"}}},
+	} {
+		ctx := ui.NewContext(context.Background())
+		if c.body != "" {
+			fields, _ := render.FormSpec("pagetest.multi")
+			sent, err := render.DecodeForm(strings.NewReader(c.body), reflect.TypeFor[Multi](), fields)
+			if err != nil {
+				t.Fatal(err)
+			}
+			o := &render.FormOutcome{Name: "pagetest.multi", Input: sent.Input, Errors: map[string]string{"": "x"}, Texts: sent.Texts}
+			if c.again { // the function set Tags, which was not sent
+				o.Texts, o.Sent = nil, map[string]bool{"Nums": true}
+				o.Input.FieldByName("Tags").Set(reflect.ValueOf([]string{"b"}))
+			}
+			ctx = render.WithFormOutcome(ctx, o)
+		}
+		var b strings.Builder
+		if err := MixedForm(c.locked).Render(ctx, &b); err != nil {
+			t.Fatal(err)
+		}
+		if got := marked(t, b.String()); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%q again %v locked %v: selected %q, want %q in\n%s", c.body, c.again, c.locked, got, c.want, b.String())
+		}
+	}
+}
+
+// marked returns the values of the options each select of page marks
+// selected: the value attribute, or else the text.
+func marked(t *testing.T, page string) [][]string {
+	t.Helper()
+	var got [][]string
+	for _, s := range strings.Split(page, "<select")[1:] {
+		var values []string
+		for _, m := range optionTags.FindAllStringSubmatch(s, -1) {
+			switch v := optionValue.FindStringSubmatch(m[1]); {
+			case strings.Count(m[1], " selected") > 1:
+				t.Errorf("an option selected twice: %s", m[0])
+			case !strings.Contains(m[1], " selected"):
+			case v != nil:
+				values = append(values, v[1])
+			default:
+				values = append(values, m[2])
+			}
+		}
+		got = append(got, values)
+	}
+	return got
+}
+
 // optionMarked is an option a page marks selected, and checkedRadio a radio
 // it checks: the value.
 var (
