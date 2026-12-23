@@ -183,6 +183,9 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackPage(templstackMux, "GET /compreads", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(CompReads()))
 	}, nil)))
+	templstackPage(templstackMux, "GET /derivedforms", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(DerivedForms()))
+	}, nil)))
 	templstackPage(templstackMux, "GET /derivedhidden", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(DerivedHidden()))
 	}, nil)))
@@ -573,6 +576,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/choices",
 		"/components",
 		"/compreads",
+		"/derivedforms",
 		"/derivedhidden",
 		"/effectsreads",
 		"/files",
@@ -644,6 +648,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/choices":                  "github.com/yspoof/templstack/internal/coherence/pages/view.ChoicesPage",
 		"/components":               "github.com/yspoof/templstack/internal/coherence/pages/view.ComponentBlocks",
 		"/compreads":                "github.com/yspoof/templstack/internal/coherence/pages/view.CompReads",
+		"/derivedforms":             "github.com/yspoof/templstack/internal/coherence/pages/view.DerivedForms",
 		"/derivedhidden":            "github.com/yspoof/templstack/internal/coherence/pages/view.DerivedHidden",
 		"/effectsreads":             "github.com/yspoof/templstack/internal/coherence/pages/view.EffectsReads",
 		"/files":                    "github.com/yspoof/templstack/internal/coherence/pages/view.PageFiles",

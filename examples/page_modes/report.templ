@@ -1,0 +1,39 @@
+package main
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Report reads the layout's search text and a text of its own in a
+// statement, for its title and its list, where the browser does not follow
+// them: both are render keys here, so typing in a box bound to one renders
+// the page again, and the box keeps its focus and its caret and the counter
+// its value. The layout shows its key through its box alone, which the
+// browser follows, so the layout stays as it is for either.
+//
+//templstack:page
+templ Report() {
+	{{ q := search.Use(ctx) }}
+	{{ own := Query(ctx, "own", "") }}
+	{{ text := q.Get() + own.Get() }}
+	{{ count := State(ctx, 0) }}
+	@ui.Head() {
+		<title>{ "Report " + text + " · Page modes" }</title>
+	}
+	<h1>Report</h1>
+	<button id="pe" { on.Click(func() { own.Set("pe") })... }>pe</button>
+	<button id="count" { on.Click(func() { count.Set(count.Get() + 1) })... }>{ strconv.Itoa(count.Get()) }</button>
+	<input id="own" type="search" { Bind(own)... }/>
+	<ul id="found">
+		for _, f := range []string{"apple", "apricot", "banana", "cherry", "grape", "mango", "peach"} {
+			if strings.Contains(f, text) {
+				<li>{ f }</li>
+			}
+		}
+	</ul>
+}

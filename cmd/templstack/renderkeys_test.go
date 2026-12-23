@@ -28,7 +28,7 @@ func TestRenderKeysNote(t *testing.T) {
 		"b/page.templ": "package b\n\nimport . \"github.com/yspoof/templstack/rx\"\n\ntempl Page() {\n\t{{ q := Query(ctx, \"q\", \"\") }}\n\t{{ s := State(ctx, q.Peek()) }}\n\t<p>{ s.Get() }</p>\n\t@Effect(q.Get(), func(v string) { s.Set(v) })\n}\n",
 	})
 	status, stderr := runIn(t, dir, "generate", "a", "b")
-	const want = "a: note: 2 keys of URL state in 1 template are render keys: a link, a GET form or a history move that changes one renders the whole page again; templstack generate -explain lists each with the use that makes it one\n"
+	const want = "a: note: 2 keys of URL state in 1 template are render keys: a link, a GET form, a history move or a write that changes one renders the whole page again; templstack generate -explain lists each with the use that makes it one\n"
 	if status != 0 || stderr != want {
 		t.Errorf("status %d, standard error %q; want 0, %q", status, stderr, want)
 	}
@@ -46,6 +46,46 @@ func TestExplainRenderKeys(t *testing.T) {
 	checkGolden(t, "testdata/explain_renderkeys.golden", out.Bytes())
 }
 
+// The note of a write of a render key says what it costs: by the page's
+// view, by the server, and when with the layouts, where a layout's frame
+// counts the key;
+// a field that writes as the visitor types names Lazy; a csr=false page,
+// where nothing writes, gets none. The advice of a key's use comes first.
+func TestRenderKeyWriteNotes(t *testing.T) {
+	key := func(inLayout bool, w templgen.RenderKeyWrite) []templgen.RenderKey {
+		w.File, w.Line, w.Col = "a.templ", 3, 4
+		return []templgen.RenderKey{{Key: "q", InLayout: inLayout, Writes: []templgen.RenderKeyWrite{w}}}
+	}
+	set, bind := templgen.RenderKeyWrite{Write: "q.Set"}, templgen.RenderKeyWrite{Write: "Bind(q)", Typed: true}
+	choose := templgen.RenderKeyWrite{Write: "Bind(q)", Chosen: true}
+	const lead = ` (at a.templ:3:4) writes the render key "q": the page is rendered again, `
+	for _, c := range []struct {
+		keys          []templgen.RenderKey
+		verdict, want string
+	}{
+		{key(false, set), verdictCSR, "q.Set" + lead + "one request per change: for the page, or, under ui.ServerNavigation(false), for its data, which its view renders, at most one a second"},
+		{key(false, choose), verdictBrowser, "Bind(q)" + lead + "by its view: one data request per change, at most one a second; it renders on change"},
+		{key(false, bind), verdictServer + "x", "Bind(q)" + lead + "by the server: one page request per change, at most one a second; Bind(q, Lazy) renders on Enter or blur"},
+		{key(false, set), "", "q.Set" + lead + "one request per change (where its page is shown in place, in a route tree or listed with ui.RegisterPages; elsewhere the address alone changes), at most one a second"},
+		{key(true, set), verdictCSR, "q.Set" + lead + "one request per change: for the page, or, under ui.ServerNavigation(false), for its data, which its view renders, at most one a second; with its layouts, by the server, every State starting again, when the change alters what a layout renders from the key other than through a text, an attribute or an input that follows it"},
+		{key(false, set), verdictNoRuntime, ""},
+	} {
+		var out bytes.Buffer
+		c.keys[0].Advice = "do this"
+		printRenderKeys(&out, c.keys, c.verdict)
+		_, note, _ := strings.Cut(out.String(), "\n  note: ")
+		if c.want != "" {
+			first, rest, _ := strings.Cut(note, "\n  note: ")
+			if note = rest; first != "do this" {
+				t.Errorf("the advice: %q", first)
+			}
+		}
+		if got := strings.TrimSuffix(note, "\n"); got != c.want {
+			t.Errorf("%q, in a layout's frame %t:\n%s\nwant\n%s", c.verdict, c.keys[0].InLayout, got, c.want)
+		}
+	}
+}
+
 // templstack dev prints a package's note on the first generation of the
 // run and then only when its render keys change: two rebuilds without a
 // change print it once, a rebuild after a key becomes a render key prints
@@ -61,7 +101,7 @@ func TestDevRenderKeysNoteOnChange(t *testing.T) {
 			t.Fatalf("%v\n%s", err, stderr.String())
 		}
 	}
-	const one = "a: note: 1 key of URL state in 1 template is a render key: a link, a GET form or a history move that changes one renders the whole page again; templstack generate -explain lists each with the use that makes it one\n"
+	const one = "a: note: 1 key of URL state in 1 template is a render key: a link, a GET form, a history move or a write that changes one renders the whole page again; templstack generate -explain lists each with the use that makes it one\n"
 	if got := stderr.String(); got != one {
 		t.Errorf("two rebuilds print %q, want %q", got, one)
 	}
@@ -70,7 +110,7 @@ func TestDevRenderKeysNoteOnChange(t *testing.T) {
 	if err := generate(t.Context()); err != nil {
 		t.Fatalf("%v\n%s", err, stderr.String())
 	}
-	const two = "a: note: 2 keys of URL state in 1 template are render keys: a link, a GET form or a history move that changes one renders the whole page again; templstack generate -explain lists each with the use that makes it one\n"
+	const two = "a: note: 2 keys of URL state in 1 template are render keys: a link, a GET form, a history move or a write that changes one renders the whole page again; templstack generate -explain lists each with the use that makes it one\n"
 	if got := stderr.String(); got != two {
 		t.Errorf("the rebuild after a change prints %q, want %q", got, two)
 	}

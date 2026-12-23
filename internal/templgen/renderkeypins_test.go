@@ -73,8 +73,7 @@ templ Fields[T any](f ui.Form[T], c *Col) {
 
 // TestRenderKeyOncePerRequest: a function ui.OncePerRequest runs during the
 // render, so a key it reads in a statement is a render key
-// (testdata/renderkeys/once.templ; the warning for a field bound to a key
-// given to a component the generator does not read is in renderkeys.golden).
+// (testdata/renderkeys/once.templ).
 func TestRenderKeyOncePerRequest(t *testing.T) {
 	files, _ := generateIn(t, NewRun(), "testdata/renderkeys/kit", "testdata/renderkeys")
 	src := string(files["once_templ.go"])

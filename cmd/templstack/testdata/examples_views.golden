@@ -83,6 +83,7 @@ examples/page_head  /team  github.com/yspoof/templstack/examples/page_head.Team 
 examples/page_head  /{$}  github.com/yspoof/templstack/examples/page_head.Home  SSR+CSR
 examples/page_modes  /about  github.com/yspoof/templstack/examples/page_modes.About  SSR+CSR
 examples/page_modes  /list  github.com/yspoof/templstack/examples/page_modes.ListPage  SSR+CSR
+examples/page_modes  /report  github.com/yspoof/templstack/examples/page_modes.Report  SSR+CSR
 examples/page_modes  /tool  github.com/yspoof/templstack/examples/page_modes.Tool  CSR, ssr=false: the browser renders the first load
 examples/page_modes  /{$}  github.com/yspoof/templstack/examples/page_modes.Home  SSR+CSR
 examples/params  /docs/{lang}  github.com/yspoof/templstack/examples/params.Docs  SSR+CSR
@@ -143,4 +144,4 @@ examples/universal  /{$}  github.com/yspoof/templstack/examples/universal.List  
 examples/uploads  /{$}  github.com/yspoof/templstack/examples/uploads.Page  SSR+CSR
 examples/url_state  /{$}  github.com/yspoof/templstack/examples/url_state.Search  SSR+CSR
 examples/window_events  /{$}  github.com/yspoof/templstack/examples/window_events.WindowEvents  SSR+CSR
-pages with a view: 145 of 154, navigable: 145
+pages with a view: 146 of 155, navigable: 146

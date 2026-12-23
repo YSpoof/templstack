@@ -10,14 +10,19 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 // the blocks and views of other packages that copied them check at start-up.
 func init() {
 	templstackui.RegisterForms(map[string]string{
-		"github.com/yspoof/templstack/internal/browsercases.Home":  "1bce2140",
-		"github.com/yspoof/templstack/internal/browsercases.Hooks": "bb73af9e",
-		"github.com/yspoof/templstack/internal/browsercases.Raw":   "452fd647",
+		"github.com/yspoof/templstack/internal/browsercases.Filter": "17720646",
+		"github.com/yspoof/templstack/internal/browsercases.Home":   "1bce2140",
+		"github.com/yspoof/templstack/internal/browsercases.Hooks":  "bb73af9e",
+		"github.com/yspoof/templstack/internal/browsercases.Raw":    "452fd647",
+		"github.com/yspoof/templstack/internal/browsercases.Record": "cd9aa397",
 	})
 	templstackui.RegisterHandles(map[string]any{
 		"github.com/yspoof/templstack/internal/browsercases.Snippet": &Snippet,
 		"github.com/yspoof/templstack/internal/browsercases.broken":  &broken,
 		"github.com/yspoof/templstack/internal/browsercases.cheer":   &cheer,
+		"github.com/yspoof/templstack/internal/browsercases.left":    &left,
 		"github.com/yspoof/templstack/internal/browsercases.seen":    &seen,
+		"github.com/yspoof/templstack/internal/browsercases.slow":    &slow,
+		"github.com/yspoof/templstack/internal/browsercases.store":   &store,
 	})
 }

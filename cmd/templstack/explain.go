@@ -14,7 +14,7 @@ import (
 // pages have each mode. A page whose view navigates in the browser gets a
 // note line for each resource read its view evaluates itself
 // (Verdict.Notes), whose whole result then reaches the browser; every page
-// a line for each of its render keys (printRenderKeys).
+// a line for each of its render keys and their writes (printRenderKeys).
 func (c *command) explain(w io.Writer) {
 	verdicts := c.gen.Verdicts()
 	var total rule
@@ -37,7 +37,7 @@ func (c *command) explain(w io.Writer) {
 					fmt.Fprintf(w, "  note: the view reads %s: its whole result and every branch that depends on it reach the browser on a navigation\n", note)
 				}
 			}
-			printRenderKeys(w, c.renderKeys(p.Component))
+			printRenderKeys(w, c.renderKeys(p.Component), verdict)
 		}
 		fmt.Fprintf(w, "pages: %d; SSR+CSR: %d (%d navigate through the server); ssr=false: %d; csr=false: %d; server: %d (views navigate after ui.ServerNavigation(false) only); "+
 			"marked //templstack:server: %d (todo: %d); not universal: %d\n",
@@ -87,7 +87,7 @@ func (c *command) explainComponents(w io.Writer) {
 				browser++
 			}
 			if _, page := pages[verdicts[i].Component]; !page {
-				printRenderKeys(w, c.renderKeys(verdicts[i].Component))
+				printRenderKeys(w, c.renderKeys(verdicts[i].Component), "")
 			}
 		}
 		fmt.Fprintf(w, "components rendered in the browser: %d of %d\n", browser, n)

@@ -98,7 +98,10 @@ test("a field focused already gets its selection back", () => {
   const field = doc.getElementById("field");
   field.typeInto("hello", 5);
   field.focus();
-  restoreView(doc, { focus: { id: "field", selection: [1, 3, "forward"] }, scroll: null, open: [] });
+  field.setSelectionRange(1, 3, "forward");
+  const noted = noteView(doc);
+  field.setSelectionRange(5, 5);
+  restoreView(doc, noted);
   assert.deepEqual([doc.activeElement === field, field.selectionStart, field.selectionEnd, field.selectionDirection], [true, 1, 3, "forward"]);
 });
 

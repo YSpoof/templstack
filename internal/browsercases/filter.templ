@@ -1,0 +1,42 @@
+package browsercases
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Filter reads its keys in statements, so a write of one renders the page
+// again (docs/urlstate.md, "Writing a render key"), beside fields of each
+// kind the visitor may be in then: numbers and a date bound to States, a
+// file, a call that takes its time, and, with ?loop, a mount that writes a
+// key each time.
+//
+//templstack:page
+templ Filter() {
+	{{ q := Query(ctx, "q", "") }}
+	{{ order := Query(ctx, "order", "up") }}
+	{{ turn := Query(ctx, "turn", 0) }}
+	{{ shown := q.Get() + "|" + order.Get() + "|" + strconv.Itoa(turn.Get()) }}
+	{{ loop := QueryFlag(ctx, "loop") }}
+	{{ price := State(ctx, 1.0) }}
+	{{ day := State(ctx, "") }}
+	{{ saved := State(ctx, 0) }}
+	<h1 id="shown">{ shown }</h1>
+	<input id="q" type="search" { Bind(q)... }/>
+	<select name="order" { Bind(order)... }>
+		<option value="up">up</option>
+		<option value="down">down</option>
+	</select>
+	<input name="price" type="number" step="any" { Bind(price)... }/>
+	<input name="day" type="date" { Bind(day)... }/>
+	<input id="file" type="file"/>
+	<button type="button" id="save" { on.Click(func() { saved.Set(slow.Call()) })... }>Save</button>
+	<p id="saved">{ strconv.Itoa(saved.Get()) }</p>
+	<div { on.Mount(func() {
+		if loop.Get() {
+			turn.Set(turn.Get() + 1)
+		}
+	})... }></div>
+}

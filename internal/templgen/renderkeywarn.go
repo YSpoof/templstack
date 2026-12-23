@@ -6,41 +6,10 @@ import (
 	"go/types"
 )
 
-// What the render keys analysis refuses and warns about (renderkeys.go): the
-// texts of the warnings for a Set of, or a field bound to, a render key, the
-// refusal of a Peek in markup or inside a block, and the walks that issue them.
-
-// renderKeySet is the warning for a Set of a render key: it writes the
-// address and renders nothing. %[1]s is the signal, %[2]s its key, %[3]s
-// the read the browser does not follow.
-const renderKeySet = "%[1]s.Set changes URL state %[2]q, which this page reads where the browser does not follow it (%[3]s): the address changes but the page is not rendered again; link to the address instead (a link, a GET form or ui.Go render the page for it), or read %[1]s where the browser follows it"
-
-// renderKeyBind is the warning for a field bound to a render key: typing
-// writes the address and renders nothing. %[1]s is the signal, %[2]s its
-// key, %[3]s the read the browser does not follow.
-const renderKeyBind = "%[1]s is bound to a field, and URL state %[2]q is read where the browser does not follow it (%[3]s): typing changes the address but the page is not rendered again, so that read keeps the old value; read %[1]s where the browser follows it, or submit the field in a GET form (name=%[2]q), which renders the page again"
-
-// renderKeySetUnread and renderKeyBindUnread are renderKeySet and
-// renderKeyBind for a key that counts as read once only because its signal
-// is given to a component the generator does not read: their advice is
-// what the author can do there. unreadFormats maps each to its own.
-const (
-	renderKeySetUnread  = "%[1]s.Set changes URL state %[2]q, which counts as read where the browser does not follow it, %[1]s being %[3]s: the address changes but the page is not rendered again; give that component the values it shows, read from %[1]s in this page, instead of the signal, or link to the address (a link, a GET form or ui.Go render the page for it)"
-	renderKeyBindUnread = "%[1]s is bound to a field, and URL state %[2]q counts as read where the browser does not follow it, %[1]s being %[3]s: typing changes the address but the page is not rendered again; give that component the values it shows, read from %[1]s in this page, instead of the signal, or submit the field in a GET form (name=%[2]q), which renders the page again"
-)
-
-var unreadFormats = map[string]string{renderKeySet: renderKeySetUnread, renderKeyBind: renderKeyBindUnread}
-
-// renderKeySetSeed and renderKeyBindSeed are renderKeySet and
-// renderKeyBind for a key read in the seed of a State, directly or through
-// a Derived or a helper: their advice is the way out of a seed. %[4]s is
-// the seed's read with Peek. seedFormats maps each to its own.
-const (
-	renderKeySetSeed  = "%[1]s.Set changes URL state %[2]q, which this page reads where the browser does not follow it (%[3]s, the seed of a State): the address changes but the page is not rendered again; when an Effect keeps that State current, seed it with %[4]s, which the browser does not follow; or seed it with a constant and show a Derived that chooses between the kept value and the live one"
-	renderKeyBindSeed = "%[1]s is bound to a field, and URL state %[2]q is read where the browser does not follow it (%[3]s, the seed of a State): typing changes the address but the page is not rendered again, so that read keeps the old value; when an Effect keeps that State current, seed it with %[4]s, which the browser does not follow; or seed it with a constant and show a Derived that chooses between the kept value and the live one"
-)
-
-var seedFormats = map[string]string{renderKeySet: renderKeySetSeed, renderKeyBind: renderKeyBindSeed}
+// What the render keys analysis refuses and warns about (renderkeys.go): a
+// Peek in markup or inside a block, and a resource read once whose argument
+// reads state; and the walk that finds the writes of keys
+// (renderkeywrite.go).
 
 // peekRefused is the error for a Peek in markup or inside a block, where
 // the browser renders again from what it reads. %s is the call.
@@ -153,9 +122,9 @@ func (p *implicitPass) refuseRun(lit *ast.FuncLit, use *ast.CallExpr, seen map[*
 }
 
 // boundAndSet records, for the template name once walked, each Set of a
-// key or of a signal parameter, and each field bound to one, which warn
-// once the key, or one given to the parameter, is a render key
-// (renderKeyEdits); first it refuses each Peek out of place (refusePeeks).
+// key or of a signal parameter, and each field bound to one, the writes of
+// the key, or of one given to the parameter (recordKeyWrites); first it
+// refuses each Peek out of place (refusePeeks).
 func (p *implicitPass) boundAndSet(name string) {
 	fd := findFunc([]*ast.File{p.ast}, name)
 	if fd != nil {
@@ -169,16 +138,19 @@ func (p *implicitPass) boundAndSet(name string) {
 		if !ok {
 			return true
 		}
-		at, t := p.f.errorAt(p.tf.Position(call.Pos()), ""), p.trace()
-		if sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr); ok && (sel.Sel.Name == "Set" || sel.Sel.Name == "SetOptimistic") {
-			if v := p.signalOf(sel.X); v != nil && (v.key != "" || v.param) {
-				t.warns = append(t.warns, pendingWarn{v, renderKeySet, types.ExprString(sel.X), at})
+		write := func(signal ast.Expr, text string, typed, chosen bool) {
+			if v := p.signalOf(signal); v != nil && (v.key != "" || v.param) {
+				at, t := p.f.errorAt(p.tf.Position(call.Pos()), ""), p.trace()
+				t.writes = append(t.writes, keyWrite{v, RenderKeyWrite{text, at.File, at.Line, at.Column, typed, chosen}})
 			}
 		}
+		if sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr); ok && (sel.Sel.Name == "Set" || sel.Sel.Name == "SetOptimistic") {
+			write(sel.X, types.ExprString(sel), false, false)
+		}
 		if name := rxCall(p.info, call); markers[name].kind == bindKind && len(call.Args) > 0 {
-			if v := p.signalOf(call.Args[0]); v != nil && (v.key != "" || v.param) {
-				t.warns = append(t.warns, pendingWarn{v, renderKeyBind, types.ExprString(call.Args[0]), at})
-			}
+			p.framedBind(call)
+			typed, chosen := p.fieldWrites(name, call, p.info.TypeOf(call.Args[0]))
+			write(call.Args[0], types.ExprString(call), typed, chosen)
 		}
 		return true
 	})

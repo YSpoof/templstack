@@ -13,6 +13,8 @@ import { clearLayers, hasLayers, untracked } from "./reactive.js";
 import { listenOwned, pendingWrites } from "./handlers.js";
 import { fieldTarget, keyedTarget } from "./keyedModel.js";
 import { parseModelOptions } from "./options.js";
+import { takesTyping } from "./entered.js";
+import { byBinding, correcting, duringEvent } from "./writer.js";
 
 export const isHtml = (el) => (get(el, "namespaceURI") ?? htmlNamespace) === htmlNamespace;
 
@@ -40,16 +42,16 @@ const layered = (s) => s.source ?? s;
  * optimistic layers (add-optimistic): the field must not show a guess while
  * the visitor types.
  */
-const input = (s, value) => {
-  s.set(value);
+const input = (s, value, el) => {
+  setValue(s, value, el);
   clearLayers(layered(s));
 };
 
 /**
- * setValue writes value into s and leaves its layers: a click that may still
- * be cancelled.
+ * setValue writes value into s, as its field el (writer.js), and leaves its
+ * layers: a click that may still be cancelled.
  */
-const setValue = (s, value) => s.set(value);
+const setValue = (s, value, el) => byBinding(el, () => s.set(value));
 
 /**
  * clicking counts, per signal, the clicks on its checkboxes and radios whose
@@ -61,7 +63,8 @@ const followers = new WeakMap();
 
 /**
  * held holds, per field with a waiting write (Lazy, Debounce), { make,
- * timer }: make, the write of its binding, and the debounce's timer. The
+ * timer, event }: make, the write of its binding, the debounce's timer and
+ * the event it waits since, as whose write it is made (writer.js). The
  * field shows what is typed, whatever the signal shows meanwhile (a layer
  * that ends). A new binding of the field to the same target takes the write
  * over (claimTarget, listenWrites).
@@ -73,6 +76,9 @@ const held = new WeakMap();
  * the signal and, for a view of it, the row and field the view writes.
  */
 const boundTo = new WeakMap();
+
+/** isHeld reports whether the field el holds a waiting write (Lazy, Debounce). */
+export const isHeld = (el) => held.has(el);
 
 /**
  * claimTarget records that el is bound to target now, before the binding
@@ -91,6 +97,13 @@ const claimTarget = (el, { root, id }) => {
   held.delete(el);
 };
 
+/** shows adds write to the followers of s while ctx's owner lives. */
+const shows = (s, write, ctx) => {
+  if (!followers.has(s)) followers.set(s, new Set());
+  followers.get(s).add(write);
+  ctx.owner.onDispose(() => followers.get(s).delete(write));
+};
+
 /**
  * follow makes the field's property name show show(value) whenever the
  * signal changes, written only when it differs. While a click on a field of
@@ -107,11 +120,9 @@ const follow = (el, name, s, ctx, show, corrects = false) => {
     const next = show(untracked(() => s.get()));
     if (el[name] === next || (start && !holds(el, next))) return;
     el[name] = next;
-    if (corrects && el[name] !== next && !hasLayers(layered(s))) s.set(el[name]);
+    if (corrects && el[name] !== next && !hasLayers(layered(s))) correcting(() => s.set(el[name]));
   };
-  if (!followers.has(s)) followers.set(s, new Set());
-  followers.get(s).add(write);
-  ctx.owner.onDispose(() => followers.get(s).delete(write));
+  shows(s, write, ctx);
   let start = true;
   own(ctx, () => {
     s.get();
@@ -143,7 +154,7 @@ const flushHeld = (el) => {
   if (waiting === undefined) return false;
   held.delete(el);
   clearTimeout(waiting.timer);
-  waiting.make();
+  duringEvent(waiting.event, () => waiting.make());
   return true;
 };
 
@@ -166,9 +177,10 @@ const listenWrites = (el, ctx, write, events, options) => {
     listenOwned(el, events, () => write(), ctx.owner);
     return;
   }
-  const hold = () => {
+  const hold = (event) => {
     const waiting = held.get(el) ?? { timer: undefined };
     waiting.make = write;
+    waiting.event = event ?? waiting.event;
     held.set(el, waiting);
     return waiting;
   };
@@ -187,18 +199,18 @@ const listenWrites = (el, ctx, write, events, options) => {
       if (waiting.make !== write) return;
       if (held.get(el) === waiting) held.delete(el);
       clearTimeout(waiting.timer);
-      write(typed);
+      duringEvent(waiting.event, () => write(typed));
     });
   });
-  listenOwned(el, ["input"], () => {
-    const waiting = hold();
+  listenOwned(el, ["input"], (event) => {
+    const waiting = hold(event);
     if (options.debounce) {
       clearTimeout(waiting.timer);
       waiting.timer = setTimeout(flush, options.debounce);
     }
   }, ctx.owner);
-  listenOwned(el, ["change"], () => {
-    hold();
+  listenOwned(el, ["change"], (event) => {
+    hold(event);
     flush();
   }, ctx.owner);
   const form = formOf(el);
@@ -213,7 +225,7 @@ const textModel = (el, s, ctx, options) => {
   // A number or range input corrects what is written to it.
   const type = getAttribute(el, "type")?.toLowerCase();
   follow(el, "value", s, ctx, (v) => v, type === "number" || type === "range");
-  const read = (typed = el.value) => input(s, typed);
+  const read = (typed = el.value) => input(s, typed, el);
   listenWrites(el, ctx, read, ["input", "change"], options);
   return read;
 };
@@ -240,7 +252,7 @@ const textModel = (el, s, ctx, options) => {
  * then it writes the value and the guess still shows (a click handler reads
  * the guess). A cancelled click over a guess gives the value back and
  * leaves the box as the browser put it back, showing the guess.
- * update(put, changed) writes the field's state with put(s, value);
+ * update(put, changed) writes the field's state with put(s, value, el);
  * changed is true for a change event.
  */
 const afterClick = (s, update, owner) => (event) => {
@@ -260,8 +272,11 @@ const afterClick = (s, update, owner) => (event) => {
     stop();
     clicking.set(s, clicking.get(s) - 1);
     if (event.defaultPrevented) {
-      s.set(before);
-      if (!guessed) update(setValue);
+      // Of the click, so it takes back the move the click asked for.
+      duringEvent(event, () => {
+        s.set(before);
+        if (!guessed) update(setValue);
+      });
     } else clearLayers(layered(s));
     for (const write of followers.get(s) ?? []) write();
   }, 0);
@@ -274,7 +289,7 @@ const afterClick = (s, update, owner) => (event) => {
 
 const checkboxModel = (el, s, ctx) => {
   follow(el, "checked", s, ctx, (v) => v);
-  const update = (put) => put(s, el.checked === true);
+  const update = (put) => put(s, el.checked === true, el);
   listenOwned(el, ["click", "change"], afterClick(s, update, ctx.owner), ctx.owner);
   return () => update(input);
 };
@@ -299,7 +314,7 @@ const detailsModel = (el, s, ctx) => {
   follow(el, "open", s, ctx, (v) => (shown = v));
   const read = () => {
     shown = el.open;
-    if (shown !== untracked(() => s.get())) input(s, shown);
+    if (shown !== untracked(() => s.get())) input(s, shown, el);
   };
   listenOwned(el, ["toggle"], read, ctx.owner);
   ctx.owner.onDispose(() => {
@@ -327,10 +342,10 @@ const radioModel = (value) => (el, s, ctx) => {
     let none = true;
     for (const [radio, v] of group) {
       if (!radio.checked) continue;
-      put(s, v);
+      put(s, v, radio);
       none = false;
     }
-    if (none && changed) put(s, "");
+    if (none && changed) put(s, "", el);
   };
   listenOwned(el, ["click", "change"], afterClick(s, update, ctx.owner), ctx.owner);
   return () => update(input);
@@ -347,14 +362,14 @@ const numberModel = (code) => (el, s, ctx, options) => {
   const zero = code === "i" ? 0n : 0;
   const empty = () => {
     el.value = text(zero);
-    input(s, zero);
+    input(s, zero, el);
   };
   empties.set(el, empty);
   ctx.owner.onDispose(() => {
     if (empties.get(el) === empty) empties.delete(el);
   });
-  own(ctx, () => {
-    const value = s.get();
+  const show = () => {
+    const value = untracked(() => s.get());
     const doc = ownerDocument(el);
     const typing = doc !== null && get(doc, "activeElement") === el && Object.is(parse(el.value), value);
     if (typing || held.has(el) || el.value === text(value)) return;
@@ -364,13 +379,18 @@ const numberModel = (code) => (el, s, ctx, options) => {
     // finds the text equal and writes nothing. A guess shown is not
     // corrected into the value (add-optimistic).
     const shown = parse(el.value);
-    if (shown !== undefined && !Object.is(shown, value) && !hasLayers(layered(s))) s.set(shown);
+    if (shown !== undefined && !Object.is(shown, value) && !hasLayers(layered(s))) correcting(() => s.set(shown));
+  };
+  shows(s, show, ctx);
+  own(ctx, () => {
+    s.get();
+    show();
   }, "data-ts-model");
   const write = (typed = el.value) => {
     const value = parse(typed);
-    if (value !== undefined) input(s, value);
+    if (value !== undefined) input(s, value, el);
   };
-  listenWrites(el, ctx, write, ["input"], options);
+  listenWrites(el, ctx, write, takesTyping(el) ? ["input"] : ["input", "change"], options);
   return write;
 };
 
@@ -433,9 +453,15 @@ const modelFor = (el, code, radioValue) => {
  * { el, kind, code, radioValue, root, pick, write, dev }: kind names its
  * model, code its value type; its value is pick(v) of the value v of the
  * signal root, the server's from root's server value (wire.js signalInfo);
- * write(value) writes as the visitor's input does.
+ * id names the row or field of root it shows, "" for root itself;
+ * write(value) writes as the visitor's input does; show() gives the fields
+ * of root's what the signal shows.
  */
 const pageBindings = new WeakMap();
+
+/** bindingOf returns the two-way binding of the field el, undefined for none. */
+const bindings = new WeakMap();
+export const bindingOf = (el) => bindings.get(el);
 
 /**
  * twoWayBindings returns the two-way bindings of the page of owner page.
@@ -446,13 +472,14 @@ export const twoWayBindings = (page) => [...(pageBindings.get(page) ?? [])];
  * keepBinding records the binding of el, kind, to the value pick(v) of the
  * signal root, written through s, while ctx's owner lives.
  */
-const keepBinding = (el, kind, code, radioValue, { s, root, pick }, ctx) => {
+const keepBinding = (el, kind, code, radioValue, { s, root, id, pick }, ctx) => {
+  const binding = { el, kind, code, radioValue, root, id, pick, write: (value) => input(s, radioValue ?? value, el), show: () => followers.get(s)?.forEach((write) => write()), dev: ctx.dev === true };
+  bindings.set(el, binding);
   // The whole page's (ctx.top inside the page region, region.js): a
   // refresh carries the layouts' values and the region's.
   const page = ctx.top ?? ctx.page;
   if (page === undefined) return; // bound outside a page
   if (!pageBindings.has(page)) pageBindings.set(page, new Set());
-  const binding = { el, kind, code, radioValue, root, pick, write: (value) => input(s, radioValue ?? value), dev: ctx.dev === true };
   const kept = pageBindings.get(page);
   kept.add(binding);
   ctx.owner.onDispose(() => kept.delete(binding));

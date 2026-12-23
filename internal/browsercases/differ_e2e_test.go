@@ -12,5 +12,5 @@ import (
 // server navigation and after one the browser renders, and after one
 // interaction (internal/differ).
 func TestDifferBrowserCases(t *testing.T) {
-	differ.Run(t, differ.Tree{Name: "browsercases", Handler: Handler, Pages: differ.Patterns("/hooks", "/raw", "/{$}")})
+	differ.Run(t, differ.Tree{Name: "browsercases", Handler: Handler, Pages: differ.Patterns("/boxes", "/filter", "/hooks", "/raw", "/record", "/{$}")})
 }

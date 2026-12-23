@@ -1,11 +1,16 @@
 // Package browsercases is a route tree of pages the browser renders on
 // navigation, for its end-to-end tests: page-level on.Flash, on.Failure
-// and on.Leave (/hooks), and raw HTML from a resource (/raw).
+// and on.Leave (/hooks), raw HTML from a resource (/raw), and the render
+// after a write of a render key (/filter, /record, and, under a layout that
+// holds the keys too, /boxes).
 package browsercases
 
 import (
 	"maps"
+	"strconv"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/yspoof/templstack/ui"
 )
@@ -50,4 +55,43 @@ func Seen() map[string]int {
 // a script that counts its runs in a global, and an unclosed element.
 var Snippet = ui.NewResource0("browsercases.snippet", func(cx *ui.Cx) (string, error) {
 	return `a &amp; b &lt;i&gt;&nbsp;c<br><img src="data:," alt="x"><!-- note --><script>globalThis.e2eRawRan = (globalThis.e2eRawRan ?? 0) + 1</script><b>open`, nil
+})
+
+// saves counts the runs of slow.
+var saves atomic.Int64
+
+// slow takes 800 ms and gives how many times it ran.
+var slow = ui.NewProc0("browsercases.slow", func(cx *ui.Cx) int {
+	time.Sleep(800 * time.Millisecond)
+	return int(saves.Add(1))
+})
+
+// blankDraft is the draft of the record id before it is edited: empty for
+// each.
+func blankDraft(id int) string { return "" }
+
+// bodyOf is the body of the record id as it is stored.
+func bodyOf(id int) string { return "body " + strconv.Itoa(id) }
+
+// stored are the drafts store saved, as "ID DRAFT", and those left noted, as
+// "left ID DRAFT".
+var stored struct {
+	sync.Mutex
+	list []string
+}
+
+// store saves the draft of the record id.
+var store = ui.NewProc2("browsercases.store", func(cx *ui.Cx, id int, draft string) bool {
+	stored.Lock()
+	defer stored.Unlock()
+	stored.list = append(stored.list, strconv.Itoa(id)+" "+draft)
+	return true
+})
+
+// left notes the draft of the record id as the record is left.
+var left = ui.NewProc2("browsercases.left", func(cx *ui.Cx, id int, draft string) bool {
+	stored.Lock()
+	defer stored.Unlock()
+	stored.list = append(stored.list, "left "+strconv.Itoa(id)+" "+draft)
+	return true
 })

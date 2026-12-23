@@ -1,0 +1,71 @@
+package browsercases
+
+import (
+	"strconv"
+	"time"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Record edits the record its key names: Next sets the key in a click's
+// handler, a move to the next record (docs/urlstate.md, "Writing a render
+// key"); the draft starts again with each record, and guards the page while
+// it is unsaved; Save writes it to the record the key names, and leaving the
+// record notes it so. The select picks the record's kind, a key too. The
+// search box has no binding, id or name: its handler sets the other key, and
+// Go sets it to abc. The body is a snapshot seeded per record, with a Save of
+// its own; the number box and the date name records too.
+// With ?tick a timer goes to the next record each second; with ?auto an
+// effect saves the draft each time the record changes.
+//
+//templstack:page
+templ Record() {
+	{{ id := Query(ctx, "id", 1) }}
+	{{ q := Query(ctx, "q", "") }}
+	{{ shown := strconv.Itoa(id.Get()) + "|" + q.Get() }}
+	{{ kind := Query(ctx, "kind", "one") }}
+	{{ kindShown := kind.Get() }}
+	{{ draft := State(ctx, blankDraft(id.Peek())) }}
+	{{ note := State(ctx, "") }}
+	{{ body := Snapshot(ctx, "body", bodyOf(id.Peek())) }}
+	{{ day := Query(ctx, "day", "") }}
+	{{ dayShown := day.Get() }}
+	{{ auto := QueryFlag(ctx, "auto") }}
+	{{ guard := QueryFlag(ctx, "guard") }}
+	{{ tick := QueryFlag(ctx, "tick") }}
+	<h1 id="record">{ shown }</h1>
+	<p id="kindShown">{ kindShown }</p>
+	<select id="kind" { Bind(kind)... }>
+		<option value="one">one</option>
+		<option value="two">two</option>
+	</select>
+	<form { ConfirmLeave(guard.Get() && draft.Get() != "", "Discard the draft?")... }>
+		<input id="draft" { Bind(draft)... }/>
+	</form>
+	<input id="note" { Bind(note)... }/>
+	<input type="search" { on.Input(func(e Event) { q.Set(e.Value()) })... }/>
+	<button type="button" id="next" { on.Click(func() { id.Set(id.Get() + 1) })... }>Next</button>
+	<p id="live">{ strconv.Itoa(id.Get()) }</p>
+	<div
+		{ on.Leave(func() { _ = left.Call(id.Get(), draft.Get()) })... }
+		{ on.Interval(time.Second, func() {
+			if tick.Get() {
+				id.Set(id.Get() + 1)
+			}
+		})... }
+	></div>
+	<button type="button" id="store" { on.Click(func() { _ = store.Call(id.Get(), draft.Get()) })... }>Save</button>
+	<button type="button" id="go" { on.Click(func() { q.Set("abc") })... }>Go</button>
+	<a id="away" href="?id=9">Nine</a>
+	<input id="id" type="number" { Bind(id)... }/>
+	<input id="day" type="date" { Bind(day)... }/>
+	<p id="dayShown">{ dayShown }</p>
+	<input id="body" { Bind(body)... }/>
+	<button type="button" id="storeBody" { on.Click(func() { _ = store.Call(id.Get(), body.Get()) })... }>Save the body</button>
+	@Effect(id.Get(), func(v int) {
+		if auto.Get() {
+			_ = store.Call(v, "auto "+draft.Get())
+		}
+	})
+}

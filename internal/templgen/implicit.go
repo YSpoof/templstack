@@ -386,7 +386,9 @@ func (p *implicitPass) attributes(attrs []parser.Attribute) {
 				continue // script, templ's business; handlers of templstack are spreads of On
 			case lower == "class" || lower == "style":
 				// Inside a candidate for a block, the block's warning names it.
-				if expr, _, _ := p.goExpr(a.Expression); expr != nil && p.inBlock == 0 && p.readsState(expr) {
+				expr, _, _ := p.goExpr(a.Expression)
+				p.framed(expr)
+				if expr != nil && p.inBlock == 0 && p.readsState(expr) {
 					p.warn(a.Expression, rendersOnce+"; "+lower+" does not follow state, write it with "+toggleForms[lower])
 				}
 			default:
@@ -394,6 +396,7 @@ func (p *implicitPass) attributes(attrs []parser.Attribute) {
 				if expr != nil && isBool(p.info.Types[expr].Type) {
 					// templ writes a bool here as the text true or false,
 					// while a binding adds or removes the attribute.
+					p.framed(expr)
 					if p.inBlock == 0 && p.readsState(expr) {
 						p.warn(a.Expression, rendersOnce+"; write "+key.Name+"?={ ... } for an attribute that follows it")
 					}
@@ -411,7 +414,10 @@ func (p *implicitPass) attributes(attrs []parser.Attribute) {
 			if start, end, ok := p.reactive(a.Expression); ok {
 				attrs[i] = &parser.SpreadAttributes{Expression: p.attr(key.Name, a.Expression, start, end), Range: a.Range}
 			}
+		case *parser.SpreadAttributes:
+			p.framedSpread(a.Expression)
 		case *parser.ConditionalAttribute:
+			p.framedHeader(a.Expression)
 			if p.inBlock == 0 && p.static == 0 {
 				p.structureWarning(a.Expression)
 			}
@@ -528,16 +534,14 @@ var formReads = map[string]struct{ given, later string }{
 // and a read inside a function literal (a handler), are fine, and so are
 // the arguments of a marker (@Text, @Effect), which the rewrite turns into
 // reactive expressions. Calls nested in the arguments, such as a component
-// given to another, are checked too. Outside every block, the uses of
-// traced signals in the call are recorded (renderkeys.go uses).
+// given to another, are checked too. The uses of traced signals in the call
+// are recorded (renderkeys.go uses).
 func (p *implicitPass) componentArgs(e parser.Expression) {
 	expr, start, _ := p.goExpr(e)
 	if expr == nil {
 		return
 	}
-	if p.inBlock == 0 {
-		p.uses(expr) // rendered once: the render keys' analysis (renderkeys.go)
-	}
+	p.uses(expr) // the render keys' analysis (renderkeys.go)
 	ast.Inspect(expr, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.FuncLit:

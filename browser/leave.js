@@ -7,6 +7,7 @@
 // that held the event.
 
 import { call, get } from "./dom.js";
+import { beneath } from "./reactive.js";
 import { holding } from "./shardHold.js";
 
 /**
@@ -82,7 +83,7 @@ export const createLeave = (document, url, dev, counts = () => true) => {
     announce();
     if (state !== "announced") return waits();
     state = "starting";
-    const runs = [...(handlers.get(document) ?? [])].filter((handler) => counts(handler.owner)).map(({ start, beforeFetch }) => ({ run: start(), beforeFetch }));
+    const runs = [...(handlers.get(document) ?? [])].filter((handler) => counts(handler.owner)).map(({ start, beforeFetch }) => ({ run: beneath(start), beforeFetch }));
     state = "started";
     before.resolve(within([...held, ...runs.filter((r) => r.beforeFetch).map((r) => r.run)]));
     all.resolve(within([...held, ...runs.map((r) => r.run)]));
@@ -104,7 +105,7 @@ export const createLeave = (document, url, dev, counts = () => true) => {
   const rest = () => {
     if (rested || state !== "started") return null;
     rested = true;
-    return within([...(handlers.get(document) ?? [])].filter((handler) => !counts(handler.owner)).map(({ start }) => start()));
+    return within([...(handlers.get(document) ?? [])].filter((handler) => !counts(handler.owner)).map(({ start }) => beneath(start)));
   };
   return { announce, start, rest };
 };

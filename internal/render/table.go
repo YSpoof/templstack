@@ -66,7 +66,7 @@ type table struct {
 	// (Context.Opaque), which FrameTable may hold.
 	keys   []string
 	framed map[string]bool
-	// marks are the marks of live state (live.go).
+	// marks are the marks of live state and URL state (live.go).
 	marks liveMarks
 	// held are the signals of shard scopes HoldState noted, written at the
 	// table's end unless a marker captured them; heldOnly counts the
@@ -298,8 +298,8 @@ func (rc *Context) ShownTable() string {
 // marker captured is left out, as ShownTable leaves it out; so is the state
 // only a layout's live shard's content captures, which it declares or got
 // as an argument, whose capture in the shard's start comment counts. Live
-// state counts without its value, and the state declared in a block body
-// rendered from it not at all (live.go).
+// state and URL state count without their value, and the state declared in
+// a block body rendered from live state not at all (live.go).
 func (rc *Context) FrameTable() string {
 	if rc == nil || rc.table == nil {
 		return ""

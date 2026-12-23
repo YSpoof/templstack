@@ -47,7 +47,7 @@ func Layout() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><nav><a id=\"toHome\" href=\"/\">Home</a> <a id=\"toHooks\" href=\"/hooks\">Hooks</a> <a id=\"toRaw\" href=\"/raw\">Raw</a></nav><main>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><nav><a id=\"toHome\" href=\"/\">Home</a> <a id=\"toHooks\" href=\"/hooks\">Hooks</a> <a id=\"toRaw\" href=\"/raw\">Raw</a> <a id=\"toBoxes\" href=\"/boxes\">Boxes</a></nav><main>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

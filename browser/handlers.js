@@ -8,6 +8,7 @@ import { keysMatch, parseHandlerOptions } from "./options.js";
 import { withRun } from "./optimistic.js";
 import { timersOf } from "./device.js";
 import { isNotYet, stoppedWaiting } from "./reactive.js";
+import { asRun, byField, choiceOf, duringEvent, fieldOf } from "./writer.js";
 
 /**
  * eventView is what a handler with a ui.Event parameter receives: a snapshot
@@ -132,13 +133,14 @@ export const pendingWrites = new WeakMap();
 /**
  * listenOwned adds listener for each event type, with the options of
  * addEventListener (capture, passive), and removes it when owner is
- * disposed. It returns the function that removes it earlier.
+ * disposed. It returns the function that removes it earlier. What listener
+ * writes until it returns is the visitor's when the event is (writer.js).
  */
 export const listenOwned = (el, types, listener, owner, options = {}) => {
   let removed = false;
   const guarded = (event) => {
     // Removal does not stop a dispatch already under way.
-    if (!owner.disposed && !removed) listener(event);
+    if (!owner.disposed && !removed) duringEvent(event, () => listener(event));
   };
   for (const type of types) addListener(el, type, guarded, options);
   const remove = () => {
@@ -357,11 +359,16 @@ export const listen = (el, kind, field, ref, handler, owner, timers = timersOf(o
     if (source !== null) pendingWrites.get(source)?.();
     const doc = ownerDocument(el);
     if (doc !== null && has(doc, "activeElement")) pendingWrites.get(get(doc, "activeElement"))?.();
-    withRun((run) => {
-      // ui.After finds the binding's timers on the run.
-      run.timers = timers;
-      return reportFailure(ref, () => handler(view, run));
-    });
+    const start = () =>
+      byField(view.field, () =>
+        withRun((run) => {
+          // ui.After finds the binding's timers on the run.
+          run.timers = timers;
+          return asRun(run, () => reportFailure(ref, () => handler(view, run)));
+        }),
+      );
+    if (view.choice === null) start();
+    else duringEvent(view.choice, start);
   });
   // A click whose pointerdown was inside el (a selection dragged out of a
   // field) is not a click outside.
@@ -378,6 +385,8 @@ export const listen = (el, kind, field, ref, handler, owner, timers = timersOf(o
       if (options.stop) event.stopPropagation();
       if (options.once) remove();
       const view = eventView(source, event);
+      view.field = fieldOf(event); // the field whose input runs it, also delayed (writer.js)
+      view.choice = choiceOf(event); // or the control chosen from
       // An active handler runs at once (never delayed) and reaches the live
       // event until its first await, after which the event is handled.
       if (options.active) view.preventDefault = () => event.preventDefault();

@@ -25,26 +25,31 @@ func liveStatePage(t testing.TB, visitor string, part, page templ.Component) str
 		if visitor != "" {
 			SnapshotVisitor(r.Context(), visitor)
 		}
-		return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
-			io.WriteString(w, `<!DOCTYPE html><html><head>`)
-			if err := Scripts().Render(ctx, w); err != nil {
-				return err
-			}
-			io.WriteString(w, `</head><body>`)
-			if err := part.Render(ctx, w); err != nil {
-				return err
-			}
-			if err := PageRegion(page).Render(ctx, w); err != nil {
-				return err
-			}
-			_, err := io.WriteString(w, `</body></html>`)
-			return err
-		})
+		return bareLayout(part, page)
 	}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://localhost/x", nil)) // a host development mode serves
 	if rec.Code != http.StatusOK {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	return rec.Body.String()
+}
+
+// bareLayout is a document that holds part, then the page region with page.
+func bareLayout(part, page templ.Component) templ.Component {
+	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+		io.WriteString(w, `<!DOCTYPE html><html><head>`)
+		if err := Scripts().Render(ctx, w); err != nil {
+			return err
+		}
+		io.WriteString(w, `</head><body>`)
+		if err := part.Render(ctx, w); err != nil {
+			return err
+		}
+		if err := PageRegion(page).Render(ctx, w); err != nil {
+			return err
+		}
+		_, err := io.WriteString(w, `</body></html>`)
+		return err
+	})
 }
 
 // element writes <name ATTRS></name>, its attributes as a template's spread

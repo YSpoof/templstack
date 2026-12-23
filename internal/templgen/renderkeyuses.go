@@ -1,6 +1,7 @@
 package templgen
 
 import (
+	"fmt"
 	"go/ast"
 	"go/token"
 	"go/types"
@@ -16,7 +17,8 @@ import (
 var seedFuncs = map[string]bool{"State": true, "LiveState": true}
 
 // uses records the uses of traced signals in x, a statement or a
-// component's call outside every block, that the browser does not follow:
+// component's call, that the browser does not follow (read tells one inside
+// a block apart):
 // every one but inside a function literal, a marker or a Peek (but what
 // a Peek's receiver reads on the way: peekedReads), and the
 // signal itself given to a component, which is judged by the component's
@@ -29,9 +31,9 @@ func (p *implicitPass) uses(x ast.Node) {
 	p.usesAt(x, inStatement)
 }
 
-// usesAt is uses, for x standing at where: inside the seed of a State,
+// usesAt is uses, for x standing at where (keyUse.what): inside the seed of a State,
 // the argument of a helper or of a component, which a use inside keeps.
-func (p *implicitPass) usesAt(x ast.Node, where useAt) {
+func (p *implicitPass) usesAt(x ast.Node, where string) {
 	seeds := map[ast.Expr]string{}    // the State calls x assigns, with their variable
 	assigned := map[*ast.Ident]bool{} // the variables an assignment (=) sets: no read
 	ast.Inspect(x, func(n ast.Node) bool {
@@ -89,13 +91,13 @@ func (p *implicitPass) usesAt(x ast.Node, where useAt) {
 			switch {
 			case where != inStatement:
 			case seedFuncs[name]:
-				inner = useAt{what: "the seed of " + strings.TrimSpace(name+" "+seeds[n]), seed: true}
+				inner = seedWord + strings.TrimSpace(name+" "+seeds[n])
 			case isComponent:
-				inner.what = "an argument of component " + types.ExprString(n.Fun)
+				inner = "an argument of component " + types.ExprString(n.Fun)
 			case resourceGet(p.info, n):
-				inner.what = "an argument of the resource read " + types.ExprString(n.Fun)
+				inner = "an argument of the resource read " + types.ExprString(n.Fun)
 			case name == "":
-				inner.what = "an argument of helper " + types.ExprString(n.Fun)
+				inner = "an argument of helper " + types.ExprString(n.Fun)
 			}
 			if !isComponent {
 				p.usesAt(n.Fun, where)
@@ -152,36 +154,48 @@ func (p *implicitPass) litOf(x ast.Expr) *ast.FuncLit {
 }
 
 // read records text, the use n standing at where, as v's first use the
-// browser does not follow. A read in a seed carries its form with Peek.
-func (p *implicitPass) read(v *signalVar, text string, n ast.Node, where useAt) {
+// browser does not follow; inside a block, which the browser renders again,
+// as one the frame counts.
+func (p *implicitPass) read(v *signalVar, text string, n ast.Node, where string) {
+	if p.inBlock > 0 {
+		v.framed = true
+		return
+	}
 	if v.read != nil {
 		return
 	}
-	v.read = &keyUse{text: text, what: where.what, at: p.f.errorAt(p.tf.Position(n.Pos()), "")}
-	if where.seed {
-		v.read.peek = "Peek()"
+	v.read = &keyUse{text: text, what: where, at: p.f.errorAt(p.tf.Position(n.Pos()), "")}
+	if strings.HasPrefix(where, seedWord) {
+		peek := "Peek()"
 		if call, ok := n.(*ast.CallExpr); ok {
 			if sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr); ok && sel.Sel.Name == "Get" && len(call.Args) == 0 {
-				v.read.peek = types.ExprString(sel.X) + ".Peek()"
+				peek = types.ExprString(sel.X) + ".Peek()"
 			}
 		}
+		v.read.advice = fmt.Sprintf(seedAdvice, peek)
 	}
 }
 
 // pass records that v is given as argument i to the component call: a
-// shard placement follows it; a function component of the module is
-// judged by its parameter; any other is read once.
+// shard placement follows it, its argument the frame's; a function
+// component of the module is judged by its parameter; any other is read
+// once. Inside a block it is the frame's alone (blockPasses).
 func (p *implicitPass) pass(v *signalVar, call *ast.CallExpr, i int) {
 	fun, _, _ := genericFun(call.Fun)
 	if sel, ok := ast.Unparen(fun).(*ast.SelectorExpr); ok {
 		if s := p.info.Selections[sel]; s != nil && isNamed(s.Recv(), uiPath, "Shard0", "Shard1", "Shard2", "Shard3") {
+			v.framed = true
 			return
 		}
 	}
 	fn, text, at := funcOf(p.info, call), types.ExprString(fun), p.f.errorAt(p.tf.Position(call.Pos()), "")
-	if !isModuleComponentCall(p.info, call) || fn == nil || fn.Signature().Variadic() && i >= fn.Signature().Params().Len()-1 {
-		v.passes = append(v.passes, passedTo{text: text, unread: true, at: at})
+	to := passedTo{text: text, unread: true, at: at}
+	if isModuleComponentCall(p.info, call) && fn != nil && !(fn.Signature().Variadic() && i >= fn.Signature().Params().Len()-1) {
+		to = passedTo{name: fn.Name(), text: text, other: fn.Pkg() != p.self(), index: i, at: at}
+	}
+	if p.inBlock > 0 {
+		v.blockPasses = append(v.blockPasses, to)
 		return
 	}
-	v.passes = append(v.passes, passedTo{name: fn.Name(), text: text, other: fn.Pkg() != p.self(), index: i, at: at})
+	v.passes = append(v.passes, to)
 }

@@ -41,27 +41,30 @@ import (
 // statement outside every block: one with a use the browser does not
 // follow is never kept across a render key's change (statekeys.go).
 
-// keyUse is a use of a traced signal the browser does not follow: text as
-// the warnings name it (page.Get(), or why for a block that stops or a
-// component the generator does not read), what it is for -explain ("a read
-// in a statement", "the seed of State shown"; "" when text says it), where
-// it stands, peek the read with Peek for one in a State's seed ("" for any
-// other), and unread for a component the generator does not read.
+// keyUse is a use of a traced signal the browser does not follow, for
+// -explain: text as written (page.Get(), or why for a block that stops or a
+// component the generator does not read), what it is ("a read in a
+// statement", "the seed of State shown"; "" when text says it), where it
+// stands, and advice, what the author can do so that a change of the key
+// renders nothing, "" for none.
 type keyUse struct {
-	text, what, peek string
-	at               Error
-	unread           bool
+	text, what, advice string
+	at                 Error
 }
 
-// useAt is where uses stand while uses walks a statement: what they are
-// (keyUse.what) and, in a State's seed, seed.
-type useAt struct {
-	what string
-	seed bool
-}
+// seedAdvice is the advice for a read in the seed of a State; %s is that
+// read with Peek. unreadAdvice is that for a component the generator does
+// not read.
+const (
+	seedAdvice   = "when an Effect keeps that State current, seed it with %s, which the browser does not follow, and a change of the key renders nothing; or seed it with a constant and show a Derived that chooses between the kept value and the live one"
+	unreadAdvice = "the generator does not read that component, so the key counts as read there; a component of this package that reads it in markup is followed, and a change of the key renders nothing"
+)
 
-// inStatement is where a statement's own reads stand.
-var inStatement = useAt{what: "a read in a statement"}
+// seedWord starts what a State's seed is (keyUse.what).
+const seedWord = "the seed of "
+
+// inStatement is what a statement's own reads are (keyUse.what).
+const inStatement = "a read in a statement"
 
 // signalVar is a signal the analysis traces in a template: a key of URL
 // state it writes (key set) in the template named template, declared in a
@@ -84,6 +87,11 @@ type signalVar struct {
 	dependents                  []*signalVar
 	passes                      []passedTo
 	blocks                      []parser.Node
+	// framed tells a use the browser follows that a layout's frame counts
+	// all the same, blockPasses the components it is given to inside a
+	// block (layoutframe.go).
+	framed      bool
+	blockPasses []passedTo
 	// use is the resolved first use the browser does not follow
 	// (rewriter.renderReason), nil when every use is followed; resolving
 	// guards a cycle.
@@ -102,19 +110,17 @@ type passedTo struct {
 	at            Error
 }
 
-// pendingWarn is a Set of, or a Bind to, a declared key, which warns once
-// the key is known to be a render key.
-type pendingWarn struct {
-	v      *signalVar
-	format string
-	name   string
-	at     Error
+// keyWrite is a write of v, a key or a signal parameter
+// (renderkeywrite.go).
+type keyWrite struct {
+	v     *signalVar
+	write RenderKeyWrite
 }
 
 // renderKeyFile is what the analysis of a file leaves for the rewrite: its
 // keys in source order, also by their Query or QueryFlag call, its
 // declared States, the signal parameters of its templates by name, by
-// index (nil for another parameter), and the warnings waiting on the keys;
+// index (nil for another parameter), and the writes of keys;
 // and, for the walk itself, its statements outside every block
 // (refusePeeks).
 type renderKeyFile struct {
@@ -122,7 +128,7 @@ type renderKeyFile struct {
 	calls  map[*ast.CallExpr]*signalVar
 	states []*signalVar
 	params map[string][]*signalVar
-	warns  []pendingWarn
+	writes []keyWrite
 	// statements are those outside every block, where Peek is for.
 	statements map[ast.Node]bool
 }
@@ -245,11 +251,12 @@ func (p *implicitPass) tracing() bool {
 
 // statement records, for n, a {{ }} outside every block, the signals it
 // declares, the uses of traced signals the browser does not follow, and
-// warns at each resource read whose arguments read other state.
+// warns at each resource read whose arguments read other state; for one
+// inside a block, the uses the frame counts (layoutframe.go).
 func (p *implicitPass) statement(n *parser.GoCode) {
 	pos, ok := p.target(n.Expression)
 	start, end, spanned := tokenSpan(n.Expression.Value)
-	if p.inBlock > 0 || !ok || !spanned {
+	if !ok || !spanned {
 		return
 	}
 	from, to := pos+token.Pos(start), pos+token.Pos(end)
@@ -259,6 +266,10 @@ func (p *implicitPass) statement(n *parser.GoCode) {
 		}
 		if x.Pos() < from { // around the statement
 			return true
+		}
+		if p.inBlock > 0 { // rendered again: what it reads there, the frame counts
+			p.uses(x)
+			return false
 		}
 		p.allowPeeks(x)
 		p.declares(x)

@@ -154,7 +154,12 @@
   "carryView.js": {
     "static": [
       "dom.js",
-      "shardRequest.js"
+      "entered.js",
+      "model.js",
+      "reactive.js",
+      "shardRequest.js",
+      "urlState.js",
+      "wire.js"
     ],
     "dynamic": []
   },
@@ -200,7 +205,8 @@
     "static": [
       "dom.js",
       "reactive.js",
-      "refs.js"
+      "refs.js",
+      "writer.js"
     ],
     "dynamic": []
   },
@@ -221,6 +227,12 @@
       "wire.js",
       "signalTable.js",
       "device.js"
+    ],
+    "dynamic": []
+  },
+  "entered.js": {
+    "static": [
+      "dom.js"
     ],
     "dynamic": []
   },
@@ -335,7 +347,8 @@
       "options.js",
       "optimistic.js",
       "device.js",
-      "reactive.js"
+      "reactive.js",
+      "writer.js"
     ],
     "dynamic": []
   },
@@ -362,6 +375,7 @@
   "leave.js": {
     "static": [
       "dom.js",
+      "reactive.js",
       "shardHold.js"
     ],
     "dynamic": []
@@ -423,7 +437,9 @@
       "reactive.js",
       "handlers.js",
       "keyedModel.js",
-      "options.js"
+      "options.js",
+      "entered.js",
+      "writer.js"
     ],
     "dynamic": []
   },
@@ -496,6 +512,16 @@
     ],
     "dynamic": []
   },
+  "navigateMove.js": {
+    "static": [
+      "dom.js",
+      "entered.js",
+      "picker.js",
+      "reactive.js",
+      "urlState.js"
+    ],
+    "dynamic": []
+  },
   "navigatePage.js": {
     "static": [
       "bind.js",
@@ -511,6 +537,9 @@
       "keepPage.js",
       "navigateSwap.js",
       "navigateRefresh.js",
+      "navigateWritten.js",
+      "carryView.js",
+      "handlers.js",
       "region.js",
       "regionState.js",
       "navigateFetch.js",
@@ -593,6 +622,20 @@
       "navigateCheck.js"
     ]
   },
+  "navigateWritten.js": {
+    "static": [
+      "carryView.js",
+      "navigateFetch.js",
+      "navigateMove.js",
+      "navigatePending.js",
+      "policy.js",
+      "reactive.js",
+      "refreshBrake.js",
+      "renderHold.js",
+      "urlState.js"
+    ],
+    "dynamic": []
+  },
   "noscript.js": {
     "static": [],
     "dynamic": []
@@ -616,6 +659,14 @@
       "trusted.js",
       "morph.js",
       "dom.js"
+    ],
+    "dynamic": []
+  },
+  "picker.js": {
+    "static": [
+      "dom.js",
+      "entered.js",
+      "model.js"
     ],
     "dynamic": []
   },
@@ -644,7 +695,8 @@
       "resourceRides.js",
       "stale.js",
       "wire.js",
-      "region.js"
+      "region.js",
+      "writer.js"
     ],
     "dynamic": []
   },
@@ -657,7 +709,9 @@
     "dynamic": []
   },
   "refreshBrake.js": {
-    "static": [],
+    "static": [
+      "dom.js"
+    ],
     "dynamic": []
   },
   "refs.js": {
@@ -693,6 +747,26 @@
       "reactive.js",
       "urlState.js",
       "wire.js"
+    ],
+    "dynamic": []
+  },
+  "renderHold.js": {
+    "static": [
+      "busy.js",
+      "carryView.js",
+      "dom.js",
+      "entered.js",
+      "guard.js",
+      "keep.js",
+      "model.js",
+      "reactive.js",
+      "region.js",
+      "regionState.js",
+      "signalTable.js",
+      "snapshot.js",
+      "urlState.js",
+      "wire.js",
+      "writer.js"
     ],
     "dynamic": []
   },
@@ -807,6 +881,7 @@
     "static": [
       "dom.js",
       "wire.js",
+      "reactive.js",
       "storageState.js",
       "trusted.js"
     ],
@@ -931,6 +1006,7 @@
       "dom.js",
       "reactive.js",
       "signalTable.js",
+      "writer.js",
       "wire.js"
     ],
     "dynamic": []
@@ -970,6 +1046,14 @@
   },
   "workerRemove.js": {
     "static": [],
+    "dynamic": []
+  },
+  "writer.js": {
+    "static": [
+      "dom.js",
+      "entered.js",
+      "reactive.js"
+    ],
     "dynamic": []
   }
 }

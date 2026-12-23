@@ -340,6 +340,35 @@ export const codeNames = (nodes, token) => {
 };
 
 /**
+ * tableStates returns the States of the page region the signal table of a
+ * render under nodes names (member k), found as takeTable finds it, without
+ * taking it out; null without them.
+ */
+export const tableStates = (nodes, token) => {
+  const node = token === null ? null : lastTable(nodes, `ts= ${token} `);
+  try {
+    return node === null ? null : parseTable(node.data.slice(token.length + 5)).keep;
+  } catch {
+    return null; // takeTable reports it
+  }
+};
+
+/**
+ * tableSnapshots returns the snapshots the signal table of a render under
+ * nodes declares, key -> [TYPE, VALUE], found as takeTable finds it,
+ * without taking it out; none without a table.
+ */
+export const tableSnapshots = (nodes, token) => {
+  const node = token === null ? null : lastTable(nodes, `ts= ${token} `);
+  try {
+    const entries = node === null ? [] : [...parseTable(node.data.slice(token.length + 5)).signals.values()];
+    return new Map(entries.filter((entry) => entry[1] !== "=" && entry[3]?.[0] === "s").map(([, type, value, [, key]]) => [key, [type, value]]));
+  } catch {
+    return new Map(); // takeTable reports it
+  }
+};
+
+/**
  * dropTable removes the signal table of token from nodes, a render's parse,
  * where it stands, without reading it, and returns the table's comment
  * (null for none) and nodes without it.

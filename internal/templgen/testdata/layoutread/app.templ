@@ -1,0 +1,37 @@
+package layoutread
+
+import (
+	"strings"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/sharedkit"
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout reads q in a statement: a render key of its own.
+//
+//templstack:layout
+templ Layout() {
+	{{ q := sharedkit.Q.Use(ctx) }}
+	{{ title := strings.ToUpper(q.Get()) }}
+	<!DOCTYPE html>
+	<html>
+		<head>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>{ title }</h1>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Page only writes q, whose render key is the layout's.
+//
+//templstack:page
+templ Page() {
+	{{ q := sharedkit.Q.Use(ctx) }}
+	<input { Bind(q)... }/>
+	<button { on.Click(func() { q.Set("x") })... }>x</button>
+}

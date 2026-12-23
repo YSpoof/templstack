@@ -69,6 +69,7 @@ func urlState[T int | float64 | string | bool](ctx context.Context, fn, key stri
 	s := pageState(ctx, fn, "URL state", "q", key, initial, by)
 	if r := s.state.rc.Request; r != nil {
 		s.state.value = read(r.URL.RawQuery)
+		s.state.rc.MarkURL(s.state.id) // until a Set: the frame digest leaves it out
 	}
 	entry, _, _ := render.ScalarEntry(reflect.ValueOf(initial))
 	s.state.binding = shared(append([]any{"q", key, entry}, extra...), by)

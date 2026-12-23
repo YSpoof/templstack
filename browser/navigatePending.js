@@ -73,13 +73,15 @@ const bounded = (reached, preparation, signal, timers) => {
  * createPending returns the navigation under way of createPages. dev is
  * development mode (leave.js reports); prefetch is createPrefetch's
  * { claim, release, cancel, rearm }; stopRefresh(url) aborts a refresh under
- * way, and drops one the brake holds back when url is not null;
+ * way, and drops one the brake holds back when url is not null, move for a
+ * move (navigateMove.js);
  * preparePage(url, signal, reached) fetches and checks a destination,
  * keeping in reached.url the address it has reached; stateOnly(url)
  * and traverses(url) are createPages'; loadDocument(url) loads url as a
- * document, or reloads the page for null.
+ * document, or reloads the page for null; ended() runs once a navigation, a
+ * refresh or a render ended.
  */
-export const createPending = (document, { dev, prefetch, stopRefresh, preparePage, stateOnly, traverses, loadDocument }) => {
+export const createPending = (document, { dev, prefetch, stopRefresh, preparePage, stateOnly, traverses, loadDocument, ended }) => {
   const window = get(document, "defaultView");
   const { location } = window;
   const { claim, release, cancel: cancelHover, rearm } = prefetch;
@@ -103,9 +105,11 @@ export const createPending = (document, { dev, prefetch, stopRefresh, preparePag
    * and fetches nothing once aborted. The fetch, the view and the code
    * modules end at once on an abort, and fail after prepareLimit with the
    * address they had reached as target (bounded); the leave's waits have
-   * their own (leaveLimit).
+   * their own (leaveLimit). once is a render of the page after a write
+   * (navigateWritten.js): it follows no redirect answer (preparePage), and
+   * stays on the page when no answer comes.
    */
-  const prepare = async (url, signal) => {
+  const prepare = async (url, signal, once = false) => {
     const { before, all } = leave?.announce() ?? { before: null, all: null };
     if (before !== null) {
       await untilAborted(before, signal);
@@ -117,10 +121,10 @@ export const createPending = (document, { dev, prefetch, stopRefresh, preparePag
     let prepared;
     try {
       const reached = { url: new URL(url) };
-      prepared = await bounded(reached, preparePage(url, signal, reached), signal, limits);
+      prepared = await bounded(reached, preparePage(url, signal, reached, once), signal, limits);
     } catch (error) {
       // A destination that loads as a document replaces the layouts too.
-      if (!signal?.aborted && !error.refused && !error.declined) await Promise.all([left, leaveLayouts(url, signal)]);
+      if (!signal?.aborted && !error.refused && !error.declined && !(once && error.network)) await Promise.all([left, leaveLayouts(url, signal)]);
       else if (!signal?.aborted) await left;
       throw error;
     }
@@ -129,6 +133,27 @@ export const createPending = (document, { dev, prefetch, stopRefresh, preparePag
     await layoutsLeft;
     signal?.throwIfAborted();
     return prepared;
+  };
+
+  /**
+   * depart leaves the page for url, whose page is prepared: a move no
+   * event of the visitor's made (navigateMove.js), which asks nothing. It
+   * returns true when the page asked for its leave work before the fetch:
+   * page is prepared again then.
+   */
+  const depart = async (url, page, signal) => {
+    leave ??= createLeave(document, url, dev, insideRegion());
+    const { before, all } = leave.start();
+    if (before !== null) {
+      await untilAborted(before, signal);
+      signal.throwIfAborted();
+      forgetPages(document);
+    }
+    await untilAborted(all, signal);
+    signal.throwIfAborted();
+    if (page.region === null) await untilAborted(leave.rest(), signal);
+    signal.throwIfAborted();
+    return before !== null;
   };
 
   /**
@@ -232,11 +257,16 @@ export const createPending = (document, { dev, prefetch, stopRefresh, preparePag
   /**
    * traversal: a back or forward (typedFirst), else the focused field's
    * waiting write is made now, so the effects of the page that leaves see
-   * it before the swap.
+   * it before the swap. written: a render of the page after a write of a
+   * render key (navigateWritten.js), url null: the visitor goes on typing,
+   * so no field's waiting write is made, and the writes of URL state go on;
+   * a newer one renders the page anew. move: a move (navigateMove.js), url
+   * null for one that leaves the page later (depart), whose waiting writes
+   * the visitor's event made.
    */
-  const begin = (link, url, traversal = false) => {
-    if (!traversal) typed();
-    stopRefresh(url);
+  const begin = (link, url, { traversal = false, written = false, move = false } = {}) => {
+    if (!traversal && !written && !move) typed();
+    stopRefresh(url, move);
     cancelHover(); // nothing waiting is fetched ahead
     if (url !== null) claim(new URL(url)); // its take finds it after the leave handlers' calls
     resumeGuard(document);
@@ -250,7 +280,7 @@ export const createPending = (document, { dev, prefetch, stopRefresh, preparePag
     // No URL-state write while the navigation is under way (until end).
     const pause = () => pendingTimer !== null && pauseWrites(document);
     if (traversal) typedFirst(pause);
-    else pause();
+    else if (!written) pause();
     // The leave's start, in a microtask: the driver has started the
     // navigation by then, so a listener or handler that navigates replaces
     // one fully under way.
@@ -273,6 +303,7 @@ export const createPending = (document, { dev, prefetch, stopRefresh, preparePag
     if (pendingLink !== null) clearMark(pendingLink, pendingAttribute, "");
     pendingLink = null;
     clearMark(get(document, "documentElement"), pendingAttribute, "");
+    ended();
   };
   // A page restored from the back-forward cache shows no navigation under
   // way, whatever it was doing when it was left.
@@ -303,6 +334,16 @@ export const createPending = (document, { dev, prefetch, stopRefresh, preparePag
   };
 
   /**
+   * mayLeave asks for a move of the visitor's (navigateMove.js) what mayGo
+   * asks for a navigation in place; the layouts' guards ask later.
+   */
+  const mayLeave = () => {
+    if (leaving) return true;
+    askLayouts = true;
+    return (leaving = leaveAllowed(document, insideRegion()));
+  };
+
+  /**
    * reload loads the page again as a document, a real reload (a page the
    * application made cacheable is fetched again), after the leave guard's
    * question unless ask is false (a development rebuild); the guard is then
@@ -315,5 +356,5 @@ export const createPending = (document, { dev, prefetch, stopRefresh, preparePag
     return true;
   };
 
-  return { prepare, begin, end, typedFirst, typing: () => typing, busy: () => leave !== null, mayGo, reload };
+  return { prepare, depart, begin, end, typedFirst, typing: () => typing, busy: () => leave !== null, mayGo, mayLeave, reload };
 };

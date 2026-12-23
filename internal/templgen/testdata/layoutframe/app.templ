@@ -1,0 +1,138 @@
+package layoutframe
+
+import (
+	"strings"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+//templstack:layout
+templ Layout() {
+	{{ other := State(ctx, "") }}
+	{{ kText := text.Use(ctx) }}
+	{{ kAttribute := attribute.Use(ctx) }}
+	{{ kToggle := toggle.Use(ctx) }}
+	{{ kBox := box.Use(ctx) }}
+	{{ kCheck := check.Use(ctx) }}
+	{{ kDerivedText := derivedText.Use(ctx) }}
+	{{ upper := Derived(ctx, strings.ToUpper(kDerivedText.Get())) }}
+	{{ kHandler := handler.Use(ctx) }}
+	{{ kFollowedByCallee := followedByCallee.Use(ctx) }}
+	{{ kTextInABlock := textInABlock.Use(ctx) }}
+	{{ kStatement := statement.Use(ctx) }}
+	{{ read := kStatement.Get() }}
+	{{ kArgument := argument.Use(ctx) }}
+	{{ kResource := resource.Use(ctx) }}
+	{{ answer := found.Get(ctx, kResource.Get()) }}
+	{{ kBlock := block.Use(ctx) }}
+	{{ kBlockOnDerived := blockOnDerived.Use(ctx) }}
+	{{ some := Derived(ctx, kBlockOnDerived.Get() != "") }}
+	{{ kElseIf := elseIf.Use(ctx) }}
+	{{ kStatic := static.Use(ctx) }}
+	{{ kReadInABlock := readInABlock.Use(ctx) }}
+	{{ kGivenInABlock := givenInABlock.Use(ctx) }}
+	{{ kSelected := selected.Use(ctx) }}
+	{{ kArea := area.Use(ctx) }}
+	{{ kSelectInCallee := selectInCallee.Use(ctx) }}
+	{{ kBlockInCallee := blockInCallee.Use(ctx) }}
+	{{ kShard := shard.Use(ctx) }}
+	{{ kClassName := className.Use(ctx) }}
+	{{ kConditional := conditional.Use(ctx) }}
+	{{ kSpread := spread.Use(ctx) }}
+	{{ kGoComponent := goComponent.Use(ctx) }}
+	<!DOCTYPE html>
+	<html>
+		<head>
+			@ui.Scripts()
+		</head>
+		<body>
+			<p title={ kAttribute.Get() } { Class("", "on", kToggle.Get() == "on")... }>{ kText.Get() } { upper.Get() }</p>
+			<input { Bind(kBox)... }/>
+			<input type="checkbox" { Bind(kCheck)... }/>
+			<button { on.Click(func() { kHandler.Set("x"); other.Set(kHandler.Get()) })... }>x</button>
+			@follows(kFollowedByCallee)
+			if other.Get() == "" {
+				{{ inside := kReadInABlock.Get() }}
+				<p>{ kTextInABlock.Get() } { inside }</p>
+				@plain(kGivenInABlock.Get())
+			} else if kElseIf.Get() != "" {
+				<p>else</p>
+			}
+			<p>{ read } { answer }</p>
+			@plain(kArgument.Get())
+			if kBlock.Get() != "" {
+				<p>block</p>
+			}
+			if some.Get() {
+				<p>some</p>
+			}
+			//templstack:static
+			if kStatic.Get() != "" {
+				<p>static</p>
+			}
+			<select { Bind(kSelected)... }>
+				<option value="a">a</option>
+			</select>
+			<textarea { Bind(kArea)... }></textarea>
+			@selects(kSelectInCallee)
+			@blocks(kBlockInCallee)
+			@island.Component(kShard)
+			<p class={ kClassName.Get() }>class</p>
+			<p
+				if kConditional.Get() != "" {
+					title="conditional"
+				}
+			>conditional</p>
+			<p { titled(kSpread)... }>spread</p>
+			@shows(kGoComponent)
+			{ children... }
+		</body>
+	</html>
+}
+
+templ follows(s Signal[string]) {
+	<p>{ s.Get() }</p>
+}
+
+templ plain(s string) {
+	<p>{ s }</p>
+}
+
+templ selects(s Signal[string]) {
+	<select { Bind(s)... }>
+		<option value="a">a</option>
+	</select>
+}
+
+templ blocks(s Signal[string]) {
+	if s.Get() != "" {
+		<p>callee</p>
+	}
+}
+
+templ Island(s Signal[string]) {
+	<p>{ s.Get() }</p>
+}
+
+// Page reads every key in a statement: each is a render key.
+//
+//templstack:page
+templ Page() {
+	{{ flag := check.Use(ctx) }}
+	{{ on := flag.Get() }}
+	{{ all := strings.Join([]string{
+		text.Use(ctx).Get(), attribute.Use(ctx).Get(), toggle.Use(ctx).Get(), box.Use(ctx).Get(), derivedText.Use(ctx).Get(),
+		handler.Use(ctx).Get(), followedByCallee.Use(ctx).Get(), textInABlock.Use(ctx).Get(),
+		statement.Use(ctx).Get(), argument.Use(ctx).Get(), resource.Use(ctx).Get(), block.Use(ctx).Get(), blockOnDerived.Use(ctx).Get(),
+		elseIf.Use(ctx).Get(), static.Use(ctx).Get(), readInABlock.Use(ctx).Get(), givenInABlock.Use(ctx).Get(),
+		selected.Use(ctx).Get(), area.Use(ctx).Get(), selectInCallee.Use(ctx).Get(), blockInCallee.Use(ctx).Get(),
+		shard.Use(ctx).Get(), className.Use(ctx).Get(), conditional.Use(ctx).Get(), spread.Use(ctx).Get(),
+		goComponent.Use(ctx).Get(),
+	}, "") }}
+	if on {
+		<p>on</p>
+	}
+	<p>{ all }</p>
+}

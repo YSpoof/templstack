@@ -148,7 +148,9 @@ export class Element extends Node {
     const options = this.#options();
     // An untouched textarea shows its text, its default value.
     if (this.#name === "textarea" && !this.#dirtyValue) return this.textContent;
-    if (options.length === 0) return this.#value;
+    // A range and a color input without a value hold one of their own.
+    const own = this.#dirtyValue || this.getAttribute("value") !== null ? undefined : { range: "50", color: "#000000" }[this.getAttribute("type")];
+    if (options.length === 0) return own ?? this.#value;
     const chosen = options.find((o) => o.selected) ?? (this.#none ? undefined : options[0]);
     return chosen === undefined ? "" : (chosen.getAttribute("value") ?? chosen.textContent);
   }
@@ -211,14 +213,14 @@ export class Element extends Node {
   /**
    * typeInto stands for the user typing: the value and cursor change without
    * a property write, then an input event fires. end, when given, selects
-   * from cursor to end.
+   * from cursor to end; fields are the event's (isTrusted, as a visitor's).
    */
-  typeInto(value, cursor, end = cursor) {
+  typeInto(value, cursor, end = cursor, fields = {}) {
     this.#dirtyValue = true;
     this.#value = value;
     this.#selectionStart = cursor;
     this.#selectionEnd = end;
-    return this.dispatch("input");
+    return this.dispatch("input", fields);
   }
 
   /**

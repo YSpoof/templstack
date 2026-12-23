@@ -43,7 +43,7 @@ route tree internal/templgen/testdata/pageviews
 /profilestop  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.ProfileAgree  SSR: spreads profile.Field("Agree") on a checkbox or radio whose value "on" its field reads as true: write value="true", as a failed submission writes it back (at profilestop.templ:9:28)
 /query  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.QueryPage  SSR+CSR
 /queryblock  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.QueryBlock  SSR: declares Query inside a block, which renders again in the browser: declare it at page level (at queryblock.templ:11:6)
-  render key "q" (at internal/templgen/testdata/pageviews/queryblock.templ:11:11): a read in a block that stops, which the server alone renders (at internal/templgen/testdata/pageviews/queryblock.templ:10:5): a link, a GET form or a history move that changes it renders the page again
+  render key "q" (at internal/templgen/testdata/pageviews/queryblock.templ:11:11): a read in a block that stops, which the server alone renders (at internal/templgen/testdata/pageviews/queryblock.templ:10:5): a link, a GET form, a history move or a write that changes it renders the page again
 /raw  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.RawPage  SSR+CSR
   note: the view reads statsRes (at raw.templ:10:14): its whole result and every branch that depends on it reach the browser on a navigation
 /rawstop  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.RawStop  SSR: writes templ.Raw of HTML the browser cannot compute (calling fmt.Sprint is not supported in a reactive expression): return the HTML from a resource, or place it through a shard (at rawstop.templ:13:13)

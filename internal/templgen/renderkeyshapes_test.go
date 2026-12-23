@@ -1,6 +1,8 @@
 package templgen
 
 import (
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -67,29 +69,93 @@ func TestRenderKeyShapes(t *testing.T) {
 	}
 }
 
-// TestRenderKeyParamWarnings generates testdata/renderkeyshapes and reads
-// the warnings of warns.templ: a Bind or a BindGroup of a signal parameter,
-// or its Set, warns once per render key given to it, naming the key, also
-// through a chain of three components (the reason names each); a
-// parameter given only States warns nothing. BindAt and BindField take a
-// slice or a struct signal, which no key of URL state is.
-func TestRenderKeyParamWarnings(t *testing.T) {
-	_, warnings := generateIn(t, NewRun(), "testdata/renderkeys/kit", "testdata/renderkeyshapes")
-	var got []string
+// TestRenderKeyParamWrites generates testdata/renderkeyshapes and reads the
+// writes of warns.templ's keys: a Bind or a BindGroup of a signal
+// parameter, or its Set, is a write of each render key given to it, also
+// through a chain of three components, and warns of nothing; a parameter
+// given only States writes no key. BindAt and BindField take a slice or a
+// struct signal, which no key of URL state is.
+func TestRenderKeyParamWrites(t *testing.T) {
+	g := NewRun()
+	_, warnings := generateIn(t, g, "testdata/renderkeys/kit", "testdata/renderkeyshapes")
 	for _, w := range warnings {
 		if strings.HasPrefix(w, "warns.templ:") {
-			got = append(got, w[:strings.Index(w, "):")+1])
+			t.Errorf("warns: %s", w)
+		}
+	}
+	got := map[string][]string{}
+	for _, keys := range g.RenderKeys() {
+		for _, k := range keys {
+			if filepath.Base(k.File) == "warns.templ" && k.Key != "choices" && k.Key != "ticked" { // TestRenderKeyFieldWrites
+				if k.InLayout {
+					t.Errorf("%s: no layout renders it", k.Key)
+				}
+				got[k.Key] = writesText("testdata/renderkeyshapes", k)
+			}
+		}
+	}
+	want := map[string][]string{
+		"bindParam":      {"warns.templ:18:11: Bind(s)"},
+		"bindGroupParam": {`warns.templ:29:24: BindGroup(s, "a")`},
+		"twoKeysA":       {"warns.templ:41:30: s.Set"},
+		"twoKeysB":       {"warns.templ:41:30: s.Set"},
+		"setChain":       {"warns.templ:59:30: s.Set"},
+	}
+	if !maps.EqualFunc(got, want, slices.Equal) {
+		t.Errorf("writes %v, want %v", got, want)
+	}
+}
+
+// TestRenderKeyFieldWrites generates testdata/renderkeyshapes and reads how
+// each field of Choices (warns.templ) writes its key: a select, a radio
+// button and a checkbox once per choice, which take no Lazy; a search box
+// and a textarea as the visitor types; one with Lazy holds back already.
+func TestRenderKeyFieldWrites(t *testing.T) {
+	g := NewRun()
+	generateIn(t, g, "testdata/renderkeys/kit", "testdata/renderkeyshapes")
+	var got []string
+	for _, keys := range g.RenderKeys() {
+		for _, k := range keys {
+			if k.Key != "choices" && k.Key != "ticked" {
+				continue
+			}
+			for _, w := range k.Writes {
+				got = append(got, fmt.Sprintf("%s %s typed %t chosen %t", k.Key, w.Write, w.Typed, w.Chosen))
+			}
 		}
 	}
 	want := []string{
-		`warns.templ:18:11: s is bound to a field, and URL state "bindParam" (given at warns.templ:13:14) is read where the browser does not follow it (s.Get() in bindsParam)`,
-		`warns.templ:29:24: s is bound to a field, and URL state "bindGroupParam" (given at warns.templ:24:15) is read where the browser does not follow it (s.Get() in groupsParam)`,
-		`warns.templ:41:30: s.Set changes URL state "twoKeysA" (given at warns.templ:35:13), which this page reads where the browser does not follow it (s.Get() in setsParam)`,
-		`warns.templ:41:30: s.Set changes URL state "twoKeysB" (given at warns.templ:36:13), which this page reads where the browser does not follow it (s.Get() in setsParam)`,
-		`warns.templ:59:30: s.Set changes URL state "setChain" (given at warns.templ:46:13), which this page reads where the browser does not follow it (s.Get() in setChain3 in setChain2 in setChain1)`,
+		"choices Bind(c) typed false chosen true",
+		`choices BindGroup(c, "x") typed false chosen true`,
+		"choices Bind(c) typed true chosen false",
+		"choices Bind(c) typed true chosen false",
+		"choices Bind(c, Lazy) typed false chosen false",
+		"ticked Bind(b) typed false chosen true",
 	}
 	if !slices.Equal(got, want) {
-		t.Errorf("warnings:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+		t.Errorf("writes:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// The advice of a render key: the way out of a State's seed, also through a
+// Derived, with the read's own Peek; what a component the generator does
+// not read costs; none for a plain read, whose use says it all.
+func TestRenderKeyAdvice(t *testing.T) {
+	g := NewRun()
+	generateIn(t, g, "testdata/renderkeys/kit", "testdata/renderkeyshapes")
+	advice := map[string]string{}
+	for _, keys := range g.RenderKeys() {
+		for _, k := range keys {
+			advice[k.Key] = k.Advice
+		}
+	}
+	for key, want := range map[string]string{"seedGet": "seed it with q.Peek()", "otherPackage": "the generator does not read that component", "methodTemplate": "the generator does not read that component"} {
+		if !strings.Contains(advice[key], want) {
+			t.Errorf("%s: advice %q, want %q in it", key, advice[key], want)
+		}
+	}
+	if advice["declStatement"] != "" {
+		t.Errorf("declStatement: advice %q, want none", advice["declStatement"])
 	}
 }
 

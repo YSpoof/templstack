@@ -162,6 +162,29 @@ for (const [name, attribute] of [["disabled", "disabled"], ["readOnly", "readonl
   });
 }
 
+// files are the files chosen in a file input (chooseFiles); validity tells
+// a field that shows text its type does not take (showUnread), as a number
+// field with "1e" does, whose value is "" then.
+const chosen = new WeakMap();
+const unread = new WeakSet();
+export const chooseFiles = (el, files) => chosen.set(el, files);
+export const showUnread = (el, on = true) => (on ? unread.add(el) : unread.delete(el));
+Object.defineProperty(Element.prototype, "files", { configurable: true, get() { return this.localName === "input" && this.getAttribute("type") === "file" ? (chosen.get(this) ?? []) : null; } });
+Object.defineProperty(Element.prototype, "validity", { configurable: true, get() { return { badInput: unread.has(this) }; } });
+
+// isContentEditable is that of the attribute's element; cloneNode of a
+// select gives one of its markup, as in browsers (an input's clone would
+// take its live value: the fake has none).
+Object.defineProperty(Element.prototype, "isContentEditable", { configurable: true, get() { return this.closest("[contenteditable]") !== null; } });
+Element.prototype.cloneNode = function cloneNode(deep) {
+  if (this.localName !== "select" && this.localName !== "option" && this.localName !== "optgroup") throw new Error(`fake cloneNode of ${this.localName}`);
+  const copy = new Element(this.localName);
+  for (const { name, value } of this.attributes) copy.setAttribute(name, value);
+  if (deep) for (const child of this.childNodes) copy.appendChild(child.nodeType === 1 ? child.cloneNode(true) : new Text(child.data));
+  copy.fromAttributes();
+  return copy;
+};
+
 /**
  * Dialogs and popovers. showModal, show and close set and remove the open
  * attribute, showModal the state :modal matches; showPopover and

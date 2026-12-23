@@ -1,0 +1,28 @@
+package view
+
+import . "github.com/yspoof/templstack/rx"
+
+// DerivedForms derives values from a form and from an instance of it: a
+// field's error, the submission's state, and what a failed submission
+// gives back beside a signal, shown in the page, in a block and through a
+// second derived value.
+//
+//templstack:page
+templ DerivedForms() {
+	{{ row := Profiles.At("x y") }}
+	{{ n := State(ctx, 1) }}
+	{{ problem := Derived(ctx, Profiles.Error("Name")) }}
+	{{ state := Derived(ctx, Profiles.Failed()+"|") }}
+	{{ sent := Derived(ctx, n.Get()+len(Profiles.Values(Profile{Name: "ann"}).Name)) }}
+	{{ rowProblem := Derived(ctx, row.Error("Name")) }}
+	{{ rowSent := Derived(ctx, n.Get()+len(row.Values(Profile{Name: "ann"}).Role)) }}
+	{{ both := Derived(ctx, problem.Get()+"/"+rowProblem.Get()) }}
+	<form { Profiles.Attrs()... }>
+		<input type="text" { Profiles.Field("Name")... }/>
+		<p>{ problem.Get() }</p>
+		<p title={ both.Get() }>{ state.Get() }{ sent.Get() }</p>
+	</form>
+	if n.Get() > 0 {
+		<p>{ problem.Get() }/{ rowProblem.Get() }/{ rowSent.Get() }</p>
+	}
+}

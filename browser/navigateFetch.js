@@ -116,18 +116,22 @@ export const createFetch = (document, build) => {
       const why = build !== null && page === build ? type || "no type" : "not a page of this build";
       throw asDocument(new Error(`cannot show ${final.href} in place (${why})`));
     }
-    return { url: final.href, text: await response.text(), stamp, status: response.status };
+    return { url: final.href, text: await response.text().catch((error) => { throw Object.assign(error, { network: true }); }), stamp, status: response.status };
   };
 
   const fetchPage = async (url, signal, priority = null) => {
     const stamp = pageStamp();
+    // An answer that never came or broke off is marked network.
+    const network = (error) => {
+      throw signal?.aborted || typeof error !== "object" ? error : Object.assign(error, { network: true });
+    };
     const response = await fetch(url, {
       headers: pageHeaders(priority, document),
       credentials: "same-origin",
       redirect: "manual",
       signal,
       priority: priority ?? "auto",
-    });
+    }).catch(network);
     return readAnswer(response, url, priority, stamp);
   };
 

@@ -4,6 +4,7 @@
 
 import { call, elementNode, get, getAttribute, localName, nodeType, ownerDocument, precedes, set, setAttribute } from "./dom.js";
 import { check, decodeSignal, encodeValue, inScope, signalInfo } from "./wire.js";
+import { settled } from "./reactive.js";
 import { storedOf } from "./storageState.js";
 import { answerHtml, renderedHtml } from "./trusted.js";
 
@@ -25,7 +26,8 @@ export const shardArgument = (entry, ctx) => {
   return { entry };
 };
 
-export const currentEntry = (s) => encodeValue(signalInfo.get(s).type, s.value());
+/** currentEntry encodes the settled value of s: a shard asked for by a handler that moves the page on is still this page's. */
+export const currentEntry = (s) => encodeValue(signalInfo.get(s).type, settled(s));
 
 /**
  * scopedSignals returns the current values of the signals created inside

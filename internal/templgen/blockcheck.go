@@ -246,6 +246,9 @@ type candidate struct {
 // bodies.
 func (p *implicitPass) structure(n parser.Node, headers []parser.Expression, optOut *parser.GoComment) (leave func()) {
 	var reads *parser.Expression
+	for _, e := range headers {
+		p.framedHeader(e)
+	}
 	for i := range headers {
 		if p.headerReads(headers[i]) {
 			reads = &headers[i]

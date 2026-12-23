@@ -1,0 +1,25 @@
+package view
+
+import . "github.com/yspoof/templstack/rx"
+
+// DerivedForms is a block that shows values derived from a form and from
+// an instance of it: a field's error, the submission's state, and what a
+// failed submission gives back beside a signal. The derived values are
+// declared outside the block, whose payload carries their captures.
+templ DerivedForms() {
+	{{ row := Choices.At("k") }}
+	{{ n := State(ctx, 1) }}
+	{{ problem := Derived(ctx, Choices.Error("Plan")) }}
+	{{ state := Derived(ctx, Choices.Failed()+"|") }}
+	{{ sent := Derived(ctx, n.Get()+Choices.Values(Choice{Count: 5}).Count) }}
+	{{ rowProblem := Derived(ctx, row.Error("Plan")) }}
+	{{ rowSent := Derived(ctx, n.Get()+row.Values(Choice{Count: 5}).Count) }}
+	{{ both := Derived(ctx, problem.Get()+"/"+rowProblem.Get()) }}
+	if n.Get() > 0 {
+		<p title={ both.Get() }>{ problem.Get() }|{ state.Get() }{ sent.Get() }</p>
+		<p>{ rowProblem.Get() }|{ rowSent.Get() }</p>
+		if problem.Get() != "" {
+			<b>refused</b>
+		}
+	}
+}

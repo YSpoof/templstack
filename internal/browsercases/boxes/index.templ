@@ -1,0 +1,12 @@
+package boxes
+
+// Index reads both keys in a statement: a write of either renders the page
+// again (docs/urlstate.md, "Writing a render key").
+//
+//templstack:page
+templ Index() {
+	{{ w := word.Use(ctx) }}
+	{{ p := plain.Use(ctx) }}
+	{{ shown := w.Get() + "|" + p.Get() }}
+	<h1 id="shown">{ shown }</h1>
+}

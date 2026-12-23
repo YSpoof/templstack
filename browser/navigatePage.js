@@ -15,10 +15,13 @@ import { between } from "./rerender.js";
 import { navigateWith } from "./expr.js";
 import { closestAcross, createPrefetch, preloadOf, targetOf } from "./prefetch.js";
 import { adoptVisitor, createEntry, markTraversal } from "./snapshot.js";
-import { applyUrl, dropWrites, entryAddress, flushWrites, onlyUrlState, setAddressWriter, stateKeys, withoutUrlState } from "./urlState.js";
+import { applyUrl, behind, dropWrites, entryAddress, firstAddress, flushWrites, noteLive, onlyUrlState, restoreLive, setAddressWriter, stateKeys, withoutUrlState } from "./urlState.js";
 import { holdKept, keepReport, keptAcross, leaveKept } from "./keepPage.js";
 import { focusOutside, pageRegion, refocusKept, swapPage, swapRegion } from "./navigateSwap.js";
 import { createRefresh } from "./navigateRefresh.js";
+import { createWritten } from "./navigateWritten.js";
+import { inPart } from "./carryView.js";
+import { pendingWrites } from "./handlers.js";
 import { regionOf } from "./region.js";
 import { noteKeep, restoreKept } from "./regionState.js";
 import { createFetch, follow } from "./navigateFetch.js";
@@ -92,14 +95,17 @@ export const createPages = (document, startPage, driver, patterns, { views: view
   // build and a list of pages. Until then the drivers leave everything,
   // history settings included, to the browser.
   const activated = Promise.withResolvers();
-  Promise.resolve(patterns)
+  let listed = build === null; // whether the list has loaded, or never will
+  const decided = Promise.resolve(patterns)
     .then((value) => {
       if (!isPageList(value)) throw new Error("pages.js exports neither a list of page patterns nor null");
       if (build === null) return;
       list = value;
       if (Array.isArray(list)) activated.resolve();
+      catchUp(); // a write made before the page list loaded
     })
-    .catch((error) => console.error("templstack: the page list did not load; links load as documents", error));
+    .catch((error) => console.error("templstack: the page list did not load; links load as documents", error))
+    .finally(() => (listed = true));
   // The head stays across navigations, so its relative URLs keep meaning
   // what they meant for the document it came with; a full load installs
   // anew.
@@ -119,6 +125,26 @@ export const createPages = (document, startPage, driver, patterns, { views: view
   // The address of the page on screen, also once a write of URL state
   // moved it: the Navigation API moves location before the page is shown.
   let shownAddress = new URL(location.href);
+  /**
+   * rendered is the address the render on screen was made for: shownAddress
+   * until a write of URL state moved that. written is the address as it is
+   * now, also after a change of URL state alone, which shownAddress does not
+   * follow: what a later link keeps goes by it (keepOf). catchUp has the
+   * page rendered for written when a render key of it changed
+   * (navigateWritten.js); fresh: the address was written just now.
+   * Where pages are not shown in place development mode says so, once per
+   * page.
+   */
+  let rendered = firstAddress(document);
+  let written = shownAddress;
+  const keysBehind = () => behind(document, rendered, written);
+  const unrendered = new Set(); // the pages said
+  const catchUp = (fresh = false) => {
+    rendering.written(fresh);
+    if (!dev || list !== null || keysBehind().length === 0 || unrendered.has(written.pathname)) return;
+    unrendered.add(written.pathname);
+    console.error(`templstack: the page ${written.pathname} cannot be rendered again in place: a write of its render key changes the address only (${keysBehind().join(", ")}): serve it from a route tree, or list it with ui.RegisterPages`);
+  };
   /**
    * shownFlashed is whether the render of the page on screen got a flash
    * (readFlashed), which a fresh load of any address shows no more: no
@@ -261,32 +287,34 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * (an error marked viewFailed, navigateView.js). Before, the server's;
    * the module of url's view loads once the view navigation is made, for
    * the next navigation there. reached.url is kept at the address the
-   * preparation has reached: url, then each redirect's destination.
+   * preparation has reached: url, then each redirect's destination. once
+   * follows no redirect answer: the preparation is { redirect } then.
    */
-  const preparePage = (url, signal, reached = {}) => {
+  const preparePage = (url, signal, reached = {}, once = false) => {
     if (views === null) {
       created?.then(() => views?.loadModule(new URL(url)));
-      return preparedPage(url, signal, false, reached);
+      return preparedPage(url, signal, false, reached, once);
     }
-    return preparedPage(url, signal, true, reached).catch((error) => {
+    return preparedPage(url, signal, true, reached, once).catch((error) => {
       if (!error.viewFailed || signal?.aborted) throw error;
-      return preparedPage(url, signal, false, reached);
+      return preparedPage(url, signal, false, reached, once);
     });
   };
-  const preparedPage = async (url, signal, inBrowser, reached) => {
+  const preparedPage = async (url, signal, inBrowser, reached, once) => {
     const fetchOne = (target, signal) => {
       reached.url = target;
       return take(target, signal, (target, signal) => (inBrowser ? views?.fetch(target, signal) : null) ?? fetchPage(target, signal));
     };
     let found;
     try {
-      found = await follow(fetchOne, route, url, signal);
+      found = once ? { page: await fetchOne(new URL(url), signal), target: new URL(url) } : await follow(fetchOne, route, url, signal);
     } catch (error) {
       error.target ??= new URL(url);
       throw error;
     }
     const { page, target } = found;
     signal?.throwIfAborted();
+    if (page.redirect !== undefined) return { redirect: page.redirect }; // once
     const redirected = target.href !== new URL(url).href;
     const address = redirected ? target : new URL(url);
     try {
@@ -301,17 +329,19 @@ export const createPages = (document, startPage, driver, patterns, { views: view
 
   // The navigation under way: its marks, leave and guard questions, and
   // prepare, which is preparePage with the leave's wait (navigatePending.js).
-  const { prepare, begin, end, typedFirst, typing, busy, mayGo, reload } = createPending(document, {
+  const { prepare, depart, begin, end, typedFirst, typing, busy, mayGo, mayLeave, reload } = createPending(document, {
     dev,
     prefetch,
-    stopRefresh: (url) => {
+    stopRefresh: (url, move) => {
       refreshing.abort();
       if (url !== null) refreshing.drop();
+      rendering.drop(url !== null && !move);
     },
     preparePage,
     stateOnly: (url) => stateOnly(url),
     traverses,
     loadDocument: (url) => loadDocument(url),
+    ended: () => catchUp(),
   });
 
   /**
@@ -326,10 +356,15 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * writes its entry there). In a transition it
    * returns a promise that settles when the swap ran; without one the swap
    * ran when it returns, and nothing is returned. refresh binds the new page
-   * with what the visitor entered into bound controls (carry.js).
+   * with what the visitor entered into bound controls (carry.js). written
+   * is, for a render after a write of a render key (navigateWritten.js), in
+   * the same history entry, the address of the values the signals had when
+   * it was asked for: the visitor goes on typing, so what ran ahead of them
+   * stays, and is written next (urlState.js noteLive). With move it is a
+   * move (navigateMove.js), which keeps no snapshot, as a link.
    */
-  const show = ({ next, url, head, token, address, status, visitor = null, frame = null, region = null, view = null }, { type = "forward", decidedBy = null, skip = false, superseded = () => false, enter = () => {}, refresh = false } = {}, after = () => {}) => {
-    entry.store(); // the page left keeps its snapshot values (add-snapshots), before anything is captured
+  const show = ({ next, url, head, token, address, status, visitor = null, frame = null, region = null, view = null }, { type = "forward", decidedBy = null, skip = false, superseded = () => false, enter = () => {}, refresh = false, written: asked = null, move = false } = {}, after = () => {}) => {
+    if (asked === null) entry.store(); // the page left keeps its snapshot values (add-snapshots), before anything is captured
     regionScroll.leave(entry.key(), shownFrame, region !== null); // also by a body swap: a later traversal into it may be a page swap
     const report = keepReport(dev);
     // A kept element is the visitor's: a page of another visitor shows its own.
@@ -337,6 +372,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     const swap = () => {
       if (superseded()) return;
       enter();
+      if (asked === null && !refresh) rendering.left();
       // A page of another visitor drops the records of the last one.
       shownVisitor = visitor;
       adoptVisitor(document, visitor);
@@ -344,11 +380,16 @@ export const createPages = (document, startPage, driver, patterns, { views: view
       resetPrefetch();
       shownHead = head;
       if (shownToken === undefined) shownToken = readToken(document);
+      // A field about to go makes its waiting write (Lazy, Debounce) first.
+      const part = region?.live ?? null;
+      const focused = asked === null ? null : get(document, "activeElement");
+      if (focused !== null && inPart(part, focused)) pendingWrites.get(focused)?.();
+      const live = asked === null ? [] : noteLive(document, asked, move);
+      const keep = refresh || region === null ? null : keepOf(address); // the State a render key's change keeps (regionState.js)
       try {
         // The page region alone, bound again; the layouts stay, and their
         // links are marked for the new address. Or the body.
         if (region !== null) {
-          const keep = refresh ? null : noteKeep(regionOf(document), document, shownAddress, address, dev); // the State a render key's change keeps (regionState.js)
           keptFocus = focusOutside(document, region.live);
           if (view !== null) view.shown = true;
           // The kept elements the view's markup does not take wait for its Component islands.
@@ -371,8 +412,9 @@ export const createPages = (document, startPage, driver, patterns, { views: view
           if (driver === "history") leaveKept(document); // the browser resets focus under the Navigation API
           showing(document, address.href, () => startPage(body, token, refresh));
         }
+        restoreLive(document, live);
         shownToken = token;
-        shownAddress = address;
+        shownAddress = rendered = written = address;
         shownFrame = frame;
         shownFlashed = readFlashed(next, { url });
         shownRender = view === null ? "server" : "browser";
@@ -386,6 +428,9 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     const kept = pairs.map((pair) => pair.kept);
     return aroundSwap(document, swap, { type, decidedBy: decidedBy ?? get(document, "documentElement"), kept, skip });
   };
+
+  /** keepOf is what noteKeep notes of the page on screen for its render for address. */
+  const keepOf = (address) => noteKeep(regionOf(document), document, shownAddress, address, rendered, dev);
 
   /**
    * keptFocus is the focus in the layouts when the page region alone was
@@ -456,7 +501,9 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * document restores.
    */
   const loadDocument = (url, replace = false, traversal = null) => {
+    rendering.cancel(); // its page would come in under the address that loads
     end();
+    rendering.drop(true); // the document shows what a write asked for
     if (traversal !== null) {
       entry.store(); // the page left keeps its values, as at a show
       entry.forget();
@@ -472,7 +519,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
   };
 
   const refreshing = createRefresh(document, {
-    busy,
+    busy: () => rendering.moving() || busy(), // a refresh takes the place of a field's render
     active: isActive,
     begin,
     end,
@@ -486,6 +533,41 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     reload,
   });
 
+  const rendering = createWritten(document, {
+    busy: () => busy() || refreshing.running(),
+    navigating: () => busy() && !rendering.moving(),
+    active: () => (listed ? isActive() : null),
+    decided,
+    begin,
+    end,
+    mayLeave,
+    prepare: (url, signal) => preparePage(url, signal, {}, true),
+    prepareLeaving: (url, signal) => prepare(url, signal, true),
+    depart,
+    address: () => written,
+    rendered: () => rendered,
+    behind: keysBehind,
+    samePage: (to, from) => {
+      const url = checkDestination(to, from.href, true)?.url ?? null;
+      return url !== null && url.origin === from.origin && url.pathname === from.pathname ? url : null;
+    },
+    move: (url) => moveAddress(url),
+    place: (url) => {
+      placeAddress(url);
+      entry.moved(url);
+    },
+    partOf: (page) => (page === null ? regionOf(document) : page.region === null ? null : page.region.live),
+    keepOf,
+    show,
+    shown: (url) => nameShown(url),
+    renewed: () => entry.renewed(),
+    announce,
+    reload,
+    loadDocument: (url) => loadDocument(url, true),
+    go: (...args) => go(...args),
+    dev,
+  });
+
   /**
    * serve gives the page's expressions this navigation (expr.js
    * navigateWith), with the driver's backIfAny. Its go is the navigation of
@@ -497,8 +579,9 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * true) is never asked, and never a change of URL state alone: it answers
    * a mutation, so the driver fetches its destination.
    */
+  let go;
   const serve = (inPlace, backIfAny) => {
-    const go = async (to, { replace = false, external = false, redirect = false } = {}) => {
+    go = async (to, { replace = false, external = false, redirect = false } = {}) => {
       // The page is leaving that state for a back or forward (typedFirst).
       if (typing()) return false;
       const found = route(to, { external });
@@ -522,7 +605,8 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * keys; entry is an entry's address as written without its fragment, by
    * which the History driver notes entries (entryAddress). flush makes a
    * waiting write before a
-   * navigation starts; drop forgets it on back and forward. A page whose
+   * navigation starts; drop forgets it on back and forward; leaveMove
+   * ends a move under way: the entry on screen is another one now. A page whose
    * render got a flash has none (shownFlashed).
    */
   const keys = () => (shownFlashed ? [] : stateKeys(document));
@@ -535,6 +619,9 @@ export const createPages = (document, startPage, driver, patterns, { views: view
   let shownVisitor = readVisitor(document);
   const entry = createEntry(document, build, () => shownVisitor);
 
+  let placeAddress; // the driver's write of the address (writer)
+  let moveAddress; // it, for a page that stays on screen
+  let nameShown; // the driver's name of the page on screen (writer)
   // The address changes here without a page shown: the links are marked
   // for it (current.js markLinks), once per change.
   const urlState = {
@@ -546,20 +633,35 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     apply: (url) => {
       applyUrl(document, url);
       markLinks(document);
+      written = new URL(url, location.href);
+      urlState.leaveMove(); // it would show the address before
+      catchUp(true);
     },
     flush: () => flushWrites(document),
+    leaveMove: () => rendering.moving() && rendering.cancel(),
     drop: () => dropWrites(document),
     /**
      * The entry on screen takes the address the write made, which its
-     * snapshot record names, and so does the page on screen (shownAddress).
+     * snapshot record names, and so does the page on screen (shownAddress),
+     * which is rendered again when a render key changed (catchUp). named(url)
+     * tells the driver that the page on screen, once so rendered, is url's:
+     * the keys that tell a page may have changed with it (a page that showed
+     * a flash had none).
      */
-    writer: (replaceAddress) =>
-      setAddressWriter(document, (url) => {
+    writer(replaceAddress, named) {
+      nameShown = named;
+      placeAddress = replaceAddress;
+      moveAddress = (url) => {
         replaceAddress(url);
-        shownAddress = new URL(url, location.href);
+        shownAddress = written = new URL(url, location.href);
         entry.moved(url);
         markLinks(document);
-      }),
+      };
+      setAddressWriter(document, (url) => {
+        moveAddress(url);
+        catchUp(true);
+      });
+    },
   };
 
   return { active: activated.promise, isActive, flashed: () => shownFlashed, linkOf, linkAt, follows, handles, traverses, loadDocument, mayGo, prepare, show, announce, refocus, scrollToFragment, scrollRegion, typedFirst, begin, end, serve, urlState, snapshots: entry };

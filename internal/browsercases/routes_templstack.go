@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	templstackc "github.com/a-h/templ"
+	templstackr_boxes "github.com/yspoof/templstack/internal/browsercases/boxes"
 	templstackui "github.com/yspoof/templstack/ui/gen"
 )
 
@@ -147,11 +148,20 @@ func templstackAsset(p string) bool {
 // Handler and Serves share: built on the first call, and read only after.
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
+	templstackPage(templstackMux, "GET /boxes", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_boxes.Layout(), templstackui.PageRegion(templstackr_boxes.Index())))
+	}, nil)))
+	templstackPage(templstackMux, "GET /filter", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Filter()))
+	}, nil)))
 	templstackPage(templstackMux, "GET /hooks", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(Hooks()))
 	}, nil)))
 	templstackPage(templstackMux, "GET /raw", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(Raw()))
+	}, nil)))
+	templstackPage(templstackMux, "GET /record", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Record()))
 	}, nil)))
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(Home()))
@@ -299,14 +309,20 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 	Package: "browsercases",
 	Pages: []string{
 		"/",
+		"/boxes",
+		"/filter",
 		"/hooks",
 		"/raw",
+		"/record",
 	},
 	Imports: []string{},
 	Views: map[string]string{
-		"/hooks": "github.com/yspoof/templstack/internal/browsercases.Hooks",
-		"/raw":   "github.com/yspoof/templstack/internal/browsercases.Raw",
-		"/{$}":   "github.com/yspoof/templstack/internal/browsercases.Home",
+		"/boxes":  "github.com/yspoof/templstack/internal/browsercases/boxes.Index",
+		"/filter": "github.com/yspoof/templstack/internal/browsercases.Filter",
+		"/hooks":  "github.com/yspoof/templstack/internal/browsercases.Hooks",
+		"/raw":    "github.com/yspoof/templstack/internal/browsercases.Raw",
+		"/record": "github.com/yspoof/templstack/internal/browsercases.Record",
+		"/{$}":    "github.com/yspoof/templstack/internal/browsercases.Home",
 	},
 })
 

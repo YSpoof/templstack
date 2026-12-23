@@ -442,7 +442,13 @@ URL-state changes) store nothing.
 ## Refreshing the page
 
 `ui.RefreshPage()` and `cx.RefreshPage()` fetch the page on screen again and
-swap it in place, keeping what the visitor entered: `docs/refresh.md`.
+swap it in place, keeping what the visitor entered: `docs/refresh.md`. Typing
+into a field bound to a render key renders the page again in place for the
+address it writes, in the same history entry. A `Set` of one in a click's
+handler, or a select's choice, is a navigation as a link's, in that entry: the
+leave guard asked, the leave handlers run, the page and its key unchanged until
+the next is shown, which starts with its own snapshots. A timer's or an effect's asks nothing, and is dropped where
+it would lose something entered (`docs/urlstate.md`, "Writing a render key").
 
 ## View transitions
 

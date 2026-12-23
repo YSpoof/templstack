@@ -115,7 +115,11 @@ bound, dropped as the oldest, of another visitor, or a page a shared cache
 may keep, which has no visitor to keep one for). A record names every
 snapshot bound when its page was left, at its initial value too.
 A link to the page, `ui.Go`, a redirect and a reload start from the server's
-value; a reload drops the entry's record. `ui.RefreshPage` is the exception:
+value; a reload drops the entry's record. So does a write of a render key
+that moves the page (a button's `Set`, a picker: `docs/urlstate.md`): the new
+page's snapshots start from what it renders, and the entry's record becomes
+that page's; a render while the visitor types keeps a snapshot only where the
+new page renders it with the same value. `ui.RefreshPage` is the exception:
 what the visitor entered into bound controls with an `id` stays
 (`docs/refresh.md`). The stored value is the real one,
 never an optimistic guess, and a write the focused field still holds back
@@ -509,7 +513,10 @@ the server it panics.
 changed in place: `s[0] = x` and `append` are rejected. `Append(s, v...)`,
 `With(s, i, v)` and `Without(s, i)` return a new slice that shares nothing with
 the old one, and `Set` stores it. A struct field is changed in a copy:
-`p := person.Get(); p.Name = "x"; person.Set(p)`. Structs and slices compare by
+`p := person.Get(); p.Name = "x"; person.Set(p)`. Go code on the server keeps
+the rule too: change a value with `Set`, never the slice a signal holds in
+place, since the page's table carries the value as its first use captured it.
+Structs and slices compare by
 content, so `Set` of an equal value wakes nobody. `docs/expressions.md` has the
 rules.
 

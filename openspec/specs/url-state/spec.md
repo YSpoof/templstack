@@ -552,21 +552,18 @@ same whichever component the key is given to first. The keys a page's view
 declares with `true` SHALL be those the server's code of the page marks with
 `RenderKey`, and those `templstack generate -explain` lists for its file, in
 every route tree and fixture of the repository.
-These limits stand: a
-signal given to a component of another package is conservatively a render key;
-`Set` or `Bind` of the signal of a key warns where the key is written and
-where it is a signal parameter of a component, once for each render key given
-to that parameter, through any chain of components (requirements "The generator
-warns of a Set of a render key" and "The generator warns of a field bound to a
-render key"); a `State` seeded from a key with `Get` (also through a `Derived`, or in
-a component that is given it) makes it a render key, even when an `Effect`
-keeps that `State` current, as the generator does not match effects to seeds;
-a statement of a layout read with a reused frame is not rendered again;
-and a field bound to a render key leaves the reads of statements stale until a
-navigation (the generator warns of it, requirement "The generator warns of a
-field bound to a render key"); a component that calls a function parameter
-during its render is not traced (a literal given to a component counts as a
-handler).
+A `Set` of the signal of a render key and a field bound to one SHALL generate
+with no warning: each renders the page again (requirement "A write of a render
+key renders the page again"), and `templstack generate -explain` lists them
+(requirement "The generator notes the render keys of a package").
+
+These limits stand: a signal given to a component of another package is
+conservatively a render key; a `State` seeded from a key with `Get` (also
+through a `Derived`, or in a component that is given it) makes it a render key,
+even when an `Effect` keeps that `State` current, as the generator does not
+match effects to seeds; a statement of a layout read with a reused frame is not
+rendered again; and a component that calls a function parameter during its
+render is not traced (a literal given to a component counts as a handler).
 
 #### Scenario: Reads that make a render key
 - **WHEN** a route tree has a page that reads `page` in `{{ list := items.Get(ctx, page.Get()) }}`, a page that reads it in `{{ n := page.Get() }}` and in a text, and a page that gives `page.Get()` to a component outside a block, reads `open` in `State(ctx, open.Get())` and `q` in `{{ term := q.Get() }}` captured by a function literal
@@ -598,11 +595,11 @@ handler).
 
 #### Scenario: Keys that are peeked
 - **WHEN** a page peeks `p1` in a `State`'s seed, `p3` in a helper's argument there and `p4` in a `Derived` read in a statement, and reads `p2` with `Peek` in a seed and with `Get` in a statement
-- **THEN** of these four only `p2` is written with `templstackref.RenderKey` on the server and listed as a render key, with the use `p2.Get(), a read in a statement`; the `Set` of `p2` warns and those of `p1`, `p3` and `p4` do not (`internal/templgen` `TestRenderKeyPeek`, `TestRenderKeys`, `testdata/renderkeys/peek.templ`: `Peeked`, `renderkeys.golden`)
+- **THEN** of these four only `p2` is written with `templstackref.RenderKey` on the server and listed as a render key, with the use `p2.Get(), a read in a statement`; no `Set` of the four warns (`internal/templgen` `TestRenderKeyPeek`, `TestRenderKeys`, `testdata/renderkeys/peek.templ`: `Peeked`, `renderkeys.golden`)
 
 #### Scenario: A peeked receiver's own reads
 - **WHEN** a page seeds `s5` with `rows[p5.Get()].Peek()` and `s6` with `pick(rows, p6.Peek()).Peek()`, `rows` being a slice of `State` signals, and a handler calls `p5.Set(1)` and `p6.Set(0)`
-- **THEN** `p5` is written with `templstackref.RenderKey` and listed with the use `p5.Get(), the seed of State s5`, and its `Set` warns with the way out of a seed; `p6` is no render key and its `Set` does not warn (`internal/templgen` `TestRenderKeyPeek`, `TestRenderKeys`, `testdata/renderkeys/peek.templ`: `Peeked`, `renderkeys.golden`)
+- **THEN** `p5` is written with `templstackref.RenderKey` and listed with the use `p5.Get(), the seed of State s5`, `p6` is no render key, and neither `Set` warns (`internal/templgen` `TestRenderKeyPeek`, `TestRenderKeys`, `testdata/renderkeys/peek.templ`: `Peeked`, `renderkeys.golden`)
 
 #### Scenario: A dialog opened by its address
 - **WHEN** a page seeds `shown` with `shownDialog(add.Peek(), rename.Peek())` from the keys `add` (a presence flag) and `renameModel`, and an `Effect` over `rename.Get()` sets `shown`, and a handler calls `rename.Set("")` and `add.Set(false)`
@@ -610,7 +607,7 @@ handler).
 
 #### Scenario: A search that keeps the last settled view
 - **WHEN** a page binds a field to `Query(ctx, "search", "")` with `Bind`, derives `v` from a resource read of the key, and gives `v` to `Results`, which seeds a `State` with `v.Get()` and keeps it current with an `Effect`
-- **THEN** `search` is a render key, listed with the use `v.Get() in Results, the seed of State shown, through v, a Derived of it` at the seed's place, and the field's `Bind` warns with the way out of a seed (requirement "The generator warns of a field bound to a render key"); the same page whose `PeekResults` seeds with `v.Peek()` has no render key and no warning (`internal/templgen` `TestRenderKeyPeek`, `testdata/renderkeys/peek.templ`: `Search`, `PeekSearch`, `renderkeys.golden`)
+- **THEN** `search` is a render key, listed with the use `v.Get() in Results, the seed of State shown, through v, a Derived of it` at the seed's place, and the field's `Bind` does not warn; the same page whose `PeekResults` seeds with `v.Peek()` has no render key (`internal/templgen` `TestRenderKeyPeek`, `testdata/renderkeys/peek.templ`: `Search`, `PeekSearch`, `renderkeys.golden`)
 
 #### Scenario: A function that OncePerRequest runs
 - **WHEN** a page reads `page.Get()` in the function it gives to `ui.OncePerRequest` in a statement
@@ -699,9 +696,9 @@ guard's question, scrolled to the top unless the link says
 `data-templstack-noscroll`, and `templstack:navigate` SHALL fire with the
 swap and the renderer it had. A page whose every changed key is followed SHALL
 stay a change of URL state alone. A change of the signal of a render key by
-`Set`, from a handler or a bound field, SHALL write the address as for any key
-and SHALL render nothing and fetch nothing, add no history entry, so a search
-field keeps its focus while the visitor types. The address so written SHALL be
+`Set`, from a handler or a bound field, SHALL add no history entry and show the
+page again in place for the address with the new value, by the rules of a write
+(requirement "A write of a render key renders the page again"). The address so written SHALL be
 the page on screen's, under both drivers: back to that entry from another
 page SHALL show its page in place, not load a document, and a change of URL
 state alone after the write SHALL end a navigation under way. Both drivers
@@ -744,8 +741,8 @@ takes to be on screen and so the entries that are its own do not change.
 - **THEN** the address stayed `/a?page=2` after the refused write, and back shows `/a` without a request: a change of URL state alone, as if no write had been tried, under both drivers (`browser/test/navigate.writerFails.test.mjs`: `history: a write of a render key that the browser refused leaves the page on screen the same: back over URL state fetches nothing`, and `api: ...`)
 
 #### Scenario: Set of a render key
-- **WHEN** the signal of the render key `page` is set to 3 on `/a`, as a handler or a bound field does
-- **THEN** 300 ms later the address is `/a?page=3`, no request was made and history holds no new entry, under both drivers (`browser/test/navigate.renderKeys.test.mjs`: `history: a change of a render key's signal writes the address and fetches nothing`, and `api: ...`)
+- **WHEN** the signal of the render key `page` is set to 3 on `/a`
+- **THEN** the page is requested once for `/a?page=3`, shows that answer's body at that address, history holds no new entry and no document was loaded, under both drivers (`browser/test/navigate.renderKeys.test.mjs`: `history: a change of a render key's signal shows the page again at its address`, and `api: ...`)
 
 #### Scenario: Back to an entry a field wrote
 - **WHEN** a field wrote `page=3`, a render key, to the address of `/a`, the visitor followed a link to `/b` and went back
@@ -753,64 +750,7 @@ takes to be on screen and so the entries that are its own do not change.
 
 #### Scenario: A change of URL state after a field's write
 - **WHEN** a field wrote `page=3` to the address, a link to `/b` is followed and its request is still open, and the visitor follows a link to `/a?page=3&add=` where `add` is a followed flag
-- **THEN** the request for `/b` is aborted, the address is `/a?page=3&add=` and `add` is set (`browser/test/navigate.renderKeys.test.mjs`: `history: after a field wrote a render key, a change of URL state alone ends a navigation under way`, and `api: ...`)
-
-### Requirement: The generator warns of a Set of a render key
-The generator SHALL warn, at each call of `Set` or `SetOptimistic` of the
-signal of a render key in the template that writes it, and at each such call
-of a signal PARAMETER of a component, once for each render key of the package
-that is given to the parameter, directly or through any chain of components
-that pass it on, in the order of the templates' names and then their source
-(the warning is then that key's, READ being that key's own first use, as `step
-in inlineSteps`, and it SHALL say where that key was given, `URL state "KEY"
-(given at FILE:LINE:COL)`, FILE being the base name of the template file and
-LINE:COL the position of the `Query` call that gives the key to the parameter,
-for a chain of components the call that gives it to the first of the chain, so
-that two keys given to one parameter, which warn at the same `Set`, are told
-apart; a warning at a call that is no parameter SHALL carry no such mention, nor
-a parameter given only `State`s any warning), `NAME.Set changes URL
-state "KEY", which this page reads where the browser does not follow it (READ):
-the address changes but the page is not rendered again; link to the address
-instead (a link, a GET form or ui.Go render the page for it), or read NAME
-where the browser follows it`, READ being the first use of the key the browser
-does not follow (a read as `page.Get()`, a helper call, a block that stops, the
-component the signal is given to). When that use is a signal given to a
-component the generator does not read (a component of another package or
-module, a method or a component value), the warning SHALL instead read
-`NAME.Set changes URL state "KEY", which counts as read where the browser does
-not follow it, NAME being given to COMPONENT, which the generator does not read
-(a component of another package or module, a method or a component value): the
-address changes but the page is not rendered again; give that component the
-values it shows, read from NAME in this page, instead of the signal, or link to
-the address (a link, a GET form or ui.Go render the page for it)`, COMPONENT
-being the component as written. When that use is a read in the seed of a
-`State` (directly, through a `Derived` or a helper, or in a component), READ
-SHALL be that read (`v.Get()`, followed by `in COMPONENT` for a read in a component) and `, the seed of a State`, and the warning SHALL
-end instead with `when an Effect keeps that State current, seed it with PEEK,
-which the browser does not follow; or seed it with a constant and show a
-Derived that chooses between the kept value and the live one`, PEEK being that
-read written with `Peek` (`v.Peek()`). Generation SHALL still succeed. A `Set` of a
-key whose every use is followed, a `Peek` being none, SHALL NOT warn.
-
-#### Scenario: A handler sets a render key
-- **WHEN** a page reads `page.Get()` in a statement and a text and a handler calls `page.Set(2)`
-- **THEN** the warning at the call is `app.templ:52:30: page.Set changes URL state "page", which this page reads where the browser does not follow it (page.Get()): the address changes but the page is not rendered again; link to the address instead (a link, a GET form or ui.Go render the page for it), or read page where the browser follows it`, and the handler of a page that reads its key only where the browser follows it, `page.Set(page.Get() + 1)` in `Markup`, has none (`internal/templgen` `TestRenderKeys`, `testdata/renderkeys/renderkeys.golden`)
-
-#### Scenario: A key given to a component the generator does not read
-- **WHEN** a page declares `sq` as `Query(ctx, "sq", "")`, gives it to `kit.SearchBox` (a component of another package) and a handler calls `sq.Set("")`
-- **THEN** the key is a render key and the warning at the call is `uses.templ:135:30: sq.Set changes URL state "sq", which counts as read where the browser does not follow it, sq being given to kit.SearchBox, which the generator does not read (a component of another package or module, a method or a component value): the address changes but the page is not rendered again; give that component the values it shows, read from sq in this page, instead of the signal, or link to the address (a link, a GET form or ui.Go render the page for it)` (`internal/templgen` `TestRenderKeys`, `TestRenderKeyUses`, `testdata/renderkeys/renderkeys.golden`, `testdata/renderkeys/kit/kit.templ`)
-
-#### Scenario: A Set of a parameter
-- **WHEN** a page gives `Query(ctx, "step", 1)` to `inlineSteps`, which reads it in a statement and calls `step.Set(2)` in a handler
-- **THEN** the warning at the call is `inline.templ:39:30: step.Set changes URL state "step" (given at inline.templ:22:15), which this page reads where the browser does not follow it (step in inlineSteps): the address changes but the page is not rendered again; link to the address instead (a link, a GET form or ui.Go render the page for it), or read step where the browser follows it` (`internal/templgen` `TestRenderKeys`, `TestRenderKeyInline`, `testdata/renderkeys/renderkeys.golden`)
-
-#### Scenario: Two keys given to one parameter, and a chain
-- **WHEN** a page gives `Query(ctx, "twoKeysA", "")` and `Query(ctx, "twoKeysB", "")` to `setsParam`, which reads its parameter in a statement and calls `s.Set("x")` in a handler, and another page gives `Query(ctx, "setChain", "")` to `setChain1`, which passes it to `setChain2`, which passes it to `setChain3`, which reads it in a statement and calls `s.Set("x")`
-- **THEN** the `Set` of `setsParam` warns twice, `warns.templ:41:30: s.Set changes URL state "twoKeysA" (given at warns.templ:35:13), which this page reads where the browser does not follow it (s.Get() in setsParam)` and the same for `"twoKeysB"` `(given at warns.templ:36:13)`, and the `Set` of `setChain3` once, `warns.templ:59:30: s.Set changes URL state "setChain" (given at warns.templ:46:13), which this page reads where the browser does not follow it (s.Get() in setChain3 in setChain2 in setChain1)` (`internal/templgen` `TestRenderKeyParamWarnings`, `testdata/renderkeyshapes/warns.templ`)
-
-#### Scenario: A parameter given only States
-- **WHEN** a component `setsStates` reads a signal parameter in a statement, binds it with `Bind` and calls `Set` on it, and its two calls give it `State`s
-- **THEN** no warning is written for it (`internal/templgen` `TestRenderKeyParamWarnings`, `testdata/renderkeyshapes/warns.templ`: `StatesOnly`, `setsStates`, no warning of that file at its lines)
+- **THEN** the link to `/b` aborted the render the write asked for, the request for `/b` is aborted, the address is `/a?page=3&add=` and `add` is set (`browser/test/navigate.renderKeys.test.mjs`: `history: after a field wrote a render key, a change of URL state alone ends a navigation under way`, and `api: ...`)
 
 ### Requirement: A flash goes with the next navigation
 A page whose render got a flash from `ui.Flashed`, in a layout or in the page
@@ -840,9 +780,11 @@ driver, where the browser commits the traversal before the fetch, the address
 then shows the entry reached while the screen shows the flashed page, so the
 runtime SHALL load the entry reached as a document, which shows what its
 address names (address and screen agree). Under the History driver the fetch
-goes on and shows the entry, or fails and loads it. Two limits stand: a write of URL state without a navigation, by a
-field bound to a `Query` signal or by `Set`, leaves the flash on screen, and so
-does a click on a link to a fragment of the page, which moves within it.
+goes on and shows the entry, or fails and loads it. A write of a render key on a page that showed a flash is rendered as on any page, and the render SHALL replace what showed the flash (requirement "A write of a render
+key renders the page again"). Two limits stand: a write of a key the browser
+follows, by a field bound to a `Query` signal or by `Set`, leaves the flash on
+screen, and so does a click on a link to a fragment of the page, which moves
+within it.
 
 #### Scenario: A link of URL state alone from a flashed page, History driver
 - **WHEN** a visitor follows a link from `/a` to `/b`, whose layout shows the flash `Saved`, then a link to `/b?tab=z`, where `tab` is URL state the page follows, then a link to `/b`, under the History driver
@@ -892,50 +834,9 @@ does a click on a link to a fragment of the page, which moves within it.
 - **WHEN** after `edit again` the visitor on `/edit` goes back to the touched entry, follows the link to `/edit` again (URL state alone), submits `touch` once more, and goes back over that flash, in both navigation modes
 - **THEN** the third `touch` shows one flash, `Touched version 4`; after going back, after the link and after the second back no flash shows, and each step equals a fresh load of its address (`browser/e2e/freshload` `TestFreshLoad`: `server/edit` and `views/edit`, steps `back to the touched entry`, `edit again, URL state alone`, `touch after the state entry`, `back over the flash`, and the page's `check`)
 
-### Requirement: The generator warns of a field bound to a render key
-The generator SHALL warn, at each call of `Bind`, `BindAt`, `BindField` or
-`BindGroup` whose signal is directly the signal of a render key (a bind of
-another expression does not warn), or a signal parameter of a component, once
-for each render key given to the parameter, directly or through any chain of
-components that pass it on (as for `Set`, requirement "The generator warns of a
-Set of a render key", the warning at a parameter saying where the key was given:
-`URL state "KEY" (given at FILE:LINE:COL)`), `NAME is bound to a field, and URL state
-"KEY" is read where the browser does not follow it (READ): typing changes the
-address but the page is not rendered again, so that read keeps the old value;
-read NAME where the browser follows it, or submit the field in a GET form
-(name="KEY"), which renders the page again`, READ being the first use of the
-key the browser does not follow. When that use is a signal given to a component
-the generator does not read, the warning SHALL instead read `NAME is bound to a
-field, and URL state "KEY" counts as read where the browser does not follow it,
-NAME being given to COMPONENT, which the generator does not read (a component
-of another package or module, a method or a component value): typing changes
-the address but the page is not rendered again; give that component the values
-it shows, read from NAME in this page, instead of the signal, or submit the
-field in a GET form (name="KEY"), which renders the page again`. When that use
-is a read in the seed of a `State` (directly, through a `Derived` or a helper,
-or in a component), READ SHALL be that read (`v.Get()`, followed by `in COMPONENT` for a read in a
-component) and `, the seed of a State`, and the warning SHALL end instead with `when an Effect keeps that State
-current, seed it with PEEK, which the browser does not follow; or seed it with
-a constant and show a Derived that chooses between the kept value and the live
-one`, PEEK being that read written with `Peek` (`v.Peek()`). Generation SHALL still succeed. A field
-bound to a key whose every use is followed, a `Peek` being none, SHALL NOT
-warn.
-
-#### Scenario: A field bound to a key read in a statement
-- **WHEN** a page binds a field with `<input { Bind(q)... }/>` and reads `{{ term := q.Get() }}`, `q` being `Query(ctx, "bq", "")`
-- **THEN** the warning at the `Bind` is `uses.templ:107:11: q is bound to a field, and URL state "bq" is read where the browser does not follow it (q.Get()): typing changes the address but the page is not rendered again, so that read keeps the old value; read q where the browser follows it, or submit the field in a GET form (name="bq"), which renders the page again` (`internal/templgen` `TestRenderKeys`, `testdata/renderkeys/renderkeys.golden`)
-
-#### Scenario: A field bound to a key that seeds a State
-- **WHEN** a page binds a field to `q`, `Query(ctx, "search", "")`, whose `Derived` `v` seeds the `State` of `Results` with `v.Get()`
-- **THEN** the warning at the `Bind` is `peek.templ:61:11: q is bound to a field, and URL state "search" is read where the browser does not follow it (v.Get() in Results, the seed of a State): typing changes the address but the page is not rendered again, so that read keeps the old value; when an Effect keeps that State current, seed it with v.Peek(), which the browser does not follow; or seed it with a constant and show a Derived that chooses between the kept value and the live one` (`internal/templgen` `TestRenderKeys`, `testdata/renderkeys/renderkeys.golden`, `testdata/renderkeys/peek.templ`: `Search`)
-
-#### Scenario: A field bound to a key given to a component the generator does not read
-- **WHEN** a page binds a field to `tq`, `Query(ctx, "tq", "")`, and gives `tq` to `kit.SearchBox`, a component of another package
-- **THEN** the warning at the `Bind` is `once.templ:29:11: tq is bound to a field, and URL state "tq" counts as read where the browser does not follow it, tq being given to kit.SearchBox, which the generator does not read (a component of another package or module, a method or a component value): typing changes the address but the page is not rendered again; give that component the values it shows, read from tq in this page, instead of the signal, or submit the field in a GET form (name="tq"), which renders the page again` (`internal/templgen` `TestRenderKeys`, `testdata/renderkeys/renderkeys.golden`, `testdata/renderkeys/once.templ`: `Typed`)
-
-#### Scenario: A Bind or a BindGroup of a parameter
-- **WHEN** a page gives `Query(ctx, "bindParam", "")` to `bindsParam`, which reads its parameter in a statement and writes `<input { Bind(s)... }/>`, and `Query(ctx, "bindGroupParam", "")` to `groupsParam`, which writes `<input type="radio" { BindGroup(s, "a")... }/>`
-- **THEN** each warns once at the call, `warns.templ:18:11: s is bound to a field, and URL state "bindParam" (given at warns.templ:13:14) is read where the browser does not follow it (s.Get() in bindsParam)` and `warns.templ:29:24: s is bound to a field, and URL state "bindGroupParam" (given at warns.templ:24:15) is read where the browser does not follow it (s.Get() in groupsParam)`, as far as the `):` that ends the use (`internal/templgen` `TestRenderKeyParamWarnings`, `testdata/renderkeyshapes/warns.templ`)
+#### Scenario: A write of a render key on a flashed page
+- **WHEN** `/a` was loaded with a flash and its render key `q` is set
+- **THEN** the page is requested for `/a?q=a` and shown without the flash, under both drivers (`browser/test/urlState.renderWrite.test.mjs`: `history: a write on a page that shows a flash renders it, without the flash`, and `api: ...`)
 
 ### Requirement: Peek reads a value without following it
 `Peek()` on a `Signal` and on a `Computed` SHALL read the value `Get()` reads
@@ -971,8 +872,7 @@ unless an `Effect` or a handler writes it.
 ### Requirement: The generator notes the render keys of a package
 After each package it generated that has render keys, `templstack generate`
 SHALL print one note line on standard error, after the package's warnings:
-`DIR: note: N keys of URL state in M templates are render keys: a link, a GET
-form or a history move that changes one renders the whole page again;
+`DIR: note: N keys of URL state in M templates are render keys: a link, a GET form, a history move or a write that changes one renders the whole page again;
 templstack generate -explain lists each with the use that makes it one`, DIR
 being the package's directory from the working directory, N the number of its
 render keys and M the number of templates that declare them (`1 key` and `is a
@@ -985,9 +885,38 @@ marks. `templstack dev` SHALL print a package's note on the first generation of
 the run and afterwards only when the package's set of render keys (its sorted
 page and key pairs) changed, with the counts as they are then.
 
+`templstack generate -explain` SHALL name each write of a render key under the
+line of the key (capability `page-views`, requirement "Explain lists the render
+keys"). A write is a `Set` or `SetOptimistic` of its signal, or a field bound to
+it (`Bind` and the other binds): in the template that declares the key, in a
+component of the package the key is given to, also through a chain of
+components, and in a layout or a template of the chain that shares it through a
+handle, so that a page's write of a key only its layout reads where the browser
+does not follow it is listed under the layout's key. The writes of one key SHALL
+be listed once each, in the order of their places. Each SHALL print `  note:
+WRITE (at FILE:L:C) writes the render key "KEY": the page is rendered again,
+COST, at most one a second`, WRITE as written (`q.Set`, `Bind(q)`). COST SHALL
+be `one request per change: for the page, or, under ui.ServerNavigation(false),
+for its data, which its view renders` for an `SSR+CSR` page, `by its view: one
+data request per change` for an `ssr=false` page, `by the server: one page
+request per change` for any other, and `one request per change (where its page
+is shown in place, in a route tree or listed with ui.RegisterPages; elsewhere
+the address alone changes)` for a component (for a key a layout reads where its frame counts it, `inLayout`, each write's COST SHALL be followed by `; with its layouts, by the server, every State starting again, when the change alters what a layout renders from the key other than through a text, an attribute or an input that follows it`). A field
+bound with `Bind` to a text or a number without `Lazy` or `Debounce`, which
+writes as the visitor types, SHALL add `; Bind(q, Lazy) renders on Enter or
+blur`; a select, a checkbox, a radio button or a `BindGroup`, `; it renders on
+change`. Before the writes, a key whose use has a way out SHALL print it as a
+`note:`: for a read in the seed of a `State`, `when an Effect keeps that State
+current, seed it with v.Peek(), which the browser does not follow, and a change
+of the key renders nothing; or seed it with a constant and show a Derived that
+chooses between the kept value and the live one`, and for a component the
+generator does not read, that a component of this package that reads it in
+markup is followed. A `csr=false` page, where nothing writes, SHALL get no
+note.
+
 #### Scenario: A note for a package with render keys
 - **WHEN** `templstack generate a b` runs over a package `a` with a key read in a statement and a key that seeds a `State` with `Get`, in one template, and a package `b` whose key seeds a `State` with `Peek` and is followed by an `Effect`
-- **THEN** the exit status is 0 and standard error holds the one line `a: note: 2 keys of URL state in 1 template are render keys: a link, a GET form or a history move that changes one renders the whole page again; templstack generate -explain lists each with the use that makes it one` (`cmd/templstack` `TestRenderKeysNote`)
+- **THEN** the exit status is 0 and standard error holds the one line `a: note: 2 keys of URL state in 1 template are render keys: a link, a GET form, a history move or a write that changes one renders the whole page again; templstack generate -explain lists each with the use that makes it one` (`cmd/templstack` `TestRenderKeysNote`)
 
 #### Scenario: The note in development
 - **WHEN** `templstack dev` generates a package with one render key twice with no change, and then again after a second key became a render key
@@ -1001,9 +930,40 @@ page and key pairs) changed, with the counts as they are then.
 - **WHEN** `templstack generate -mark` runs over a module with a page that has a render key
 - **THEN** the exit status is 0 and the note is printed once, after `generating again` (`cmd/templstack` `TestMarkRenderKeysNoteOnce`)
 
+#### Scenario: The writes through a component's parameter
+- **WHEN** pages give a key to a component that reads it in a statement and writes it, by `Bind`, `BindGroup` or `Set`, also through a chain of three components, two keys to one parameter, and a component is given only `State`s
+- **THEN** each write is listed under each key given to the parameter, no key is listed for the `State`s, and nothing warns (`internal/templgen` `TestRenderKeyParamWrites`, `testdata/renderkeyshapes/warns.templ`)
+
+#### Scenario: How a field writes
+- **WHEN** a page binds its keys to a select, a radio button, a checkbox, a search box, a textarea and a text field with `Lazy`
+- **THEN** the select, the radio button and the checkbox are writes made once per choice, the search box and the textarea writes made as the visitor types, and the `Lazy` field neither (`internal/templgen` `TestRenderKeyFieldWrites`)
+
+#### Scenario: A page writes a key its layout reads
+- **WHEN** a layout reads a handle's key in a statement and the page under it only binds it to a field and sets it
+- **THEN** the only render key is the layout's and it lists the page's `Bind(q)` and `q.Set` (`internal/templgen` `TestPageWritesLayoutKey`, `testdata/layoutread`)
+
+#### Scenario: What a write costs
+- **WHEN** the note of a write is printed for an `SSR+CSR` page, an `ssr=false` page, another page, a component and a `csr=false` page, for a `Set`, a field that writes as the visitor types and one that writes per choice
+- **THEN** each says the cost above, the typed field adds `Bind(q, Lazy) renders on Enter or blur`, the chosen one `it renders on change`, the advice comes first, and the `csr=false` page gets no note (`cmd/templstack` `TestRenderKeyWriteNotes`)
+
+#### Scenario: A key a layout's frame counts
+- **WHEN** a write of a key with `inLayout` is printed for an `SSR+CSR` page
+- **THEN** the cost is followed by `; with its layouts, by the server, every State starting again, when the change alters what a layout renders from the key other than through a text, an attribute or an input that follows it` (`cmd/templstack` `TestRenderKeyWriteNotes`; `TestExamplesExplainAll` pins the examples' notes)
+
+#### Scenario: A layout's writes under its pages' keys
+- **WHEN** a layout binds a handle's key to a field and an inner layout sets it, and pages under them read it where the browser does not follow it
+- **THEN** each such page's key lists those writes, in one order, no layout's frame counts it and nothing warns (`internal/templgen` `TestSharedKeyLayoutWrites`, `testdata/sharedwarn`)
+
+#### Scenario: Advice
+- **WHEN** keys are read in the seed of a `State`, given to a component of another package or to a method template, and read in a plain statement
+- **THEN** the first has the advice `seed it with q.Peek()`, the next two say the generator does not read that component, and the last has none (`internal/templgen` `TestRenderKeyAdvice`)
+
+#### Scenario: No warning for a write
+- **WHEN** the route tree of `testdata/renderkeys`, whose pages set render keys and bind fields to them, is generated
+- **THEN** no warning names a `Set` or a `Bind` of a render key (`internal/templgen` `TestRenderKeys`, `testdata/renderkeys/renderkeys.golden`)
+
 ### Requirement: The page's State is kept across a navigation that changes a render key
-A navigation that changes a render key and stays on the
-same page SHALL keep the value of each `State` and `LiveState` of the page
+A navigation that changes a render key and stays on the same page, and the render after a write of a render key (requirement "A write of a render key renders the page again"), SHALL keep the value of each `State` and `LiveState` of the page
 region that moves only from that `State` to ITSELF in the render it shows: a
 region swap that is not a refresh (`ui.RefreshPage` SHALL be as it was) between
 two addresses that are equal once every `Query` key the page binds is left out
@@ -1079,11 +1039,12 @@ first run (its own load carries the values it has), and a shard rendered again
 SHALL ask by its own follow-up. On a page its view rendered, an island that is
 given a `State` SHALL load once, with the values it shows, kept or not. Besides
 the `State`, the open dialogs and popovers, by `id`, and the focus and its
-selection, by `id`, SHALL stay as they are on a refresh; the scroll SHALL go to
-the top unless the link says `data-templstack-noscroll`. A navigation to another
-page SHALL keep none of it. After a write of URL state (`page.Set(2)` writes the
-address and renders nothing) the address the navigation changes SHALL be
-compared with the address as written.
+selection, by `id`, SHALL stay as they are on a refresh; on a navigation the scroll SHALL go to the top unless the link says `data-templstack-noscroll` (the render after a write keeps it). A navigation to another
+page SHALL keep none of it. What changed of a render key SHALL be told from the address the
+render on screen was made for, which a write that rendered nothing leaves
+behind, and what changed of another key from the address the page was last
+shown at or a write last wrote, which a change of URL state alone by a link or a
+history move does not move.
 
 THERE IS NO SETTING: keeping is the behaviour of every application, with no
 setting, and EVERYTHING THE RULES ALLOW SHALL BE KEPT. THE RULES, as the
@@ -1115,7 +1076,7 @@ path.
 
 Besides the `State` the open dialogs and popovers and the focus with its
 selection SHALL be put back by an `id` that no other element of the page has
-(the scroll, the refs and the text of a field that is not bound SHALL NOT, and
+(on a navigation the scroll, the refs and the text of a field that is not bound SHALL NOT, and
 no `Effect` SHALL run for a kept or a restarted value, only for the next
 change).
 
@@ -1182,7 +1143,7 @@ server's render read its seed there: it SHALL be read in markup, a block or a
 - **THEN** the console says once, for the page, `the State 0:1 of the page /doc is the first that differs` and nothing for the same list (`browser/test/navigate.keepState.entries.test.mjs`: `development says once per page which State was the first to differ`)
 
 #### Scenario: A write, then a link
-- **WHEN** a handler sets the render key `page` to 2 (the address is written, nothing is rendered) and a link then goes to `?page=1`
+- **WHEN** a handler sets the render key `page` to 2 (the page is shown again for it) and a link then goes to `?page=1`
 - **THEN** the key changed from the written 2, so the page's `State` is kept (`browser/test/navigate.keepState.test.mjs`: `History: after a write of a render key to the address, a link back to the rendered value is a render-key navigation`, and `Navigation API: ...`)
 
 #### Scenario: Dialogs, popovers, focus and scroll
@@ -1866,37 +1827,739 @@ follow it, as a render key does, `templstackref.RenderKey(sharedkit.Q.Use(ctx))`
 - **WHEN** a package declares `rx.NewQueryState("q", "")` and imports one that declares `rx.NewQueryFlagState("q")`, `rx.NewSnapshotState("q", "")` and `rx.NewLocalState("q", "")`
 - **THEN** generation fails at the imported package's flag handle, `kit/kit.go:7:33: URL state handle "q" has the key of the URL state handle at ...handles.go:9:28: ...`, and not at its other two (`internal/templgen` `TestErrors`: `testdata/errors/stateclash`)
 
-### Requirement: The generator warns of a layout's change to a key a template inside it reads
-A Set of a render key, or a field bound to one, writes the address and renders
-nothing (requirements "The generator warns of a Set of a render key" and "The
-generator warns of a field bound to a render key"), judged per template; a
-layout and the templates inside it share a key through one handle, so
-`templstack generate` SHALL warn, without failing, when a layout calls `Set` of
-a handle's signal or binds it to a field (`Bind`), and a template of a chain
-inside that layout (an inner layout, a page, an error page) reads the key where
-the browser does not follow it, that is, the key is a render key there. The
-warning SHALL be at the layout's `Set` or `Bind`, once for each pair of that place
-and reading template, and SHALL name the signal, the key, the reading template
-(`PKG.TEMPLATE`), the read and its place, and the ways out. For a `Set`: `NAME.Set
-changes URL state "KEY", which PKG.TEMPLATE, inside this layout, reads where the
-browser does not follow it (READ, at FILE:L:C): the address changes but
-PKG.TEMPLATE is not rendered again; read it there where the browser follows it
-(in markup, or inside a block that builds), or link to the address instead (a
-link, a GET form or ui.Go render the page for it)`. For a `Bind`: `NAME is bound
-to a field, and URL state "KEY" is read by PKG.TEMPLATE, inside this layout,
-where the browser does not follow it (READ, at FILE:L:C): typing changes the
-address but PKG.TEMPLATE is not rendered again, so that read keeps the old value;
-read it there where the browser follows it (in markup, or inside a block that
-builds), or submit the field in a GET form (name="KEY"), which renders the page
-again`. A template that reads the key where the browser follows it, and one that
-does not use the handle, SHALL get none. The warnings SHALL come sorted by
-place, then by text, in one order each time the tree is checked. The warning
-crosses the templates of the chain alone, not a component a page calls. It sees
-the `Use` in each template of the chain and a signal passed from it to a
-component of its package; it does not see a component that calls `Use` itself (a
-layout's component that binds the handle, a page's component that reads it in a
-Go statement), and a package generated without its tree's root gets none.
+### Requirement: A write of a render key renders the page again
+A write of a render key, a `Set` of its signal or a field bound to it, SHALL
+show the page on screen again for the address with the new value, in place and in
+the same history entry, prepared as a navigation to that address prepares it,
+and `templstack:navigate` SHALL fire with `refresh: true`. A write of a key the
+browser follows SHALL be written to the address and render nothing. What wrote
+the key SHALL decide the rest: typed text writes the address and is rendered
+behind its field (requirement "Typed text is rendered behind the field it was
+typed into"), and any other write is a move (requirement "A move is a navigation
+to the address with the written keys").
 
-#### Scenario: A layout's box and a page's statement
-- **WHEN** a root layout binds `sharedkit.Q`'s signal to `<input { Bind(q)... }>`, a page reads `strings.ToUpper(q.Get())` in a statement, a second page reads `q.Get()` in markup, a third does not use the handle, an inner layout has a button that calls `q.Set("x")`, and a page inside the inner layout reads `len(strings.TrimSpace(q.Get()))` in a statement
-- **THEN** generation of the tree succeeds with three warnings, `app.templ:20:27: q is bound to a field, and URL state "q" is read by inner.Page, inside this layout, where the browser does not follow it (q.Get(), an argument of helper len, at internal/templgen/testdata/sharedwarn/inner/page.templ:14:32): ...`, the same place for `sharedwarn.A` (`q.Get(), an argument of helper strings.ToUpper, at .../a.templ:14:30`), and `inner/layout.templ:14:31: q.Set changes URL state "q", which inner.Page, inside this layout, reads where the browser does not follow it (...): ...`, none for the page that reads in markup nor the page that does not use the handle, and twenty checks of the tree give the same list in the same order (`internal/templgen` `TestSharedKeyLayoutEditWarns`, `testdata/sharedwarn`)
+By default each render SHALL be one page request. Under
+`ui.ServerNavigation(false)` a page with a view, and always a page with
+`ssr=false`, SHALL ask for its data alone, one request, and its view renders it.
+A field bound with `Lazy` SHALL render when it makes its write.
+
+A page the runtime does not show in place, having no page list, SHALL write the
+address alone, which development mode says once per page: `templstack: the page
+PATH cannot be rendered again in place: a write of its render key changes the
+address only (KEYS): serve it from a route tree, or list it with
+ui.RegisterPages`.
+
+The address as written SHALL be tracked apart from the address the page was
+shown for: back and forward between entries that differ only in keys the browser
+follows SHALL fetch nothing, under both drivers, also after a write rendered the
+page, one that showed a flash included; and a link that changes a followed key
+alone SHALL leave what a later navigation that changes a render key compares a
+`State`'s seed with.
+
+#### Scenario: A Set renders the page
+- **WHEN** a counter of the page was incremented and a handler sets the render key `page` to 2
+- **THEN** 300 ms later the address is `/a?page=2`, one request was made for it, history holds no new entry, the counter is kept, a `State` seeded from `page` starts again, `templstack:navigate` fired once with `swap` `page`, `render` `server` and `refresh` true, and nothing more is rendered, under both drivers (`browser/test/urlState.renderWrite.test.mjs`: `history: a write of a render key renders the page again for the written address, its States kept, no entry added`, and `api: ...`)
+
+#### Scenario: A followed key
+- **WHEN** a handler sets a key the browser follows on a page that has render keys
+- **THEN** the address is written, no request is made and no event fires (`browser/test/urlState.renderWrite.test.mjs`: `history: a write of a key the browser follows renders nothing`, and `api: ...`)
+
+#### Scenario: A write back before the render
+- **WHEN** a render key is set and set back to the value the page was rendered for, before anything is asked
+- **THEN** no request is made (`browser/test/urlState.renderWrite.test.mjs`: `history: a write back to the rendered value before the render asks for none`, and `api: ...`)
+
+#### Scenario: Several writes within a second
+- **WHEN** `q` is set to `a` and rendered, then to `ab`, `abc` and `abcd` within a second
+- **THEN** one more request is made, for `abcd` (`browser/test/urlState.renderWrite.test.mjs`: `history: several writes inside a second give one render, for the last value`, and `api: ...`)
+
+#### Scenario: A view renders it
+- **WHEN** the navigations of a page are rendered by its view, a counter was incremented and the render key `page` is set
+- **THEN** one data request and no page request is made, the browser renders and the counter is kept (`browser/test/urlState.renderWriteView.test.mjs`: `a write renders the page again by its view: one data request, no page, its States kept`)
+
+#### Scenario: Typing into a box of the page
+- **WHEN** a visitor types into a box of the page bound to its own render key, with pauses that write and a server that answers after more keys were typed, under both drivers, rendered by the server and by the view
+- **THEN** the page region alone is replaced, the box keeps the whole text, the caret and the focus, also when typed in the middle of the text, the counter is kept, no document is loaded and Back leaves the page (`examples/page_modes` `TestTypingRendersTheReportAgain`, build tag `e2e`, the box `#own`)
+
+#### Scenario: A Lazy box
+- **WHEN** the visitor types into a box bound with `Lazy` and then another render key is written and rendered, and then the box changes
+- **THEN** nothing is written while typing, the other key's render leaves the box's text, and the change writes and renders the box's key (`browser/test/urlState.renderWriteLive.test.mjs`: `history: a Lazy box renders the page on change alone`, and `api: ...`)
+
+#### Scenario: A page not shown in place
+- **WHEN** the runtime has no page list and a render key is written twice, in development
+- **THEN** the address changes, no request and no document load is made, and the console says once that the page cannot be rendered again in place (`browser/test/urlState.renderWrite.test.mjs`: `history: a page not shown in place writes the address alone, said once in development`, and `api: ...`)
+
+#### Scenario: The rendered page against a fresh one
+- **WHEN** the differential test sets the report page's render key, rendered by the server and by the view
+- **THEN** the two pages look the same (`examples/page_modes` `TestDifferPageModes`, build tag `e2e`)
+
+#### Scenario: Back over a followed key after a flashed page was rendered
+- **WHEN** a page at `/a?side=y` shows a flash, `q` is written and rendered, a link changes the followed key `side` alone, and the visitor goes back
+- **THEN** the address is `/a?side=y&q=a`, `side` is `y` and no further request is made (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: after a flashed page was rendered back over a followed key fetches nothing`, and `api: ...`)
+
+#### Scenario: A State after a link of a followed key
+- **WHEN** a page's `State` is seeded from the followed key `tab`, a link changes `tab` alone, and a link then changes `page` and keeps that `tab`
+- **THEN** the first fetches nothing and keeps the `State`, and the second starts it again (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: after a link that changed a followed key alone, a State seeded from it starts again at the next render`, and `api: ...`)
+
+#### Scenario: A write after a link of a followed key
+- **WHEN** a link changes `tab` alone and then `page` is set
+- **THEN** the page is requested for the address with both (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a write after such a link renders the address with both`, and `api: ...`)
+
+### Requirement: Typed text is rendered behind the field it was typed into
+Typed text SHALL be a write made by a field text is typed into: a textarea,
+editable content, or an input of type `text`, `search`, `url`, `tel`, `email`,
+`password` or none, by its binding, or in the handler of the visitor's `input`
+or `change` event on it, delayed or not, with what the effects of that update
+write. The key, the address and the field SHALL keep the typed value, the
+address written as for any key, and the page SHALL then be rendered for it. What
+is typed while that render is under way SHALL stay, with the caret, and be
+written and rendered next.
+
+The render SHALL be held back while it would lose something entered in the part
+of the page it replaces, the page region or the body: a `ConfirmLeave` of that
+part is true (the guard is not asked); a file is chosen; a field shows what its
+type does not take, a date half filled included; a field without a binding is
+edited, holding something else than the element as written holds; editable text
+was changed; a choice is still being made; a text field has the focus and cannot
+be found again; or a bound field or a snapshot holds a changed value that would
+not be kept (requirement "What a render after a write keeps"). A held render
+SHALL be looked at again after each update of the page, each `input`, `change`,
+`focusout` and `reset` event, each click and the end of a call or a submission,
+and SHALL be made once nothing would be lost. In development mode the console
+SHALL say once per page what held it: `templstack: a write of "KEY" changed the
+address of PATH alone: to render the page again would lose something of the
+visitor's: WHAT`, with the element.
+
+#### Scenario: The handler of a visitor's input
+- **WHEN** the `on.input` handler of a field without a binding sets a render key, at once and with `Debounce(300)`
+- **THEN** the page is written and rendered with no leave guard asked and the draft beside it stays (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: what the handler of a visitor's input sets is a field's write`, `history: what the handler of a visitor's input, delayed sets is a field's write`, and `api: ...`)
+
+#### Scenario: A script's input event
+- **WHEN** a script dispatches the `input` event whose handler sets the key, beside a draft
+- **THEN** it is no typed text: the move is dropped, the address unchanged and no guard asked (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: what the handler of a script's input event sets is no field's write`, and `api: ...`)
+
+#### Scenario: A click right after typing
+- **WHEN** a `Lazy` field bound to `q` holds typed text and a button whose handler sets `page` is clicked, and the guard is declined
+- **THEN** the field's write is made first and `q` keeps it, and `page` stays (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a click right after typing in a Lazy field writes as a click`, and `api: ...`)
+
+#### Scenario: Typed text and a click's move at once
+- **WHEN** a field writes `q`, a click sets `page` and the guard is declined
+- **THEN** `q` stays in its signal and the address, and `page` is unchanged (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a write of a field and one of a click at once: declined, the field's stays`, and `api: ...`)
+
+#### Scenario: Nothing is asked
+- **WHEN** a draft is unsaved under a true guard and the visitor types into the box of a render key
+- **THEN** no question and no `templstack:leave`, the address and the signal hold the text and the page stays (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a field's write asks nothing, fires no leave and keeps its value`, and `api: ...`)
+
+#### Scenario: Characters typed across renders
+- **WHEN** characters are typed into a box bound to `q` while the render for an earlier text is under way, the box in the layout, in the region with an id, without one, and under a layout that each render replaces
+- **THEN** the page shows the render for the written address, the box holds the whole text with the caret and focus, the rest is written and rendered next, one history entry exists and nothing more is rendered (`browser/test/urlState.renderWriteLive.test.mjs`: `history, box id: characters typed across renders are neither lost nor moved`, and the boxes `layout`, `bare` and `frame`, under both drivers)
+
+#### Scenario: A caret in the middle
+- **WHEN** a character is typed in the middle of the text while a render is under way
+- **THEN** the caret stays after it (`browser/test/urlState.renderWriteLive.test.mjs`: `history, box id: a caret in the middle of the text stays there`, and the other boxes, under both drivers)
+
+#### Scenario: A followed key changed meanwhile
+- **WHEN** a key the browser follows is set while the render is under way
+- **THEN** it keeps its value and is written, and nothing is rendered for it (`browser/test/urlState.renderWriteLive.test.mjs`: `history: a followed key changed during the render keeps its value and is written`, and `api: ...`)
+
+#### Scenario: A view's render
+- **WHEN** `q` goes on to `abc` while the view's render of `q=a` is under way
+- **THEN** the signal keeps `abc`, the page shows `a`, and `abc` is written and rendered next (`browser/test/urlState.renderWriteView.test.mjs`: `what ran ahead of a view's render stays and is rendered next`)
+
+#### Scenario: Something that would be lost
+- **WHEN** the part holds a changed field of a `State` that is not kept, one whose id repeats, a changed field the server renders with another value, one of a `State` seeded from the written key, edited editable text, a moved range, a typed textarea, a ticked checkbox or another choice in a field without a binding, a chosen file, or a true leave guard, and text is typed twice
+- **THEN** the address changes, the page stays, nothing is asked and no document is loaded, the console says it once, and for the guard no page is requested (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a chosen file holds the render of a field's write back: the address alone changes, nothing is asked`, and the other cases and `api`)
+
+#### Scenario: Entered while the page was asked for
+- **WHEN** one of those is entered while the answer is on its way
+- **THEN** the answer is dropped and the page stays under the written address (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a chosen file, entered while the page was asked for, drops the answer`, and the other cases and `api`)
+
+#### Scenario: Fields nobody touched
+- **WHEN** the part holds an untouched range, color field, sized and empty selects, a checkbox written checked and a hidden input
+- **THEN** the page is rendered (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: fields nobody touched hold nothing back`, and `api: ...`)
+
+#### Scenario: A field that cannot be told from another
+- **WHEN** two boxes bound alike have no id and the visitor types into one
+- **THEN** no page is requested, the box keeps the text and focus and the console says to give it an id (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a typed field nothing tells from another holds the render back`, and `api: ...`)
+
+#### Scenario: Once nothing would be lost
+- **WHEN** a chosen file held the render back, it is taken away, and then more is typed, the field loses the focus, its form is reset, a call ends, the page is clicked or the page is updated
+- **THEN** the page is rendered for the written address (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: once nothing would be lost the next write the page is rendered`, `history: once nothing would be lost and the field loses the focus the page is rendered`, `history: once nothing would be lost and its form is reset the page is rendered`, `history: once nothing would be lost and a call ends the page is rendered`, `history: once nothing would be lost and the page is clicked the page is rendered`, `history: once nothing would be lost and the page is updated the page is rendered`, and `api: ...`)
+
+#### Scenario: A guard that turns false
+- **WHEN** the state a `ConfirmLeave` watches turns false with no event and no call
+- **THEN** the page is rendered (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: once the leave guard is false the page is rendered`, and `api: ...`)
+
+#### Scenario: Not asked again while the reason stands
+- **WHEN** the answer showed that a changed field would be lost and the page is updated five times
+- **THEN** no further request is made until the field is as it was (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a render held back by its answer is not asked for again while the reason stands`, and `api: ...`)
+
+#### Scenario: A date in the making
+- **WHEN** the focused date field of the part is half filled when the answer arrives
+- **THEN** the page is not swapped until the date is whole, and then keeps the date and the focus (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a date in the making holds the render back until it is whole`, and `api: ...`)
+
+#### Scenario: A date typed in Chrome
+- **WHEN** a date is typed with real keys while a render is wanted
+- **THEN** nothing is swapped while it is filled, and once whole the page is rendered with the focus and the date (`internal/browsercases` `TestDateTypedAcrossARender`, build tag `e2e`)
+
+#### Scenario: A file in Chrome
+- **WHEN** a file is chosen in the page and a letter typed into the box of the render key
+- **THEN** the address changes, no page is requested, and the file and the focus stay (`internal/browsercases` `TestFileHoldsTheRenderBack`, build tag `e2e`)
+
+### Requirement: A move is a navigation to the address with the written keys
+Every write of a render key that is not typed text SHALL be a move: a navigation
+to the address with the written keys, in the same history entry, without
+scrolling. Until the next page is shown the key, the address, the entry's
+snapshot record, what the page shows, its requests, leave guards, leave handlers
+and other handlers SHALL keep the page's value, and the next page SHALL start
+with its own. The code of the handler that wrote alone SHALL read the value it
+set, until it returns or awaits. The keys one handler sets SHALL make one move,
+and what it sets after an await SHALL join its own visitor's move while that
+waits or is in flight, the page asked for again where it was asked for already. A
+later move SHALL take the place of one under way, within the same leave. A write
+SHALL make no move where the key has the value the page was rendered for, which
+ends a move under way for that key, or where the move under way already goes to
+that address.
+
+A fragment link, another entry of the page, a link or history move that changes
+followed URL state alone, and a navigation that replaces the page SHALL end a
+move under way; a move written on a page being replaced is dropped with it, and
+so is one written while a navigation is under way.
+
+#### Scenario: The page until the next is shown
+- **WHEN** a click sets `page`, a Save is clicked and the leave handlers run while the next page is asked for
+- **THEN** they read the old value, the page shows it, and no effect of the page sees the new one (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: until the next page is shown the leave handlers, a Save and the page read the old value`, and `api: ...`)
+
+#### Scenario: The handler's own read
+- **WHEN** a handler sets two keys and reads them
+- **THEN** it reads what it set, one request carries both keys, and the signals hold the page's values until it is shown (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a handler reads what it set, and the keys it sets make one move`, and `api: ...`)
+
+#### Scenario: Another handler
+- **WHEN** a handler sets the key and dispatches an event whose handler saves
+- **THEN** the Save names the record on screen (`browser/test/urlState.renderWriteTried.test.mjs`: `history: another handler, run by an event the first dispatches, saves the record on screen`, and `api: ...`)
+
+#### Scenario: Guards and leave handlers
+- **WHEN** a handler sets the key and goes to another page, before or after `ui.Go`
+- **THEN** the leave guard and the leave handler see the page's value, as does the next page (`browser/test/urlState.renderWriteTried.test.mjs`: `history: the guard and the leave handler of a record do not see a key its handler sets then goes elsewhere`, `history: the guard and the leave handler of a record do not see a key its handler sets after it went elsewhere`, and `api: ...`)
+
+#### Scenario: The entry's record
+- **WHEN** a handler sets the key and goes elsewhere with text typed and not yet written, and the visitor goes back
+- **THEN** the entry's record and address are the first record's, and its snapshot shows (`browser/test/urlState.renderWriteTried.test.mjs`: `history: a handler that sets a key and goes elsewhere leaves its entry and record the first record's`, and `api: ...`)
+
+#### Scenario: One handler after its call
+- **WHEN** a handler sets `page`, calls a procedure and then sets `q`
+- **THEN** one question, one `templstack:leave` and one page for both keys (`browser/test/urlState.renderWriteScript.test.mjs`: `history: what a handler sets after its call goes on with its move: one question, one leave, one page`, and `api: ...`)
+
+#### Scenario: Asked for already
+- **WHEN** the handler sets `q` after its await while the page is asked for
+- **THEN** the request is aborted and the page asked for with both keys, with no second question (`browser/test/urlState.renderWriteScript.test.mjs`: `history: a page asked for already is asked for again with what the handler sets then`, and `api: ...`)
+
+#### Scenario: A later move
+- **WHEN** a move is under way and the same write and then another are made
+- **THEN** the same one asks nothing more, the other aborts the first, with one question and one leave (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a move takes the place of the one under way: one question, one leave`, and `api: ...`)
+
+#### Scenario: Back to the page on screen
+- **WHEN** the key is set back while its move is under way
+- **THEN** the request is aborted, the page stays and no pending mark is left (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a move back to the page on screen ends the one under way`, and `api: ...`)
+
+#### Scenario: The rendered value
+- **WHEN** the key is set to the value the page was rendered for
+- **THEN** nothing is asked or requested (`browser/test/urlState.renderWriteScript.test.mjs`: `history: a write of the value the page was rendered for is nothing`, and `api: ...`)
+
+#### Scenario: A navigation meanwhile
+- **WHEN** a link to another page is followed while a move's request is open
+- **THEN** the link's page is shown at its address and nothing more is requested (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a navigation meanwhile ends a click's write`, and `api: ...`)
+
+#### Scenario: A write as a navigation starts
+- **WHEN** a key is set and a link is followed at once
+- **THEN** only the link's page is requested (`browser/test/urlState.renderWrite.test.mjs`: `history: a write made as a navigation starts asks for no render`, and `api: ...`)
+
+#### Scenario: Another entry during a move
+- **WHEN** a fragment link is followed, or the application pushes an entry, while a move is under way
+- **THEN** the request is aborted, the new entry keeps its address and the page stays with no pending mark (`browser/test/urlState.renderWriteScript.test.mjs`: `history: a fragment link during a move ends it: the new entry keeps its address`, `history: an entry of the application during a move ends it: the new entry keeps its address`, and `api: ...`); in Chrome for a fragment link (`internal/browsercases` `TestFragmentLinkDuringAMove`, build tag `e2e`)
+
+#### Scenario: Typed while a move is under way
+- **WHEN** text is typed into the box of another render key while a move is under way
+- **THEN** the address waits, the move's page keeps the text, and it is written and rendered next (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: what is typed while a move is under way stays, and is rendered next`, and `api: ...`)
+
+### Requirement: A move is the visitor's or a script's
+A move SHALL be the visitor's when it is written while a handler of a visitor's
+act runs: a trusted click, double, auxiliary or context click, key, pointer,
+mouse or touch press or release, `beforeinput`, `input`, `change` or drop; for
+`submit`, `reset`, `toggle`, `beforetoggle` and the clipboard events only with
+user activation or inside the handler of another such event. The visitor's move
+SHALL ask the leave guard as a link does, the layouts' guards once the answer
+shows that the layouts are replaced, run `templstack:leave` and the leave
+handlers once, and discard what a link discards. Declined, or with no answer,
+the key, the address and the controls SHALL be unchanged; a plain `State` the
+handler set stays set.
+
+Any other move SHALL be a script's: a timer's, an effect's, a delayed handler's
+(but of a control's `input` or `change`), code after an await outside the rule
+for one handler's writes, an event a script dispatched, a focus or a scroll. It
+SHALL never ask and never discard: it is made only where nothing entered would
+be lost, the page's leave handlers running before it is shown, else dropped. It
+SHALL be dropped too while a visitor's move is under way, and SHALL never join
+the visitor's move or a choice being made. In development mode the console SHALL
+say once per page, key and reason: `templstack: a write of "KEY" that no event of
+the visitor's made was dropped: WHY`.
+
+#### Scenario: Accepted
+- **WHEN** a draft is unsaved under a true leave guard, a click's handler sets `page` and the question is accepted
+- **THEN** the guard was asked once, the page of `page=2` shows with an empty draft under the same id, history holds no new entry and `templstack:leave` fired with that address (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a click's write asks the leave guard; accepted, the next record is shown without the draft`, and `api: ...`)
+
+#### Scenario: Declined
+- **WHEN** the question is declined
+- **THEN** the address, the signal and the page are those of before, the draft stays, nothing is requested, and the next click asks again (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: declined, a click's write leaves the key, the address and the page as they are`, and `api: ...`)
+
+#### Scenario: No guard
+- **WHEN** no guard is true and a click sets `page`
+- **THEN** the next record is shown and the draft goes (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: without a guard a click's write renders as a link does: the draft goes, no other record shows it`, and `api: ...`)
+
+#### Scenario: A layout's guard
+- **WHEN** a move's answer replaces the layouts, a layout's guard is true and the question is declined
+- **THEN** the address and the signal are unchanged and the page stays (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: the layouts' guard is asked once the answer replaces them; declined, the page stays`, and `api: ...`)
+
+#### Scenario: Saving the record on screen
+- **WHEN** a record page with an unsaved draft has a Next button that sets the record's key, the question is accepted, declined, or not asked for want of a guard, and Save is clicked meanwhile and after
+- **THEN** until the next page is shown Save and the leave handler write the record on screen, no history entry is added, and after it Save writes the record the page shows (`internal/browsercases` `TestNextRecordWithADraft`, build tag `e2e`)
+
+#### Scenario: A button that sets the text typed
+- **WHEN** typed text is written and held back under a true guard and a button sets the same value
+- **THEN** the guard is asked: accepted, the page of that text is shown without the draft; declined, everything stays (`browser/test/urlState.renderWriteScript.test.mjs`: `history: a button that sets the text typed and not rendered asks and renders it`, `history: a button that sets the text typed and not rendered asks; declined, all stays`, and `api: ...`); in Chrome (`internal/browsercases` `TestGoToTheTextTyped`, build tag `e2e`)
+
+#### Scenario: A timer under a guard
+- **WHEN** a timer sets the key every second while a guard is true
+- **THEN** nothing is asked, requested or left, the console says once that the write was dropped, and then the brake stops it (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a timer that writes a key under a true guard never asks: dropped, said once, then stopped by the brake`, and `api: ...`)
+
+#### Scenario: A timer beside a draft
+- **WHEN** a timer sets the key while a draft is unsaved, without a guard, and again after the draft is emptied
+- **THEN** the first is dropped, the second is made and runs the leave handlers (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a timer's write is dropped for a draft without a guard, and made once it is gone`, and `api: ...`); in Chrome with and without a guard (`internal/browsercases` `TestTimerBesideADraft`, build tag `e2e`)
+
+#### Scenario: Leave work before the fetch
+- **WHEN** a script's move is made on a page with leave work before the fetch
+- **THEN** the work runs and the page is asked for again after it (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a timer's move runs the leave work before the page it shows is fetched`, and `api: ...`)
+
+#### Scenario: An effect of the key
+- **WHEN** an effect sets the key it reads, on a page where the move is dropped
+- **THEN** it runs once, asks nothing and logs no error (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: an effect that writes the key it reads asks nothing and does not loop on a dropped move`, and `api: ...`)
+
+#### Scenario: Delayed and awaited
+- **WHEN** a debounced click handler sets the key, or a handler sets it after an await with no move before
+- **THEN** no guard is asked and the write is a script's (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: what a delayed handler of a click writes is no visitor's`, `history: what a handler writes after an await is no visitor's`, and `api: ...`)
+
+#### Scenario: A script's write during the visitor's move
+- **WHEN** a key is set by no event while a click's move is under way
+- **THEN** it is dropped and said, and the click's page is shown (`browser/test/urlState.renderWriteScript.test.mjs`: `history: another write during the visitor's move is dropped and says so`, and `api: ...`)
+
+#### Scenario: A timer in a click's task
+- **WHEN** a key is set by no event right after a click, before its move starts
+- **THEN** the click's move asks and is made alone (`browser/test/urlState.renderWriteScript.test.mjs`: `history: a timer's write in the task of a click is not the click's`, and `api: ...`)
+
+#### Scenario: Events a script can fire
+- **WHEN** the handler of `submit`, `reset`, `toggle` or `beforetoggle` sets the key with no user activation, with one, and inside another visitor event's handler
+- **THEN** the first is a script's, the others the visitor's, asked (`browser/test/urlState.renderWriteScript.test.mjs`: `history: a submit without an act of the visitor's is a script's`, `history: a submit after one, or while the handler of one runs, is the visitor's`, and `api: ...`), and the same for the other events
+
+### Requirement: A control that is picked from moves when its choice is made
+A select, a checkbox, a radio button, a range, a color, a date or time field
+(`date`, `time`, `datetime-local`, `month`, `week`) and a number box SHALL write
+a render key as that control's move, made once, at its `change`: a range or a
+color not on each `input`; a number box at its blur, Enter or a spinner step; a
+date or time typed with keys on Enter or when the focus moves within the page,
+not when the window loses it; a picked one at once. A value the field's type
+does not take (`validity.badInput`) SHALL move nowhere, the control keeping it,
+and so SHALL an emptied number box. What a handler of the control's `input` or
+`change` sets, delayed or not, SHALL be that control's move with the last value
+set, made at that change, or as the handler runs where it runs later. As the
+move starts, the control SHALL show the page's choice again, and the new one
+with the new page, so a declined or dropped move leaves it put back.
+
+Until the choice is made no key, address, effect or Save SHALL know it; a
+script's write meanwhile is judged alone, and the choice being made holds back
+the render of typed text and drops a script's move. A field bound to a key the
+browser follows, or to a `State`, writes as it did.
+
+#### Scenario: A select beside a draft
+- **WHEN** a select, bound or with a handler, is chosen from beside an unsaved draft and the question is declined, twice
+- **THEN** the guard is asked each time and the key, the page and the select are as before (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a select bound beside a draft asks the guard; declined, it shows the page's value again`, `history: a select with a handler beside a draft asks the guard; declined, it shows the page's value again`, and `api: ...`)
+
+#### Scenario: A select accepted
+- **WHEN** the question is accepted
+- **THEN** the page of the choice is shown with a draft of its own (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a select bound renders the page of its choice`, `history: a select with a handler renders the page of its choice`, and `api: ...`)
+
+#### Scenario: A select in Chrome
+- **WHEN** a select bound to a render key gets another choice by the keyboard, beside a draft declined and accepted, and on a page without one
+- **THEN** declined nothing is requested and the select shows the page's value; accepted the page of the choice is shown with the select in focus (`internal/browsercases` `TestSelectBesideADraft`, `TestSelectWritesARenderKey`, build tag `e2e`)
+
+#### Scenario: Other controls declined
+- **WHEN** the `change` handler of a checkbox, radio button, range, color, date, time or week field sets the key and the question is declined
+- **THEN** the control shows what it showed and the page stays (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a checkbox whose handler sets a key moves, and goes back when declined`, and `api: ...`), and the other types
+
+#### Scenario: A range dragged
+- **WHEN** a range is dragged over several values and let go
+- **THEN** nothing is asked while dragged and one move carries the last value (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a range being dragged moves once, as it is let go`, and `api: ...`)
+
+#### Scenario: A number box typed
+- **WHEN** a record's number is typed into a bound number box, or one with an `on.Input` handler (debounced or throttled too), beside a draft
+- **THEN** while typed no key, request, question or autosave names it and Save keeps the record; at `change` one move of the visitor's; declined the box shows the page's number; emptied it moves nowhere (`browser/test/urlState.renderWriteChoice.test.mjs`: `history: a number box bound beside a draft writes nothing while it is typed in: Save and the autosave keep their record`, `history: a number box bound moves once, at its change, as the visitor's`, `history: declined, a number box bound shows the page's number again`, `history: a number box bound, emptied again, moves nowhere`, and `api: ...`), and the other kinds of box
+
+#### Scenario: A number box in Chrome
+- **WHEN** a number is typed with real keys and ended with Enter or Tab, or Save is clicked right after the digits
+- **THEN** nothing happens before the end, the move is asked once, and Save after a declined one writes the record on screen (`internal/browsercases` `TestNumberOfARecordTyped`, `TestSaveAfterANumberTyped`, build tag `e2e`)
+
+#### Scenario: Left before a delayed handler
+- **WHEN** a number box is left before its debounced or throttled handler ran
+- **THEN** one move of the visitor's is made as the handler runs, with the last number (`browser/test/urlState.renderWriteChoice.test.mjs`: `history: a number box left before its debounced handler ran moves once, as the visitor's, with the last number`, `history: a number box left before its throttled handler ran moves once, as the visitor's, with the last number`, and `api: ...`)
+
+#### Scenario: A followed key
+- **WHEN** a number box is bound to a key the browser follows
+- **THEN** it writes at each digit (`browser/test/urlState.renderWriteChoice.test.mjs`: `history: a number box bound to a key the browser follows writes at each digit`, and `api: ...`)
+
+#### Scenario: Typed text waits for the number
+- **WHEN** text of another render key is typed and then digits into a number box
+- **THEN** the text's address is written and nothing requested until the number's `change`, which renders both (`browser/test/urlState.renderWriteChoice.test.mjs`: `history: a render of typed text waits for the number being typed`, and `api: ...`)
+
+#### Scenario: A date typed with keys
+- **WHEN** a date is typed part by part, `change` firing at each digit of the year, and ended by leaving the field or with Enter, accepted or declined
+- **THEN** one move is made at the end, and declined the field shows the page's date (`browser/test/urlState.renderWriteChoice.test.mjs`: `history: a date bound typed with keys moves once, when it is left`, `history: a date bound typed with keys moves once, with Enter`, `history: a date bound typed with keys, declined, shows the page's date again`, and `api: ...`), and with a handler; in Chrome (`internal/browsercases` `TestDateOfARecordTyped`, build tag `e2e`)
+
+#### Scenario: A date that is not whole
+- **WHEN** the window loses the focus while a date is half typed, or a part is deleted and the field left
+- **THEN** nothing moves, and the field keeps what it shows (`browser/test/urlState.renderWriteChoice.test.mjs`: `history: a date bound half typed as the window loses the focus moves nowhere until it is left`, `history: a date bound with a part deleted moves nowhere: it is no date`, and `api: ...`), and with a handler; in Chrome (`internal/browsercases` `TestDateNotWhole`, build tag `e2e`)
+
+#### Scenario: A date picked
+- **WHEN** a date is picked from the popup
+- **THEN** it moves at once (`browser/test/urlState.renderWriteChoice.test.mjs`: `history: a date bound picked from the popup moves at once`, and `api: ...`), and with a handler
+
+#### Scenario: A script during a choice
+- **WHEN** a timer sets a key while a range is dragged, and after a drag that returned to its start
+- **THEN** it neither ends the drag nor asks, and is judged as a script's (`browser/test/urlState.renderWriteChoice.test.mjs`: `history: a timer's write while a range is dragged neither ends the drag nor asks`, `history: after a drag that returned to its start a timer's write is a script's`, and `api: ...`)
+
+#### Scenario: Two quick steps of a select
+- **WHEN** ArrowDown is pressed twice on a closed select before the first page is shown
+- **THEN** one page is asked for, for the first step (`browser/test/urlState.renderWriteChoice.test.mjs`: `history: two quick steps of a closed select are one`, and `api: ...`)
+
+### Requirement: What a render after a write keeps
+A render after a write SHALL keep what a link that changes the key keeps: URL
+state, what was typed into it since included, stored values, the `State`s that
+navigation keeps with the fields bound to them, and the open dialogs and
+popovers; it SHALL keep the scroll. No field value SHALL be carried by `id`.
+
+The focused field SHALL be found again by its `id`; else by what it is bound to,
+a key of URL state or a signal of one identity; else by its `name` in its form;
+else by the handlers its template gives it; each only where it is the one field
+of its kind (tag, type, a radio button's value) that answers, before and after.
+It SHALL keep its selection, and a bound number field the text it showed while
+its signal has the value it had; a number or email field, which tells no caret,
+gets it at its end. After typed text, and after a script's move, a field without
+a binding that has the focus and was edited, or that wrote the key, SHALL keep
+its text.
+
+A move SHALL restore no snapshot: the next page starts from what it renders, and
+the entry's record becomes that page's. After typed text a snapshot SHALL be
+kept only where the next page renders it with the value this page was rendered
+with; otherwise one that was not edited takes the new value, and an edited one
+SHALL hold the render back unless the next page renders it with exactly the value
+entered. A refresh of the page (`cx.RefreshPage`, `ui.RefreshPage`) SHALL keep
+its own rules: it carries fields by `id`, finds the focus by `id` alone and waits
+for nothing that the render after a write waits for.
+
+#### Scenario: A number typed across a render
+- **WHEN** the visitor types `1.0`, `1.00`, nothing or `007` into a number field while a render is under way, and in Chrome also `1.` and `-`
+- **THEN** the field shows that text after the render, with the focus, and the next key goes at its end (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a float typed as "1.0" during a render shows that text after it` and the other texts of both types and drivers; `internal/browsercases` `TestNumberTypedAcrossARender`, build tag `e2e`)
+
+#### Scenario: The caret of a new number field
+- **WHEN** a focused number field is replaced by a new one and the next key is typed
+- **THEN** the character lands at the end (`examples/page_modes` `TestCaretOfAReplacedNumberField`, build tag `e2e`)
+
+#### Scenario: The focus without an id
+- **WHEN** the focused field has no id and is bound to a signal, or has a name that is the only one in its form
+- **THEN** the new field has the focus (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a field without an id gets the focus back by what it is bound to`, `history: a field without an id gets the focus back by its name in its form`, and `api: ...`)
+
+#### Scenario: A kept State's field
+- **WHEN** the visitor typed into a field without an id of a `State` that is kept, while the render was under way
+- **THEN** the render is made and the field holds the text (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a kept State's field without an id keeps its value and holds nothing back`, and `api: ...`)
+
+#### Scenario: A search box found by its handlers
+- **WHEN** a box without a binding, an id or a name, whose handler sets the key, is typed into while its render is under way, beside a kept draft
+- **THEN** the new box holds the whole text with the focus and caret, the draft stays, and the rest is rendered next (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a search box whose on.Input handler sets the key renders the page and keeps its text`, and `api: ...`)
+
+#### Scenario: A refresh is as it was
+- **WHEN** a field without an id has the focus and a composition is under way, and `ui.RefreshPage()` runs
+- **THEN** the refresh does not wait and the focus does not move to the new field (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a refresh waits for no composition and finds the focus by id alone`, and `api: ...`)
+
+#### Scenario: A search box in Chrome
+- **WHEN** a visitor types into a box without a binding, an id or a name, whose `on.Input` handler sets the key, beside another edited field
+- **THEN** the page is rendered as they type, the box keeps its text, focus and caret, and the other field its text (`internal/browsercases` `TestSearchBoxWithAHandler`, build tag `e2e`)
+
+#### Scenario: A move and a snapshot
+- **WHEN** a move of the visitor's or a script's changes the record of a page whose snapshot is seeded from it
+- **THEN** the next record's body shows, and Save writes it (`browser/test/urlState.renderWriteSnapshot.test.mjs`: `history: the visitor's move shows the next record's body, which Save then writes`, `history: a script's move shows the next record's body, which Save then writes`, and `api: ...`)
+
+#### Scenario: An edited snapshot and a move
+- **WHEN** the body was edited and a click sets the key, accepted or declined
+- **THEN** accepted, the edit is discarded as by a link; declined, it stays with its record (`browser/test/urlState.renderWriteSnapshot.test.mjs`: `history: the visitor's move discards an edited body, as a link; asked where a guard is true`, `history: declined, the edited body stays with its record`, and `api: ...`)
+
+#### Scenario: An edited snapshot and a script
+- **WHEN** the body is edited before a timer sets the key, or while its page is asked for
+- **THEN** the move is dropped, said in development, and the edit stays (`browser/test/urlState.renderWriteSnapshot.test.mjs`: `history: a script's move is dropped for an edited body, and says so`, `history: a body edited while a script's move is on its way drops the move`, and `api: ...`)
+
+#### Scenario: The entry's record after a move
+- **WHEN** a record is edited, left and come back to, then moved, left and come back to, and moved back
+- **THEN** the record is that of the page shown, never of the one the entry had (`browser/test/urlState.renderWriteSnapshot.test.mjs`: `history: after a move the entry's record is the next page's, also back over it and over an older one`, and `api: ...`)
+
+#### Scenario: Typed text and a snapshot
+- **WHEN** typed text renders a page that renders the snapshot with the same value, and with another one, unedited, edited, and edited as the next page has it
+- **THEN** the first keeps the edit; unedited takes the new value; edited holds the render back until it is as it was; an edit the next page renders holds nothing back (`browser/test/urlState.renderWriteSnapshot.test.mjs`: `history: typed text keeps an edited body of the same record`, `history: typed text that names another body shows that body where it was not edited`, `history: typed text that names another body is held back by an edited one`, `history: an edited body the next page renders, saved meanwhile, holds nothing back`, and `api: ...`)
+
+#### Scenario: A view's snapshot
+- **WHEN** typed text renders a page by its view, whose snapshot is seeded with another value or the same one
+- **THEN** the same rules hold (`browser/test/urlState.renderWriteView.test.mjs`: `a snapshot of a view rendered with another value, takes it when not edited`, `a snapshot of a view rendered with another value, holds the render back when edited`, `a snapshot of a view rendered with the same value, stays when edited`)
+
+#### Scenario: A snapshot field kept
+- **WHEN** a field bound to a snapshot the next page renders alike holds typed text and another key is typed
+- **THEN** the new field holds it (`browser/test/urlState.renderWriteLive.test.mjs`: `history: a snapshot of the page keeps its value`, and `api: ...`)
+
+#### Scenario: Snapshots in Chrome
+- **WHEN** a page with a snapshot seeded per record is moved by a button, edited or not, typed into, and ticked by a timer
+- **THEN** Next shows the next body, typed text keeps the edited one, and the timer is dropped (`internal/browsercases` `TestSnapshotOfEachRecord`, build tag `e2e`)
+
+#### Scenario: Digits waiting in a Lazy box
+- **WHEN** digits are typed into a `Lazy` number box while the next record is on its way, or before a refresh
+- **THEN** the next record's box shows its own number and no key gets the digits (`browser/test/urlState.renderWriteTried.test.mjs`: `history: a number typed into a Lazy box while the next record is on its way is not that record's`, `history: a refresh while digits wait in a Lazy box carries them into no key`, and `api: ...`)
+
+#### Scenario: A Lazy box of the layout
+- **WHEN** a move is under way and digits are typed into a `Lazy` number box of the layout
+- **THEN** the box stays with them and its `change` is a move of its own (`browser/test/urlState.renderWriteTried.test.mjs`: `history: a Lazy number box of the layout stays, with what is typed, whose change is a move of its own`, and `api: ...`)
+
+### Requirement: A render waits for what is under way in the part it replaces
+A render after a write SHALL wait, without a limit of its own, while the part of
+the page it replaces has a procedure call or a form's submission under way, and
+while in that part an input method composes text (until 2 s without an event of
+it), a pointer is held down (at most 10 s), or the focused number field shows
+what is not whole, one its type does not take or ending in a decimal point (until
+the next input, the loss of the focus, or 2 s without input). What is under way
+outside that part SHALL hold back nothing. An answer that arrives meanwhile SHALL
+be kept and shown when the work ends, unless the address it was asked for is no
+longer the one wanted. In development mode the console SHALL name once per page
+a call or submission waited for longer than 2 s.
+
+#### Scenario: A call of the page
+- **WHEN** a button of the page calls a procedure while the page is asked for
+- **THEN** the call is not aborted, the page is not swapped under it, and the answer is shown when it ends, with no second request (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a call made while the page is asked for is not aborted: the answer is kept and shown after it`, and `api: ...`)
+
+#### Scenario: A newer write while an answer waits
+- **WHEN** the key is written again while the answer waits for the call
+- **THEN** the kept answer is dropped and the newest address is asked for once, after the call (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a newer write drops an answer that waits for a call, and is asked for once after it`, and `api: ...`)
+
+#### Scenario: A page that polls
+- **WHEN** a call each second meets every answer, over seven writes
+- **THEN** each write is rendered once and no brake stops the page (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a page that polls is rendered, once per write, and trips no brake`, and `api: ...`)
+
+#### Scenario: A long call
+- **WHEN** in development a render waits longer than 2 s for a call
+- **THEN** the console names it (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: development mode names a call the render waits for long`, and `api: ...`)
+
+#### Scenario: A call of the layout
+- **WHEN** a button of the layout calls a procedure while the page is asked for
+- **THEN** the page is rendered and the call goes on (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a call of the layout holds back no render of the page`, and `api: ...`)
+
+#### Scenario: Save while the render is on its way
+- **WHEN** Save is clicked while the render of a typed filter is under way
+- **THEN** it saves once, its answer is shown with no error, and then the filter's page (`internal/browsercases` `TestCallDuringARender`, build tag `e2e`)
+
+#### Scenario: A composition
+- **WHEN** a composition starts in the page before the answer, ends or stays 2 s without an event, and one starts in the layout
+- **THEN** the render waits for the first two and not for the layout's (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a composition in the page is waited for, for two seconds without an event; one in the layout is not`, and `api: ...`)
+
+#### Scenario: A pointer held
+- **WHEN** a pointer is held on a button of the page when the answer arrives
+- **THEN** the page is swapped only once it is let go (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a pointer held on the page is waited for, so its click is not lost`, and `api: ...`)
+
+#### Scenario: A number not yet one
+- **WHEN** a focused number field ends in a decimal point, typed or uncovered by a deletion, or holds text its type does not take
+- **THEN** the render waits for the next input (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a decimal point typed is waited for until the next input`, `history: a decimal point uncovered by a deletion is waited for until the next input`, `history: text a number field does not take yet is waited for until the next input`, and `api: ...`)
+
+### Requirement: A render shows only the written address
+A render SHALL never show an answer for another address than the last one
+written or moved to. A render of typed text SHALL be aborted when the written
+address changes, and a move SHALL be aborted by a later one; a navigation and a
+load of a document SHALL supersede either. A refresh of the page
+(`ui.RefreshPage`) SHALL supersede the render of typed text; during a visitor's
+move it does nothing, the move's page being fresh. A write made while a
+navigation is under way, or as one starts, SHALL ask for no render of its own; a
+page that stays when the navigation ends SHALL then be rendered for typed text.
+
+A redirect answer to another address of the same page (the same origin and path)
+SHALL be rendered in its place, what was typed meanwhile kept, with no history
+entry. A redirect answer to another page, and one more redirect in a row than a
+navigation follows, SHALL be a navigation that replaces the entry, within the
+same leave and with no further question, followed by the rule for an answer that
+cannot be shown in place (requirement "A render after a write that fails").
+
+#### Scenario: A newer write
+- **WHEN** a render for `q=a` is under way and `q` is set to `ab`
+- **THEN** the first request is aborted, the page shows `ab`, one event fires and no document is loaded at the limit (`browser/test/urlState.renderWrite.test.mjs`: `history: a newer write stops the render under way and asks for its own`, and `api: ...`)
+
+#### Scenario: Every order of writes and answers
+- **WHEN** the writes `a`, `""` and the writes `a`, `ab`, `a` are answered in every order
+- **THEN** every page shown is that of the address at that moment, the page ends rendered for the last written address and no pending mark stays (`browser/test/urlState.renderWrite.test.mjs`: `history: the writes ["a",""] and the answers in the order ... end at the written address`, and the others of both lists and drivers)
+
+#### Scenario: In Chrome, under a slow server
+- **WHEN** a letter is typed and taken back, then `a`, `b` and Backspace, while the server takes 1.5 s
+- **THEN** the page shows the written address's render and no other (`internal/browsercases` `TestSupersededRenderIsNeverShown`, build tag `e2e`)
+
+#### Scenario: A navigation wins
+- **WHEN** a link is followed while a render is under way
+- **THEN** the render's request is aborted, the link's page is shown and nothing is rendered after it (`browser/test/urlState.renderWrite.test.mjs`: `history: a navigation started meanwhile wins`, and `api: ...`)
+
+#### Scenario: A navigation that leaves the page there
+- **WHEN** a render is wanted and a navigation ends with the page still shown
+- **THEN** the page is rendered for the written address (`browser/test/urlState.renderWrite.test.mjs`: `history: a navigation that ends with the page still there lets the render go on`, and `api: ...`)
+
+#### Scenario: A refresh takes the render's place
+- **WHEN** `ui.RefreshPage()` runs while a render is under way
+- **THEN** the render's request is aborted and the refresh shows the page (`browser/test/urlState.renderWrite.test.mjs`: `history: a refresh asked for meanwhile takes the render's place`, and `api: ...`)
+
+#### Scenario: A refresh during a move
+- **WHEN** `ui.RefreshPage()` runs while a click's move is under way
+- **THEN** nothing more is requested and the move's page is shown (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a refresh asked for meanwhile is the move's: its page is fresh`, and `api: ...`)
+
+#### Scenario: A document load
+- **WHEN** a link that loads a document, or a back to an entry that loads as a document, happens while a render is under way
+- **THEN** the render's request is aborted and its answer is not shown (`browser/test/urlState.renderWrite.test.mjs`: `history: a load of the document stops the render under way`, `history: back to an entry that loads as a document stops the render under way`, and `api: ...`)
+
+#### Scenario: Back to what a write rendered
+- **WHEN** a write rendered `page=3`, a link leaves the page and the visitor goes back
+- **THEN** that entry's page is shown in place (`browser/test/urlState.renderWrite.test.mjs`: `history: back over an entry a write rendered shows that entry's page`, and `api: ...`)
+
+#### Scenario: A redirect within the page
+- **WHEN** the render for `q=a+` is redirected to `?q=a`, also with more typed before and after the redirect answer
+- **THEN** `?q=a` is asked for once and written with no new entry, the box keeps the typed text and focus, and the typed text is written and rendered next (`browser/test/urlState.renderWrite.test.mjs`: `history: a redirect to another address of the page is asked for once, written and rendered in its place`, `history: what was typed while a render was redirected stays`, and `api: ...`)
+
+#### Scenario: A redirect to another page
+- **WHEN** the render is redirected to `/login`
+- **THEN** `/login` replaces the entry, fetched once, and shows its flash (`browser/test/urlState.renderWrite.test.mjs`: `history: a redirect answer to a render replaces the entry with its destination`, `history: a redirect to another page fetches its destination once, so its flash shows`, and `api: ...`)
+
+#### Scenario: Redirects in a circle
+- **WHEN** two addresses of the page redirect to each other
+- **THEN** the requests stop after the redirects a navigation follows (`browser/test/urlState.renderWrite.test.mjs`: `history: redirects that go in a circle end as a navigation to the last`, and `api: ...`)
+
+### Requirement: A render after a write that fails
+When no answer comes, the network failing before or while it is read, the page
+SHALL stay, said in the console once until a page is shown: typed text keeps its
+value and is rendered again with the next write or when a call or a submission
+ends, and a move leaves everything as it was.
+
+An answer that cannot be shown in place, or none within the time a navigation's
+preparation may take (30 s), SHALL load the address as a document, without asking
+the leave guard, and a redirect to another page SHALL be followed: for a
+visitor's move always, and for typed text and a script's move only where nothing
+entered anywhere on the page would be lost (a true `ConfirmLeave`, a chosen file,
+text in a field without a binding other than one that wrote the key, editable
+text, a changed bound field that neither the address nor a storage holds, an
+edited snapshot). Else the page SHALL stay as it is, and the console SHALL say
+so. A failure once the swap began SHALL load the document.
+
+#### Scenario: A move and no answer
+- **WHEN** the requests of two moves get no answer and a third is answered
+- **THEN** the first two leave the page and the key with no document load, said once, and the third is shown (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a click's write no answer comes for leaves the page as it is, said once, and works again`, and `api: ...`)
+
+#### Scenario: A field's write and no answer
+- **WHEN** the requests for two typed values get no answer and then one is answered
+- **THEN** the page, the address and the box keep the value with no document load, said once, and the next write renders (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a field's write no answer comes for keeps the page, said once; the next write tries again`, and `api: ...`)
+
+#### Scenario: An answer that cannot be shown
+- **WHEN** a move, or typed text, is answered with no page of this build, or with 500
+- **THEN** the written address is loaded as a document, with what was typed meanwhile (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a click's write whose answer is no page of this build loads the document`, and `api: ...`); (`browser/test/urlState.renderWrite.test.mjs`: `history: a render that fails loads the address as a document`, `history: a failed render's document holds what was typed meanwhile`, and `api: ...`); in Chrome (`examples/page_modes` `TestFailedRenderLoadsTheAddress`, build tag `e2e`)
+
+#### Scenario: A render that hangs
+- **WHEN** no answer comes within the limit
+- **THEN** the document loads at 30 s and not before (`browser/test/urlState.renderWrite.test.mjs`: `history: a render that hangs loads the document at navigation's limit`, and `api: ...`)
+
+#### Scenario: Typed text that fails where something was entered
+- **WHEN** the render of typed text is answered 500 on a page with a true leave guard, or with a changed field of a `State`
+- **THEN** nothing is asked, no document loads, the page and the entry stay and one request was made (`browser/test/urlState.renderWrite.test.mjs`: `history: a failed render of a field's write with a true leave guard keeps the page and asks nothing`, and `api: ...`); (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a render that fails keeps a page that holds something entered`, and `api: ...`)
+
+#### Scenario: Typed text redirected to another page
+- **WHEN** typed text is redirected to `/login` on a page holding a draft, and, the draft emptied, more typed text is redirected there
+- **THEN** the first keeps the page under the written address, saying where it redirects, and the second goes to `/login` (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a field's write redirected to another page keeps a page that holds a draft`, and `api: ...`)
+
+#### Scenario: A move redirected to another page
+- **WHEN** a move under a true guard is accepted and redirected to `/login`
+- **THEN** the guard was asked once, the page left once, and `/login` is shown (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a click's write redirected to another page asked the guard before, once`, and `api: ...`)
+
+### Requirement: A page that keeps writing its render key is rendered no more
+After 5 writes in a row, typed text or moves, each made within 1.1 s of the end
+of the render before it, or of a move declined or dropped, with no act of the
+visitor between them (a trusted key, pointer, input, change or paste), a further
+write SHALL render nothing: typed text is still written to the address, and a
+move is not made. A render tried again for a write already counted SHALL not
+count. The console SHALL say it once per page with a `console.error`:
+`templstack: the page PATH writes its render key "KEY" again after each render (a
+mount or an effect that never settles): it is rendered no more for a write until
+the visitor acts on it`. The next act of the visitor, which renders the page for
+a written address, and a navigation SHALL start the count again.
+
+#### Scenario: A loop
+- **WHEN** a render key is written after each render, nine times, and then a script's key event and a trusted one arrive
+- **THEN** five requests are made, the address holds the last value, one error is logged, the script's event changes nothing and the trusted one renders the written address (`browser/test/urlState.renderWrite.test.mjs`: `history: a page that writes its render key after each render is rendered five times, then no more, said once`, and `api: ...`)
+
+#### Scenario: A visitor who goes on
+- **WHEN** a key event comes before each write, or the writes are 3 s apart
+- **THEN** every write renders (`browser/test/urlState.renderWrite.test.mjs`: `history: a visitor who goes on typing never trips the brake, nor do writes far apart`, and `api: ...`)
+
+#### Scenario: A navigation
+- **WHEN** the renders stopped and a link is followed
+- **THEN** a later write renders (`browser/test/urlState.renderWrite.test.mjs`: `history: a navigation starts the brake's count again`, and `api: ...`)
+
+#### Scenario: A slide show
+- **WHEN** a page sets its render key to the next slide about every three seconds, eight times
+- **THEN** every slide is shown (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a page that shows the next slide every three seconds is never stopped`, and `api: ...`)
+
+#### Scenario: Tried again
+- **WHEN** a held write is tried again nine times by the reset of a form
+- **THEN** no error is logged and, the reason gone, the page is rendered (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: only a new write counts for the brake, not one tried again`, and `api: ...`)
+
+#### Scenario: A mount that writes each time
+- **WHEN** a page's mount handler writes its render key after every render
+- **THEN** the page is requested five times and the console says once that it is rendered no more (`internal/browsercases` `TestRenderLoopStops`, build tag `e2e`)
+
+#### Scenario: A timer that is dropped each time
+- **WHEN** a timer of a second writes a key whose move is dropped each time
+- **THEN** the writes count and the brake stops them, said once (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a timer that writes a key under a true guard never asks: dropped, said once, then stopped by the brake`, and `api: ...`)
+
+#### Scenario: An effect of each page
+- **WHEN** each page shown runs an effect that writes its key
+- **THEN** five pages are asked for and one error is logged (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: an effect of each page that writes its key is stopped after five renders`, and `api: ...`)
+
+### Requirement: The note of a key a layout's frame counts
+`templstack generate -explain` SHALL say that a write of a render key renders
+the layouts too, and its JSON member `inLayout` SHALL be true, only where a
+layout of the page uses the key where its frame counts it: a Go read, a
+block's header or a use inside a block that is no marker, an argument of a
+shard or of a resource, the binding of a `select` or a `textarea`, a `class`
+or conditional attribute, a spread a Go function makes, or a component the
+generator does not read; itself, through a value derived from it or through a
+component it gives the signal to. A key a layout shows through markers the
+browser follows alone SHALL get no such note. The note of the write SHALL be
+conditional: `with its layouts, by the server, every State starting again,
+when the change alters what a layout renders from the key other than through
+a text, an attribute or an input that follows it`. Generation tells nothing
+of a `Set` on the server, of a form's outcome, or of a layout's component
+that calls `Use` itself.
+
+#### Scenario: Followed and counted uses
+- **WHEN** a layout uses one key in each of these ways: a text, an attribute, a class toggle, a bound text box, a bound checkbox, a derived value shown as text, a handler, a component that follows it and a reactive text inside a block; a statement, a component's argument, a resource's argument, a shard, an `if` header over the key and over a derived value, an `else if`, a block opted out with `templstack:static`, a read and an argument inside a block, a bound `select` and `textarea`, a `select` and a block in a component, a `class`, a conditional attribute, a spread of a Go function and a component written in Go
+- **THEN** `inLayout` is false for the keys of the first nine and true for the others (`internal/templgen` `TestLayoutFrameCountsAKey`)
+
+#### Scenario: A shared handle
+- **WHEN** a page and its layouts share a key through a handle that the layouts only follow, and in another tree one that the layout reads
+- **THEN** `inLayout` is false for the first and true for the second (`internal/templgen` `TestSharedKeyLayoutWrites`, `TestPageWritesLayoutKey`)
+
+#### Scenario: The note of a write
+- **WHEN** `-explain` notes a write of a key with `inLayout` true and of one without
+- **THEN** the first ends its cost with the conditional words about the layouts and the second says nothing of them (`cmd/templstack` `TestRenderKeyWriteNotes`)
+
+#### Scenario: A layout's box that only shows the key
+- **WHEN** `-explain=all` reads `examples/page_modes`, whose layout shows the report's key through its bound box alone
+- **THEN** the note of that write says nothing of the layouts (`cmd/templstack` `TestExamplesExplainAll`)

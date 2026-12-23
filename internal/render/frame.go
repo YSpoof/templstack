@@ -9,10 +9,10 @@ import (
 // The frame of a page render (ui.PageRegion) is what a navigation that
 // replaces the page region alone keeps: everything outside the region. Its
 // digest covers what the server rendered, except the spans the browser
-// keeps current by itself, which a render notes as cuts: the digest takes
-// a cut's stand-in in place of its span. A layout's live shard is one: its
-// start comment counts without its generation, its content and what the
-// content captures not at all (opaque).
+// keeps current by itself (live.go), which a render notes as cuts: the
+// digest takes a cut's stand-in in place of its span. A layout's live shard
+// is one: its start comment counts without its generation, its content and
+// what the content captures not at all (opaque).
 
 // A Span is the part doc[Start:End] of a page render that the frame digest
 // takes With in place of.
@@ -244,11 +244,12 @@ func (rc *Context) InFrame() bool {
 	return rc != nil && rc.regionDepth == 0 && rc.opaque == 0
 }
 
-// Cutting reports whether the frame digest may leave out what rc writes
-// now: it is part of the frame (InFrame), and the render names its
-// visitor (NamedVisitor). A page of no named visitor counts every byte of
-// its frame, as two such pages count as one visitor's. The callers of
-// Opaque, NoteCut and MarkLive's effects ask it.
+// Cutting reports whether the frame digest may leave out live content rc
+// writes now, which may be one visitor's: it is part of the frame
+// (InFrame), and the render names its visitor (NamedVisitor). A page of no
+// named visitor counts it, as two such pages count as one visitor's. The
+// caller of Opaque asks it; a marker's span asks Followed, which leaves URL
+// state out for any page, and a block's body FollowedLive.
 func (rc *Context) Cutting() bool {
 	return rc.InFrame() && rc.NamedVisitor
 }
@@ -266,8 +267,8 @@ func (rc *Context) Opaque(render func() error) error {
 	return render()
 }
 
-// NoteCut records c for the frame digest; the caller asked Cutting: a
-// span inside the region or inside an opaque one is left out already.
+// NoteCut records c for the frame digest; the caller asked Cutting or
+// Followed: a span inside the region or inside an opaque one is left out already.
 func (rc *Context) NoteCut(c Cut) {
 	rc.cuts = append(rc.cuts, c)
 }

@@ -159,6 +159,9 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackPage(templstackMux, "GET /plain", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PlainPage()))
 	}, nil)))
+	templstackPage(templstackMux, "GET /report", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Report()))
+	}, nil)))
 	templstackPage(templstackMux, "GET /tool", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(Tool()))
 	}, nil)))
@@ -311,15 +314,17 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/about",
 		"/list",
 		"/plain",
+		"/report",
 		"/tool",
 	},
 	Imports: []string{},
 	Views: map[string]string{
-		"/about": "github.com/yspoof/templstack/examples/page_modes.About",
-		"/list":  "github.com/yspoof/templstack/examples/page_modes.ListPage",
-		"/plain": "github.com/yspoof/templstack/examples/page_modes.PlainPage",
-		"/tool":  "github.com/yspoof/templstack/examples/page_modes.Tool",
-		"/{$}":   "github.com/yspoof/templstack/examples/page_modes.Home",
+		"/about":  "github.com/yspoof/templstack/examples/page_modes.About",
+		"/list":   "github.com/yspoof/templstack/examples/page_modes.ListPage",
+		"/plain":  "github.com/yspoof/templstack/examples/page_modes.PlainPage",
+		"/report": "github.com/yspoof/templstack/examples/page_modes.Report",
+		"/tool":   "github.com/yspoof/templstack/examples/page_modes.Tool",
+		"/{$}":    "github.com/yspoof/templstack/examples/page_modes.Home",
 	},
 	Modes: map[string]templstackui.PageMode{
 		"/plain": templstackui.CSROff,

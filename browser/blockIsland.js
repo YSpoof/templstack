@@ -14,7 +14,7 @@ import { storedState, untracked } from "./reactive.js";
 import { encodeArgument, encodeValue, own, parseValueType, signalInfo } from "./wire.js";
 import { readShardMarker } from "./shardMarker.js";
 import { isShardName } from "./policy.js";
-import { bindSignal, isStateKey, readFlag, readQuery, sameValue, sharedOf } from "./urlState.js";
+import { bindSignal, isStateKey, put, readFlag, readQuery, sameValue, sharedOf } from "./urlState.js";
 import { bindStorage, isStorageKey, storageKinds, storedOf } from "./storageState.js";
 
 /**
@@ -123,6 +123,9 @@ export const viewSlots = (ctx, url = null) => {
     },
   };
 
+  /** snapshots returns the snapshots the render declared, key -> [TYPE, VALUE], as the server's table holds them. */
+  slots.snapshots = () => new Map([...bindings].filter(([, [kind]]) => kind === "s").map(([s, [, key]]) => [key, entryOf(s, 0).slice(1, 3)]));
+
   /**
    * bind registers the view's bindings with ctx, the context its region
    * binds with, before its markers bind, as a server region's entries do:
@@ -144,17 +147,17 @@ export const viewSlots = (ctx, url = null) => {
       // The view rendered s's own value: URL state's is the address's, which
       // the page's signal takes; a snapshot's bindings write the page's on
       // their first run (wire.js readsKept).
-      if (binding[0] === "q") shared.set(untracked(() => s.value()));
+      if (binding[0] === "q") put(shared, untracked(() => s.value()));
       else if (storage) storedState(s);
       else if (!sameValue(s, shared)) ctx.redeclaration?.kept.add(s);
-      s.set(untracked(() => shared.value()));
+      put(s, untracked(() => shared.value()));
       own(ctx, () => {
         const v = shared.value();
-        untracked(() => s.set(v));
+        untracked(() => put(s, v));
       }, `${storage ? "stored" : "shared"} ${binding[1]}`);
       own(ctx, () => {
         const v = s.value();
-        untracked(() => shared.set(v));
+        untracked(() => put(shared, v));
       }, `${storage ? "stored" : "shared"} ${binding[1]}`);
     }
   };

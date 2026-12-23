@@ -14,6 +14,7 @@ func init() {
 		"github.com/yspoof/templstack/internal/coherence/pages/view.ChoicesPage":          "6b4cad12",
 		"github.com/yspoof/templstack/internal/coherence/pages/view.CompReads":            "30dc8ac9",
 		"github.com/yspoof/templstack/internal/coherence/pages/view.ComponentBlocks":      "e266e2d9",
+		"github.com/yspoof/templstack/internal/coherence/pages/view.DerivedForms":         "391ec2ea",
 		"github.com/yspoof/templstack/internal/coherence/pages/view.DerivedHidden":        "26341ce8",
 		"github.com/yspoof/templstack/internal/coherence/pages/view.Echoes":               "d1b2cabd",
 		"github.com/yspoof/templstack/internal/coherence/pages/view.EffectsReads":         "95dcb973",

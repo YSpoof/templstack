@@ -101,7 +101,7 @@ const filled = (doc, html) => {
  * installed. options: views, the pages.js export (null for none); slash,
  * its export slash (the tree's addresses end in a slash); module,
  * what the import of the view gives (an Error rejects it); post(path,
- * request), the answer to a page data request, undefined for the server's
+ * request), the answer to a page data request, null for none, undefined for the server's
  * (the frame document, or the full page for another frame); a page's
  * answer "region [PATH, HTML]" is the page of PATH whose region holds HTML,
  * "raw TEXT" a document of TEXT alone, no page; reads(path), the table's resource results of path's page;
@@ -136,7 +136,9 @@ export const setup = async (t, { module = viewRegion, views = { "/{}": nameOf(mo
   const answer = (path, request) => {
     if (request.init.method !== "POST") return options.answer?.(path, request);
     const same = request.init.headers["X-Templstack-Frame"] === (path.startsWith("/c") ? "frame2" : "frame1");
-    return post(path, request) ?? (same ? [200, "text/html", `view ${path}`, "", { "X-Templstack-View": "1" }] : [200, "text/html", path]);
+    const given = post(path, request);
+    if (given !== undefined) return given;
+    return same ? [200, "text/html", `view ${path}`, "", { "X-Templstack-View": "1" }] : [200, "text/html", path];
   };
   const s = await setupRegion(t, { ...options, extra, answer, navigation: { views: Promise.resolve(views), importView } });
   const { DOMParser } = globalThis;

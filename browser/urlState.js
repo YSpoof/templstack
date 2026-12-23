@@ -6,8 +6,9 @@
 
 import { documentOf } from "./appEvents.js";
 import { get } from "./dom.js";
-import { effect, untracked } from "./reactive.js";
+import { effect, sameValue as sameContent, settled, untracked } from "./reactive.js";
 import { reportSkipped } from "./signalTable.js";
+import { writer } from "./writer.js";
 import { check, decodeSignal, decodeValue, encodeValue, inScope, parseValueType, sameEncoded, signalInfo } from "./wire.js";
 
 /**
@@ -220,21 +221,30 @@ export const onlyUrlState = (destination, current, keys) => {
 /**
  * registries holds, per document, the bindings of the page on screen: per
  * kind one key space, key -> { signal, typeText, flag, render, initial,
- * shared, decls, stop }; per signal its one binding, "KIND KEY"; the
- * pending write's timer; the driver's replaceAddress (setAddressWriter);
- * the keys reported once.
+ * shared, decls, stop, by }, by the field that wrote URL state last or null
+ * (writer.js); per signal its one binding, "KIND KEY"; the
+ * pending write's timer; the driver's replaceAddress (setAddressWriter); what
+ * takes the moves (setMover);
+ * the keys reported once; the address the document had before any write
+ * (firstAddress).
  */
 const registries = new WeakMap();
 
 const registryOf = (document) => {
   if (!registries.has(document)) {
-    const registry = { keys: { q: new Map(), s: new Map() }, bound: new WeakMap(), timer: null, writer: null, reported: new Set() };
+    const registry = { keys: { q: new Map(), s: new Map() }, bound: new WeakMap(), timer: null, writer: null, mover: null, reported: new Set(), address: get(document, "defaultView")?.location?.href };
     registries.set(document, registry);
     // A write still waiting when the page is left goes out first.
     get(document, "defaultView")?.addEventListener("pagehide", () => flushWrites(document));
   }
   return registries.get(document);
 };
+
+/**
+ * firstAddress returns the address the server rendered document for: the one
+ * it had when its first binding was made, before a write changed it.
+ */
+export const firstAddress = (document) => new URL(registryOf(document).address ?? get(document, "defaultView").location.href);
 
 const scalarTypes = ["t", "i", "f", "b"];
 
@@ -308,23 +318,27 @@ export const bindSignal = (s, binding, ctx) => {
       return sharedOf.get(s) ?? s;
     }
     const shared = words.includes("shared");
-    const decl = { render: words.includes("render") };
+    const decl = { render: words.includes("render"), page: ctx.page };
     let entry = registry.keys[kind].get(key);
     if (entry === undefined) {
       // initial: URL state's default; a snapshot's value when bound, which a
       // restore leaves alone once it changed (snapshot.js).
       entry = { signal: s, typeText, flag, render: false, initial: kind === "q" ? decodeValue(parseValueType(typeText), initial) : untracked(() => s.value()), initialText: JSON.stringify(initial), shared, decls: new Set() };
       registry.keys[kind].set(key, entry);
-      if (kind === "q") entry.stop = writeBack(document, registry, s, key);
+      if (kind === "q") {
+        watchWrites(registry, key, entry, s);
+        entry.stop = writeBack(document, registry, s, key);
+      }
     } else {
       check(shared && entry.shared && entry.typeText === typeText && entry.flag === flag && entry.initialText === JSON.stringify(initial), `${name} is bound to another signal: ${shareHint}`);
       sharedOf.set(s, entry.signal);
+      if (kind === "q") watchWrites(registry, key, entry, s);
       // The joining markup was rendered with s's value. URL state's is the
       // address's, the truth: the entry takes it now, before the region's
       // bindings run, as applyUrl would after them. Where a snapshot's
       // entry differs, its bindings write on their first run (wire.js
       // readsKept).
-      if (kind === "q") entry.signal.set(untracked(() => s.value()));
+      if (kind === "q") put(entry.signal, untracked(() => s.value()));
       else if (!sameValue(s, entry.signal)) ctx.redeclaration?.kept.add(entry.signal);
     }
     registry.bound.set(s, name);
@@ -338,12 +352,54 @@ export const bindSignal = (s, binding, ctx) => {
   return s;
 };
 
+/** plainSet holds the set of each signal watchWrites watches: what the runtime itself writes. */
+const plainSet = new WeakMap();
+
+/** put gives s, a signal of URL state or any other, value as the runtime: a navigation's, a page's, no one's write. */
+export const put = (s, value) => (plainSet.get(s) ?? s.set)(value);
+
+/**
+ * watchWrites tells what a write of s, the signal of entry of key or one a
+ * view mirrors it with (sharedOf), is (writer.js): one of a render key that
+ * is not typed is a move, which the mover of registry takes (setMover); any
+ * other is made, entry.by the field that wrote it, whose effects run later.
+ */
+const watchWrites = (registry, key, entry, s) => {
+  const { set } = s;
+  plainSet.set(s, set);
+  s.set = (next) => {
+    const { typing, ...by } = writer();
+    const moves = typing === null && entry.render && registry.keys.q.get(key) === entry;
+    if (moves && registry.mover?.({ key, entry, signals: new Set([entry.signal, s]), next, ...by }) === true) return;
+    if (!sameContent(untracked(() => settled(s)), next)) entry.by = typing;
+    set(next);
+  };
+};
+
+/**
+ * setMover gives the moves of document (navigateMove.js) take(write), which
+ * takes a write of a render key that is a move and says whether it did: it
+ * does not where pages are not shown in place.
+ */
+export const setMover = (document, take) => {
+  registryOf(document).mover = take;
+};
+
+/** settledOf returns the settled value of the key entry e binds (reactive.js settled): never one a handler only attempts. */
+export const settledOf = (e) => untracked(() => settled(e.signal));
+
+/**
+ * writtenBy returns the field that wrote URL state key last (writer.js: an
+ * element, or bound), null for anything else.
+ */
+export const writtenBy = (document, key) => stateSignals(document, "q").get(key)?.by ?? null;
+
 /**
  * sameValue reports whether signals a and b, of one type, hold equal values.
  */
 export const sameValue = (a, b) => {
   const { type } = signalInfo.get(a);
-  return sameEncoded(encodeValue(type, untracked(() => a.value())), encodeValue(type, untracked(() => b.value())));
+  return sameEncoded(encodeValue(type, untracked(() => settled(a))), encodeValue(type, untracked(() => settled(b))));
 };
 
 /**
@@ -406,13 +462,64 @@ export const bindTableKeys = (ctx, region = false) => {
 export const stateKeys = (document) => [...(registries.get(document)?.keys.q ?? [])].filter(([, e]) => !e.render).map(([key]) => key);
 
 /**
- * applyUrl sets every URL-state signal of the page on screen from url, its
+ * valueAt returns the value of URL state key, bound by entry e, at url: its
  * initial value where url holds none or one not of its form; a presence
  * flag by readFlag.
  */
-export const applyUrl = (document, url) => {
+const valueAt = (url, key, e) => {
   const query = url.search.slice(1);
-  for (const [key, e] of registries.get(document)?.keys.q ?? []) e.signal.set(e.flag ? readFlag(query, key) : readQuery(query, key, e.typeText, e.initial));
+  return e.flag ? readFlag(query, key) : readQuery(query, key, e.typeText, e.initial);
+};
+
+/**
+ * sameAt reports whether URL state key, bound by entry e, has one value at
+ * the addresses a and b.
+ */
+export const sameAt = (a, b, key, e) => sameText(e, valueAt(a, key, e), valueAt(b, key, e));
+
+/** rendersAs reports whether the page of the address url was rendered with value for URL state key, bound by entry e. */
+export const rendersAs = (url, key, e, value) => sameText(e, valueAt(url, key, e), value);
+
+/** sameText reports whether a and b, values of entry e's type, travel alike. */
+const sameText = ({ typeText }, a, b) => valueText(typeText, a) === valueText(typeText, b);
+
+/**
+ * applyUrl sets every URL-state signal of the page on screen from url
+ * (valueAt).
+ */
+export const applyUrl = (document, url) => {
+  for (const [key, e] of registries.get(document)?.keys.q ?? []) put(e.signal, valueAt(url, key, e));
+};
+
+/**
+ * behind returns the render keys of the page on screen, rendered for the
+ * address rendered, of which the address written since holds another value.
+ */
+export const behind = (document, rendered, written) => [...stateSignals(document, "q")].filter(([key, e]) => e.render && !sameAt(rendered, written, key, e)).map(([key]) => key);
+
+/**
+ * noteLive returns what a render of the page on screen asked for at the
+ * address url would take back: the values of the URL-state signals that ran
+ * ahead of url (the visitor typed on), and, but for a move, those of the
+ * snapshots, with the value the page was rendered with. restoreLive gives
+ * them to the bindings of the page shown then, whose writes the URL state's
+ * changes cause: a snapshot's only where that page was rendered with the
+ * same value, which tells that the same thing is edited. Another record's
+ * page keeps its own (renderHold.js holds a render back that would lose an
+ * edited one).
+ */
+export const noteLive = (document, url, move) => {
+  const noted = (kind, live) => [...stateSignals(document, kind)].map(([key, e]) => ({ kind, key, value: settledOf(e), by: e.by, e })).filter(live);
+  return [...noted("q", ({ key, e, value }) => !sameText(e, value, valueAt(url, key, e))), ...noted("s", () => !move)];
+};
+
+export const restoreLive = (document, live) => {
+  for (const { kind, key, value, by, e: was } of live) {
+    const e = stateSignals(document, kind).get(key);
+    if (e?.typeText !== was.typeText || (kind === "s" && !sameContent(e.initial, was.initial))) continue;
+    put(e.signal, value);
+    e.by = by;
+  }
 };
 
 // ---------------------------------------------------------------------------
@@ -447,24 +554,24 @@ const schedule = (document, registry) => {
     registry.missed = true;
     return;
   }
+  registry.changed ??= Date.now();
   clearTimeout(registry.timer);
   const wait = Math.max(queryWriteDelay, (registry.lastWrite ?? -Infinity) + queryWriteGap - Date.now());
   registry.timer = setTimeout(() => write(document, registry), wait);
 };
 
 /**
- * write replaces the address with the URL state's current values: a value
- * equal to the initial one removes its key, one over the limit is not
- * written (reported once) and its pair stays as it is; a presence flag is
- * written by writeFlag.
+ * addressOf returns the address with the URL state's current values, those
+ * of values (key -> value) instead of theirs: a value equal to the initial
+ * one removes its key, one over the limit is not written (reported once)
+ * and its pair stays as it is; a presence flag is written by writeFlag.
  */
-const write = (document, registry) => {
-  registry.timer = null;
-  const window = get(document, "defaultView");
-  const url = new URL(window.location.href);
+export const addressOf = (document, values = new Map()) => {
+  const registry = registryOf(document);
+  const url = new URL(get(document, "defaultView").location.href);
   let query = url.search.slice(1);
   for (const [key, e] of registry.keys.q) {
-    const value = untracked(() => e.signal.value());
+    const value = values.has(key) ? values.get(key) : settledOf(e);
     if (e.flag) {
       query = writeFlag(query, key, value);
       continue;
@@ -476,6 +583,16 @@ const write = (document, registry) => {
     else query = writeQuery(query, key, encoded);
   }
   url.search = query === "" ? "" : `?${query}`;
+  return url;
+};
+
+/** write replaces the address with addressOf. */
+const write = (document, registry) => {
+  registry.timer = null;
+  registry.writtenChange = registry.changed ?? Date.now();
+  registry.changed = null;
+  const window = get(document, "defaultView");
+  const url = addressOf(document);
   if (url.href === window.location.href) return;
   registry.lastWrite = Date.now();
   try {
@@ -487,6 +604,9 @@ const write = (document, registry) => {
     reportOnce(registry.reported, "URL state not written: the browser refused the address", error);
   }
 };
+
+/** changedAt returns when the first change that the last write wrote was made. */
+export const changedAt = (document) => registryOf(document).writtenChange ?? -Infinity;
 
 /**
  * flushWrites makes a waiting write at once: a navigation starts, or the

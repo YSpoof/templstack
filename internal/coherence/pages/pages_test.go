@@ -151,6 +151,11 @@ var paths = []string{
 	// A derived value over a resource that only a block over state shows,
 	// closed and open (derivedhidden.templ).
 	"/derivedhidden", "/derivedhidden?shown=true",
+	// Values derived from a form and from an instance of it, fresh and
+	// after a failed submission of each (derivedforms.templ).
+	"/derivedforms",
+	"POST /derivedforms?_form=pages.profile Name=&Role=user",
+	"POST /derivedforms?_form=pages.profile&_key=x+y Name=&Role=boss",
 	// An Effect's value over a read with an argument from state, and a
 	// leave guard's condition over a read (effectsreads.templ).
 	"/effectsreads",

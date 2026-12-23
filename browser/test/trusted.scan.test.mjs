@@ -65,6 +65,7 @@ const computed = {
   ],
   "carryView.js": ["call(el, method);"], // opening: show or showModal
   "current.js": ["setAttribute(el, name, value);"], // setMark: the runtime's marks, constants
+  "entered.js": ["for (const name of given) if (hasAttribute(el, name)) setAttribute(fresh, name, getAttribute(el, name));"], // given: constants, on an input never put in the page
   "handlers.js": ["view[name] = () => {", "view[name] = () => {", "view[name] = () => {"], // functions of a plain object: geometry's names, then pointer's, then the modifier keys
   "keep.js": ["else if (getAttributeNS(to, null, name) !== value) setAttributeNS(to, null, name, value);"], // Keep's names: class, hidden, open, aria-*, data-*
   "liveConnection.js": ["else setAttribute(root, stateAttribute, state);"], // a constant
@@ -268,6 +269,8 @@ test("the guards the computed writes rely on still hold", () => {
   // handlers.js: the view's functions are named by two constant lists.
   const handlers = source("handlers.js");
   assert.ok(handlers.includes("for (const name of geometry) {") && handlers.includes("for (const name of pointer) {"));
+  // entered.js: the attributes that give an input its value.
+  assert.ok(source("entered.js").includes('const given = ["type", "min", "max", "step", "multiple", "value", "checked"];'));
   // bind.js: a reactive attribute passes mayBind, which refuses on...; a
   // form property is one of formProperties' names.
   const bind = source("bind.js");

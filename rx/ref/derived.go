@@ -9,7 +9,8 @@ import (
 
 // DerivedRef is rx.Derived for generated code: ref is the reference of the
 // translated expression that computes the value in the browser, and
-// captures are that expression's captures, in its parameter order. It
+// captures are that expression's captures, in its parameter order, a form
+// among them converted as every marker converts it (formCaptures). It
 // panics on a capture of another render: the derived entry would carry its
 // identity, nested where the markers' own check does not look.
 func DerivedRef[T any](ctx context.Context, ref string, value T, captures ...any) rx.Computed[T] {
@@ -23,6 +24,6 @@ func DerivedRef[T any](ctx context.Context, ref string, value T, captures ...any
 		panic("rx.Derived " + ref + ": " + err.Error())
 	}
 	c := rx.Derived(ctx, value)
-	link.SetDerived(c, ref, captures)
+	link.SetDerived(c, ref, formCaptures(ctx, captures))
 	return c
 }

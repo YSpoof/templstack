@@ -113,6 +113,11 @@ func keepnavServer() http.Handler {
 	mux.Handle(ui.AssetsPath+"pages.js", script(`export default ["/keep/{}/one","/keep/{}/two"];`))
 	mux.Handle("/e2e/recorder.js", script(recorder))
 	mux.Handle("/e2e/keepnav.js", script(keepnavDriver))
+	// A beat of real time for the driver's waits on the audio element.
+	mux.HandleFunc("/e2e/beat", func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(25 * time.Millisecond)
+		w.WriteHeader(http.StatusNoContent)
+	})
 	wav := silentWav(2)
 	mux.HandleFunc("/e2e/tone.wav", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeContent(w, r, "tone.wav", time.Time{}, bytes.NewReader(wav))

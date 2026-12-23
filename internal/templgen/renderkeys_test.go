@@ -15,8 +15,9 @@ import (
 // outside every block, a value a function literal captures) is a render
 // key: the server writes its Query call as templstackref.RenderKey(...) and
 // the view passes true to $.query; a key read only where the browser
-// follows it is not. A Set of a render key warns, and so does a resource
-// read outside every block whose argument reads other state.
+// follows it is not. A Set of a render key warns of nothing: the page is
+// rendered again (RenderKey.Writes); a resource read outside every block
+// whose argument reads other state warns.
 func TestRenderKeys(t *testing.T) {
 	files, warnings := generateIn(t, NewRun(), "testdata/renderkeys/kit", "testdata/renderkeys")
 	src := string(files["app_templ.go"])
@@ -54,7 +55,7 @@ func TestRenderKeys(t *testing.T) {
 // name in a block that stops, are not; a handler's literal also called in
 // a statement is. A page's view
 // marks the same keys as its server. A field bound to a render key warns
-// (renderkeys.golden).
+// of nothing (renderkeys.golden).
 func TestRenderKeyUses(t *testing.T) {
 	files, _ := generateIn(t, NewRun(), "testdata/renderkeys/kit", "testdata/renderkeys")
 	src := string(files["uses_templ.go"])
@@ -83,8 +84,8 @@ func TestRenderKeyUses(t *testing.T) {
 // a dialog opened by its address that an Effect follows; one also read with
 // Get in a statement is, and one read with Get in a Peek's receiver, and so
 // is a search's key whose Derived seeds a
-// State with Get in a component, whose binding warns with the way out of
-// a seed (renderkeys.golden). The generator lists each render key with
+// State with Get in a component, whose binding warns of nothing
+// (renderkeys.golden). The generator lists each render key with
 // the use that makes it one (RenderKeys).
 func TestRenderKeyPeek(t *testing.T) {
 	g := NewRun()
@@ -120,8 +121,8 @@ func TestRenderKeyPeek(t *testing.T) {
 // component that reads it in a statement, read in a statement, given to a
 // helper, to a component of another package or to a struct's field is a
 // render key, and so is a presence flag read in a statement: each wrapped on
-// the server, listed with its use (RenderKeys) and warned at a Set through
-// the parameter it lands in (renderkeys.golden); one given to a component
+// the server, listed with its use (RenderKeys), and with a Set through the
+// parameter it lands in as its write; one given to a component
 // that shows it in a text is not (a Query in markup is refused).
 func TestRenderKeyInline(t *testing.T) {
 	g := NewRun()

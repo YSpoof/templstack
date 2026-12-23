@@ -8,6 +8,7 @@
 import { call, get, has } from "./dom.js";
 import { isNotYet, stoppedWaiting } from "./reactive.js";
 import { textOf } from "./refs.js";
+import { continued } from "./writer.js";
 
 /**
  * awaitRun awaits promise for run, the run of a handler, a trigger or an
@@ -17,12 +18,16 @@ import { textOf } from "./refs.js";
  * (disposed: reportFailure reports nothing), so code after the wait never
  * navigates, dispatches, writes or acts on an element for a page that was
  * left. Every browser call that translated code awaits must go through it;
- * browser/test/handler.pagebounds.test.mjs pins them.
+ * browser/test/handler.pagebounds.test.mjs pins them. The code after it is
+ * still of its run (writer.js continued).
  */
-export const awaitRun = async (run, promise) => {
-  const value = await promise;
-  if (run.timers.owner.disposed) throw Object.assign(new Error("templstack: the run's page part was released"), { disposed: true });
-  return value;
+export const awaitRun = (run, promise) => {
+  const awaited = async () => {
+    const value = await promise;
+    if (run.timers.owner.disposed) throw Object.assign(new Error("templstack: the run's page part was released"), { disposed: true });
+    return value;
+  };
+  return continued(awaited());
 };
 
 /**

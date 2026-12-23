@@ -18,8 +18,8 @@
 
 import { noteView, restoreView } from "./carryView.js";
 import { untracked } from "./reactive.js";
-import { readFlag, readQuery, stateSignals, withoutUrlState } from "./urlState.js";
-import { encodeValue, parseValueType, registryKey, sameEncoded, seedKeys, signalInfo, varied } from "./wire.js";
+import { sameAt, stateSignals, withoutUrlState } from "./urlState.js";
+import { encodeValue, registryKey, sameEncoded, seedKeys, signalInfo, varied } from "./wire.js";
 
 /**
  * viewStates returns the States of a page region its view rendered, whose
@@ -43,40 +43,35 @@ export const viewStates = (signals) => {
 const order = (id) => Number(id.slice(2));
 
 /**
- * valueAt returns the value of URL state key, bound as entry says
- * (urlState.js stateSignals), at url, encoded.
- */
-const valueAt = (url, key, { typeText, flag, initial }) => {
-  const query = url.search.slice(1);
-  return JSON.stringify(encodeValue(parseValueType(typeText), flag ? readFlag(query, key) : readQuery(query, key, typeText, initial)));
-};
-
-/**
  * noteKeep returns what a navigation from the address from to the address
- * to keeps of region, the page region on screen of document (region.js
- * regionOf), before its swap: null unless both name the same page (equal
- * without the page's URL state) with another value of some key, and the
- * region's States are known. Else { states, signals, changed, known, view,
+ * to, or a render of the page again for to, which a write of a render key
+ * made (from is to then), keeps of region, the page region on screen of
+ * document (region.js regionOf), before its swap: null unless both name the
+ * same page (equal without the page's URL state), another value of some key
+ * was asked for, and the region's States are known. rendered is the address
+ * the page on screen was rendered for: what changed of a render key is told
+ * from it, since the seeds read its value there, of any other from from. Else { states, signals, changed, known, view,
  * page, noted, dev }: the region's States, the signal of each the registry
  * holds by identity, the keys whose value changed, the keys the page binds,
  * the open dialogs and the focus (carryView.js noteView, without the
  * scroll), the page for the development note and the pages of document
  * noted already, and dev.
  */
-export const noteKeep = (region, document, from, to, dev) => {
+export const noteKeep = (region, document, from, to, rendered, dev) => {
   if (region === null || (region.states ?? null) === null) return null;
   const entries = stateSignals(document, "q");
   const known = [...entries.keys()];
   if (from.origin !== to.origin || withoutUrlState(from, known) !== withoutUrlState(to, known)) return null;
-  const changed = new Set(known.filter((key) => valueAt(from, key, entries.get(key)) !== valueAt(to, key, entries.get(key))));
-  if (changed.size === 0) return null;
+  const differing = (since) => known.filter((key) => !sameAt(since(entries.get(key)), to, key, entries.get(key)));
+  const changed = new Set(differing((e) => (e.render ? rendered : from)));
+  if (changed.size === 0 && differing(() => from).length === 0) return null;
   const signals = new Map();
   for (const { id } of region.states) {
     const s = region.parent.signals.get(registryKey(id));
     if (signalInfo.has(s)) signals.set(id, s);
   }
   if (!noted.has(document)) noted.set(document, new Set());
-  return { states: region.states, signals, changed, known, view: noteView(document, false), page: to.pathname, noted: noted.get(document), dev };
+  return { states: region.states, signals, changed, known, view: noteView(document, { scroll: false }), page: to.pathname, noted: noted.get(document), dev };
 };
 
 /**

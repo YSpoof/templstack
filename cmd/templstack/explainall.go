@@ -88,7 +88,7 @@ func (c *command) explainAll(w io.Writer, asJSON bool) {
 				}
 				fmt.Fprintln(w)
 			}
-			printRenderKeys(w, page.RenderKeys)
+			printRenderKeys(w, page.RenderKeys, page.Verdict)
 		}
 		if asJSON {
 			continue

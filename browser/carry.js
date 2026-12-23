@@ -8,7 +8,7 @@
 import { call, get, getAttribute, localName } from "./dom.js";
 import { pendingWrites } from "./handlers.js";
 import { twoWayBindings } from "./model.js";
-import { sameValue, untracked } from "./reactive.js";
+import { sameValue, settled, untracked } from "./reactive.js";
 import { decodeValue, signalInfo } from "./wire.js";
 
 /**
@@ -64,7 +64,7 @@ export const carriedValues = (page) => {
   const server = serverValues();
   const carried = new Map();
   for (const [id, { kind, code, radioValue, root, pick }] of uniqueIds(page)) {
-    const value = pick(untracked(() => root.value()));
+    const value = pick(untracked(() => settled(root)));
     const initial = pick(server(root));
     if (sameValue(value, initial) || (kind === "radio" && value !== radioValue)) continue;
     carried.set(id, { kind, code, value, initial });

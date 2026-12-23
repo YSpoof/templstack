@@ -18,8 +18,8 @@ import { limitTimer } from "./policy.js";
  * under way, active() whether pages are shown in place, begin and end of
  * the pending marks, fetchPage, parse(page) the parsed page with its swap
  * decided, show, announce and reload. It returns refresh(go), slowed to one
- * a second; drop(), which forgets a refresh the brake holds back; and
- * abort(), which stops the one under way.
+ * a second; drop(), which forgets a refresh the brake holds back;
+ * abort(), which stops the one under way; and running(), whether one is.
  */
 export const createRefresh = (document, { busy, active, begin, end, fetchPage, parse, show, announce, reload }) => {
   const { location } = get(document, "defaultView");
@@ -94,5 +94,5 @@ export const createRefresh = (document, { busy, active, begin, end, fetchPage, p
   };
 
   const { ask, drop } = brake(refreshNow);
-  return { refresh: ask, drop, abort: () => refreshing?.abort() };
+  return { refresh: ask, drop, abort: () => refreshing?.abort(), running: () => refreshing !== null };
 };

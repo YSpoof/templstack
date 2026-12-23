@@ -6,7 +6,7 @@ import (
 	. "github.com/yspoof/templstack/rx"
 )
 
-// The warnings at a signal parameter (TestRenderKeyParamWarnings).
+// The writes at a signal parameter (TestRenderKeyParamWrites).
 
 //templstack:page
 templ BindParam() {
@@ -71,4 +71,22 @@ templ setsStates(s Signal[string]) {
 	{{ n := s.Get() }}
 	<input { Bind(s)... }/>
 	<button { on.Click(func() { s.Set("x") })... }>{ n }</button>
+}
+
+// Choices binds its key to each kind of field.
+//
+//templstack:page
+templ Choices() {
+	{{ c := Query(ctx, "choices", "") }}
+	{{ b := Query(ctx, "ticked", false) }}
+	{{ n, on := c.Get(), b.Get() }}
+	<select { Bind(c)... }>
+		<option value="x">x</option>
+	</select>
+	<input type="radio" { BindGroup(c, "x")... }/>
+	<input type="checkbox" { Bind(b)... }/>
+	<input type="search" { Bind(c)... }/>
+	<textarea { Bind(c)... }></textarea>
+	<input type="text" { Bind(c, Lazy)... }/>
+	<p hidden?={ on }>{ n }</p>
 }

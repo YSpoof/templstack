@@ -11,8 +11,8 @@
 
 import { get, has } from "./dom.js";
 import { pendingWrites } from "./handlers.js";
-import { untracked } from "./reactive.js";
-import { reportOnce, stateSignals } from "./urlState.js";
+import { sameValue } from "./reactive.js";
+import { reportOnce, settledOf, stateSignals } from "./urlState.js";
 import { decodeValue, encodeValue, parseValueType } from "./wire.js";
 
 /**
@@ -174,17 +174,49 @@ const write = (storage, entryKey, text, visitor) => {
 };
 
 /**
+ * snapshotLoss returns the first snapshot the visitor would lose by a render
+ * that replaces the part of the page of document whose owners mine accepts,
+ * as { key, signal }, or null: one that part alone declares (a layout that
+ * stays keeps its own) and whose value is not the one the page was rendered
+ * with. coming holds the snapshots of the page to show, key -> [TYPE,
+ * VALUE], where the render keeps those it renders with the same value as
+ * the page on screen; null where it keeps none (a move). It loses none that
+ * it renders with the value entered, one that was saved.
+ */
+export const snapshotLoss = (document, mine, coming) => {
+  for (const [key, e] of stateSignals(document, "s")) {
+    const now = settledOf(e);
+    if (keepsSnapshot(key, e, mine, coming) || sameValue(now, e.initial) || rendersWith(coming, key, e, now)) continue;
+    return { key, signal: e.signal };
+  }
+  return null;
+};
+
+/** keepsSnapshot reports whether such a render keeps the snapshot key of entry e, whatever its value. */
+export const keepsSnapshot = (key, e, mine, coming) => ![...e.decls].every((decl) => mine(decl.page)) || rendersWith(coming, key, e, e.initial);
+
+/** rendersWith reports whether coming renders the snapshot key of entry e with value. */
+const rendersWith = (coming, key, { typeText }, value) => {
+  const [type, encoded] = coming?.get(key) ?? [];
+  try {
+    return type === typeText && sameValue(decodeValue(parseValueType(type), encoded), value);
+  } catch {
+    return false; // the page's binding reports it
+  }
+};
+
+/**
  * storeSnapshot stores the real values of the page's snapshot signals for
  * the history entry entryKey at url, of build, for visitor; a page without
  * them, or whose tag is unknown, removes the entry's record. A record over
  * snapshotBytes is not stored and is reported once. A waiting write of the
  * focused field (Lazy, Debounce) is made first, as a handler makes it, so
- * the record holds what was typed. A storage that refuses the write is
+ * the record holds what was typed, but for a page that stays (stays). A storage that refuses the write is
  * reported once and left for memory.
  */
-export const storeSnapshot = (document, entryKey, url, build, visitor) => {
+export const storeSnapshot = (document, entryKey, url, build, visitor, stays = false) => {
   if (visitor === unknownVisitor) return;
-  if (has(document, "activeElement")) pendingWrites.get(get(document, "activeElement"))?.();
+  if (!stays && has(document, "activeElement")) pendingWrites.get(get(document, "activeElement"))?.();
   const window = get(document, "defaultView");
   try {
     storeIn(storageOf(window), document, entryKey, url, build, visitor);
@@ -202,7 +234,7 @@ const storeIn = (storage, document, entryKey, url, build, visitor) => {
     return;
   }
   const values = {};
-  for (const [key, e] of signals) values[key] = [e.typeText, encodeValue(parseValueType(e.typeText), untracked(() => e.signal.value()))];
+  for (const [key, e] of signals) values[key] = [e.typeText, encodeValue(parseValueType(e.typeText), settledOf(e))];
   const text = JSON.stringify({ build, url: recordUrl(url), visitor, values });
   if (text.length > snapshotBytes) {
     reportOnce(reported, `snapshot not stored: its record is longer than ${snapshotBytes} characters`);
@@ -237,7 +269,7 @@ export const restoreSnapshot = (document, entryKey, url, build, visitor, inPlace
   for (const [key, e] of signals) {
     const named = Object.hasOwn(values, key);
     if (inPlace) e.signal.set(named ? values[key] : e.initial);
-    else if (named && encoded(e, untracked(() => e.signal.value())) === encoded(e, e.initial)) e.signal.set(values[key]);
+    else if (named && encoded(e, settledOf(e)) === encoded(e, e.initial)) e.signal.set(values[key]);
   }
 };
 
@@ -289,7 +321,9 @@ const takeTraversal = (document, url) => {
  *
  * - key() is the entry's key, null for none; forget() names none, for a
  *   page a document load replaces; moved(url) gives the entry the address
- *   a write of URL state made, which its record names.
+ *   a write of URL state made, which its record names; renewed() gives it
+ *   the record of the page a move just showed in it, whose values are no
+ *   more those of the page the entry had.
  * - shown(key, url, traversal) names the entry on screen after a page or
  *   an entry was shown; traversal: by back or forward, whose values are
  *   restored.
@@ -325,6 +359,9 @@ export const createEntry = (document, build, visitor) => {
     },
     moved(url) {
       if (entry !== null) entry.url = new URL(url);
+    },
+    renewed() {
+      if (entry !== null) storeSnapshot(document, entry.key, entry.url, build, visitor(), true);
     },
     shown,
     started,

@@ -24,6 +24,19 @@ const until = async (check, what) => {
   throw new Error(`timed out waiting for ${what}`);
 };
 
+// untilMedia is until for what the media element does on its own thread, in
+// real time: virtual time runs ahead while the page waits on timers only,
+// so on a loaded machine until's three seconds pass before a seek ends. A
+// request holds virtual time for as long as the server takes to answer it
+// (/e2e/beat: 25 ms), so this waits up to ten real seconds.
+const untilMedia = async (check, what) => {
+  for (let i = 0; i < 400; i++) {
+    if (check()) return;
+    await fetch("/e2e/beat", { cache: "no-store" });
+  }
+  throw new Error(`timed out waiting for ${what}`);
+};
+
 // navigated runs action and resolves once the next navigation in place is
 // shown, with the id of the page's content.
 const navigated = async (action) => {
@@ -70,9 +83,9 @@ try {
   panel.scrollTop = 30;
   await until(() => frameInput() !== null, "the frame's field");
   frameInput().value = "framed";
-  await until(() => tone.readyState >= 1, "the audio's metadata");
+  await untilMedia(() => tone.readyState >= 1, "the audio's metadata");
   tone.currentTime = 1.25;
-  await until(() => !tone.seeking, "the seek");
+  await untilMedia(() => !tone.seeking, "the seek");
   seen.loaded = true;
 
   const record = async (step) => {

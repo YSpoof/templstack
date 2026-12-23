@@ -13,22 +13,25 @@ export const busyDelay = 200; // ms
 
 /**
  * The count of each document: requests under way, the timer of the mark,
- * and the ends handed over to a navigation (handOver).
+ * the ends handed over to a navigation (handOver), the work among the
+ * requests (countRequest) by its end, and what is told of its ends (onWork).
  */
-const counts = new WeakMap(); // document -> { count, timer, handed }
+const counts = new WeakMap(); // document -> { count, timer, handed, work, told }
 
 const stateOf = (doc) => {
   let state = counts.get(doc);
-  if (state === undefined) counts.set(doc, (state = { count: 0, timer: null, handed: new Set() }));
+  if (state === undefined) counts.set(doc, (state = { count: 0, timer: null, handed: new Set(), work: new Map(), told: new Set() }));
   return state;
 };
 
 /**
  * countRequest counts one request of the page of node, a document or a node
  * in it, from now. It returns the function that ends the count; calling it
- * again does nothing.
+ * again does nothing. owner is given for work of the visitor's, a procedure
+ * call or a form's submission with its uploads: the part of the page whose
+ * release aborts it, with name, what development mode calls it (workOf).
  */
-export const countRequest = (node) => {
+export const countRequest = (node, owner = null, name = "") => {
   const doc = documentOf(node);
   const state = stateOf(doc);
   if (state.count++ === 0) {
@@ -43,13 +46,28 @@ export const countRequest = (node) => {
     if (ended) return;
     ended = true;
     state.handed.delete(end);
+    if (state.work.delete(end)) for (const fn of [...state.told]) fn();
     if (--state.count > 0) return;
     clearTimeout(state.timer);
     state.timer = null;
     const root = get(doc, "documentElement");
     if (root !== null) clearMark(root, busyAttribute, "");
   };
+  if (owner !== null) state.work.set(end, { owner, name });
   return end;
+};
+
+/**
+ * workOf returns the names of the work of doc under way (countRequest) that
+ * belongs to a part of the page counts(owner) accepts.
+ */
+export const workOf = (doc, counts) => [...stateOf(doc).work.values()].filter(({ owner }) => counts(owner)).map(({ name }) => name);
+
+/** onWork calls fn at the end of each work of doc; it returns what stops it. */
+export const onWork = (doc, fn) => {
+  const { told } = stateOf(doc);
+  told.add(fn);
+  return () => told.delete(fn);
 };
 
 /**

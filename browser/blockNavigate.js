@@ -25,11 +25,12 @@ import { mergeViewHead } from "./viewHead.js";
  * an error marked unlisted, which names it, before it is read, so it asks
  * the server for nothing. url is the destination's, whose query the view's
  * URL state starts from (blockIsland.js) and whose address its forms post to. It returns { prepared, live,
- * nodes, bind }: the region's context, prepared before the render
+ * nodes, bind, snapshots }: the region's context, prepared before the render
  * (region.js prepareRegion), whose owner owns what the captures made, the
  * live values the markers' @N name, the nodes rendered, and bind(ctx), which
  * registers the view's URL state, storage and snapshot signals with the
- * context the region binds with, before its markers. The view's head blocks, b.head, go into the
+ * context the region binds with, before its markers, and the snapshots it
+ * declared with their first values (blockIsland.js). The view's head blocks, b.head, go into the
  * answer's head region (viewHead.js mergeViewHead). On a throw, a read the
  * answer did not carry (a NotYet) included, the prepared owner is disposed; a
  * NotYet of a resource refreshed since stamp throws an error marked refreshed.
@@ -62,7 +63,7 @@ export const renderView = (document, { next, token }, key, payload, stamp, liste
     const nodes = parse(html, parent);
     for (const node of nodes) insertBefore(parent, node, coming.end);
     mergeViewHead(next, token, b.head ?? [], (markup) => parse(markup, null));
-    return { prepared, live: b.live, nodes, bind: slots.bind };
+    return { prepared, live: b.live, nodes, bind: slots.bind, snapshots: slots.snapshots() };
   } catch (error) {
     prepared.owner.dispose();
     // A refresh since the request was sent kept the answer's result out

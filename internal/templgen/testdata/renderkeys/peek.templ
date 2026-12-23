@@ -11,9 +11,9 @@ import (
 // Peeked peeks its keys: p1 in a State's seed, p3 in a helper's argument
 // there, p4 in a Derived read in a statement, which then follows nothing:
 // no render keys; p2 is peeked in a seed and read with Get in a statement:
-// a render key, and its Set warns. Only the signal Peek is called on is not
+// a render key, and its Set writes it. Only the signal Peek is called on is not
 // followed: p5, read with Get in the receiver's index, is a render key (its
-// Set warns); p6, peeked in the receiver's argument, is not.
+// Set writes it); p6, peeked in the receiver's argument, is not.
 //
 //templstack:page
 templ Peeked() {
@@ -37,7 +37,7 @@ templ Peeked() {
 }
 
 // Dialog opens a dialog by its address: the keys seed shown with Peek and
-// an Effect follows them: no render keys, and the Sets do not warn.
+// an Effect follows them: no render keys, and the Sets render nothing.
 //
 //templstack:page
 templ Dialog() {
@@ -52,7 +52,7 @@ templ Dialog() {
 
 // Search keeps the last settled view of a search bound to its key: v is
 // Derived from a resource read of the key, and Results seeds a State with
-// v.Get(): a render key, whose binding warns with the way out of a seed.
+// v.Get(): a render key, which the field writes.
 //
 //templstack:page
 templ Search() {

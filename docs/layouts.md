@@ -45,7 +45,13 @@ comment: its generation, its content and what only its content declares,
 captures or reads (state, forms, resource results, nested shards) do not
 count (`ui/shard.go` `writeShard`, `internal/render/frame.go`); nor do the
 values of live state where the browser follows them (Layouts fed by live
-data, below). A page that names no visitor counts every byte of its frame.
+data, below), which a page that names no visitor counts. On every page the
+value of URL state (`Query`, `QueryFlag`, a handle's `Use`) does not count
+where a marker the browser follows renders it, a text, an attribute, a toggle
+or the value of a bound input: its key and its initial value do. A block that
+reads URL state counts with its body, and so does every other use of it
+(`docs/urlstate.md`, "A layout and a change of its key", lists them;
+`internal/render/live.go`).
 
 A layout must place `{ children... }` where any content is valid: not
 directly in a `table`, `thead`, `tbody`, `tfoot`, `tr`, `colgroup` or
@@ -83,7 +89,9 @@ reads from the request (the session's user, a value the page function
 passed) makes the frame differ as soon as it changes: the change comes with a
 request (a form's redirect, a sign-in), whose answer replaces the body. A
 change of URL state alone fetches nothing (`docs/urlstate.md`) and keeps the
-layouts as they are, which shows what a fresh load shows for all of that.
+layouts as they are, which shows what a fresh load shows for all of that. One
+of a render key asks for the page, and keeps the layouts too unless they read
+the key where the frame counts it.
 
 The flash is the exception: `ui.Flashed` reads it once, so the next render of
 the same address shows none. A page whose render got a flash, in a layout or
@@ -96,6 +104,12 @@ flash is replaced: the body for a layout's, whose frame differs, the page
 region for the page's. A link to a fragment of the page moves within it and
 keeps it. A page without a flash is not affected. Nothing to write in the
 layout.
+
+A `ui.Form` in a layout without `ui.Action` writes the page's address into its
+`action`, so every navigation under that layout, also one that changes only the
+query, replaces the body. Give a layout's form a fixed `ui.Action`, whose
+function calls `cx.Stay` or `cx.Redirect`, or make it a procedure
+(`docs/forms.md`, "Where a form posts").
 
 The framework's own sessions (`ui.StartSession`, `ui.EndSession`) change the
 visitor's tag at sign-in and sign-out, so a change of visitor replaces the
@@ -113,8 +127,9 @@ handler loads as a document, `docs/redirects.md`).
 
 A page names its visitor when it carries a tag of the framework's session
 or of `ui.SnapshotVisitor`, and is not one a shared cache may keep (its tag
-is then `?`, every visitor's). Only such a page's frame leaves out what the
-browser keeps current: its layouts' live shards and live state. A page that
+is then `?`, every visitor's). Only such a page's frame leaves out what may be
+one visitor's: its layouts' live shards and live state (URL state, which is the
+address's, every page's leaves out). A page that
 names no visitor counts them as rendered, as two such pages count as one
 visitor's: a layout's live shard that shows "signed in as A" makes the frame
 differ for B, and the body is replaced.
@@ -135,7 +150,9 @@ framework's session is reported once.
 A layout that renders differently in any way (another nav item, a text read
 from the session, an `aria-current` it computed from the path, a signal's
 initial value) gives another digest, and the body is replaced with the
-server's new layout: correct by construction, no directive. Two exceptions,
+server's new layout: correct by construction, no directive. URL state a marker
+renders is no such difference: the browser sets it from the address after the
+swap. Two exceptions,
 on a page that names its visitor, are your declaration that the browser
 keeps something current: a layout's live shard, whose content does not
 count, and live state (`LiveState`), whose value does not count where the

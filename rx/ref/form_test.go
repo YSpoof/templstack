@@ -87,6 +87,37 @@ func TestFormCapture(t *testing.T) {
 	}
 }
 
+// TestDerivedFormCapture: a derived value over a form, or over an instance,
+// carries it as a marker does, with the errors the render shows, also
+// through a second derived value.
+func TestDerivedFormCapture(t *testing.T) {
+	outcome := func(key string) *render.FormOutcome {
+		return &render.FormOutcome{Name: "refForm.signup", Key: key, Errors: map[string]string{"Email": "is taken"}}
+	}
+	for _, c := range []struct {
+		form any
+		key  string // of the failed submission
+		want string
+	}{
+		{refSignup, "none", `["refForm.signup",{}]`},
+		{refSignup, "", `["refForm.signup",{"Email":"is taken"}]`},
+		{refSignup.At("7"), "", `["refForm.signup","7",{}]`},
+		{refSignup.At("7"), "7", `["refForm.signup","7",{"Email":"is taken"}]`},
+	} {
+		ctx := render.WithFormOutcome(renderCtx("/signup"), outcome(c.key))
+		d := ref.DerivedRef(ctx, "0000000b.1", ref.FormError(ctx, c.form, "Email"), c.form)
+		twice := ref.DerivedRef(ctx, "0000000b.2", d.Get()+d.Get(), d)
+		var buf bytes.Buffer
+		if err := ref.TextRef("0000000b.0", twice.Get(), twice).Render(ctx, &buf); err != nil {
+			t.Errorf("%s: %v", c.want, err)
+			continue
+		}
+		if got := buf.String(); !strings.Contains(got, `"=","0000000b.1",[`+c.want+`]`) {
+			t.Errorf("%q, want the capture %s", got, c.want)
+		}
+	}
+}
+
 // TestFormErrorUnknownField: a field name the form does not have, as a
 // shared component may pass in a variable, reads "" like a field without
 // an error; browser/test/form.test.mjs checks the browser's side.

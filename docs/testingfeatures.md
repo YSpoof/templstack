@@ -333,6 +333,10 @@ destination that renders with another head answers `204` with the build and
 no redirect, which `a.LoadsDocument()` reports (`Redirect()` and `Viewed()`
 stay false): the runtime then loads the address as a document, as `c.Get`
 does, and the short answer consumed nothing, so a flash waits for that load.
+It is also the request after a write of a render key (`docs/urlstate.md`,
+"Writing a render key"): what typing `x` into a box bound to `q` shows is
+`c.NavigateFrom(c.Get("/list"), "/list?q=x")`, or `c.ViewNavigate` for a page
+the browser renders.
 `LoadsDocument` also needs the body empty: a real connection drops a 204's
 body, but the test client's recorder keeps it, so page content written into
 the short answer is no "load as a document" answer, it shows.

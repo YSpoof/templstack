@@ -19,7 +19,7 @@ const links = [
   ["swapped", "/a?b=2&utm=x&f=1&a=1"],
   ["changed", "/a?b=3&utm=x&a=1"],
   ["foreign", "/a?a=1&b=2&utm=y"],
-  ["followed", "/a?a=1&utm=x&b=2&f=1"],
+  ["followed", "/a?f=1&b=2&utm=x&a=1"],
 ];
 const declare = (s) => {
   s.doc.body.appendChild(h("p", bound("title", "a.0", [[0, "i", "1", ["q", "a", "0", "render"]]])));
@@ -89,13 +89,13 @@ for (const [driver, setup] of [["history", history], ["api", api]]) {
     const s = await setup(t);
     await s.click("followed");
     await settle();
-    const a = s.current.owner.signals.get("0");
+    const f = s.current.owner.signals.get("2"); // a write of a render key renders the page
     for (const value of [0n, 1n]) {
-      a.set(value);
+      f.set(value);
       await settle();
       t.mock.timers.tick(queryWriteGap);
     }
-    assert.deepEqual([address(s), s.entries()], [`${origin}/a?utm=x&b=2&f=1&a=1`, 2]);
+    assert.deepEqual([address(s), s.entries()], [`${origin}/a?b=2&utm=x&a=1&f=1`, 2]);
     await s.back();
     await settle();
     assert.deepEqual([address(s), paths(s)], [`${origin}${path}`, []]);

@@ -1,0 +1,26 @@
+package boxes
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Layout holds a box bound to each key and a counter. It shows word through
+// markers alone, which its frame does not count (docs/layouts.md, "The
+// rule"), and reads plain in a statement too, which it counts.
+//
+//templstack:layout
+templ Layout() {
+	{{ w := word.Use(ctx) }}
+	{{ p := plain.Use(ctx) }}
+	{{ read := p.Get() }}
+	{{ count := State(ctx, 0) }}
+	<input id="word" type="search" { Bind(w)... }/>
+	<output id="layoutWord">{ w.Get() }</output>
+	<input id="plain" type="search" { Bind(p)... }/>
+	<output id="layoutPlain">{ read }</output>
+	<button type="button" id="count" { on.Click(func() { count.Set(count.Get() + 1) })... }>{ strconv.Itoa(count.Get()) }</button>
+	{ children... }
+}

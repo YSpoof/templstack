@@ -82,8 +82,8 @@ pages with a view: 2 of 3; marked: 0 (todo: 0)
 route tree examples/get_forms
 /about  github.com/yspoof/templstack/examples/get_forms.About  SSR+CSR
 /{$}  github.com/yspoof/templstack/examples/get_forms.Home  SSR+CSR
-  render key "q" (at examples/get_forms/app.templ:34:10): q.Get(), an argument of the resource read search.Get (at examples/get_forms/app.templ:36:32): a link, a GET form or a history move that changes it renders the page again
-  render key "page" (at examples/get_forms/app.templ:35:13): page.Get(), an argument of the resource read search.Get (at examples/get_forms/app.templ:36:41): a link, a GET form or a history move that changes it renders the page again
+  render key "q" (at examples/get_forms/app.templ:34:10): q.Get(), an argument of the resource read search.Get (at examples/get_forms/app.templ:36:32): a link, a GET form, a history move or a write that changes it renders the page again
+  render key "page" (at examples/get_forms/app.templ:35:13): page.Get(), an argument of the resource read search.Get (at examples/get_forms/app.templ:36:41): a link, a GET form, a history move or a write that changes it renders the page again
 pages with a view: 2 of 2; marked: 0 (todo: 0)
 route tree examples/handler_options
 /picked  github.com/yspoof/templstack/examples/handler_options.Picked  SSR+CSR
@@ -199,9 +199,15 @@ route tree examples/page_modes
 /list  github.com/yspoof/templstack/examples/page_modes.ListPage  SSR+CSR
 /plain  github.com/yspoof/templstack/examples/page_modes.PlainPage  SSR, csr=false: no runtime
   csrFalse  csr=false: the page loads no runtime (at examples/page_modes/plain.templ:9:1)
+/report  github.com/yspoof/templstack/examples/page_modes.Report  SSR+CSR
+  render key "q" (at examples/page_modes/report.templ:21:10): q.Get(), a read in a statement (at examples/page_modes/report.templ:23:13): a link, a GET form, a history move or a write that changes it renders the page again
+  note: Bind(q) (at examples/page_modes/app.templ:36:61) writes the render key "q": the page is rendered again, one request per change: for the page, or, under ui.ServerNavigation(false), for its data, which its view renders, at most one a second; Bind(q, Lazy) renders on Enter or blur
+  render key "own" (at examples/page_modes/report.templ:22:12): own.Get(), a read in a statement (at examples/page_modes/report.templ:23:23): a link, a GET form, a history move or a write that changes it renders the page again
+  note: own.Set (at examples/page_modes/report.templ:29:38) writes the render key "own": the page is rendered again, one request per change: for the page, or, under ui.ServerNavigation(false), for its data, which its view renders, at most one a second
+  note: Bind(own) (at examples/page_modes/report.templ:31:34) writes the render key "own": the page is rendered again, one request per change: for the page, or, under ui.ServerNavigation(false), for its data, which its view renders, at most one a second; Bind(own, Lazy) renders on Enter or blur
 /tool  github.com/yspoof/templstack/examples/page_modes.Tool  CSR, ssr=false: the browser renders the first load
 /{$}  github.com/yspoof/templstack/examples/page_modes.Home  SSR+CSR
-pages with a view: 4 of 5; marked: 0 (todo: 0)
+pages with a view: 5 of 6; marked: 0 (todo: 0)
   csrFalse  on 1 pages
 route tree examples/params
 /colors/{hex}  github.com/yspoof/templstack/examples/params/colors.Color  SSR: //templstack:server its parameter's UnmarshalText runs on the server only

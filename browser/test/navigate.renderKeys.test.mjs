@@ -8,10 +8,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bound, h } from "./fakeDom.mjs";
+import "./fakeDomExtra.mjs"; // the scrolling element
 import { start } from "./testStart.mjs";
 import { follow } from "../expr.js";
 import { origin, settle, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { page as apiPage, setup as setupApi } from "./navigateApiFake.mjs";
+import { bound as boundField, byField } from "../writer.js";
 import { queryWriteDelay } from "../urlState.js";
 
 // The answer of a page request: a page whose body class and title name the
@@ -122,21 +124,23 @@ for (const [driver, setup] of [["history", history], ["api", api]]) {
     assert.deepEqual([event.defaultPrevented, s.address(), paths(s), s.doc.body.getAttribute("class")], [true, `${origin}/a?page=4`, ["/a?page=4"], "/a?page=4"]);
   });
 
-  // Set of a render key (a bound field, a handler) writes the address and
-  // renders nothing: it is no navigation, so the field keeps its focus.
-  test(`${driver}: a change of a render key's signal writes the address and fetches nothing`, async (t) => {
+  // Set of a render key (a bound field, a handler) shows the page again for
+  // the address with it: no entry is added
+  // (urlState.renderWrite.test.mjs).
+  test(`${driver}: a change of a render key's signal shows the page again at its address`, async (t) => {
     const s = await setup(t);
     s.page.set(3n);
     await settle();
     t.mock.timers.tick(queryWriteDelay);
-    assert.deepEqual([s.address(), s.requests.length, s.entries()], [`${origin}/a?page=3`, 0, 1]);
+    await settle();
+    assert.deepEqual([s.address(), paths(s), s.entries(), s.doc.body.getAttribute("class"), s.window.loads], [`${origin}/a?page=3`, ["/a?page=3"], 1, "/a?page=3", []]);
   });
 
   // The write of a render key makes the entry another page's: back to it
   // from another page shows that page in place, not as a document.
   test(`${driver}: back to an entry whose render key a field wrote shows its page in place`, async (t) => {
     const s = await setup(t);
-    s.page.set(3n);
+    byField(boundField, () => s.page.set(3n));
     await settle();
     t.mock.timers.tick(queryWriteDelay);
     await follow("/b", {});
@@ -144,7 +148,7 @@ for (const [driver, setup] of [["history", history], ["api", api]]) {
     if (driver === "history") s.history.back();
     else await s.window.go({ url: "/a?page=3", navigationType: "traverse", key: "k0" });
     await settle();
-    assert.deepEqual([s.address(), s.window.loads, paths(s), s.doc.body.getAttribute("class")], [`${origin}/a?page=3`, [], ["/b", "/a?page=3"], "/a?page=3"]);
+    assert.deepEqual([s.address(), s.window.loads, paths(s), s.doc.body.getAttribute("class")], [`${origin}/a?page=3`, [], ["/a?page=3", "/b", "/a?page=3"], "/a?page=3"]);
   });
 
   // The page on screen after the write is the written address's: a change
@@ -152,14 +156,14 @@ for (const [driver, setup] of [["history", history], ["api", api]]) {
   test(`${driver}: after a field wrote a render key, a change of URL state alone ends a navigation under way`, async (t) => {
     const s = await setup(t, { answer: () => null });
     s.doc.body.appendChild(h("a", { href: "/a?page=3&add=", id: "add3" }));
-    s.page.set(3n);
+    byField(boundField, () => s.page.set(3n));
     await settle();
     t.mock.timers.tick(queryWriteDelay);
     follow("/b", {}).catch(() => {});
     await settle();
-    assert.equal(s.requests.length, 1);
+    assert.deepEqual([paths(s), s.requests[0].aborted], [["/a?page=3", "/b"], true], "the navigation stops the write's render");
     await s.click("add3");
     await settle();
-    assert.deepEqual([s.requests[0].aborted, s.address(), s.current.owner.signals.get("1").get()], [true, `${origin}/a?page=3&add=`, true]);
+    assert.deepEqual([s.requests[1].aborted, s.address(), s.current.owner.signals.get("1").get()], [true, `${origin}/a?page=3&add=`, true]);
   });
 }

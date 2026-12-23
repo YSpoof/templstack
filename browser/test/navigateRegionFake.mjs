@@ -19,6 +19,7 @@
 import { settle as aTurn } from "./taskEnd.mjs";
 import { install } from "../navigate.js";
 import { runtimeUrl } from "../bind.js";
+import { applyCarried, carriedValues } from "../carry.js";
 import { start as startRuntime, startPageRegion } from "../runtime.js";
 import { asPage, comment, fakeFetch, h, makeDocument, on, testBuild, withToken } from "./fakeDom.mjs";
 import { blocked } from "./fakeStyle.mjs";
@@ -30,6 +31,16 @@ import "./fakeDomExtra.mjs";
 
 const quiet = console.error;
 console.error = (...args) => String(args[0]).includes("did not find its own script element") || quiet(...args);
+
+/**
+ * carried runs bind around what the visitor entered, for a refresh of the
+ * page, as the runtime's boot does; owner() is the page's owner.
+ */
+export const carried = (refresh, owner, bind) => {
+  const values = refresh ? carriedValues(owner()) : null;
+  bind();
+  if (values !== null) applyCarried(owner(), values);
+};
 
 export const settle = async () => {
   for (let i = 0; i < 10; i++) await aTurn();
@@ -171,8 +182,8 @@ export const page = (text) => {
  * setup shows /a, bound as the runtime's boot binds it, with navigation
  * installed: the swap binds the region alone or the whole body. options
  * set layout first; first is the page shown at /a ("flash /a": with a
- * flash), /a by default; answer(path, request) answers a page request of the
- * test's own (a fakeFetch answer), undefined for the page. A shard request for the
+ * flash), /a by default; at is its address, /a by default; answer(path, request) answers a page request of the
+ * test's own (a fakeFetch answer), undefined for the page, null for none. A shard request for the
  * menu answers with the menu of layout.menu, nothing while
  * layout.holdShard, or a failure of layout.shardStatus; patterns, the
  * page list (the default /, /{} and /{}/{}); before(window), when given,
@@ -184,14 +195,14 @@ export const setup = async (t, options = {}) => {
   log.length = 0;
   Object.assign(layout, { guard: false, menu: "in", deferMenu: false, liveMenu: false, liveGen: 0, menuArgs: [], scroller: null, visitor: null, head: "head1", tableRegion: false, holdShard: false, shardStatus: 200, menuInput: false, menuStyle: null, holdLeave: false, extra: null, holdCalls: false, nestedLive: false, count: "0", parts: null, dev: false }, options);
   const own = options.answer ?? (() => undefined);
-  const window = withOverflow(fakeWindow("/a"));
+  const window = withOverflow(fakeWindow(options.at ?? "/a"));
   options.before?.(window);
   // The runtime finds a window's members on its prototype, as in browsers:
   // the live connection and window handlers listen there.
   Object.setPrototypeOf(window, { addEventListener: window.addEventListener, removeEventListener: window.removeEventListener, dispatchEvent: (event) => window.fire(event.type, event) });
   window.confirmed = [];
   window.confirm = (message) => (window.confirmed.push(message), window.answer ?? true);
-  const doc = page(options.first ?? "/a");
+  const doc = page(options.first ?? options.at ?? "/a");
   for (const who of ["in", "out"]) doc.fragments.set(`menu ${who}`, () => menuContent(who).map((node) => withToken(node, "SHARDTOKENSHARDTOKENSHARD2")));
   doc.defaultView = window;
   window.document = doc;
@@ -212,7 +223,8 @@ export const setup = async (t, options = {}) => {
       doc.fragments.set(html, () => menuContent(layout.menu, q, width, layout.nestedLive).map((node) => withToken(node, "SHARDTOKENSHARDTOKENSHARD2")));
       return [200, "text/html", html, "", { "X-Templstack-Token": "SHARDTOKENSHARDTOKENSHARD2" }];
     }
-    return own(path, r) ?? [200, "text/html", path];
+    const given = own(path, r);
+    return given === undefined ? [200, "text/html", path] : given;
   };
   const net = fakeFetch(asPage(answer));
   const live = streamFetch();
@@ -238,12 +250,13 @@ export const setup = async (t, options = {}) => {
   doc.addEventListener("templstack:navigate", (event) => swaps.push([new URL(event.detail.url).pathname, event.detail.swap]));
   install(
     doc,
-    (body, token, refresh, region = null) => {
-      if (region !== null) return startPageRegion(doc, region, token);
-      current.owner.dispose();
-      current.owner = startRuntime(body, table, { token });
-    },
-    Promise.resolve(options.patterns ?? ["/", "/{}", "/{}/{}"]),
+    (body, token, refresh, region = null) =>
+      carried(refresh, () => current.owner, () => {
+        if (region !== null) return startPageRegion(doc, region, token);
+        current.owner.dispose();
+        current.owner = startRuntime(body, table, { token, fetch });
+      }),
+    Promise.resolve(options.patterns === undefined ? ["/", "/{}", "/{}/{}"] : options.patterns),
     options.navigation,
   );
   await settle();

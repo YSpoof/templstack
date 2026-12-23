@@ -6,7 +6,7 @@
 // beforeunload.
 
 import { get, ownerDocument, precedes } from "./dom.js";
-import { isNotYet, untracked } from "./reactive.js";
+import { beneath, isNotYet, untracked } from "./reactive.js";
 import { bind, check, liveEntry, own } from "./wire.js";
 
 /**
@@ -51,24 +51,27 @@ const update = (document, registry) => {
  */
 const holds = (guard) => {
   try {
-    return untracked(guard.read) === true;
+    return beneath(() => untracked(guard.read)) === true;
   } catch (error) {
     return isNotYet(error) && guard.on;
   }
 };
 
 /**
- * guardMessage returns the message of the first guard of document, in
- * document order, whose condition is true now and whose owner counts
- * (counts(owner): every guard by default), or null.
+ * trueGuard returns the first guard of document, in document order, whose
+ * condition is true now and whose owner counts (counts(owner): every guard
+ * by default), or null.
  */
-export const guardMessage = (document, counts = () => true) => {
+export const trueGuard = (document, counts = () => true) => {
   let first = null;
   for (const guard of registries.get(document)?.guards ?? []) {
     if (counts(guard.owner) && holds(guard) && (first === null || precedes(guard.el, first.el))) first = guard;
   }
-  return first?.message ?? null;
+  return first;
 };
+
+/** guardMessage returns the message of trueGuard's guard, or null. */
+export const guardMessage = (document, counts) => trueGuard(document, counts)?.message ?? null;
 
 /**
  * mayLeave reports whether a navigation may replace the part of the page of

@@ -109,6 +109,9 @@ export const installApi = (document, startPage, patterns, options) => {
     if (navigation.currentEntry?.key !== reachedKey) reachedKey = null;
     if (navigation.transition !== null) return;
     const key = navigation.currentEntry?.key;
+    // Another entry of the page on screen, a fragment's or the
+    // application's: a move under way was for the one before.
+    if (key !== shownKey) pages.urlState.leaveMove();
     shownKey = key;
     remember(ownEntries.has(key) ? ownEntries : appEntries, key, shownPage());
     pages.snapshots.shown(snapshotKey(), location.href);
@@ -276,6 +279,10 @@ export const installApi = (document, startPage, patterns, options) => {
       shownUrl = was;
       throw error;
     }
+  }, (url) => {
+    shownUrl = pages.urlState.pageOf(url);
+    const { key } = navigation.currentEntry;
+    remember(ownEntries.has(key) ? ownEntries : appEntries, key, shownPage());
   });
 
   // Every navigate event counts, the ones the driver leaves to the browser
@@ -376,7 +383,7 @@ export const installApi = (document, startPage, patterns, options) => {
       return;
     }
     dropWrite();
-    pages.begin(taken.link, destination, event.navigationType === "traverse");
+    pages.begin(taken.link, destination, { traversal: event.navigationType === "traverse" });
     if (event.navigationType === "traverse") reachedKey = event.destination.key;
     /**
      * afterAbort runs then once the task that aborted this navigation is

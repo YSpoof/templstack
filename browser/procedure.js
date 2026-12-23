@@ -16,6 +16,7 @@ import { dropUnobserved, readsText, refreshResources, releaseReads, resourceHead
 import { refusalText } from "./stale.js";
 import { check, decodeTyped, encodeArgument } from "./wire.js";
 import { regionOwnerOf } from "./region.js";
+import { continued } from "./writer.js";
 
 /**
  * serverUrl returns the absolute URL of the framework's path on the origin
@@ -384,7 +385,7 @@ const sharedProcedure = (name, policy, restart, shards, resources, limit, ctx) =
       // A call may start inside an effect's apply; its bookkeeping is not a
       // read of that effect.
       bookkeeping(() => calls.set(calls.get() + 1));
-      let done = countRequest(ctx.root); // the page's busy mark, also while a turn waits
+      let done = countRequest(ctx.root, kind === "procedure" && !lasts ? page : null, `procedure ${name}`); // the page's busy mark, also while a turn waits
       if (lasts) {
         // A leave handler's call runs while its page is left: the
         // navigation's pending mark takes over from the busy mark, and the
@@ -527,11 +528,12 @@ export const procedure = (entry, ctx) => {
   const key = life === ctx.owner ? name : `${name} page`;
   if (!byName.has(key)) {
     byName.set(key, {
-      call: (...args) => shared.call(args, ctx.owner, life),
+      // The code that awaits either goes on as the run it is of (writer.js).
+      call: (...args) => continued(shared.call(args, ctx.owner, life)),
       /**
        * Each translates to each(args..., fn).
        */
-      each: (...args) => shared.each(args.slice(0, -1), args.at(-1), ctx.owner),
+      each: (...args) => continued(shared.each(args.slice(0, -1), args.at(-1), ctx.owner)),
       pending: shared.pending,
       failed: shared.failed,
     });

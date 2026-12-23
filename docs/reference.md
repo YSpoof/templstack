@@ -226,16 +226,34 @@ it so once in a func init`;
 page`; `the view builder failed here (a defect: please report): ...`.
 Under each page, one line per render key its template declares
 (`docs/urlstate.md`, "Render keys"): `render key "KEY" (at FILE:L:C): USE
-(at FILE:L:C): a link, a GET form or a history move that changes it renders
-the page again`, USE being the use the browser does not follow as written
+(at FILE:L:C): a link, a GET form, a history move or a write that changes it
+renders the page again`, USE being the use the browser does not follow as written
 and what it is (`page.Get(), a read in a statement`; `v.Get() in Results,
 the seed of State shown`; `an argument of helper F`; `an argument of
 component C`; `the seed of State shown, through d, a Derived of it`; `given
 to C, which the generator does not read (...)`; `a read in a block that
 stops, which the server alone renders`); the keys of a component that is no
-page are under its line in the section of its package. Every run prints,
+page are under its line in the section of its package. Below a key, `note: ...` with the way out where there is one (`seed it with
+q.Peek()`; a component the generator does not read), then one line per write of
+it, in the template, in a component of the package it is given to, or in a
+layout or a page of the chain that shares it through a handle: `note: WRITE (at
+FILE:L:C) writes the render key "KEY": the page is rendered again, COST, at
+most one a second`, WRITE as written (`q.Set`, `Bind(q)`). COST is `one request
+per change: for the page, or, under ui.ServerNavigation(false), for its data,
+which its view renders` for an `SSR+CSR` page, `by its view: one data request
+per change` for an ssr=false one, `by the server: one page request per change`
+for any other, and `one request per change (where its page is shown in place,
+...)` for a component. `; with its layouts, by the server, every State starting
+again, when the change alters what a layout renders from the key other than
+through a text, an attribute or an input that follows it` comes after it where
+a layout around the page reads the key in Go, in a block, as a shard's or a
+resource's argument, in a select or a textarea, or gives it to a component the
+generator does not read (`docs/urlstate.md`, "A layout and a change of its
+key"); a layout's component that calls `Use` itself is not seen. `; Bind(q,
+Lazy) renders on Enter or blur` follows a field that writes as the visitor types, `; it renders on change` a
+select, a checkbox or a radio button. A csr=false page has none. Every run prints,
 after each package with render keys, `DIR: note: N keys of URL state in N
-templates are render keys: a link, a GET form or a history move that
+templates are render keys: a link, a GET form, a history move or a write that
 changes one renders the whole page again; templstack generate -explain lists
 each with the use that makes it one` on standard error; the exit status and
 the warnings stay.
@@ -251,7 +269,9 @@ class stands. `-explain=all -json` prints one JSON object per page instead:
 page's `//templstack:server`) and `stops`, each with `class`, `text`,
 `file`, `line`, `col`, `calls` (the component a call names) and `under`,
 and, for a page with render keys, `renderKeys`, each with `key`, `file`,
-`line`, `col`, `use`, `useFile`, `useLine` and `useCol`. `-json` without `-explain=all` is a usage error (exit status 2, nothing
+`line`, `col`, `use`, `useFile`, `useLine`, `useCol`, `advice` (the way out,
+where there is one) and, for one that is written, `writes`, each with `write`, `file`, `line` and `col`, and
+`inLayout` true where a layout reads the key so that its frame counts it. `-json` without `-explain=all` is a usage error (exit status 2, nothing
 generated). Names, reasons and messages are printed with control characters as
 `\u00XX` and invalid bytes as `\xXX` (`docs/dev.md`). The classes are in `internal/templgen/pagestops.go`: `callee` (a
 call of a component of another file or package whose body stops; the

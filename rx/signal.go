@@ -148,6 +148,7 @@ func (s Signal[T]) Set(value T) {
 		panic(fmt.Sprintf("rx.Signal.Set: storage signal %q: the server cannot write the browser's storage; set it in an event handler or an Effect function, which run in the browser", b[1]))
 	}
 	s.state.value = value
+	s.state.rc.NoteSet(s.state.id) // the frame digest counts what shows it from now on
 }
 
 // SetOptimistic shows value in place of the signal's value while the event

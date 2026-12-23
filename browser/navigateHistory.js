@@ -65,7 +65,7 @@ export const installHistory = (document, startPage, patterns, options) => {
       throw error;
     }
     if (markOf(history.state) === undefined) note(url.href, pushed); // the application's entry keeps its note
-  });
+  }, (url) => (shownUrl = pages.urlState.pageOf(url)));
   /**
    * marked returns state with the mark merged in, or null when the mark
    * cannot be added without destroying it.
@@ -137,6 +137,7 @@ export const installHistory = (document, startPage, patterns, options) => {
   history.pushState = function (...args) {
     keep(currentKey, here()); // the entry left
     pushState.apply(this, args);
+    pages.urlState.leaveMove(); // it was for that entry, as under the Navigation API
     appEntry(true);
   };
   // The application replacing the state of the runtime's entry of the page
@@ -265,7 +266,7 @@ export const installHistory = (document, startPage, patterns, options) => {
     const traversal = key !== null;
     controller?.abort();
     const own = (controller = new AbortController());
-    pages.begin(link, url, traversal);
+    pages.begin(link, url, { traversal });
     // Once the address shows url, a fallback load must not add a second
     // history entry for it.
     let entered = key !== null;

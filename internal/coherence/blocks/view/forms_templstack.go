@@ -32,6 +32,7 @@ func init() {
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.ConstantAttributes":    "96a44961",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.CustomProps":           "44281fe3",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.Declarations":          "6815cf01",
+		"github.com/yspoof/templstack/internal/coherence/blocks/view.DerivedForms":          "73612a7f",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.DerivedValues":         "5a4a419f",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.Elements":              "21dcb135",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.Escaping":              "7cebe490",

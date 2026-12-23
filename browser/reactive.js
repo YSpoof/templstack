@@ -15,6 +15,9 @@
 // runtime's: document order). What one writes is brought to the bindings
 // before the next runs; the run limit counts each node's runs over all
 // rounds.
+//
+// A write may be one attempted: the code that made it reads it back, and it
+// is taken back before anything on the page shows it (attempt).
 
 /**
  * An effect that keeps scheduling itself would hang the page; it is stopped
@@ -37,6 +40,7 @@ let flushQueued = false;
  */
 const track = (source) => {
   if (running === null) return;
+  source.attempted?.add(running);
   source.subscribers.add(running);
   running.sources.add(source);
 };
@@ -67,6 +71,7 @@ const refresh = (node) => {
   if (node.state === check) {
     for (const source of node.sources) {
       if (source.kind === "computed") refresh(source);
+      else if (source.attempted) node.state = dirty;
       if (node.state === dirty) break;
     }
     if (node.state === check) node.state = clean;
@@ -162,8 +167,8 @@ const notify = (node) => {
  */
 export const signal = (initial) => {
   let value = initial;
-  const node = { kind: "signal", subscribers: new Set(), layers: [] }; // what it shows
-  const base = { kind: "signal", subscribers: new Set() }; // its value
+  const node = { kind: "signal", subscribers: new Set(), layers: [], attempted: null }; // what it shows
+  const base = { kind: "signal", subscribers: new Set(), attempted: null }; // its value
   const shown = () => (node.layers.length > 0 ? node.layers.at(-1).value : value);
   // relayer replaces the layers; the readers of what it shows run when
   // that changed.
@@ -171,6 +176,33 @@ export const signal = (initial) => {
     const before = shown();
     node.layers = layers;
     if (!sameValue(before, shown())) notify(node);
+  };
+  // attempt and takeBack: see below. Readers are told to check, which finds
+  // no change once the value is back.
+  let before;
+  const nodes = () => (node.layers.length === 0 ? [base, node] : [base]);
+  node.attempt = (next) => {
+    if (base.attempted === null) {
+      before = value;
+      node.attempted = base.attempted = new Set();
+      attempting.add(node);
+    }
+    value = next;
+    for (const { subscribers } of nodes()) for (const reader of subscribers) mark(reader, check);
+  };
+  node.takeBack = () => {
+    if (base.attempted === null) return undefined;
+    const tried = value;
+    value = before;
+    const readers = base.attempted;
+    node.attempted = base.attempted = null;
+    attempting.delete(node);
+    for (const reader of readers) if (reader.kind === "computed") mark(reader, dirty);
+    return tried;
+  };
+  node.settled = () => {
+    track(base);
+    return base.attempted === null ? value : before;
   };
   const s = {
     get() {
@@ -182,6 +214,7 @@ export const signal = (initial) => {
       return value;
     },
     set(next) {
+      node.takeBack();
       if (sameValue(value, next)) return;
       value = next;
       notify(base);
@@ -201,6 +234,42 @@ export const signal = (initial) => {
   nodeOf.set(s, node);
   return s;
 };
+
+/**
+ * attempt gives signal s the value next for the code running now alone:
+ * what it reads until takeBack(s) sees next, through computeds too, and no
+ * effect sees next. takeBack gives s its value back, as set does first; a
+ * caller takes it back beforeBindings. An effect that reads a computed that
+ * code read meanwhile runs once more, with the values it had: the computed
+ * kept no value but the one of next, so its old one is a change. An
+ * Effect's function is not called for it (effectMarker.js compares).
+ */
+export const attempt = (s, next) => nodeOf.get(s).attempt(next);
+export const takeBack = (s) => nodeOf.get(s).takeBack();
+
+/**
+ * settled reads the value of signal s, under its layers and under a value
+ * only attempted: what the page on screen stands for. Everything the runtime
+ * itself does with a signal's value reads it so: an address, a request, what
+ * a swap keeps.
+ */
+export const settled = (s) => nodeOf.get(s).settled();
+
+/**
+ * beneath runs fn, code of the application that is not the code that
+ * attempted (another handler, a leave guard's condition, a leave handler),
+ * which the latter's call caused: it sees the settled values, and may
+ * attempt its own. What was attempted before is again so after it.
+ */
+export const beneath = (fn) => {
+  const tried = [...attempting].map((node) => [node, node.takeBack()]);
+  try {
+    return fn();
+  } finally {
+    for (const [node, next] of tried) node.attempt(next);
+  }
+};
+const attempting = new Set(); // the nodes of the signals with a value attempted
 
 const runs = new WeakSet();
 const layeredRuns = new Set(); // the runs with a layer on some signal
@@ -304,6 +373,9 @@ export const storedState = (s) => {
   storedNodes.add(nodeOf.get(s));
   return s;
 };
+
+/** isStored reports whether s is a storage signal (storedState). */
+export const isStored = (s) => storedNodes.has(nodeOf.get(s));
 
 /**
  * readsUnrendered reports whether the computation running now has read,
@@ -527,7 +599,7 @@ const flush = () => {
     }
   } finally {
     flushQueued = false;
-    for (const fn of flushed.splice(0)) {
+    for (const fn of [...flushed.splice(0), ...watchers]) {
       try {
         fn();
       } catch (error) {
@@ -535,6 +607,23 @@ const flush = () => {
       }
     }
   }
+};
+
+/** onUpdate runs fn after each update, for as long as the document lives. */
+const watchers = new Set();
+export const onUpdate = (fn) => watchers.add(fn);
+
+/**
+ * beforeBindings runs fn once, before the next binding or effect runs, in
+ * the update under way or the next. runFirst runs what it was given now.
+ */
+const first = [];
+export const beforeBindings = (fn) => {
+  first.push(fn);
+  queueFlush();
+};
+export const runFirst = () => {
+  while (first.length > 0) for (const fn of first.splice(0)) fn();
 };
 
 /**
@@ -548,8 +637,11 @@ export const whenFlushed = (fn) => {
 };
 
 const runBindings = (runs) => {
-  while (pending.size > 0) {
+  for (;;) {
+    runFirst();
+    if (pending.size === 0) return;
     for (const node of [...pending].sort(byCreation)) {
+      runFirst();
       pending.delete(node);
       const count = (runs.get(node) ?? 0) + 1;
       runs.set(node, count);

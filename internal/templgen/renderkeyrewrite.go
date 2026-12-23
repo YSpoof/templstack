@@ -4,9 +4,7 @@ import (
 	"fmt"
 	"go/ast"
 	"maps"
-	"path/filepath"
 	"slices"
-	"strings"
 )
 
 // The rewrite's side of render keys (renderkeys.go): once every file of the
@@ -30,6 +28,16 @@ type RenderKey struct {
 	UseFile string `json:"useFile"`
 	UseLine int    `json:"useLine"`
 	UseCol  int    `json:"useCol"`
+	// Advice is what the author can do so that a change of the key renders
+	// nothing, "" where the use says it all.
+	Advice string `json:"advice,omitempty"`
+	// Writes are the writes of the key, each of which renders the page
+	// again (renderkeywrite.go).
+	Writes []RenderKeyWrite `json:"writes,omitempty"`
+	// InLayout tells that a layout reads the key where its frame counts it
+	// (layoutframe.go): a change that alters what the layout renders from
+	// it replaces the layouts with the page, rendered by the server.
+	InLayout bool `json:"inLayout,omitzero"`
 }
 
 // RenderKeys returns the render keys of the templates of the packages
@@ -39,7 +47,7 @@ func (g *Generator) RenderKeys() map[string][]RenderKey {
 	out := map[string][]RenderKey{}
 	for _, path := range slices.Sorted(maps.Keys(g.renderKeys)) {
 		for _, k := range g.renderKeys[path] {
-			out[k.Component] = append(out[k.Component], k)
+			out[k.Component] = append(out[k.Component], g.withWrites(k))
 		}
 	}
 	return out
@@ -102,9 +110,9 @@ func (r *rewriter) reason(v *signalVar) (use *keyUse, partial bool) {
 // key: the component's own first use of the parameter the browser does not
 // follow; or, conservatively, that the generator does not read the
 // component (one of another package or module, a method, a component
-// value), unread true. partial is reason's.
+// value). partial is reason's.
 func (r *rewriter) passReason(to passedTo) (*keyUse, bool) {
-	cannot := &keyUse{text: fmt.Sprintf("given to %s, which the generator does not read (a component of another package or module, a method or a component value)", to.text), at: to.at, unread: true}
+	cannot := &keyUse{text: fmt.Sprintf("given to %s, which the generator does not read (a component of another package or module, a method or a component value)", to.text), advice: unreadAdvice, at: to.at}
 	owner := r.pf.owners[to.name]
 	if to.unread || to.other || owner == nil || owner.f.renderKeys == nil {
 		return cannot, false
@@ -138,13 +146,12 @@ func (r *rewriter) renderKey(call *ast.CallExpr) bool {
 }
 
 // renderKeyEdits returns the edits that write each Query and QueryFlag call,
-// and Use of a handle of one, of a render key as templstackref.RenderKey(call), adds the warnings of
-// the Sets of render keys and the fields bound to them, and records the
-// file's render keys in the generator (RenderKeys), with its facts about
-// handles (handlewarn.go).
+// and Use of a handle of one, of a render key as templstackref.RenderKey(call),
+// and records the file's render keys in the generator (RenderKeys), with the
+// writes of keys it holds (recordKeyWrites).
 func (r *rewriter) renderKeyEdits() []edit {
 	r.recordRenderKeys()
-	r.recordHandleFacts()
+	r.recordKeyWrites()
 	if r.f.renderKeys == nil {
 		return nil
 	}
@@ -160,37 +167,7 @@ func (r *rewriter) renderKeyEdits() []edit {
 		}
 		return true
 	})
-	for _, w := range r.f.renderKeys.warns {
-		if !w.v.param {
-			r.warn(w, w.v.key, "", r.renderReason(w.v))
-			continue
-		}
-		for _, k := range r.keysGiven(w.v) {
-			site := fmt.Sprintf("%s:%d:%d", filepath.Base(k.owner.f.templPath), k.v.at.line+1, k.v.at.col+1)
-			r.warn(w, k.v.key, site, k.owner.renderReason(k.v))
-		}
-	}
 	return edits
-}
-
-// warn adds the warning w for key, when use makes it a render key; site,
-// for a warning at a parameter, is where the key given to it is written.
-func (r *rewriter) warn(w pendingWarn, key, site string, use *keyUse) {
-	switch {
-	case use == nil:
-		return
-	case use.unread:
-		w.at.Msg = fmt.Sprintf(unreadFormats[w.format], w.name, key, use.text)
-	case use.peek != "":
-		w.at.Msg = fmt.Sprintf(seedFormats[w.format], w.name, key, use.text, use.peek)
-	default:
-		w.at.Msg = fmt.Sprintf(w.format, w.name, key, use.text)
-	}
-	if site != "" {
-		state := fmt.Sprintf("URL state %q", key)
-		w.at.Msg = strings.Replace(w.at.Msg, state, state+" (given at "+site+")", 1)
-	}
-	r.warns = append(r.warns, w.at)
 }
 
 // givenKey is a key of the package with the rewriter of its file.
@@ -266,7 +243,7 @@ func (r *rewriter) recordRenderKeys() {
 		}
 		g.renderKeys[r.f.templPath] = append(g.renderKeys[r.f.templPath], RenderKey{
 			Key: v.key, Component: r.pkgPath + "." + v.template, File: r.f.templPath, Line: int(v.at.line) + 1, Col: int(v.at.col) + 1,
-			Use: text, UseFile: use.at.File, UseLine: use.at.Line, UseCol: use.at.Column,
+			Use: text, UseFile: use.at.File, UseLine: use.at.Line, UseCol: use.at.Column, Advice: use.advice,
 		})
 	}
 }

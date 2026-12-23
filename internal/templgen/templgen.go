@@ -153,8 +153,12 @@ type Generator struct {
 	// (keytree.go).
 	stateKeys map[string]templKeys
 	// handleFacts are what the templates of the packages generated do with
-	// the keys of handles of URL state, by template file (handlewarn.go).
+	// the keys of handles of URL state, by template file, keyWrites the
+	// writes of keys their templates hold, by template file, and treeFacts
+	// what the route trees generated tell, by root (renderkeywrite.go).
 	handleFacts map[string][]handleFact
+	keyWrites   map[string][]placedWrite
+	treeFacts   map[string]treeFacts
 }
 
 // viewText is a page's view as the generator registers it: its source and
