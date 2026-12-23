@@ -12,6 +12,7 @@
 // part (holdKept).
 
 import { call, get, hasAttribute, insertBefore, moveBefore, ownerDocument, parentNode, precedes, removeChild, set } from "./dom.js";
+import { addressForms } from "./formMarker.js";
 import { copyKept, isKept, keepAttribute, keepsWhole, keptNames, keyOf, noKeyText, sameName, unverifiedText, verifyKeep } from "./keep.js";
 
 /**
@@ -257,6 +258,7 @@ export const holdKept = (document, live, pairs, report, ctx) => {
       found.map((pair) => ({ ...pair, ...offsets.get(pair.kept) })),
       report,
     );
+    if (found.length > 0) addressForms(document); // out of the document, their forms kept the page before's address
   };
   const join = () => {
     if (!open) return null;

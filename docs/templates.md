@@ -291,7 +291,7 @@ Its body follows the vocabulary of `docs/expressions.md`. An `Event` has
 (`bool`), `e.Key()`, the key of a keyboard event (`string`), and `e.Detail()`,
 the detail of an event of the application (`string`); each is empty or false
 if there is none. `e.PreventDefault()` is a statement that cancels the event's
-default action (`docs/expressions.md`). The event is a snapshot taken when it fires, of the
+default action (`docs/expressionhandlers.md`). The event is a snapshot taken when it fires, of the
 element the handler is on. Import `on` by name, not with a dot; it works only
 as a direct spread on an element. Two handlers of one event on one element
 both run, in spread order. With both `Bind` and a handler for `input` or `change` on an element, the

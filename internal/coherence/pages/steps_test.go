@@ -189,13 +189,26 @@ func TestPageSiblingSteps(t *testing.T) {
 // expression tables exprs, and returns the lines it printed.
 func runSteps(t *testing.T, plan any, exprs string) []string {
 	t.Helper()
-	driver, err := os.ReadFile("../blocks/stepdriver.js")
+	return runDriver(t, "../blocks/stepdriver.js", plan, exprs)
+}
+
+// runValues is runSteps for the driver of TestFailedValues.
+func runValues(t *testing.T, plan any, exprs string) []string {
+	t.Helper()
+	return runDriver(t, "valuesdriver.js", plan, exprs)
+}
+
+// runDriver runs the driver in file with plan and the expression tables
+// exprs, and returns the lines it printed.
+func runDriver(t *testing.T, file string, plan any, exprs string) []string {
+	t.Helper()
+	driver, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
 	urls := map[string]string{}
 	for name, file := range map[string]string{"expr": "expr.js", "render": "blockRender.js", "wire": "wire.js", "reactive": "reactive.js",
-		"forms": "formRender.js", "table": "signalTable.js", "dom": "test/fakeDom.mjs", "resource": "resource.js"} {
+		"form": "form.js", "forms": "formRender.js", "table": "signalTable.js", "dom": "test/fakeDom.mjs", "resource": "resource.js"} {
 		abs, _ := filepath.Abs(filepath.Join("../../../browser", file))
 		urls[name] = (&url.URL{Scheme: "file", Path: abs}).String()
 	}

@@ -1,5 +1,5 @@
 // Whose a move is, and what becomes of one that is not made
-// (docs/urlstate.md, "Writing a render key"; navigateMove.js, writer.js): a
+// (docs/urlstatewrites.md, "Writing a render key"; navigateMove.js, writer.js): a
 // move to a value typed and not rendered yet is one; a handler that goes on
 // after an await goes on with the visitor's move it made; any other write
 // that is dropped says so; an event a script makes the browser fire is the
@@ -9,6 +9,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as $ from "../expr.js";
+import { follow } from "../expr.js";
 import { queryWriteGap } from "../urlState.js";
 import { h, on } from "./fakeDom.mjs";
 import { settle, table } from "./navigateRegionFake.mjs";
@@ -113,7 +114,7 @@ for (const driver of ["history", "api"]) {
   // -------------------------------------------------------------------------
   // Events a script makes the browser fire
 
-  for (const type of ["submit", "reset", "toggle", "beforetoggle"]) {
+  for (const type of ["submit", "reset", "toggle", "beforetoggle", "copy", "cut", "paste"]) {
     const form = { nodes: () => [h("form", { id: "form", ...on(type, "e2.11", [["0:4"]]) })] };
     const fire = (s) => visit(s.at("form"), type);
 
@@ -138,8 +139,61 @@ for (const driver of ["history", "api"]) {
     });
   }
 
+  // A script can focus a field or scroll a page at any time, also soon after
+  // an act of the visitor's: no gesture, whatever the activation says.
+  for (const type of ["focus", "blur", "scroll"]) {
+    test(`${driver}: a ${type} is a script's, also after an act of the visitor's`, async (t) => {
+      defined(t, "userActivation", { isActive: true });
+      const s = await openRecord(t, driver, { dev: true, page: { nodes: () => [h("input", { id: "free", ...on(type, "e2.11", [["0:4"]]) })] } });
+      const said = warnings(t);
+      visit(s.at("free"), type);
+      await s.wait(5000);
+      assert.deepEqual([s.asked, s.now(), s.paths(), said().length], [[], one, [], 1]);
+      assert.match(said()[0], /a write of "page" that no event of the visitor's made was dropped/);
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // A page that is replaced
+
+  for (const [what, why, early] of [
+    ["while a navigation is under way", "a navigation is under way", true],
+    ["right before the next page is shown", "another page was shown before", false],
+  ]) {
+    test(`${driver}: a write made ${what} makes no move and says so once`, async (t) => {
+      const s = await openRecord(t, driver, { dev: true, draft: "", guarded: false });
+      const said = warnings(t);
+      s.state.hold = true;
+      const gone = follow("/b", {});
+      await s.wait(0);
+      for (let i = 0; i < 2; i++) {
+        visit(s.at("stSetPage"), "click");
+        if (early) await s.wait(0);
+      }
+      answerPage(s.requests[0], "/b");
+      await settle();
+      await gone;
+      await s.wait(5000);
+      assert.deepEqual([s.now(), s.paths(), said()], [["/b", "1", "1"], ["/b"], [`templstack: a write of "page" that an event of the visitor's made was dropped: ${why}`]]);
+    });
+  }
+
   // -------------------------------------------------------------------------
   // Another entry
+
+  test(`${driver}: a link that changes a followed key alone ends the move under way`, async (t) => {
+    const s = await openRecord(t, driver, { page: { nodes: () => [h("a", { id: "tabz", href: "/a?tab=z" })] } });
+    s.state.hold = true;
+    await s.click("stSetPage");
+    const entries = s.entries();
+    await s.go("tabz");
+    await s.wait(0);
+    assert.equal(s.requests[0].aborted, true);
+    answerPage(s.requests[0], "/a?page=2");
+    await s.wait(5000);
+    assert.deepEqual([s.now(), s.signal("tab").value(), s.asked, s.paths(), s.entries() - entries, s.at("draft").value], [["/a?tab=z", "1", "1"], "z", ["Leave?"], ["/a?page=2"], 1, "typed"]);
+    assert.equal(s.doc.documentElement.getAttribute("data-templstack-pending"), null);
+  });
 
   for (const [what, enter] of [
     ["a fragment link", async (s) => {

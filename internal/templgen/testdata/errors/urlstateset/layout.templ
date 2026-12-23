@@ -1,0 +1,13 @@
+package urlstateset
+
+import . "github.com/yspoof/templstack/rx"
+
+// Frame is a layout that writes a shared key.
+//
+//templstack:server clamps while rendering
+templ Frame() {
+	{{ q := search.Use(ctx) }}
+	{{ q.Set("all") }}
+	<input type="search" { Bind(q)... }/>
+	{ children... }
+}

@@ -95,6 +95,12 @@ const isFormPair = (pair) => {
 };
 
 /**
+ * formQuery returns the pairs that name the instance key ("" for the form
+ * itself) of the form name in an action, which ends with them.
+ */
+export const formQuery = (name, key) => `_form=${queryEscape(name)}${key === "" ? "" : `&_key=${queryEscape(key)}`}`;
+
+/**
  * formAction returns the action of the instance key ("" for the form
  * itself) of the form name on the page at location, an object with the
  * pathname and search of the address (window.location, a URL; in a view
@@ -105,8 +111,7 @@ const isFormPair = (pair) => {
  * server writes it there.
  */
 export const formAction = (location, name, key) => {
-  let set = `_form=${queryEscape(name)}`;
-  if (key !== "") set += `&_key=${queryEscape(key)}`;
+  const set = formQuery(name, key);
   const [path, decoded] = escapedPath(location.pathname);
   if (startsWith(decoded, assetsPath) || path.startsWith("//") || path.startsWith("/\\")) return `?${set}`;
   const pairs = location.search.replace(/^\?/, "").split("&");

@@ -39,9 +39,10 @@ import (
 // keeps the block current; URL state says nothing of the kind, so it never
 // cuts a body (FollowedLive).
 //
-// The server's Set ends either mark (NoteSet): the table holds the value of
-// a signal's first capture, and a span is cut only while the frame counts,
-// in the marker or the table, each other value it was rendered with.
+// The server's Set of a State or of live state ends the mark (NoteSet): the
+// table holds the value of a signal's first capture, and a span is cut only
+// while the frame counts, in the marker or the table, each other value it was
+// rendered with. URL state is never Set there (rx.Signal.Set panics).
 
 // liveResourceWord is the word of a live resource's options (ResourceOf).
 const liveResourceWord = "live"
@@ -86,9 +87,9 @@ func (rc *Context) MarkURL(id ID) {
 // NoteSet notes that the server Set the signal of identity id, a State's
 // too: a marker rendered from now on with it among its captures cuts
 // nothing (Followed), since the value it shows may not be the one the table
-// holds; and it is live state or URL state no more, whose whole entry
-// counts. A span written before showed the value the browser starts from or
-// follows, and stays cut.
+// holds; and it is live state no more, whose whole entry counts. A span
+// written before showed the value the browser starts from or follows, and
+// stays cut.
 func (rc *Context) NoteSet(id ID) {
 	if rc == nil || rc.table == nil {
 		return
@@ -96,7 +97,6 @@ func (rc *Context) NoteSet(id ID) {
 	m, key := &rc.table.marks, id.Text()
 	mark(&m.set, key)
 	delete(m.live, key)
-	delete(m.url, key)
 }
 
 // mark sets key in *set, made on first use.
@@ -128,10 +128,25 @@ func (rc *Context) FollowedLive(captures []any) bool { return rc.follows(capture
 
 // follows is Followed, with url, and FollowedLive.
 func (rc *Context) follows(captures []any, url bool) bool {
-	if !MarkerTokens || !rc.InFrame() || rc.table == nil || rc.inCutBlock() {
-		return false
-	}
-	return rc.table.marks.among(captures, rc.NamedVisitor, url) && !rc.uncounted(captures)
+	return rc.cutsHere() && rc.table.marks.among(captures, rc.NamedVisitor, url) && !rc.uncounted(captures)
+}
+
+// CutsAddress reports whether the frame leaves out a value rc writes now
+// that is the address of the page's request, its path and query, and nothing
+// else: the action of a form without ui.Action (rx/ref FormRef). It holds
+// for a page of no named visitor too, as for URL state: an address is no
+// visitor's data, and the browser writes the value again for the address it
+// shows (browser/formMarker.js addressForms), so none stays from another
+// page. It is safe for such a value alone: one that also held a token, a
+// session's or a visitor's identity, or anything else the server decides,
+// would leave a frame of another visitor or of older data on screen.
+func (rc *Context) CutsAddress() bool { return rc.cutsHere() }
+
+// cutsHere reports whether a span rc writes now can be left out of the
+// frame: part of it, in a render whose markers carry a token, and in no block
+// whose body is left out already.
+func (rc *Context) cutsHere() bool {
+	return MarkerTokens && rc.InFrame() && rc.table != nil && !rc.inCutBlock()
 }
 
 // uncounted reports whether a span with captures may show what neither its

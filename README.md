@@ -58,15 +58,15 @@ Experimental. What works, each with its guide and its example
 - POST forms, with the field helpers `f.Field`, `f.ErrorFor` and
   `ui.Sensitive`: `docs/forms.md`, `docs/formfields.md`; `forms`.
 - Repeated rows in a form, added and removed without JavaScript:
-  `docs/forms.md`; `form_rows`.
-- File uploads with progress and `f.Cancel()`: `docs/forms.md`; `uploads`.
+  `docs/formrows.md`; `form_rows`.
+- File uploads with progress and `f.Cancel()`: `docs/formuploads.md`; `uploads`.
 - Uploads straight to object storage (`ui.Direct`): `docs/directuploads.md`;
   `direct_uploads`.
 - Staying on the page after a submission, and resetting a form:
   `docs/forms.md`; `forms`.
 - Flash messages: `docs/sessions.md`, `docs/forms.md`; `forms`.
 - Cookies and sessions: `docs/sessions.md`; `cookies`, `sessions`.
-- Redirects, chosen statuses, the error hook: `docs/server.md`; `redirects`,
+- Redirects, chosen statuses, the error hook: `docs/serveranswers.md`; `redirects`,
   `statuses`, `error_hook`.
 - Routing from files (layouts, error pages, groups, parameters, endpoints),
   typed links, a trailing slash by choice: `docs/routing.md`; the error page:
@@ -92,7 +92,7 @@ Experimental. What works, each with its guide and its example
 - The leave event, `on.Leave`: `docs/leaving.md`, `docs/triggers.md`;
   `leave`.
 - Runtime events for the page's own scripts (`templstack:ready` among them), and the busy mark:
-  `docs/shardstate.md`, `docs/server.md`, `docs/reference.md`; `runtime_events`.
+  `docs/shardstate.md`, `docs/serveranswers.md`, `docs/reference.md`; `runtime_events`.
 - State in the address (`Query`, `QueryFlag`) and state kept with a history
   entry (`Snapshot`): `docs/urlstate.md`, `docs/navigation.md`,
   `docs/reactivity.md`; `url_state`, `snapshots`.
@@ -231,11 +231,10 @@ own (`unshare`).
 ## More
 
 - `docs/templates.md`, `bindings.md`, `reactivity.md`, `handlers.md`, `shards.md`, `shardstate.md`, `server.md`,
-  `routing.md`, `trees.md`, `navigation.md`, `dev.md`: templates; fields bound to signals and
-  shared field components; derived values, effects,
-  toggles; handlers and events; re-rendering parts of a page; procedures; URLs; route trees, what
-  each handler serves; links followed in place; `templstack generate` and
-  `templstack dev`.
+  `serveranswers.md`, `routing.md`, `trees.md`, `navigation.md`, `dev.md`: templates; fields bound to
+  signals and shared field components; derived values, effects, toggles; handlers and events;
+  re-rendering parts of a page; procedures; redirects, statuses and failures; URLs; route trees,
+  what each handler serves; links followed in place; `templstack generate` and `templstack dev`.
 - `docs/middleware.md`, `docs/middlewarecode.md`, `docs/middlewareruns.md`,
   `docs/errorpage.md`, `docs/rules.md`, `docs/shardoptions.md`: middleware of
   a directory, and its code served behind it unless marked `publiccode`; the error page of a directory; redirects and headers by path; when a shard asks (debounce,
@@ -258,14 +257,15 @@ own (`unshare`).
   references; handlers for what is not an event.
 - `docs/format.md`: package `format`, the formatting with one text on both
   sides, and the standard calls mapped to exact twins.
-- `docs/urlstate.md`, `docs/storedstate.md`: state in the address; state in
-  the browser's storage.
+- `docs/urlstate.md`, `docs/urlstatewrites.md`, `docs/storedstate.md`: state in
+  the address; a write of a render key; state in the browser's storage.
 - `docs/files.md`, `docs/directuploads.md`: the application's own files;
   uploads straight to object storage.
 - `docs/testing.md`: tests with `ui/uitest`.
 - `docs/testingguards.md`: tests of middleware and of the check inside a function.
 - `docs/testingfeatures.md`: tests of procedures, streams, shards, resources, forms and time limits.
 - `docs/forms.md`, `docs/formfields.md`, `docs/formsbrowser.md`,
+  `docs/formrows.md`, `docs/formuploads.md`,
   `docs/sessions.md`: POST forms, their fields and controls, what the
   runtime does with a submission; cookies and sessions.
 - `docs/listeners.md`: several route trees on their own listeners, plain HTTP
@@ -287,11 +287,11 @@ own (`unshare`).
 - `docs/transitions.md`: view transitions of navigations and shards.
 - `docs/deploying.md`: builds behind one address, the `http.Server` and its
   timeouts, `ui.Hosts`.
-- `docs/expressions.md`, `docs/security.md`, `docs/securityanswers.md`,
-  `docs/securitystorage.md`, `docs/securitymiddleware.md`,
-  `docs/securityforms.md`, `docs/reference.md`, `docs/packages.md`: reactive
-  expressions; what to check and what the framework checks; headers, paths,
-  directives, limits; the API lines of the packages and the test helpers.
+- `docs/expressions.md`, `docs/expressionhandlers.md`, `docs/security.md`,
+  `docs/securityanswers.md`, `docs/securitystorage.md`, `docs/securitymiddleware.md`,
+  `docs/securityforms.md`, `docs/reference.md`, `docs/packages.md`: reactive expressions; their
+  events and shared handler functions; what to check and what the framework checks; headers,
+  paths, directives, limits; the API lines of the packages and the test helpers.
 
 ## License
 

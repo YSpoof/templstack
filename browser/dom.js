@@ -93,6 +93,7 @@ export const parentNode = onceGetter("parentNode");
 export const nodeType = onceGetter("nodeType");
 export const ownerDocument = onceGetter("ownerDocument");
 export const localName = onceGetter("localName");
+export const shadowRoot = onceGetter("shadowRoot"); // null for a closed one
 export const getAttribute = onceMethod("getAttribute");
 export const hasAttribute = onceMethod("hasAttribute");
 export const getAttributeNames = onceMethod("getAttributeNames");

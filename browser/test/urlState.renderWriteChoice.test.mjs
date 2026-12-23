@@ -1,4 +1,4 @@
-// A choice is a move once it is made (docs/urlstate.md, "Writing a render
+// A choice is a move once it is made (docs/urlstatewrites.md, "Writing a render
 // key"; navigateMove.js, picker.js): a number typed, at its change, since its
 // first digits name another record; a date typed part by part, when it is
 // left or with Enter, since the browser says change at the first digit of
@@ -10,7 +10,11 @@ import assert from "node:assert/strict";
 import { queryWriteDelay, queryWriteGap } from "../urlState.js";
 import { h, on } from "./fakeDom.mjs";
 import { showUnread } from "./fakeDomExtra.mjs";
+import { log, table } from "./navigateRegionFake.mjs";
 import { enter, openRecord, visit } from "./renderWriteRecord.mjs";
+
+// e2.21: a date's handler, which notes what it was given.
+table.e2[21] = [(q) => (e) => (log.push(`day ${e.value()}`), q.set(e.value())), "s"];
 
 const one = ["/a", "1", "1"];
 
@@ -67,20 +71,55 @@ for (const driver of ["history", "api"]) {
     });
   }
 
-  // Left before the handler ran: its write is the choice made, still the
-  // visitor's and not a timer's.
+  // Left before the handler ran: it runs at the change, so the move is made
+  // then, still the visitor's, and discards nothing entered after it.
   for (const delay of ["debounce", "throttle"]) {
-    test(`${driver}: a number box left before its ${delay}d handler ran moves once, as the visitor's, with the last number`, async (t) => {
-      const s = await openRecord(t, driver, { page: number(on(`input/${delay}:300`, "e2.18", [["0:4"]])) });
+    test(`${driver}: a number box left before its ${delay}d handler ran moves once, at its change, with the last number; what is typed next stays`, async (t) => {
+      const s = await openRecord(t, driver, { page: number(on(`input/${delay}:2000`, "e2.18", [["0:4"]])) });
       for (const text of ["7", "72"]) enter(s.at("id"), text);
       visit(s.at("id"), "change");
       await s.wait(0);
-      assert.deepEqual([s.asked, s.now()], [[], one]);
-      await s.wait(300);
-      await s.wait(0);
-      assert.deepEqual([s.asked, s.now(), s.paths()], [["Leave?"], ["/a?page=72", "72", "72"], ["/a?page=72"]]);
+      const moved = [["Leave?"], ["/a?page=72", "72", "72"], ["/a?page=72"]];
+      assert.deepEqual([s.asked, s.now(), s.paths()], moved);
+      s.at("draft").typeInto("next", 4);
+      await s.wait(5000);
+      assert.deepEqual([s.asked, s.now(), s.paths(), s.at("draft").value], [...moved, "next"]);
     });
   }
+
+  // A delayed handler of the change itself runs once the event is over, not
+  // after its delay: the move is made then.
+  test(`${driver}: a number box whose debounced on.Change handler sets the key moves as it is left; what is typed next stays`, async (t) => {
+    const s = await openRecord(t, driver, { page: number(on("change/debounce:2000", "e2.18", [["0:4"]])) });
+    enter(s.at("id"), "72");
+    visit(s.at("id"), "change");
+    await s.wait(0);
+    await s.wait(0);
+    const moved = [["Leave?"], ["/a?page=72", "72", "72"], ["/a?page=72"]];
+    assert.deepEqual([s.asked, s.now(), s.paths()], moved);
+    s.at("draft").typeInto("next", 4);
+    await s.wait(5000);
+    assert.deepEqual([s.asked, s.now(), s.paths(), s.at("draft").value], [...moved, "next"]);
+  });
+
+  // The browser says change at each digit of the year: the handler still
+  // waits, until the date is left.
+  test(`${driver}: a date typed with keys runs its debounced handler once, as it is left`, async (t) => {
+    const s = await openRecord(t, driver, { page: { nodes: () => [h("input", { id: "day", type: "date", value: "", ...on("input/debounce:2000", "e2.21", [["0:5"]]) })] } });
+    s.at("day").focus();
+    visit(s.at("day"), "focusin");
+    for (const value of ["0002-11-25", "2026-11-25"]) {
+      visit(s.at("day"), "keydown", { key: "2" });
+      enter(s.at("day"), value);
+      visit(s.at("day"), "change");
+    }
+    assert.deepEqual(log.filter((line) => line.startsWith("day")), []);
+    s.at("draft").focus();
+    visit(s.at("day"), "focusout");
+    await s.wait(0);
+    await s.wait(5000);
+    assert.deepEqual([log.filter((line) => line.startsWith("day")), s.asked, s.paths()], [["day 2026-11-25"], ["Leave?"], ["/a?q=2026-11-25"]]);
+  });
 
   // Only a render key's box waits.
   test(`${driver}: a number box bound to a key the browser follows writes at each digit`, async (t) => {

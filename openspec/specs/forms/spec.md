@@ -311,11 +311,19 @@ a runtime submission carry it in `X-Templstack-Flash` instead.
 ### Requirement: Failure answers to the runtime
 For a runtime submission the same failure SHALL be answered 422 with
 `application/json` holding `{"errors": {FIELD: MESSAGE}}`, `""` naming the
-form-level error, `Cache-Control: no-store`, and no submitted value.
+form-level error, `Cache-Control: no-store`, and no submitted value,
+unless the runtime asks for what the failure gives back ("A submission in
+place asks for what a failure gives back"): the body then holds member `o`
+beside `errors`. A 422 that a hook of a direct upload answers SHALL hold
+`errors` alone.
 
 #### Scenario: Taken email with the runtime
-- **WHEN** the function returns `ui.Invalid("Email", "is taken")` for a runtime submission
+- **WHEN** the function returns `ui.Invalid("Email", "is taken")` for a runtime submission that asks for no values
 - **THEN** the answer is 422 with body `{"errors":{"Email":"is taken"}}`
+
+#### Scenario: Not asked
+- **WHEN** a submission in place without `X-Templstack-Values` is refused
+- **THEN** the body is `{"errors":{"Name":"is taken"}}`, with no member `o` (`ui` `TestFormValuesAsked`)
 
 ### Requirement: Other errors fail closed
 An error not made by `ui.Invalid` or `ui.Again`, a mix of those and others,
@@ -345,6 +353,12 @@ fields cleared, else `initial` whole, its file fields and sensitive fields
 included. `f.Pending()` SHALL be false and
 `f.Failed()` empty on the server. Outside a failed submission of `f` the
 errors SHALL be empty.
+In the browser `f.Values` and `f.Field` SHALL give what the server's page of
+the same state gives ("The browser renders a failed submission as the server's
+page does"). A value that did not parse SHALL be zero in `f.Values`, `nil` for
+a pointer, and the text sent in `Field`, on the server and in the browser
+alike. A text has no limit of its own: a submission over the form's limits is
+refused whole (413) and gives nothing back.
 
 #### Scenario: Edit form
 - **WHEN** a page renders `{{ v := edit.Values(Profile{Name: user.Name}) }}` on a GET
@@ -377,6 +391,14 @@ errors SHALL be empty.
 #### Scenario: The shown fields after a refusal
 - **WHEN** a submission with `Title` `invalid` (`ui.Invalid`) or `again` (`ui.Again`), a sensitive `Pass` `hunter2` and a stored file token is refused, and the page renders again
 - **THEN** the answer is 422 and `f.Values(initial)` gives the `Title` sent, with the stored file and the sensitive field zero, though the function got all three (`ui` `TestFormValuesOfAFormWithFilesAndSecrets`)
+
+#### Scenario: A value that did not parse
+- **WHEN** a submission of `Age=9223372036854775808&Rate=1e&Seats=x&Agree=maybe` fails, `Seats` a `*int`
+- **THEN** `f.Values` gives `Age` 0, `Rate` 0, `Seats` nil and `Agree` false, and `Field` writes the four texts as sent, on the server's 422 page and in the browser after the answer in place (`browser/testdata/formvalues.json`, `refused numbers: Values gives zero or nil, Field the text as sent`: `ui` `TestFormValuesTable`; `browser/test/form.values.test.mjs`: `after a 422 in place f.Values and f.Field give what the server's page gives (formvalues.json)`)
+
+#### Scenario: A submission over the limits
+- **WHEN** a submission in place that asks for values sends a text longer than the form's body limit
+- **THEN** the answer is 413 and holds nothing of the text (`ui` `TestFormValuesAsked`)
 
 ### Requirement: Form methods are rewritten in templates
 In a template `templstack generate` SHALL rewrite `f.Attrs()`, `f.Error(x)`,
@@ -854,18 +876,24 @@ rows it renders from what the visitor sent, such as a shard's argument.
 joined errors, none when alone. A runtime submission SHALL get the 422 of
 those errors, `{}` when none, logged as a warning naming the form when none,
 once per form in a process. Of several `Again` the first SHALL win. A
-`cx.Redirect` SHALL win over it; a `cx.Stay` SHALL NOT change it.
+`cx.Redirect` SHALL win over it; a `cx.Stay` SHALL NOT change it. Where the
+failure travels to the browser (member `o`, of the page's table or of the
+answer in place), the input `in` SHALL travel whole, also a field no control
+shows, but for sensitive fields, password inputs, stored file fields and file
+fields: what the function puts in it is shown to the submitter. In place,
+only what the browser renders from `f.Values` and `f.Field` shows that input,
+and the warning of an `Again` alone SHALL say so.
 
 #### Scenario: Row added without JavaScript
 - **WHEN** the visitor, JavaScript off, submits two rows with the button `<button name="Add" value="true" formnovalidate>` and the function returns `ui.Again(in)` with an empty row appended
 - **THEN** the page comes back with 422, three rows, the two rows' text, and no error
 
 #### Scenario: Again with the runtime
-- **WHEN** the function returns `ui.Again(in)` alone for a runtime submission
+- **WHEN** the function returns `ui.Again(in)` alone for a runtime submission that asks for no values
 - **THEN** the answer is 422 with body `{"errors":{}}`, a warning naming the form is logged, the form's errors are cleared, and the controls keep their values
 
 #### Scenario: Again with the runtime, repeated
-- **WHEN** 100 runtime submissions of one form each get `ui.Again(in)` alone
+- **WHEN** 100 runtime submissions of one form, asking for no values, each get `ui.Again(in)` alone
 - **THEN** each answer is 422 with body `{"errors":{}}`, and the log holds one warning naming the form
 
 #### Scenario: Again with an error
@@ -891,6 +919,10 @@ once per form in a process. Of several `Again` the first SHALL win. A
 #### Scenario: Button left to the browser
 - **WHEN** the runtime runs and the visitor clicks `<button name="Add" value="true" formmethod="post" formnovalidate>`
 - **THEN** the runtime does not handle the submit, the browser posts the form, and the page comes back with the row added
+
+#### Scenario: The function's input travels
+- **WHEN** the function raises the `Age` sent as `041` by one, sets a sensitive `Secret`, and returns `ui.Again(in)` joined to an error
+- **THEN** the page's `f.Values` and member `o` of the answer in place hold `Age` 42 and the text `42`, and `Secret` `""` with no text (`browser/testdata/formvalues.json`, `ui.Again joined to an error: the function's input, its secrets left out`: `ui` `TestFormValuesTable`)
 
 ### Requirement: Form errors written once per render
 In a page or shard answer with a signal table, a form that the render's
@@ -1366,8 +1398,8 @@ that keeps the values, the runtime SHALL give the same state to the form's
 controls of that name that still hold what was submitted, with one difference:
 a checkbox written with `Field` gets its author's `checked`, as a page that
 shows no outcome writes it. It SHALL send each control whose state changed
-`input` and `change`, so a signal bound to one follows. Answers in place never
-carry values.
+`input` and `change`, so a signal bound to one follows. An answer in place
+SHALL never carry what was sent for them.
 
 #### Scenario: Password after a failure
 - **WHEN** a submission of `Email=a@b&Password=hunter2` to a form with `ui.Sensitive("Password")` fails
@@ -1388,6 +1420,10 @@ carry values.
 #### Scenario: A checkbox written with Field after a stay and after a 422
 - **WHEN** a checkbox of a sensitive field written with `Field`, its author's `checked`, unchecked by the visitor, is answered with a stay that keeps the values, and another such checkbox with a 422 in place
 - **THEN** the first is checked and the second unchecked (`browser` `form.field.test.mjs`: `a sensitive checkbox written with Field keeps its author's checked after a stay, unchecked after a 422`)
+
+#### Scenario: The answer in place that carries values
+- **WHEN** a submission in place that asks for values sends `Name=ann&Secret=hunter2`, `Secret` sensitive
+- **THEN** member `o` holds the text of `Name`, the input with `Secret` `""`, and `hunter2` is nowhere in the answer (`browser/testdata/formvalues.json`, `a sensitive field`: `ui` `TestFormValuesTable`)
 
 ### Requirement: Field beside a binding
 `Field` SHALL write no `value` or `checked` on an element with a binding
@@ -1466,8 +1502,8 @@ for byte as the server's templ code writes them, and the translated
 `f.Values(initial)` (`$.formValues`) and `f.At(key)` (`$.formAt`). A form
 without a descriptor in the page's table SHALL fail the render. A field SHALL
 show, while its instance shows an error for its path, `aria-invalid` and
-`aria-describedby`; on a page that shows a failed submission (member `o`) it
-SHALL give back what was sent: `value` from the first text sent (a hidden
+`aria-describedby`; while the form holds a failed submission (member `o` of the page's table, or
+of the last 422 answered in place) it SHALL give back what was sent: `value` from the first text sent (a hidden
 input only when it is not empty), `checked` where the texts sent hold the
 element's own value; `f.Values` SHALL give back the input of that submission,
 decoded as the type, else the initial values. `f.At` SHALL refuse, with a
@@ -1512,6 +1548,10 @@ block" (`page-views`).
 #### Scenario: The marker's growth
 - **WHEN** a form has no direct fields, no sensitive fields, no shards and no resources, is multipart, has an instance key, or declares shards or resources
 - **THEN** its marker is `[NAME]`, `[NAME, LIMIT]`, `[NAME, LIMIT, KEY]` or the longer form up to `[NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS, RESOURCES]`, as the server's
+
+#### Scenario: Field and Values after a 422 in place
+- **WHEN** each case of `browser/testdata/formvalues.json` is answered in place with its `o`
+- **THEN** `formField` writes the first text sent of each field as `value`, none where there is none, and `f.Values` gives the case's input (`browser/test/form.values.test.mjs`: `after a 422 in place f.Values and f.Field give what the server's page gives (formvalues.json)`)
 
 ### Requirement: formRender.js loads only where used
 A module of generated code SHALL import `formRender.js` only when its source
@@ -1592,21 +1632,31 @@ the view's forms SHALL be recorded, each once, sorted.
 - **THEN** both list `["Email","Users.Pin"]` as the sensitive fields (`internal/render` `TestSensitiveRowLeaf`), and a form registered with `Password` and `Users.0.Pin` lists `["Password","Users.Pin"]` (`ui` `TestRegisteredPasswordsAreSensitive`)
 
 ### Requirement: The outcome of a failed submission in the page's table
-While the browser renders views, the page of a failed submission SHALL carry
-member `o`, `[NAME, KEY, TEXTS, INPUT]`: the texts sent for the fields the
-form declares (a field or row that is not declared, and a row beyond the ones
-the input holds, left out), as the controls show them, and the input with the
-sensitive fields blank; a stored file field and a file field SHALL be in
-neither: the input SHALL travel without them, as every struct does
-(`typed-values`), with its other fields. After `ui.Again` the texts SHALL be the input's values as `Format`
-writes them, the zero value too for a field the submission sent and none for a
-zero value of a field it did not send, and none for a nil pointer field. The
-sensitive fields' values SHALL appear nowhere in the page.
-Under the default setting no page SHALL carry `o`.
+The page of a failed submission SHALL carry member `o`, `[NAME, KEY, TEXTS,
+INPUT]`, where the browser may render what the failure gives back: where the
+render writes a binding, a block or a derived value that captures the form and is from a table
+whose translated code, or that of a component it calls, calls `f.Values` or
+writes `f.Field`; on a page the browser renders (`ssr=false`) whose view
+reaches the form; and while the browser renders views. It goes by the table,
+not by the expression. Any other page SHALL NOT carry `o`, a page without a
+failure SHALL never carry it, and no page SHALL carry the values of a form
+for which the generator withholds them ("An input the generator cannot read
+keeps a form's values off the page"). TEXTS SHALL be the texts sent for the
+fields the form declares (a field or row that is not declared, and a row
+beyond the ones the input holds, left out), as the controls show them, and
+INPUT the input with the sensitive fields blank; no text of a password input,
+however it is written, SHALL be in either; a stored file field and a file
+field SHALL be in neither: the input SHALL travel without them, as every
+struct does (`typed-values`), with its other fields. After `ui.Again` the
+texts SHALL be the input's values as `Format` writes them, the zero value too
+for a field the submission sent and none for a zero value of a field it did
+not send, and none for a nil pointer field. The sensitive fields' values
+SHALL appear nowhere in the page. They are the submitter's own input, in the
+answer to their own request, which is `no-store`.
 
 #### Scenario: A failed submission
 - **WHEN** `f` fails with `Title` `t<`, `Password` `hunter2`, `Count` `3x`, `Agree`, `Tags` and an item
-- **THEN** the table holds the texts of `Title`, `Count`, `Agree`, `Tags` and `Items.0.Name`, the input with `Password` `""`, the reader reads it back, and `hunter2` appears nowhere; with the default, nothing
+- **THEN** the table holds the texts of `Title`, `Count`, `Agree`, `Tags` and `Items.0.Name`, the input with `Password` `""`, the reader reads it back, and `hunter2` appears nowhere; with the default, where nothing reads it, nothing
 
 #### Scenario: Again
 - **WHEN** the outcome has no texts, as after `ui.Again`, and the submission sent `Yes`, `Count` and `Plan` but not `Other`
@@ -1617,8 +1667,24 @@ Under the default setting no page SHALL carry `o`.
 - **THEN** the texts and the input hold `Title` alone, the reference and the file name are in no text, and the input is not `null`: `"o":[["f","",{"Title":["t"]},{"Title":"t"}]]` (`internal/render` `TestOutcomeMemberLeavesStoredOut`; `browser/testdata/signaltable.json`, `failed submission of a form with a stored file field: the input without it`)
 
 #### Scenario: A 422 page
-- **WHEN** a sign-in form fails with the email `a@b` and the password `hunter2`, with the default and with views on
+- **WHEN** a sign-in form whose page renders nothing from the failure in the browser fails with the email `a@b` and the password `hunter2`, with the default and with views on
 - **THEN** the first page holds no `"o":`; the second holds `"o":[["uiFormField.signIn","",{"Email":["a@b"]},{"Email":"a@b","Password":"","Again":false}]]` and no `hunter2`
+
+#### Scenario: Where the default setup reads it
+- **WHEN** with the default, a page whose binding is from a table that reads `f.Values`, or from one that calls a component of a table that does, and one whose table reads only errors, fail a sign-in with `Password=hunter2`, and are loaded without a failure
+- **THEN** the 422 pages of the first two carry `o` without `hunter2`, that of the third and the three pages without a failure carry none (`ui` `TestOutcomeInTheDefaultSetup`)
+
+#### Scenario: What a table reads
+- **WHEN** tables call `$.formValues`, `b.formField` or `b.formBound`, or call a component of a table that does, in a circle too, or read only `f.error`, and a component's table is registered after its caller's
+- **THEN** all but the last kind count as reading the failure, and the later registration is seen (`ui` `TestReadsOutcome`)
+
+#### Scenario: The pages that carry it
+- **WHEN** a render of a failed submission, and one without a failure, has a binding of this form that reads it, a binding of another form, a view in the browser that reaches the form, one that reaches another, a view the server navigates, or nothing
+- **THEN** `o` is written for the failed renders with a binding of this form or a browser view that reaches it, and for no other (`internal/render` `TestOutcomeMemberWhereItIsRead`)
+
+#### Scenario: A derived value alone reads it
+- **WHEN** a page of which only a derived value reads `f.Values`, no text or block capturing the form, fails with the default, on the page and in place, and the state the derived value also reads changes
+- **THEN** the browser's text equals the server's 422 page's with that state, and a fresh page carries no `o` (`internal/coherence/pages` `TestDerivedValues`; `/derivedvalues` in `TestPagesCoherence`)
 
 ### Requirement: Forms in a view or a block
 A block or a view SHALL build with `{ f.Attrs()... }`, `{ f.Field(path)... }` and `{ f.ErrorFor(path)... }` of a form `f` that is a variable (a package form, a local `{{ rf := f.At(key) }}` or a parameter of a component), written by `b.formAttrs(f)`, `b.formField(f, path, kind, own)` and `b.errorFor(f, path, quiet)`, with `kind` and `own` as the server's `FormField` writes them for the element and `quiet` for an `ErrorFor` beside a `role` or `aria-live`. The path SHALL be a constant, or `f.Name(rows, i, field)` with constant rows and field. The browser's render SHALL equal the server's, payloads aside, on a normal render and on the page of a failed submission (the errors of the form and of an instance, the texts sent for each control, `f.Values` after `ui.Again`), for a control of every kind: text-like input, number, checkbox and radio with an own value, hidden input, select, textarea, a sensitive field and a password input, a row of a list by `f.Name`, and a form passed to a component. A block that writes a form's attributes, or calls a component that does, SHALL note the form's descriptor before it opens (`ref.UseForm`), so that the page's table carries it. A view's forms SHALL be captured as payloads are. The form's module (`formRender.js`) SHALL load only for a page whose view or blocks write a form.
@@ -1669,15 +1735,18 @@ sensitive in every form of that input, with `ui.Sensitive` or without, and a
 row's field so written in every row, whatever control another template writes
 it with ("A row's password field is sensitive in every row"). Each
 generated file's `init` SHALL register, by the form's input type
-(`gen.RegisterPasswords`), the paths of the password inputs its templates
-write, also through components that take the form or the path as parameters,
+(`gen.RegisterPasswords`), the paths of the password inputs its templates write, with `Field` or by hand ("A
+password input written by hand is sensitive"), also through components that take the form or the path as parameters,
 resolved at their calls and also for a branch the render does not take and for a
 row's field in every row. A form of that input, created before or after the
 registration, SHALL treat them as sensitive from start-up: member `o` of a 422
-page's table, `f.Values` and the form's descriptor SHALL follow. A registered
+page's table and of the answer in place, `f.Values` and the form's descriptor
+SHALL follow. A registered
 path the input lacks SHALL panic telling to generate again. The render SHALL
 still keep out of member `o` a password input it writes that no registration
-names (`FormOutcome.NotePassword`). A password input the generator cannot
+names (`FormOutcome.NotePassword`), one the finished page holds ("A password
+input found in the rendered page is left out") and one the runtime names ("A
+submission in place asks for what a failure gives back"). A password input the generator cannot
 follow (a path from a call it cannot resolve) SHALL stop its block or view. The
 runtime SHALL give every password input, the type in any case, what its author
 wrote (nothing, when the author wrote no `value`) after a 422 in place or a
@@ -1712,6 +1781,10 @@ a visitor made text.
 - **WHEN** a password is submitted and refused, in place and by a document submission, while the browser renders views
 - **THEN** the 422 page holds it in no control and no table, the input is empty after the answer in place, and no history state or snapshot holds it (`browser/e2e` `TestPasswordNeverGivenBack`)
 
+#### Scenario: A registered row password in the answer in place
+- **WHEN** a submission in place that asks for values sends `Items.0.Pin=hunter2` and `Items.1.Pin=hunter2`, `Items.0.Pin` registered, beside each row's `Title`
+- **THEN** member `o` holds the texts of the titles, the input with each `Pin` `""`, and `hunter2` is nowhere in the answer (`browser/testdata/formvalues.json`, `rows, a sensitive field in each`: `ui` `TestFormValuesTable`)
+
 ### Requirement: formField and errorFor refuse a path outside the grammar
 `b.formField(f, path, kind, value)` and `b.errorFor(f, path, bool)` of the
 browser's builder SHALL throw, as the server's `Field` and `ErrorFor` panic, for
@@ -1733,10 +1806,15 @@ A password input written in a method component SHALL be registered as one
 written in a function component. The registration SHALL name the input type
 itself, so a type declared inside a function is not marked by the package-level
 type of the same name, and a registration made once `ui.Assets` ran SHALL
-panic. The runtime SHALL remember, when it binds a form, which controls are
-password inputs, and give them what their author wrote (nothing, when the
-author wrote no `value`) after a 422 in place or a stay that keeps the values
-whatever their `type` is at submission.
+panic. A name that any password input of a form had SHALL be a password's for that
+form (each instance its own) as long as the page lives, a row's in every row.
+The runtime SHALL note it when it binds the form, when a render inserts or
+changes an element, when the focus or an input reaches the form, and as the
+form is sent. It SHALL name these to the server ("A submission in place asks
+for what a failure gives back") and give every control of such a name what its
+author wrote (nothing, when the author wrote no `value`) after a 422 in place
+or a stay that keeps the values, whatever its `type` is at submission, also
+one a render put in the place of the password input.
 
 #### Scenario: A method component
 - **WHEN** a method component writes `<input type="password" { f.Field("Password")... }/>` in a branch the render does not take, and the form's handler refuses a submission
@@ -1749,6 +1827,22 @@ whatever their `type` is at submission.
 #### Scenario: A password shown as text
 - **WHEN** a control bound as a password input has its type switched to `text` and the submission is answered 422 in place, or stays keeping the values
 - **THEN** the control is emptied and `input` and `change` fire (`browser` `form.field.test.mjs`: `a password input shown as text is emptied after …`)
+
+#### Scenario: Added later, then shown as text
+- **WHEN** a password input is added to a bound form, is typed in or only takes the focus, is switched to `text`, and the form is answered 422 in place
+- **THEN** the submission names `Pin` in `X-Templstack-Values` and the control is emptied (`browser` `form.passwords.test.mjs`: `a password input added later, typed in, then shown as text is withheld and emptied`, `one shown as text before anything is typed is too: the focus that comes first notes it`)
+
+#### Scenario: Added later and never touched, and a text input
+- **WHEN** a password input added later holds a `value` and is sent untouched, and in another form a text input added later is typed in
+- **THEN** the first is named in the header, the second is not and keeps its text (`browser` `form.passwords.test.mjs`: `one added later with a value and never touched is noted as the form is sent`, `a text input is not: what was typed stays`)
+
+#### Scenario: A block writes a text input in its place
+- **WHEN** a block writes `Pin`, or `Users.0.Pin`, as a password input or as a text input, and the text input typed in is another element, after a password input the form held from the start or one shown only meanwhile and never touched
+- **THEN** the header is `1` and that name, and the control is emptied after the 422 (`browser` `form.passwords.test.mjs`: `Pin: a text input a block writes in place of the password input is a password's`, `Pin: so is one after a password input the block showed only meanwhile, never touched`, and both for `Users.0.Pin`)
+
+#### Scenario: Another row and another name
+- **WHEN** `Users.0.Pin` was a password input, and text inputs `Users.3.Pin` and `Users.0.Name` are added and typed in
+- **THEN** the header is `1 Users.0.Pin`, `Users.3.Pin` is emptied and `Users.0.Name` keeps its text (`browser` `form.passwords.test.mjs`: `a row's name noted in one row is a password's in every row, and another name is not`)
 
 ### Requirement: Paths through generic form helpers
 A generic form helper (`templ Field[T any](f ui.Form[T], name string)`) that
@@ -2301,8 +2395,8 @@ call SHALL still build.
 - **THEN** both blocks build, and a non-constant path of a form whose input is known still stops its block (`internal/templgen` `TestBlockFormPaths`)
 
 ### Requirement: A failed submission shows optional values alike on the server and in the browser
-A page that shows a failed submission SHALL carry, in the member `o` of its
-table, the form's input with `null` for a pointer field that is nil (a control
+Member `o`, of the table of a page that shows a failed submission and of the
+422 answer to a submission in place, SHALL hold the form's input with `null` for a pointer field that is nil (a control
 absent or empty) and the value of one made (`false`, `"0"`, `"1.5"`), and `null`
 for a sensitive pointer field, as the view's `f.Values` decodes it.
 
@@ -2868,3 +2962,256 @@ attributes only and leave the restored state.
 #### Scenario: A hidden input
 - **WHEN** hidden inputs of two sensitive fields, one still holding the `value` its author wrote and one a script wrote, and one of another field are answered 422 in place
 - **THEN** the two sensitive ones are `""` and the third keeps its value (`browser` `form.field.test.mjs`: `a sensitive hidden input that holds what was sent is emptied after a 422 in place, an author's value too`)
+
+### Requirement: A form's action follows the address shown
+Once a page is bound, after a swap of the page region alone or of the body,
+after a change of URL state that rewrites the address without showing a page,
+and once the address of a redirect replaces the one asked for, the runtime
+SHALL write the `action` of each form of the document that has the framework's
+marker and no `ui.Action`, in the layouts and in the page region alike, as the
+server writes it for the address now shown, so that a submit the browser makes
+itself posts to that address. The forms in elements kept across the
+navigation, one that waited for a Component island's content included, in
+`<template>` content and in open shadow trees SHALL be written too; those in a
+closed shadow tree cannot be reached. It SHALL write only over an `action` the
+server wrote, for the address shown before or now, behind a stripped path
+prefix, or in a shard (`?_form=NAME`), or the runtime itself wrote last. The
+first time it meets a form, an `action` SHALL count as the server's when its
+path is the address's, or that path without a prefix, and its query ends with
+the form's own `_form=NAME` (and `&_key=KEY`), whatever the query holds before.
+Any other `action` is a script's and SHALL stay until a render writes the form
+again; a form without one, a form with `ui.Action` and a form
+without the framework's marker SHALL be left as they are.
+
+#### Scenario: A region swap
+- **WHEN** a layout holds a form, an instance of it, a form with `ui.Action` and a hand-written form, and a navigation from `/a` to `/b`, then to `/b?x=%22&_form=old&&y=1`, replaces the page region alone
+- **THEN** the layout's nodes stay; the form's and the instance's actions are those of `/b`, then of `/b?x=%22&y=1`, each ending with its own `_form` (and `_key`); the other two forms are unchanged (`browser/test/navigate.formAction.test.mjs`: `a region swap writes the kept forms' actions for the address shown`)
+
+#### Scenario: A link that changes URL state alone
+- **WHEN** a link changes only a key of URL state the page follows
+- **THEN** nothing is fetched and the actions of the layouts' and the region's forms are those of the new address (`browser/test/navigate.formAction.test.mjs`: `a change of URL state alone writes the actions of the layouts' and the region's forms`)
+
+#### Scenario: A write of URL state
+- **WHEN** a signal of URL state is written to the address, with the navigation installed or before
+- **THEN** the actions are those of the new address (`browser/test/navigate.formAction.test.mjs`: `a write of URL state to the address writes the actions`, `a write of URL state before the navigation is installed writes the actions`)
+
+#### Scenario: Actions left alone
+- **WHEN** the address goes from `/a?q=1` to `/b?q=2#top` with forms whose action is `/a?q=1&_form=app.out`, `?_form=app.out`, `/elsewhere` or another form's name, forms with a malformed or empty marker, and a marked form without an `action`
+- **THEN** the first two get `/b?q=2&_form=app.out` and the others are unchanged (`browser/test/navigate.formAction.test.mjs`: `an action the server did not write is left alone`)
+
+#### Scenario: An action a script wrote
+- **WHEN** a script sets the `action` of a layout's form to `/other?_form=app.out`, or to the address the visitor goes to next, before or after the runtime wrote it, and region swaps and a change of URL state follow
+- **THEN** each keeps the script's value, and a form no script touched is written each time (`browser/test/navigate.formActionKept.test.mjs`: `an action a script wrote stays, with the form's own _form too; the runtime's own is written again`)
+
+#### Scenario: A script cleaned the address before the page was bound
+- **WHEN** the server wrote `/a?utm=1&_form=app.out` into a layout's form, a script replaced the address by `/a` before the runtime bound the page, another form's `action` was then `/other?utm=1&_form=app.out`, and a navigation to `/b` replaces the page region alone
+- **THEN** the first form gets `/b?_form=app.out` and the other is unchanged; an `action` a script writes to the first form afterwards, with the page's path and the form's own `_form`, stays (`browser/test/navigate.formActionKept.test.mjs`: `the server's action stays the server's when a script cleaned the address before the page was bound; one to another path is the script's`)
+
+#### Scenario: A stripped path prefix
+- **WHEN** a page at `/app/a` holds a form whose `action` the server wrote for `/a` and one whose `action` names `/x`, and the address becomes `/app/a?tab=z`
+- **THEN** the first gets `/app/a?tab=z&_form=app.out` and the second is unchanged (`browser/test/navigate.formActionKept.test.mjs`: `the server's action under a path prefix the address has is the server's`)
+
+#### Scenario: A form in a kept element
+- **WHEN** an element with `Keep()` that holds a form is carried across a swap of the body, or waits out of the document for a Component island whose first answer takes it
+- **THEN** the form's `action` is the one of the page on screen (`browser/test/navigate.formActionKept.test.mjs`: `a form in an element kept across a swap of the body gets the new page's address`, `a form in a kept element that waits for a Component island gets the page's address`; `browser/e2e` `TestKeepAcrossNavigationInTheBrowser`)
+
+#### Scenario: Templates and shadow trees
+- **WHEN** a layout holds forms in a `<template>`, in one nested in it, in an open shadow tree, in one nested in it, in a `<template>` of a shadow tree and in a closed shadow tree, and the address changes by a region swap and by URL state
+- **THEN** all but the closed tree's get the address shown (`browser/test/navigate.formActionKept.test.mjs`: `the forms in templates and in open shadow trees follow the address, nested ones too; a closed tree is not reached`)
+
+#### Scenario: A redirect
+- **WHEN** `/r?tab=z` answers a redirect to `/b?tab=z` and a layout's block that shows the URL state `tab` writes its form again meanwhile, under the History driver and the Navigation API driver, with and without precommit handlers
+- **THEN** the form's `action` is `/b?tab=z&_form=app.out` (`browser/test/navigate.formActionKept.test.mjs`: `a form a layout's block writes during a redirect gets the redirect's address`)
+
+#### Scenario: The browser's own submit
+- **WHEN** in headless Chrome, after navigations that kept the layout and a write of URL state, the visitor presses a button of a layout's form that has `formtarget`, by the server's render and by the page's view, under each driver
+- **THEN** the actions on screen were those the server renders for the address shown, and the form's function runs at that address with `_form` added (`internal/browsercases` `TestLayoutFormFollowsTheAddress`: `apiServer`, `apiView`, `historyServer`, `historyView`)
+
+### Requirement: A submission in place asks for what a failure gives back
+Once the application's code renders a form or its values in the browser
+(`formRender.js` loaded), and only then, the runtime SHALL send with a
+submission in place the header `X-Templstack-Values`: `1`, then, separated by
+spaces, the names that password inputs of the form have had ("Password inputs
+of method components and of controls shown as text") and that its list of
+sensitive fields does not name, a row's once for all rows. To a refused submission whose
+header starts with `1` the server SHALL answer with member `o` beside
+`errors`, as the table of a 422 page writes it, the key of an instance
+included, without the named fields, a row's in every row; to any other
+header, and to none, with `errors` alone. The header SHALL only withhold: it
+is read after the function ran and changes neither the function's input nor
+the errors. A name that is no field of the form SHALL be left aside. A
+document submission SHALL NOT be affected by the header. The answer SHALL be
+`no-store`. A 422 whose `o` is not the one outcome the server writes, or is
+another form's or instance's, SHALL fail the submission with `malformed
+response`, showing none of its errors or values.
+
+#### Scenario: The header
+- **WHEN** forms without password inputs and with them (a sensitive one, a row's sensitive one, one typed `PassWord`, one a toggle made text, a row's second, and names that are empty or no path) are submitted
+- **THEN** the headers are `1` and `1 Pass Items.0.Code` (`browser` `form.values.test.mjs`: `a submission asks for the values and names the password controls the form's list does not`)
+
+#### Scenario: No code that renders forms
+- **WHEN** `formRender.js` is not loaded and a form is submitted and answered 422
+- **THEN** no `X-Templstack-Values` is sent and the errors show (`browser` `form.values.test.mjs`: `without formRender.js a submission asks for no values`)
+
+#### Scenario: Names the server withholds
+- **WHEN** a submission in place names `Pass` and `Items.0.Code`, which no list of the form names, and sends `hunter2` in them, in a second row's `Code` too
+- **THEN** member `o` holds neither a text nor a value of them (`browser/testdata/formvalues.json`, `password controls the form's list does not name, one in a row`: `ui` `TestFormValuesTable`)
+
+#### Scenario: Names that are none, an instance, and a document
+- **WHEN** the header names fields the input lacks, a rows field, a path without its index and one of 300 bytes, for the instance of key `k 1`, and a document submission carries the header
+- **THEN** `o` carries the key `k 1` and no sensitive text, and the document's answer is the page (`ui` `TestFormValuesAsked`)
+
+#### Scenario: A malformed outcome
+- **WHEN** a 422 carries an `o` of another form or key, with texts that are no lists, of two elements, empty, an object, `null` or a string
+- **THEN** `Failed()` reads `malformed response`, no error shows and `f.Values` gives the initial value (`browser` `form.values.test.mjs`: `an answer whose values are malformed, or another form's, is a malformed response`)
+
+### Requirement: The browser renders a failed submission as the server's page does
+After a 422, what a template reads from the form's values (`f.Values`,
+`f.Field`) and the browser renders SHALL equal what the server's 422 page of
+the same state shows, on that page and after an answer in place, with the
+default setup as with views on and in development. An expression or a block
+that calls them SHALL follow each answer in place, the errors and the values
+changing together. A local that holds the result (`{{ v := f.Values(in) }}`)
+is the server's value and SHALL NOT change in the browser.
+
+The form SHALL hold the failed submission until an answer shows another state:
+an edit, `f.Reset()`, a submission under way, and one that fails without an
+answer of the form (network, timeout, 500) SHALL keep it; another 422 SHALL
+show the new one, and a 422 without `o` none; a stay, with `ui.KeepValues`
+too, and a redirect SHALL give the initial values, and so SHALL a 422 of a
+direct upload's hook, the form itself not being submitted. With
+`ui.KeepValues` after a 422 page, a control the visitor did not change holds
+the submitted value in its `value` attribute only: when a block renders it
+again it shows the initial value, as a load of the page would; a control they
+changed, or one no block renders again, keeps its text.
+
+#### Scenario: Server and browser render alike
+- **WHEN** a form with a text, a number, a sensitive field and rows with a password fails in three ways, as a document and in place, and blocks and texts over `f.Values` and `f.Field` are rendered in the browser again, after a state changed or a block was inserted, with the default, with views on and in development
+- **THEN** their content equals the server's 422 page's with those states, a fresh page carries no `o`, and no answer holds the password (`internal/coherence/pages` `TestFailedValues`; `/failedvalues` in `TestPagesCoherence`)
+
+#### Scenario: What reads the values follows each answer
+- **WHEN** a form is refused with `ann`, then with `bob`, then stays
+- **THEN** a text over the error and `f.Values` shows the initial value, then `is taken:ann`, `is short:bob` and the initial value again, with no state in between (`browser` `form.values.test.mjs`: `what reads the values follows each answer, with its errors`)
+
+#### Scenario: States after a failure
+- **WHEN** after a 422, of a document or in place, comes an edit, `f.Reset()`, a submission under way, a network error, a 500, a 422 without values, a stay, a stay that keeps the values, or a redirect
+- **THEN** `f.Values` gives the failed submission for the first five and the initial value for the other four (`browser` `form.values.test.mjs`: the tests `… after a 422 page: f.Values gives …` and `… after a 422 in place: f.Values gives …`)
+
+#### Scenario: Kept values after a 422 page
+- **WHEN** a 422 page is submitted again, answered with a stay that keeps the values, and a block then renders two of its controls again, one of which the visitor had changed
+- **THEN** before the block all three controls keep their text, `f.Field` writes no `value`, and after it the changed one keeps its text, the unchanged one is empty and the one not rendered keeps the submitted value (`browser` `form.values.test.mjs`: `after a 422 page and a stay that keeps the values, a control rendered again shows the initial value unless the visitor changed it`)
+
+### Requirement: A password input written by hand is sensitive
+An `<input>` whose type may be `password`, the word in any case, with a
+constant `name` (a constant, or `f.Name` with constant parts, a row's field
+with its index), written inside the element that spreads `f.Attrs()`, in a
+branch or a loop, among the children given to a component, or in a component
+of the same package that it calls, whose parameters are followed to the call,
+SHALL register that name by the form's input type as a password input written
+with `Field` is ("A password input is never given back"): the field is
+sensitive in every form of that input. A name that is no field of the input,
+an input without a name, one outside the form's element and one of another
+type SHALL register nothing. A component of another package, a method
+component, children given to a component that writes the `<form>` itself, a
+shard inside the form and raw HTML are not followed. Where the generated code
+cannot name the form's input type (generic, declared in a function,
+unexported in another package), nothing SHALL be registered or withheld,
+`templstack generate` SHALL print a note that names `ui.Sensitive`, and no
+block or view SHALL stop for the hand-written input, also through a generic
+form helper; `f.Field` of a password input stops as before.
+
+#### Scenario: What registers
+- **WHEN** templates write password inputs by hand with a constant name, in a branch, with a type or a name that a condition chooses, in a loop by `f.Name`, in a component of the package, among a component's children, in two forms, in a generic form's component, and beside a spread or a bound `type` after a written `type="password"`, and others outside the form, of another type, without a name or with a name that is no field
+- **THEN** each file registers the former's paths under its form's input type and none of the latter's (`internal/templgen` `TestLiteralPasswords`)
+
+#### Scenario: Nowhere in the 422 page
+- **WHEN** a page whose form writes `Pin` by hand, rows' `Pin` through a component and `Hidden` in a closed block fails on a document submission with `hunter2` in each, with the default
+- **THEN** the page holds no `hunter2`, member `o` holds the other values, and the descriptor lists `Hidden`, `Pin` and `Users.Pin` as sensitive (`internal/templgen/pagetest` `TestLiteralPasswordsWithheld`, the form `pagetest.literal`)
+
+#### Scenario: An input type that cannot be named
+- **WHEN** a form of a generic input type writes password inputs by hand, with constant names or a computed one, itself or through a generic form's component
+- **THEN** nothing is registered or withheld and one note at each says that it cannot be registered, names the input type and `ui.Sensitive` (`internal/templgen` `TestLiteralPasswords`, the rows `an input type without a name`, `a computed name there`, `a generic form's, of such a type`)
+
+#### Scenario: A block that calls such a form
+- **WHEN** a block calls a generic form with a hand-written password input, with a form of a named input type and with one of a generic type
+- **THEN** generation gives no warning of a stopped block for either (`internal/templgen` `TestLiteralPasswordOfUnnamedTypeBuilds`)
+
+### Requirement: An input the generator cannot read keeps a form's values off the page
+Where an `<input>` in a form's element, read as above, has a name and may be a
+password input, and its type, or its name, is one the generator cannot read (a
+computed expression, attributes passed in, a computed attribute name; a
+computed name alone beside `f.Field`, which gives the name, does not count),
+the generated file SHALL withhold the values of every form of that input type
+(`gen.WithholdValues`): the page of a failed submission SHALL carry no `o` for
+them, also while the browser renders views, so the browser renders the initial
+values again. The answer in place SHALL still carry `o`, without the fields
+the runtime names. `templstack generate` SHALL print a note at each such
+input, changing neither the exit status nor the other output. A registration
+after `ui.Assets` ran, or of a value that is no nil pointer, SHALL panic. A form
+whose input type the generated code cannot name has nothing to withhold by ("A
+password input written by hand is sensitive").
+
+#### Scenario: What withholds
+- **WHEN** a form writes a password input with a computed name, an input with a computed type, a reactive type alone, attributes passed in, attributes beside `Field` that write `type="password"`, or a computed attribute name, and others whose written attributes settle a type other than password
+- **THEN** the first ones generate `WithholdValues` for the input type with one note at each input, the others neither (`internal/templgen` `TestLiteralPasswords`)
+
+#### Scenario: The note
+- **WHEN** `templstack generate` reads a form with a password input of a computed name, and another package with a constant one
+- **THEN** the exit status is 0 and standard error holds one note, at the input, saying that every form of that input type keeps its values from the browser on the page of a failed submission (`cmd/templstack` `TestWithheldValuesNote`)
+
+#### Scenario: The page and the answer in place
+- **WHEN** a form of a withheld input type fails on a document submission while the browser renders views, and in place with the header `1 Pin`, and another form fails too
+- **THEN** the first page has no `o` and no password, the other form's page has `o`, the answer in place has `o` without `Pin`'s text, and a value that is no nil pointer panics (`ui` `TestWithheldValues`; that the runtime names the control: `browser` `form.values.test.mjs`, `a submission asks for the values and names the password controls the form's list does not`)
+
+#### Scenario: A name known at run time, in a closed block
+- **WHEN** a page's form has, in a closed block, a password input whose name a function gives, and fails with the default
+- **THEN** the page holds neither the password nor `o` (`internal/templgen/pagetest` `TestLiteralPasswordsWithheld`, the form `pagetest.loose`)
+
+### Requirement: A password input found in the rendered page is left out
+Before the page of a failed submission writes its table, the server SHALL scan
+the finished HTML for password inputs, however they were written (by hand, by
+Go code, in raw HTML, the type in any case and the name escaped, one inside
+`noscript` too), and leave each named field, a row's in every row, out of
+member `o`, without a panic when the render showed it otherwise. A password
+input SHALL withhold from the form it stands in, told by the name in the form
+element's marker, any instance of it, and not from another form. One that
+stands in no form of the framework (outside a form, in a form without a marker
+of the page's token), in a `<template>`, or that carries a `form` attribute
+SHALL withhold from every form. The other values SHALL travel. A field that
+only this scan or the runtime's header finds is real in the server's
+`f.Values` and withheld from the browser's: written with `f.Field` or with a
+constant `name` in the form, both sides agree, and the template must not write
+it back. A control that was never a password input on the page, in a form for
+which generation could register nothing, still travels: `ui.Sensitive` covers
+it.
+
+#### Scenario: Raw HTML
+- **WHEN** a form's page holds, through `templ.Raw`, `<INPUT TYPE='PassWord' name="P&#105;n">` and a password input inside `noscript`, and fails with `hunter2` in both fields
+- **THEN** the page holds no `hunter2` and member `o` holds the other values (`internal/templgen/pagetest` `TestLiteralPasswordsWithheld`, the form `pagetest.raw`)
+
+#### Scenario: A field shown otherwise too
+- **WHEN** a page shows `Pin` with `Field` as a text control and holds, outside every form, a password input of `Pin` by hand, with a password input of a name that is no field and one inside a comment
+- **THEN** `Pin` is left out of member `o` without a panic, and the fields of the other two travel (`ui` `TestPasswordFoundAfterField`)
+
+#### Scenario: Where the input stands
+- **WHEN** a password input `Pin` stands in the form `f`, in an instance of it, in another form, in another's `noscript`, outside every form, in a form without a marker or with a forged or broken one, with a `form` attribute, in forms nested as the HTML parser reads them, or in a `<template>`
+- **THEN** `Pin` of `f` travels only where the input stands in another marked form, and `Code` always does (`internal/render` `TestPasswordInputsByForm`)
+
+#### Scenario: Two forms that share a field name
+- **WHEN** a page holds a form with a password input `Code` and another with a text input `Code`, and each fails
+- **THEN** the second's `o` holds `Code`, the first's holds neither its text nor its value (`ui` `TestPasswordInputOfAnotherForm`)
+
+### Requirement: Development tells of a value that travels without a control
+In development the server SHALL log, once per form, the fields whose non-empty
+text member `o` of a 422 page holds although the page renders no control of
+that instance named so, a row's once without its index, with the form's name,
+the advice to name a secret in `ui.Sensitive`, and no value. Production SHALL
+NOT log it.
+
+#### Scenario: Once, in development
+- **WHEN** a failed submission sends `Extra=x`, for which the page renders no control, in production, then in development with `Extra` empty, then twice with a value
+- **THEN** one warning is logged, in development, naming `Extra` and the form and no value (`ui` `TestUnshownFieldsLogged`)
+
+#### Scenario: What counts as a control
+- **WHEN** a page renders no control, controls of another form, inputs, selects, textareas and buttons of the form's names, or a password input and an element that is no control
+- **THEN** the unshown fields are all, all, none, and the two row fields, and none when `o` does not travel (`internal/render` `TestUnshownFields`)

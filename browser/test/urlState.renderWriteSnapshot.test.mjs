@@ -1,4 +1,4 @@
-// The snapshots of a page whose render key is written (docs/urlstate.md,
+// The snapshots of a page whose render key is written (docs/urlstatewrites.md,
 // "Writing a render key"): body := Snapshot(ctx, "body", post.Body) is the
 // record's. A move starts from what the next page renders, as a link; the
 // render of typed text keeps a snapshot only where the next page renders it

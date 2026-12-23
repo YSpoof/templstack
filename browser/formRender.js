@@ -123,7 +123,9 @@ export const executableScript = (s) => {
  */
 export const formMethods = (ctx, esc) => {
   const marker = (fields) => esc(`${ctx.token} ${fields}`);
-  /** shown returns the errors the instance of form shows, read untracked: the field's binding follows them. */
+  // What a control shows is read untracked: the field's binding follows the
+  // errors, and the control holds what the visitor sent or typed since.
+  /** shown returns the errors the instance of form shows. */
   const shown = (form) => untracked(() => form.errors());
   return {
     /**
@@ -160,7 +162,7 @@ export const formMethods = (ctx, esc) => {
         if (typeof h !== "string" || h === "" || /[ \t\n\f\r]/.test(h) || !h.isWellFormed()) throw new Panic(`ui: form ${JSON.stringify(form.name)}: Field: ui.DescribedBy: ${JSON.stringify(h)} is no id: write a text without whitespace`);
       }
       let attrs = ` name="${esc(path)}"`;
-      const sent = form.outcome()?.texts[path] ?? [];
+      const sent = untracked(() => form.outcome())?.texts[path] ?? [];
       if ((kind === "value" || kind === "hidden") && (sent[0] ?? "") !== "") attrs += ` value="${esc(sent[0])}"`;
       if (kind === "checked" && sent.includes(text(own))) attrs += " checked";
       if (kind === "hidden" || kind === "name") return attrs;
@@ -202,8 +204,9 @@ export const formMethods = (ctx, esc) => {
 
 /**
  * formValues is f.Values(initial) translated ($.formValues): the input of
- * the failed submission of form the page shows (member o of its table),
- * decoded as the type typeText, until the next submission; else initial.
+ * the failed submission of form the page shows (member o of its table, or
+ * of the answer to a submission in place), decoded as the type typeText;
+ * else initial. What reads it follows the form's answers.
  */
 export const formValues = (form, initial, typeText) => {
   const input = form.outcome()?.input ?? null;

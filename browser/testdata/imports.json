@@ -19,6 +19,7 @@
       "current.js",
       "form.js",
       "formField.js",
+      "formPasswords.js",
       "guard.js",
       "procedure.js",
       "appEvents.js",
@@ -268,7 +269,8 @@
       "upload.js",
       "region.js",
       "formMarker.js",
-      "model.js"
+      "model.js",
+      "formPasswords.js"
     ],
     "dynamic": []
   },
@@ -293,9 +295,17 @@
   },
   "formMarker.js": {
     "static": [
+      "dom.js",
       "formAction.js",
       "policy.js",
       "signalTable.js"
+    ],
+    "dynamic": []
+  },
+  "formPasswords.js": {
+    "static": [
+      "dom.js",
+      "formMarker.js"
     ],
     "dynamic": []
   },
@@ -361,6 +371,7 @@
   "keepPage.js": {
     "static": [
       "dom.js",
+      "formMarker.js",
       "keep.js"
     ],
     "dynamic": []
@@ -467,6 +478,7 @@
   "navigateApi.js": {
     "static": [
       "dom.js",
+      "formMarker.js",
       "navigatePage.js",
       "getForm.js"
     ],
@@ -527,6 +539,7 @@
       "bind.js",
       "parsePage.js",
       "current.js",
+      "formMarker.js",
       "dom.js",
       "appEvents.js",
       "rerender.js",
@@ -666,6 +679,7 @@
     "static": [
       "dom.js",
       "entered.js",
+      "handlers.js",
       "model.js"
     ],
     "dynamic": []
@@ -822,6 +836,7 @@
       "effectMarker.js",
       "appEvents.js",
       "current.js",
+      "formMarker.js",
       "prefetch.js",
       "shardMarker.js",
       "keep.js",
@@ -1004,6 +1019,7 @@
     "static": [
       "appEvents.js",
       "dom.js",
+      "formMarker.js",
       "reactive.js",
       "signalTable.js",
       "writer.js",

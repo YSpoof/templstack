@@ -42,7 +42,7 @@ var keepnavTabModes = []string{"apiTab", "historyTab"}
 
 // keepnavPanel is the kept element both pages render, a scroll container
 // itself: a field, a scrolling list, a frame with a field and a paused audio
-// element.
+// element; keepnavPage adds a form.
 var keepnavPanel = `<aside id="panel" data-templstack-keep="` + keepnavToken + `" style="display:block;height:150px;overflow:auto">` +
 	`<textarea id="note"></textarea>` +
 	`<ul id="list" style="height:60px;overflow:auto;margin:0">` + keepnavRows + `</ul>` +
@@ -66,9 +66,12 @@ func keepnavPage(mode, name string) string {
 	}
 	content := `<main id="` + name + `"><a id="toTwo" href="/keep/` + mode + `/two">two</a> <a id="toOne" href="/keep/` + mode + `/one">one</a>` +
 		`<button id="go" data-ts-` + keepnavKey + `.0="` + html.EscapeString(keepnavToken+` e click []`) + `">go</button></main>`
-	body := keepnavPanel + content
+	// The panel's form, as f.Attrs() writes one without ui.Action.
+	form := `<form id="kept" method="post" action="/keep/` + mode + `/` + name + `?_form=keep.out" data-ts-form="` + html.EscapeString(keepnavToken+` ["keep.out"]`) + `"></form></aside>`
+	panel := strings.Replace(keepnavPanel, `</aside>`, form, 1)
+	body := panel + content
 	if name == "two" {
-		body = content + keepnavPanel
+		body = content + panel
 	}
 	return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>` + name + `</title>` + head +
 		`<script type="module" src="` + ui.AssetsPath + `runtime.js" data-templstack-token="` + keepnavToken + `" data-templstack-build="keepnav1" data-templstack-head="keepnavhead" data-templstack-dev="keepnav1"></script>` +
@@ -170,6 +173,8 @@ func TestKeepAcrossNavigationInTheBrowser(t *testing.T) {
 				"focusInPanel": []any{false, false, false},
 				"bodies":       []any{1.0, 1.0, 1.0},
 				"panelFirst":   []any{false, true, false},
+				// The action of the panel's form is the page's on screen.
+				"formAction": []any{"two?_form=keep.out", "one?_form=keep.out", "two?_form=keep.out"},
 				// The frame's document and the offset of the list inside the
 				// panel are kept only with moveBefore; without it the frame
 				// reloads, the list starts at the top, and the runtime says
@@ -180,9 +185,11 @@ func TestKeepAcrossNavigationInTheBrowser(t *testing.T) {
 				// the move (connectedMoveCallback with moveBefore, else a
 				// disconnect and a connect) and find document.body to be the
 				// body it lands in.
-				"probe":         probe,
-				"frameReports":  reports,
-				"consoleErrors": []any{},
+				"probe":        probe,
+				"frameReports": reports,
+				// The form's marker is in the panel, where nothing is bound:
+				// development mode says so, once.
+				"consoleErrors": []any{"error: templstack: bindings inside an element with data-templstack-keep are not bound; it is kept as it is"},
 			}
 			for key, value := range want {
 				if !reflect.DeepEqual(seen[key], value) {

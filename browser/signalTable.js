@@ -246,12 +246,13 @@ const parseDescriptors = (entries) => {
 };
 
 /**
- * parseOutcome reads member o, the failed submission the page shows: at
+ * parseOutcome reads member o, the failed submission the page shows (the
+ * answer to a submission in place holds it too, form.js answerOf): at
  * most one [NAME, KEY, TEXTS, INPUT], TEXTS an object of arrays of strings
  * by field path, INPUT an encoded value or null. It returns { name, key,
  * texts, input }, or null without one.
  */
-const parseOutcome = (entries) => {
+export const parseOutcome = (entries) => {
   if (entries.length === 0) return null;
   const [o] = entries;
   const isTexts = (v) => isMapOf(v, (t) => Array.isArray(t) && t.every((s) => typeof s === "string"));

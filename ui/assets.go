@@ -69,6 +69,9 @@ var registry struct {
 	// exprs is exprs.js, built on first use and dropped when a table is
 	// added.
 	exprs *asset
+	// outcomes tells, by key, whether a table reads a failed submission
+	// (readsOutcome), found on first use and dropped as exprs is.
+	outcomes map[string]bool
 }
 
 // registerScript adds the JavaScript expression table of one generated file;
@@ -102,7 +105,7 @@ func registerScript(key, source string) {
 		registry.files = map[string]string{}
 	}
 	registry.sources[key], registry.files[key] = source, file
-	registry.exprs = nil
+	registry.exprs, registry.outcomes = nil, nil
 }
 
 // exprsAsset returns exprs.js: every registered table, by key.

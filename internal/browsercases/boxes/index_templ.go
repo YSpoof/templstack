@@ -14,7 +14,7 @@ import templstackref "github.com/yspoof/templstack/rx/ref"
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
 // Index reads both keys in a statement: a write of either renders the page
-// again (docs/urlstate.md, "Writing a render key").
+// again (docs/urlstatewrites.md, "Writing a render key").
 //
 //templstack:page
 func Index() templ.Component {

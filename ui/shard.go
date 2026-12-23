@@ -233,6 +233,7 @@ func placeShardAs(name string, args []any, content func() templ.Component, later
 				return err
 			}
 		}
+		defer render.From(ctx).HoldArguments(name, args)()
 		c := content()
 		if c == nil {
 			return fmt.Errorf("ui: shard %q: the function returned no component", name)

@@ -308,7 +308,7 @@ again for `?next=` adds as much, past the 4096 bytes a redirect destination may
 hold. Check the link with `ui.LocalPath` and leave `next` out when it does not
 fit: the visitor signs in and lands on the default page, never a refusal. A
 destination over the limit that reaches the framework anyway is answered 414,
-not logged (`docs/server.md`); a form posted from a page whose address is
+not logged (`docs/serveranswers.md`); a form posted from a page whose address is
 longer than 4096 bytes is answered 414 the same way, before its function
 runs (`docs/forms.md`).
 

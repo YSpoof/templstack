@@ -64,7 +64,7 @@ customElements.define(
   },
 );
 
-const seen = { steps: [], same: [], note: [], time: [], panelScroll: [], listScroll: [], focusInPanel: [], bodies: [], panelFirst: [], frame: [] };
+const seen = { steps: [], same: [], note: [], time: [], panelScroll: [], listScroll: [], focusInPanel: [], bodies: [], panelFirst: [], formAction: [], frame: [] };
 try {
   if (!(await e2eReady())) throw new Error("timed out waiting for the runtime");
   seen.ready = true;
@@ -101,6 +101,7 @@ try {
     seen.focusInPanel.push(now.contains(document.activeElement));
     seen.bodies.push(document.querySelectorAll("body").length);
     seen.panelFirst.push(now.compareDocumentPosition(one("main")) === Node.DOCUMENT_POSITION_FOLLOWING);
+    seen.formAction.push(one("#kept").getAttribute("action").split("/").at(-1));
     seen.frame.push(frameInput()?.value ?? null);
   };
 

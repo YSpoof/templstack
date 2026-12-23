@@ -161,7 +161,9 @@ var urlRead = NewResource1("uiRegionTest.urlRead", func(cx *Cx, q string) (strin
 
 // What still counts of URL state in a layout: a plain Go read, a shard's
 // argument, a resource's argument, a bound select's option and a bound
-// textarea's text, on which no marker stands, and a value the server Set.
+// textarea's text, on which no marker stands. A State or live state the
+// server Set counts too (TestFrameDigestCountsASetCapture,
+// TestFrameDigestCountsLiveStateSet).
 func TestFrameDigestKeepsURLStateReads(t *testing.T) {
 	forms := map[string]func(ctx context.Context, w io.Writer, q rx.Signal[string]) error{
 		"a plain read's bytes": func(ctx context.Context, w io.Writer, q rx.Signal[string]) error {
@@ -198,27 +200,6 @@ func TestFrameDigestKeepsURLStateReads(t *testing.T) {
 			}
 			_, err := io.WriteString(w, templ.EscapeString(ref.BoundTextRef(ctx))+"</textarea>")
 			return err
-		},
-		"Set before its marker": func(ctx context.Context, w io.Writer, q rx.Signal[string]) error {
-			q.Set(q.Get() + "!")
-			return ref.TextRef("0000000a.5", q.Get(), q).Render(ctx, w)
-		},
-		"Set after its marker": func(ctx context.Context, w io.Writer, q rx.Signal[string]) error {
-			if err := ref.TextRef("0000000a.5", q.Get(), q).Render(ctx, w); err != nil {
-				return err
-			}
-			q.Set(q.Get() + "!")
-			return nil
-		},
-		"Set in one of the two": func(ctx context.Context, w io.Writer, q rx.Signal[string]) error {
-			if q.Get() == "b" {
-				q.Set("")
-			}
-			return ref.TextRef("0000000a.5", q.Get(), q).Render(ctx, w)
-		},
-		"Set to what it holds": func(ctx context.Context, w io.Writer, q rx.Signal[string]) error {
-			q.Set(q.Get())
-			return ref.TextRef("0000000a.5", q.Get(), q).Render(ctx, w)
 		},
 	}
 	for name, form := range forms {
@@ -324,8 +305,42 @@ func TestFrameDigestURLStateBesideLive(t *testing.T) {
 	}
 }
 
-// A handle a layout and its page both use: what the page does with its key,
-// a Set too, is the region's.
+// Live state the server Set, before its marker, after it, on one of two
+// renders or to what it holds, is live state no more: its value counts whole.
+func TestFrameDigestCountsLiveStateSet(t *testing.T) {
+	for name, set := range map[string]struct {
+		before, after func(s rx.Signal[string])
+	}{
+		"before its marker": {before: func(s rx.Signal[string]) { s.Set(s.Get() + "!") }},
+		"after its marker":  {after: func(s rx.Signal[string]) { s.Set(s.Get() + "!") }},
+		"in one of the two": {before: func(s rx.Signal[string]) {
+			if s.Get() == "b" {
+				s.Set("")
+			}
+		}},
+		"to what it holds": {before: func(s rx.Signal[string]) { s.Set(s.Get()) }},
+	} {
+		frame := func(value string) string {
+			return urlFrame(t, "v1", "", part(func(ctx context.Context, w io.Writer) error {
+				s := rx.LiveState(ctx, value)
+				if set.before != nil {
+					set.before(s)
+				}
+				err := ref.TextRef("0000000a.5", s.Get(), s).Render(ctx, w)
+				if set.after != nil {
+					set.after(s)
+				}
+				return err
+			}), regionPage(0, ""))
+		}
+		if frame("a") == frame("b") {
+			t.Errorf("Set %s: the frames are equal", name)
+		}
+	}
+}
+
+// A handle a layout and its page both use: what the page does with its key
+// is the region's.
 func TestFrameDigestOfASharedHandle(t *testing.T) {
 	layout := part(func(ctx context.Context, w io.Writer) error {
 		q := urlHandle.Use(ctx)
@@ -333,8 +348,7 @@ func TestFrameDigestOfASharedHandle(t *testing.T) {
 	})
 	page := part(func(ctx context.Context, w io.Writer) error {
 		q := urlHandle.Use(ctx)
-		q.Set(q.Get() + "!")
-		_, err := io.WriteString(w, q.Get())
+		_, err := io.WriteString(w, q.Get()+"!")
 		return err
 	})
 	if a, b := urlFrame(t, "", "?q=a", layout, page), urlFrame(t, "", "?q=b", layout, page); a != b {

@@ -16,7 +16,7 @@
 // capture (bindField, formField.js). The limits and the answers are the server's
 // (browser/testdata/forms.json).
 
-import { follow, refreshPage } from "./expr.js";
+import { follow, refreshPage, rendersForms } from "./expr.js";
 import { withoutHash } from "./prefetch.js";
 import { announceFailure, announceFlash, emitOn, emittedEvents, flashOf } from "./appEvents.js";
 import { countRequest, handOver } from "./busy.js";
@@ -28,12 +28,13 @@ import { mediaType } from "./shardRequest.js";
 import { staleAnswer, staleText } from "./stale.js";
 import { bookkeeping, computed, runtimeState, signal, untracked } from "./reactive.js";
 import { call, get, getAttribute, has, hasAttribute, listen, set, setAttribute, unlisten } from "./dom.js";
-import { formDescriptor, formParts, instanceKey, isName, tableForm, uploadTexts } from "./signalTable.js";
+import { formDescriptor, formParts, instanceKey, isName, parseOutcome, tableForm, uploadTexts } from "./signalTable.js";
 import { directEntries, directLimits, uploadDirect } from "./formDirect.js";
 import { uploadTimer } from "./upload.js";
 import { regionOwnerOf } from "./region.js";
-import { fixedAction, formLimits, isErrorKey, isMarker, rowless, withForm } from "./formMarker.js";
+import { fixedAction, formLimits, isErrorKey, isMarker, noteForm, rowless, withForm } from "./formMarker.js";
 import { emptyField } from "./model.js";
+import { askValues, keepPasswords, notePassword, notePasswords, wasPassword } from "./formPasswords.js";
 
 export { formLimits, isErrorKey };
 
@@ -63,11 +64,13 @@ export const formState = (name, key, errors, ctx) => {
    */
   const sent = runtimeState(signal(0));
   const total = runtimeState(signal(0));
-  // The failed submission the page shows (member o of its table), until
-  // the next submission: what a render in the browser gives back.
+  // The failed submission the page shows, whose errors shown are: what a
+  // render in the browser gives back. It is member o of the page's table,
+  // then of each 422 in place, until an answer shows another state.
   const o = ctx.signalTable?.problem === null ? ctx.signalTable.outcome : null;
-  const outcome = o?.name === name && o.key === key ? o : null;
-  const state = { name, shown, sending, failed, pending, sent, total, controller: null, outcome };
+  const outcome = runtimeState(signal(o?.name === name && o.key === key ? o : null));
+  // passwords are the names of its password inputs (formPasswords.js).
+  const state = { name, shown, sending, failed, pending, sent, total, controller: null, outcome, passwords: new Map() };
   ctx.forms.set(id, state);
   return state;
 };
@@ -86,6 +89,17 @@ const renderedErrors = (name, key, ctx) => (ctx.signalTable?.problem === null ? 
 const clearErrors = (state) =>
   bookkeeping(() => {
     state.shown.set({});
+    state.failed.set("");
+  });
+
+/**
+ * showAnswer shows what an answer says of the form, in one batch: the
+ * errors, and the failed submission outcome, null for none.
+ */
+const showAnswer = (state, errors, outcome) =>
+  bookkeeping(() => {
+    state.shown.set(errors);
+    state.outcome.set(outcome);
     state.failed.set("");
   });
 
@@ -117,7 +131,7 @@ export const form = (capture, ctx) => {
     name: value[0],
     key: value[1],
     errors: () => state.shown.get(),
-    outcome: () => state.outcome,
+    outcome: () => state.outcome.get(),
     /**
      * at returns the instance key of the form itself (formRender.js formAt),
      * starting from the errors the page's table holds for it.
@@ -243,8 +257,9 @@ const uploadBody = (el, submitter, limit, extra = []) => {
  * (keep when the controls keep their values, refresh, the shards to render
  * again, resources, the resources to ask again, refreshPage, a refresh of
  * the page, shards and items, the render of shards and the items of
- * resources a 200 stay carries, each only when set), { errors } for a 422 with field
- * errors; anything else throws an error whose short text failed() shows,
+ * resources a 200 stay carries, each only when set), { errors, outcome } for a 422 with field
+ * errors, outcome the failed submission it carries (parseOutcome), only when
+ * it carries one; anything else throws an error whose short text failed() shows,
  * with the answer's status.
  */
 export const answerOf = async (response) => {
@@ -293,8 +308,15 @@ export const answerOf = async (response) => {
       throw short("malformed response");
     }
     const keys = body !== null && typeof body === "object" ? Object.keys(body) : [];
-    if (keys.length !== 1 || keys[0] !== "errors" || !isErrors(body.errors)) throw short("malformed response");
-    return { errors: body.errors };
+    if (keys.some((key) => key !== "errors" && key !== "o") || !isErrors(body?.errors)) throw short("malformed response");
+    if (!Object.hasOwn(body, "o")) return { errors: body.errors };
+    try {
+      const outcome = parseOutcome(body.o);
+      if (outcome !== null) return { errors: body.errors, outcome };
+    } catch {
+      // Refused below, as an empty list is, which the server never writes.
+    }
+    throw short("malformed response");
   }
   // A page of another build the visitor kept (add-build-check).
   if (staleAnswer(response)) throw short(staleText);
@@ -332,36 +354,21 @@ const heldOf = (control) => {
 };
 
 /**
- * boundPasswords are the controls that were password inputs when they were
- * bound (notePassword): a show-password toggle that makes one a text input
- * leaves it a password input at submission, which the server never gives
- * back either (it goes by the template).
- */
-const boundPasswords = new WeakSet();
-
-/** isPassword reports whether control is an input of type password now. */
-const isPassword = (control) => get(control, "localName") === "input" && (getAttribute(control, "type") ?? "").toLowerCase() === "password";
-
-/** notePassword notes control among boundPasswords when it is a password input now. */
-export const notePassword = (control) => {
-  if (isPassword(control)) boundPasswords.add(control);
-};
-
-/**
  * sentSensitive maps each control of the form el named by one of the
  * sensitive fields names (a row's field without its index: Users.Pin
- * names Users.0.Pin, in every row), and each password input, now or when
- * it was bound, which the server never gives back either, to what it
+ * names Users.0.Pin, in every row), and each one that is or was a password
+ * input or has the name of one, among passwords (formPasswords.js), which
+ * the server never gives back either, to what it
  * holds, taken as a submission's body is built. Only an input, a select or a textarea
  * holds what is sent: a button, a fieldset or an output of that name is
  * left out.
  */
-const sentSensitive = (el, names) => {
+const sentSensitive = (el, names, passwords) => {
   const sent = new Map();
   for (const control of get(el, "elements")) {
     const tag = get(control, "localName");
-    const password = isPassword(control) || boundPasswords.has(control);
-    if (password || ((tag === "input" || tag === "select" || tag === "textarea") && names.includes(rowless(getAttribute(control, "name"))))) sent.set(control, heldOf(control));
+    if (tag !== "input" && tag !== "select" && tag !== "textarea") continue;
+    if (wasPassword(control, passwords) || names.includes(rowless(getAttribute(control, "name")))) sent.set(control, heldOf(control));
   }
   return sent;
 };
@@ -462,7 +469,10 @@ export const bindForm = (el, value, ctx) => {
     return;
   }
   const state = formState(name, key, renderedErrors(name, key, ctx), ctx);
-  for (const control of get(el, "elements")) notePassword(control);
+  keepPasswords(el, state.passwords);
+  // Also one a script adds, or makes a password input, as it is used.
+  const noteAll = () => notePasswords(el);
+  if (action === null && ctx.view) noteForm(el, name, key, ctx.location ?? ctx.view.location);
   /**
    * failed sets failed() to reason and tells the page (templstack:error);
    * status is the answer's, 0 when there was none. A page replaced in place
@@ -477,9 +487,9 @@ export const bindForm = (el, value, ctx) => {
     if (leftToBrowser(event, el)) return;
     call(event, "preventDefault");
     if (untracked(() => state.pending.get())) return; // one at a time
-    state.outcome = null; // the answer decides what shows next
     const submitter = get(event, "submitter");
-    const sent = sentSensitive(el, sensitive);
+    noteAll();
+    const sent = sentSensitive(el, sensitive, state.passwords);
     // A form with direct uploads encodes its body once its files are
     // uploaded.
     let body = null;
@@ -560,13 +570,12 @@ export const bindForm = (el, value, ctx) => {
       redirect: "error",
       signal: controller.signal,
     };
-    // showErrors shows the field errors of a failed submission and ends it.
-    const showErrors = (errors) => {
+    if (rendersForms()) init.headers["X-Templstack-Values"] = askValues(state.passwords, sensitive);
+    // showErrors shows the field errors of a failed submission, with the
+    // submission outcome its answer carries, and ends it.
+    const showErrors = (errors, outcome) => {
       restoreSensitive(sent, true);
-      bookkeeping(() => {
-        state.shown.set(errors);
-        state.failed.set("");
-      });
+      showAnswer(state, errors, outcome);
       focusFirst(el, errors);
       end();
     };
@@ -578,7 +587,7 @@ export const bindForm = (el, value, ctx) => {
       if (direct !== null) {
         const uploaded = await uploadDirect({ entries, fields: direct, url, hookLimit, texts: uploadTexts(name), ctx, answerOf, state, controller, onProgress: progress });
         if (uploaded.errors !== undefined) {
-          showErrors(uploaded.errors);
+          showErrors(uploaded.errors, null); // a hook's: the form was not submitted
           return;
         }
         entries = uploaded.entries;
@@ -625,7 +634,10 @@ export const bindForm = (el, value, ctx) => {
       // The flash of a 422 or a stay (ui.Flash), dispatched once the form
       // is no longer pending.
       if (answer.errors !== undefined) {
-        showErrors(answer.errors);
+        // Another form's outcome is no answer the server writes.
+        const { outcome = null } = answer;
+        if (outcome !== null && (outcome.name !== name || outcome.key !== key)) throw Object.assign(new Error("malformed response"), { short: "malformed response", status: response.status });
+        showErrors(answer.errors, outcome);
         announceFlash(el, flashOf(response));
         return;
       }
@@ -637,7 +649,7 @@ export const bindForm = (el, value, ctx) => {
        * once the form is no longer pending.
        */
       const events = emittedEvents(response, `form ${name}`);
-      clearErrors(state);
+      showAnswer(state, {}, null);
       if (answer.stay) {
         // The controls return to the values the page loaded with, unless
         // the function asked to keep them (cx.Stay(ui.KeepValues)).
@@ -689,6 +701,7 @@ export const bindForm = (el, value, ctx) => {
   const clearOnEdit = (event) => {
     const target = get(event, "target");
     if (!has(target, "form") || get(target, "form") !== el) return;
+    notePassword(target);
     const field = getAttribute(target, "name");
     const errors = untracked(() => state.shown.get());
     if (field === null || field === "" || !Object.hasOwn(errors, field)) return;
@@ -696,10 +709,12 @@ export const bindForm = (el, value, ctx) => {
     bookkeeping(() => state.shown.set(rest));
   };
   listen(el, "submit", submit);
+  listen(el, "focusin", noteAll);
   listen(el, "input", clearOnEdit);
   listen(el, "change", clearOnEdit);
   ctx.owner.onDispose(() => {
     unlisten(el, "submit", submit);
+    unlisten(el, "focusin", noteAll);
     unlisten(el, "input", clearOnEdit);
     unlisten(el, "change", clearOnEdit);
   });

@@ -84,6 +84,9 @@ type Context struct {
 	// storageKeys are the storage signals the render declared, "KIND KEY"
 	// to the signature of the first declaration (storage.go).
 	storageKeys map[string]string
+	// arguments are the signal arguments of the shards whose content is
+	// rendering, the innermost's last (HoldArguments, setrefused.go).
+	arguments []setArgument
 	// table is the signal table of a page or shard render (table.go), nil
 	// in every other render.
 	table *table

@@ -10,9 +10,10 @@ import (
 )
 
 // The failed submission a page shows, for a render the browser makes on that
-// page (design-universal-forms 1.2): while the browser renders views
-// (FormsInBrowser), the table of a page rendered for a failed submission (a
-// 422 page) holds member o,
+// page (design-universal-forms 1.2): the table of a page rendered for a
+// failed submission (a 422 page) holds member o where the browser may render
+// what it gives back (outcomeRead), and the answer to a submission in place
+// holds the same member when the runtime asks for it (package ui),
 //
 //	"o":[[NAME, KEY, TEXTS, INPUT]]
 //
@@ -21,18 +22,49 @@ import (
 // encoded values, or null for an input that does not travel. Neither holds
 // what the page does not show: a sensitive field (ui.Sensitive, a password
 // input, RegisterPasswords), one the render wrote as a password input
-// (NotePassword), a stored file field and a file field are left out of
-// TEXTS and zeroed in INPUT.
-// The visitor sent the rest, and the page shows it already.
+// (NotePassword), one the page holds a password input of (WithholdPasswords),
+// a stored file field and a file field are left out of TEXTS and zeroed in
+// INPUT. The table of a form with an input that may be a password's of a
+// name the generator could not read holds no outcome (FormWithheld).
+// The visitor who gets it sent the rest.
+
+// ReadsOutcome reports whether the browser's form of the binding or block
+// ref, or a component it renders, reads what a failed submission gives back
+// (f.Values, f.Field). Package ui sets it.
+var ReadsOutcome = func(ref string) bool { return false }
+
+// UseOutcome notes, for the render's table, that the browser may render
+// what this render wrote of the form name again from the failed submission
+// the page shows. A render without a table, or a paused one, notes nothing.
+func (rc *Context) UseOutcome(name string) {
+	if t := rc.recording(); t != nil {
+		noteSorted(&t.outcomeForms, name)
+	}
+}
 
 // outcomeMember returns the entries of member o: the outcome the render's
-// request carries, while FormsInBrowser; nil otherwise.
+// request carries, where the browser may read it (outcomeRead) and its form
+// does not withhold it (FormWithheld); nil otherwise.
 func (rc *Context) outcomeMember() []jsontext.Value {
-	if rc.Request == nil || !FormsInBrowser() {
+	o := rc.outcome()
+	if o == nil || FormWithheld(o.Name) || !rc.outcomeRead(o.Name) {
 		return nil
 	}
-	o, _ := rc.Request.Context().Value(formOutcomeKey{}).(*FormOutcome)
-	if o == nil || !o.Input.IsValid() {
+	return o.Member()
+}
+
+// outcomeRead reports whether the browser may render what a failed
+// submission of the form name gives back: a binding or a block of the
+// render reads it (UseOutcome), the browser renders views (FormsInBrowser),
+// or it renders the page from a view that reaches the form (BrowserView).
+func (rc *Context) outcomeRead(name string) bool {
+	return FormsInBrowser() || slices.Contains(rc.table.outcomeForms, name) || rc.BrowserView && slices.Contains(ViewForms(rc.RouteView), name)
+}
+
+// Member returns the entries of member o for o, one, or none for an
+// outcome that does not travel.
+func (o *FormOutcome) Member() []jsontext.Value {
+	if !o.Input.IsValid() {
 		return nil
 	}
 	fields, _ := FormSpec(o.Name)

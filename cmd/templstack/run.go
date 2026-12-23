@@ -178,6 +178,7 @@ func (c *command) generateAll(ctx context.Context, roots []string) (written []st
 		}
 		c.removeStale(dir, results[dir])
 		c.noteRenderKeys(dir) // written: the note is of what the run wrote
+		c.noteWithheld(dir)
 		// What the directory no longer is leaves no file behind: a package
 		// with forms, the root of a tree (its route handler), the links
 		// package of one, a root with styles/app.css.

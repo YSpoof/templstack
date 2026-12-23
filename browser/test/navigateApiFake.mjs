@@ -142,6 +142,12 @@ export const fakeApiWindow = (path, { precommit, sourceElement, site = origin, c
       get href() {
         return current().url;
       },
+      get pathname() {
+        return new URL(this.href).pathname;
+      },
+      get search() {
+        return new URL(this.href).search;
+      },
       origin: new URL(site).origin,
       /**
        * A document load hides the page once the destination answers:

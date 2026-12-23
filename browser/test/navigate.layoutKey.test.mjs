@@ -1,7 +1,7 @@
 // A layout that shows a key of URL state through markers alone (a text, a
 // bound box) has the same frame at every value of it (docs/layouts.md, "The
 // rule"): a link that changes the key, and a write of it that renders the
-// page again (docs/urlstate.md, "Writing a render key"), swap the page
+// page again (docs/urlstatewrites.md, "Writing a render key"), swap the page
 // region alone. The kept layout then shows the address reached, by the
 // signal (browser/urlState.js applyUrl), though its own markup was rendered
 // for another; and what the visitor typed into its box since stays.

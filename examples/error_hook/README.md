@@ -38,5 +38,5 @@ directory behind a middleware that checks its operators
 (`examples/middleware`): a check in the page or in a layout would leave the
 resource's endpoint open.
 
-Read `docs/server.md` (When something fails). After editing, regenerate:
+Read `docs/serveranswers.md` (When something fails). After editing, regenerate:
 `go run ./cmd/templstack generate examples/error_hook`.

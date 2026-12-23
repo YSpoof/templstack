@@ -7,7 +7,7 @@ ui.CopyText outside a handler`, and in a package function, which is pure,
 with `calling ui.CopyText in a package function`. On the server each panics,
 as `ui.Go` does.
 
-The basics of handlers are in `docs/expressions.md` ("Events", "Procedure
+The basics of handlers are in `docs/expressionhandlers.md` ("Events") and `docs/expressions.md` ("Procedure
 calls"); the server side of a service worker in `docs/serviceworker.md`.
 
 ## Copying text

@@ -1,0 +1,11 @@
+package main
+
+import . "github.com/yspoof/templstack/rx"
+
+func main() {}
+
+// Pager is exported, but no package can import this one: no warning.
+templ Pager(p Signal[int]) {
+	{{ p.Set(1) }}
+	<p>{ p.Get() }</p>
+}

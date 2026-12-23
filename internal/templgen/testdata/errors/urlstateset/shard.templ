@@ -1,0 +1,46 @@
+package urlstateset
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Shown places the shard with a key of the page.
+templ Shown() {
+	{{ p := Query(ctx, "shard", 1) }}
+	@results.Component(p)
+}
+
+// Results is a shard that clamps its argument.
+templ Results(page Signal[int]) {
+	{{ page.Set(1) }}
+	<p>{ page.Get() }</p>
+}
+
+// Counter is a shard that sets its arguments while it renders, whatever
+// signal they are: refused, also through a component and a Go function. Its
+// own State and a handler may be set.
+templ Counter(count Signal[int], open Signal[bool]) {
+	{{ own := State(ctx, 1) }}
+	{{ own.Set(2) }}
+	{{ count.Set(1) }}
+	{{ open.Set(false) }}
+	{{ count.SetOptimistic(1) }}
+	{{ clampPage(count, last) }}
+	@inside(count)
+	<button { on.Click(func() { count.Set(1); open.Set(true) })... }>{ count.Get() } { own.Get() }</button>
+}
+
+templ inside(n Signal[int]) {
+	{{ n.Set(3) }}
+}
+
+// lone is given no signal of this package.
+templ lone(page Signal[int]) {
+	{{ page.Set(1) }}
+	<p>{ page.Get() }</p>
+}
+
+templ shown(n Signal[int]) {
+	<p>{ n.Get() }</p>
+}

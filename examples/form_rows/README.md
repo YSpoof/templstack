@@ -47,5 +47,5 @@ Its tests: `form_rows_test.go` (the server, without a browser) and
 `form_rows_e2e_test.go` (headless Chrome, with JavaScript and without), run
 with `scripts/e2e.sh -run TestFormRowsInTheBrowser`.
 
-See `docs/forms.md`, "Rows". After editing, regenerate:
+See `docs/formrows.md`, "Rows". After editing, regenerate:
 `go run ./cmd/templstack generate examples/form_rows`.

@@ -20,7 +20,7 @@ import (
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
 // Filter reads its keys in statements, so a write of one renders the page
-// again (docs/urlstate.md, "Writing a render key"), beside fields of each
+// again (docs/urlstatewrites.md, "Writing a render key"), beside fields of each
 // kind the visitor may be in then: numbers and a date bound to States, a
 // file, a call that takes its time, and, with ?loop, a mount that writes a
 // key each time.

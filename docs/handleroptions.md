@@ -3,7 +3,7 @@
 What follows a handler's function, `on.Prevent`, `on.Keys`, `on.Outside`,
 `on.NotEditable`, `on.Debounce` and the others; the options of `Bind`; and
 `e.PreventDefault()` for a handler that prevents only sometimes. Handlers
-themselves are in `docs/templates.md` and `docs/expressions.md` ("Events"),
+themselves are in `docs/templates.md` and `docs/expressionhandlers.md` ("Events"),
 window and document events in `docs/handlers.md`.
 
 ```templ
@@ -57,7 +57,7 @@ SVG element inside `contenteditable` content, are not typing either.
 Everything else runs the shortcut, and `on.Prevent` takes the space from
 it: a focused button, checkbox or `<summary>` is not pressed, and the page
 does not scroll from a focused link. Return early for them, with `e.PreventDefault()` in place
-of `on.Prevent` (`docs/expressions.md`, Events), or bind the shortcut to
+of `on.Prevent` (`docs/expressionhandlers.md`, Events), or bind the shortcut to
 another key:
 
 ```templ
@@ -160,7 +160,7 @@ The browser handles the event once the handler first waits, so the call
 stands in the handler's own body, also inside its `if` and `for` blocks,
 before the first procedure `Call` or stream `Each` in source order, also
 when the wait is in another branch, and not in a loop that holds one; a nested function literal may run later, and is refused
-(`docs/expressions.md`, Events). The generator sees the call and registers
+(`docs/expressionhandlers.md`, Events). The generator sees the call and registers
 the listener not passive (the marker's option `active`, which a template
 never writes), so it works for `wheel` and `touchmove` on the window too. It
 refuses the options that would keep the call from acting on the event

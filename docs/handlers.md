@@ -118,7 +118,7 @@ and shared functions declared before it, and take and return values:
 `{{ add := func(n int) int { ... } }}`, `last.Set(add(5))`.
 
 Each handler that reaches a shared function carries its own copy of it,
-translated under the handler's rules (`docs/expressions.md`, "Shared handler
+translated under the handler's rules (`docs/expressionhandlers.md`, "Shared handler
 functions"). What it reads from outside is read where each handler is
 written, as for a literal written in place: in a loop, each pass declares
 its own `pick` with its own `id`, and a variable assigned between two

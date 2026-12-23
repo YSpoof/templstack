@@ -45,7 +45,9 @@ import (
 // answer or in a mutation's), or outside HTTP, the action is "?_form=NAME"
 // (and "&_key=KEY"): the runtime posts to the document's URL. A form declared
 // with ui.Action has that action, with _form and _key appended, on every
-// render alike, and the runtime posts there. It panics when
+// render alike, and the runtime posts there. In a layout the frame digest
+// leaves the address out of an action that is the page's
+// (render.Context.CutsAddress). It panics when
 // form is no form, and when the form's package is behind middleware that
 // did not run for the render's request: a form is submitted only there.
 func FormRef(ctx context.Context, form any) templ.Attributer {
@@ -68,7 +70,12 @@ func FormRef(ctx context.Context, form any) templ.Attributer {
 		attrs = append(attrs, templ.KeyValue[string, any]{Key: "enctype", Value: "multipart/form-data"})
 	}
 	marker, _ := json.Marshal(d.Marker(key)) // strings, numbers and null: cannot fail
-	return append(attrs, templ.KeyValue[string, any]{Key: "data-ts-form", Value: render.Marker(ctx, string(marker))})
+	attrs = append(attrs, templ.KeyValue[string, any]{Key: "data-ts-form", Value: render.Marker(ctx, string(marker))})
+	if render.FormFixedAction(name) == "" && render.From(ctx).CutsAddress() {
+		// The address alone: that the form has an action counts.
+		cutAttr(ctx, attrs, 1, templ.OrderedAttributes{{Key: "action", Value: ""}})
+	}
+	return attrs
 }
 
 // formAction returns the action of the instance key of the form name in

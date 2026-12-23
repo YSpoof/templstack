@@ -105,11 +105,14 @@ region for the page's. A link to a fragment of the page moves within it and
 keeps it. A page without a flash is not affected. Nothing to write in the
 layout.
 
-A `ui.Form` in a layout without `ui.Action` writes the page's address into its
-`action`, so every navigation under that layout, also one that changes only the
-query, replaces the body. Give a layout's form a fixed `ui.Action`, whose
-function calls `cx.Stay` or `cx.Redirect`, or make it a procedure
-(`docs/forms.md`, "Where a form posts").
+A `ui.Form` in a layout keeps the layouts across a navigation. Without
+`ui.Action` its `action` holds the page's address; the frame leaves that
+address out and the runtime writes it for the page shown, after a swap of the
+region and after a change of URL state, so a submit the browser makes itself
+(a button with `formtarget`) posts to the page on screen too. That the form
+has an `action`, its other attributes, its fields and its content count. A
+form with `ui.Action` has one address on every page (`docs/forms.md`, "Where a
+form posts").
 
 The framework's own sessions (`ui.StartSession`, `ui.EndSession`) change the
 visitor's tag at sign-in and sign-out, so a change of visitor replaces the
@@ -414,7 +417,7 @@ an invalidation: one that reads the page's path or query, or data changed
 without one, is wrong in a layout (The rule, above).
 
 A handler whose procedure call is answered with a redirect stops at the call
-(`docs/server.md`): in a layout that stays, a dialog whose confirm button
+(`docs/serveranswers.md`): in a layout that stays, a dialog whose confirm button
 makes that call stays open over the destination. Close it before the call,
 or on `templstack:navigate` (`on.Document(on.Event("templstack:navigate",
 ...))`).

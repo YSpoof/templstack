@@ -38,7 +38,7 @@ the server renders them for a failure without JavaScript. A generic
 component, `templ Field[T any](f ui.Form[T], name string)`, works too.
 
 In a row loop the component takes the row's field name from `f.Name`
-(`examples/form_rows/app.templ`, `docs/forms.md` "Rows"); its `f.Error(name)`
+(`examples/form_rows/app.templ`, `docs/formrows.md` "Rows"); its `f.Error(name)`
 then follows the error of that row's field, on the server and in place. Its
 id comes from the row's key, which stays when rows are renumbered:
 
@@ -379,7 +379,7 @@ for _, row := range rows.Get() {
   `value` and a checkbox that writes its own `checked`.
 
 `examples/form_rows` binds the quantity and the price of each row this way
-(`docs/forms.md`, "Rows").
+(`docs/formrows.md`, "Rows").
 
 A row input shared by lists of several row types is a component generic
 over the row, which takes the signal, the key and the field's name as its

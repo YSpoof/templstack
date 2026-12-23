@@ -141,7 +141,7 @@ templ Called() {
 	{{ c9 := Query(ctx, "c9", 1) }}
 	{{ shown := State(ctx, true) }}
 	{{ h8 := func() { c8.Set(c8.Get() + 1) } }}
-	{{ h9 := func() { c9.Set(c9.Get() + 1) } }}
+	{{ h9 := func() { shown.Set(c9.Get() > 0) } }}
 	{{ h9() }}
 	if shown.Get() {
 		<button { on.Click(h8)... }>c8</button>

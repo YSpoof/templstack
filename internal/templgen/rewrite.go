@@ -179,6 +179,9 @@ type rewriter struct {
 	// registers the fields its templates write as password inputs
 	// (passwords.go).
 	filesInit, passwordsInit string
+	// withheld are the notes of the file's inputs that withhold their
+	// form's values (literalpasswords.go).
+	withheld ErrorList
 }
 
 // newRewriter returns the rewriter of the file f, of the package pkg whose

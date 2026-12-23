@@ -11,7 +11,7 @@ import (
 	"github.com/yspoof/templstack/internal/routes"
 )
 
-// The writes of render keys (docs/urlstate.md): a Set of one, or a field
+// The writes of render keys (docs/urlstatewrites.md): a Set of one, or a field
 // bound to one, writes the address, and the page is rendered again for it
 // (browser/navigateRefresh.js). That costs a request per change, so
 // templstack generate -explain names each write under the key it writes

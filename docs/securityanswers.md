@@ -164,7 +164,7 @@ it fail: check such values with the link's `OK` companion when they are stored
 
 ## Redirect destinations
 
-A redirect (`ui.Redirect`, `ui.Moved`, `cx.Redirect`, `docs/server.md`) goes
+A redirect (`ui.Redirect`, `ui.Moved`, `cx.Redirect`, `docs/serveranswers.md`) goes
 only to a destination of one rule, the same on the server and in the browser
 and pinned by `browser/testdata/redirects.json`
 [`internal/render/redirect.go`, `ui/redirect.go`, `browser/navigateRules.js`]:
@@ -424,7 +424,7 @@ application:
 
 ## Failing with a status
 
-`ui.Fail(status)` and `cx.Fail(status)` (`docs/server.md`) send the status
+`ui.Fail(status)` and `cx.Fail(status)` (`docs/serveranswers.md`) send the status
 and nothing the application wrote: a page gets its error page, which renders
 only from the status and the request, or the plain status text (`Forbidden`);
 a procedure call and a shard request get the plain answer of the status: its
@@ -488,7 +488,7 @@ LF or NUL.
 
 ## Error reports
 
-The error hook (`ui.OnError`, `docs/server.md`) receives what the log has:
+The error hook (`ui.OnError`, `docs/serveranswers.md`) receives what the log has:
 the error and the panic value as written, a refused redirect destination
 (which may hold a visitor's `?next=` text), and a stack of functions and
 file:line without argument values. The same rule holds as for the log: keep

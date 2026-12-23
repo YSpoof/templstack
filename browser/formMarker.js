@@ -1,10 +1,12 @@
 // The shapes of a form in place (add-forms): the limits of a submission, the
 // grammar of a field path, the marker data-ts-form of a <form> (isMarker),
 // whose shapes form.js lists, and the address a submission posts to
-// (withForm, or fixedAction for a form declared with ui.Action). The limits
+// (withForm, or fixedAction for a form declared with ui.Action), and the
+// action of a form on a page that stays (addressForms). The limits
 // and the answers are the server's (browser/testdata/forms.json).
 
-import { formAction } from "./formAction.js";
+import { call, get, getAttribute, has, hasAttribute, localName, setAttribute, shadowRoot } from "./dom.js";
+import { formAction, formQuery } from "./formAction.js";
 import { isDeclared, isShardNames, isTimeLimit } from "./policy.js";
 import { isName } from "./signalTable.js";
 
@@ -131,4 +133,102 @@ export const isMarker = (parsed) => {
       return settings() && someSensitive() && isDeclared(shards) && isDeclared(resources) && (parsed[7] === null || isTimeLimit(parsed[7])) && (parsed[8] === null || isFixedAction(parsed[8])) && isTimeLimit(parsed[9]);
   }
   return false;
+};
+
+/** markerOf returns the parsed marker of the <form> el, null for none (isMarker). */
+const markerOf = (el) => {
+  const value = getAttribute(el, "data-ts-form");
+  try {
+    const parsed = JSON.parse(value.slice(value.indexOf("["))); // "TOKEN MARKER"
+    return isMarker(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * formsIn returns the marked forms under root, a document, a template's
+ * content or a shadow root, those of the templates and of the open shadow
+ * trees in it included: the server's frame counts their markup too. A closed
+ * shadow tree cannot be reached.
+ */
+const formsIn = (root, found = []) => {
+  for (const el of call(root, "querySelectorAll", "*")) {
+    const name = localName(el);
+    if (name === "form") {
+      if (hasAttribute(el, "data-ts-form")) found.push(el);
+      continue;
+    }
+    const inner = name === "template" && has(el, "content") ? get(el, "content") : shadowRoot(el);
+    if (inner) formsIn(inner, found);
+  }
+  return found;
+};
+
+/**
+ * known holds, per form met, its action as it was then, { value, own }: own
+ * when the server or the runtime wrote it, false for a script's. writtenFor
+ * holds, per document, the address its forms were last written for.
+ */
+const known = new WeakMap();
+const writtenFor = new WeakMap();
+
+/**
+ * writtenAt reports whether value is the action the server writes for the
+ * instance key of the form name at the address url, or in a shard. A server
+ * that strips a prefix from the path (http.StripPrefix) writes the rest.
+ */
+const writtenAt = (value, url, name, key) => value === `?${formQuery(name, key)}` || (value.startsWith("/") && formAction(url, name, key).endsWith(value));
+
+/**
+ * servedAt reports whether value, the action of a form met for the first
+ * time, is the server's for the address url: as writtenAt, but with any
+ * query before the form's own pairs, since a script may have cleaned the
+ * address (history.replaceState) before the page was bound.
+ */
+const servedAt = (value, url, name, key) => {
+  if (writtenAt(value, url, name, key)) return true;
+  const path = value.split("?", 1)[0];
+  const own = formQuery(name, key);
+  return path.startsWith("/") && formAction(url, name, key).split("?", 1)[0].endsWith(path) && (value === `${path}?${own}` || value.endsWith(`&${own}`));
+};
+
+/**
+ * noteForm notes the action of the form el of the marker name and key, just
+ * bound, when it is the one a render writes at location: a block's render
+ * may write it while the address is not the page's yet.
+ */
+export const noteForm = (el, name, key, location) => {
+  const value = getAttribute(el, "action");
+  const rendered = known.has(el) ? writtenAt : servedAt;
+  if (value !== null && rendered(value, location, name, key)) known.set(el, { value, own: true });
+};
+
+/**
+ * addressForms writes the action of every form of document (f.Attrs) for the
+ * page shown at url, by default the address they were last written for, as
+ * the server writes it for that address: once a page is bound, and once the
+ * address changed under a page or layouts that stay on screen. The frame
+ * digest leaves that value out (render.Context.CutsAddress), so without it a
+ * submit the browser makes itself would post to the page before. The runtime
+ * binds nothing in a kept element (keep.js), so the marker tells the form,
+ * not its binding. An action that neither the server nor the runtime wrote
+ * is a script's: it stays, until a render writes the form again; so does one
+ * of a form declared with ui.Action.
+ */
+export const addressForms = (document, url = writtenFor.get(document)) => {
+  if (url === undefined) return; // no page bound yet
+  const before = writtenFor.get(document) ?? url;
+  writtenFor.set(document, url);
+  for (const el of formsIn(document)) {
+    const marker = markerOf(el);
+    const value = getAttribute(el, "action");
+    if (marker === null || (marker[8] ?? null) !== null || value === null) continue;
+    const [name, , key = ""] = marker;
+    const last = known.get(el);
+    const own = last === undefined ? [before, url].some((at) => servedAt(value, at, name, key)) : last.own && last.value === value;
+    const next = own ? formAction(url, name, key) : value;
+    if (next !== value) setAttribute(el, "action", next);
+    known.set(el, { value: next, own });
+  }
 };

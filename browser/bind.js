@@ -12,6 +12,7 @@ import { bindRef } from "./refs.js";
 import { forgetMark, markCurrent } from "./current.js";
 import { bindForm } from "./form.js";
 import { bindField } from "./formField.js";
+import { notePassword } from "./formPasswords.js";
 import { bindGuard } from "./guard.js";
 import { lastingOwner } from "./procedure.js";
 import { quietOwner } from "./appEvents.js";
@@ -572,6 +573,7 @@ const triggerContext = (name, ctx) => {
 };
 
 export const bindElement = (el, ctx) => {
+  notePassword(el); // also one without a marker, which a render inserted
   // Most elements carry no marker: their names tell, without a copy of
   // their attributes.
   if (!getAttributeNames(el).some((name) => name.startsWith(markerPrefix))) return;

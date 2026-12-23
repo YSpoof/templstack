@@ -1,0 +1,42 @@
+package renderset
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Pager clamps the page a caller gives it while it renders: a warning, as
+// the caller is of another package. A handler's Set is none.
+templ Pager(p Signal[int], last int) {
+	{{ if p.Get() > last {
+		p.Set(last)
+	} }}
+	<button { on.Click(func() { p.Set(1) })... }>{ p.Get() }</button>
+}
+
+// Outer passes its parameters on: a warning where inner sets them.
+templ Outer(open Signal[bool]) {
+	@inner(open)
+	{{ closeIt(open) }}
+}
+
+templ inner(open Signal[bool]) {
+	{{ open.Set(false) }}
+}
+
+// Own sets its own State, also through a component only this package calls:
+// no warning.
+templ Own() {
+	{{ s := State(ctx, 1) }}
+	{{ s.Set(2) }}
+	@local(s)
+}
+
+templ local(s Signal[int]) {
+	{{ s.Set(3) }}
+	<p>{ s.Get() }</p>
+}
+
+templ shown(s Signal[int]) {
+	<p>{ s.Get() }</p>
+}

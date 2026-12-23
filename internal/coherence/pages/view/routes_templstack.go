@@ -189,8 +189,14 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackPage(templstackMux, "GET /derivedhidden", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(DerivedHidden()))
 	}, nil)))
+	templstackPage(templstackMux, "GET /derivedvalues", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(DerivedValuesPage()))
+	}, nil)))
 	templstackPage(templstackMux, "GET /effectsreads", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(EffectsReads()))
+	}, nil)))
+	templstackPage(templstackMux, "GET /failedvalues", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(FailedValuesPage()))
 	}, nil)))
 	templstackPage(templstackMux, "GET /files", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageFiles()))
@@ -578,7 +584,9 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/compreads",
 		"/derivedforms",
 		"/derivedhidden",
+		"/derivedvalues",
 		"/effectsreads",
+		"/failedvalues",
 		"/files",
 		"/foreignhandles",
 		"/foreignislands",
@@ -650,7 +658,9 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/compreads":                "github.com/yspoof/templstack/internal/coherence/pages/view.CompReads",
 		"/derivedforms":             "github.com/yspoof/templstack/internal/coherence/pages/view.DerivedForms",
 		"/derivedhidden":            "github.com/yspoof/templstack/internal/coherence/pages/view.DerivedHidden",
+		"/derivedvalues":            "github.com/yspoof/templstack/internal/coherence/pages/view.DerivedValuesPage",
 		"/effectsreads":             "github.com/yspoof/templstack/internal/coherence/pages/view.EffectsReads",
+		"/failedvalues":             "github.com/yspoof/templstack/internal/coherence/pages/view.FailedValuesPage",
 		"/files":                    "github.com/yspoof/templstack/internal/coherence/pages/view.PageFiles",
 		"/foreignhandles":           "github.com/yspoof/templstack/internal/coherence/pages/view.PageForeignHandles",
 		"/foreignislands":           "github.com/yspoof/templstack/internal/coherence/pages/view.PageForeignIslands",

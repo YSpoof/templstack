@@ -48,6 +48,9 @@ type form struct {
 	// noPageWarned is set once the warning of an action that names no page
 	// was logged (warnNoPage).
 	noPageWarned atomic.Bool
+	// unshownWarned is set once the notice of a value that travels unseen
+	// was logged (warnUnshown).
+	unshownWarned atomic.Bool
 	// slashWarned is set once the warning of an action beside the tree's
 	// final slash was logged (warnSlash).
 	slashWarned atomic.Bool
@@ -67,7 +70,10 @@ var forms struct {
 	sync.RWMutex
 	byName    map[string]*form
 	passwords map[reflect.Type][]string
-	started   bool
+	// withheld are the input types whose forms' values stay out of the page
+	// of a failed submission (withholdValues).
+	withheld map[reflect.Type]bool
+	started  bool
 }
 
 // NewForm creates the form name, whose submissions fn handles. Declare
@@ -190,6 +196,38 @@ func registerPasswords(byType map[any][]string) {
 	}
 }
 
+// withholdValues keeps what a failed submission sent out of the table of its
+// page (render.FormWithheld) for every form of the input types, created or
+// yet to be, each given as a nil pointer to it: a template writes in one an
+// input that may be a password's and whose name the generator could not
+// read. Generated code calls it from init as gen.WithholdValues; a call once
+// Assets ran panics, as registerPasswords does.
+func withholdValues(types ...any) {
+	forms.Lock()
+	defer forms.Unlock()
+	if forms.started {
+		panic("ui: gen.WithholdValues after ui.Assets: the generated code calls it from init, before the program serves")
+	}
+	if forms.withheld == nil {
+		forms.withheld = map[reflect.Type]bool{}
+	}
+	for _, key := range types {
+		t := reflect.TypeOf(key)
+		if t == nil || t.Kind() != reflect.Pointer {
+			panic(fmt.Sprintf("ui: gen.WithholdValues: %v is no nil pointer to a form's input type", key))
+		}
+		forms.withheld[t.Elem()] = true
+	}
+}
+
+// formWithheld is render.FormWithheld.
+func formWithheld(name string) bool {
+	forms.RLock()
+	defer forms.RUnlock()
+	f := forms.byName[name]
+	return f != nil && forms.withheld[f.typ]
+}
+
 // startForms ends the registration of password inputs (registerPasswords):
 // Assets calls it.
 func startForms() {
@@ -250,7 +288,9 @@ func init() {
 		return nil, nil
 	}
 	render.FormPlaced = formPlaced
+	render.FormWithheld = formWithheld
 	link.RegisterPasswords = registerPasswords
+	link.WithholdValues = withholdValues
 	render.FormOf = func(c any) (string, string, bool) {
 		f, ok := c.(formCapture)
 		if !ok {

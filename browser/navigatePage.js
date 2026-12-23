@@ -9,6 +9,7 @@
 import { readBuild, readDev, readFlashed, readFrame, readHead, readToken, readVisitor } from "./bind.js";
 import { parseReady } from "./parsePage.js";
 import { markLinks, showing } from "./current.js";
+import { addressForms } from "./formMarker.js";
 import { call, elementNode, get, parseUrl, getAttribute, has, hasAttribute, nodeType } from "./dom.js";
 import { announceContent } from "./appEvents.js";
 import { between } from "./rerender.js";
@@ -387,8 +388,9 @@ export const createPages = (document, startPage, driver, patterns, { views: view
       const live = asked === null ? [] : noteLive(document, asked, move);
       const keep = refresh || region === null ? null : keepOf(address); // the State a render key's change keeps (regionState.js)
       try {
-        // The page region alone, bound again; the layouts stay, and their
-        // links are marked for the new address. Or the body.
+        // The page region alone, bound again; the layouts stay, their links
+        // marked and their forms' actions written for the new address. Or
+        // the body.
         if (region !== null) {
           keptFocus = focusOutside(document, region.live);
           if (view !== null) view.shown = true;
@@ -403,6 +405,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
             restoreKept(document, keep);
             if (view !== null) views.check(view, address);
             markLinks(document);
+            addressForms(document, address);
             // The address is the truth for URL state: the kept layouts'
             // signals take its values, as the server rendered the region's.
             applyUrl(document, address);
@@ -623,7 +626,8 @@ export const createPages = (document, startPage, driver, patterns, { views: view
   let moveAddress; // it, for a page that stays on screen
   let nameShown; // the driver's name of the page on screen (writer)
   // The address changes here without a page shown: the links are marked
-  // for it (current.js markLinks), once per change.
+  // for it (current.js markLinks) and the forms' actions written for it
+  // (formMarker.js addressForms), once per change.
   const urlState = {
     stateOnly,
     pageOf,
@@ -634,6 +638,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
       applyUrl(document, url);
       markLinks(document);
       written = new URL(url, location.href);
+      addressForms(document, written);
       urlState.leaveMove(); // it would show the address before
       catchUp(true);
     },
@@ -656,6 +661,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
         shownAddress = written = new URL(url, location.href);
         entry.moved(url);
         markLinks(document);
+        addressForms(document, written);
       };
       setAddressWriter(document, (url) => {
         moveAddress(url);

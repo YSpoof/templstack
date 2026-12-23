@@ -50,8 +50,9 @@ func liveAttrs(ctx context.Context, attrs templ.OrderedAttributes, at int, with 
 }
 
 // cutAttr notes the attribute at of attrs as liveAttrs does, for a value
-// the browser keeps current: once, as either checked or open for a checked
-// attribute, so that each element bound counts one note.
+// the browser keeps current, a form's address (FormRef) among them: once,
+// as either checked or open for a checked attribute, so that each element
+// bound counts one note.
 func cutAttr(ctx context.Context, attrs templ.OrderedAttributes, at int, with templ.OrderedAttributes) {
 	cut := func(attrs templ.OrderedAttributes) render.Cut {
 		part := attributes(ctx, attrs[at:at+1])

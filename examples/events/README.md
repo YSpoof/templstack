@@ -24,6 +24,6 @@ example:
 - `events_test.go`: the starting state, and the five handlers on the wire,
   each marker naming its event.
 
-Read `docs/templates.md` (Event handlers) and `docs/expressions.md` (Events).
+Read `docs/templates.md` (Event handlers) and `docs/expressionhandlers.md` (Events).
 After editing `app.templ`, regenerate:
 `go run ./cmd/templstack generate examples/events`.

@@ -134,6 +134,9 @@ type Generator struct {
 	// packages generated leaves to its callers, by qualified name
 	// (passwords.go).
 	passwords map[string][]passwordField
+	// withheld are the notes of each package generated, by import path
+	// (WithheldValues).
+	withheld map[string]ErrorList
 	// helperPaths are the field paths that each component of the packages
 	// generated leaves to its callers, by qualified name (helperpaths.go).
 	helperPaths map[string][]pathUse
@@ -169,7 +172,7 @@ type viewText struct{ source, reads string }
 func New() *Generator {
 	return &Generator{loader: gosrc.NewLoader(), verdicts: map[string]Verdict{}, views: map[string]viewText{}, stops: map[string][]Stop{}, loaded: map[string]error{},
 		forms: map[formKey]*componentForm{}, tables: map[string]string{}, documents: map[string]*documentPart{}, guards: map[string]*treeGuards{}, attaches: map[string]map[string][]string{},
-		passwords: map[string][]passwordField{}, helperPaths: map[string][]pathUse{}, rowBinds: map[string][]rowBind{}, stored: map[string]storedDecl{}}
+		passwords: map[string][]passwordField{}, withheld: map[string]ErrorList{}, helperPaths: map[string][]pathUse{}, rowBinds: map[string][]rowBind{}, stored: map[string]storedDecl{}}
 }
 
 // file is one template and what templ generated from it.
@@ -332,6 +335,8 @@ func (g *Generator) Package(dir string) (files map[string][]byte, warnings Error
 		rewritten.Files[r.f.goName] = src
 	}
 	errs = append(errs, g.storedAgreement(root, importPath, rs)...)
+	setErrs, setWarns := renderSets(rs)
+	errs, warnings = append(errs, setErrs...), append(warnings, setWarns...)
 	warnings = warnings.sorted()
 	if len(errs) > 0 {
 		return nil, warnings, errs.sorted()

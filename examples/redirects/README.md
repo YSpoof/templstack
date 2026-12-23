@@ -35,6 +35,6 @@ curl -i http://127.0.0.1:8080/checkout
   204 with `X-Templstack-Redirect` for the runtime, and the values `visit`
   refuses.
 
-Read `docs/server.md` (Redirects) and `docs/securityanswers.md` (Redirect
+Read `docs/serveranswers.md` (Redirects) and `docs/securityanswers.md` (Redirect
 destinations). After editing, regenerate:
 `go run ./cmd/templstack generate examples/redirects`.

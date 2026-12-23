@@ -14,7 +14,8 @@ import { call, commentNode, elementNode, firstChild, get, insertBefore, isHtmlNo
 import { bindElement, readBuild, readContentName, readDev, readTimeCap, readToken, readWorker } from "./bind.js";
 import { bindEffect } from "./effectMarker.js";
 import { announce, announceContent, documentOf, windowOf } from "./appEvents.js";
-import { markCurrent, markLinks } from "./current.js";
+import { markCurrent, markLinks, shownUrl } from "./current.js";
+import { addressForms } from "./formMarker.js";
 import { observeLink } from "./prefetch.js";
 import { readShardMarker } from "./shardMarker.js";
 import { staticKept } from "./keep.js";
@@ -466,6 +467,10 @@ export const start = (root, table, options = {}) => {
     // A marking that fails on a half-bound page is logged: thrown here, it
     // would replace the error of the start.
     try {
+      const shown = documentOf(root);
+      // A form in an element the page before kept (keepPage.js) holds its
+      // address.
+      if (token !== null && shown !== null) addressForms(shown, shownUrl(shown));
       if (token !== null) markLinks(root);
     } catch (error) {
       console.error("templstack: the links of the page were not marked", error);

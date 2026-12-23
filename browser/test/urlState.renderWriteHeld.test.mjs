@@ -1,5 +1,5 @@
 // The render after a write of a render key loses nothing of the visitor's
-// (docs/urlstate.md, "Writing a render key"; renderHold.js): the focused
+// (docs/urlstatewrites.md, "Writing a render key"; renderHold.js): the focused
 // field is found again without an id and shows what it showed, a number as
 // typed; where the part to replace holds something no render puts back, the
 // write of a field, here the layout's search box, changes the address
@@ -14,10 +14,17 @@ import { queryWriteDelay, queryWriteGap } from "../urlState.js";
 import { h, on } from "./fakeDom.mjs";
 import { chooseFiles, showUnread } from "./fakeDomExtra.mjs";
 import { shown } from "./keepStatePages.mjs";
-import { settle } from "./navigateRegionFake.mjs";
+import { EmptyFormData, SubmitEvent } from "./formFake.mjs";
+import { settle, table } from "./navigateRegionFake.mjs";
 import { open } from "./renderWriteFake.mjs";
 
 const composeIdle = 2000; // renderHold.js
+const pressLimit = 10_000; // renderHold.js
+
+// e2.26: a mount handler that moves the page's scroll, as a browser may during a swap.
+let scrolls = () => {};
+table.e2[26] = [(name) => () => scrolls(name), "t"];
+
 const answerPage = (request, path) => request.respond(200, "text/html", path, "", { "X-Templstack-Page": "build1" });
 const search = (request) => new URL(request.url).pathname + new URL(request.url).search;
 
@@ -248,6 +255,63 @@ for (const driver of ["history", "api"]) {
     assert.deepEqual([shown(s.doc), at(s, "input[name=draft]").value], ["0 false a 1", "typed"]);
   });
 
+  // What the render does not replace, or gives back, holds nothing back.
+  for (const [what, id, more] of [
+    ["an element kept with Keep", "free", () => ({ nodes: [h("div", { id: "kept", "data-templstack-keep": "" }, h("input", { id: "free" }))] })],
+    ["a field of a stored value", "stored", () => ({ nodes: [h("input", { id: "stored", "data-ts-model": '[["0:42"]]' })], entries: [["0:42", "t", "", ["m", "draft"]]] })],
+    ["a field of the layout's State", "ofLayout", () => ({ nodes: [h("input", { id: "ofLayout", type: "number", value: "0", "data-ts-model": '[[0,"i","0"]]' })] })],
+  ]) {
+    test(`${driver}: ${what} keeps what was entered and holds nothing back`, async (t) => {
+      const s = await open(t, driver, { more, box: "layout" });
+      const before = s.doc.querySelector("h1");
+      s.doc.getElementById(id).typeInto("7", 1);
+      await settle();
+      write(s, "a");
+      await s.wait(queryWriteDelay);
+      await s.wait(0);
+      assert.deepEqual([shown(s.doc), s.doc.querySelector("h1") === before, s.doc.getElementById(id).value], ["0 false a 1", false, "7"]);
+    });
+  }
+
+  // The page still shows the render of the address before the text: a State
+  // seeded from the text's key is compared with that one, not the address.
+  for (const [href, kept] of [["/a?page=2", "typed"], ["/a?page=2&q=a", ""]]) {
+    test(`${driver}: after a render held back a link to ${href} ${kept === "" ? "starts a State of the text again" : "keeps a State of the text"}`, async (t) => {
+      const more = () => all(field(40, "t", "", { id: "draft" }, ["q"]), { nodes: [h("a", { id: "to", href })] });
+      const s = await open(t, driver, { more, box: "layout" });
+      at(s, "[id=draft]").typeInto("typed", 5);
+      write(s, "a");
+      await s.wait(5000);
+      assert.deepEqual([s.address(), shown(s.doc)], ["/a?q=a", "0 false  1"]);
+      await s.go("to");
+      await s.wait(0);
+      assert.deepEqual([s.address(), s.doc.getElementById("stPage").textContent, at(s, "[id=draft]").value], [href, "2", kept]);
+    });
+  }
+
+  for (const [what, act, page] of [
+    ["typed text", (s) => write(s, "a"), "0 false a 1"],
+    ["a move", (s) => s.act(() => s.signal("page").set(2n)), "0 false  2"],
+  ]) {
+    test(`${driver}: an open dialog, a shown popover and the scroll are kept over the render of ${what}`, async (t) => {
+      const more = () => ({ nodes: [h("dialog", { id: "dialog" }), h("div", { id: "popover", popover: "" }), h("p", { "data-ts-e2.26": `t mount ${JSON.stringify(["bound"])}` })] });
+      const s = await open(t, driver, { more, box: "layout" });
+      const old = s.doc.getElementById("dialog");
+      old.showModal();
+      s.doc.getElementById("popover").showPopover();
+      const root = s.doc.documentElement;
+      root.scrollTop = 300;
+      let moved = 0;
+      scrolls = () => (moved++, (root.scrollTop = 900));
+      t.after(() => (scrolls = () => {}));
+      act(s);
+      await s.wait(queryWriteDelay);
+      await s.wait(0);
+      const dialog = s.doc.getElementById("dialog");
+      assert.deepEqual([shown(s.doc), moved, dialog === old, dialog.matches(":modal"), s.doc.getElementById("popover").matches(":popover-open"), root.scrollTop], [page, 1, false, true, true, 300]);
+    });
+  }
+
   test(`${driver}: a render that fails keeps a page that holds something entered`, async (t) => {
     const s = await open(t, driver, { more: () => field(40, "t", "", { id: "draft" }), box: "layout" });
     t.mock.method(console, "warn", () => {});
@@ -365,6 +429,56 @@ for (const driver of ["history", "api"]) {
     s.doc.dispatchEvent({ type: "pointerup", target: at(s, "[id=mine]") });
     await s.wait(0);
     assert.equal(shown(s.doc), "0 false a 1");
+  });
+
+  // Its end may never be told (a drag that left the window).
+  test(`${driver}: a pointer never let go is waited for ten seconds`, async (t) => {
+    const s = await during(t, save, (s) => s.doc.dispatchEvent({ type: "pointerdown", target: at(s, "[id=mine]"), button: 0 }));
+    await s.wait(pressLimit - 1);
+    await s.wait(0);
+    assert.equal(shown(s.doc), "0 false  1");
+    await s.wait(1);
+    await s.wait(0);
+    assert.deepEqual([shown(s.doc), pages(s).length], ["0 false a 1", 1]);
+  });
+
+  const submitted = (t) => {
+    const was = globalThis.FormData;
+    globalThis.FormData = EmptyFormData;
+    t.after(() => (globalThis.FormData = was));
+    t.mock.method(console, "error", () => {});
+    const sent = (s) => s.requests.filter((r) => r.init.method === "POST");
+    return {
+      more: () => ({ nodes: [h("form", { id: "form", method: "post", "data-ts-form": '["signup"]' })] }),
+      submit: (s) => at(s, "[id=form]").dispatchEvent(new SubmitEvent()),
+      sent,
+      asked: (s) => pages(s).filter((r) => !sent(s).includes(r)).map(search),
+    };
+  };
+
+  test(`${driver}: a render waits for a form's submission, then asks for the page`, async (t) => {
+    const { more, submit, sent, asked } = submitted(t);
+    const s = await open(t, driver, { more, box: "layout" });
+    s.state.hold = true;
+    submit(s);
+    await settle();
+    s.state.hold = false;
+    write(s, "a");
+    await s.wait(5000);
+    assert.deepEqual([s.address(), sent(s).length, sent(s)[0].aborted, asked(s)], ["/a?q=a", 1, false, []]);
+    sent(s)[0].respond(500, "text/plain", "failed");
+    await s.wait(0);
+    await s.wait(0);
+    assert.deepEqual([asked(s), shown(s.doc)], [["/a?q=a"], "0 false a 1"]);
+  });
+
+  test(`${driver}: a form submitted while the page is asked for is not aborted: the answer is shown after it`, async (t) => {
+    const { more, submit, sent, asked } = submitted(t);
+    const s = await during(t, more, submit);
+    assert.deepEqual([shown(s.doc), sent(s).length, sent(s)[0].aborted], ["0 false  1", 1, false]);
+    sent(s)[0].respond(500, "text/plain", "failed");
+    await s.wait(0);
+    assert.deepEqual([asked(s), shown(s.doc)], [["/a?q=a"], "0 false a 1"]);
   });
 
   // What a date half filled shows no script can read or put back.

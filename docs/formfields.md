@@ -10,8 +10,8 @@ is `Outer.Inner` (`Address.City`). Field types: `string`, `int`, `float64`,
 `bool`, named types of these, `*bool`, `*int` and `*float64` (a choice that
 may be not made: "A choice that must be made"), slices of `string`, `int` or `float64` (every
 value of a repeated name, in order), the file fields of "File uploads"
-(`docs/forms.md`), the stored files of `docs/directuploads.md`,
-slices of structs (the rows of "Rows", `Items.0.Description`), and structs of
+(`docs/formuploads.md`), the stored files of `docs/directuploads.md`,
+slices of structs (the rows of "Rows" in `docs/formrows.md`, `Items.0.Description`), and structs of
 these, at most 8 levels.
 Fields are exported, named in ASCII and untagged; embedded fields, slices of
 bools, `*string` and other pointers (to a struct, a slice, a pointer), and
@@ -39,7 +39,7 @@ answer is 422, the form shown again with the error at the field and the
 text sent (a text-like input shows it as typed; a select whose options hold
 none of it keeps your `selected`), never coerced. Anything only a crafted
 request makes is 400 before it runs: a name that is no field, a single field
-given twice, a row index that breaks the rule of "Rows" (`docs/forms.md`),
+given twice, a row index that breaks the rule of "Rows" (`docs/formrows.md`),
 text sent for a file field, invalid UTF-8, a malformed body. No control
 `Field` writes sends those; one idiom of hand-written forms does and is
 refused: a hidden input before a checkbox of the same name
@@ -204,7 +204,8 @@ number in its shortest form: `value="1.0"` does not match `1`), and an
 empty slice shows none, a multiple select's `selected` included but on a
 disabled option or select.
 
-A field written with `<input type="password">` and `Field` is sensitive
+A field written with `<input type="password">` and `Field`, or by hand with a
+constant `name` inside the form, is sensitive
 without `ui.Sensitive`, in every form of its input type: `templstack
 generate` registers its path, also through a generic helper whose call
 passes a constant path, or a row's field through `f.Name`, so the server
@@ -217,15 +218,64 @@ it, so a field one form writes as a password input is never given back by
 the other either; give a form whose field is no secret an input type of
 its own. A type declared inside a function is another type than the
 package's of the same name. A path the generator cannot follow (no
-constant, no parameter), or an unexported input type of another package,
-stops the block or view that holds it; the server still keeps a password
+constant, no parameter), or an input type the generated code cannot name
+(generic, declared in a function, unexported in another package),
+stops the block or view that holds the `Field`; the server still keeps a password
 it renders out of the page's table. Such a field written, in one render,
 both as a password input and as another control that shows what was sent
 (a text-like or hidden input, a checkbox or radio, a select, a textarea;
 a row's field in any row), in either order, panics on a page that shows a
 failed submission (`ui: form "…": Field: "Pin" is written as a password
 input and as a control that shows what was sent, …`): the other control
-would show the password.
+would show the password. A password input written by hand beside such a
+`Field` does not panic: registered, it makes the field sensitive, so the
+other control shows nothing of it; one generation did not register is found
+after the page rendered, so the other control's own `value` on the 422 page
+does show the text: name such a field in `ui.Sensitive`.
+
+### A password input written by hand
+
+`templstack generate` registers the constant names (or `f.Name` with constant
+parts) of the password inputs written by hand inside the element that
+spreads `f.Attrs()`, in components of the package called there and in the
+children given to a component there too. The field is then sensitive as with
+`Field`, on the server and in the browser alike.
+
+When you upgrade: a field with such an input is now sensitive, so `f.Values`
+gives `""` for it in every form of the type. A multi-step form that carried a
+password on in a hidden input from `f.Values` or `ui.Again` must keep it on
+the server (a session) instead.
+
+- An input there whose name or type generation cannot read (a computed name,
+  attributes passed in) may be a password's: a note names it, and the 422
+  page of every form of that input type carries no values for the browser
+  (member `o`), which renders the initial ones again. In place the answer
+  still carries them, without that field: the runtime sees the control
+  itself and names it with the submission.
+- Generation cannot read a password input in raw HTML (`templ.Raw`), in a
+  component of another package or a method component, in children passed to a
+  component that writes the `<form>` itself, or in a shard placed inside the
+  form; and it cannot register one of a form whose input type the generated
+  code cannot name, which a note tells. For those the server looks for
+  password inputs in the page it rendered, and the runtime names every
+  control of the form it has seen as one, by name: a text input a block
+  writes in its place counts too. Both keep the text out of what the browser
+  gets. What neither sees, such as an input in a block that is closed on the
+  422 page, is a field to name in `ui.Sensitive`.
+- A password only the rendered page or the runtime told of is blank in the
+  browser's `f.Values`, but real in the server's, which ran before: the two
+  then differ for that field, and your template must never write it back.
+  Write the input with `f.Field` or with a constant name in the form, or name
+  the field in `ui.Sensitive`: both sides then give `""`.
+
+The page is searched form by form: a password input withholds its field
+from the form it stands in, not from another form of the page with a text
+control of that name; one outside every form counts for all.
+
+In development the server logs, once per form, the fields whose text a 422
+page carries for the browser though the page renders no control for them
+(`the submitted value of Pin travels to the browser though the page renders
+no control for it: if it is a secret, name it in ui.Sensitive`).
 
 After a 422, a control of a sensitive field (`ui.Sensitive`,
 `docs/forms.md`) and every password input shows what its author wrote,
@@ -256,10 +306,10 @@ whose pick changed whole, and so is one added since. Mark a field a script fills
 server should not echo, such as a challenge token (a CAPTCHA or Turnstile
 response) or a one-time code, with `ui.Sensitive`. Unmarked, the field is
 given back like any other: `Field` writes the text sent as its `value`, and
-while the browser renders views the 422 page's table holds it, in the texts
-and in the input, in member `o` (`docs/pageviews.md`), so it sits in the
-page's markup, in a cached or logged copy of the response, and in the form's
-own retry. The visitor who sent it gets it back, and a provider takes a
+the 422 answer in place and the 422 page's table may hold it, in the texts
+and in the input, in member `o` (`docs/forms.md`, "What a refused form writes
+back"), so it sits in the page's markup, in a logged copy of the response (a
+`no-store` one), and in the form's own retry. The visitor who sent it gets it back, and a provider takes a
 token once. Marked, the field is zeroed in the outcome, in `f.Values` and in
 `Field`, and its control shows nothing of it: the visitor solves the
 challenge again, as a single-use token requires anyway. The list of what a
@@ -345,10 +395,15 @@ prefers to carry `aria-invalid`, is the author's.
   accepted: the value is the signal's, so keep it `true` or `false` (an empty
   text is a field error, `is not yes or no`, on a control the visitor cannot
   see). A show-password toggle
-  is written in the explicit style, its `name` and `value` by hand. An input
-  that gets its `type` from attributes passed in (`{ attrs... }`) cannot be
-  seen at generation: only `ui.Sensitive` keeps its password out of the
-  page. It rewrites
+  is written in the explicit style, by hand: `<input type="password"
+  name="Password" { Attr("type", …)... }/>`, with `type="password"` first.
+  Inside the form's element, a component of the package it calls included,
+  its constant `name` (or `f.Name` with constant parts) makes the field
+  sensitive as `Field` does. With a computed name, or a `type` from
+  attributes passed in (`{ attrs... }`), generation cannot tell: it prints a
+  note, the 422 page carries none of the form's values for the browser, and
+  only `ui.Sensitive` keeps `f.Values` from giving the password to your
+  template. It rewrites
   `Field` to `ref.FormField(ctx, f, path, kind, own, hints...)`, with what the element
   tells; called outside a template, `Field` panics.
 - A hint that stays on screen is named by `ui.DescribedBy`, an option of

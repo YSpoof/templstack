@@ -6,6 +6,7 @@
 
 import { call, get, getAttribute, has, listen, localName, ownerDocument, set } from "./dom.js";
 import { dated, lagsBehind, typeOf } from "./entered.js";
+import { runWaiting } from "./handlers.js";
 import { bindingOf } from "./model.js";
 
 /** before holds, per control, what puts back the choice it had as the visitor turned to it. */
@@ -68,6 +69,12 @@ const choice = (el, written = false) => {
   }
 };
 
+/** over ends the choice being made in el: a delayed handler of it that still waits runs now, so its move is no later than the choice. */
+const over = (el) => {
+  choosing.delete(el);
+  runWaiting(el);
+};
+
 /** noteChoices notes the choice of each control of document as the visitor turns to it, before a press or a key changes it. */
 export const noteChoices = (document) => {
   const on = (types, run) => types.forEach((type) => listen(document, type, (event) => isPicker(event.target) && run(event.target, event), { capture: true, passive: true }));
@@ -78,11 +85,13 @@ export const noteChoices = (document) => {
   });
   on(["keydown"], (target, { key }) => {
     keyed.add(target);
-    if (key === "Enter" && dated.has(typeOf(target))) choosing.delete(target);
+    if (key === "Enter" && dated.has(typeOf(target))) over(target);
   });
   on(["input"], (target) => choosing.add(target));
-  on(["change"], (target) => isKeyed(target) || choosing.delete(target));
-  on(["focusout"], (target) => isLeft(target) && (choosing.delete(target), keyed.delete(target)));
+  // A delayed handler of the change itself is left waiting by a listener that
+  // runs after this one: it runs once the event is over.
+  on(["change"], (target) => isKeyed(target) || (over(target), setTimeout(() => runWaiting(target))));
+  on(["focusout"], (target) => isLeft(target) && (over(target), keyed.delete(target)));
 };
 
 /** putBack gives el the choice of the page on screen: a bound one its signal's, any other the one noted, or its markup's. */

@@ -1,5 +1,5 @@
 // What holds back the render after a write of a render key
-// (navigateWritten.js; docs/urlstate.md, "Writing a render key"). The render
+// (navigateWritten.js; docs/urlstatewrites.md, "Writing a render key"). The render
 // replaces a part of the page, the page region or the body, while the
 // visitor works in it: it waits for what is under way there (wait), and one
 // that a field's write asked for is not made when something entered there

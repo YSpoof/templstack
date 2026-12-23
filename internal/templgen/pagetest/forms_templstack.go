@@ -39,12 +39,19 @@ func init() {
 		"github.com/yspoof/templstack/internal/templgen/pagetest.TextTop":       "5dd58624",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.TextWrap":      "57f93f65",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.Watch":         "8b8c95cb",
+		"github.com/yspoof/templstack/internal/templgen/pagetest.literalInput":  "f7b85a78",
+		"github.com/yspoof/templstack/internal/templgen/pagetest.literalPage":   "7672097e",
+		"github.com/yspoof/templstack/internal/templgen/pagetest.loosePage":     "d2cfe390",
+		"github.com/yspoof/templstack/internal/templgen/pagetest.rawPage":       "50d42e73",
 	})
 	templstackui.RegisterHandles(map[string]any{
-		"github.com/yspoof/templstack/internal/templgen/pagetest.choiceForm": &choiceForm,
-		"github.com/yspoof/templstack/internal/templgen/pagetest.multiForm":  &multiForm,
-		"github.com/yspoof/templstack/internal/templgen/pagetest.mustForm":   &mustForm,
-		"github.com/yspoof/templstack/internal/templgen/pagetest.planForm":   &planForm,
-		"github.com/yspoof/templstack/internal/templgen/pagetest.signIn":     &signIn,
+		"github.com/yspoof/templstack/internal/templgen/pagetest.choiceForm":  &choiceForm,
+		"github.com/yspoof/templstack/internal/templgen/pagetest.literalForm": &literalForm,
+		"github.com/yspoof/templstack/internal/templgen/pagetest.looseForm":   &looseForm,
+		"github.com/yspoof/templstack/internal/templgen/pagetest.multiForm":   &multiForm,
+		"github.com/yspoof/templstack/internal/templgen/pagetest.mustForm":    &mustForm,
+		"github.com/yspoof/templstack/internal/templgen/pagetest.planForm":    &planForm,
+		"github.com/yspoof/templstack/internal/templgen/pagetest.rawForm":     &rawForm,
+		"github.com/yspoof/templstack/internal/templgen/pagetest.signIn":      &signIn,
 	})
 }

@@ -552,18 +552,21 @@ same whichever component the key is given to first. The keys a page's view
 declares with `true` SHALL be those the server's code of the page marks with
 `RenderKey`, and those `templstack generate -explain` lists for its file, in
 every route tree and fixture of the repository.
-A `Set` of the signal of a render key and a field bound to one SHALL generate
-with no warning: each renders the page again (requirement "A write of a render
-key renders the page again"), and `templstack generate -explain` lists them
-(requirement "The generator notes the render keys of a package").
-
-These limits stand: a signal given to a component of another package is
-conservatively a render key; a `State` seeded from a key with `Get` (also
-through a `Derived`, or in a component that is given it) makes it a render key,
-even when an `Effect` keeps that `State` current, as the generator does not
-match effects to seeds; a statement of a layout read with a reused frame is not
-rendered again; and a component that calls a function parameter during its
-render is not traced (a literal given to a component counts as a handler).
+These limits stand: a
+signal given to a component of another package is conservatively a render key;
+`Set` or `Bind` of the signal of a key warns where the key is written and
+where it is a signal parameter of a component, once for each render key given
+to that parameter, through any chain of components (requirements "The generator
+warns of a Set of a render key" and "The generator warns of a field bound to a
+render key"); a `State` seeded from a key with `Get` (also through a `Derived`, or in
+a component that is given it) makes it a render key, even when an `Effect`
+keeps that `State` current, as the generator does not match effects to seeds;
+a statement of a layout read with a reused frame is not rendered again;
+and a field bound to a render key leaves the reads of statements stale until a
+navigation (the generator warns of it, requirement "The generator warns of a
+field bound to a render key"); a component that calls a function parameter
+during its render is not traced (a literal given to a component counts as a
+handler).
 
 #### Scenario: Reads that make a render key
 - **WHEN** a route tree has a page that reads `page` in `{{ list := items.Get(ctx, page.Get()) }}`, a page that reads it in `{{ n := page.Get() }}` and in a text, and a page that gives `page.Get()` to a component outside a block, reads `open` in `State(ctx, open.Get())` and `q` in `{{ term := q.Get() }}` captured by a function literal
@@ -595,11 +598,11 @@ render is not traced (a literal given to a component counts as a handler).
 
 #### Scenario: Keys that are peeked
 - **WHEN** a page peeks `p1` in a `State`'s seed, `p3` in a helper's argument there and `p4` in a `Derived` read in a statement, and reads `p2` with `Peek` in a seed and with `Get` in a statement
-- **THEN** of these four only `p2` is written with `templstackref.RenderKey` on the server and listed as a render key, with the use `p2.Get(), a read in a statement`; no `Set` of the four warns (`internal/templgen` `TestRenderKeyPeek`, `TestRenderKeys`, `testdata/renderkeys/peek.templ`: `Peeked`, `renderkeys.golden`)
+- **THEN** of these four only `p2` is written with `templstackref.RenderKey` on the server and listed as a render key, with the use `p2.Get(), a read in a statement`; the `Set` of `p2` warns and those of `p1`, `p3` and `p4` do not (`internal/templgen` `TestRenderKeyPeek`, `TestRenderKeys`, `testdata/renderkeys/peek.templ`: `Peeked`, `renderkeys.golden`)
 
 #### Scenario: A peeked receiver's own reads
 - **WHEN** a page seeds `s5` with `rows[p5.Get()].Peek()` and `s6` with `pick(rows, p6.Peek()).Peek()`, `rows` being a slice of `State` signals, and a handler calls `p5.Set(1)` and `p6.Set(0)`
-- **THEN** `p5` is written with `templstackref.RenderKey` and listed with the use `p5.Get(), the seed of State s5`, `p6` is no render key, and neither `Set` warns (`internal/templgen` `TestRenderKeyPeek`, `TestRenderKeys`, `testdata/renderkeys/peek.templ`: `Peeked`, `renderkeys.golden`)
+- **THEN** `p5` is written with `templstackref.RenderKey` and listed with the use `p5.Get(), the seed of State s5`, and its `Set` warns with the way out of a seed; `p6` is no render key and its `Set` does not warn (`internal/templgen` `TestRenderKeyPeek`, `TestRenderKeys`, `testdata/renderkeys/peek.templ`: `Peeked`, `renderkeys.golden`)
 
 #### Scenario: A dialog opened by its address
 - **WHEN** a page seeds `shown` with `shownDialog(add.Peek(), rename.Peek())` from the keys `add` (a presence flag) and `renameModel`, and an `Effect` over `rename.Get()` sets `shown`, and a handler calls `rename.Set("")` and `add.Set(false)`
@@ -607,7 +610,7 @@ render is not traced (a literal given to a component counts as a handler).
 
 #### Scenario: A search that keeps the last settled view
 - **WHEN** a page binds a field to `Query(ctx, "search", "")` with `Bind`, derives `v` from a resource read of the key, and gives `v` to `Results`, which seeds a `State` with `v.Get()` and keeps it current with an `Effect`
-- **THEN** `search` is a render key, listed with the use `v.Get() in Results, the seed of State shown, through v, a Derived of it` at the seed's place, and the field's `Bind` does not warn; the same page whose `PeekResults` seeds with `v.Peek()` has no render key (`internal/templgen` `TestRenderKeyPeek`, `testdata/renderkeys/peek.templ`: `Search`, `PeekSearch`, `renderkeys.golden`)
+- **THEN** `search` is a render key, listed with the use `v.Get() in Results, the seed of State shown, through v, a Derived of it` at the seed's place, and the field's `Bind` warns with the way out of a seed (requirement "The generator warns of a field bound to a render key"); the same page whose `PeekResults` seeds with `v.Peek()` has no render key and no warning (`internal/templgen` `TestRenderKeyPeek`, `testdata/renderkeys/peek.templ`: `Search`, `PeekSearch`, `renderkeys.golden`)
 
 #### Scenario: A function that OncePerRequest runs
 - **WHEN** a page reads `page.Get()` in the function it gives to `ui.OncePerRequest` in a statement
@@ -638,7 +641,7 @@ render is not traced (a literal given to a component counts as a handler).
 - **THEN** the server's generated code writes `RenderKey` for `c1`, `c2`, `c4`, `c5` and `c6` and not for `c3` and `c7` (`internal/templgen` `TestRenderKeyUses`, `testdata/renderkeys/uses.templ`: `Called`, the rows `c1` to `c7`, and `renderkeys.golden`)
 
 #### Scenario: A literal kept for later, written or named
-- **WHEN** a page declares `c8` and `c9`, a local literal `h8` that sets `c8` from `c8.Get()` and one `h9` that does so for `c9`, gives each to `on.Click` by name inside an `if` whose block stops (it holds a `<script>`), and calls `h9()` in a statement
+- **WHEN** a page declares `c8` and `c9`, a local literal `h8` that sets `c8` from `c8.Get()` and one `h9` that sets the `State` `shown` from `c9.Get()`, gives each to `on.Click` by name inside an `if` whose block stops (it holds a `<script>`), and calls `h9()` in a statement
 - **THEN** the server's generated code writes `RenderKey` for `c9` and not for `c8`, so that a named literal given to `on.*` is kept for later as an inline one is, and a statement that calls it makes the read (`internal/templgen` `TestRenderKeyUses`, `testdata/renderkeys/uses.templ`: `Called`, rows `c8` and `c9`, and `renderkeys.golden`)
 
 #### Scenario: A key of the region the runtime skips
@@ -1841,6 +1844,8 @@ to the address with the written keys").
 By default each render SHALL be one page request. Under
 `ui.ServerNavigation(false)` a page with a view, and always a page with
 `ssr=false`, SHALL ask for its data alone, one request, and its view renders it.
+Where the view fails to render, the server's render of the page SHALL show it
+instead, in place.
 A field bound with `Lazy` SHALL render when it makes its write.
 
 A page the runtime does not show in place, having no page list, SHALL write the
@@ -1904,6 +1909,10 @@ alone SHALL leave what a later navigation that changes a render key compares a
 - **WHEN** a link changes `tab` alone and then `page` is set
 - **THEN** the page is requested for the address with both (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: a write after such a link renders the address with both`, and `api: ...`)
 
+#### Scenario: A view that fails
+- **WHEN** the view of the page throws as it renders the write of its render key
+- **THEN** one data request and then one page request are made, the server's render is shown in place and no document is loaded (`browser/test/urlState.renderWriteView.test.mjs`: `a view that fails leaves a write's render to the server`)
+
 ### Requirement: Typed text is rendered behind the field it was typed into
 Typed text SHALL be a write made by a field text is typed into: a textarea,
 editable content, or an input of type `text`, `search`, `url`, `tel`, `email`,
@@ -1924,7 +1933,11 @@ be found again; or a bound field or a snapshot holds a changed value that would
 not be kept (requirement "What a render after a write keeps"). A held render
 SHALL be looked at again after each update of the page, each `input`, `change`,
 `focusout` and `reset` event, each click and the end of a call or a submission,
-and SHALL be made once nothing would be lost. In development mode the console
+and SHALL be made once nothing would be lost. What the render does not replace or
+gives back, an element kept with `Keep`, a field of a stored value or of a
+layout's `State`, SHALL hold back nothing. While a render is held back, a later
+navigation SHALL compare a `State`'s seed with the address the page on screen was
+rendered for, not with the written one. In development mode the console
 SHALL say once per page what held it: `templstack: a write of "KEY" changed the
 address of PATH alone: to render the page again would lose something of the
 visitor's: WHAT`, with the element.
@@ -2005,6 +2018,18 @@ visitor's: WHAT`, with the element.
 - **WHEN** a file is chosen in the page and a letter typed into the box of the render key
 - **THEN** the address changes, no page is requested, and the file and the focus stay (`internal/browsercases` `TestFileHoldsTheRenderBack`, build tag `e2e`)
 
+#### Scenario: Editable content
+- **WHEN** the `input` handler of editable content sets a render key beside a draft
+- **THEN** the key and the address take the value, the draft stays, nothing is asked or requested, and development says that the address alone changed (`browser/test/urlState.renderWriteControls.test.mjs`: `history: what the input handler of editable content sets is typed text: held beside a draft, never asked`, and `api: ...`)
+
+#### Scenario: What the render keeps or leaves
+- **WHEN** a value is entered into a field inside an element kept with `Keep`, a field of a stored value or a field of the layout's `State`, and a render key is written
+- **THEN** the page is rendered and the field holds the value (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: an element kept with Keep keeps what was entered and holds nothing back`, `history: a field of a stored value keeps what was entered and holds nothing back`, `history: a field of the layout's State keeps what was entered and holds nothing back`, and `api: ...`)
+
+#### Scenario: A link while a render is held back
+- **WHEN** a draft seeded from `q` holds the render of the typed `q=a` back, and a link to `/a?page=2`, or to `/a?page=2&q=a`, is followed
+- **THEN** after the first the draft keeps its text, and after the second it starts again (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: after a render held back a link to /a?page=2 keeps a State of the text`, `history: after a render held back a link to /a?page=2&q=a starts a State of the text again`, and `api: ...`)
+
 ### Requirement: A move is a navigation to the address with the written keys
 Every write of a render key that is not typed text SHALL be a move: a navigation
 to the address with the written keys, in the same history entry, without
@@ -2023,7 +2048,10 @@ that address.
 A fragment link, another entry of the page, a link or history move that changes
 followed URL state alone, and a navigation that replaces the page SHALL end a
 move under way; a move written on a page being replaced is dropped with it, and
-so is one written while a navigation is under way.
+so is one written while a navigation is under way. In development mode the
+console SHALL say once per page and reason that such a write of the visitor's was
+dropped: `templstack: a write of "KEY" that an event of the visitor's made was
+dropped: WHY`.
 
 #### Scenario: The page until the next is shown
 - **WHEN** a click sets `page`, a Save is clicked and the leave handlers run while the next page is asked for
@@ -2081,6 +2109,14 @@ so is one written while a navigation is under way.
 - **WHEN** text is typed into the box of another render key while a move is under way
 - **THEN** the address waits, the move's page keeps the text, and it is written and rendered next (`browser/test/urlState.renderWriteLeave.test.mjs`: `history: what is typed while a move is under way stays, and is rendered next`, and `api: ...`)
 
+#### Scenario: A write that a navigation drops
+- **WHEN** a click sets the key twice while a navigation to another page is under way, or right before that page is shown
+- **THEN** no move is made, the other page is shown at its address, and the console says once `templstack: a write of "page" that an event of the visitor's made was dropped:` with `a navigation is under way` or `another page was shown before` (`browser/test/urlState.renderWriteScript.test.mjs`: `history: a write made while a navigation is under way makes no move and says so once`, `history: a write made right before the next page is shown makes no move and says so once`, and `api: ...`)
+
+#### Scenario: A link of a followed key during a move
+- **WHEN** a link that changes the followed key `tab` alone is followed while a move's request is open
+- **THEN** the request is aborted, the link's address shows with the page's record, the draft stays, one history entry is added and no pending mark is left (`browser/test/urlState.renderWriteScript.test.mjs`: `history: a link that changes a followed key alone ends the move under way`, and `api: ...`)
+
 ### Requirement: A move is the visitor's or a script's
 A move SHALL be the visitor's when it is written while a handler of a visitor's
 act runs: a trusted click, double, auxiliary or context click, key, pointer,
@@ -2095,7 +2131,7 @@ handler set stays set.
 
 Any other move SHALL be a script's: a timer's, an effect's, a delayed handler's
 (but of a control's `input` or `change`), code after an await outside the rule
-for one handler's writes, an event a script dispatched, a focus or a scroll. It
+for one handler's writes, an event a script dispatched, a focus, a blur or a scroll. It
 SHALL never ask and never discard: it is made only where nothing entered would
 be lost, the page's leave handlers running before it is shown, else dropped. It
 SHALL be dropped too while a visitor's move is under way, and SHALL never join
@@ -2159,6 +2195,14 @@ the visitor's made was dropped: WHY`.
 - **WHEN** the handler of `submit`, `reset`, `toggle` or `beforetoggle` sets the key with no user activation, with one, and inside another visitor event's handler
 - **THEN** the first is a script's, the others the visitor's, asked (`browser/test/urlState.renderWriteScript.test.mjs`: `history: a submit without an act of the visitor's is a script's`, `history: a submit after one, or while the handler of one runs, is the visitor's`, and `api: ...`), and the same for the other events
 
+#### Scenario: Clipboard events
+- **WHEN** the handler of `copy`, `cut` or `paste` sets the key with no user activation, with one, and inside another visitor event's handler
+- **THEN** the first is a script's, the others the visitor's, asked (`browser/test/urlState.renderWriteScript.test.mjs`: `history: a copy without an act of the visitor's is a script's`, `history: a copy after one, or while the handler of one runs, is the visitor's`, the same for `cut` and `paste`, and `api: ...`)
+
+#### Scenario: A focus, a blur or a scroll
+- **WHEN** the handler of `focus`, `blur` or `scroll` sets the key while the user activation is active
+- **THEN** it is a script's: no guard is asked, and beside the draft the write is dropped and said once in development (`browser/test/urlState.renderWriteScript.test.mjs`: `history: a focus is a script's, also after an act of the visitor's`, `history: a blur is a script's, also after an act of the visitor's`, `history: a scroll is a script's, also after an act of the visitor's`, and `api: ...`)
+
 ### Requirement: A control that is picked from moves when its choice is made
 A select, a checkbox, a radio button, a range, a color, a date or time field
 (`date`, `time`, `datetime-local`, `month`, `week`) and a number box SHALL write
@@ -2168,10 +2212,19 @@ date or time typed with keys on Enter or when the focus moves within the page,
 not when the window loses it; a picked one at once. A value the field's type
 does not take (`validity.badInput`) SHALL move nowhere, the control keeping it,
 and so SHALL an emptied number box. What a handler of the control's `input` or
-`change` sets, delayed or not, SHALL be that control's move with the last value
-set, made at that change, or as the handler runs where it runs later. As the
-move starts, the control SHALL show the page's choice again, and the new one
-with the new page, so a declined or dropped move leaves it put back.
+`change` sets, delayed or not, SHALL be that control's move, the visitor's, with
+the last value set, made at that change and never before. A handler of its
+`input` that still waits (`Debounce`, `Throttle`) SHALL run as the choice is made
+(at the control's `change`; for a date or a time typed with keys on Enter or when
+it is left), so the move is made then with the value the handler sets, never
+later, and what the visitor enters next is not discarded by a late move. A
+select, a checkbox, a radio button and a step of a number box's arrows fire
+`change` with each `input`, so a `Debounce` on their `on.Input` delays nothing. A
+delayed handler of the control's `change` begins to wait only as that `change`
+is told: it SHALL run once that event is over, not after its delay, so its move
+too is made as the choice is made. As the move starts, the control SHALL show
+the page's choice again, and the new one with the new page, so a declined or
+dropped move leaves it put back.
 
 Until the choice is made no key, address, effect or Save SHALL know it; a
 script's write meanwhile is judged alone, and the choice being made holds back
@@ -2207,8 +2260,16 @@ browser follows, or to a `State`, writes as it did.
 - **THEN** nothing happens before the end, the move is asked once, and Save after a declined one writes the record on screen (`internal/browsercases` `TestNumberOfARecordTyped`, `TestSaveAfterANumberTyped`, build tag `e2e`)
 
 #### Scenario: Left before a delayed handler
-- **WHEN** a number box is left before its debounced or throttled handler ran
-- **THEN** one move of the visitor's is made as the handler runs, with the last number (`browser/test/urlState.renderWriteChoice.test.mjs`: `history: a number box left before its debounced handler ran moves once, as the visitor's, with the last number`, `history: a number box left before its throttled handler ran moves once, as the visitor's, with the last number`, and `api: ...`)
+- **WHEN** a number box whose `on.Input` handler is debounced or throttled by 2 s gets its `change` before the handler ran, and text is then typed into the draft
+- **THEN** one move of the visitor's is made at the `change` with the last number, and 5 s later nothing more was asked or requested and the draft holds the text (`browser/test/urlState.renderWriteChoice.test.mjs`: `history: a number box left before its debounced handler ran moves once, at its change, with the last number; what is typed next stays`, `history: a number box left before its throttled handler ran moves once, at its change, with the last number; what is typed next stays`, and `api: ...`)
+
+#### Scenario: A delayed handler of the change itself
+- **WHEN** a number box whose `on.Change` handler is debounced by 2 s is left, and text is then typed into the draft
+- **THEN** the handler runs once the event is over: one move of the visitor's is made then with the number, and 5 s later nothing more was asked or requested and the draft holds the text (`browser/test/urlState.renderWriteChoice.test.mjs`: `history: a number box whose debounced on.Change handler sets the key moves as it is left; what is typed next stays`, and under `api`)
+
+#### Scenario: A date's delayed handler
+- **WHEN** a date whose `on.Input` handler is debounced is typed with keys, `change` firing at each digit of the year, and then left
+- **THEN** the handler has not run while the date had the focus, and runs once as it is left, with the whole date, in one move of the visitor's (`browser/test/urlState.renderWriteChoice.test.mjs`: `history: a date typed with keys runs its debounced handler once, as it is left`, and `api: ...`)
 
 #### Scenario: A followed key
 - **WHEN** a number box is bound to a key the browser follows
@@ -2238,11 +2299,24 @@ browser follows, or to a `State`, writes as it did.
 - **WHEN** ArrowDown is pressed twice on a closed select before the first page is shown
 - **THEN** one page is asked for, for the first step (`browser/test/urlState.renderWriteChoice.test.mjs`: `history: two quick steps of a closed select are one`, and `api: ...`)
 
+#### Scenario: The other fields of a date or a time
+- **WHEN** a `datetime-local`, `month`, `week` or `time` field bound to a render key is typed with keys and ended by leaving it within the page or with Enter, or is picked from the popup
+- **THEN** typed, nothing is asked until the end, also when the window loses the focus, and one move is made then; picked, it moves at once (`browser/test/urlState.renderWriteControls.test.mjs`: `history: a datetime-local typed with keys moves once, when the focus leaves it within the page`, `history: a datetime-local typed with keys moves once, with Enter`, `history: a datetime-local picked from the popup moves at once`, the same for `month`, `week` and `time`, and `api: ...`)
+
+#### Scenario: A number box's arrows
+- **WHEN** the arrows of a bound number box are stepped twice
+- **THEN** each step is one move of the visitor's, asked and shown (`browser/test/urlState.renderWriteControls.test.mjs`: `history: each step of a number box's arrows is one move`, and `api: ...`)
+
+#### Scenario: A checkbox or a radio button bound
+- **WHEN** a checkbox or a radio button bound to a render key is pressed, the browser telling `click`, `input` and `change`, and the question is accepted, or declined twice
+- **THEN** accepted, one move is made and the page of the choice is shown; declined, the key, the address and the page stay, the control shows the page's choice again and the next press asks again (`browser/test/urlState.renderWriteControls.test.mjs`: `history: a checkbox bound to a render key moves once, at its change`, `history: declined, a checkbox bound to a render key shows the page's choice again`, `history: a radio button bound to a render key moves once, at its change`, `history: declined, a radio button bound to a render key shows the page's choice again`, and `api: ...`)
+
 ### Requirement: What a render after a write keeps
 A render after a write SHALL keep what a link that changes the key keeps: URL
 state, what was typed into it since included, stored values, the `State`s that
 navigation keeps with the fields bound to them, and the open dialogs and
-popovers; it SHALL keep the scroll. No field value SHALL be carried by `id`.
+popovers; it SHALL keep the scroll. No field value SHALL be carried by `id`. A focused field bound with `Lazy` or
+`Debounce` that the render replaces SHALL make its waiting write first.
 
 The focused field SHALL be found again by its `id`; else by what it is bound to,
 a key of URL state or a signal of one identity; else by its `name` in its form;
@@ -2331,6 +2405,14 @@ for nothing that the render after a write waits for.
 - **WHEN** a move is under way and digits are typed into a `Lazy` number box of the layout
 - **THEN** the box stays with them and its `change` is a move of its own (`browser/test/urlState.renderWriteTried.test.mjs`: `history: a Lazy number box of the layout stays, with what is typed, whose change is a move of its own`, and `api: ...`)
 
+#### Scenario: A focused Lazy field
+- **WHEN** a focused `Lazy` field bound to `q` holds typed text and the render of another key replaces it
+- **THEN** it writes first: `q` has the text, the new field holds it with the focus, and `q` is written and rendered next (`browser/test/urlState.renderWriteControls.test.mjs`: `history: a focused Lazy field makes its write before another key's render takes it away`, and `api: ...`)
+
+#### Scenario: Dialogs, popovers and the scroll
+- **WHEN** a dialog is open, a popover shown and the page scrolled, and typed text or a move renders the page
+- **THEN** the new dialog is modal, the popover shown and the scroll as it was (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: an open dialog, a shown popover and the scroll are kept over the render of typed text`, `history: an open dialog, a shown popover and the scroll are kept over the render of a move`, and `api: ...`)
+
 ### Requirement: A render waits for what is under way in the part it replaces
 A render after a write SHALL wait, without a limit of its own, while the part of
 the page it replaces has a procedure call or a form's submission under way, and
@@ -2378,6 +2460,14 @@ a call or submission waited for longer than 2 s.
 #### Scenario: A number not yet one
 - **WHEN** a focused number field ends in a decimal point, typed or uncovered by a deletion, or holds text its type does not take
 - **THEN** the render waits for the next input (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a decimal point typed is waited for until the next input`, `history: a decimal point uncovered by a deletion is waited for until the next input`, `history: text a number field does not take yet is waited for until the next input`, and `api: ...`)
+
+#### Scenario: A pointer never let go
+- **WHEN** a pointer is pressed on a button of the page and its release is never told
+- **THEN** the answer is shown after 10 s and not before, with no second request (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a pointer never let go is waited for ten seconds`, and `api: ...`)
+
+#### Scenario: A form in submission
+- **WHEN** a render key is written while a form of the page is being submitted, or the form is submitted while the page is asked for
+- **THEN** the submission is not aborted and the page is not swapped under it; when it ends the page is asked for, or the answer already there is shown (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a render waits for a form's submission, then asks for the page`, `history: a form submitted while the page is asked for is not aborted: the answer is shown after it`, and `api: ...`)
 
 ### Requirement: A render shows only the written address
 A render SHALL never show an answer for another address than the last one
@@ -2563,3 +2653,152 @@ that calls `Use` itself.
 #### Scenario: A layout's box that only shows the key
 - **WHEN** `-explain=all` reads `examples/page_modes`, whose layout shows the report's key through its bound box alone
 - **THEN** the note of that write says nothing of the layouts (`cmd/templstack` `TestExamplesExplainAll`)
+
+### Requirement: No template sets URL state while it renders
+`templstack generate` SHALL refuse each call of `Set` or `SetOptimistic` of a
+signal of URL state (`Query`, `QueryFlag`, a handle's `Use`) that a template
+runs while it renders, whatever the template is: a universal page, a page
+marked `//templstack:server`, a layout, an error page, a shard or a component.
+The address does not follow such a write, so a document load would show the
+value written and a navigation in place to the same address the address's
+value. A call runs while the template renders when it stands in the template's
+own code (a statement, a block, a loop, the children of a component) or in a
+function literal that the render calls, written in the call or held in a local
+variable. A call in a function literal the browser runs (a handler, an
+`Effect`'s function) SHALL NOT be refused, nor a `Set` of a signal that is not
+URL state. The signal SHALL be followed through the variables of the package's
+templates, aliases included, and through the parameters of the
+components and the shards of the package it is given to, at any depth, through
+a Go function of the package that sets the parameter it is given to, itself or
+through another, and through a field of a struct held in a variable, when the
+same function gives the field the signal in the struct's literal or by an
+assignment. A `Set` SHALL be refused where it is written, by every value its
+signal may be given in the package, whatever condition decides at run time that
+it runs.
+
+The error SHALL stand at the call and read `NAME writes URL state, the key
+"KEY"PLACE, while the template renders: the address would not follow, and a
+navigation in place to it would show another page than a load of it; LOCAL, or
+redirect to the corrected address: @ui.Redirect(to) in a page marked
+//templstack:server, a layout, an error page or a shard, cx.Redirect(to) in a
+resource`, LOCAL being `clamp into a local, as {{ n := min(p.Get(), last) }},
+and render from n` for a signal of a number and `compute a local from its value
+and render from that` for any other, NAME being the method as written (`p.Set`,
+`QueryFlag(ctx, "alone").Set`) and PLACE ` (declared at FILE:LINE:COL)` when
+the key is declared outside the template of the call, else nothing. The error
+for a call in a literal that the render calls SHALL end with ` (it runs from
+USE at FILE:LINE:COL)`, USE being the call that runs it. The error for a Go
+function that sets its parameter SHALL stand at the call in the template, NAME
+being the call as written, and hold ` (it sets PARAM at FILE:LINE:COL)` at its
+end, the first in the order of the source, the same on every run. Each function
+SHALL be read once, however many calls lead to it.
+
+The signal SHALL NOT be followed into a component of another package, a struct
+passed on to another function, a method value (`f := p.Set`), a function
+literal given to a helper, which may keep it as a handler, or a shard whose
+declaration the generator cannot read: a `Set` made there is not refused, and
+the server panics.
+
+#### Scenario: Every kind of template
+- **WHEN** a page marked `//templstack:server` sets `p`, `Query(ctx, "page", 1)`, in a statement, in an `if` block and in the children of a layout call, and a key declared in a `for` body there; a universal page sets the `QueryFlag` `open`, sets `QueryFlag(ctx, "alone")` without a local, and calls `SetOptimistic` on an alias of `open`; and an error page and a layout, both marked `//templstack:server`, each set the signal of a shared handle's `Use`
+- **THEN** generation fails with the message above once at each of these calls, as `page.templ:17:3: p.Set writes URL state, the key "page", while the template renders: …` and `page.templ:40:5: alias.SetOptimistic writes URL state, the key "open", while the template renders: …` (`internal/templgen` `TestErrors` case `urlstateset`, `testdata/errors/urlstateset/errors`)
+
+#### Scenario: A literal the render calls
+- **WHEN** a template declares `{{ reset := func() { p.Set(1) } }}` and calls `{{ reset() }}`, calls `{{ func() { p.Set(3) }() }}` in place, and gives a literal `later` that sets `p` to `on.Click` alone
+- **THEN** the first two are refused, their errors ending with `(it runs from reset() at page.templ:56:5)` and `(it runs from (func() literal)() at page.templ:57:5)`, and `later` is not (`TestErrors` case `urlstateset`: `Runs`)
+
+#### Scenario: A component's parameter, two templates away
+- **WHEN** a page gives `Query(ctx, "given", 1)` in an `if` block to `Middle`, which passes it to `Inner`, which calls `n.Set(1)` in a statement
+- **THEN** generation fails with `page.templ:75:5: n.Set writes URL state, the key "given" (declared at page.templ:64:10), while the template renders: …` (`TestErrors` case `urlstateset`: `Given`)
+
+#### Scenario: A Go function that sets its parameter
+- **WHEN** a page gives `Query(ctx, "called", 1)` to the Go functions `clampPage(p, last)`, which sets it through a local, and `clamped(last, p)`, which gives it to `clampPage`, and the components written in Go `GoPager(p)` and `writer(p)` set their parameter in the function and in the `templ.ComponentFunc` they return; it also gives a `State` to `clampPage` and the key to `reads`, which only reads it
+- **THEN** the two calls are refused in the template, ending with ` (it sets p at handles.go:LINE:COL)`, the two components at their `Set` in the Go file, and the calls with a `State` and of `reads` are not (`TestErrors` case `urlstateset`: `Calls`)
+
+#### Scenario: Functions that call one another many times over
+- **WHEN** a template calls a chain of 24 functions that each call the next twice, with a key and without one, gives the key to `first`, which reaches a `Set` through two more functions, the last given it twice, to one of a pair of functions that call each other, and to a generic function, and also calls a function that returns a handler setting it and the method `Set` of a struct's field that is no signal
+- **THEN** generation ends within two seconds, refuses `first(p)`, `even(p, 4)` and both calls of the generic function, with the same words on 20 more runs, and nothing else (`internal/templgen` `TestRenderSetReadsAFunctionOnce`, `TestErrors` case `urlstatesetdeep`)
+
+#### Scenario: A struct's field
+- **WHEN** a template holds a key in a field of a local struct, given by name, by position or by an assignment, and calls `named.Page.Set(1)`, and another component that is given the struct sets the same field
+- **THEN** each `Set` in the first template is refused, one of a field that holds a `State` is not, nor the one in the other component (`TestErrors` case `urlstateset`: `Fields`, `taken`)
+
+#### Scenario: A shard's argument
+- **WHEN** a page gives `Query(ctx, "shard", 1)` to a shard of the package whose component calls `page.Set(1)` in a statement, and another component that no signal is given to does the same with its parameter
+- **THEN** generation fails with `shard.templ:16:5: page.Set writes URL state, the key "shard" (declared at shard.templ:10:10), while the template renders: …`, and the other component is not reported (`TestErrors` case `urlstateset`, `testdata/errors/urlstateset/shard.templ`)
+
+#### Scenario: Handlers, an Effect and a State
+- **WHEN** a template sets URL state in `on.Click` handlers, one in the children of a layout call, one with `SetOptimistic`, and in an `Effect`'s function, and sets a `State` while it renders, also through a component's parameter
+- **THEN** none of these calls is reported (`TestErrors` case `urlstateset`: `Allowed`, `plainly`)
+
+### Requirement: The generator warns of an exported component that sets its parameter
+`templstack generate` SHALL warn at each `Set` or `SetOptimistic` that runs
+while a component renders and whose signal may be a parameter of an exported
+component, or of an exported Go function that returns a `templ.Component`, of a
+package other than `main`, unless the call is refused: a caller of another
+package may give URL state, or an argument of a shard, and that render panics.
+The signal is followed as an error's is, so the warning stands where the `Set`
+is written, also in an unexported component the exported one gives its
+parameter to. The warning SHALL read `NAME runs while the template renders, on a
+parameter of COMPONENT, which other packages may call: a caller that gives URL
+state, or an argument of a shard, fails the render (a panic); ` with the two ways
+out of the error and `, or unexport the component if only this package uses it`.
+A component that no exported one gives its parameter to SHALL
+NOT warn.
+
+#### Scenario: A kit's pager
+- **WHEN** a package with no URL state exports `Pager(p Signal[int], last int)`, which calls `p.Set(last)` in a statement and `p.Set(1)` in a handler, `GoPager`, the same written in Go, and `Outer`, which gives its parameter to the unexported `inner` and to the Go function `closeIt`, both of which set it
+- **THEN** generation succeeds with one warning at each of these four render-time calls and none at the handler's; an unexported component that sets a `State` it is given has none, nor has an exported component of a package `main` (`internal/templgen` `TestRenderSetWarnings`, `testdata/renderset`)
+
+### Requirement: A shard does not set its arguments while it renders
+A signal that a shard received as an argument, whatever its kind, SHALL NOT be
+set while the shard renders: a request for the shard alone cannot change the
+page's signal, so the shard would show one value and the page another, and the
+page shown would depend on how it was reached. `templstack generate` SHALL
+refuse a `Set` or `SetOptimistic` of a shard's own signal parameter that runs
+while it renders, followed as URL state is, with `NAME sets an argument of the
+shard SHARD while the shard renders: a request for the shard alone cannot change
+the page's signal, and the two would show different values; LOCAL, or set the
+signal in an event handler, or in the page before it places the shard`; when the
+signal may be URL state too, the error of URL state stands alone. On the server
+`Set` and `SetOptimistic` of such a signal SHALL panic with `rx.Signal.METHOD: an
+argument of the shard "NAME", set while the shard renders: ` and the same text,
+while the shard's content renders: placed in a page, and in a shard request,
+which rebuilds the signal and is the only render of a shard placed with `Defer`
+or `Lazy`. A `State` the shard declares SHALL still be set, and so SHALL the
+page's signal outside the shard's content.
+
+#### Scenario: The generator refuses it
+- **WHEN** a shard whose arguments no key is given to sets them in statements, with `SetOptimistic`, through a Go function and through a component of the package, a second shard made of a function literal sets its argument, and the first also sets its own `State` and, in a handler, its arguments
+- **THEN** each of the former is refused at its call and none of the latter (`internal/templgen` `TestErrors` case `urlstateset`, `testdata/errors/urlstateset/shard.templ`: `Counter`, `inside`; `handles.go`: `inline`)
+
+#### Scenario: The server panics, in a page and in the shard's request
+- **WHEN** a shard sets its argument in its function, in its render, or through a shard inside it, the argument being URL state or a `State`, and the shard is placed, placed with `Defer` or `Lazy`, and requested
+- **THEN** the page that places it answers 500, the page that defers it 200 with the fallback, and the request 500, the log naming the shard (`ui` `TestShardSetsItsArgument`; `rx` `TestShardArgumentSetWhileRenderingPanics`)
+
+#### Scenario: The page after a shard's panic
+- **WHEN** a component around the shard recovers that panic and then sets the signal, a `State` of the page
+- **THEN** the signal holds the value written (`ui` `TestShardArgumentReleasedAfterAPanic`)
+
+#### Scenario: A shard that clamps into a local
+- **WHEN** a page at `?p=99` places a shard that renders `min(p.Get(), 9)`, and the shard is requested with the value 99
+- **THEN** both show the same content, and so for `?p=3` (`ui` `TestShardReadsItsURLState`)
+
+### Requirement: A Set of URL state on the server panics
+`Set` and `SetOptimistic` on a signal of URL state (`Query`, `QueryFlag`, a handle's `Use`) on the
+server SHALL panic with `rx.Signal.METHOD: URL state "KEY": a render cannot write
+the address, and a navigation in place to it would show another page than a
+load of it; ` and the two ways out of the generator's error, and the signal
+SHALL keep the value of the address. It is what stops, in a page render, a `Set` that the
+generator could not follow. A `State` and a `Snapshot` SHALL still be set while
+rendering. A shard request rebuilds an argument's signal without its key, so
+there the panic is that of an argument (requirement "A shard does not set its
+arguments while it renders").
+
+#### Scenario: However the key is declared
+- **WHEN** the address is `/?q=99` and `Set` is called on the server on the signal of `Query`, of `QueryFlag`, of a `QueryState` handle's `Use` and of a `QueryFlagState` handle's `Use`, on a `Query` signal with the value it holds, and `SetOptimistic` on a `Query` signal
+- **THEN** each panics with the message above naming `"q"` and its method, a number's telling to clamp and a text's or a flag's to compute a local, and the signal of `Query` still reads 99 (`rx` `TestQuerySetWhileRenderingPanics`)
+
+#### Scenario: Other signals
+- **WHEN** a render calls `Set` on a `State` and on a `Snapshot`
+- **THEN** each holds the value written (`rx` `TestStateSetWhileRendering`)

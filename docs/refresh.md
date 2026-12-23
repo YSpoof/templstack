@@ -46,7 +46,7 @@ open: the new page's element with that `id` and tag is opened the same way
 does not render it (under a `hidden` element or in a closed `<details>`).
 Focus and selection return to the element with the same `id`, also in that
 dialog (the render after a write of a render key also finds a field without
-one: `docs/urlstate.md`, "Writing a render key"). Of auto popovers that are not nested in the document, only the last
+one: `docs/urlstatewrites.md`, "Writing a render key"). Of auto popovers that are not nested in the document, only the last
 stays: reopened, they have no invoker. A dialog's `on.Toggle` handler runs
 when the refresh opens it again, so one that calls a procedure which
 refreshes the page loops, held by the brake to one refresh a second.

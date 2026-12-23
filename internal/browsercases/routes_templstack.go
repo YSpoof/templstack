@@ -11,6 +11,8 @@ import (
 	"sync"
 
 	templstackc "github.com/a-h/templ"
+	templstackr_account "github.com/yspoof/templstack/internal/browsercases/account"
+	templstackr_account__other "github.com/yspoof/templstack/internal/browsercases/account/other"
 	templstackr_boxes "github.com/yspoof/templstack/internal/browsercases/boxes"
 	templstackui "github.com/yspoof/templstack/ui/gen"
 )
@@ -148,6 +150,12 @@ func templstackAsset(p string) bool {
 // Handler and Serves share: built on the first call, and read only after.
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
+	templstackPage(templstackMux, "GET /account", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_account.Layout(), templstackui.PageRegion(templstackr_account.Index())))
+	}, nil)))
+	templstackPage(templstackMux, "GET /account/other", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_account.Layout(), templstackui.PageRegion(templstackr_account__other.Index())))
+	}, nil)))
 	templstackPage(templstackMux, "GET /boxes", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_boxes.Layout(), templstackui.PageRegion(templstackr_boxes.Index())))
 	}, nil)))
@@ -309,6 +317,8 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 	Package: "browsercases",
 	Pages: []string{
 		"/",
+		"/account",
+		"/account/other",
 		"/boxes",
 		"/filter",
 		"/hooks",
@@ -317,12 +327,14 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 	},
 	Imports: []string{},
 	Views: map[string]string{
-		"/boxes":  "github.com/yspoof/templstack/internal/browsercases/boxes.Index",
-		"/filter": "github.com/yspoof/templstack/internal/browsercases.Filter",
-		"/hooks":  "github.com/yspoof/templstack/internal/browsercases.Hooks",
-		"/raw":    "github.com/yspoof/templstack/internal/browsercases.Raw",
-		"/record": "github.com/yspoof/templstack/internal/browsercases.Record",
-		"/{$}":    "github.com/yspoof/templstack/internal/browsercases.Home",
+		"/account":       "github.com/yspoof/templstack/internal/browsercases/account.Index",
+		"/account/other": "github.com/yspoof/templstack/internal/browsercases/account/other.Index",
+		"/boxes":         "github.com/yspoof/templstack/internal/browsercases/boxes.Index",
+		"/filter":        "github.com/yspoof/templstack/internal/browsercases.Filter",
+		"/hooks":         "github.com/yspoof/templstack/internal/browsercases.Hooks",
+		"/raw":           "github.com/yspoof/templstack/internal/browsercases.Raw",
+		"/record":        "github.com/yspoof/templstack/internal/browsercases.Record",
+		"/{$}":           "github.com/yspoof/templstack/internal/browsercases.Home",
 	},
 })
 

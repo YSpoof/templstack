@@ -83,6 +83,8 @@ type table struct {
 	// (formdesc.go); directForms those UseDirectForm noted
 	// (formuploadtexts.go).
 	usedForms, directForms []string
+	// outcomeForms are the names of the forms UseOutcome noted, sorted.
+	outcomeForms []string
 	// states are the States created in the page region, in render order;
 	// seeds the site and the keys of each classified one, by identity text
 	// (SeedKeys); renderKey says that the render has a render key

@@ -115,7 +115,7 @@ A page, layout or Go page function that renders `@ui.Fail(status)` gets the
 nearest error page from the page's directory, rendered with that status and
 the page header, so a link to it shows it in place; without an error page the
 answer is the plain one of the status, without the header, and a link to it
-loads as a document (`docs/server.md`, Failing with a status). Generated
+loads as a document (`docs/serveranswers.md`, Failing with a status). Generated
 route code is the same. An error page written as `if status == 404 { ... }
 else { ... }` shows its `else` branch for a chosen 403; a `switch` names the
 statuses it expects (`examples/statuses/app.templ`):

@@ -66,7 +66,7 @@ var EventCases = map[string]any{
 			count.Set(1)
 		}
 	},
-	// The long press of docs/expressions.md: on.PointerDown sets held and
+	// The long press of docs/expressionhandlers.md: on.PointerDown sets held and
 	// starts a timer that reads it, on.PointerUp clears it.
 	"longPressDown": func() {
 		held.Set(true)

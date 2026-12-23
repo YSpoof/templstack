@@ -344,6 +344,7 @@ func renderPage(page func(r *http.Request) templ.Component, r *http.Request, bui
 	if err != nil {
 		return rendered{}, err
 	}
+	rc.WithholdPasswords(buf.Bytes())
 	// The frame before the table: the layouts' entries count on their own
 	// (render.FrameTable), the region's not at all.
 	table := rc.FrameTable()
@@ -357,6 +358,7 @@ func renderPage(page func(r *http.Request) templ.Component, r *http.Request, bui
 	}
 	html := buf.Bytes()
 	if !noRuntime(ctx) {
+		warnUnshown(rc, html)
 		html = render.PlaceTable(html, rc.SignalTable())
 	}
 	html, err = finishHead(html, hs, rc, policy)

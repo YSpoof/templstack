@@ -178,7 +178,7 @@ test("a sensitive control shows what its author wrote after a 422 in place, as t
 });
 
 // A block that renders the form again after a 422 in place (one that reads
-// its errors) renders it with no outcome (the submission set it to null):
+// its errors) from an answer that carries no values renders it with no outcome:
 // its author's attributes, morphed in after restoreSensitive ran (showErrors
 // restores, then sets the errors). morph writes defaults, never the live
 // state, so the controls keep what the server's 422 page shows: a checkbox

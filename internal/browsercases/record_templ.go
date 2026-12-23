@@ -21,7 +21,7 @@ import (
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
 // Record edits the record its key names: Next sets the key in a click's
-// handler, a move to the next record (docs/urlstate.md, "Writing a render
+// handler, a move to the next record (docs/urlstatewrites.md, "Writing a render
 // key"); the draft starts again with each record, and guards the page while
 // it is unsaved; Save writes it to the record the key names, and leaving the
 // record notes it so. The select picks the record's kind, a key too. The

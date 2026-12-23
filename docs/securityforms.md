@@ -49,7 +49,7 @@ for a name, `examples/form_rows` bounds its rows and amounts [`ui/cookie.go`,
   value in a hidden field, also kept in a cookie or the session, which the
   function compares before it does anything.
 - Input: the URL-encoded body, or `multipart/form-data` for a form with a
-  file field only (`docs/forms.md`), decoded strictly into the input type
+  file field only (`docs/formuploads.md`), decoded strictly into the input type
   (`docs/formfields.md`, "Names and types");
   every name must be a field, a single field given once, UTF-8 throughout;
   1 MiB, 1000 fields, 256-byte names. A refusal is a plain 400 without the
@@ -75,8 +75,7 @@ for a name, `examples/form_rows` bounds its rows and amounts [`ui/cookie.go`,
   path, every form its chain covers (`docs/middlewarecode.md`, "A page a
   gate lets through").
 - Reflection: errors and values are written by templ's escaping on the
-  server and as text in the browser; the JSON answer holds only the
-  messages, never submitted values. An `<input type="password">` never
+  server and as text in the browser. An `<input type="password">` never
   gets a value from `f.Field`, and its field is sensitive as if named with
   `ui.Sensitive` (`docs/formfields.md`): `f.Values` gives it zeroed after a
   failure, and nothing sent for it stays in the page: on the server's 422
@@ -87,15 +86,31 @@ for a name, `examples/form_rows` bounds its rows and amounts [`ui/cookie.go`,
   `value` from a signal it fills in a handler shows what it writes. A row's password field is
   sensitive in every row, whatever control writes it; the form's
   descriptor and marker name it once, without its index (`Users.Pin`): a
-  field's name, never a value. Name a password written in the explicit style, or
-  whose `type` comes from attributes passed in, with `ui.Sensitive`;
-  without it, `f.Values` returns the password too:
-  never write it back into the page. While the browser renders views
-  (development, or `ui.ServerNavigation(false)`) the page of a failed
-  document submission also holds, in its table, every text sent but those
-  of sensitive, stored and file fields and of password inputs: never a
-  password, in no snapshot or history state either (`docs/pageviews.md`,
-  "What a view publishes").
+  field's name, never a value. A password input written by hand in the form
+  with a constant `name` is sensitive too; name one of a computed name, or
+  whose `type` comes from attributes passed in, with `ui.Sensitive`:
+  without it, `f.Values` returns the password to your template, which must
+  never write it back into the page.
+- What a failure sends back (`docs/forms.md`, "What a refused form writes
+  back"): the 422 answer to a submission in place holds the messages and,
+  when the runtime asks (`X-Templstack-Values`), the texts sent and the
+  input; the page of a failed document submission holds the same in its
+  table where the browser may render the form's values again, and always
+  while the browser renders views (development, or
+  `ui.ServerNavigation(false)`). Always left out: sensitive fields, every
+  control the page shows as a password input, however it is written, and
+  file and stored file fields. The rest is the submitter's own input, in the
+  answer to their own request, `no-store`, in no snapshot or history state
+  (`docs/pageviews.md`, "What a view publishes"). A form with an input that
+  may be a password's and whose name or type generation cannot read sends no
+  values with the page: a closed block may hold that input, and nothing
+  names it. The answer in place still holds the others: the visitor typed in
+  a control the runtime saw as a password input, which it names in the
+  request, and the answer leaves that field out. A hidden field and an
+  unmarked token are among the rest.
+- What a function gives to `ui.Again` is shown to the submitter and travels
+  to their browser whole, also fields no control shows: put nothing there
+  the visitor may not see.
 - Double submit: the runtime ignores a submit while one of the form is under
   way. Without JavaScript two posts can arrive; a function that must not run
   twice keeps its own key.
@@ -103,7 +118,7 @@ for a name, `examples/form_rows` bounds its rows and amounts [`ui/cookie.go`,
   cookies, a 422 keeps them.
 - Uploads: a file's name is the visitor's, never a path, and megabytes long
   unless the function checks its length; its type; what a request keeps in
-  memory and on disk: `docs/forms.md`, "Uploads and security".
+  memory and on disk: `docs/formuploads.md`, "Uploads and security".
 - Direct uploads (`ui.Direct`, `docs/directuploads.md`): the runtime makes
   its first cross-origin requests, PUTs of the files' parts, only to URLs a
   same-origin hook answered; the server refuses a URL that is not https

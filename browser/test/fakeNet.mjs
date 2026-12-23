@@ -6,6 +6,15 @@
  */
 export const testToken = "TESTTOKENTESTTOKENTESTTOKE";
 
+/** parsed returns the value of a JSON body, any other (a form's) as it is. */
+const parsed = (body) => {
+  try {
+    return JSON.parse(body);
+  } catch {
+    return body;
+  }
+};
+
 /**
  * fakeFetch returns a fetch that records each request and lets the test
  * answer it later with request.respond(status, type, text) or
@@ -21,7 +30,7 @@ export const fakeFetch = (answer, { ignoreAbort = false } = {}) => {
     const request = {
       url,
       init,
-      body: JSON.parse(init.body ?? "null"),
+      body: parsed(init.body ?? "null"),
       aborted: false,
       /**
        * url, when given, is the response's URL after a redirect; headers

@@ -42,5 +42,5 @@ once views navigate (`ui.ServerNavigation(false)`, `docs/pageviews.md`), which
 only some visitors may read: return it from a resource that checks the
 visitor, or guard the directory with a middleware, which guards its code too.
 
-Read `docs/server.md` (Failing with a status) and `docs/errorpage.md`. After editing, regenerate:
+Read `docs/serveranswers.md` (Failing with a status) and `docs/errorpage.md`. After editing, regenerate:
 `go run ./cmd/templstack generate examples/statuses`.

@@ -169,7 +169,7 @@ browser really gives the focus to: a match that ignores `focus()`, an `<li>`
 without `tabindex`, is skipped for the next one. When none does,
 nothing happens; a match outside the ref's element is never focused.
 `FocusLast(selector)` is the same for the last one. The selector is a
-constant, not empty string, as for `e.TargetMatches` (`docs/expressions.md`):
+constant, not empty string, as for `e.TargetMatches` (`docs/expressionhandlers.md`):
 a selector held in a variable is refused at generation, and one the browser
 cannot parse fails the call (development mode logs it once). Like `Focus`, it
 passes no options, so the browser scrolls the element into view.
@@ -316,7 +316,7 @@ none`, `hidden`), which has no box to scroll to. A carousel (`examples/carousel`
 ```
 
 The event's scroll methods (`e.ScrollLeft()`, `e.ClientWidth()` and the
-others, `docs/expressions.md`, "Events") let the current dot follow a scroll
+others, `docs/expressionhandlers.md`, "Events") let the current dot follow a scroll
 by hand. `ElementByID("track").ScrollToChild(2)` works the same way.
 
 `ScrollToChild` takes the options of `ScrollIntoView` after the index, on

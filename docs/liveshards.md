@@ -63,7 +63,7 @@ func run(job *Job) {
   is a mistake: it panics in development mode and in a test binary, naming
   the shard and `ui.Live`; otherwise it does nothing, logs one error per
   mistake and tells the error hook once, with kind `live`, the shard's name,
-  status 0 and a nil request (`docs/server.md`, `ui.OnError`).
+  status 0 and a nil request (`docs/serveranswers.md`, `ui.OnError`).
   `ui.InvalidateFor` fails the same way for those, and for a shard without
   `ui.Audience`, an empty audience or one over 256 bytes.
 - At most one frame per shard every 100 ms, and one per audience of a shard

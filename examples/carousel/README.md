@@ -67,6 +67,6 @@ the page does not move.
 
 Read `docs/refs.md` ("Scrolling a container to a child", "Scrolling an
 element into view", "Fullscreen", "A popover beside its opener"),
-`docs/expressions.md` ("Events") and
+`docs/expressionhandlers.md` ("Events") and
 `docs/handleroptions.md`. After editing, regenerate:
 `go run ./cmd/templstack generate examples/carousel`.

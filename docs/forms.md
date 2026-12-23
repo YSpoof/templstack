@@ -38,7 +38,7 @@ var signUp = ui.NewForm("forms.signUp", func(cx *ui.Cx, in SignUp) error {
   field, or a panic is a 500, logged with the form's name, with no detail in
   the answer.
 - `cx` is the procedure's `*ui.Cx`: `cx.Redirect(to)` names where to go after
-  success (the destination rule of `docs/server.md`), `cx.Fail(status)`
+  success (the destination rule of `docs/serveranswers.md`), `cx.Fail(status)`
   answers with a status, `cx.Request()` is the submission, and `cx` is a
   `context.Context` for cookies and the session (`docs/sessions.md`).
   `cx.Redirect("")` is refused (a logged 500), as for a procedure.
@@ -127,6 +127,11 @@ func failedText(code string) string {
   may read every other field, and a read of one of those stops at
   generation (`reads Doc of f.Values(...), a stored file field, which does
   not reach the browser: show it from a resource`).
+  In the browser an expression or a block that calls it follows each answer
+  in place ("What a refused form writes back"). A local that holds it,
+  `{{ v := f.Values(in) }}`, is the server's value: an expression that reads
+  `v` keeps it after an answer in place, so call `f.Values` in the
+  expression itself where the page is to follow.
 - `ui.Sensitive(paths...)`, an option of `ui.NewForm`, names fields never
   given back, a password: `f.Values` gives them zeroed after a failure, an
   `ui.Again` input's too, `Field` writes no value for them, and their
@@ -135,7 +140,7 @@ func failedText(code string) string {
   those that still hold what was sent (`docs/formfields.md`) after a 422 in
   place and after `cx.Stay(ui.KeepValues)`, then sends `input` and
   `change`, as an edit would; a control bound to a signal (`Bind`, lazy or
-  debounced too) is emptied instead, and its signal follows. An answer in place never carries values. A path
+  debounced too) is emptied instead, and its signal follows. An answer in place never carries what was sent for them. A path
   that is no field (a row's field included), a file field, a path given
   twice, or none panics at start, naming the form. A field written as
   `<input type="password">` with `f.Field` is sensitive without it
@@ -174,43 +179,107 @@ func failedText(code string) string {
 ## What a refused form writes back
 
 After a 422 in place or on a page of its own, the page shows the submission
-again (`f.Values`, `Field`, and member `o` of the table while the browser
-renders views). The same rule serves the no-JavaScript path, which has no
-other.
+again (`f.Values`, `Field`). The same rule serves the no-JavaScript path,
+which has no other. Member `o`, `[NAME, KEY, TEXTS, INPUT]`, is what the
+browser renders it from, so that it shows what the server's 422 page shows:
+
+- The table of a 422 page carries it where the browser may render the
+  form's values again: a reactive expression or a block of the page is from
+  a template file whose generated browser code calls `f.Values` or writes
+  `f.Field`, or the browser renders views (`docs/pageviews.md`). The
+  submission is then in the page twice, in its controls and in its table. No
+  other page carries it, and a page without a failure never does.
+- The 422 answer to a submission in place carries it when the runtime asks,
+  with `X-Templstack-Values: 1`, once the application's code renders a form
+  or its values in the browser. The header also names the form's password
+  controls that the page's list of sensitive fields does not, one that was a
+  password input before a show-password toggle among them, so that the answer
+  leaves them out. The answer holds the texts sent and the input, both as
+  JSON: it grows with the submission, and escaping, empty rows and the input
+  of `ui.Again` make it larger than twice the text sent.
+- They are the submitter's own values, in the answer to their own request,
+  which is `no-store`.
 
 - Written back: every field the visitor sent that is none of the next list,
   as the text sent (`Field`, member `o`) and as the input (`f.Values`). That
   includes a hidden field and a challenge token not marked `ui.Sensitive`.
 - Never written back: a field named in `ui.Sensitive`; a field written as
-  `<input type="password">` with `Field` (also sensitive; a row's field in
+  `<input type="password">` in the form, with `Field` or by hand with a
+  constant `name` (also sensitive; a row's field in
   every row, whatever control writes it elsewhere); a file field; a
   stored file field. `f.Values` gives them zeroed (`""`, `0`, `nil`, an
   empty slice), in every row of a rows field, and member `o` and `Field`
   leave them out.
 - After `ui.Again` the input is the function's, not what was sent, with the
   same fields zeroed.
+- A value that did not parse is zero in `f.Values` (`nil` for a pointer) and
+  the text sent in `Field`, on the server and in the browser alike.
+
+Member `o` never holds the text of a control the page shows as a password
+input, however it is written: what generation registers, what the page's
+render and the runtime find, and the places only `ui.Sensitive` covers are
+in `docs/formfields.md`, "A password input written by hand". A text has no
+limit of its own: a submission over the form's limits is refused whole
+(413), with nothing written back.
+
+What `f.Values` gives next, in the browser and in the server's page of that
+state:
+
+| After the 422 | `f.Values(initial)` |
+| --- | --- |
+| the visitor edits a control, or a handler calls `f.Reset()` | the failed submission |
+| another submission is under way, or fails without an answer of the form (network, timeout, 500) | the failed submission |
+| another 422 | the new submission |
+| a 422 with `ui.Again` | the function's input |
+| `cx.Stay()`, with `ui.KeepValues` too | `initial`, as a load of the page gives; the controls: below |
+| a redirect | `initial` |
+| a hook of a direct upload refuses a file | `initial`: the form itself was not submitted |
+
+With `ui.KeepValues` a control keeps what it holds, with one limit: on a 422
+page, a control the visitor has not changed since holds the submitted value
+in its `value` attribute only. When the stay makes a block render it again,
+it shows the initial value, as a load of the page would; one they changed,
+or one no block renders again, keeps its text.
 
 A challenge token or a one-time code is a field to mark with `ui.Sensitive`
 (`docs/formfields.md`).
 
 ## Where a form posts
 
-The action is the page's own path and query with `_form=NAME` set (an
-existing `_form` replaced): `/search?q=go` posts to
-`/search?q=go&_form=hello.search`. Page URLs of a route tree answer `POST`
-when `_form` names a form; without `_form` they answer 405. A form in a
-layout posts to the page it is on, so on the error page of a path that names
-no page it answers 404; a layout's form that must work there, a dialog shown
-on every page say, is declared with `ui.Action` (below), and a control that
-needs no form, a sign-out say, may be a procedure (`docs/server.md`), which
-posts to its own endpoint. A page
-address longer than 4096 bytes, `_form` left out, is answered 414 before the
-form's function runs. In a shard rendered again the action is
-`?_form=NAME`, in its own answer and in a procedure's or form's answer it
-rides in alike: a shard's render is the same bytes whichever answer carries
-it, so a ridden render's digest gets the shard's own 204. The runtime posts
-to the document's URL. A form declared with `ui.Action` is the exception to
-all of this: its action is the same on every render.
+The action is the page's own path and query with `_form=NAME` set (an existing
+`_form` replaced): `/search?q=go` posts to `/search?q=go&_form=hello.search`.
+Page URLs of a route tree answer `POST` when `_form` names a form; without
+`_form` they answer 405.
+
+On a page that stays on screen the action follows the address shown, so a submit
+the browser makes itself (a button with `formtarget`) posts there: the runtime
+writes it, as the server would for that address, after every navigation in place
+and every change of URL state (`docs/layouts.md`, "The rule"), also in an
+element kept with `Keep()`, in a `<template>` and in an open shadow tree. A
+closed shadow tree cannot be reached: its form keeps the address it was rendered
+with. The runtime writes only over what the server or it wrote itself: an action
+a script of yours set stays until a render writes the form again. It judges the
+action once the page is bound: one a script set before that in the server's own
+shape (the page's path, then a query that ends with the form's own `_form`)
+cannot be told apart and is written over. The actions follow every change of the
+address the runtime makes or sees; after the application's own
+`history.pushState` or `replaceState` they are written at the next navigation.
+Behind `http.StripPrefix` the server writes the path without the prefix, and the
+runtime writes the address shown over it; an action the server wrote for a path
+it rewrote in another way is not told from a script's, and stays.
+
+A form in a layout posts to the page it is on, so on the error page of a path
+that names no page it answers 404; a layout's form that must work there, a
+dialog shown on every page say, is declared with `ui.Action` (below), and a
+control that needs no form, a sign-out say, may be a procedure
+(`docs/server.md`), which posts to its own endpoint. A page address longer than
+4096 bytes, `_form` left out, is answered 414 before the form's function runs.
+In a shard rendered again the action is `?_form=NAME`, in its own answer and in
+a procedure's or form's answer it rides in alike: a shard's render is the same
+bytes whichever answer carries it, so a ridden render's digest gets the shard's
+own 204. The runtime posts to the document's URL. A form declared with
+`ui.Action` is the exception to all of this: its action is the same on every
+render.
 
 A redirect rule of `ui.Rules` over a page with a form answers a submission
 to the old path with its own status, `_form` kept in the query: with 307 or
@@ -290,7 +359,7 @@ form.
 | Request | Success | Failure | Otherwise |
 | --- | --- | --- | --- |
 | document (no JavaScript) | 303 to `cx.Redirect`'s destination, else to the page without `_form` | 422, the page rendered again with the errors and the input | plain 400, 403, 404, 405, 413, 414, 415, the status of `cx.Fail`, 500 |
-| runtime (`X-Templstack-Request: 1`) | 204 with `X-Templstack-Redirect`, or with `X-Templstack-Stay` after `cx.Stay` | 422, `{"errors":{"Email":"is taken","":"..."}}` | the same statuses |
+| runtime (`X-Templstack-Request: 1`) | 204 with `X-Templstack-Redirect`, or with `X-Templstack-Stay` after `cx.Stay` | 422, `{"errors":{"Email":"is taken","":"..."}}`, with member `o` when asked (`X-Templstack-Values`) | the same statuses |
 
 Without `cx.Redirect`, the destination is the page's own URL without `_form`,
 its query kept as written but for what the destination rule refuses (a
@@ -311,110 +380,7 @@ and its redirect reaches the runtime as the 204 answer, with its cookies.
 
 ## File uploads
 
-A field of the input may be a file: `*multipart.FileHeader` takes one file
-(`nil` when none was chosen), `[]*multipart.FileHeader` every file of an
-input with `multiple`, in order (empty when none was chosen).
-
-```go
-// examples/uploads/uploads.go
-type Upload struct {
-	Title string
-	Files []*multipart.FileHeader
-}
-
-var upload = ui.NewForm("uploads.upload", func(cx *ui.Cx, in Upload) error {
-	for _, f := range in.Files {
-		if f.Size > maxFile {
-			return ui.Invalid("Files", f.Filename+" is larger than 10 MiB")
-		}
-	}
-	for _, f := range in.Files {
-		r, err := f.Open()
-		if err != nil {
-			return err
-		}
-		// read r ...
-		r.Close()
-	}
-	cx.Redirect("/")
-	return nil
-}, ui.UploadLimit(32<<20))
-```
-
-- A form with a file field is a multipart form: `Attrs` writes
-  `enctype="multipart/form-data"`, and the server takes only
-  `multipart/form-data` for it (415 otherwise, after the page's middleware). Which encoding a form takes
-  depends on its input type alone; generate the templates again after adding
-  a file field.
-- `Size` is the bytes the server received; `Filename` and the part's
-  `Content-Type` (`Header`) are the visitor's claim ("Uploads and
-  security"). `Open()` reads the content.
-- A file is readable while the function runs. Whatever the server stored for
-  a submission (up to 1 MiB of file content in memory, the rest in temporary
-  files of `os.TempDir()`) is removed once it is answered: after success, a
-  failure, an error, a panic, or a refusal after the body was read. Keep a
-  file by copying it while the function runs.
-- The body, files and text together, is at most 8 MiB, or what
-  `ui.UploadLimit(bytes)` says as an option of `ui.NewForm`; a larger one is
-  413 and the function does not run. `UploadLimit` not positive, given
-  twice, or on a form without a file field panics at start, naming the form.
-  A rule per file (a size, a type) is the function's: return `ui.Invalid`.
-- The text values keep the limits of a URL-encoded body: 1 MiB together and
-  1000 parts, files included (413), a name at most 256 bytes (400). A part
-  with a file name is a file; a file for a field that is no file field, a
-  text value other than the empty one for a file field, a second file for a
-  one-file field, a file name over 255 bytes, a name that is no field, or a
-  malformed body is 400.
-- Files that go straight from the browser to object storage, never through
-  the application, are `ui.StoredFile` fields with the option `ui.Direct`:
-  `docs/directuploads.md`. `_upload` is a reserved query name of a form's
-  address: a form POST with it is a request of those hooks.
-- A file field takes errors as any field: `ui.Invalid("Avatar", ...)`,
-  `f.Error("Avatar")`. After a failed document submission `f.Values(...)`
-  gives the text values sent and no files (`nil`, an empty slice): the files
-  are gone, and a file input always comes back empty, as HTML requires. With
-  the runtime the file input keeps its file after a 422.
-
-### Uploads and security
-
-- `Filename` is the visitor's: the standard library keeps what follows the
-  last `/` and nothing else, so it may be `..`, hold a backslash
-  (`..\..\boot.ini`), NUL or invalid UTF-8, also through `filename*`. Never
-  use it as a path or a part of one. Store a file under a name the server
-  chooses and keep the original name only as text, written escaped:
-
-  ```go
-  id := rand.Text() // crypto/rand: the stored name
-  dst, err := os.Create(filepath.Join(uploads, id))
-  // ... copy f.Open() into dst, then record id -> f.Filename as text
-  ```
-
-- A file name over 255 bytes is refused with 400 before the function runs.
-  The part's `Header` is still as long as the body allows, megabytes: the
-  1 MiB check of text values does not count it, so do not store, log or write
-  it into a page unchecked.
-- The part's `Content-Type` is the visitor's too: sniff the content
-  (`http.DetectContentType`, or a decoder of the format), and serve what
-  visitors uploaded as an attachment (`Content-Disposition: attachment`) or
-  from another origin, so an uploaded HTML or SVG file never runs as a page
-  of this site.
-- The body is bounded from the checks on, before the page's middleware, by
-  the form's limit (413), or by 1 MiB when it is not multipart. Of it, `mime/multipart` keeps 1 MiB of file content
-  in memory and writes the rest to temporary files `multipart-*` in
-  `os.TempDir()`, removed on every path that answers, a middleware's own
-  refusal after it parsed the body included, not after a crash of the
-  process: clean that directory at start when it is the program's own.
-  Text values stay in memory, up to the standard library's ceiling of 11 MiB
-  before the framework's 1 MiB check, so a large `UploadLimit` lets one
-  request hold about 11 MiB; its own 1000 parts
-  (`GODEBUG=multipartmaxparts`) are checked before the framework's.
-- Parallel uploads each hold up to the form's limit; the number of
-  connections is the server's and its proxy's concern (`docs/server.md`).
-- `XMLHttpRequest` follows redirects before the runtime can refuse the
-  answer: a proxy that redirects a POST with 307 or 308 makes the browser
-  send the body again, to the same origin only (another needs a CORS
-  preflight that the runtime's header forces). Cancelling stops the request
-  and undoes nothing: a body that arrived whole may have run the function.
+`*multipart.FileHeader` fields, their limits and what to check: `docs/formuploads.md`.
 
 ## Staying on the page
 
@@ -482,161 +448,7 @@ any `X-Templstack-Redirect`, is `malformed response`.
 
 ## Rows
 
-For rows that each submit alone, see "One form, many instances".
-
-A slice of structs holds rows: the items of an order, each with a
-description, a quantity and a price, posted as one form. It works without
-JavaScript, and each field of a row takes its own error.
-
-```go
-// examples/form_rows/order.go
-type Item struct {
-	Key         int // hidden: keys the row, and makes it send a pair
-	Description string
-	Quantity    int
-	Price       float64
-}
-
-type Order struct {
-	Customer string
-	Items    []Item
-	Add      bool // the button "Add a row"
-	Remove   int  // the button "Remove" of a row sends its Key; 0 is none
-}
-```
-
-- A row's field is named with the row's index between the names:
-  `Items.0.Description`, `Order.Items.12.Price` for rows in a nested struct.
-  An index runs from 0 to 999, in decimal, without leading zeros; any other
-  name of a row field is a 400 before the function runs: `Items.01.Price`,
-  `Items.1000.Price`, `Items.Price`, `Items` alone, an index after a field
-  that holds no rows (`Customer.0.Name`).
-- Write the names with `f.Name(rows, i, field)`: `order.Name("Items", i,
-  "Price")` is `Items.2.Price` for `i` 2, in the page the server renders and
-  in reactive expressions and handlers, where it is the same text built in
-  the browser. `templstack generate` checks constant parts: `Order: the row
-  of "Items" has no field "Prize"`. On the server an index outside 0 to 999,
-  or a path that is no row's field, panics, naming the form (a render
-  failure: a logged 500).
-- One level: a row holds `string`, `int`, `float64` and `bool` fields,
-  named types of them, and `*bool`, `*int` and `*float64` fields
-  (`docs/formfields.md`, "A choice that must be made"). A struct, a slice (rows in a row), a file field, or
-  no field in a row, and a row whose longest name with the index 999 is over
-  256 bytes, panics at start, naming the form and the field. A row field may
-  stand in a nested struct, its row's struct counting as one of the 8
-  levels.
-- The indexes of a row field run from 0 without a gap, else the
-  submission is a 400 before the function runs: `Items.0` and `Items.2`
-  without `Items.1` is refused, and so is `Items.999` alone. The slice holds
-  one row per index sent, in index order, so every row the function gets
-  was named in the body. An absent row slice is empty, not nil: a page that
-  shows one row at least adds it (`order.Values(Order{Items: []Item{{Key:
-  1}}})`). A field of one row given twice is a 400; a value that does not
-  parse (a number, a bool) is a field error under its full name,
-  `Items.1.Quantity`.
-- Every row must send at least one field: give each a hidden key field. An
-  unchecked checkbox, a disabled control or an empty select sends nothing,
-  so a row of only those, without a key, is a gap when another row follows
-  it (a 400), and is dropped when it is the last. A page without
-  JavaScript renders every name again from the input it shows, so a row
-  removed in the middle leaves no gap. The rows are bounded by the names a
-  body holds: at most 1000 pairs, so a key and three fields per row make
-  about 249 rows, fewer with other fields.
-- A page or shard answer writes the form's errors once, in its signal table,
-  whatever the number of rows; each control's markers name the form.
-- Errors name a row's field by its path: `ui.Invalid("Items.1.Quantity",
-  "must be positive")`, `order.Error(order.Name("Items", i, "Quantity"))`.
-  `Invalid` of the row field (`Items`), a row (`Items.1`) or a row's field
-  without its index (`Items.Quantity`) is a logged 500. The check is by type
-  only: an error for a row that was not sent shows nowhere, so name rows
-  that exist. The runtime's 422 carries the key as it is, focus moves to the
-  control of that name, and an edit of it clears that error, as for any
-  field.
-- Rows are not files: rows of text beside a file field at the top level are
-  a multipart form like any other.
-- `ui.FormRows` is the row limit, 1000: `Name` panics for the index 1000,
-  which fails the render (a logged 500). The rows argument of a shard and
-  its state come from the visitor, up to 100000 elements each, so bound them
-  before every use, rendering and totals alike: `examples/form_rows` refuses
-  more than its 50 rows, in the keys or in the amounts, and an amount's
-  text over 64 bytes, with `ui.Fail(http.StatusBadRequest)` before anything
-  else. Each signal's value is written once per answer, in its signal
-  table, so the answer grows with the rows: its shard answers 50 rows in
-  136 KB, and 1000 rows (`ui.FormRows`) in 2.7 MB and some 0.15 s.
-
-### Adding and removing rows: `ui.Again`
-
-`ui.Again(in)` returned by the function shows the form again with the input
-`in`: a failure, 422, the page rendered with `f.Values` giving `in` (its file
-fields cleared) and the errors of the `ui.Invalid` joined to it, none when
-alone. The buttons "Add a row" and "Remove" post the form, and the function
-changes the rows:
-
-```go
-// examples/form_rows/order.go
-var order = ui.NewForm("formrows.order", func(cx *ui.Cx, in Order) error {
-	switch {
-	case in.Add:
-		if len(in.Items) >= maxRows {
-			return errors.Join(ui.Again(in), ui.Invalid("", "An order holds at most 50 rows."))
-		}
-		in.Items = append(in.Items, Item{Key: nextKey(in.Items)})
-		return ui.Again(in)
-	case in.Remove > 0:
-		in.Items = slices.DeleteFunc(in.Items, func(it Item) bool { return it.Key == in.Remove })
-		return ui.Again(in)
-	}
-	// check and save, as any form
-})
-```
-
-```templ
-// examples/form_rows/app.templ
-{{ v := order.Values(fresh()) }}
-{{ ids := rowIDs(keys.Get()) }} // "item-" and the key, unique
-for i, key := range keys.Get() {
-	{{ id := ids[i] }}
-	{{ item := itemAt(v.Items, i, key) }} // the row shown again, or an empty one
-	<tr data-templstack-key={ Format(key) }>
-		<td>
-			<input type="hidden" name={ order.Name("Items", i, "Key") } value={ Format(key) }/>
-			@Field(order, id+"-description", order.Name("Items", i, "Description"), "Description", item.Description)
-		</td>
-		...
-		<td><button type="submit" name="Remove" value={ Format(key) } formnovalidate>Remove</button></td>
-	</tr>
-}
-```
-
-- The server writes every name again, so the indexes run from 0 to N-1
-  whatever was removed. Remove by key, not by index: the index of a row
-  changes when another one goes.
-- Give the buttons `formnovalidate`: a `required` field left empty in a new
-  row would stop the browser from posting them. Cap "Add" in the function.
-- Of several `Again` the first wins; one of another type than the form's
-  input is a logged 500. `cx.Redirect` wins over it, as over any error.
-  `cx.Stay()` and `cx.Stay(ui.KeepValues)` do not change it: the answer is
-  the failure.
-- It is a 422, the status of every render that shows an outcome: monitoring
-  counts it as a client error. A reload asks to post again; `Again` saves
-  nothing, so the repeat is harmless.
-- A number that does not parse stops the function, so "Add" and "Remove"
-  come back with that field's error and change nothing. Use `<input
-  type="number">` for numbers in rows: a browser sends it empty when its
-  text is no number, which decodes to 0, so only a crafted body or a text
-  input meets the case.
-- Enter in a text field submits through the form's default button, the
-  first submit button in tree order. Put one without a name first, moved
-  off-screen (not `display:none` or `hidden`, which engines may skip), out
-  of the Tab order and away from screen readers, so Enter saves and never
-  adds a row; "Save" has no name either:
-
-  ```html
-  <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
-  ```
-
-  This relies on implicit submission as Chrome, Firefox and Safari implement
-  it; `examples/form_rows` checks it in Chrome.
+A slice of structs in the input, and `ui.Again`: `docs/formrows.md`.
 
 ## One form, many instances
 

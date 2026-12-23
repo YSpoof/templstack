@@ -4,7 +4,7 @@ How navigation in place (`docs/navigation.md`) follows a redirect of a page,
 a procedure, a shard or a form, and how a handler navigates with `ui.Go`,
 `ui.Replace`, `ui.Back` and `ui.BackOr`.
 
-A page that redirects (`ui.Redirect`, `ui.Moved`, `docs/server.md`) is followed
+A page that redirects (`ui.Redirect`, `ui.Moved`, `docs/serveranswers.md`) is followed
 in place. The runtime fetches a page with `X-Templstack-Navigate: 1`; the
 server answers such a fetch with 204 and the destination in
 `X-Templstack-Redirect`, beside `X-Templstack-Page`, instead of a 303 or 308
@@ -48,7 +48,7 @@ applies. A prefetched destination whose answer is a redirect keeps that answer
 for 30 seconds and one click, and its destination is not fetched ahead: a hover
 then a click cost one request for the link. A procedure call that redirects
 keeps `Pending()` true until the destination is shown or its document load
-starts (`docs/server.md`).
+starts (`docs/serveranswers.md`).
 
 Browser code navigates from an event handler or the function of an `Effect`
 (`examples/navigation/app.templ` and `about.templ`):

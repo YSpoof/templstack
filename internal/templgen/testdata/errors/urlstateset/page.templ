@@ -1,0 +1,136 @@
+package urlstateset
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+const last = 9
+
+// List clamps the page it is given while it renders.
+//
+//templstack:page
+//templstack:server clamps while rendering
+templ List() {
+	{{ p := Query(ctx, "page", 1) }}
+	{{ if p.Get() > last {
+		p.Set(last)
+	} }}
+	<p>{ p.Get() }</p>
+	if p.Get() < 1 {
+		{{ p.Set(1) }}
+	}
+	for range 2 {
+		{{ q := Query(ctx, "inner", "") }}
+		{{ q.Set("x") }}
+	}
+	@Frame() {
+		{{ p.Set(2) }}
+	}
+}
+
+// Tool is a universal page: the same error, before its own check.
+//
+//templstack:page
+templ Tool() {
+	{{ open := QueryFlag(ctx, "open") }}
+	{{ open.Set(true) }}
+	{{ QueryFlag(ctx, "alone").Set(true) }}
+	{{ alias := open }}
+	{{ alias.SetOptimistic(false) }}
+}
+
+//templstack:error
+//templstack:server clamps while rendering
+templ Failed(status int) {
+	{{ q := search.Use(ctx) }}
+	{{ q.Set("") }}
+	<p>{ status }</p>
+}
+
+// Runs writes through function literals: refused where the render runs
+// them.
+templ Runs() {
+	{{ p := Query(ctx, "runs", 1) }}
+	{{ reset := func() { p.Set(1) } }}
+	{{ reset() }}
+	{{ func() { p.Set(3) }() }}
+	{{ later := func() { p.Set(1) } }}
+	<button { on.Click(later)... }>reset</button>
+}
+
+// Given writes a key two templates away through its parameter.
+templ Given() {
+	{{ p := Query(ctx, "given", 1) }}
+	if p.Get() > 0 {
+		@Middle(p)
+	}
+}
+
+templ Middle(m Signal[int]) {
+	@Inner("x", m)
+}
+
+templ Inner(title string, n Signal[int]) {
+	{{ n.Set(1) }}
+	<p>{ title } { n.Get() }</p>
+}
+
+// Calls gives keys to Go functions of the package that set them, one
+// through another and one inside a component's function: refused at the
+// call. Reads only reads, and a handler may call either.
+templ Calls() {
+	{{ p := Query(ctx, "called", 1) }}
+	{{ f := QueryFlag(ctx, "calledFlag") }}
+	{{ clampPage(p, last) }}
+	{{ n := clamped(last, p) }}
+	{{ clearFlag(f) }}
+	{{ s := State(ctx, 1) }}
+	{{ clampPage(s, last) }}
+	{{ r := reads(p) }}
+	<p>{ n } { r }</p>
+	@GoPager(p)
+	@writer(p)
+}
+
+// Fields holds keys in a local struct: refused where the field was given
+// one here, in its literal, by position or by an assignment.
+templ Fields() {
+	{{ p := Query(ctx, "field", 1) }}
+	{{ s := State(ctx, 1) }}
+	{{ named := pagerProps{Page: p, Other: s} }}
+	{{ named.Page.Set(1) }}
+	{{ named.Other.Set(1) }}
+	{{ placed := &pagerProps{s, p} }}
+	{{ placed.Other.Set(1) }}
+	{{ var given pagerProps }}
+	{{ given.Page = p }}
+	{{ given.Page.Set(1) }}
+	@taken(named)
+}
+
+// taken's field is given a key in another template: not followed, the
+// server panics.
+templ taken(props pagerProps) {
+	{{ props.Page.Set(1) }}
+}
+
+// Allowed writes URL state in handlers and an Effect, and a State while it
+// renders, also one given to a component: refused nowhere.
+templ Allowed() {
+	{{ p := Query(ctx, "allowed", 1) }}
+	{{ s := State(ctx, 1) }}
+	{{ s.Set(2) }}
+	{{ n := min(p.Get(), last) }}
+	<button { on.Click(func() { p.Set(1) })... }>{ n }</button>
+	@Effect(p.Get(), func(v int) { p.Set(min(v, last)) })
+	@plainly(s)
+	@Frame() {
+		<button { on.Click(func() { p.SetOptimistic(2); p.Set(2) })... }>next</button>
+	}
+}
+
+templ plainly(s Signal[int]) {
+	{{ s.Set(3) }}
+	<p>{ s.Get() }</p>
+}

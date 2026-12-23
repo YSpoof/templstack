@@ -280,40 +280,53 @@ const passes = (options, el, event) => {
 };
 
 /**
+ * waiting holds, per control the visitor chooses from, the delayed handlers
+ * its last input may have left waiting: each a function that runs its handler
+ * now when the last event was that control's.
+ */
+const waiting = new WeakMap();
+
+/** runWaiting runs the delayed handlers that wait for the control el, whose choice is made (picker.js). */
+export const runWaiting = (el) => waiting.get(el)?.forEach((early) => early(el));
+
+/**
  * delayed returns run wrapped by the delay of options: debounce runs it
  * once the events stopped for the delay, with the last event's snapshot;
  * throttle runs it at once, then at most once per delay, with one more run
  * at the end of a delay in which events came, with the latest snapshot. A
- * pending run is dropped when owner is disposed.
+ * pending run is dropped when owner is disposed, and made at once by the
+ * end of the choice it is for (runWaiting).
  */
 export const delayed = (options, owner, run) => {
+  const delay = options.debounce || options.throttle;
+  if (!delay) return run;
   let timer = null;
-  if (options.debounce || options.throttle) owner.onDispose(() => clearTimeout(timer));
-  if (options.debounce) {
-    return (view) => {
-      clearTimeout(timer);
-      timer = setTimeout(() => run(view), options.debounce);
-    };
-  }
-  if (!options.throttle) return run;
   let pending = null;
-  const cool = () => {
-    timer = setTimeout(() => {
-      timer = null;
-      if (pending === null) return;
-      const view = pending;
-      pending = null;
-      run(view);
-      cool();
-    }, options.throttle);
+  owner.onDispose(() => {
+    clearTimeout(timer);
+    pending = null;
+  });
+  const end = () => {
+    clearTimeout(timer);
+    timer = null;
+    if (pending === null) return;
+    const view = pending;
+    pending = null;
+    run(view);
+    if (options.throttle) timer = setTimeout(end, delay);
   };
+  const early = (el) => pending?.choice?.target === el && end();
   return (view) => {
-    if (timer !== null) {
-      pending = view;
+    pending = view;
+    if (options.throttle && timer === null) {
+      end();
       return;
     }
-    run(view);
-    cool();
+    const el = view.choice?.target;
+    if (el) waiting.set(el, (waiting.get(el) ?? new Set()).add(early));
+    if (options.throttle) return;
+    clearTimeout(timer);
+    timer = setTimeout(end, delay);
   };
 };
 

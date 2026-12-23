@@ -55,6 +55,12 @@ var FormFixedAction = func(name string) string { return "" }
 // form name declares with ui.Refreshes, nil for none. Package ui sets it.
 var FormRefreshes = func(name string) (shards, resources []string) { return nil, nil }
 
+// FormWithheld reports whether a template writes, in the form name, an input
+// that may be a password's and whose name the generator could not read: the
+// page of a failed submission then carries none of its values (member o).
+// Package ui sets it.
+var FormWithheld = func(name string) bool { return false }
+
 // FormPlaced returns an error when the form name may not stand in the
 // render of ctx: its package's middleware did not run for the request.
 // Package ui sets it.
@@ -89,8 +95,9 @@ type FormOutcome struct {
 	// sent shows its value then, the zero value too.
 	Sent map[string]bool
 	// passwords are the fields the render wrote as password inputs
-	// (NotePassword): the path each was written with, by the path without
-	// a row's index.
+	// (NotePassword), the page holds one of or the runtime named one of
+	// (Withhold): the path each was written with, by the path without a
+	// row's index.
 	passwords map[string]string
 	// shown are the fields the render wrote as controls that show what was
 	// sent (NoteShown), by the path without a row's index.
@@ -106,6 +113,16 @@ type FormOutcome struct {
 func (o *FormOutcome) NotePassword(path string) {
 	if o.shown[rowless(path)] {
 		panic(o.passwordTwice(path))
+	}
+	o.Withhold(path)
+}
+
+// Withhold leaves the field path, a row's field in every row, out of member
+// o, as NotePassword does, whatever the render wrote it as; a path that
+// names no field of the form is left aside.
+func (o *FormOutcome) Withhold(path string) {
+	if !KnownField(o.Name, path) {
+		return
 	}
 	if o.passwords == nil {
 		o.passwords = map[string]string{}

@@ -1,0 +1,28 @@
+package account
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Layout holds two forms that post to the page on screen, one with a button
+// the browser submits itself, and a counter, which starts again when the
+// layout is replaced. Its field is URL state the browser follows.
+//
+//templstack:layout
+templ Layout() {
+	{{ note := Query(ctx, "note", "") }}
+	{{ count := State(ctx, 0) }}
+	<nav><a id="toOther" href="/account/other">Other</a> <a id="toQuery" href="/account/other?x=1&y=%22">Query</a> <a id="toAccount" href="/account">Account</a></nav>
+	<form id="signOut" { signOut.Attrs()... }>
+		<input type="hidden" name="From" value="layout"/>
+		<button id="send">Sign out</button>
+		<button id="native" formtarget="_self">Sign out, by the browser</button>
+	</form>
+	<form id="letter" { letter.At("a b").Attrs()... }><button>Subscribe</button></form>
+	<input id="note" { Bind(note)... }/>
+	<button type="button" id="count" { on.Click(func() { count.Set(count.Get() + 1) })... }>{ strconv.Itoa(count.Get()) }</button>
+	{ children... }
+}

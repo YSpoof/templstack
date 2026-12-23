@@ -54,6 +54,9 @@ export const registerForms = (methods) => {
  */
 export const formMethods = (ctx, esc) => forms?.formMethods(ctx, esc) ?? {};
 
+/** rendersForms reports whether formRender.js loaded: only then does anything read what a failed submission gives back. */
+export const rendersForms = () => forms !== null;
+
 /** formValues is f.Values(initial) translated (formRender.js formValues). */
 export const formValues = (form, initial, typeText) => forms.formValues(form, initial, typeText);
 

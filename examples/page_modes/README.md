@@ -44,7 +44,7 @@ the box shows the address's `?q=`, and Plain's form shows it too.
   pages"); it shows the layout's note too.
 - `report.templ`: Report, which reads the layout's search text and a key of
   its own in a `{{ }}` statement, for its title and its list: both are render
-  keys there, and typing renders the page again (`docs/urlstate.md`, "Writing a render key").
+  keys there, and typing renders the page again (`docs/urlstatewrites.md`, "Writing a render key").
 - `tool.templ`: `//templstack:page ssr=false`, a page the browser renders on
   its first load; it shows the layout's search text, `search.Use(ctx)`.
 - `data.go`: the list's resource, the tool's resource, the island's shard

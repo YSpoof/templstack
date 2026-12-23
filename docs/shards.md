@@ -294,6 +294,17 @@ a shard: a shard rendered again is a request to `/_templstack/shard/NAME`, which
 carries no page URL. Pass the signal as an argument; the shard renders again
 when it changes, also when back, forward or a link sets it from the URL.
 
+## A shard does not set its arguments
+
+While a shard renders it never calls `Set` or `SetOptimistic` on a signal it
+received, a `State` as little as URL state: a request for the shard alone
+cannot change the page's signal, so the shard would show one value and the page
+another. `templstack generate` refuses it, and on the server the render panics,
+placed in the page and in the shard's own request (`Defer`, `Lazy`). Compute a
+local (`{{ n := min(limit.Get(), last) }}`) and render from that, set the
+signal in a handler or an `Effect`, or set it in the page before it places the
+shard. A `State` the shard declares itself may be set.
+
 ## Storage signals as arguments
 
 A shard that takes a `LocalStorage` or `SessionStorage` signal is placed with
@@ -492,7 +503,7 @@ shard's content and reports the failure in the console, as for any failed
 render again; the next change tries again. A redirect recorded in the same
 render wins. In the page's first render a shard is part of the page, so a
 `Fail` there fails the page: the error page renders with the status
-(`docs/server.md`, Failing with a status).
+(`docs/serveranswers.md`, Failing with a status).
 
 ## Middleware
 

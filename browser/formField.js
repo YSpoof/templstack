@@ -2,7 +2,7 @@
 // errors of its form instance in place (bindField); split from form.js.
 import { effect } from "./reactive.js";
 import { removeAttribute, setAttribute } from "./dom.js";
-import { captured, formState, isErrorKey, isErrors, notePassword } from "./form.js";
+import { captured, formState, isErrorKey, isErrors } from "./form.js";
 
 /**
  * bindField makes the aria attributes of the control el, written by
@@ -32,7 +32,6 @@ export const bindField = (el, value, ctx) => {
     console.error("templstack: binding data-ts-field skipped", error);
     return;
   }
-  notePassword(el); // also one a render added to its form later
   let first = true;
   const stop = effect(() => {
     const invalid = Object.hasOwn(state.shown.get(), path);

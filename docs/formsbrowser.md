@@ -175,10 +175,11 @@ templ Rows(keys Signal[[]int]) {
 - A page that does not handle the buttons in place gives them
   `formmethod="post"`: the runtime then leaves the submit to the browser,
   which posts the document and gets the page with the row added. Without
-  either, the runtime gets `{"errors":{}}`, clears the errors and shows no
-  new row; the server logs a warning, once per form, naming it for an `Again` alone
-  answered to the runtime, the first time for each form, so the mistake
-  shows.
+  either, the runtime gets no error, clears the errors, and shows the new
+  input only where the browser renders it, in a block or an expression that
+  reads `f.Values` or `f.Field`: rows the server alone writes stay as they
+  were. The server logs a warning, once per form, for an `Again` alone
+  answered to the runtime, so the mistake shows.
 - `cx.Stay()` resets the controls, but the shard keeps its rows and its
   state: set them in a handler of an event the function emits, inside the
   shard, where the state is reachable (`on.Window(on.Event("formrows:saved",

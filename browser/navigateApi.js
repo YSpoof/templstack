@@ -13,6 +13,7 @@
 // navigations started by scripts.
 
 import { get, listen } from "./dom.js";
+import { addressForms } from "./formMarker.js";
 import { createPages, remember } from "./navigatePage.js";
 import { submittedForm } from "./getForm.js";
 
@@ -419,7 +420,10 @@ export const installApi = (document, startPage, patterns, options) => {
       if (!redirected) return;
       redirected = false;
       const transition = navigation.transition;
-      const fix = () => history.replaceState(history.state, "", address.href);
+      const fix = () => {
+        history.replaceState(history.state, "", address.href);
+        addressForms(document, address); // a layout's block may have written the address before
+      };
       if (transition) transition.finished.then(fix, () => {});
       else fix();
     };

@@ -119,6 +119,12 @@ export const fakeWindow = (path) => {
       get href() {
         return entries[index].url;
       },
+      get pathname() {
+        return new URL(this.href).pathname;
+      },
+      get search() {
+        return new URL(this.href).search;
+      },
       origin,
       /**
        * A document load hides the page once the destination answers:

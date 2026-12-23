@@ -295,7 +295,7 @@ func RequireMember(next http.Handler) http.Handler {
 ```
 
 It answers as a page of the guard's directory that fails with the status
-(`@ui.Fail`, `docs/server.md`, Failing with a status): the error page of that
+(`@ui.Fail`, `docs/serveranswers.md`, Failing with a status): the error page of that
 directory, or of the nearest directory above it that has one, inside the
 layouts above it. A directory below the guard's is never shown, neither its
 error page nor its layout, as its middleware has not run: a root guard that

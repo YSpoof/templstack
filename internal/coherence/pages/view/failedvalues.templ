@@ -1,0 +1,34 @@
+package view
+
+import . "github.com/yspoof/templstack/rx"
+
+// FailedValuesPage shows what a failed submission gives back where the
+// browser renders it again (failedvalues_test.go): in a block beside the
+// error, in a text that a state changes, and in a block a state inserts,
+// with the controls of the form, its rows and its secrets. The query sets
+// the states: s, the text's; open, the block's.
+//
+//templstack:page
+templ FailedValuesPage() {
+	{{ qs := Query(ctx, "s", "") }}
+	{{ qo := Query(ctx, "open", true) }}
+	{{ s := State(ctx, qs.Get()) }}
+	{{ open := State(ctx, qo.Get()) }}
+	<form { Entries.Attrs()... }>
+		if Entries.Error("Name") != "" {
+			<p>{ Entries.Values(Entry{Name: "initial"}).Name } { Entries.Error("Name") }</p>
+		}
+		<p>{ Entries.Values(Entry{Name: "initial"}).Name + s.Get() }</p>
+		<p>{ Entries.Values(Entry{Secret: "mine"}).Secret + s.Get() }</p>
+		if open.Get() {
+			<input type="text" { Entries.Field("Name")... }/>
+			<input type="number" { Entries.Field("Seats")... }/>
+			<input type="text" { Entries.Field("Secret")... }/>
+			for i, line := range Entries.Values(Entry{Lines: []EntryLine{{Title: "first"}}}).Lines {
+				<input type="text" { Entries.Field(Entries.Name("Lines", i, "Title"))... }/>
+				<input type="password" { Entries.Field(Entries.Name("Lines", i, "Pin"))... }/>
+				<i>{ line.Title }/{ line.Pin }</i>
+			}
+		}
+	</form>
+}

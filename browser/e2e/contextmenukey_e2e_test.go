@@ -30,7 +30,7 @@ var contextMenuPage = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8
 // TestKeyboardContextMenuInTheBrowser: Shift+F10 and the menu key, pressed
 // with a button focused, reach one on.ContextMenu handler as a contextmenu
 // event of pointer type mouse, button -1 (a right click has 2), at the
-// centre of that button (docs/expressions.md, "Events").
+// centre of that button (docs/expressionhandlers.md, "Events").
 func TestKeyboardContextMenuInTheBrowser(t *testing.T) {
 	gen.RegisterScript(contextMenuKey, contextMenuExpressions)
 	mux := http.NewServeMux()

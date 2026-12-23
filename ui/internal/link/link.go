@@ -108,6 +108,9 @@ var (
 	// RegisterPasswords records the fields that generated code writes as
 	// password inputs, by the type of the forms' input, (*T)(nil).
 	RegisterPasswords func(byType map[any][]string)
+	// WithholdValues keeps the values of the forms of the input types out
+	// of the page of a failed submission, each (*T)(nil).
+	WithholdValues func(types ...any)
 	// RegisterStyles sets the program's stylesheet.
 	RegisterStyles func(css string)
 	// RegisterView adds the view of a page that passed the page check,

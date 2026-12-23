@@ -44,5 +44,5 @@ curl -i -F Title=Holiday -F Files=@photo.jpg 'http://127.0.0.1:8080/?_form=uploa
 - `differ_e2e_test.go`: the page looks the same rendered by the server and by
   the browser.
 
-Read `docs/forms.md` ("File uploads"). After editing, regenerate:
+Read `docs/formuploads.md` ("File uploads"). After editing, regenerate:
 `go run ./cmd/templstack generate examples/uploads`.

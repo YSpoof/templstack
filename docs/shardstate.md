@@ -95,7 +95,7 @@ options.
   on the wire"), with keys or without, so after rows were added, removed or
   moved, a write to a `State` made per row lands on the row now at that
   position. Keep a row's state in the list's signal, bound with `BindAt`
-  (`docs/forms.md`, "Rows"), and write it by the row's key, or refresh the
+  (`docs/formrows.md`, "Rows"), and write it by the row's key, or refresh the
   shard from the procedure (`cx.Refresh`). Waiting text does the same: a
   row's field bound with `Debounce` whose row an update inside the wait
   removes or moves writes its text to the state at that position, which may
@@ -289,6 +289,6 @@ signal meanwhile: then the browser's value stays, and the shard asks once more,
 with the current values, since the content came from the old one. That repeats
 until nothing is kept. A keyed binding (`BindAt`) or a field binding
 (`BindField`) writes the shard's own state with no request; the next request
-carries the value (`docs/forms.md`, "Rows"; `docs/bindings.md`, "A field of a
+carries the value (`docs/formrows.md`, "Rows"; `docs/bindings.md`, "A field of a
 struct").
 

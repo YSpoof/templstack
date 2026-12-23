@@ -39,7 +39,9 @@ func (f *file) walk(nodes []parser.Node, parent string, up ancestry) {
 	for _, n := range nodes {
 		switch n := n.(type) {
 		case *parser.Element:
-			f.attributes(newElement(n.Name), n.Attributes, false)
+			el := newElement(n.Name)
+			el.node = n
+			f.attributes(el, n.Attributes, false)
 			name := strings.ToLower(n.Name)
 			if name == "noscript" && up.element && !up.head {
 				f.warns = append(f.warns, Error{
@@ -88,7 +90,10 @@ const noscriptInBody = "a <noscript> element outside <head> makes every navigati
 // element is what the checks of spread attributes need to know about the
 // element they stand on.
 type element struct {
-	name  string          // in lower case
+	name string // in lower case
+	// node is the element in the template, nil for a raw element or a
+	// script.
+	node  *parser.Element
 	attrs map[string]bool // the names of its other attributes, in lower case
 	// fixed are those of attrs written whatever the data: not inside a
 	// conditional attribute, and not name?={ ... }.

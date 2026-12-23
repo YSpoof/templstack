@@ -68,14 +68,21 @@ func RegisterForms(fingerprints map[string]string) { link.RegisterForms(fingerpr
 
 // RegisterPasswords records, by the type of a form's input, the paths of
 // the fields that the templates of one generated file write as password
-// inputs, <input type="password"> with Field, a row's field with the index
-// 0: every form of that input treats them as sensitive, as ui.Sensitive
+// inputs, <input type="password"> with Field or, inside the form, by hand
+// with a constant name, a row's field with the index 0: every form of that input treats them as sensitive, as ui.Sensitive
 // would, from start-up, also on a page that renders none of them. A key is
 // a nil pointer to the input type, (*T)(nil): a type declared inside a
 // function, of the same name, is another. The file calls it from init; a
 // call once ui.Assets ran panics. A path the input lacks panics: the file
 // was generated against another input type.
 func RegisterPasswords(byType map[any][]string) { link.RegisterPasswords(byType) }
+
+// WithholdValues records the input types of the forms in which a template
+// writes an input that may be a password's and whose name or type the
+// generator could not read, each a nil pointer to it, (*T)(nil): the page of
+// a failed submission carries none of their values for the browser. The file
+// calls it from init; a call once ui.Assets ran panics.
+func WithholdValues(types ...any) { link.WithholdValues(types...) }
 
 // RegisterView adds the view of the page component key, its qualified name
 // (import path, dot, name), which passed the generator's page check: the

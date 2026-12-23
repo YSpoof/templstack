@@ -1,0 +1,19 @@
+package urlstatesetdeep
+
+import . "github.com/yspoof/templstack/rx"
+
+// Page calls functions that call one another many times over: only those
+// that set the key are refused.
+templ Page() {
+	{{ p := Query(ctx, "page", 1) }}
+	{{ n := c01(1) + s01(p) }}
+	{{ m := first(p) }}
+	{{ isEven := even(p, 4) }}
+	{{ clampTo(p, 9) }}
+	{{ clampTo[int](p, 9) }}
+	{{ later := resetter(p) }}
+	{{ _ = later }}
+	{{ held := props{Page: p, Count: &counter{}} }}
+	{{ held.Count.Set(3) }}
+	<p>{ n } { m } { isEven }</p>
+}

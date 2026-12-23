@@ -295,3 +295,11 @@ func init() {
 	templstackui.RegisterScript("978c4bf6", "[[(signIn) => signIn.pending(), [\"F\"]], [(signIn) => signIn.error(\"\"), [\"F\"]], [(name, signInByCall) => ((name.get() === \"\") || signInByCall.pending()), [\"st\", \"p\"]], [(signInByCall, name, password, next, wrong) => async () => { (await signInByCall.call(name.get(), password.get(), next)); wrong.set(true); }, [\"p\", \"st\", \"st\", \"t\", \"sb\"]], [(wrong) => (!wrong.get()), [\"sb\"]]]")
 	templstackref.RegisterCaptures("978c4bf6", [][]string{{"F"}, {"F"}, {"st", "p"}, {"p", "st", "st", "t", "sb"}, {"sb"}})
 }
+
+// init registers the fields that the templates of signin.templ write as password inputs, by the type of their form's input,
+// which every form of that input never gives back.
+func init() {
+	templstackui.RegisterPasswords(map[any][]string{
+		(*SignInInput)(nil): {"Password"},
+	})
+}

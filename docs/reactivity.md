@@ -116,7 +116,7 @@ may keep, which has no visitor to keep one for). A record names every
 snapshot bound when its page was left, at its initial value too.
 A link to the page, `ui.Go`, a redirect and a reload start from the server's
 value; a reload drops the entry's record. So does a write of a render key
-that moves the page (a button's `Set`, a picker: `docs/urlstate.md`): the new
+that moves the page (a button's `Set`, a picker: `docs/urlstatewrites.md`): the new
 page's snapshots start from what it renders, and the entry's record becomes
 that page's; a render while the visitor types keeps a snapshot only where the
 new page renders it with the same value. `ui.RefreshPage` is the exception:

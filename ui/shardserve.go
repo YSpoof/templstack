@@ -496,6 +496,11 @@ func (sh *shard) render(r *http.Request, rc *render.Context, name string, in sha
 		args[i] = signals[key]
 	}
 	rc.Restore(in.scoped)
+	held := make([]any, len(args))
+	for i, a := range args {
+		held[i] = a.Interface()
+	}
+	defer rc.HoldArguments(name, held)()
 	var buf bytes.Buffer
 	// A resource read in the function or the render may stop it, with an
 	// outcome to answer (stoppable).

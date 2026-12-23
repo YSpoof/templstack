@@ -13,7 +13,7 @@ A field of type `ui.StoredFile` takes one file, `[]ui.StoredFile` the files
 of an input with `multiple`; the form gets the option `ui.Direct` with its
 hooks. In the template it is an ordinary form with file inputs; `Progress`,
 `Sent`, `Total` and `Cancel` follow the uploads as for any upload
-(`docs/forms.md`, "File uploads").
+(`docs/formuploads.md`, "File uploads").
 
 ```go
 // examples/direct_uploads/direct_uploads.go (shortened)
@@ -249,7 +249,7 @@ replica cannot be completed or submitted on another.
 - **The real size**: check it in `Complete` and return `ui.Invalid` above the
   limit; `FileInfo.Size` is the visitor's claim. So are `Name` and `Type`:
   sniff the content after the upload, or serve files as attachments or from
-  another origin (`docs/forms.md`, "Uploads and security").
+  another origin (`docs/formuploads.md`, "Uploads and security").
 - **Owner, once**: a stored token is a bearer value for 24 hours: whoever
   holds it can submit it to this form, repeatedly. Record the visitor at
   `Begin`; in the function accept only their references, each attached

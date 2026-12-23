@@ -342,7 +342,7 @@ export const renderContext = (ctx, slots, flat = false) => {
      * (FormOutcome.FieldTexts).
      */
     formBound(form, path) {
-      const outcome = form.outcome();
+      const outcome = untracked(() => form.outcome());
       const sent = outcome?.texts[path] ?? [];
       bound(sent[0] ?? "", sent.length > 0, sent, Boolean(outcome) && !(formDescriptor(form.name)?.[4] ?? []).includes(rowless(path)));
       choice.shown = Boolean(outcome);

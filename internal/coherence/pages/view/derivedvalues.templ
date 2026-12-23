@@ -1,0 +1,16 @@
+package view
+
+import . "github.com/yspoof/templstack/rx"
+
+// DerivedValuesPage reads what a failed submission gives back in a derived
+// value alone: no text or block of the page captures the form.
+//
+//templstack:page
+templ DerivedValuesPage() {
+	{{ qs := Query(ctx, "s", "") }}
+	{{ s := State(ctx, qs.Get()) }}
+	{{ d := Derived(ctx, Entries.Values(Entry{Name: "initial"}).Name+s.Get()) }}
+	<form { Entries.Attrs()... }>
+		<p>{ d.Get() }</p>
+	</form>
+}

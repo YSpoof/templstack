@@ -7,8 +7,8 @@ import (
 
 // TestFrameTableURLState: an entry of URL state counts as [id, TYPE,
 // BINDING], without a named visitor too; whole once a shard took it as its
-// argument or a Set ended the mark, before or after its first capture. Live
-// state beside it is [id, TYPE] for a named visitor alone, until a Set too.
+// argument. Live state beside it is [id, TYPE] for a named visitor alone,
+// until a Set, before or after its first capture.
 func TestFrameTableURLState(t *testing.T) {
 	withFakes(t, map[int]any{0: "a", 1: 5})
 	url := &fakeSignal{id: ID{Key: 0, N: 0}, binding: []any{"q", "q", "", "flag"}}
@@ -23,16 +23,6 @@ func TestFrameTableURLState(t *testing.T) {
 		{"no visitor", false, nil, cut + `[1,"i","5"]` + "\n"},
 		{"a visitor", true, nil, cut + `[1,"i"]` + "\n"},
 		{"a shard's argument", false, func(rc *Context, _ bool) { rc.PinLive([]any{url}) }, whole + `[1,"i","5"]` + "\n"},
-		{"Set before", false, func(rc *Context, captured bool) {
-			if !captured {
-				rc.NoteSet(url.id)
-			}
-		}, whole + `[1,"i","5"]` + "\n"},
-		{"Set after", false, func(rc *Context, captured bool) {
-			if captured {
-				rc.NoteSet(url.id)
-			}
-		}, whole + `[1,"i","5"]` + "\n"},
 		{"live state Set before", true, func(rc *Context, captured bool) {
 			if !captured {
 				rc.NoteSet(live.id)
@@ -114,9 +104,8 @@ func TestFollowed(t *testing.T) {
 		if rc.Followed([]any{url, plain}) || rc.Followed([]any{url, constant}) || !rc.Followed([]any{url}) {
 			t.Error("a State the server Set beside URL state")
 		}
-		rc.NoteSet(url.id)
 		rc.NoteSet(live.id)
-		if rc.Followed([]any{url}) || rc.Followed([]any{live}) || rc.Followed([]any{derived("0000000a.1")}) {
+		if rc.Followed([]any{live}) {
 			t.Error("followed after a Set")
 		}
 		fresh := tableRender(t) // turns tokens off
@@ -127,7 +116,7 @@ func TestFollowed(t *testing.T) {
 	}
 	var none *Context
 	none.MarkURL(url.id)
-	none.NoteSet(url.id)
+	none.NoteSet(plain.id)
 	if none.Followed([]any{url}) || (&Context{}).Followed([]any{url}) {
 		t.Error("followed without a render or its table")
 	}

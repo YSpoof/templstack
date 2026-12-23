@@ -71,7 +71,7 @@ digest.
   a protected endpoint, whatever its method: for an endpoint that upgrades a
   `GET` (`docs/routing.md`, Endpoints).
   Redirects: `Redirect`, `Moved`, `Cx.Redirect`, `LocalPath` and
-  `AllowRedirect(origin string) error` (`docs/server.md`, `docs/securityanswers.md`).
+  `AllowRedirect(origin string) error` (`docs/serveranswers.md`, `docs/securityanswers.md`).
   `TrustOrigin` and `AllowRedirect` return an error for a malformed origin,
   which then admits nothing: check it, as in
   `if err := ui.AllowRedirect(origin); err != nil { log.Fatal(err) }`.
@@ -110,7 +110,7 @@ digest.
   `Pending`, `Failed`), `StreamOption`, `StreamLimits` (`docs/server.md`);
   `NoLimit` (a `StreamLimits` field's value, or `TimeLimit`'s) and `Restart` (an option), for
   streams that stay open (`docs/streams.md`).
-  Failures with a status from 400 to 599: `Fail`, `Cx.Fail` (`docs/server.md`,
+  Failures with a status from 400 to 599: `Fail`, `Cx.Fail` (`docs/serveranswers.md`,
   `docs/errorpage.md`); `ErrorPage(w, r, status)`, a middleware's answer with
   its directory's error page (`docs/middleware.md`).
   Cookies and sessions: `Cookie`, `SetCookie`, `StartSession`, `Session`,
@@ -148,7 +148,7 @@ digest.
   `docs/securityanswers.md`).
   Failures: `OnError(func(r *http.Request, f Failure))`, the one error hook,
   and `Failure` (`Kind`, `Name`, `Status`, `Err`, `Panic`, `Stack`;
-  `docs/server.md`).
+  `docs/serveranswers.md`).
 - `github.com/yspoof/templstack/ui/gen`: what generated code imports (`Assets`, `AssetsPath`, `Wrap`,
   `RegisterPages`, `RegisterScript`, `RegisterStyles`, `Route`, `RouteNotFound`,
   `NoPage`, `PageRegion`, `RouteProtect`, `Chain`, `Behind`, `Middleware`, `Install`, `FormPost`;

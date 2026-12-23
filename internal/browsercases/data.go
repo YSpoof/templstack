@@ -2,7 +2,8 @@
 // navigation, for its end-to-end tests: page-level on.Flash, on.Failure
 // and on.Leave (/hooks), raw HTML from a resource (/raw), and the render
 // after a write of a render key (/filter, /record, and, under a layout that
-// holds the keys too, /boxes).
+// holds the keys too, /boxes), and forms of a layout that post to the page on
+// screen (/account).
 package browsercases
 
 import (

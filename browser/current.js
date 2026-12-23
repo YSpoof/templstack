@@ -174,6 +174,9 @@ export const showing = (document, url, bind) => {
   }
 };
 
+/** shownUrl returns the address of the page on screen in document, or being shown in place (showing). */
+export const shownUrl = (document) => new URL(shownAt.get(document) ?? get(document, "URL"));
+
 /**
  * readOf returns the text of the value document's page reads for its
  * URL-state key from query (urlState.js readQuery: the initial value where

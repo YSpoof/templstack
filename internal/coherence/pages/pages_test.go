@@ -86,6 +86,10 @@ var paths = []string{
 	"/formhints",
 	"POST /formhints?_form=pages.profile Name=&Role=boss&Items.0.Title=x&Items.1.Title=y",
 	"POST /formhints?_form=pages.profile&_key=h+k Name=&Role=user",
+	// What a failed submission gives back in blocks and in texts beside
+	// state (failedvalues.templ, failedvalues_test.go).
+	"/failedvalues", "/failedvalues?s=!&open=false", "/derivedvalues", "POST /derivedvalues?s=!&_form=pages.entry Name=ann",
+	"POST /failedvalues?s=!&_form=pages.entry Name=ann&Seats=x&Secret=hunter2&Lines.0.Title=a&Lines.0.Pin=hunter2",
 	// A page that decides from its read that it shows nothing: 404.
 	"404 /notfound",
 	// A state that only components' arguments read, then one a text shows

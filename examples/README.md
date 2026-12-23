@@ -30,7 +30,7 @@ Reading order for a newcomer:
 | --- | --- | --- |
 | [app_events](app_events) | events of the application: `cx.Emit` heard on the window, `Dispatch` to the elements around | `docs/server.md`, `docs/handlers.md` |
 | [attributes](attributes) | reactive attributes, boolean and URL attributes, `If`, a details toggle, a `picture` | `docs/templates.md` |
-| [carousel](carousel) | a carousel with no script: `ScrollToChild` for Previous, Next and the dots, `on.ScrollEnd` with `e.ScrollLeft()` and `e.ClientWidth()` for the current dot, `on.Interval` autoplay paused by `on.PointerEnter`, a space shortcut with `on.NotEditable`, a menu at the pointer (`e.ClientX()`, `e.TargetMatches`), `ScrollIntoView(AlignCenter, Smooth)`, `RequestFullscreen` and `ui.ExitFullscreen`; a playlist read by `e.TargetData`, a menu anchored with `ShowPopoverAt`, lyrics centred with `ScrollToChild(i, AlignCenter, Smooth)` | `docs/refs.md`, `docs/expressions.md` |
+| [carousel](carousel) | a carousel with no script: `ScrollToChild` for Previous, Next and the dots, `on.ScrollEnd` with `e.ScrollLeft()` and `e.ClientWidth()` for the current dot, `on.Interval` autoplay paused by `on.PointerEnter`, a space shortcut with `on.NotEditable`, a menu at the pointer (`e.ClientX()`, `e.TargetMatches`), `ScrollIntoView(AlignCenter, Smooth)`, `RequestFullscreen` and `ui.ExitFullscreen`; a playlist read by `e.TargetData`, a menu anchored with `ShowPopoverAt`, lyrics centred with `ScrollToChild(i, AlignCenter, Smooth)` | `docs/refs.md`, `docs/expressionhandlers.md` |
 | [components](components) | components, children, one state per call of a component; a shared `Button` and `Dialog` that take handlers and a ref from their caller (`Join`) | `docs/templates.md` |
 | [cookies](cookies) | a preference kept in a cookie: `ui.SetCookie` in a procedure, `ui.Cookie` in a resource the page reads | `docs/sessions.md` |
 | [copy](copy) | a copy button with no script: `ui.CopyText` for the clipboard, `ui.After` for a "Copied" check that goes away after 2.5 seconds | `docs/browsercalls.md` |
@@ -42,13 +42,13 @@ Reading order for a newcomer:
 | [direct_uploads](direct_uploads) | files straight from the browser to object storage: `ui.StoredFile` fields, `ui.Direct` presigning parts, a fake store on another origin, progress, cancel, `uitest.Direct` | `docs/directuploads.md`, `docs/security.md` |
 | [effects](effects) | `Effect`: a function the browser calls when a value changes, one that calls a procedure | `docs/reactivity.md` |
 | [endpoints](endpoints) | `//templstack:handler`: an image and a JSON feed beside pages | `docs/routing.md` |
-| [error_hook](error_hook) | `ui.OnError`: the last failures kept in memory and listed; a chosen status not reported | `docs/server.md` |
+| [error_hook](error_hook) | `ui.OnError`: the last failures kept in memory and listed; a chosen status not reported | `docs/serveranswers.md` |
 | [events](events) | `on.Click`, `on.Input`, `e.Value()`, `e.Key()`, `on.Change` with `e.Checked()`, `on.Event` with a custom name | `docs/templates.md` |
 | [expressions](expressions) | 64-bit integers, the text form of floats, division, text length in bytes | `docs/expressions.md` |
 | [field_component](field_component) | shared field components for a text input, a textarea, a select and a checkbox, options as parameters or in one struct: error text, error class and `aria-invalid` following each submission, values kept without JavaScript | `docs/templates.md`, `docs/forms.md` |
 | [fields](fields) | `Bind` on each kind of field, `BindGroup`, `BindField` on two fields of a struct signal | `docs/templates.md` |
 | [files](files) | the application's own public files: `ui.Files` at `/static/` beside the generated handler, `URL` with one content hash for the set, a module's relative import and a stylesheet's image | `docs/files.md` |
-| [form_rows](form_rows) | a form with rows: a service order whose items are `Items.0.Description`, `Form.Name`, `ui.Again` for "Add a row" and "Remove" without JavaScript, a shard over the rows' keys with it, totals that follow typing from the shard's state with no request, the field components in the row loop | `docs/forms.md` |
+| [form_rows](form_rows) | a form with rows: a service order whose items are `Items.0.Description`, `Form.Name`, `ui.Again` for "Add a row" and "Remove" without JavaScript, a shard over the rows' keys with it, totals that follow typing from the shard's state with no request, the field components in the row loop | `docs/formrows.md` |
 | [forms](forms) | a form that works without JavaScript and in place: `ui.NewForm`, `ui.Invalid`, `Error`, `Values`, `Field` and `ErrorFor` (name, kept value, `aria-invalid`, `aria-describedby`), `ui.Sensitive` for a password never given back, `Pending`, `Failed`; a dialog that stays (`cx.Stay`, `Reset`), flash messages (`ui.Flash`, `ui.Flashed`, a toast filled by `on.Flash`); one form per row with `Form.At`, busy and failing per row | `docs/forms.md`, `docs/formfields.md`, `docs/sessions.md` |
 | [gate](gate) | a gate at the root: one middleware decides every request, a list of public pages each with its own forms (`ui.FormName`), a `csr=false` sign-in page that loads no code, and a public page in the default mode whose refused code module leaves it unbound without a reload | `docs/middlewarecode.md`, `docs/pageviews.md` |
 | [get_forms](get_forms) | a GET form followed in place, `data-templstack-replace` tabs, a `data-templstack-noscroll` pager | `docs/navigation.md` |
@@ -78,13 +78,13 @@ Reading order for a newcomer:
 | [prefetch](prefetch) | `data-templstack-preload`: `hover`, `visible`, `off` | `docs/navigation.md` |
 | [proc_policy](proc_policy) | the request policy of a procedure: `Overlap`, `Drop`, `Latest`, `Queue` | `docs/server.md` |
 | [procedures](procedures) | a server function called from a handler, `Pending`, `Failed` | `docs/server.md` |
-| [redirects](redirects) | `cx.Redirect` in a resource a page reads and in a procedure after `ui.LocalPath`, `ui.Moved`, `ui.AllowRedirect` | `docs/server.md`, `docs/securityanswers.md` |
+| [redirects](redirects) | `cx.Redirect` in a resource a page reads and in a procedure after `ui.LocalPath`, `ui.Moved`, `ui.AllowRedirect` | `docs/serveranswers.md`, `docs/securityanswers.md` |
 | [refresh](refresh) | `cx.Refresh` from a procedure, `x.Refresh()` in a handler; `ui.Refreshes(&list)`: the call's answer carries the list, one round trip | `docs/shards.md`, `docs/singleflight.md` |
 | [refs](refs) | element references: `Ref`, `Attr`, `Focus`, `Select`, `ShowModal`, `Close`, a dialog; `ElementByID` gives the focus back to a button of another shard | `docs/refs.md` |
 | [resources](resources) | a list read from a resource that follows a search box (`ui.Debounce`) and a page number in a block, a detail a handler waits for, `cx.Refresh` after an add with `ui.Refreshes`: the call's answer carries the list, `Pending`, `Failed` and a retry with `Refresh` | `docs/resources.md` |
 | [routing](routing) | pages from files, a path parameter, a layout, the error page | `docs/routing.md` |
 | [rules](rules) | `ui.Rules`: a redirect with a wildcard, one over a page followed in place, a header | `docs/rules.md` |
-| [runtime_events](runtime_events) | a page's own script on `templstack:shard` (set up inside the shard's elements after a render) and `templstack:error` (one message for any failed request); a bar on `data-templstack-busy` | `docs/shards.md`, `docs/server.md`, `docs/reference.md` |
+| [runtime_events](runtime_events) | a page's own script on `templstack:shard` (set up inside the shard's elements after a render) and `templstack:error` (one message for any failed request); a bar on `data-templstack-busy` | `docs/shards.md`, `docs/serveranswers.md`, `docs/reference.md` |
 | [service_worker](service_worker) | the built-in service worker: the tree's generated `ServiceWorker`, files listed in `PublicFiles`, a web manifest | `docs/serviceworker.md` |
 | [sessions](sessions) | sign-in and sign-out: `ui.StartSession`, `ui.Session`, `ui.EndSession`, a store in memory | `docs/sessions.md` |
 | [shard_options](shard_options) | when a shard asks the server: `ui.Debounce`, `ui.Every`, `Lazy` | `docs/shardoptions.md` |
@@ -94,7 +94,7 @@ Reading order for a newcomer:
 | [single_page](single_page) | one page served with `ui.Page`, no route tree | `docs/templates.md` |
 | [slash](slash) | `//templstack:slash`: page addresses that end in `/`, the 308 of the other form followed in place, typed links and current marks, a file-like `robots.txt` and an endpoint that answers both forms | `docs/routing.md`, `docs/navigation.md` |
 | [snapshots](snapshots) | `Snapshot`: a draft kept with the history entry, back after a link or another site | `docs/reactivity.md`, `docs/navigation.md` |
-| [statuses](statuses) | `cx.Fail` in a resource a page reads and in a procedure, `ui.Fail` in a layout, an error page that shows the status, `ui.NotFound` | `docs/server.md`, `docs/routing.md` |
+| [statuses](statuses) | `cx.Fail` in a resource a page reads and in a procedure, `ui.Fail` in a layout, an error page that shows the status, `ui.NotFound` | `docs/serveranswers.md`, `docs/routing.md` |
 | [stored](stored) | `LocalStorage` and `SessionStorage`: favourites on every card and in a deferred grid, a second tab that follows, a tip closed for the tab | `docs/storedstate.md`, `docs/shards.md` |
 | [streams](streams) | `ui.NewStream1` and `Each`: values arriving one by one, `Pending`, `Failed`; a clock that stays open (`ui.NoLimit`, `ui.Restart`) | `docs/server.md` |
 | [structure](structure) | `if`, `for` and `switch` that follow state with no request: a list filtered as you type with keyed rows, a panel made in the browser whose handler timer outlives it and whose `Effect` timer does not, a list from `LocalStorage`, rows with their own `State`, a block inside a shard, 1000 rows at `/many` | `docs/structure.md` |
@@ -104,7 +104,7 @@ Reading order for a newcomer:
 | [transitions](transitions) | view transitions: navigations in place (`forward`, `back`) and a shard's update (`shard`), opted in with `data-templstack-transition`, animated in CSS | `docs/navigation.md`, `docs/shards.md` |
 | [triggers](triggers) | handlers for the time, a size and the viewport: `on.Interval`, `on.SizeChange`, `on.Visible` with `on.Once` | `docs/triggers.md` |
 | [universal](universal) | pages the server renders first and the browser on navigation, from the same templates: a list over a resource with a `Query` pager, rows as a component of another package with children and attributes, statements, loops, classes and formatted cells; a detail page with a route parameter, a ref, derived values, an editor bound field by field with a leave guard, a deferred island; procedures whose answers carry the list | `docs/pageviews.md` |
-| [uploads](uploads) | a form that takes files: `*multipart.FileHeader` fields, `ui.UploadLimit`, `Progress`, `Sent`, `Total`, `Cancel`, a rule per file | `docs/forms.md`, `docs/security.md` |
+| [uploads](uploads) | a form that takes files: `*multipart.FileHeader` fields, `ui.UploadLimit`, `Progress`, `Sent`, `Total`, `Cancel`, a rule per file | `docs/formuploads.md`, `docs/security.md` |
 | [url_state](url_state) | `Query`: a search term and a page number in the address, written back, set by back, forward and links; `QueryFlag`: a dialog open while the address holds `add` | `docs/urlstate.md`, `docs/navigation.md` |
 | [window_events](window_events) | `on.Window` and `on.Document` | `docs/handlers.md` |
 

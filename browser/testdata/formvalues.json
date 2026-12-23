@@ -1,0 +1,69 @@
+{
+  "comment": "What f.Values and f.Field give after a failed submission of the form of type TYPE, on the server's 422 page and in the browser after the same submission in place (ui TestFormValuesTable, browser/test/form.values.test.mjs). body: the pairs sent, [NAME, TEXT] or [NAME, TEXT, FILENAME] for a file. passwords: the paths of the password controls the form's list of sensitive fields does not name, which the runtime names in X-Templstack-Values. texts and input: TEXTS and INPUT of member o, in the page's table and in the answer. secret is in no case's texts or input.",
+  "type": "{Name:t,Age:i,Rate:f,Seats:?i,Agree:b,Tags:[t],Sizes:[i],Secret:t,Pass:t,Items:[{Title:t,Qty:i,Pin:t,Code:t}]}",
+  "sensitive": ["Items.Pin", "Secret"],
+  "secret": "hunter2",
+  "cases": [
+    {
+      "name": "nothing sent",
+      "body": [],
+      "texts": {},
+      "input": { "Name": "", "Age": "0", "Rate": "0", "Seats": null, "Agree": false, "Tags": [], "Sizes": [], "Secret": "", "Pass": "", "Items": [] }
+    },
+    {
+      "name": "a text, escaped, with a line break",
+      "body": [["Name", "<b>\"ann\"</b> & é\r\n--> 😀"]],
+      "texts": { "Name": ["<b>\"ann\"</b> & é\r\n--> 😀"] },
+      "input": { "Name": "<b>\"ann\"</b> & é\r\n--> 😀", "Age": "0", "Rate": "0", "Seats": null, "Agree": false, "Tags": [], "Sizes": [], "Secret": "", "Pass": "", "Items": [] }
+    },
+    {
+      "name": "numbers: Values gives the number, Field the text as sent",
+      "body": [["Age", " 042 "], ["Rate", "1.50"], ["Seats", "0"]],
+      "texts": { "Age": [" 042 "], "Rate": ["1.50"], "Seats": ["0"] },
+      "input": { "Name": "", "Age": "42", "Rate": "1.5", "Seats": "0", "Agree": false, "Tags": [], "Sizes": [], "Secret": "", "Pass": "", "Items": [] }
+    },
+    {
+      "name": "refused numbers: Values gives zero or nil, Field the text as sent",
+      "body": [["Age", "9223372036854775808"], ["Rate", "1e"], ["Seats", "x"], ["Agree", "maybe"]],
+      "texts": { "Age": ["9223372036854775808"], "Rate": ["1e"], "Seats": ["x"], "Agree": ["maybe"] },
+      "input": { "Name": "", "Age": "0", "Rate": "0", "Seats": null, "Agree": false, "Tags": [], "Sizes": [], "Secret": "", "Pass": "", "Items": [] }
+    },
+    {
+      "name": "a checkbox and a multiple select",
+      "body": [["Agree", "on"], ["Tags", "go"], ["Tags", ""], ["Tags", "js"], ["Sizes", "1"], ["Sizes", "02"]],
+      "texts": { "Agree": ["on"], "Tags": ["go", "", "js"], "Sizes": ["1", "02"] },
+      "input": { "Name": "", "Age": "0", "Rate": "0", "Seats": null, "Agree": true, "Tags": ["go", "", "js"], "Sizes": ["1", "2"], "Secret": "", "Pass": "", "Items": [] }
+    },
+    {
+      "name": "rows, a sensitive field in each",
+      "body": [["Items.0.Title", "a"], ["Items.0.Qty", "x"], ["Items.0.Pin", "hunter2"], ["Items.1.Title", "b"], ["Items.1.Pin", "hunter2"]],
+      "texts": { "Items.0.Title": ["a"], "Items.0.Qty": ["x"], "Items.1.Title": ["b"] },
+      "input": { "Name": "", "Age": "0", "Rate": "0", "Seats": null, "Agree": false, "Tags": [], "Sizes": [], "Secret": "", "Pass": "", "Items": [{ "Title": "a", "Qty": "0", "Pin": "", "Code": "" }, { "Title": "b", "Qty": "0", "Pin": "", "Code": "" }] }
+    },
+    {
+      "name": "a sensitive field",
+      "body": [["Name", "ann"], ["Secret", "hunter2"]],
+      "texts": { "Name": ["ann"] },
+      "input": { "Name": "ann", "Age": "0", "Rate": "0", "Seats": null, "Agree": false, "Tags": [], "Sizes": [], "Secret": "", "Pass": "", "Items": [] }
+    },
+    {
+      "name": "password controls the form's list does not name, one in a row",
+      "passwords": ["Pass", "Items.0.Code"],
+      "body": [["Name", "ann"], ["Pass", "hunter2"], ["Items.0.Title", "a"], ["Items.0.Code", "hunter2"], ["Items.1.Code", "hunter2"]],
+      "texts": { "Name": ["ann"], "Items.0.Title": ["a"] },
+      "input": { "Name": "ann", "Age": "0", "Rate": "0", "Seats": null, "Agree": false, "Tags": [], "Sizes": [], "Secret": "", "Pass": "", "Items": [{ "Title": "a", "Qty": "0", "Pin": "", "Code": "" }, { "Title": "", "Qty": "0", "Pin": "", "Code": "" }] }
+    },
+    {
+      "name": "a file",
+      "body": [["Name", "ann"], ["Avatar", "hunter2", "hunter2.png"]],
+      "texts": { "Name": ["ann"] },
+      "input": { "Name": "ann", "Age": "0", "Rate": "0", "Seats": null, "Agree": false, "Tags": [], "Sizes": [], "Secret": "", "Pass": "", "Items": [] }
+    },
+    {
+      "name": "ui.Again joined to an error: the function's input, its secrets left out",
+      "body": [["Name", "again"], ["Age", "041"], ["Secret", "hunter2"]],
+      "texts": { "Name": ["again"], "Age": ["42"] },
+      "input": { "Name": "again", "Age": "42", "Rate": "0", "Seats": null, "Agree": false, "Tags": [], "Sizes": [], "Secret": "", "Pass": "", "Items": [] }
+    }
+  ]
+}

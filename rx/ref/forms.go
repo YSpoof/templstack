@@ -324,11 +324,33 @@ func checkBinding(ctx context.Context, ref string, captures []any) error {
 // checkBinding; in a render that keeps a signal table it records their
 // entries there.
 func encodePayload(ctx context.Context, ref string, captures []any) (string, error) {
-	payload, err := render.From(ctx).Payload(formCaptures(ctx, captures))
+	payload, err := render.From(ctx).Payload(payloadCaptures(ctx, ref, captures))
 	if err != nil {
 		return "", fmt.Errorf("rx: binding %s: %w", ref, err)
 	}
 	return payload, nil
+}
+
+// payloadCaptures returns the captures of the expression ref, a binding's or
+// a derived value's, as a payload holds them (formCaptures), and notes the
+// forms whose failed submission the expression reads (noteOutcome).
+func payloadCaptures(ctx context.Context, ref string, captures []any) []any {
+	noteOutcome(ctx, ref, captures)
+	return formCaptures(ctx, captures)
+}
+
+// noteOutcome notes, on a page that shows a failed submission, the forms
+// among the captures of the expression ref when its browser form reads what
+// the submission gives back (render.Context.UseOutcome).
+func noteOutcome(ctx context.Context, ref string, captures []any) {
+	if !render.HasFormOutcome(ctx) || !render.ReadsOutcome(ref) {
+		return
+	}
+	for _, c := range captures {
+		if name, _, ok := render.FormOf(c); ok {
+			render.From(ctx).UseOutcome(name)
+		}
+	}
 }
 
 // foreign returns an error for the first capture that is a signal or a

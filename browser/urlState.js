@@ -6,6 +6,7 @@
 
 import { documentOf } from "./appEvents.js";
 import { get } from "./dom.js";
+import { addressForms } from "./formMarker.js";
 import { effect, sameValue as sameContent, settled, untracked } from "./reactive.js";
 import { reportSkipped } from "./signalTable.js";
 import { writer } from "./writer.js";
@@ -597,7 +598,10 @@ const write = (document, registry) => {
   registry.lastWrite = Date.now();
   try {
     if (registry.writer !== null) registry.writer(url);
-    else window.history.replaceState(window.history.state, "", url.href);
+    else {
+      window.history.replaceState(window.history.state, "", url.href);
+      addressForms(document, url);
+    }
   } catch (error) {
     // The browser refused it (its limit on replaceState): the signal keeps
     // its value, the next change tries again.

@@ -40,6 +40,9 @@ type passwordField struct {
 	form  int
 	path  string
 	param int
+	// literal tells that the input is written by hand (literalpasswords.go);
+	// its path may be valuesWithheld.
+	literal bool
 }
 
 // stopPasswordField is the stop of a password input whose form's input
@@ -91,6 +94,11 @@ func passwords(rs []*rewriter) {
 		for fn, fields := range open {
 			rs[0].f.gen.passwords[rs[0].qualified(funcKey(fn))] = fields
 		}
+		var notes ErrorList
+		for _, r := range rs {
+			notes = append(notes, r.withheld...)
+		}
+		rs[0].f.gen.withheld[rs[0].pkgPath] = notes
 	}
 }
 
@@ -142,8 +150,12 @@ func addPath(byType map[string][]string, input, path string) map[string][]string
 // writes: a spread of f.Field on a password input, or a call of a component
 // that leaves password inputs open (open for the package's own), resolved
 // from its arguments as far as fn's parameters allow; and the stop of one
-// it cannot follow, or "".
+// it cannot follow, or ""; of a spread of f.Attrs(), the password inputs
+// written by hand in the form (literalPasswords).
 func (r *rewriter) passwordsAt(call *ast.CallExpr, fn *types.Func, open map[*types.Func][]passwordField) (fields []passwordField, stop string) {
+	if fields = r.literalPasswords(call, fn); len(fields) > 0 {
+		return fields, ""
+	}
 	if r.fields[call].kind == "password" {
 		p := passwordField{form: -1, param: -1}
 		var ok, pathOK bool
@@ -164,6 +176,15 @@ func (r *rewriter) passwordsAt(call *ast.CallExpr, fn *types.Func, open map[*typ
 			if ok = passedAt(call, e.form); ok {
 				form = call.Args[e.form]
 				p.input, p.form, ok = r.passwordInput(fn, form)
+			}
+		}
+		if e.literal {
+			switch {
+			case form != nil && !literalNames(formInput(r.pkg.Info.TypeOf(form)), e.path):
+				continue // no field of this form: a submission of it is refused
+			case !ok || p.form < 0 && r.inputName(p.input) == "":
+				r.noteUnregistered(r.f.errorAt(r.pkg.Fset.Position(call.Pos()), ""), form, e.path)
+				continue // written as Field's stop advises already
 			}
 		}
 		switch {
@@ -293,14 +314,29 @@ func (r *rewriter) generateFor(callee *types.Func, call *ast.CallExpr, missing b
 
 // passwordsRegistration returns the init of the file of r that registers
 // byType, the paths of its password inputs by input type, each type as a
-// nil pointer to it (inputName).
+// nil pointer to it (inputName), and withholds the values of the forms of
+// each input type that holds valuesWithheld.
 func passwordsRegistration(r *rewriter, byType map[string][]string) string {
 	var b strings.Builder
+	var withheld []string
 	for _, input := range slices.Sorted(maps.Keys(byType)) {
 		paths := slices.Sorted(slices.Values(byType[input]))
-		fmt.Fprintf(&b, "\t\t(*%s)(nil): {%s},\n", r.inputName(input), quoteAll(paths))
+		if i := slices.Index(paths, valuesWithheld); i >= 0 {
+			paths, withheld = slices.Delete(paths, i, i+1), append(withheld, "(*"+r.inputName(input)+")(nil)")
+		}
+		if len(paths) > 0 {
+			fmt.Fprintf(&b, "\t\t(*%s)(nil): {%s},\n", r.inputName(input), quoteAll(paths))
+		}
 	}
-	return "\n// init registers the fields that the templates of " + path.Base(r.f.templPath) + " write as password inputs, by the type of their form's input,\n" +
+	out := ""
+	if len(withheld) > 0 {
+		out = "\n// init withholds the values of the forms whose templates in " + path.Base(r.f.templPath) + " write an input that may be a\n" +
+			"// password's, whose name or type is not constant, from the page of a failed submission.\nfunc init() {\n\ttemplstackui.WithholdValues(" + strings.Join(withheld, ", ") + ")\n}\n"
+	}
+	if b.Len() == 0 {
+		return out
+	}
+	return out + "\n// init registers the fields that the templates of " + path.Base(r.f.templPath) + " write as password inputs, by the type of their form's input,\n" +
 		"// which every form of that input never gives back.\nfunc init() {\n\ttemplstackui.RegisterPasswords(map[any][]string{\n" + b.String() + "\t})\n}\n"
 }
 

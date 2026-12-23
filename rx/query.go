@@ -41,7 +41,8 @@ func (s Signal[T]) renderKey() {
 // and its value is in the type's text form (an int or a float64 in
 // canonical form, a bool as true or false), else from initial; the browser
 // writes changes back to the address, replacing the entry, and back and
-// forward set it again. key is an ASCII letter, then ASCII letters, digits,
+// forward set it again. A Set while the server renders panics: the address
+// would not follow (docs/expressions.md). key is an ASCII letter, then ASCII letters, digits,
 // "-", "_" and ".", at most 32 bytes, declared once per page; a layout and
 // its pages share one through a handle (NewQueryState). URL state
 // belongs to the page render: inside a shard Query panics; declare it in
@@ -69,7 +70,7 @@ func urlState[T int | float64 | string | bool](ctx context.Context, fn, key stri
 	s := pageState(ctx, fn, "URL state", "q", key, initial, by)
 	if r := s.state.rc.Request; r != nil {
 		s.state.value = read(r.URL.RawQuery)
-		s.state.rc.MarkURL(s.state.id) // until a Set: the frame digest leaves it out
+		s.state.rc.MarkURL(s.state.id) // the frame digest leaves it out
 	}
 	entry, _, _ := render.ScalarEntry(reflect.ValueOf(initial))
 	s.state.binding = shared(append([]any{"q", key, entry}, extra...), by)

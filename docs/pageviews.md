@@ -183,10 +183,12 @@ resources:
   `ui.ServerNavigation(false)`); nothing changes with the default.
 - A view navigation is answered only where the page's chain placed every
   form of the view; else it is the server navigation's answer.
-- A 422 page, while the browser renders views, carries in member `o` the
-  texts sent and the input, never a sensitive, stored or file field's;
-  `f.Values` in a browser render gives that input back until the next
-  submission or until the page is left: back on the page, its view renders
+- A 422 page carries in member `o` the texts sent and the input, never a
+  sensitive, stored or file field's: always while the browser renders views,
+  with the default where an expression or a block may render them again; a
+  422 in place carries the same (`docs/forms.md`, "What a refused form writes
+  back"). `f.Values` in a browser render gives that input back until an
+  answer shows another state or until the page is left: back on the page, its view renders
   it without the failure, as the server's `GET` does. `f.Values` needs an
   input that travels (no file or stored file field; optional values
   travel): read initial values from a

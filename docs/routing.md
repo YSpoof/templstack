@@ -60,7 +60,7 @@ method gets 403 before any middleware.
 A Go page function runs before its layouts render: a check a layout makes,
 such as a sign-in guard that renders `@ui.Redirect(...)`, comes after the
 function's eager work. Do the check in the function as well, or keep the work
-lazy, inside the component it returns (`docs/server.md`, Redirects).
+lazy, inside the component it returns (`docs/serveranswers.md`, Redirects).
 
 `//templstack:server` in a page's doc comment, beside `//templstack:page`,
 keeps the page rendered by the server only: it gets no view

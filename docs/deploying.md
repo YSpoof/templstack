@@ -53,7 +53,7 @@ and bounds each frame's write instead, over HTTP/1.1 and HTTP/2
 (`ui/streamh2_test.go`), so `WriteTimeout` cuts a stream only behind a
 writer that hides deadlines (`docs/server.md`, Streams; `docs/streams.md`).
 
-A form with a file field (`docs/forms.md`) reads a body of up to its
+A form with a file field (`docs/formuploads.md`) reads a body of up to its
 `ui.UploadLimit`, 8 MiB by default, and stores what is above 1 MiB of file
 content in temporary files while its function runs. A reverse proxy in front
 has its own body limit (nginx: `client_max_body_size`, 1 MiB by default) and

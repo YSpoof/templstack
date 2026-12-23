@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -372,17 +373,6 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 			return nil, true
 		}
 	}
-	if runtime {
-		// The runtime keeps the page as it is: an Again alone changes
-		// nothing there, which a page that meant its buttons to post
-		// (formmethod="post") or to act in place should know, once per form:
-		// any visitor can send such a submission, as often as they like.
-		if shown.IsValid() && len(errs) == 0 && !f.againWarned.Swap(true) {
-			slog.WarnContext(r.Context(), "ui: form shown again to a submission in place, which shows nothing: give its buttons formmethod=\"post\", or handle them in place", formEndpoint.key, name)
-		}
-		writeFieldErrors(rw, errs)
-		return nil, true
-	}
 	// The files are gone when the page renders: f.Values gives none, of
 	// the decoded input or of the one an Again gave, stored ones included;
 	// nor a sensitive field (Sensitive).
@@ -401,6 +391,21 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 			outcome.Sent[path] = true
 		}
 	}
+	if runtime {
+		// The runtime keeps the page as it is: an Again alone changes there
+		// only what the browser renders from the values, which a page that meant its buttons to post
+		// (formmethod="post") or to act in place should know, once per form:
+		// any visitor can send such a submission, as often as they like.
+		if shown.IsValid() && len(errs) == 0 && !f.againWarned.Swap(true) {
+			slog.WarnContext(r.Context(), "ui: form shown again to a submission in place, where only what the browser renders from f.Values and f.Field shows the new input: if the server writes the controls, give the buttons formmethod=\"post\", or handle them in place", formEndpoint.key, name)
+		}
+		var member []jsontext.Value
+		if valuesAsked(r.Header.Get(valuesHeader), outcome) {
+			member = outcome.Member()
+		}
+		writeFieldErrors(rw, errs, member)
+		return nil, true
+	}
 	return r.WithContext(render.WithFormOutcome(r.Context(), outcome)), false
 }
 
@@ -411,9 +416,13 @@ func badRequest(rw http.ResponseWriter) {
 }
 
 // writeFieldErrors answers 422 with the field errors errs, as the runtime
-// reads them: {"errors": {FIELD: MESSAGE}}.
-func writeFieldErrors(rw http.ResponseWriter, errs map[string]string) {
-	body, _ := json.Marshal(map[string]map[string]string{"errors": errs}, json.Deterministic(true)) // strings only: cannot fail
+// reads them: {"errors": {FIELD: MESSAGE}}, and with outcome, unless empty,
+// as member o (render.FormOutcome.Member).
+func writeFieldErrors(rw http.ResponseWriter, errs map[string]string, outcome []jsontext.Value) {
+	body, _ := json.Marshal(struct {
+		Errors  map[string]string `json:"errors"`
+		Outcome []jsontext.Value  `json:"o,omitempty"`
+	}{errs, outcome}, json.Deterministic(true)) // strings and valid JSON: cannot fail
 	rw.Header().Set("Content-Type", "application/json")
 	rw.WriteHeader(http.StatusUnprocessableEntity)
 	_, _ = rw.Write(body) // the client went away; nothing to do
