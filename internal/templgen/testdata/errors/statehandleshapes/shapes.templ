@@ -27,6 +27,12 @@ templ Result() {
 	<p>{ a.Get() }</p>
 }
 
+// Computed uses a handle whose initial value is not a constant.
+templ Computed() {
+	{{ a := computed.Use(ctx) }}
+	<p>{ a.Get() }</p>
+}
+
 func boolText(b bool) string {
 	if b {
 		return "on"

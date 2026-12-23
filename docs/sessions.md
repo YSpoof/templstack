@@ -98,7 +98,7 @@ script is deferred, so the page paints in the server's theme first.
   one that starts with `__Host-` or `__Secure-` in any case, the reserved names
   `session` and `flash`, a name (with its `__Host-` prefix) and encoded value over 4000
   bytes together (a browser drops it without a word; a value from a visitor is
-  bounded before the call, `docs/security.md`, "Cookies and sessions"), and a cookie set after the answer's header was written or the
+  bounded before the call, `docs/securityforms.md`, "Cookies and sessions"), and a cookie set after the answer's header was written or the
   connection was taken over (`Hijack`, as a WebSocket upgrade does; the
   cookies set before are not sent then).
 - A form's function (`docs/forms.md`) sets cookies as a procedure does: they
@@ -411,7 +411,7 @@ document.addEventListener("templstack:flash", (e) => {
   case of a switch); `text` is 1 to 1024 bytes of UTF-8. Anything else panics
   naming `ui.Flash`, without the text (it may hold the visitor's data): in a
   form's function or a procedure a logged 500. Bound a text that comes from a
-  visitor before the call (`docs/security.md`, "Cookies and sessions").
+  visitor before the call (`docs/securityforms.md`, "Cookies and sessions").
 - One flash per request: the last call wins.
 - Set the flash after the last point where the function can fail: a flash
   set before `cx.Fail(403)` goes to the visitor's next render (the table

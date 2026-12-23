@@ -214,17 +214,40 @@ func TestOtherMethodsGetThePlainAnswer(t *testing.T) {
 	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch, http.MethodOptions, "PROPFIND"} {
 		status, body, header := acceptSend(h, method, "/admin/nothing", []string{"text/html"}, "Sec-Fetch-Site", "same-origin")
 		s, b, hd := acceptSend(h, method, "/admin/nothing", nil, "Sec-Fetch-Site", "same-origin")
-		if status != http.StatusNotFound || body != "404 page not found\n" || header.Get("Cache-Control") != "no-store" || s != status || b != body || !maps.EqualFunc(hd, header, slices.Equal) {
+		// Accept decides nothing for them, so the plain answer names no Vary.
+		if status != http.StatusNotFound || body != "404 page not found\n" || header.Get("Cache-Control") != "no-store" || header.Values("Vary") != nil || s != status || b != body || !maps.EqualFunc(hd, header, slices.Equal) {
 			t.Errorf("%s Accept text/html: %d %q %v\nwithout Accept: %d %q %v", method, status, body, header, s, b, hd)
 		}
 	}
 	// A POST shaped as a view navigation is the exception: it gets the
 	// error page, at a path that names no page too, whatever its Accept.
-	for _, accept := range [][]string{nil, {"*/*"}} {
-		s, b, _ := acceptSend(h, http.MethodPost, "/admin/nothing", accept, "Content-Type", "application/json", "Sec-Fetch-Site", "same-origin", requestHeader, "1", dataHeader, "1", navigateHeader, "1", frameHeader, "frame")
+	for _, accept := range [][]string{nil, {"*/*"}, {"text/html"}} {
+		s, b, _ := acceptSend(h, http.MethodPost, "/admin/nothing", accept, viewNavigationHeaders...)
 		if s != http.StatusNotFound || !strings.Contains(b, "admin error 404") {
 			t.Errorf("a view navigation, Accept %q: %d %q", accept, s, b)
 		}
+	}
+}
+
+// viewNavigationHeaders are the headers of a view navigation, as
+// acceptSend takes them.
+var viewNavigationHeaders = []string{"Content-Type", "application/json", "Sec-Fetch-Site", "same-origin", requestHeader, "1", dataHeader, "1", navigateHeader, "1", frameHeader, "frame"}
+
+// A GET that carries the headers of a view navigation is none (it is no
+// page data request) but a navigation in place, by its navigation header:
+// its error answer follows Accept as any GET's, the error page for HTML,
+// kept as a navigation's answer is (private, no-cache, Vary naming the
+// header too), the plain no-store 404 without Accept, with Vary: Accept.
+func TestGetWithViewNavigationHeadersFollowsAccept(t *testing.T) {
+	h := acceptTree(t)
+	s, b, hd := acceptSend(h, http.MethodGet, "/admin/nothing", []string{"text/html"}, viewNavigationHeaders...)
+	if s != http.StatusNotFound || !strings.Contains(b, "admin error 404") || !strings.Contains(b, "<nav>root layout</nav>") ||
+		hd.Get("Cache-Control") != "private, no-cache" || !slices.Equal(hd.Values("Vary"), []string{"Accept", navigateHeader}) {
+		t.Errorf("Accept text/html: %d %q %v", s, b, hd)
+	}
+	s, b, hd = acceptSend(h, http.MethodGet, "/admin/nothing", nil, viewNavigationHeaders...)
+	if s != http.StatusNotFound || b != "404 page not found\n" || hd.Get("Cache-Control") != "no-store" || !slices.Equal(hd.Values("Vary"), []string{"Accept"}) {
+		t.Errorf("without Accept: %d %q %v", s, b, hd)
 	}
 }
 

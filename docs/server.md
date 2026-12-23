@@ -186,7 +186,7 @@ var save = ui.NewProc1("todo.save", func(cx *ui.Cx, t todo) int {
   most 256 bytes; a call emits at most 8 events. A refused name, a second
   detail or a broken limit makes the call fail with a 500, logged without
   the detail. Bound a detail that comes from a visitor before the call
-  (`docs/security.md`, "Cookies and sessions").
+  (`docs/securityforms.md`, "Cookies and sessions").
 - On the wire: `X-Templstack-Emit: [["app:toast","saved"]]`, JSON in printable
   ASCII (`\uXXXX` for the rest), on the 200 and the 204 redirect answer.
 - A form's function emits too: the events come with a redirect, dispatched
@@ -421,7 +421,7 @@ after their eager work: check in the page function too, or keep the work lazy
 A procedure redirects with `cx.Redirect(to)`; its result is ignored, and a
 later call replaces the destination; one over 4096 bytes answers 414, so a
 destination from a visitor is checked with `ui.LocalPath` first
-(`docs/security.md`, "Cookies and sessions"; `examples/sessions/procs.go`):
+(`docs/securityforms.md`, "Cookies and sessions"; `examples/sessions/procs.go`):
 
 ```go
 var signInProc = ui.NewProc3("sessions.signIn", func(cx *ui.Cx, name, given, next string) bool {

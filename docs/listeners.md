@@ -2,7 +2,7 @@
 
 Two route trees on two listeners, and what a plain HTTP listener needs. What
 each handler serves, and how each mistake fails, is in `docs/trees.md`; the
-author's rules are in `docs/security.md`, "Route trees and listeners".
+author's rules are in `docs/securitymiddleware.md`, "Route trees and listeners".
 
 ## Two handlers, two listeners
 
@@ -39,7 +39,7 @@ a prefix or a part (`strings.HasPrefix(host, "192.168.")` admits
 `192.168.1.5.evil.example:8081`); to admit any address, parse it with
 `netip.ParseAddrPort`: a rebinding page always has a name
 (`TestHostsFuncAddressRule`). A rule that lets any host through:
-`docs/security.md`, "Route trees and listeners". Where an outer handler
+`docs/securitymiddleware.md`, "Route trees and listeners". Where an outer handler
 already checks the host, `func(string) bool { return true }` only tells the
 framework that it is checked and silences the plain-HTTP warning; pass the
 application's own rule to `HostsFunc` instead, so the host is checked once.
@@ -68,7 +68,7 @@ anyAddress := func(host string) bool {
   through gets the framework's cookies under their plain names without
   `Secure`, so cookies, sessions and flashes work there
   (`TestPlainHTTPInTheBrowser`). Everything travels in clear: use it only
-  on a network you trust (`docs/security.md`). In development mode it is
+  on a network you trust (`docs/securitymiddleware.md`). In development mode it is
   `ui.Hosts`. The form is decided where the request first enters the
   framework; stacked directly, the inner wrapper decides.
 

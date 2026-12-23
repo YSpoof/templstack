@@ -25,6 +25,10 @@ type Answer struct {
 	// and query) of an answer a client served, which Follow reads; "" for
 	// an answer of no request of its own.
 	method, target string
+	// derived: the answer stands for a part of another (Item, Carried,
+	// Rendered), whose headers it may have; false for a whole answer, a
+	// client's or one built by hand.
+	derived bool
 	// typ is the registered type of a call's result or a stream's values,
 	// nil for an answer of Do.
 	typ reflect.Type

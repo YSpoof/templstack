@@ -2552,6 +2552,10 @@ SHALL answer whatever `Accept` says, and carry no `Vary: Accept`.
 - **WHEN** a `POST` with `Content-Type: application/json` and the request, data, navigation and frame headers, with no `Accept` and with `Accept: */*`, asks `/admin/nothing`
 - **THEN** each answer is 404 with `admin`'s error page, whatever its `Accept` (`ui` `TestOtherMethodsGetThePlainAnswer`)
 
+#### Scenario: A GET with the headers of a view navigation
+- **WHEN** a `GET` of `/admin/nothing` carries the headers of a view navigation, with `Accept: text/html` and without `Accept`
+- **THEN** it is answered as a navigation in place: the first is 404 with `admin`'s error page, `Cache-Control: private, no-cache` and `Vary` of `Accept` and `X-Templstack-Navigate`, the second the plain 404 with `Cache-Control: no-store` and `Vary: Accept` (`ui` `TestGetWithViewNavigationHeadersFollowsAccept`)
+
 ### Requirement: An error page of an example shows fixed words
 The error page of each example (`examples/layouts`, `examples/params`,
 `examples/routing`, `examples/statuses`) and each error page the docs show

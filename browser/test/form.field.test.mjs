@@ -264,6 +264,20 @@ test("a sensitive control that sent the value its author wrote keeps it", async 
   assert.equal(p.password.value, "typed");
 });
 
+// A hidden input of a sensitive field that still holds what was sent is
+// emptied after a 422 in place, one a script wrote and one whose value its
+// author wrote alike: in a browser a hidden input's default is its live
+// value, so there is no author's value to go back to. A hidden input of
+// another field keeps its value.
+test("a sensitive hidden input that holds what was sent is emptied after a 422 in place, an author's value too", async (t) => {
+  const hidden = ["Token", "Challenge", "Ref"].map((name) => h("input", { name, type: "hidden", value: "mine" }));
+  const [token, challenge, ref] = hidden;
+  const p = page(t, { formMarker: '["signin",0,"",[],["Token","Challenge"]]', more: hidden, answer: () => [422, json, JSON.stringify({ errors: { Email: "x" } })] });
+  challenge.value = "solved"; // a script's
+  await p.submit();
+  assert.deepEqual([token.value, challenge.value, ref.value], ["", "", "mine"]);
+});
+
 // A bound control whose value attribute holds what was sent (a block's
 // render writes its signal there) is emptied, its signal too: its default
 // is no author's.

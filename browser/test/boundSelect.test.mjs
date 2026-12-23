@@ -290,3 +290,25 @@ test("a sensitive row field's multiple select keeps the author's selected in eve
     assert.deepEqual(got, want, path);
   }
 });
+
+// A single select of a row's sensitive field (Users.0.Pin, listed as
+// Users.Pin): the server gives no text of it back, so the block's render
+// marks nothing and keeps the author's selected; a row's other field shows
+// what was sent.
+test("a sensitive row field's single select marks nothing and keeps the author's selected", () => {
+  const data = JSON.stringify({ d: [["boundSelect.rowsSingle", false, 0, null, ["Users.Pin"], null, null]] });
+  assert.equal(takeTable([makeDocument(h("body", {}, comment(`ts= T ${data}`)))], "T")[0].problem, null);
+  const form = { name: "boundSelect.rowsSingle", outcome: () => ({ texts: { "Users.0.Name": ["a"] } }) };
+  for (const [path, want] of [
+    ["Users.0.Pin", ["", " selected"]],
+    ["Users.7.Pin", ["", " selected"]],
+    ["Users.0.Name", [" selected", ""]],
+  ]) {
+    const { b } = builder("");
+    b.formBound(form, path);
+    b.openSelect();
+    const got = [["a", false], ["b", true]].map(([v, initial]) => b.optionSelected(v) + b.optionInitial(initial));
+    b.closeSelect();
+    assert.deepEqual(got, want, path);
+  }
+});

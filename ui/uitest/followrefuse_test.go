@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/yspoof/templstack/ui/uitest/internal/fixture/data"
 )
 
 // The address of the hop is the Location resolved against the request's
@@ -114,5 +116,30 @@ func TestFollowRefusals(t *testing.T) {
 		if r.RequestURI == "/echo" || r.RequestURI == "/x" {
 			t.Errorf("a refused hop was sent: %s %s", r.Method, r.RequestURI)
 		}
+	}
+}
+
+// An item of a page data answer is the answer of no request of its own: a
+// 307 it is given fails Follow, which says so, and without a Location as
+// any redirect.
+func TestFollowDerivedAnswer(t *testing.T) {
+	withPageData(t)
+	s := newSpy()
+	c := New(t, s)
+	item := c.PageData("/data", Read(data.Posts, 1)).Item(0)
+	item.Status = http.StatusTemporaryRedirect
+	sent := s.count()
+	follow := func(ft testing.TB) { c.With(ft).Follow(item.with(ft)) }
+	for _, test := range []struct{ location, want string }{
+		{"", "uitest.Follow: the 307 answer has no Location"},
+		{"/echo", "uitest.Follow: the 307 answer is of no request of its own (an item, a render): follow the answer it comes from"},
+	} {
+		item.Header = http.Header{"Location": {test.location}}
+		if got := failing(t, follow); got != test.want {
+			t.Errorf("Location %q: failed with %q, want %q", test.location, got, test.want)
+		}
+	}
+	if s.count() != sent {
+		t.Errorf("a refused hop was sent: %d requests after %d", s.count(), sent)
 	}
 }

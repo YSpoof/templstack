@@ -101,7 +101,7 @@ func (a *Answer) itemAnswer(item []byte, typ reflect.Type) (*Answer, error) {
 	case status == 0:
 		status = http.StatusOK
 	}
-	return &Answer{Status: status, Header: a.Header, t: a.t, typ: typ, item: read, plain: a.plain, local: a.local}, nil
+	return &Answer{Status: status, Header: a.Header, t: a.t, typ: typ, item: read, derived: true, plain: a.plain, local: a.local}, nil
 }
 
 // Item returns the item of read i (from 0) of a page data answer

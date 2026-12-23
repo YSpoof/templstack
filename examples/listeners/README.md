@@ -32,14 +32,14 @@ Open <http://127.0.0.1:8080> and <http://127.0.0.1:8081/p/demo>. Try:
   Its cookie is `session`
   without `Secure`; behind `ui.Hosts` it would be `__Host-session` with
   `Secure`, which a browser drops on `http://` to a LAN address. Use it only
-  on a network you trust (`docs/security.md`).
+  on a network you trust (`docs/securitymiddleware.md`).
 - cookies ignore the port: with `TEMPLSTACK_DEV=1`, start a session on the
   site, then open the LAN page on the same host name (`localhost` for
   both): it says "A session is here.". Use one host name per listener
   (`docs/listeners.md`, "Plain HTTP listeners and host names").
 
 Guides: `docs/trees.md` ("Attaching packages outside the tree", "What a
-handler serves"), `docs/listeners.md`, `docs/security.md`.
+handler serves"), `docs/listeners.md`, `docs/securitymiddleware.md`.
 
 After editing, regenerate: `go run ./cmd/templstack generate
 examples/listeners/web examples/listeners/lan`.

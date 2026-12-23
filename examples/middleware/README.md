@@ -64,5 +64,5 @@ revalidate, the root's module, running `LogRequests` once more per load.
   load and navigation in place.
 
 Read `docs/middleware.md`, `docs/server.md` (Middleware) and
-`docs/security.md` (Middleware). After editing, regenerate:
+`docs/securitymiddleware.md` (Middleware). After editing, regenerate:
 `go run ./cmd/templstack generate examples/middleware`.

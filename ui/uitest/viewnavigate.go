@@ -113,7 +113,7 @@ func (c *Client) viewRequest(helper string, prefetch bool, from *Answer, path st
 		}
 		// The answer of the resource's own request that the result stands for.
 		header := http.Header{"Content-Type": {"application/json"}}
-		a.items[i] = &Answer{Status: http.StatusOK, Header: header, Body: string(item), t: a.t, typ: types[i], item: item, plain: a.plain, local: a.local}
+		a.items[i] = &Answer{Status: http.StatusOK, Header: header, Body: string(item), t: a.t, typ: types[i], item: item, derived: true, plain: a.plain, local: a.local}
 	}
 	return a
 }

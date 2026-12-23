@@ -66,7 +66,7 @@ make one; `Debounce`, `Every` and `Live` stay options of shards and
 resources only.
 
 A test of a timeout in a browser need not wait 30 s: `uitest.CapTimeLimits`
-shortens the limits of the requests that time out on the page for its length, a direct-upload hook's included (not a navigation's wait, the page refresh or start-up's code modules), and `uitest.DeclaredTimeLimits` lists the
+shortens the limits of the requests that time out on the page for its length, a direct-upload hook's included (not a navigation's wait, the page refresh or start-up's code modules; a navigation's real 30 s, ending in the document load, is checked in a browser by `browser/e2e/navlimit_e2e_test.go`), and `uitest.DeclaredTimeLimits` lists the
 declared ones (`docs/testingfeatures.md` "Time limits in tests").
 
 ## What stays silent

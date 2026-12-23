@@ -332,6 +332,47 @@ func TestFilesContentTypesFixed(t *testing.T) {
 	}
 }
 
+// Every extension of the table answers with its type, nosniff and no
+// document policy; a text type goes gzip-compressed, a binary one is never
+// compressed and takes a range; the extension counts in any case.
+func TestFilesExtraTypes(t *testing.T) {
+	body := strings.Repeat("0123456789", 100)
+	for _, row := range []struct {
+		name, contentType string
+		text              bool
+	}{
+		{"cal.ics", "text/calendar; charset=utf-8", true},
+		{"conf.yaml", "application/yaml", true},
+		{"song.flac", "audio/flac", false},
+		{"song.m4a", "audio/mp4", false},
+		{"conf.yml", "application/yaml", true},
+		{"subs.vtt", "text/vtt; charset=utf-8", true},
+		{"voice.opus", "audio/ogg", false},
+		{"song.aac", "audio/aac", false},
+		{"clip.mov", "video/quicktime", false},
+		{"pack.zip", "application/zip", false},
+		{"SONG.FLAC", "audio/flac", false},
+		{"CAL.ICS", "text/calendar; charset=utf-8", true},
+	} {
+		set := ui.Files("/static/", fstest.MapFS{row.name: {Data: []byte(body)}})
+		rec := fileRequest(set, http.MethodGet, set.URL(row.name), "Accept-Encoding", "gzip")
+		h := rec.Header()
+		if rec.Code != http.StatusOK || h.Get("Content-Type") != row.contentType || h.Get("X-Content-Type-Options") != "nosniff" || len(h.Values("Content-Security-Policy")) != 0 {
+			t.Errorf("%s: %d %q nosniff %q policy %q, want %q, no policy", row.name, rec.Code, h.Get("Content-Type"), h.Get("X-Content-Type-Options"), h.Values("Content-Security-Policy"), row.contentType)
+		}
+		if gzipped := h.Get("Content-Encoding") == "gzip"; gzipped != row.text {
+			t.Errorf("%s: gzip %v, want %v", row.name, gzipped, row.text)
+		}
+		if row.text {
+			continue
+		}
+		rec = fileRequest(set, http.MethodGet, set.URL(row.name), "Range", "bytes=0-9", "Accept-Encoding", "gzip")
+		if rec.Code != http.StatusPartialContent || rec.Body.String() != body[:10] || rec.Header().Get("Content-Range") != "bytes 0-9/1000" {
+			t.Errorf("%s: range %d %q %q", row.name, rec.Code, rec.Body.String(), rec.Header().Get("Content-Range"))
+		}
+	}
+}
+
 // Text files go gzip-compressed, with the ETag of the bytes sent.
 func TestFilesGzip(t *testing.T) {
 	css := strings.Repeat("body { color: red; }\n", 200)

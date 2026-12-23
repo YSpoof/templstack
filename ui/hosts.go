@@ -72,8 +72,8 @@ func PlainHTTP(next http.Handler, hosts ...string) http.Handler {
 // parse it with netip.ParseAddrPort: a rebinding page always has a name. A
 // rule that lets any host through gives up the protection against DNS
 // rebinding, and a session does not protect what is served before one
-// exists (docs/security.md, "Route trees and listeners"). HostsFunc panics
-// on a nil allow.
+// exists (docs/securitymiddleware.md, "Route trees and listeners").
+// HostsFunc panics on a nil allow.
 func HostsFunc(next http.Handler, allow func(host string) bool) http.Handler {
 	return allowHosts("ui.HostsFunc", false, next, allow)
 }

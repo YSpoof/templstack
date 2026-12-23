@@ -3510,6 +3510,10 @@ SHALL drop the limits still pending.
 - **WHEN** a page whose preparation is pending is restored from the back-forward cache (`pageshow` with `persisted`)
 - **THEN** its limit timer is dropped and nothing loads later (`browser/test/navigate.limit.test.mjs`: `history: a page restored from the back-forward cache drops the limit of a pending preparation`)
 
+#### Scenario: A held answer in a real browser
+- **WHEN** headless Chrome follows a link on `/a` to `/b` by a click, under each driver, the server holds the runtime's fetch of `/b` without an answer and answers a document request for `/b`, and the visitor goes back after the document of `/b` loaded
+- **THEN** 1 s after the fetch reached the server the address is still `/a`, its document is the same one, it carries the pending mark and the console has no error or warning; `/b` loads as a document no sooner than 29 s after the click, the server sees the held request cancelled, and it has had one fetch and one document request for `/b`; the console has the one warning `templstack: loading the page instead Error: ORIGIN/b was not ready within 30000 ms`, with no error and no unhandled rejection; and Back returns to `/a`, the page left, from the back-forward cache (`browser/e2e` `TestNavigationLimitLoadsDocumentInTheBrowser`: `api`, `history`)
+
 ### Requirement: A navigation names the head on screen
 Every page request of a navigation in place, a fetch ahead included, SHALL carry `X-Templstack-Head` with the head digest of the page on screen
 (`data-templstack-head`), beside `X-Templstack-Navigate: 1`, and none when the

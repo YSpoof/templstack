@@ -56,7 +56,7 @@ func (a *Answer) Rendered(p Placement) *Answer {
 	for _, e := range renders {
 		if e.Name == p.name && e.Instance == p.instance {
 			status, h, body := link.InlineAnswer(e)
-			return &Answer{Status: status, Header: h, Body: body, t: a.t, plain: a.plain, local: a.local}
+			return &Answer{Status: status, Header: h, Body: body, t: a.t, derived: true, plain: a.plain, local: a.local}
 		}
 	}
 	return nil

@@ -4,6 +4,7 @@ import (
 	"compress/gzip"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
 	"io"
 	"maps"
 	"net/http"
@@ -30,7 +31,9 @@ import (
 //     (the shard header, else the runtime's script element), and the
 //     token of each shard render a call's answer carries (Showing).
 //   - ⟦NONCE⟧: the nonce attribute of the runtime's script element, as
-//     templ.WithNonce gave it, also in a Content-Security-Policy header.
+//     templ.WithNonce gave it, and each 'nonce-VALUE' source of the answer's
+//     Content-Security-Policy and Content-Security-Policy-Report-Only
+//     headers, with a page or without one.
 //   - ⟦SESSION⟧: the token of the session cookie ui.StartSession sets.
 //   - ⟦FLASHSEAL⟧: the expiry and tag of the flash cookie ui.Flash sets; its
 //     kind and text stay.
@@ -41,18 +44,19 @@ import (
 // A kind with several values in one answer is numbered by first
 // appearance, ⟦TOKEN1⟧, ⟦TOKEN2⟧, so the answer's structure is kept.
 //
-// A value is read from where the framework wrote it and replaced only when
-// it has the exact shape the framework writes: a token 26 characters of
-// base32, a session token 43 of base64url, a flash seal digits, | and a tag
-// of 43 of base64url, an upload token ts1., base64url, . and such a tag, a
-// nonce 16 characters or more of letters, digits and + / = - _ (the nonce is
-// the application's: a shorter or other one is left as sent, so two answers
-// with different such nonces differ). Any other value is left as sent, and
-// so is everything else: an application's own cookies (one named session
-// or flash with the framework's shape aside) and headers, a
-// token-shaped string in visitor data. Data that holds one of the replaced
-// values is replaced with it: visitor data cannot know them, as they are
-// random per answer (the nonce when the application makes it so).
+// A value is read from where the framework wrote it, a nonce also from the
+// policy header, which is the application's, never guessed by its shape in
+// visitor data, and replaced only when it has the exact shape the framework
+// writes: a token 26 characters of base32, a session token 43 of base64url, a
+// flash seal digits, | and a tag of 43 of base64url, an upload token ts1.,
+// base64url, . and such a tag, a nonce 16 characters or more of letters,
+// digits and + / = - _ (the nonce is the application's: a shorter or other one
+// is left as sent, so two answers with different such nonces differ). Any
+// other value is left as sent, and so is everything else: an application's own
+// cookies (one named session or flash with the framework's shape aside) and
+// headers, a token-shaped string in visitor data. Data that holds one of the
+// replaced values is replaced with it: visitor data cannot know them, as they
+// are random per answer (the nonce when the application makes it so).
 //
 // The text is one-to-one: escaped, no header line holds a line break and no
 // name a colon, so the status, each header and the body read back one way;
@@ -67,24 +71,37 @@ import (
 // Content-Length, the length of all its items, and the status of its item;
 // its body is its item's JSON. Rendered's has the headers of a shard's own
 // answer.
+//
+// An answer built by hand from Status, Header and Body alone, as from an
+// httptest.ResponseRecorder, is a whole answer too and gives the text of a
+// client's answer of the same three, but for a direct upload hook's: it
+// names no request, by which a hook's answer is known, so its token and
+// expiry are left as sent. As it has no test to fail, a gzip body that does
+// not decode panics with the message.
 func (a *Answer) Stable() string {
-	a.t.Helper()
+	if a.t != nil {
+		a.t.Helper()
+	}
 	header, body := a.Header, a.Body
 	if a.item != nil && body == "" {
 		body = string(a.item)
 	}
 	switch {
-	case a.method == "" && header.Values("Content-Length") != nil:
+	case a.derived && header.Values("Content-Length") != nil:
 		header = header.Clone()
 		header.Del("Content-Length")
-	case a.method != "" && body != "" && isGzip(header):
+	case !a.derived && body != "" && isGzip(header):
 		r, err := gzip.NewReader(strings.NewReader(body))
 		var decoded []byte
 		if err == nil {
 			decoded, err = io.ReadAll(r)
 		}
 		if err != nil {
-			a.t.Fatalf("uitest.Stable: the body is sent with Content-Encoding gzip and does not decode: %v", err)
+			const failure = "uitest.Stable: the body is sent with Content-Encoding gzip and does not decode: %v"
+			if a.t == nil {
+				panic(fmt.Sprintf(failure, err))
+			}
+			a.t.Fatalf(failure, err)
 		}
 		body = string(decoded)
 		if header.Values("Content-Length") != nil {
@@ -148,7 +165,10 @@ func answerValues(status int, h http.Header, body string) map[string][]string {
 	if render.IsToken(token) {
 		add("TOKEN", token, true)
 		nonce := scriptNonce(body, token)
-		add("NONCE", nonce, len(nonce) >= 16 && strings.Trim(nonce, nonceAlphabet) == "")
+		add("NONCE", nonce, isNonce(nonce))
+	}
+	for _, nonce := range policyNonces(h) {
+		add("NONCE", nonce, isNonce(nonce))
 	}
 	if renders, err := link.ReadInline(status, h, []byte(body)); err == nil {
 		for _, e := range renders {
@@ -174,6 +194,32 @@ func answerValues(status int, h http.Header, body string) map[string][]string {
 // nonceAlphabet is what a nonce Stable replaces is made of: base64, base64url
 // and hexadecimal.
 const nonceAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=-_"
+
+// isNonce reports whether v has the shape of a nonce Stable replaces.
+func isNonce(v string) bool { return len(v) >= 16 && strings.Trim(v, nonceAlphabet) == "" }
+
+// policyNonces returns the value of each 'nonce-VALUE' source, the keyword
+// in any case, of the policies h sends, read as a browser reads them: a
+// comma ends a policy, a semicolon a directive, and ASCII whitespace
+// separates a directive's name and its sources.
+func policyNonces(h http.Header) []string {
+	const keyword = "'nonce-"
+	var nonces []string
+	for _, policy := range slices.Concat(h.Values("Content-Security-Policy"), h.Values("Content-Security-Policy-Report-Only")) {
+		for directive := range strings.FieldsFuncSeq(policy, func(r rune) bool { return r == ',' || r == ';' }) {
+			words := strings.FieldsFunc(directive, func(r rune) bool { return strings.ContainsRune(" \t\n\f\r", r) })
+			for i, source := range words {
+				if i == 0 || len(source) < len(keyword) || !strings.EqualFold(source[:len(keyword)], keyword) {
+					continue
+				}
+				if nonce, closed := strings.CutSuffix(source[len(keyword):], "'"); closed {
+					nonces = append(nonces, nonce)
+				}
+			}
+		}
+	}
+	return nonces
+}
 
 // scriptNonce returns the value of the nonce attribute, as written, of the
 // runtime's script element that announces token, "" without one.

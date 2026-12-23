@@ -70,6 +70,8 @@ func (c *Client) hop(helper string, a *Answer) (to string, inPlace bool) {
 		c.t.Fatalf("%s: status %d is no redirect a browser follows (301, 302, 303, 307, 308)", helper, status)
 	case a.Header.Get("Location") == "":
 		c.t.Fatalf("%s: the %d answer has no Location", helper, status)
+	case (status == http.StatusTemporaryRedirect || status == http.StatusPermanentRedirect) && a.method == "":
+		c.t.Fatalf("%s: the %d answer is of no request of its own (an item, a render): follow the answer it comes from", helper, status)
 	case (status == http.StatusTemporaryRedirect || status == http.StatusPermanentRedirect) && a.method != http.MethodGet:
 		c.t.Fatalf("%s: the %d answer to a %s request: the browser repeats the request with its method and body, which the client does not keep: send it with Do", helper, status, a.method)
 	}

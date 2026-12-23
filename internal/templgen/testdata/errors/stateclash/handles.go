@@ -1,6 +1,9 @@
 package stateclash
 
-import "github.com/yspoof/templstack/rx"
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/errors/stateclash/kit"
+	"github.com/yspoof/templstack/rx"
+)
 
 var (
 	q      = rx.NewQueryState("q", "")
@@ -11,3 +14,5 @@ var (
 	// Another kind of one key: no clash.
 	memory = rx.NewMemoryState("q", "")
 )
+
+var _ = kit.Flag

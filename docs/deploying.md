@@ -39,7 +39,7 @@ Behind a proxy that rewrites `Host` (to `localhost`, to an internal name),
 (`docs/listeners.md`, Plain HTTP listeners and host names). A server that
 terminates TLS itself needs no `ui.Hosts`. A handler served over plain HTTP in
 production on purpose, as a LAN console, takes `ui.PlainHTTP` instead, so
-its cookies work there (`docs/listeners.md`, `docs/security.md`).
+its cookies work there (`docs/listeners.md`, `docs/securitymiddleware.md`).
 
 `ReadHeaderTimeout` bounds the wait for a request's header; `IdleTimeout` how
 long a kept-alive connection waits for its next request. Leave `ReadTimeout`

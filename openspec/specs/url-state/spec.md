@@ -162,6 +162,10 @@ type. It SHALL refuse a second signal bound to the same key, unless both binding
 (requirement "A handle's declarations are one signal in the browser"), and an entry
 that binds a known signal differently; an entry without a binding SHALL
 reuse the signal as it is.
+The words of a binding come in the order `"flag"`, `"shared"`, `"render"`, each
+at most once, and a snapshot's only word is `"shared"`: a binding with words out
+of order, repeated or unknown is malformed, and the browser SHALL skip it and
+report it.
 
 #### Scenario: Forged binding
 - **WHEN** content placed as data carries a marker or a signal table without the token that binds a signal to `q`
@@ -174,6 +178,10 @@ reuse the signal as it is.
 #### Scenario: A second signal of a key that is not shared
 - **WHEN** the layout binds `q` through a handle and the page binds `q` directly, or the layout binds `q` directly and the page binds it through a handle
 - **THEN** the second binding is skipped, and one console error says `q q is bound to another signal: a layout and its pages share a key through one handle, rx.NewQueryState, NewQueryFlagState or NewSnapshotState, and its Use(ctx) in each template` (`browser/test/urlState.shared.test.mjs`: `a direct binding and a handle's, or two handle bindings of another initial, are refused with the way to share`)
+
+#### Scenario: Words out of order, repeated or unknown
+- **WHEN** bindings carry `shared` before `flag`, `render` before `flag` or before `shared`, `shared` twice or another word, or a snapshot's carries `render` or `shared` twice, and one carries `flag`, `shared`, `render`
+- **THEN** each of the first is skipped with one console error `binding "q" skipped` naming a `malformed binding`, and the last binds `q` with no error (`browser/test/urlState.shared.test.mjs`: `binding words out of order, repeated or unknown are refused as malformed`)
 
 ### Requirement: Changes are written back
 A change of URL state SHALL replace the current history entry's URL 300 ms
@@ -1691,6 +1699,10 @@ declaration's binding SHALL carry no new word.
 - **WHEN** a layout declares `{{ q := search.Use(ctx) }}` and binds it to `<input id="filter" { Bind(q)... }>`, the list page declares `search.Use(ctx)` too and lists the fruits that hold its text, `/list?q=an` is requested, and a page marked `csr=false` that declares `search.Use(ctx)` is requested at `/plain?q=go`
 - **THEN** `/list` answers 200 with the box holding `an` and the items `banana` and `mango`, and `/plain` shows `go` in the layout's box (`examples/page_modes` `TestSharedQueryOnTheServer`)
 
+#### Scenario: An error page under a layout
+- **WHEN** a layout and the error page under it both `Use` the handle of the key `q`, and `/nothing?q=zig`, which names no page, is asked with `Accept: text/html`
+- **THEN** the answer is 404 with the error page, and the layout and the page both show `zig` (`ui` `TestErrorPageSharesAHandleWithItsLayout`)
+
 ### Requirement: A handle's declarations are one signal in the browser
 The browser SHALL bind every binding of one key that carries `"shared"` (a
 handle's) to one signal, whoever binds first: the layout's, or the page region's
@@ -1840,11 +1852,19 @@ follow it, as a render key does, `templstackref.RenderKey(sharedkit.Q.Use(ctx))`
 
 #### Scenario: Two handles of one key
 - **WHEN** a package declares `rx.NewQueryState("q", "")`, another `rx.NewQueryState("q", "")`, `rx.NewQueryFlagState("q")`, two `rx.NewSnapshotState("draft", "")` and `rx.NewMemoryState("q", "")`
-- **THEN** generation fails at the second and third handle of `q` (`handles.go:7:28`, `8:32`: `URL state handle "q" has the key of the URL state handle at ...handles.go:6:28: a URL state key names one signal, which one handle declares; use that handle, or rename one`) and at the second of `draft` (`10:31`, `Snapshot handle "draft" ...`), and not at the storage handle (`internal/templgen` `TestErrors`: `testdata/errors/stateclash`)
+- **THEN** generation fails at the second and third handle of `q` (`handles.go:10:28`, `11:32`: `URL state handle "q" has the key of the URL state handle at ...handles.go:9:28: a URL state key names one signal, which one handle declares; use that handle, or rename one`) and at the second of `draft` (`13:31`, `Snapshot handle "draft" ...`), and not at the storage handle (`internal/templgen` `TestErrors`: `testdata/errors/stateclash`)
 
 #### Scenario: A handle whose key is outside the rule
 - **WHEN** a page uses `bad.Use(ctx)` where `bad = rx.NewQueryState("_x", "")`
 - **THEN** generation fails at the `Use`, `page.templ:7:10: bad.Use: the key "_x" of the handle at ...handles.go:6:11 is not an ASCII letter followed by ASCII letters, digits, -, _ and ., at most 32 bytes` (`internal/templgen` `TestErrors`: `testdata/errors/statekey`)
+
+#### Scenario: A handle whose initial value is computed
+- **WHEN** a template uses `computed.Use(ctx)` where `computed = rx.NewQueryState("computed", os.Getenv("COMPUTED"))`
+- **THEN** generation fails at the `Use`, `shapes.templ:32:10: computed.Use: the initial value of the handle at ...handles.go:16:16 is not a constant or a literal built of constants, which a page's view writes as the server renders it: declare the handle with one, such as "", 0, false or []string{}, and set the value in an event handler or an Effect` (`internal/templgen` `TestErrors`: `testdata/errors/statehandleshapes`)
+
+#### Scenario: Two handles of one key in two packages
+- **WHEN** a package declares `rx.NewQueryState("q", "")` and imports one that declares `rx.NewQueryFlagState("q")`, `rx.NewSnapshotState("q", "")` and `rx.NewLocalState("q", "")`
+- **THEN** generation fails at the imported package's flag handle, `kit/kit.go:7:33: URL state handle "q" has the key of the URL state handle at ...handles.go:9:28: ...`, and not at its other two (`internal/templgen` `TestErrors`: `testdata/errors/stateclash`)
 
 ### Requirement: The generator warns of a layout's change to a key a template inside it reads
 A Set of a render key, or a field bound to one, writes the address and renders

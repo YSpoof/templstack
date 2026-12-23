@@ -77,7 +77,7 @@ Experimental. What works, each with its guide and its example
   `params`, `endpoints`, `middleware`, `links`, `rules`, `slash`.
 - Route tree isolation: each `Handler()` serves only its own tree, packages
   attached with `//templstack:attach`, two trees on two listeners behind
-  `ui.Hosts` or `ui.PlainHTTP`: `docs/trees.md`, `docs/listeners.md`, `docs/security.md`; `listeners`.
+  `ui.Hosts` or `ui.PlainHTTP`: `docs/trees.md`, `docs/listeners.md`, `docs/securitymiddleware.md`; `listeners`.
 - The page head: `docs/templates.md`; `page_head`.
 - Navigation in place, prefetch triggers, pending and current marks:
   `docs/navigation.md`; `navigation`, `prefetch`, `marks`. Which links are
@@ -288,7 +288,8 @@ own (`unshare`).
 - `docs/deploying.md`: builds behind one address, the `http.Server` and its
   timeouts, `ui.Hosts`.
 - `docs/expressions.md`, `docs/security.md`, `docs/securityanswers.md`,
-  `docs/securitystorage.md`, `docs/reference.md`, `docs/packages.md`: reactive
+  `docs/securitystorage.md`, `docs/securitymiddleware.md`,
+  `docs/securityforms.md`, `docs/reference.md`, `docs/packages.md`: reactive
   expressions; what to check and what the framework checks; headers, paths,
   directives, limits; the API lines of the packages and the test helpers.
 

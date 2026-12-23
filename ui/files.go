@@ -440,6 +440,16 @@ var fileTypes = map[string]fileType{
 	".mp4":         {"video/mp4", false},
 	".webm":        {"video/webm", false},
 	".pdf":         {"application/pdf", false},
+	".ics":         {"text/calendar; charset=utf-8", true},
+	".yaml":        {"application/yaml", true},
+	".flac":        {"audio/flac", false},
+	".m4a":         {"audio/mp4", false},
+	".yml":         {"application/yaml", true},
+	".vtt":         {"text/vtt; charset=utf-8", true},
+	".opus":        {"audio/ogg", false},
+	".aac":         {"audio/aac", false},
+	".mov":         {"video/quicktime", false},
+	".zip":         {"application/zip", false},
 }
 
 // documentTypes are the types of fileTypes a browser opens as a document

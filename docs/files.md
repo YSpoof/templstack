@@ -100,8 +100,8 @@ Every answer carries `X-Content-Type-Options: nosniff`; a 200 an `ETag` and
 no `Last-Modified`. `Content-Type` comes from a fixed table of extensions
 (js, mjs, css, json, map, webmanifest, svg, txt, md, csv, xml, wasm, png,
 jpg, jpeg, gif, webp, avif, ico, woff, woff2, ttf, otf, mp3, ogg, wav, mp4,
-webm, pdf), the same on every host, never the host's `/etc/mime.types`; any
-other, and a name without extension, is `application/octet-stream`. `.html`
+webm, pdf, ics, yaml, flac, m4a, yml, vtt, opus, aac, mov, zip), the same
+on every host, never the host's `/etc/mime.types`; any other, and a name without extension, is `application/octet-stream`. `.html`
 and `.htm` go as `text/plain`. A set is for files the application ships,
 never for uploads.
 

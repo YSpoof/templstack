@@ -203,3 +203,26 @@ func TestRegisteredRowPasswordIsSensitive(t *testing.T) {
 		t.Errorf("the descriptor lists %v as sensitive", d.Sensitive)
 	}
 }
+
+// Rule "A row's password field is sensitive in every row": the browser takes
+// a control named Users.Pin, without an index, as sensitive too, but it names
+// no field: a submission that sends it is refused with 400 before the
+// function runs, as a document and in place, and nothing of its value is in
+// the answer.
+func TestRowPasswordSentWithoutIndexIsRefused(t *testing.T) {
+	type aud3Crew struct {
+		Email string
+		Users []struct{ Name, Pin string }
+	}
+	beforeStart(t)
+	runs := 0
+	form := NewForm("uiAud3.noIndex", func(*Cx, aud3Crew) error { runs++; return nil })
+	registerPasswords(map[any][]string{(*aud3Crew)(nil): {"Users.0.Pin"}})
+	page := fieldsPage(form, []string{"Email"}, map[string]string{"Email": "value"})
+	for _, runtime := range []bool{false, true} {
+		rw := submit(page, "/signup?_form=uiAud3.noIndex", "Email=a%40b&Users.0.Name=n&Users.Pin=hunter2", runtime, nil)
+		if body := rw.Body.String(); rw.Code != http.StatusBadRequest || body != "400 bad request\n" || strings.Contains(fmt.Sprint(rw.Header()), "hunter2") || runs != 0 {
+			t.Errorf("runtime %v: %d %q %v, %d runs", runtime, rw.Code, body, rw.Header(), runs)
+		}
+	}
+}

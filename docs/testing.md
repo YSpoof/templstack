@@ -119,20 +119,39 @@ values in the order sent; `\`, CR and LF written `\\`, `\r` and `\n`, a name's
 colon `\x3a`), a blank line and the body. What the framework makes anew for
 every answer reads as a placeholder wherever it stands: the render's token
 (`⟦TOKEN⟧`, or `⟦TOKEN1⟧`, `⟦TOKEN2⟧` for a call's answer with several shard
-renders), the nonce of `ui.Scripts()` (`⟦NONCE⟧`, in a
-`Content-Security-Policy` header too), the session cookie's token
+renders), the nonce (`⟦NONCE⟧`: of the script element of `ui.Scripts()`, and
+of every `'nonce-…'` source of the answer's `Content-Security-Policy` and
+`Content-Security-Policy-Report-Only` headers, so of a plain error, a
+redirect or a JSON answer too), the session cookie's token
 (`⟦SESSION⟧`), the flash cookie's expiry and tag (`⟦FLASHSEAL⟧`), and a direct
 upload hook's sealed token (`⟦UPLOAD⟧`) and `expires` number (`⟦EXPIRES⟧`).
-Each is read from where the framework wrote it and replaced only when it has
-the exact shape the framework writes; a nonce, which the application makes,
-only when it has 16 characters or more of base64 or hex. Anything else stays
-as sent: a token-shaped string in visitor data, an application's own cookie
-named `session` whose value is no session token, a short nonce. A `⟦` of the answer is written `⟦⟦`, so two
-texts are equal only when the answers are equal but for replaced values: a
+Each is read from where the framework wrote it, the nonce also from the
+application's policy header, and replaced only when it has the exact shape the
+framework writes; a nonce, which the application makes, only when it has 16
+characters or more of base64 or hex. Anything else stays as sent: a
+token-shaped string in visitor data, an application's own cookie named
+`session` whose value is no session token, a short nonce. A difference in the
+nonce's own value never shows, as `Stable()` cannot tell a constant from a
+random one: make the nonce random per answer, not a constant per route. A
+shard's render (`Rendered`) carries no policy header, so a nonce written
+inside it stays as sent. A `⟦` of the answer
+is written `⟦⟦`, so two texts are equal only when the answers are equal but for
+replaced values: a
 byte of a marker, a `data-ts-` value, a header or its values' order that
 differs differs in the texts. A body sent with `Content-Encoding: gzip` is
 compared decoded, its `Content-Length` the decoded length; `Item` and
 `Carried` leave out the `Content-Length` of the answer they come from.
+
+`Stable()` also takes an answer built by hand from `Status`, `Header` and
+`Body` alone, for a request answered outside a client: take them from the
+`Result()` of an `httptest.ResponseRecorder` (its `StatusCode` and `Header`,
+which are what was sent; the recorder's `Header()` is the handler's live map,
+which a middleware may still change after the answer is written) and from
+`Body.String()`. It is read as a whole answer, as a client's: a gzip body is
+decoded, its `Content-Length` the decoded length (one that does not decode
+panics, as there is no test to fail). It names no
+request, so a direct upload hook's token and `expires` stay as sent. The
+other methods of `Answer` need an answer of a client.
 
 Use it to prove two answers alike, as a refused name and an unknown one:
 

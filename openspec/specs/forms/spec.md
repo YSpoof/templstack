@@ -2763,6 +2763,9 @@ browser alike. A hand-written control named like a row's sensitive field
 without an index (`name="Users.Pin"`) SHALL be treated as sensitive by the
 browser, while the server knows no such field (`Sensitive("Users.Pin")` is
 false).
+A submission that sends such a name SHALL be refused with 400 before the
+function runs, as a document and in place, and nothing of its value SHALL be in
+the answer.
 
 #### Scenario: The shared table
 - **WHEN** each path of `browser/testdata/rowless.json` (`Users.0.Pin`, `Order.Users.12.Pin`, `Users.Pin`, `Users.00.Pin`, `Users.1000.Pin`, `Users.-1.Pin`, `Users.0.Pin.`, `users.0.Pin` and the others) is given to the server's and the browser's `rowless`
@@ -2775,6 +2778,14 @@ false).
 #### Scenario: A hand-written name without an index
 - **WHEN** a control is named `Users.Pin` and the server is asked whether `Users.Pin` is sensitive
 - **THEN** the browser empties the control after a 422 in place as above, and `Sensitive("Users.Pin")` is false (`browser` `form.field.test.mjs`, the control `Users.Pin`; `internal/render` `TestSensitiveRowLeaf`)
+
+#### Scenario: A name without an index is sent
+- **WHEN** a form whose rows' `Pin` is written as a password input is sent `Users.Pin=hunter2`, as a document and in place
+- **THEN** each answer is `400 bad request` without the value in body or headers, and the function does not run (`ui` `TestRowPasswordSentWithoutIndexIsRefused`)
+
+#### Scenario: A row's single select in a render the browser makes
+- **WHEN** a form whose descriptor lists `Users.Pin` renders single selects bound to `Users.0.Pin`, `Users.7.Pin` and `Users.0.Name`, the outcome holding a text for `Users.0.Name` alone
+- **THEN** the two `Pin` selects mark nothing and keep the author's `selected`, and the `Name` select shows what was sent (`browser` `boundSelect.test.mjs`: `a sensitive row field's single select marks nothing and keeps the author's selected`)
 
 ### Requirement: A control of a sensitive field shows what its author wrote after a 422
 After a 422, a control of a sensitive field SHALL show what its author wrote,
@@ -2853,3 +2864,7 @@ attributes only and leave the restored state.
 #### Scenario: A script empties a radio group
 - **WHEN** a script unchecks the radios of a bound group and dispatches `input`, then `change`
 - **THEN** the signal keeps `s` after `input` and is `""` after `change` (`browser` `runtime.model.script.test.mjs`: `a script unchecks a radio group and dispatches change: its signal is emptied`)
+
+#### Scenario: A hidden input
+- **WHEN** hidden inputs of two sensitive fields, one still holding the `value` its author wrote and one a script wrote, and one of another field are answered 422 in place
+- **THEN** the two sensitive ones are `""` and the third keeps its value (`browser` `form.field.test.mjs`: `a sensitive hidden input that holds what was sent is emptied after a 422 in place, an author's value too`)
