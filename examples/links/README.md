@@ -32,5 +32,5 @@ panics instead of returning it; add it to the home page and load `/`.
 value is escaped and reaches the page unchanged, and that a link whose value
 names another route panics.
 
-Read `docs/routing.md` (Typed links). After editing, regenerate:
+Read `docs/typedlinks.md`. After editing, regenerate:
 `go run ./cmd/templstack generate examples/links`.

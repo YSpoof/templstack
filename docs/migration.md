@@ -226,7 +226,7 @@ browser. Fix one component or page by class, rerun, commit. A stop of a callee i
 | `csrFalse`, `server` | the page is `csr=false` or marked | none: its choice | 1 |
 | `defect`, `skipped`, `otherStop` | the generator failed or does not know the stop | report the line to the framework session | – |
 
-The numbers in the last column are recipes, in `docs/migrationrecipes.md`.
+The numbers in the last column are recipes, in `docs/migrationrecipes.md` (3.14 to 3.17: `docs/migrationforms.md`).
 
 A page with a view that renders in the browser but navigates through the server says so after `SSR+CSR;`:
 `CSR navigation through the server: WHY (at FILE:LINE:COL)`. The page works; its navigations make one more request.
@@ -247,7 +247,8 @@ reads status in a branch`.
 
 ## 3. Recipes
 
-The recipes are in `docs/migrationrecipes.md`; the numbers in this guide (3.1 to 3.20) are its sections. Each recipe
+The recipes are in `docs/migrationrecipes.md`; the numbers in this guide (3.1 to 3.20) are its sections; 3.14 to 3.17
+are in `docs/migrationforms.md`. Each recipe
 carries its tag: class, pages stopped in the measurement (larger / smaller).
 
 - 3.1 A page that loads at the top

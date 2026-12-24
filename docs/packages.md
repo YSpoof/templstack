@@ -69,7 +69,7 @@ digest.
   protected endpoint accepts that from a trusted origin.
   `SameOrigin(r *http.Request) bool` reports whether `r` passes that check of
   a protected endpoint, whatever its method: for an endpoint that upgrades a
-  `GET` (`docs/routing.md`, Endpoints).
+  `GET` (`docs/endpoints.md`).
   Redirects: `Redirect`, `Moved`, `Cx.Redirect`, `LocalPath` and
   `AllowRedirect(origin string) error` (`docs/serveranswers.md`, `docs/securityanswers.md`).
   `TrustOrigin` and `AllowRedirect` return an error for a malformed origin,

@@ -239,7 +239,7 @@ own package, exported or not, and the exported functions of the other packages
 of the module. The generator reads its body from the package's source, checked
 again with its bodies, only for a package a translated call reaches.
 
-The typed links of a route tree (`docs/routing.md`, "Typed links") are such
+The typed links of a route tree (`docs/typedlinks.md`) are such
 functions: `links.PostsPost(p.ID)`, `links.TagsTag(name)` and
 `links.Files(parts...)` translate, panics included
 (`internal/transpile/testdata/run/links.go`), and so does an optional string,

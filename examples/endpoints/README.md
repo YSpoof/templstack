@@ -31,5 +31,5 @@ The feed has a method list, which is what lets it stand beside the page
 page. `endpoints_test.go` checks the answers, that a value the type refuses
 answers as an unknown path, the 405 with `Allow`, and that no endpoint answer is marked as a page.
 
-Read `docs/routing.md` (Endpoints). After editing, regenerate:
+Read `docs/endpoints.md`. After editing, regenerate:
 `go run ./cmd/templstack generate examples/endpoints`.

@@ -160,7 +160,7 @@ segment (`docs/routing.md`, Requests).
 A typed link panics on a value its page refuses, so a stored path value a user
 chose (a slug `docs`, `_templstack`, `..`) would make every page that links to
 it fail: check such values with the link's `OK` companion when they are stored
-(`docs/routing.md`). [`internal/routes/emit_links.go`]
+(`docs/typedlinks.md`). [`internal/routes/emit_links.go`]
 
 ## Redirect destinations
 

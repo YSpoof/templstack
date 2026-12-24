@@ -201,7 +201,7 @@ directory, and cap connections per client at the server or the proxy.
 
 ## Endpoints
 
-A route endpoint (`docs/routing.md`) answering a method other than GET, HEAD or
+A route endpoint (`docs/endpoints.md`) answering a method other than GET, HEAD or
 OPTIONS has the cross-origin check of procedures: a request a browser marks as
 cross-site, or whose `Origin` differs from its `Host`, gets 403 unless
 `ui.TrustOrigin` admitted its origin. Unlike a procedure or a shard, an endpoint
@@ -215,10 +215,10 @@ method, and lists its methods in the directive rather than switching on the
 method inside. One that upgrades a GET (WebSocket, event stream) asks
 `ui.SameOrigin(r)` before upgrading and answers 403 when it is false: the
 same rules for any method, a client with neither `Sec-Fetch-Site` nor
-`Origin` (no browser) passing; the recipe is in `docs/routing.md`, Endpoints
+`Origin` (no browser) passing; the recipe is in `docs/endpoints.md`
 [`ui/sameorigin.go`]. Your job: authentication (the check is no login), validation of
 parameters and body, a size limit (`http.MaxBytesReader`), and the removal of
-the temporary files of a multipart body it parses (`docs/routing.md`, Endpoints). An `open` endpoint takes forged
+the temporary files of a multipart body it parses (`docs/endpoints.md`). An `open` endpoint takes forged
 requests from any site: use a secret or token, not a cookie.
 
 ## The marker token

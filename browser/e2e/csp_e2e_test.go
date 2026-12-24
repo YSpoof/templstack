@@ -128,10 +128,7 @@ func runsUnder(t *testing.T, policy string) {
 	})
 	t.Run("navigation", func(t *testing.T) {
 		seen := realTimeResult(t, underPolicy(policy, transitionServer(transitionNavDriver, false)), "/one")
-		step := func(shown string, types ...any) map[string]any {
-			return map[string]any{"animated": true, "types": types, "announcedBeforeTheEnd": true, "shown": shown}
-		}
-		expect(t, seen, map[string]any{"ready": true, "api": true, "forward": step("two", "forward"), "back": step("one", "back"), "inPlace": true})
+		expect(t, seen, transitionWant(true))
 	})
 }
 

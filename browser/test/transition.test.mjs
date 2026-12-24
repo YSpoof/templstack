@@ -71,6 +71,18 @@ test("aroundSwap without types passes the update alone; a failing swap rejects",
   assert.throws(() => aroundSwap(doc, () => { throw new Error("plain"); }, { type: "shard", decidedBy: null }), /plain/);
 });
 
+test("aroundSwap adds the type same to a navigation's; untyped without types", async () => {
+  const section = h("section", { "data-templstack-transition": "" });
+  const doc = makeDocument(h("html", {}, section));
+  const calls = withTransitions(doc);
+  await aroundSwap(doc, () => {}, { type: "back", same: true, decidedBy: section });
+  await aroundSwap(doc, () => {}, { type: "back", same: false, decidedBy: section });
+  assert.deepEqual(calls.map((c) => c.types), [["back", "same"], ["back"]]);
+  const untyped = withTransitions(doc, { objects: false });
+  await aroundSwap(doc, () => {}, { type: "forward", same: true, decidedBy: section });
+  assert.equal(untyped.at(-1).types, null);
+});
+
 // Scenario "Playing video in a shard".
 test("kept elements get a temporary name during the transition, the author's own name stays", async () => {
   // Marks as Keep() writes them, verified as the walk does; a plain

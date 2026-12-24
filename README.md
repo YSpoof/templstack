@@ -69,7 +69,7 @@ Experimental. What works, each with its guide and its example
 - Redirects, chosen statuses, the error hook: `docs/serveranswers.md`; `redirects`,
   `statuses`, `error_hook`.
 - Routing from files (layouts, error pages, groups, parameters, endpoints),
-  typed links, a trailing slash by choice: `docs/routing.md`; the error page:
+  typed links, a trailing slash by choice: `docs/routing.md`, `docs/endpoints.md`, `docs/typedlinks.md`; the error page:
   `docs/errorpage.md`; path rules:
   `docs/rules.md`; middleware, which also guards its directory's code unless marked `publiccode`
   (the code files load as `exprs-X.js` and `pages-X.js`, named by their
@@ -231,9 +231,9 @@ own (`unshare`).
 ## More
 
 - `docs/templates.md`, `bindings.md`, `reactivity.md`, `handlers.md`, `shards.md`, `shardstate.md`, `server.md`,
-  `serveranswers.md`, `routing.md`, `trees.md`, `navigation.md`, `dev.md`: templates; fields bound to
+  `serveranswers.md`, `routing.md`, `endpoints.md`, `typedlinks.md`, `trees.md`, `navigation.md`, `dev.md`: templates; fields bound to
   signals and shared field components; derived values, effects, toggles; handlers and events;
-  re-rendering parts of a page; procedures; redirects, statuses and failures; URLs; route trees,
+  re-rendering parts of a page; procedures; redirects, statuses and failures; URLs; endpoints; typed links; route trees,
   what each handler serves; links followed in place; `templstack generate` and `templstack dev`.
 - `docs/middleware.md`, `docs/middlewarecode.md`, `docs/middlewareruns.md`,
   `docs/errorpage.md`, `docs/rules.md`, `docs/shardoptions.md`: middleware of
@@ -245,7 +245,7 @@ own (`unshare`).
   rule; server data followed in the browser; page views, page modes and
   navigations the browser renders (experimental).
 - `docs/migration.md`: moving an application to universal templates; its recipes, one per stop, are in
-  `docs/migrationrecipes.md`.
+  `docs/migrationrecipes.md` and `docs/migrationforms.md`.
 - `docs/singleflight.md`: shards rendered inside a procedure's or a form's
   answer, one round trip (`ui.Refreshes`).
 - `docs/liveshards.md`, `docs/refresh.md`: shards the server renders again

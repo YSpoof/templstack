@@ -21,6 +21,16 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation: 2
 @keyframes from-left { from { transform: translateX(-2rem); opacity: 0; } }
 ```
 
+- What navigates: also a link or a GET form that changes a render key of the
+  page on screen (a pager, a search), so a mark on `html` animates it. One
+  that changes only URL state the browser follows (no render key) is no
+  navigation and animates nothing (`docs/urlstate.md`, `docs/navigation.md`,
+  "URL state"), and neither does a write (`Set`, a bound field) of a render
+  key, which renders the page again, nor `ui.RefreshPage`: the render itself
+  is not animated. A redirect answer is a navigation, and is animated: that
+  of a refresh always, that of a write when it leads to another page (one
+  back to the page's own path is followed as part of the render). To keep one
+  link or form from animating, put `data-templstack-transition="off"` on it.
 - Who decides: a navigation started by a link or a GET form, the link (form)
   and its ancestors, `html` included; one without (back, forward, `ui.Go`,
   `ui.Replace`, `ui.Back`, a redirect), the `html` element. Any value but
@@ -32,6 +42,20 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation: 2
   records each entry's order in its mark). It names nothing but kept
   elements; CSS names and animates (`view-transition-name`,
   `::view-transition-*`, `:active-view-transition-type()`).
+- A navigation that shows the page of the path already shown carries a second
+  type, `same`, beside `forward` or `back`: `/list?page=2` to `/list?page=1`,
+  `/list` to `/list`; not `/posts/1` to `/posts/2`. Paths compare as for
+  `aria-current`: segments percent-decoded, a final slash left out; the query
+  and the fragment do not count. A redirect compares the path finally shown
+  with the one left. No element decides for back and forward or for a form's
+  redirect back to its page; CSS still can, by the type. These two rules go
+  after those for `forward` and `back`, whose specificity they share:
+
+  ```css
+  html:active-view-transition-type(same)::view-transition-old(root),
+  html:active-view-transition-type(same)::view-transition-new(root) { animation: none; }
+  ```
+
 - Nothing is animated without the API, when the visitor prefers reduced
   motion, in a hidden tab, when the browser animated the traversal itself (a
   swipe back), for moves that keep the page (a fragment), and for every
@@ -54,7 +78,7 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation: 2
 - Browsers without transition types (Chrome 111 to 124, Safari 18.0 and
   18.1) run the transition untyped: CSS under
   `:active-view-transition-type()` does not apply and the browser's default
-  cross-fade plays.
+  cross-fade plays, on the path shown too.
 - A shard's update during the animation starts its own transition, which
   cancels the navigation's animation.
 - Transitions between documents (a link that loads one) are the browser's own,

@@ -11,9 +11,11 @@ const transitionAttribute = "data-templstack-transition";
 
 /**
  * transitionTypes are the types a transition carries, which CSS selects with
- * :active-view-transition-type() (browser/testdata/protocol.json).
+ * :active-view-transition-type() (browser/testdata/protocol.json): a
+ * navigation's forward or back, with same beside it when it shows the page
+ * of the path already shown, and a shard's shard.
  */
-export const transitionTypes = ["forward", "back", "shard"];
+export const transitionTypes = ["forward", "back", "same", "shard"];
 
 /**
  * optedIn reports whether element and its ancestors ask for a transition:
@@ -76,7 +78,8 @@ const nameKept = (kept) => {
 };
 
 /**
- * aroundSwap runs swap, inside a view transition of type when the element
+ * aroundSwap runs swap, inside a view transition of type (and, with same,
+ * of the type same too) when the element
  * decidedBy (and its ancestors, decision 1 of the design) asked for one and
  * the document can animate; unless skip. kept lists the whole kept elements
  * that take part, named for the transition. Without a transition the swap
@@ -89,7 +92,7 @@ const nameKept = (kept) => {
  * rendered: see updateWait) gets the swap without the transition. The swap
  * runs once, whoever calls it.
  */
-export const aroundSwap = (document, swap, { type, decidedBy, kept = [], skip = false }) => {
+export const aroundSwap = (document, swap, { type, same = false, decidedBy, kept = [], skip = false }) => {
   if (skip || decidedBy === null || !optedIn(decidedBy, { shard: type === "shard" }) || !canAnimate(document)) {
     swap();
     return undefined;
@@ -110,7 +113,7 @@ export const aroundSwap = (document, swap, { type, decidedBy, kept = [], skip = 
       throw error;
     }
   };
-  const transition = startTransition(document, once, type);
+  const transition = startTransition(document, once, same ? [type, "same"] : [type]);
   if (transition === null) {
     unname();
     swap();
@@ -161,12 +164,12 @@ const abandon = (transition, once, unname, ran) => {
 };
 
 /**
- * startTransition starts a view transition of type around swap, or returns
+ * startTransition starts a view transition of types around swap, or returns
  * null when the browser refuses one.
  */
-const startTransition = (document, swap, type) => {
+const startTransition = (document, swap, types) => {
   try {
-    return call(document, "startViewTransition", { update: swap, types: [type] });
+    return call(document, "startViewTransition", { update: swap, types });
   } catch {
     // A browser without types takes the update function alone.
   }

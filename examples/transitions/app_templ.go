@@ -21,7 +21,8 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 
 // Layout wraps both pages. data-templstack-transition on html makes every
 // navigation in place between them run in a view transition, of type
-// forward or back, which the style slides; the results shard opts in on
+// forward or back, which the style slides, and also same to the path
+// already shown, which it stills; the results shard opts in on
 // the section around it, of type shard, which the style fades.
 //
 //templstack:layout
@@ -43,7 +44,7 @@ func Layout() templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		templ_7745c5c3_Var1 := templ.GetChildren(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\" data-templstack-transition><head><meta charset=\"utf-8\"><title>View transitions</title><link rel=\"icon\" href=\"data:,\"><style>\n\t\t\t\thtml:active-view-transition-type(forward)::view-transition-new(root) { animation: 250ms ease-out both from-right; }\n\t\t\t\thtml:active-view-transition-type(back)::view-transition-new(root) { animation: 250ms ease-out both from-left; }\n\t\t\t\t@keyframes from-right { from { transform: translateX(2rem); opacity: 0; } }\n\t\t\t\t@keyframes from-left { from { transform: translateX(-2rem); opacity: 0; } }\n\t\t\t\thtml:active-view-transition-type(shard) .results { view-transition-name: results; }\n\t\t\t\t::view-transition-old(results) { animation: 150ms ease-out both fade-out; }\n\t\t\t\t::view-transition-new(results) { animation: 200ms ease-out both slide-in; }\n\t\t\t\t@keyframes fade-out { to { opacity: 0; } }\n\t\t\t\t@keyframes slide-in { from { opacity: 0; transform: translateY(0.5rem); } }\n\t\t\t</style>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\" data-templstack-transition><head><meta charset=\"utf-8\"><title>View transitions</title><link rel=\"icon\" href=\"data:,\"><style>\n\t\t\t\thtml:active-view-transition-type(forward)::view-transition-new(root) { animation: 250ms ease-out both from-right; }\n\t\t\t\thtml:active-view-transition-type(back)::view-transition-new(root) { animation: 250ms ease-out both from-left; }\n\t\t\t\t@keyframes from-right { from { transform: translateX(2rem); opacity: 0; } }\n\t\t\t\t@keyframes from-left { from { transform: translateX(-2rem); opacity: 0; } }\n\t\t\t\thtml:active-view-transition-type(same)::view-transition-old(root),\n\t\t\t\thtml:active-view-transition-type(same)::view-transition-new(root) { animation: none; }\n\t\t\t\thtml:active-view-transition-type(shard) .results { view-transition-name: results; }\n\t\t\t\t::view-transition-old(results) { animation: 150ms ease-out both fade-out; }\n\t\t\t\t::view-transition-new(results) { animation: 200ms ease-out both slide-in; }\n\t\t\t\t@keyframes fade-out { to { opacity: 0; } }\n\t\t\t\t@keyframes slide-in { from { opacity: 0; transform: translateY(0.5rem); } }\n\t\t\t</style>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -167,7 +168,7 @@ func Results(query Signal[string]) templ.Component {
 			var templ_7745c5c3_Var4 string
 			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(w)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/transitions/app.templ`, Line: 60, Col: 10}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/transitions/app.templ`, Line: 63, Col: 10}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 			if templ_7745c5c3_Err != nil {

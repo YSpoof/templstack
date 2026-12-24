@@ -14,8 +14,8 @@ import (
 func TestPagesOptIn(t *testing.T) {
 	c := uitest.New(t, Handler())
 	for path, wants := range map[string][]string{
-		"/":      {`<html lang="en" data-templstack-transition>`, "<section data-templstack-transition><!--ts# ", `<ul class="results">`, ":active-view-transition-type(shard)"},
-		"/about": {`<html lang="en" data-templstack-transition>`, "<h1>About</h1>", ":active-view-transition-type(back)"},
+		"/":      {`<html lang="en" data-templstack-transition>`, "<section data-templstack-transition><!--ts# ", `<ul class="results">`, ":active-view-transition-type(shard)", ":active-view-transition-type(same)"},
+		"/about": {`<html lang="en" data-templstack-transition>`, "<h1>About</h1>", ":active-view-transition-type(back)", ":active-view-transition-type(same)"},
 	} {
 		page := c.Get(path)
 		for _, want := range wants {

@@ -8,7 +8,8 @@ import (
 
 // Layout wraps both pages. data-templstack-transition on html makes every
 // navigation in place between them run in a view transition, of type
-// forward or back, which the style slides; the results shard opts in on
+// forward or back, which the style slides, and also same to the path
+// already shown, which it stills; the results shard opts in on
 // the section around it, of type shard, which the style fades.
 //
 //templstack:layout
@@ -24,6 +25,8 @@ templ Layout() {
 				html:active-view-transition-type(back)::view-transition-new(root) { animation: 250ms ease-out both from-left; }
 				@keyframes from-right { from { transform: translateX(2rem); opacity: 0; } }
 				@keyframes from-left { from { transform: translateX(-2rem); opacity: 0; } }
+				html:active-view-transition-type(same)::view-transition-old(root),
+				html:active-view-transition-type(same)::view-transition-new(root) { animation: none; }
 				html:active-view-transition-type(shard) .results { view-transition-name: results; }
 				::view-transition-old(results) { animation: 150ms ease-out both fade-out; }
 				::view-transition-new(results) { animation: 200ms ease-out both slide-in; }

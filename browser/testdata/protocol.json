@@ -59,7 +59,7 @@
   "data-templstack-visitor",
   "data-templstack-worker"
  ],
- "transitionTypes": ["forward", "back", "shard"],
+ "transitionTypes": ["forward", "back", "same", "shard"],
  "failures": [
   {
    "request": "document",

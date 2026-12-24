@@ -71,6 +71,17 @@ export const forgetMark = (el, name) => {
 const segmentsOf = (pathname) => formless(pathname).slice(1).split("/").map(decoded);
 
 /**
+ * samePath reports whether the URLs a and b have one path as a link and the
+ * page on screen have (reach): their segments percent-decoded, a final
+ * slash left out; the query and the fragment do not count.
+ */
+export const samePath = (a, b) => {
+  const want = segmentsOf(a.pathname);
+  const have = segmentsOf(b.pathname);
+  return want.length === have.length && want.every((segment, i) => segment === have[i]);
+};
+
+/**
  * pageAt prepares location, the address of the page on screen, for reach:
  * its parsed form and its decoded segments, which no link changes, and
  * readOf(key, query): the text of the value the page reads for its

@@ -53,7 +53,8 @@ rows between `<!--ts%r ...-->` and `<!--/ts%r ...-->`.
 - `differ_e2e_test.go`: both pages render alike on the server and in the
   browser (`internal/differ`).
 - `structure_test.go`: the page as the server renders it.
-- `structure_e2e_test.go`: each scenario in Chrome; `TestManyRowsCost`, with
+- `structure_e2e_test.go`: each scenario in Chrome.
+- `manyrows_e2e_test.go`: the rows of `/many` in Chrome; `TestManyRowsCost`, with
   `STRUCTURE_COST=1`, measures each change of `/many` for 100 and 1000 rows.
 
 Read `docs/structure.md`. After editing a template, regenerate:

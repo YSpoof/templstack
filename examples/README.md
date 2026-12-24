@@ -41,7 +41,7 @@ Reading order for a newcomer:
 | [dev_signals](dev_signals) | the development list of signals, `@debug.Signals()`: shown under `TEMPLSTACK_DEV=1`, nothing written without it | `docs/dev.md` |
 | [direct_uploads](direct_uploads) | files straight from the browser to object storage: `ui.StoredFile` fields, `ui.Direct` presigning parts, a fake store on another origin, progress, cancel, `uitest.Direct` | `docs/directuploads.md`, `docs/security.md` |
 | [effects](effects) | `Effect`: a function the browser calls when a value changes, one that calls a procedure | `docs/reactivity.md` |
-| [endpoints](endpoints) | `//templstack:handler`: an image and a JSON feed beside pages | `docs/routing.md` |
+| [endpoints](endpoints) | `//templstack:handler`: an image and a JSON feed beside pages | `docs/endpoints.md` |
 | [error_hook](error_hook) | `ui.OnError`: the last failures kept in memory and listed; a chosen status not reported | `docs/serveranswers.md` |
 | [events](events) | `on.Click`, `on.Input`, `e.Value()`, `e.Key()`, `on.Change` with `e.Checked()`, `on.Event` with a custom name | `docs/templates.md` |
 | [expressions](expressions) | 64-bit integers, the text form of floats, division, text length in bytes | `docs/expressions.md` |
@@ -59,7 +59,7 @@ Reading order for a newcomer:
 | [layouts](layouts) | nested layouts, `bare`, `root`, groups, the error page of a directory; a sidebar whose count, open group, typed text and clock survive navigation between pages of the same layouts | `docs/layouts.md`, `docs/routing.md`, `docs/navigation.md` |
 | [leave](leave) | `on.Leave`: a note kept as a draft, without a question, when its page is left in place; `on.BeforeFetch`: a step saved before the next page is fetched | `docs/leaving.md` |
 | [leave_guard](leave_guard) | `ConfirmLeave`: asking before unsaved input is lost, and where it cannot ask | `docs/leaving.md` |
-| [links](links) | typed links from `//templstack:links`: one function for each page | `docs/routing.md` |
+| [links](links) | typed links from `//templstack:links`: one function for each page | `docs/typedlinks.md` |
 | [listeners](listeners) | two route trees on two listeners: each `Handler()` serves only its own tree, `//templstack:attach`, `ui.Hosts` and `ui.PlainHTTP` on plain HTTP | `docs/trees.md`, `docs/listeners.md`, `docs/security.md` |
 | [lists](lists) | structs and slices in state: `Append`, `With`, `Without`, shown by a `for` loop the browser renders again | `docs/reactivity.md`, `docs/structure.md` |
 | [live](live) | a local tool: a job's progress in every open window through a live shard (`ui.Live`, `ui.Invalidate` from the job's goroutine), and a stop button that sends every window to `/stopped` and shuts the server down; an inbox per account on `/inbox` (`ui.Audience`, `ui.InvalidateFor`), a toast per account from a server event (`ui.NewEvent`, `ui.EmitFor`), and the job's progress from a restarting stream on the page's one live connection; a team's board on `/plans` whose handlers run to their end while the board renders again mid-call | `docs/liveshards.md`, `docs/serverevents.md`, `docs/streams.md`, `docs/shards.md` |
@@ -101,7 +101,7 @@ Reading order for a newcomer:
 | [styles](styles) | Tailwind CSS: `styles/app.css`, the built stylesheet, linked by the default document | `docs/styles.md` |
 | [toasts](toasts) | a toast stack with no script: `on.Flash` for the flash of an answer in place, `on.Failure` for a failed request, `ui.Flashed` for a redirect's, counted down by `on.Interval` | `docs/triggers.md`, `docs/sessions.md` |
 | [toggles](toggles) | `Class` and `Style` that follow state | `docs/reactivity.md` |
-| [transitions](transitions) | view transitions: navigations in place (`forward`, `back`) and a shard's update (`shard`), opted in with `data-templstack-transition`, animated in CSS | `docs/navigation.md`, `docs/shards.md` |
+| [transitions](transitions) | view transitions: navigations in place (`forward`, `back`, `same`) and a shard's update (`shard`), opted in with `data-templstack-transition`, animated in CSS | `docs/navigation.md`, `docs/shards.md` |
 | [triggers](triggers) | handlers for the time, a size and the viewport: `on.Interval`, `on.SizeChange`, `on.Visible` with `on.Once` | `docs/triggers.md` |
 | [universal](universal) | pages the server renders first and the browser on navigation, from the same templates: a list over a resource with a `Query` pager, rows as a component of another package with children and attributes, statements, loops, classes and formatted cells; a detail page with a route parameter, a ref, derived values, an editor bound field by field with a leave guard, a deferred island; procedures whose answers carry the list | `docs/pageviews.md` |
 | [uploads](uploads) | a form that takes files: `*multipart.FileHeader` fields, `ui.UploadLimit`, `Progress`, `Sent`, `Total`, `Cancel`, a rule per file | `docs/formuploads.md`, `docs/security.md` |

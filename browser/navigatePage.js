@@ -8,7 +8,7 @@
 
 import { readBuild, readDev, readFlashed, readFrame, readHead, readToken, readVisitor } from "./ownScript.js";
 import { parseReady } from "./parsePage.js";
-import { markLinks, showing } from "./current.js";
+import { markLinks, samePath, showing } from "./current.js";
 import { addressForms } from "./formMarker.js";
 import { call, elementNode, get, nodeType } from "./dom.js";
 import { announceContent } from "./appEvents.js";
@@ -283,7 +283,8 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * show puts a prepared destination on screen: the swap, the binding, then
    * after(swap) (the driver's scroll; swap is "page" or "body", what was
    * replaced), inside a view transition when the page opted in (transition.js; add-view-transitions): of type forward or back,
-   * decided by decidedBy (the link or form, else the html element), skipped
+   * also same when address has the path of the page on screen (current.js
+   * samePath), decided by decidedBy (the link or form, else the html element), skipped
    * with skip (the browser animated the traversal). A navigation
    * superseded() by then changes nothing. The kept nodes are matched first,
    * so they are named before the old state is captured. enter() runs at the
@@ -363,7 +364,10 @@ export const createPages = (document, startPage, driver, patterns, { views: view
       }
     };
     const kept = pairs.map((pair) => pair.kept);
-    return aroundSwap(document, swap, { type, decidedBy: decidedBy ?? get(document, "documentElement"), kept, skip });
+    // Read before the swap, which moves shownAddress: not location, which
+    // the Navigation API and a traversal move before the page is shown.
+    const same = samePath(address, shownAddress);
+    return aroundSwap(document, swap, { type, same, decidedBy: decidedBy ?? get(document, "documentElement"), kept, skip });
   };
 
   /** keepOf is what noteKeep notes of the page on screen for its render for address. */
