@@ -170,7 +170,7 @@ func (g *Generator) generated(dir string) error {
 	}
 	extra := g.extra
 	g.extra = nil
-	files, _, err := g.Package(dir)
+	files, err := g.generateAside(dir)
 	g.extra = extra
 	for _, name := range slices.Sorted(maps.Keys(files)) {
 		if disk, rerr := gosrc.ReadRegular(filepath.Join(dir, name)); err == nil && (rerr != nil || !bytes.Equal(disk, files[name])) {

@@ -1,0 +1,22 @@
+package unused
+
+import (
+	"github.com/yspoof/templstack/cmd/templstack/testdata/setcallers/models"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Alone sets its parameter, and no package calls it.
+templ Alone(open Signal[bool]) {
+	{{ open.Set(true) }}
+}
+
+// Wrap gives its parameter to a component that sets it, and only this
+// package calls it.
+templ Wrap(open Signal[bool]) {
+	@models.Dialogs(open)
+}
+
+templ local() {
+	{{ s := State(ctx, false) }}
+	@Wrap(s)
+}

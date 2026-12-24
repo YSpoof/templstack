@@ -2,7 +2,7 @@
 // request of a page, the answer read as a page, a redirect or a document
 // load, and the redirect answers followed in place.
 
-import { readHead } from "./bind.js";
+import { readHead } from "./ownScript.js";
 import { regionOf } from "./region.js";
 import { resourceStamp } from "./resource.js";
 import { serverAnswered } from "./stale.js";
@@ -141,7 +141,7 @@ export const createFetch = (document, build) => {
 /**
  * follow takes or fetches url with take(url, signal) and follows the
  * redirect answers it meets, at most maxRedirects of them, as long as each
- * destination is a page shown in place (route, navigatePage.js). It
+ * destination is a page shown in place (route, navigateLinks.js). It
  * returns the page and the URL it is for. A destination the form rule
  * refuses ends the navigation: the error is marked refused, and nothing is
  * loaded. Any other destination loads as a document: the error is marked

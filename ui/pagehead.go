@@ -92,7 +92,7 @@ var headOnly = map[string]bool{"base": true, "link": true, "meta": true, "noscri
 // is an error naming it, and so is the render's token anywhere: a marker of
 // a reactive value, which the head does not update.
 func readBlock(b []byte, token string) ([]headElement, error) {
-	lower := asciiLower(b)
+	lower := string(asciiLower(b))
 	var out []headElement
 	for i := 0; i < len(b); {
 		if b[i] != '<' {
@@ -106,15 +106,15 @@ func readBlock(b []byte, token string) ([]headElement, error) {
 			i += j
 			continue
 		}
-		if bytes.HasPrefix(lower[i:], []byte("<!--")) {
-			end := bytes.Index(b[i+4:], []byte("-->"))
-			if end < 0 {
+		if strings.HasPrefix(lower[i:], "<!--") {
+			_, n, ok := render.CommentAt(lower[i:])
+			if !ok {
 				return nil, fmt.Errorf("ui.Head holds an unclosed comment; %s", allowedHead)
 			}
-			if bytes.Contains(b[i:i+4+end+3], []byte(token)) {
+			if bytes.Contains(b[i:i+n], []byte(token)) {
 				return nil, errors.New("ui.Head holds a reactive value, which the head does not update; pass a plain value")
 			}
-			i += 4 + end + 3
+			i += n
 			continue
 		}
 		t, ok := scanTag(b, lower, i)

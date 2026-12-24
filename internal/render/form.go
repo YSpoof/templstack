@@ -99,6 +99,9 @@ type FormOutcome struct {
 	// (Withhold): the path each was written with, by the path without a
 	// row's index.
 	passwords map[string]string
+	// withheld keeps the outcome out of the page's table: the scan cannot
+	// name the page's password inputs (WithholdPasswords).
+	withheld bool
 	// shown are the fields the render wrote as controls that show what was
 	// sent (NoteShown), by the path without a row's index.
 	shown map[string]bool

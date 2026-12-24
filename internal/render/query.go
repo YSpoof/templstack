@@ -26,7 +26,7 @@ func ValidStateKey(key string) bool { return stateKey.MatchString(key) }
 // queryValue returns the decoded value of the one pair of the raw query
 // (without "?") whose decoded key is key, and false when there is none or
 // more than one, or the value exceeds QueryValueBytes. The rule is the
-// browser's too (browser/urlState.js, browser/testdata/query.json): pairs
+// browser's too (browser/urlQuery.js, browser/testdata/query.json): pairs
 // split at "&" and at the first "=", "+" is a space, escapes are UTF-8; a
 // pair with a malformed escape, invalid UTF-8 or a ";" is skipped, as
 // url.ParseQuery skips it.

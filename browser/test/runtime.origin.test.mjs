@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { settle } from "./taskEnd.mjs";
 import { start } from "./testStart.mjs";
-import { runtimeUrl } from "../bind.js";
+import { runtimeUrl } from "../ownScript.js";
 import { eventsPath, install } from "../dev.js";
 import { FakeEventSource, comment, fakeFetch, h, makeDocument, on } from "./fakeDom.mjs";
 

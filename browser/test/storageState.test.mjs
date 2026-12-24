@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { settle } from "./taskEnd.mjs";
 import { bound, comment, fakeFetch, h, makeDocument, testToken, withToken, withWindow } from "./fakeDom.mjs";
 import { captureErrors, reactive, start } from "./testStart.mjs";
-import { runtimeUrl } from "../bind.js";
+import { runtimeUrl } from "../ownScript.js";
 import { createRun } from "../reactive.js";
 import { boot } from "../runtime.js";
 import { scopedSignals } from "../shardRequest.js";

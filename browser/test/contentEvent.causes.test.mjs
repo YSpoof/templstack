@@ -8,7 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { settle } from "./taskEnd.mjs";
 import { boot as bootWith } from "../runtime.js";
-import { runtimeUrl } from "../bind.js";
+import { runtimeUrl } from "../ownScript.js";
 import { between } from "../rerender.js";
 import { regionOf } from "../region.js";
 import { start } from "./testStart.mjs";

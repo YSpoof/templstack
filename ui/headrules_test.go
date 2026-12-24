@@ -153,3 +153,26 @@ func TestHeadBoundaries(t *testing.T) {
 		t.Fatal("doc writes no head")
 	}
 }
+
+// scanTag ends a tag and reads its attributes as the HTML parser does, also
+// where an "=" stands before a name: it is the name's first character, and a
+// quote after it opens no value.
+func TestScanTag(t *testing.T) {
+	for markup, want := range map[string]string{
+		`<meta name="a>b" x>`: `name="a>b" x`, `<p a = 'B' c=d/>`: `a="b" c="d/"`, `<p a==b>`: `a="=b"`, `</p a>`: `a`,
+		`<p ="a>`: `="a`, `<p =a=1>`: `=a="1"`, `<p = a="1">`: `= a="1"`, `<p ==a b>`: `=="a" b`, `<p a="1"=b='>'>`: `a="1" =b=">"`, `<p/=>`: `=`,
+	} {
+		b := []byte(markup + `b">'>`)
+		tg, ok := scanTag(b, string(asciiLower(b)), 0)
+		var got []string
+		for _, a := range tg.attrs {
+			if a.valueStart >= 0 {
+				a.name += `="` + a.value + `"`
+			}
+			got = append(got, a.name)
+		}
+		if !ok || tg.end != len(markup) || strings.Join(got, " ") != want {
+			t.Errorf("%s: %v, end %d, %s, want %s", markup, ok, tg.end, got, want)
+		}
+	}
+}

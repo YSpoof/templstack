@@ -1,0 +1,18 @@
+package passes
+
+import (
+	"github.com/yspoof/templstack/cmd/templstack/testdata/setcallers/models"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Section gives its own parameter on, once to a component and once to a Go
+// function of another package.
+templ Section(title string, open Signal[bool]) {
+	<h2>{ title }</h2>
+	@inner(open)
+	{{ models.Reset(open, false) }}
+}
+
+templ inner(open Signal[bool]) {
+	@models.Dialogs(open)
+}

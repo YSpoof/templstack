@@ -7,7 +7,8 @@
  * pick(value) the view's value in a value of it.
  */
 
-import { check, decodeSignal, isIntText, isScalarType, signalInfo } from "./wire.js";
+import { decodeSignal, signalInfo } from "./wire.js";
+import { check, isIntText, isScalarType } from "./wireValues.js";
 import { untracked } from "./reactive.js";
 
 export const zeros = { i: 0n, f: 0, t: "", b: false };

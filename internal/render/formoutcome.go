@@ -25,7 +25,8 @@ import (
 // (NotePassword), one the page holds a password input of (WithholdPasswords),
 // a stored file field and a file field are left out of TEXTS and zeroed in
 // INPUT. The table of a form with an input that may be a password's of a
-// name the generator could not read holds no outcome (FormWithheld).
+// name the generator could not read holds no outcome (FormWithheld), nor does
+// that of a page whose password inputs the scan cannot name.
 // The visitor who gets it sent the rest.
 
 // ReadsOutcome reports whether the browser's form of the binding or block
@@ -44,10 +45,11 @@ func (rc *Context) UseOutcome(name string) {
 
 // outcomeMember returns the entries of member o: the outcome the render's
 // request carries, where the browser may read it (outcomeRead) and its form
-// does not withhold it (FormWithheld); nil otherwise.
+// does not withhold it (FormWithheld), nor the page (WithholdPasswords); nil
+// otherwise.
 func (rc *Context) outcomeMember() []jsontext.Value {
 	o := rc.outcome()
-	if o == nil || FormWithheld(o.Name) || !rc.outcomeRead(o.Name) {
+	if o == nil || o.withheld || FormWithheld(o.Name) || !rc.outcomeRead(o.Name) {
 		return nil
 	}
 	return o.Member()

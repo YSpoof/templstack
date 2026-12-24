@@ -17,13 +17,15 @@ import { edited, lagsBehind, takesTyping, typeOf, unread } from "./entered.js";
 import { trueGuard } from "./guard.js";
 import { keepAttribute, keepsWhole, keyOf } from "./keep.js";
 import { bindingOf, isHeld } from "./model.js";
-import { isStored, onUpdate, sameValue, settled, untracked, within } from "./reactive.js";
+import { onUpdate, sameValue, settled, untracked, within } from "./reactive.js";
+import { isStored } from "./reactiveReads.js";
 import { regionOf } from "./region.js";
 import { keptSignals, viewStates } from "./regionState.js";
 import { tableSnapshots, tableStates } from "./signalTable.js";
 import { keepsSnapshot, snapshotLoss } from "./snapshot.js";
 import { sharedOf, stateSignals } from "./urlState.js";
-import { decodeValue, inScope, signalInfo } from "./wire.js";
+import { inScope, signalInfo } from "./wire.js";
+import { decodeValue } from "./wireValues.js";
 import { isEditable } from "./writer.js";
 
 /**

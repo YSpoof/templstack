@@ -41,9 +41,8 @@ type form struct {
 	// refreshes returns the shards and resources the form declares
 	// (Refreshes).
 	refreshes func() declared
-	// againWarned is set once the warning of an Again answered to the
-	// runtime was logged: once per form, since a visitor chooses the header
-	// that makes a submission the runtime's.
+	// againWarned is set once the development warning of an Again answered
+	// to the runtime was logged.
 	againWarned atomic.Bool
 	// noPageWarned is set once the warning of an action that names no page
 	// was logged (warnNoPage).

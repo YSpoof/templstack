@@ -8,7 +8,7 @@
 
 import { failure, post, redirectOf } from "./procedure.js";
 import { mediaType } from "./shardRequest.js";
-import { check, decodeValue, parseValueType } from "./wire.js";
+import { check, decodeValue, parseValueType } from "./wireValues.js";
 import { refusalText } from "./stale.js";
 
 export const streamLimits = { frameBytes: 1 << 20 };

@@ -29,7 +29,7 @@ import (
 // a type that holds no type parameter is checked with bindAt's messages: a
 // slice of structs, a Key of the key's type, and a constant field, written
 // at the call or in the component, that Bind binds, a bool on <details>,
-// as rewrite.go requires of a non-generic one. A field the generator
+// as markercall.go requires of a non-generic one. A field the generator
 // cannot follow is left to the render, as a variable field is in any
 // component.
 
@@ -150,7 +150,7 @@ func (r *rewriter) rowBindsAt(fn *types.Func, call *ast.CallExpr, open map[*type
 		default:
 			fault, arg := rowFault(types.NewSlice(row), key, path, param == -1)
 			if fault == "" && u.open && param == -1 && !isBool(structField(row.Underlying().(*types.Struct), path).Type()) {
-				fault, arg = "BindAt on <details> takes a bool field: its open state", 2 // rewrite.go's message
+				fault, arg = "BindAt on <details> takes a bool field: its open state", 2 // markercall.go's message
 			}
 			if fault != "" {
 				if arg != 2 {

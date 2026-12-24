@@ -18,8 +18,10 @@
 
 import { noteView, restoreView } from "./carryView.js";
 import { untracked } from "./reactive.js";
-import { sameAt, stateSignals, withoutUrlState } from "./urlState.js";
-import { encodeValue, registryKey, sameEncoded, seedKeys, signalInfo, varied } from "./wire.js";
+import { sameAt, stateSignals } from "./urlState.js";
+import { withoutUrlState } from "./urlQuery.js";
+import { registryKey, sameEncoded, seedKeys, signalInfo, varied } from "./wire.js";
+import { encodeValue } from "./wireValues.js";
 
 /**
  * viewStates returns the States of a page region its view rendered, whose

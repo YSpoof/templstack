@@ -10,7 +10,7 @@ export { date, decimal, fixed, money, number, pathEscape, plural, queryEscape, t
 // URL state in a page view (blockIsland.js) and in its reads ($q, the query);
 // render is true for a render key, shared for a handle's Use (urlState.js
 // queryWords).
-export { readFlag, readQuery } from "./urlState.js";
+export { readFlag, readQuery } from "./urlQuery.js";
 export const query = (b, key, typeText, initial, render = false, shared = false) => b.query(key, typeText, initial, render, shared);
 export const queryFlag = (b, key, render = false, shared = false) => b.queryFlag(key, render, shared);
 import { documentLoadPending } from "./documentLoad.js";

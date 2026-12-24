@@ -12,7 +12,7 @@ import { setImmediate as settle, setTimeout as sleep } from "node:timers/promise
 import * as $ from "../expr.js";
 import { boot } from "../runtime.js";
 import { documentNavigation } from "../navigateDocument.js";
-import { runtimeUrl } from "../bind.js";
+import { runtimeUrl } from "../ownScript.js";
 import { documentLoadPending, documentLoadStarted, releaseDelay } from "../documentLoad.js";
 import { EmptyFormData, SubmitEvent, response } from "./formFake.mjs";
 import { comment, h, makeDocument, on, testToken, withToken } from "./fakeDom.mjs";

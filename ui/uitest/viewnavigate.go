@@ -14,7 +14,7 @@ import (
 // from on screen, as the runtime sends it for a navigation in place that
 // the browser renders (browser/navigateView.js post): the page data request
 // of PageData with X-Templstack-Navigate: 1 and, read from from's body as
-// the runtime reads them from the document (browser/bind.js), the frame
+// the runtime reads them from the document (browser/ownScript.js), the frame
 // digest in X-Templstack-Frame, the visitor's tag in X-Templstack-Visitor
 // ("" for none), the build in X-Templstack-Page and the head digest in
 // X-Templstack-Head (none when from carries none, a csr=false page).
@@ -177,7 +177,7 @@ var (
 const absent = "\x00"
 
 // shownOf returns what the runtime reads of body, a page, from its own
-// script elements (browser/bind.js): the build if they all announce the
+// script elements (browser/ownScript.js): the build if they all announce the
 // same non-empty one (readBuild), the frame digest of the one element that
 // carries the attribute (readFrame), the visitor's tag if they all announce
 // the same, "" for elements without it (readVisitor), the head digest of

@@ -18,8 +18,9 @@ import { readFileSync } from "node:fs";
 import * as $ from "../expr.js";
 import { renderContext } from "../blockRender.js";
 import { viewSlots } from "../blockIsland.js";
-import { decodeValue, parseValueType } from "../wire.js";
-import { stateSignals, valueText } from "../urlState.js";
+import { decodeValue, parseValueType } from "../wireValues.js";
+import { stateSignals } from "../urlState.js";
+import { valueText } from "../urlQuery.js";
 import { settle, setup, table, text } from "./navigateViewFake.mjs";
 import * as viewState from "./viewState.mjs";
 

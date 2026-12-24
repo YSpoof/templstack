@@ -135,7 +135,7 @@ export const where = (names) => {
  * value, so revisions can be checked to decode alike.
  */
 export const decode = async (n, rounds) => {
-  const { decodeValue, parseValueType } = await import("/_templstack/wire.js");
+  const { decodeValue, parseValueType } = await import("/_templstack/wireValues.js");
   const type = parseValueType("[{ID:i,Name:t,Owner:t,Cents:i,Due:t,Status:t,Active:b}]");
   const rows = Array.from({ length: n }, (_, i) => ({
     ID: String(1000 + i),

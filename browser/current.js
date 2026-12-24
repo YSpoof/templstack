@@ -5,7 +5,8 @@
 
 import { call, get, getAttribute, hasAttribute, localName, nodeType, ownerDocument, parseUrl, removeAttribute, setAttribute } from "./dom.js";
 import { decoded, formless } from "./navigateRules.js";
-import { readQuery, stateSignals, valueText } from "./urlState.js";
+import { stateSignals } from "./urlState.js";
+import { readQuery, valueText } from "./urlQuery.js";
 
 const currentAttribute = "data-templstack-current";
 
@@ -179,7 +180,7 @@ export const shownUrl = (document) => new URL(shownAt.get(document) ?? get(docum
 
 /**
  * readOf returns the text of the value document's page reads for its
- * URL-state key from query (urlState.js readQuery: the initial value where
+ * URL-state key from query (urlQuery.js readQuery: the initial value where
  * the key is missing or not of its form), or undefined: not a key declared
  * so far (a pass reads it when it needs it, so a key that the page binds
  * before the link counts), or a presence flag.

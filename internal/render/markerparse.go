@@ -330,7 +330,8 @@ type attribute struct {
 	start, end  int
 }
 
-// attributes returns the attributes of tag, a start tag as written.
+// attributes returns the attributes of tag, a start tag as written, cut as
+// the HTML parser cuts them.
 func attributes(tag string) []attribute {
 	var out []attribute
 	i := 1
@@ -346,12 +347,9 @@ func attributes(tag string) []attribute {
 			break
 		}
 		nameStart := i
+		i++ // an "=" where a name starts is its first character
 		for i < len(tag) && !isSpaceByte(tag[i]) && tag[i] != '=' && tag[i] != '>' && tag[i] != '/' {
 			i++
-		}
-		if i == nameStart { // a stray "=": part of no attribute
-			i++
-			continue
 		}
 		a := attribute{name: tag[nameStart:i], start: start}
 		j := i
@@ -420,7 +418,10 @@ var rawText = []string{"script", "style", "textarea", "title", "noscript", "xmp"
 // they give html back. A template's content is counted by its tags alone, as
 // PlaceTable always counted it: one in foreign content (svg, math), which is
 // no template to the HTML parser, counts as one too.
-func segments(html string) func(yield func(segment) bool) {
+func segments(html string) func(yield func(segment) bool) { return segmentsBy(html, rawText) }
+
+// segmentsBy is segments with raw as the raw text elements.
+func segmentsBy(html string, raw []string) func(yield func(segment) bool) {
 	return func(yield func(segment) bool) {
 		templates := 0
 		// plain is a segment of kind whose text is html[i:i+n].
@@ -443,7 +444,7 @@ func segments(html string) func(yield func(segment) bool) {
 			rest := html[i:]
 			switch {
 			case strings.HasPrefix(rest, "<!--"):
-				data, size, closed := commentAt(rest)
+				data, size, closed := CommentAt(rest)
 				if !closed {
 					yield(plain(textSegment, i, len(rest)))
 					return
@@ -476,10 +477,10 @@ func segments(html string) func(yield func(segment) bool) {
 				if name == "template" {
 					templates++
 				}
-				if !slices.Contains(rawText, name) {
+				if !slices.Contains(raw, name) {
 					continue
 				}
-				stop := rawTextEnd(html[i:], name)
+				stop := RawTextEnd(html[i:], name)
 				if stop < 0 || name == "plaintext" {
 					stop = len(html) - i
 				}
@@ -487,6 +488,16 @@ func segments(html string) func(yield func(segment) bool) {
 					return
 				}
 				i += stop
+			case len(rest) > 1 && strings.IndexByte("!?/", rest[1]) >= 0:
+				// A doctype or a malformed comment: up to the first ">".
+				end := strings.IndexByte(rest, '>') + 1
+				if end == 0 {
+					end = len(rest)
+				}
+				if !yield(plain(textSegment, i, end)) {
+					return
+				}
+				i += end
 			default:
 				if !yield(plain(textSegment, i, 1)) {
 					return
@@ -497,11 +508,11 @@ func segments(html string) func(yield func(segment) bool) {
 	}
 }
 
-// commentAt reads the comment that starts rest, at "<!--", as the HTML
+// CommentAt reads the comment that starts rest, at "<!--", as the HTML
 // parser does: "<!-->" and "<!--->" are empty comments, and a comment ends
 // at the first "-->" or "--!>". It returns the comment's text, its length
 // as written, and false when it is not closed.
-func commentAt(rest string) (data string, size int, closed bool) {
+func CommentAt(rest string) (data string, size int, closed bool) {
 	switch {
 	case strings.HasPrefix(rest, "<!-->"):
 		return "", len("<!-->"), true
@@ -526,11 +537,11 @@ func commentAt(rest string) (data string, size int, closed bool) {
 	}
 }
 
-// rawTextEnd returns the index in s of the end tag of the raw text element
+// RawTextEnd returns the index in s of the end tag of the raw text element
 // name, "</name" before white space, "/" or ">", regardless of ASCII case,
 // or -1. Any other "</name", as in "</stylex>" or at the end of s, is text
 // to the HTML parser, and what follows it still raw text.
-func rawTextEnd(s, name string) int {
+func RawTextEnd(s, name string) int {
 	for from := 0; ; {
 		k := indexASCIIFold(s[from:], "</"+name)
 		if k < 0 {
@@ -565,25 +576,49 @@ func indexASCIIFold(s, sub string) int {
 
 func isLetter(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
 
-// tagEnd returns the length of the tag that starts tag: up to its ">"
-// outside a quoted attribute value, or all of tag.
+// tagEnd returns the length of the tag that starts tag, a start or an end
+// tag: up to its ">" outside a quoted attribute value, or all of tag. As to
+// the HTML parser, a quote opens a value only right after the "=" of an
+// attribute's name: elsewhere, as in `a==">` or `="`, it is a character.
 func tagEnd(tag string) int {
-	afterEquals := false
-	for j := 1; j < len(tag); j++ {
-		switch c := tag[j]; {
+	const (
+		element   = iota // in the element's name
+		between          // before an attribute's name
+		name             // in it
+		afterName        // in white space after it
+		equals           // after its "=", before the value
+		value            // in an unquoted value
+	)
+	at := element
+	for j := 2; j < len(tag); j++ {
+		c := tag[j]
+		space := isSpaceByte(c)
+		switch {
 		case c == '>':
 			return j + 1
-		case (c == '"' || c == '\'') && afterEquals:
+		case at == equals && (c == '"' || c == '\''):
 			k := strings.IndexByte(tag[j+1:], c)
 			if k < 0 {
 				return len(tag)
 			}
 			j += k + 1
-			afterEquals = false
-		case c == '=':
-			afterEquals = true
-		case !isSpaceByte(c):
-			afterEquals = false
+			at = between
+		case at == equals:
+			if !space {
+				at = value
+			}
+		case at == value:
+			if space {
+				at = between
+			}
+		case c == '/' || at == element && space:
+			at = between
+		case at == name && space:
+			at = afterName
+		case c == '=' && (at == name || at == afterName):
+			at = equals
+		case at != element && !space:
+			at = name
 		}
 	}
 	return len(tag)

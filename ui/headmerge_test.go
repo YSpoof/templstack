@@ -85,7 +85,7 @@ func headMergeCases(t *testing.T) headMergeTable {
 	var table headMergeTable
 	for _, markup := range headKeyCases {
 		b := []byte(markup)
-		tg, ok := scanTag(b, asciiLower(b), 0)
+		tg, ok := scanTag(b, string(asciiLower(b)), 0)
 		if !ok {
 			t.Fatalf("%s does not scan", markup)
 		}

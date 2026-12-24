@@ -12,7 +12,7 @@
 
 import { follow, scrollToFragment } from "./expr.js";
 import { get, nextSibling } from "./dom.js";
-import { readBuild } from "./bind.js";
+import { readBuild } from "./ownScript.js";
 import { regionOf } from "./region.js";
 import { namesViews } from "./navigateRules.js";
 import { viewsOf } from "./navigateView.js";

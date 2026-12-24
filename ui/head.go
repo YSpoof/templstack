@@ -275,8 +275,8 @@ func scanHeadIn(doc []byte) (s headScan) {
 	// Lower case for A to Z only, into a copy of the same length: every
 	// position found in lower is a position in doc. bytes.ToLower would
 	// change the length of non-ASCII text and of invalid UTF-8.
-	lower := asciiLower(doc)
-	hasHead := bytes.Contains(lower, []byte("<head"))
+	lower := string(asciiLower(doc))
+	hasHead := strings.Contains(lower, "<head")
 	var out bytes.Buffer
 	inHead := false
 	unreadable := func() headScan { return headScan{found: inHead || hasHead} }
@@ -357,13 +357,13 @@ func scanHeadIn(doc []byte) (s headScan) {
 // nonElement returns the length of the comment, declaration or processing
 // instruction that rest, in lower case, starts with, 0 when it starts with
 // none; ok is false for one that is not closed.
-func nonElement(rest []byte) (n int, ok bool) {
+func nonElement(rest string) (n int, ok bool) {
 	switch {
-	case bytes.HasPrefix(rest, []byte("<!--")):
-		end := bytes.Index(rest[4:], []byte("-->"))
-		return 4 + end + 3, end >= 0
-	case bytes.HasPrefix(rest, []byte("<!")), bytes.HasPrefix(rest, []byte("<?")):
-		end := bytes.IndexByte(rest, '>')
+	case strings.HasPrefix(rest, "<!--"):
+		_, n, ok = render.CommentAt(rest)
+		return n, ok
+	case strings.HasPrefix(rest, "<!"), strings.HasPrefix(rest, "<?"):
+		end := strings.IndexByte(rest, '>')
 		return end + 1, end >= 0
 	}
 	return 0, true
@@ -374,21 +374,18 @@ func nonElement(rest []byte) (n int, ok bool) {
 // end tag; ok is false when it is not closed. A template's content ends at
 // the end tag that matches it: nested templates count, and comments and raw
 // text inside it are skipped, so a </template> there does not end it.
-func contentEnd(doc, lower []byte, t tag) (close, after int, ok bool) {
+func contentEnd(doc []byte, lower string, t tag) (close, after int, ok bool) {
 	if t.name != "template" {
-		close := bytes.Index(lower[t.end:], []byte("</"+t.name))
-		if close < 0 {
+		n := render.RawTextEnd(lower[t.end:], t.name)
+		if n < 0 {
 			return 0, 0, false
 		}
-		closeEnd := bytes.IndexByte(lower[t.end+close:], '>')
-		if closeEnd < 0 {
-			return 0, 0, false
-		}
-		return t.end + close, t.end + close + closeEnd + 1, true
+		end, ok := scanTag(doc, lower, t.end+n)
+		return t.end + n, end.end, ok
 	}
 	depth := 1
 	for i := t.end; ; {
-		j := bytes.IndexByte(lower[i:], '<')
+		j := strings.IndexByte(lower[i:], '<')
 		if j < 0 {
 			return 0, 0, false
 		}
@@ -544,7 +541,7 @@ func (t tag) text(doc []byte, i int) []byte {
 
 // scanTag reads the tag that starts at doc[i], '<'; ok is false for a tag
 // without its '>'.
-func scanTag(doc, lower []byte, i int) (t tag, ok bool) {
+func scanTag(doc []byte, lower string, i int) (t tag, ok bool) {
 	j := i + 1
 	if j < len(doc) && doc[j] == '/' {
 		t.closing = true
@@ -554,7 +551,7 @@ func scanTag(doc, lower []byte, i int) (t tag, ok bool) {
 	for j < len(doc) && !isSpaceByte(doc[j]) && doc[j] != '>' && doc[j] != '/' {
 		j++
 	}
-	t.name = string(lower[start:j])
+	t.name = lower[start:j]
 	for j < len(doc) {
 		switch c := doc[j]; {
 		case c == '>':
@@ -564,11 +561,13 @@ func scanTag(doc, lower []byte, i int) (t tag, ok bool) {
 			j++
 		default:
 			// An attribute: name, then = and a value, quoted or not.
+			// An "=" where the name starts is its first character.
 			attrStart := j
+			j++
 			for j < len(doc) && !isSpaceByte(doc[j]) && doc[j] != '=' && doc[j] != '>' && doc[j] != '/' {
 				j++
 			}
-			a := attr{name: string(lower[attrStart:j]), valueStart: -1}
+			a := attr{name: lower[attrStart:j], valueStart: -1}
 			k := j
 			for k < len(doc) && isSpaceByte(doc[k]) {
 				k++

@@ -247,7 +247,7 @@ const parseDescriptors = (entries) => {
 
 /**
  * parseOutcome reads member o, the failed submission the page shows (the
- * answer to a submission in place holds it too, form.js answerOf): at
+ * answer to a submission in place holds it too, formExchange.js answerOf): at
  * most one [NAME, KEY, TEXTS, INPUT], TEXTS an object of arrays of strings
  * by field path, INPUT an encoded value or null. It returns { name, key,
  * texts, input }, or null without one.

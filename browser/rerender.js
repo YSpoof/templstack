@@ -6,7 +6,7 @@ import { insertBefore, nextSibling, parentNode, removeChild } from "./dom.js";
 import { morph } from "./morph.js";
 import { focusIn, restoreFocus } from "./shardRequest.js";
 import { createOwner } from "./reactive.js";
-import { check } from "./wire.js";
+import { check } from "./wireValues.js";
 
 /**
  * between returns the nodes between two comments, or null when end is no

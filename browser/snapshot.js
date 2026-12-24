@@ -13,7 +13,7 @@ import { get, has } from "./dom.js";
 import { pendingWrites } from "./handlers.js";
 import { sameValue } from "./reactive.js";
 import { reportOnce, settledOf, stateSignals } from "./urlState.js";
-import { decodeValue, encodeValue, parseValueType } from "./wire.js";
+import { decodeValue, encodeValue, parseValueType } from "./wireValues.js";
 
 /**
  * snapshotBytes is the longest record, in characters of its JSON text;

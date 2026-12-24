@@ -244,7 +244,7 @@ navigation replaces begins or ends. The frame digest (`data-templstack-frame`)
 leaves the token and the nonce out and covers the layouts' output and their
 signals' values: a layout that renders anything else for the next page (another
 visitor's name after a sign-in) gives another digest, and the body is replaced.
-[`internal/render/token.go`, `ui/render.go`, `browser/bind.js`, `browser/signalTable.js`]
+[`internal/render/token.go`, `ui/render.go`, `browser/bind.js`, `browser/ownScript.js`, `browser/signalTable.js`]
 
 Your job:
 - never write the token where a visitor's content can read it, and never serve

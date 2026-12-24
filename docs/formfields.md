@@ -246,14 +246,69 @@ gives `""` for it in every form of the type. A multi-step form that carried a
 password on in a hidden input from `f.Values` or `ui.Again` must keep it on
 the server (a session) instead.
 
-- An input there whose name or type generation cannot read (a computed name,
-  attributes passed in) may be a password's: a note names it, and the 422
-  page of every form of that input type carries no values for the browser
-  (member `o`), which renders the initial ones again. In place the answer
-  still carries them, without that field: the runtime sees the control
-  itself and names it with the submission.
+- An input there whose name or type generation cannot read may be a
+  password's: a note names it, and no form of that input type sends its
+  values with a 422 page (member `o`). What a visitor sees: after a failed
+  submission sent as a document, as before the runtime started, the HTML of
+  the page shows what was typed, but what the browser then renders itself
+  from `f.Values` or `f.Field` shows the form's initial values. In place the
+  answer still carries the values, without that field: the runtime sees the
+  control itself and names it with the submission.
+- Generation reads a type written as a constant, by `if` attributes in the
+  tag, by an expression (`type={ kind() }`) and by the attributes spread
+  there, `{ templ.Attributes{"type": kind()}... }`, and follows each to every
+  value it may have: a function or method of the same package whose every
+  `return` it can read; a local variable, through all its assignments in the
+  template or the function; a parameter of a component called in the form,
+  to the argument; and for the attributes also a local variable that holds
+  them, with the keys added to it (`attrs["type"] = "date"`), and a function
+  of the package that returns such a literal. If no value is `password`, the
+  input is an ordinary one: no note, and its form's values travel. If one is,
+  the input is a password input, and its constant name is registered.
+  Character references in a constant attribute (`type="&#112;assword"`) are
+  read as the browser reads them.
+  Attributes read so that hold no `type` leave the tag's own in force; an
+  input without one is a text input.
+- Generation cannot read a type that comes from another package's function,
+  a parameter of a Go function, a package variable, a field, a function that
+  calls itself or names its result, a value computed at run time (`s + "x"`,
+  a signal's), a variable whose address is taken or that a `range` sets,
+  attributes passed to a component, `templ.OrderedAttributes`, or a map that
+  another variable or function also holds (`maps.Clone(attrs)`,
+  `fill(attrs)`). A name is read as a constant, as `f.Name` with constant
+  parts, or through a component's parameter.
+- Nor can it read a type, or a name, that another build or the browser may
+  change, and it withholds then too: a value of a string type of your own
+  (`type Kind string`), whose `String` method templ prints; attributes of
+  another map type than `templ.Attributes`, which lists its own; a function
+  or a constant of a file that only some builds compile (`//go:build`,
+  `kind_linux.go`), and a constant of another package declared from other
+  constants; a `type` bound to a signal (`{ Attr("type", s.Get())... }`),
+  also after a constant one, unless that is `password`, which registers the
+  name as before; and a parameter of a component that renders itself,
+  directly, as a value or through other functions of the package. Where it
+  still sees `password` in such a place, it registers each name it sees for
+  the input too, and the values stay withheld. For a component that renders
+  itself it looks at the call in the form and at the calls by which the
+  component reaches itself: `@row("text", 1)` registers the name when `row`
+  itself calls `@row("password", n-1)`.
+- Of a type declared per build (`type look = lookA` in one constrained file,
+  `lookB` in another) generation reads the methods of the machine it runs on:
+  another build may give another `type`. Write such an input's `type` as a
+  constant, or name the field in `ui.Sensitive`.
+- The first `name` and the first `type` of a tag count, as in the browser:
+  attributes in the order written, those of a `templ.Attributes` sorted by
+  key, `f.Field`'s `name` where you spread it. Attributes that generation
+  cannot read may carry a `name` or a `type`: write them after the input's
+  own `type`, and after its own `name` or `f.Field`.
+- The registration is generated code: after you edit a function, a constant
+  or a component that generation follows, run `templstack generate` again. A
+  plain `go build` keeps what the last run registered.
 - Generation cannot read a password input in raw HTML (`templ.Raw`), in a
-  component of another package or a method component, in children passed to a
+  component of another package (generation does not walk one the form
+  places) or a method component, in a component the form
+  renders as a value (`@c`, a variable or a parameter), in what another build
+  compiles in place of a component's file, in children passed to a
   component that writes the `<form>` itself, or in a shard placed inside the
   form; and it cannot register one of a form whose input type the generated
   code cannot name, which a note tells. For those the server looks for
@@ -270,12 +325,38 @@ the server (a session) instead.
 
 The page is searched form by form: a password input withholds its field
 from the form it stands in, not from another form of the page with a text
-control of that name; one outside every form counts for all.
+control of that name; one outside every form counts for all. Where a browser
+may read the page's forms otherwise than the search does, every password
+input of the page counts for every form: a `<form>` never closed or inside
+another, a form's tag or a `<template>` in an `<svg>`, a `<math>` or a
+`<select>`, HTML or a CDATA section in an `<svg>` or a `<math>`, a `<script>`
+tag after a `<!--` in a script's text, a tag cut short, by the end of the
+page or of the element around it, a form's or a formatting element's end tag
+that closes across other open elements (`<form><div></form>`, `<b><p>x</b>`),
+each with the content of a `<noscript>` or without it. Inside a form, a
+formatting element (`<a>`, `<b>`, `<i>`, `<code>`, ...), an `<svg>` or a
+`<math>` the search wants every element closed in order, so these count as
+well: an end tag left out or without its start tag (but a `</p>`, `</li>`,
+`</dt>`, `</dd>` or `</option>` may be left out where HTML allows it, in no
+formatting element), a form in a formatting element, a formatting element in
+another of its name (`<b><b>`), and more than 512 open elements. Anywhere in
+the page an `<object>`, `<applet>` or `<marquee>` counts, and so does a table's
+cell or caption in a `<template>`: a browser may open a formatting element
+before one again later, around another form. A text field of the same name in
+another form is then blank after a 422 where the browser renders it.
+
+A page with more than eight elements such as `<style>`, `<title>` or
+`<textarea>` each inside the one before, where a browser reads their text as
+markup (in an `<svg>`, or in a page as above), is not searched to its end: it
+then carries no submitted values for the browser at all, and `f.Values` is
+empty there. The controls the server wrote still show what was sent.
 
 In development the server logs, once per form, the fields whose text a 422
 page carries for the browser though the page renders no control for them
 (`the submitted value of Pin travels to the browser though the page renders
-no control for it: if it is a secret, name it in ui.Sensitive`).
+no control for it: if it is a secret, name it in ui.Sensitive`). On a page
+where every password input counts for every form, so does every control: a
+field that another form of the page names is then not logged.
 
 After a 422, a control of a sensitive field (`ui.Sensitive`,
 `docs/forms.md`) and every password input shows what its author wrote,

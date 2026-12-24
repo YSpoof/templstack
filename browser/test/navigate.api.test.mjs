@@ -7,7 +7,7 @@ import { setImmediate as settle } from "node:timers/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { install } from "../navigate.js";
 import { createPages } from "../navigatePage.js";
-import { runtimeUrl } from "../bind.js";
+import { runtimeUrl } from "../ownScript.js";
 import { link, origin, page, setup, tokens } from "./navigateApiFake.mjs";
 import { fakeObservers } from "./prefetchFake.mjs";
 import { start } from "./testStart.mjs";

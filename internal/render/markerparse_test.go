@@ -389,3 +389,49 @@ func TestServerEvents(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// A tag ends as the HTML parser ends it: at the first ">" outside a value
+// in quotes, which only the "=" of an attribute's name opens.
+func TestTagEnd(t *testing.T) {
+	for _, tag := range []string{
+		`<p>`, `</p>`, `<p a>`, `<p a="x>y">`, `<p a='x>"y'>`, `<p a = "x>y">`, `<p a="x"b="y>z">`, `<br/a="x>y"/>`, `</p a="x>y">`,
+		`<p =">`, `<p a==">`, `<p a=b=">`, `<p a=b/=">`, `<p="x>`, `<p a">`, `<p "a>`, `<p a=>`, `<p/=">`, `</p =">`, `<p a b=c">`,
+	} {
+		if got := tagEnd(tag + `x">'>`); got != len(tag) {
+			t.Errorf("%s: %d, want %d", tag, got, len(tag))
+		}
+	}
+	for _, open := range []string{`<p`, `<p a="x>`, `<p a='x">`} {
+		if got := tagEnd(open); got != len(open) {
+			t.Errorf("%s: %d, want all of it", open, got)
+		}
+	}
+}
+
+// attributes reads a start tag's attributes as the HTML tokenizer does, a
+// repeated one each time: tagAttributes takes the first.
+func TestAttributes(t *testing.T) {
+	for tag, want := range map[string][]string{
+		`<p>`: nil, `<p/>`: nil, `<p / / >`: nil,
+		// No value, white space around "=", a "/" between attributes.
+		`<p a>`: {"a", ""}, `<p a b/>`: {"a", "", "b", ""}, "<p\ta\n=\f\"x\"\rb>": {"a", `"x"`, "b", ""}, `<p a= >`: {"a", ""},
+		`<p/a=1/b/=2>`: {"a", "1/b/=2"}, `<p/a/b="1"/c>`: {"a", "", "b", `"1"`, "c", ""}, `<p a="1"b='2'c>`: {"a", `"1"`, "b", "'2'", "c", ""},
+		// An unquoted value ends at white space or ">", a quoted one at its quote.
+		`<p a=/x/ b>`: {"a", "/x/", "b", ""}, `<p a=b"c'd=e<f>`: {"a", `b"c'd=e<f`}, `<p a="b>'c" d='"'>`: {"a", `"b>'c"`, "d", `'"'`}, `<p a=b">`: {"a", `b"`},
+		// A quote or "<" in a name, NUL and other control bytes are part of it.
+		`<p "a"=b 'c <d>`: {`"a"`, "b", "'c", "", "<d", ""}, "<p a\x00=1 \x0bb\x01=2>": {"a\x00", "1", "\x0bb\x01", "2"}, "<p\x0ba=1 b>": {"b", ""},
+		// Names as written, each time.
+		`<P A=1 a=2>`: {"A", "1", "a", "2"},
+		// An "=" where a name starts is part of it.
+		`<p =a=1>`: {"=a", "1"}, `<p =>`: {"=", ""}, `<p = a>`: {"=", "", "a", ""}, `<p ==a>`: {"=", "a"}, `<p === b>`: {"=", "=", "b", ""},
+		`<p a="1"=b=2>`: {"a", `"1"`, "=b", "2"}, `<p a/=b>`: {"a", "", "=b", ""}, `<p =">`: {`="`, ""}, `<p a==b>`: {"a", "=b"},
+	} {
+		var got []string
+		for _, a := range attributes(tag) {
+			got = append(got, a.name, a.value)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", tag, got, want)
+		}
+	}
+}

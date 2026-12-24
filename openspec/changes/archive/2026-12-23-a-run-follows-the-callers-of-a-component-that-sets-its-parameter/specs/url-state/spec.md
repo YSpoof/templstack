@@ -1,0 +1,312 @@
+## ADDED Requirements
+
+### Requirement: A run follows a signal parameter into the other packages it generates
+A run of `templstack generate` SHALL judge each call that a package it
+generates makes of a component, a method of a type that is one included, or of
+a Go function of another package that sets a signal parameter while it renders,
+directly or through what it calls, as it judges such a call inside one package,
+when that package holds templates and is of the caller's module, or the run
+generated it before the call is read: a signal of
+URL state given there, or an argument of a shard, SHALL be refused at the call,
+and a `State` given SHALL NOT be. A package of the module that the run was not
+given SHALL be generated in memory where a call needs to know what it sets; it
+SHALL NOT warn, and the calls it holds SHALL count for no warning. The error SHALL be that of requirement "No
+template sets URL state while it renders" or "A shard does not set its
+arguments while it renders", `NAME` being the call as written, followed by
+` (it sets PARAM at FILE:LINE:COL)`, `PARAM` being the parameter of the callee
+and the place that of a `Set` it reaches, from its module's root. Where the
+callee reaches more than one `Set`, one SHALL be named, the same on every run.
+
+A component or a Go function that gives a parameter of its own on to one that
+sets it SHALL be one that sets it too, whatever it returns, judged in turn at
+its own calls, also through unexported components and through any number of
+packages. The output SHALL NOT depend on the order in which the
+packages are given: a run reads them in the order of their directories' names,
+but for a package after those it imports in its own module. What a function sets SHALL be found once, so that functions
+that call one another many times over, across packages, do not multiply the
+work. A callee of a package without templates, a callee of another module that the
+run does not generate and a method called through an interface SHALL NOT be
+followed, nor SHALL a signal in a struct changed through a pointer. An import
+of another module does not order a run: a call read before the run generated
+its callee's package, of another module, SHALL NOT be judged, also one that
+gives URL state, and SHALL count as not checked (requirement "The generator
+warns of an exported component that sets its parameter"). Where generation does
+not judge a call, the server panics when it sets URL state or a shard's
+argument while it renders (requirements "A Set of URL state on the server panics" and "A shard
+does not set its arguments while it renders").
+
+A component may so tell the ones rendered after it: the page, or the component
+that places them, declares a `State` and gives it to them, and one sets it
+while it renders. What is rendered after the `Set` reads the value set; what
+was rendered before it shows the earlier value, and the browser starts from the
+value the render first wrote (`page-rendering`, "The table holds the value the
+render first wrote"). As a `{{ }}` statement uses such a `State`, a navigation
+that changes a render key starts it again from its seed (requirement "The
+page's State is kept across a navigation that changes a render key"), and the
+render sets it again.
+
+#### Scenario: Callers that give a State
+- **WHEN** the page of `app` declares two `State` and gives them to `models.Dialogs`, to `machines.DialogsAfter`, which reads one and sets the other, and to `passes.Section`, which gives its parameter to an unexported component that calls `models.Dialogs` and to the Go function `models.Reset`, and the four packages are given in three orders
+- **THEN** each run succeeds and prints nothing (`cmd/templstack` `TestSetCallersGiveState`, `testdata/setcallers`)
+
+#### Scenario: Callers that give URL state
+- **WHEN** a page of another package gives a `QueryFlag` to `models.Dialogs`, to `passes.Section`, to `machines.DialogsAfter`, whose other parameter it sets and is given a `State`, and to a component of its own that gives it to `models.Dialogs`, and gives a `Query` to the Go function `models.Reset`, the packages given in two orders
+- **THEN** each run fails with the same text: one error at each call that gives URL state to a parameter that is set, `DialogsAfter` only reading it, as `refused/refused.templ:18:3: passes.Section("far", open) writes URL state, the key "open", while the template renders: … (it sets open at cmd/templstack/testdata/setcallers/models/reset.go:6:43)`; the error at the call in the page's own component, whose key the page declares, holds ` (declared at refused.templ:14:13)` (`cmd/templstack` `TestSetCallersRefused`)
+
+#### Scenario: A method that is a component
+- **WHEN** a page of `app` calls `k.Tell(q)`, `Tell` being a component that is a method of the type `kit.Theme` and sets its parameter, `q` a `QueryFlag`, and calls `kit.Tell(s)`, `s` a `State`
+- **THEN** generation fails at `app/app.templ:15:3` alone, `k.Tell(q) writes URL state`, naming the `Set` at `kit/kit.templ:12:5`; `kit` generated alone warns at `kit.Tell` and at the method (`cmd/templstack` `TestSetMethodComponent`)
+
+#### Scenario: A function that passes its parameter on
+- **WHEN** the exported `lib.Sections`, which returns a `[]templ.Component`, gives its parameter to `kit.Tell` and to a component of `lib` that sets it, the function `both` of `app`, which returns a component and an error, gives its own to such a component, and `app` calls both functions
+- **THEN** given a `State` the run succeeds and says nothing of a set, and given a `QueryFlag` it fails with `app/app.templ:16:20: lib.Sections(q) writes URL state` and `app/app.templ:19:13: both(q) writes URL state` (`cmd/templstack` `TestSetThroughAFunction`)
+
+#### Scenario: A run not given the callee's package
+- **WHEN** a run is given only `app`, which gives a `State` to `kit.Tell`, or only `reset` or `app`, which give a `QueryFlag` to `kit.Reset` and `kit.Tell`, `kit` being a package of the module whose generated files are on disk
+- **THEN** the run with the `State` succeeds with no warning, also none of the components of `kit`, and each run with the `QueryFlag` fails at each of its calls, as `reset/reset.templ:14:5: kit.Reset(q) writes URL state` (`cmd/templstack` `TestSetCallersPartialRun`)
+
+#### Scenario: A chain of packages
+- **WHEN** four packages each hold 24 Go functions that call the next twice, the last of each those of the next package and the last of all `p.Set(1)`, and a template gives `Query(ctx, "q", 1)` to the first
+- **THEN** generation ends, within a minute, refusing that call at `top/top.templ:10:5` and naming the `Set` of the last package (`cmd/templstack` `TestSetCallersReadOnce`)
+
+## MODIFIED Requirements
+
+### Requirement: No template sets URL state while it renders
+`templstack generate` SHALL refuse each call of `Set` or `SetOptimistic` of a
+signal of URL state (`Query`, `QueryFlag`, a handle's `Use`) that a template
+runs while it renders, whatever the template is: a universal page, a page
+marked `//templstack:server`, a layout, an error page, a shard or a component.
+The address does not follow such a write, so a document load would show the
+value written and a navigation in place to the same address the address's
+value. A call runs while the template renders when it stands in the template's
+own code (a statement, a block, a loop, the children of a component) or in a
+function literal that the render calls, written in the call or held in a local
+variable. Every Go function of a package that holds templates SHALL be judged
+as such code, whatever it returns and whether or not a template calls it; a
+function literal that nothing followed calls, one that the function returns
+included, SHALL NOT be, as it may be a handler. A call in a function literal the browser runs (a handler, an
+`Effect`'s function) SHALL NOT be refused, nor a `Set` of a signal that is not
+URL state. The signal SHALL be followed through the variables of the package's
+templates, aliases included, and through the parameters of the
+components and the shards of the package it is given to, at any depth, through
+a Go function of the package that sets the parameter it is given to, itself or
+through another, a component included, whatever the function returns, and
+through a field of a struct held in a variable, when the
+same function gives the field the signal in the struct's literal or by an
+assignment. A `Set` SHALL be refused where it is written, by every value its
+signal may be given in the package, whatever condition decides at run time that
+it runs. The signal SHALL also be followed into the components and the Go
+functions of other packages that a run generates (requirement "A run follows a signal parameter into the other packages it
+generates").
+
+The error SHALL stand at the call and read `NAME writes URL state, the key
+"KEY"PLACE, while the template renders: the address would not follow, and a
+navigation in place to it would show another page than a load of it; LOCAL, or
+redirect to the corrected address: @ui.Redirect(to) in a page marked
+//templstack:server, a layout, an error page or a shard, cx.Redirect(to) in a
+resource`, LOCAL being `clamp into a local, as {{ n := min(p.Get(), last) }},
+and render from n` for a signal of a number and `compute a local from its value
+and render from that` for any other, NAME being the method as written (`p.Set`,
+`QueryFlag(ctx, "alone").Set`) and PLACE ` (declared at FILE:LINE:COL)` when
+the key is declared outside the template or function of the call, else nothing. The error
+for a call in a literal that the render calls SHALL end with ` (it runs from
+USE at FILE:LINE:COL)`, USE being the call that runs it. The error for a Go
+function that sets its parameter SHALL stand at the call, NAME
+being the call as written, and hold ` (it sets PARAM at FILE:LINE:COL)` at its
+end, the first in the order of the source, the same on every run. The `FILE` of
+a `Set` named so is the file's name when the file is in the directory of the
+package of the call, else its path from its module's root. Each function
+SHALL be read once, however many calls lead to it.
+
+The signal SHALL NOT be followed into a component or a Go function of a package
+without templates, or of another module that the run has not generated when the
+call is read, into a method called through an interface, through a struct
+changed through a pointer, a struct passed on to another function, a method value (`f := p.Set`), a function
+literal given to a helper, which may keep it as a handler, or a shard whose
+declaration the generator cannot read: a `Set` made there is not refused, and
+the server panics.
+
+#### Scenario: A Go function that returns no component
+- **WHEN** a Go function of `app` that returns `[]templ.Component` declares URL state with `QueryFlag`, `Query` or a handle's `Use` and gives it to `lib.Sections`, which gives it on to the setter `kit.Tell`, or to a function of its own package that does, and a Go function that returns an `int` gives a `QueryFlag` to `kit.Reset`, which sets it
+- **THEN** generation fails at each such call, as `app/rows.go:11:85: lib.Sections(q) writes URL state` and `app/rows.go:11:39: kit.Reset(QueryFlag(ctx, "q")) writes URL state`; a `State` given so, and a function that only returns a literal calling `kit.Reset` with a `QueryFlag`, are not refused and warn of nothing (`cmd/templstack` `TestSetInAGoFunction`)
+
+#### Scenario: Every kind of template
+- **WHEN** a page marked `//templstack:server` sets `p`, `Query(ctx, "page", 1)`, in a statement, in an `if` block and in the children of a layout call, and a key declared in a `for` body there; a universal page sets the `QueryFlag` `open`, sets `QueryFlag(ctx, "alone")` without a local, and calls `SetOptimistic` on an alias of `open`; and an error page and a layout, both marked `//templstack:server`, each set the signal of a shared handle's `Use`
+- **THEN** generation fails with the message above once at each of these calls, as `page.templ:17:3: p.Set writes URL state, the key "page", while the template renders: …` and `page.templ:40:5: alias.SetOptimistic writes URL state, the key "open", while the template renders: …` (`internal/templgen` `TestErrors` case `urlstateset`, `testdata/errors/urlstateset/errors`)
+
+#### Scenario: A literal the render calls
+- **WHEN** a template declares `{{ reset := func() { p.Set(1) } }}` and calls `{{ reset() }}`, calls `{{ func() { p.Set(3) }() }}` in place, and gives a literal `later` that sets `p` to `on.Click` alone
+- **THEN** the first two are refused, their errors ending with `(it runs from reset() at page.templ:56:5)` and `(it runs from (func() literal)() at page.templ:57:5)`, and `later` is not (`TestErrors` case `urlstateset`: `Runs`)
+
+#### Scenario: A component's parameter, two templates away
+- **WHEN** a page gives `Query(ctx, "given", 1)` in an `if` block to `Middle`, which passes it to `Inner`, which calls `n.Set(1)` in a statement
+- **THEN** generation fails with `page.templ:75:5: n.Set writes URL state, the key "given" (declared at page.templ:64:10), while the template renders: …` (`TestErrors` case `urlstateset`: `Given`)
+
+#### Scenario: A Go function that sets its parameter
+- **WHEN** a page gives `Query(ctx, "called", 1)` to the Go functions `clampPage(p, last)`, which sets it through a local, and `clamped(last, p)`, which gives it to `clampPage`, and the components written in Go `GoPager(p)` and `writer(p)` set their parameter in the function and in the `templ.ComponentFunc` they return; it also gives a `State` to `clampPage` and the key to `reads`, which only reads it
+- **THEN** the two calls are refused in the template, ending with ` (it sets p at handles.go:LINE:COL)`, the two components at their `Set` in the Go file, and the calls with a `State` and of `reads` are not (`TestErrors` case `urlstateset`: `Calls`)
+
+#### Scenario: Functions that call one another many times over
+- **WHEN** a template calls a chain of 24 functions that each call the next twice, with a key and without one, gives the key to `first`, which reaches a `Set` through two more functions, the last given it twice, to one of a pair of functions that call each other, and to a generic function, and also calls a function that returns a handler setting it and the method `Set` of a struct's field that is no signal
+- **THEN** generation ends within two seconds, refuses `first(p)`, `even(p, 4)` and both calls of the generic function, with the same words on 20 more runs, and nothing else (`internal/templgen` `TestRenderSetReadsAFunctionOnce`, `TestErrors` case `urlstatesetdeep`)
+
+#### Scenario: A struct's field
+- **WHEN** a template holds a key in a field of a local struct, given by name, by position or by an assignment, and calls `named.Page.Set(1)`, and another component that is given the struct sets the same field
+- **THEN** each `Set` in the first template is refused, one of a field that holds a `State` is not, nor the one in the other component (`TestErrors` case `urlstateset`: `Fields`, `taken`)
+
+#### Scenario: A shard's argument
+- **WHEN** a page gives `Query(ctx, "shard", 1)` to a shard of the package whose component calls `page.Set(1)` in a statement, and another component that no signal is given to does the same with its parameter
+- **THEN** generation fails with `shard.templ:16:5: page.Set writes URL state, the key "shard" (declared at shard.templ:10:10), while the template renders: …`, and the other component is not reported (`TestErrors` case `urlstateset`, `testdata/errors/urlstateset/shard.templ`)
+
+#### Scenario: Handlers, an Effect and a State
+- **WHEN** a template sets URL state in `on.Click` handlers, one in the children of a layout call, one with `SetOptimistic`, and in an `Effect`'s function, and sets a `State` while it renders, also through a component's parameter
+- **THEN** none of these calls is reported (`TestErrors` case `urlstateset`: `Allowed`, `plainly`)
+
+### Requirement: The generator warns of an exported component that sets its parameter
+`templstack generate` SHALL warn at each `Set` or `SetOptimistic` that runs
+while a component renders and whose signal may be a parameter of an exported
+component, or of an exported Go function that returns a `templ.Component`, of a
+package other than `main`, unless the call is refused, or other packages of the
+run call that component and each of those calls is checked: a caller that is not
+known may give URL state, or an argument of a shard, and that render panics. A
+call is checked when each signal it gives to a parameter that is set is followed
+to where a function of package `rx` makes it, one that does not declare URL
+state, through variables, the fields of a struct made where it is read and the
+parameters of the calling package's components and Go functions, or to a
+parameter of an exported component or of a shard's component, whose own calls
+are judged. Through an exported Go function that returns no component it is
+checked only when that function has calls and they are checked too. These SHALL
+NOT count as checked: an element; a variable of a loop; what a helper or a
+function value returns; a field of a struct that is a parameter or a receiver,
+or that is also given a value other than a struct literal; a call of a setter,
+or of a component or function that gives its parameter to one, that is also
+used as a value (not one only written in parentheses), whose calls through the
+value are not seen; URL state given in a function literal that nothing followed
+calls; and a call read before the run generated its callee's package. Where one `Set` is reached through several
+exported components, there SHALL be one warning at it, left out only when the
+calls of each are so checked, naming the first of them whose calls are not. A call of a
+component or a Go function of another package that sets its parameter, given
+such a parameter, warns as a `Set` does, at the call.
+The signal is followed as an error's is, so the warning stands where the `Set`
+is written, also in an unexported component the exported one gives its
+parameter to. The warning SHALL read `NAME runs while the template renders, on a
+parameter of COMPONENT, which other packages may call: a caller that gives URL
+state, or an argument of a shard, fails the render (a panic); ` with the two ways
+out of the error and `, or unexport the component if only this package uses it; not
+said when other packages generated in the same run call it and each of their
+calls is checked`.
+A component that no exported one gives its parameter to SHALL
+NOT warn. A run SHALL print these warnings once every package is generated, a
+caller being possibly in any of them, and SHALL print none of them when a
+package failed, which may hold a caller. It SHALL warn only of the packages it
+was given, and count only the calls in them. A package generated alone has no caller in another package: its
+exported components warn. A call of a method
+through an interface, one in a package without templates, one of another
+module's package that the run does not generate and a struct changed through a
+pointer are not seen: they do not by themselves keep a warning, and the
+render's panic is what is left.
+
+#### Scenario: A kit's pager
+- **WHEN** a package with no URL state exports `Pager(p Signal[int], last int)`, which calls `p.Set(last)` in a statement and `p.Set(1)` in a handler, `GoPager`, the same written in Go, and `Outer`, which gives its parameter to the unexported `inner` and to the Go function `closeIt`, both of which set it
+- **THEN** generation succeeds with one warning at each of these four render-time calls and none at the handler's; an unexported component that sets a `State` it is given has none, nor has an exported component of a package `main` (`internal/templgen` `TestRenderSetWarnings`, `testdata/renderset`)
+
+#### Scenario: A package generated alone
+- **WHEN** a run generates only `models`, whose exported `Dialogs(open Signal[bool])` calls `open.Set` while it renders
+- **THEN** generation succeeds with the one warning at `models/models.templ:12:5`, naming `Dialogs` (`cmd/templstack` `TestSetCallersUnknown`, `testdata/setcallers`)
+
+#### Scenario: A component that no other package calls
+- **WHEN** a run generates `models` and `unused`, in either order, also with `app`, `machines` and `passes`, `unused` exporting `Alone`, which sets its parameter and that no package calls, and `Wrap`, which gives its parameter to `models.Dialogs` and that only its own package calls
+- **THEN** generation succeeds with a warning at `unused/unused.templ:10:5`, naming `Alone`, and one at `unused/unused.templ:16:3`, reading `models.Dialogs(open) runs while the template renders, on a parameter of Wrap, …` and ending with the place of the `Set`, ` (it sets open at cmd/templstack/testdata/setcallers/models/models.templ:12:5)`, and none at the `Set` of `Dialogs`, which `Wrap` calls (`cmd/templstack` `TestSetCallersUnknown`)
+
+#### Scenario: Calls that are checked
+- **WHEN** a run generates `app` and `kit`, `app` giving `kit.Tell` a `State` (case `a State`), a `State` through a variable (`a State through a variable`), a `LocalStorage` signal (`a stored value`) or a field of a struct that the template makes (`a field of a struct made here`) or what a stored handle's `Use` returns (`a stored handle`), and giving the method `kit.Theme{}.Tell` a `State`
+- **THEN** generation succeeds with no warning (`cmd/templstack` `TestSetJudgedCalls`)
+
+#### Scenario: A call that cannot be followed
+- **WHEN** the page of that run gives `kit.Tell` a field of a struct it was passed (`a field of a struct passed on`), an element of a slice (`an element`), the variable of a loop (`a variable of a loop`), what a helper returns (`what a helper returns`, `one of two results`), what a function literal called there returns (`what a function value returns`), or a `State` in one call and an element in another (`one followed and one not`)
+- **THEN** generation succeeds with the warning at `kit/kit.templ:6:5`, of `Tell`, alone (`cmd/templstack` `TestSetJudgedCalls`)
+
+#### Scenario: A signal passed on to the call
+- **WHEN** the signal reaches `kit.Tell` through an unexported component or an unexported Go function that returns components, given a `State` (cases `through a component`, `through a function`) or an element (`not followed through a component`, `not followed through a function`), or through such a function that nothing calls (`a function nobody calls`)
+- **THEN** the two with a `State` warn of nothing and the other three warn of `Tell` at `kit/kit.templ:6:5` (`cmd/templstack` `TestSetJudgedCalls`)
+
+#### Scenario: Packages of several modules
+- **WHEN** a run is given `kit` and packages of other modules that call `kit.Tell`, one in the directory `another`, read before `kit`, one in `later`, read after it, giving it a `State` or a `QueryFlag`
+- **THEN** a `State` given in `another` leaves the warnings at `Tell` and at the method `Theme.Tell` of `kit`, and in `later` the method's alone; a `QueryFlag` in `another` leaves both warnings and the run succeeds, and in `later` it fails with `later/app.templ:14:3: kit.Tell(q) writes URL state`; with the `QueryFlag` in `another` and a `State` in `later` both warnings stand (`cmd/templstack` `TestSetCallersTwoModules`)
+
+#### Scenario: URL state given where nothing is judged
+- **WHEN** a function literal held in a map of the package, which nothing followed calls, gives `lib.Sections`, which gives it on to `kit.Tell`, a signal of `Query`, `QueryFlag` or a handle's `Use`, or a `State` or a `Snapshot`
+- **THEN** generation succeeds, with the warning at `Tell` for each of the three of URL state and none for the `State` and the `Snapshot` (`cmd/templstack` `TestSetURLStateNotJudged`)
+
+#### Scenario: A setter held as a value
+- **WHEN** beside a checked call, `kit.Tell` is held in a local or a package variable or given as an argument, or an unexported component or a Go function that gives its parameter to `kit.Tell` is held in a local, and the value is called with URL state, or `kit` itself holds `Tell` in an exported variable that `app` calls
+- **THEN** generation succeeds with the warning at `Tell`; a component only called in parentheses is not held, and nothing is warned of `Tell` (`cmd/templstack` `TestSetHeldAsAValue`)
+
+#### Scenario: A field of a struct given another value
+- **WHEN** `kit.Tell` is given a field of a struct that is also assigned another struct, before or after its literal, one of two results, or the variable of a loop, a field of a struct parameter, also one assigned a literal, or the variable of a loop over signals
+- **THEN** generation succeeds with the warning at `Tell`; a struct assigned a second literal warns of nothing (`cmd/templstack` `TestSetFieldOfAReassignedStruct`)
+
+#### Scenario: Calls of a package the run was not given
+- **WHEN** only `lib`, a package of the module, calls `kit.Tell`, with a `State`, and a run is given `kit` and `app`, which imports `lib`, or `lib` too
+- **THEN** the first run warns at `Tell` and the second does not (`cmd/templstack` `TestSetCallersAsideDoNotCount`)
+
+#### Scenario: An exported component that passes its parameter on
+- **WHEN** the exported `lib.Wrap` gives its parameter to `kit.Tell`, and `app` calls `Wrap` with an element of a slice, or with a `State`
+- **THEN** with the element the one warning stands at `lib/lib.templ:9:3`, `kit.Tell(p) runs while the template renders, …`, and none at `Tell`, and with the `State` there is none (`cmd/templstack` `TestSetExportedPasserKeepsItsWarning`)
+
+#### Scenario: One Set reached through several exported components
+- **WHEN** the exported `One` and `Two` of a package give their parameter to an unexported component that sets it, and `app` calls neither, `One` alone with a `State`, both with a `State` in `One` and an element in `Two`, both with a `State`, or both with a `QueryFlag`
+- **THEN** the first three runs each give one warning, at the `Set` (`several/several.templ:14:5`), naming `One` when neither is called and `Two` in the other two; the fourth gives none; and the fifth fails at each of the two calls, `app/app.templ:14:3` and `app/app.templ:15:3` (`cmd/templstack` `TestSetThroughSeveralComponents`)
+
+#### Scenario: A run with a failed package
+- **WHEN** a run generates a package whose exported component sets its parameter and another that fails
+- **THEN** the run fails with the error alone and prints no warning (`cmd/templstack` `TestSetCallersFailedRun`)
+
+### Requirement: A shard does not set its arguments while it renders
+A signal that a shard received as an argument, whatever its kind, SHALL NOT be
+set while the shard renders: a request for the shard alone cannot change the
+page's signal, so the shard would show one value and the page another, and the
+page shown would depend on how it was reached. `templstack generate` SHALL
+refuse a `Set` or `SetOptimistic` of a shard's own signal parameter that runs
+while it renders, followed as URL state is, into other packages too
+(requirement "A run follows a signal parameter into the other packages it
+generates"), with `NAME sets an argument of the
+shard SHARD while the shard renders: a request for the shard alone cannot change
+the page's signal, and the two would show different values; LOCAL, or set the
+signal in an event handler, or in the page before it places the shard`; when the
+signal may be URL state too, the error of URL state stands alone. A
+`NewShard0` to `NewShard3` of a component of another package, one that is
+followed, that sets a signal parameter while it renders, an instance of a generic component
+included, SHALL be refused at the component,
+`NAME` and `SHARD` both being the component as written, with
+` (it sets PARAM at FILE:LINE:COL)` at the end. On the server
+`Set` and `SetOptimistic` of such a signal SHALL panic with `rx.Signal.METHOD: an
+argument of the shard "NAME", set while the shard renders: ` and the same text,
+while the shard's content renders: placed in a page, and in a shard request,
+which rebuilds the signal and is the only render of a shard placed with `Defer`
+or `Lazy`. A `State` the shard declares SHALL still be set, and so SHALL the
+page's signal outside the shard's content.
+
+#### Scenario: The generator refuses it
+- **WHEN** a shard whose arguments no key is given to sets them in statements, with `SetOptimistic`, through a Go function and through a component of the package, a second shard made of a function literal sets its argument, and the first also sets its own `State` and, in a handler, its arguments
+- **THEN** each of the former is refused at its call and none of the latter (`internal/templgen` `TestErrors` case `urlstateset`, `testdata/errors/urlstateset/shard.templ`: `Counter`, `inside`; `handles.go`: `inline`)
+
+#### Scenario: The server panics, in a page and in the shard's request
+- **WHEN** a shard sets its argument in its function, in its render, or through a shard inside it, the argument being URL state or a `State`, and the shard is placed, placed with `Defer` or `Lazy`, and requested
+- **THEN** the page that places it answers 500, the page that defers it 200 with the fallback, and the request 500, the log naming the shard (`ui` `TestShardSetsItsArgument`; `rx` `TestShardArgumentSetWhileRenderingPanics`)
+
+#### Scenario: The page after a shard's panic
+- **WHEN** a component around the shard recovers that panic and then sets the signal, a `State` of the page
+- **THEN** the signal holds the value written (`ui` `TestShardArgumentReleasedAfterAPanic`)
+
+#### Scenario: A shard that clamps into a local
+- **WHEN** a page at `?p=99` places a shard that renders `min(p.Get(), 9)`, and the shard is requested with the value 99
+- **THEN** both show the same content, and so for `?p=3` (`ui` `TestShardReadsItsURLState`)
+
+#### Scenario: A shard of an instance of a generic component
+- **WHEN** `ui.NewShard1` makes a shard of `gen.Dialogs[int]`, of another package, and one of `own[int]`, of its own, each component setting its argument while it renders
+- **THEN** generation fails at `app/app.templ:9:39`, `gen.Dialogs[int] sets an argument of the shard …`, and at the `Set` of `own`, `app/app.templ:13:5` (`cmd/templstack` `TestSetShardOfAnInstance`)
+
+#### Scenario: A component of another package
+- **WHEN** the component `Results` of a shard gives its argument to `models.Dialogs`, which sets it while it renders, and `ui.NewShard1` makes a shard of `models.Dialogs` itself
+- **THEN** generation fails at `refused/refused.templ:31:3` with `models.Dialogs(open) sets an argument of the shard Results while the shard renders: …` and at `refused/shards.go:10:47` with `models.Dialogs sets an argument of the shard models.Dialogs while the shard renders: …`, both ending with ` (it sets open at cmd/templstack/testdata/setcallers/models/models.templ:12:5)` (`cmd/templstack` `TestSetCallersRefused`, `testdata/setcallers/refused`)

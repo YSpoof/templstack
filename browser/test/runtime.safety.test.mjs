@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
 import { captureErrors, start } from "./testStart.mjs";
 import { safeClassName, safeStyleProperty, safeStyleValue } from "../bind.js";
-import { encodeValue, parseValueType } from "../wire.js";
+import { encodeValue, parseValueType } from "../wireValues.js";
 import { comment, fakeFetch, h, makeDocument, svg } from "./fakeDom.mjs";
 
 const marker = (kind, name, ref, payload) => ({ [`data-ts-${ref}`]: `${kind} ${name} ${JSON.stringify(payload)}` });

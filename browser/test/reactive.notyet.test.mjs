@@ -4,7 +4,8 @@
 // error is reported as before.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NotYet, computed, effect, isNotYet, observed, signal } from "../reactive.js";
+import { NotYet, computed, effect, isNotYet, signal } from "../reactive.js";
+import { observed } from "../reactiveReads.js";
 import { comment, h } from "./fakeDom.mjs";
 import { flush } from "./frameworkEventsFake.mjs";
 import { captureErrors } from "./testStart.mjs";

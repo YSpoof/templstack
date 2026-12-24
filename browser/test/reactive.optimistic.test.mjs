@@ -4,7 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { clearLayers, computed, createRun, effect, endRun, readsUnrendered, signal, whenFlushed } from "../reactive.js";
+import { clearLayers, computed, createRun, effect, endRun, signal, whenFlushed } from "../reactive.js";
+import { readsUnrendered } from "../reactiveReads.js";
 
 const table = JSON.parse(readFileSync(new URL("../testdata/optimistic.json", import.meta.url), "utf8"));
 

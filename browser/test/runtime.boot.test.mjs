@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
 import { boot as bootWith } from "../runtime.js";
-import { runtimeUrl } from "../bind.js";
+import { runtimeUrl } from "../ownScript.js";
 import { comment, h, makeDocument, on, testToken, withToken } from "./fakeDom.mjs";
 
 // boot imports a fresh copy of runtime.js with a fake document and resolves

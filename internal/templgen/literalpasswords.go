@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"go/ast"
 	"go/types"
+	"html"
 	"slices"
 	"strconv"
 	"strings"
@@ -46,32 +47,59 @@ func (g *Generator) WithheldValues() ErrorList {
 }
 
 // templateScope is a template literalPasswords reads: the component fn of
-// the file of r, and the call that led to it from up, nil for the one that
-// writes the form.
+// the file of r, with its declaration, and the call that led to it from up,
+// nil for the one that writes the form; or a Go function of the package one
+// of them calls, without a call. known holds, for all of them, what the
+// expressions read so far come from (literaltypes.go), and cycle the
+// parameters followed so far through components that render themselves
+// (cycled).
 type templateScope struct {
-	r    *rewriter
-	fn   *types.Func
-	call *ast.CallExpr
-	up   *templateScope
+	r     *rewriter
+	fn    *types.Func
+	decl  *ast.FuncDecl
+	call  *ast.CallExpr
+	up    *templateScope
+	known map[sourceOf]*sourceList
+	cycle map[*types.Var]bool
 }
 
 // text returns the constant that x, an expression of the template, is: a
-// constant, f.Name with constant parts, or a parameter given one.
+// constant, f.Name with constant parts, or a parameter given one. Without ok
+// it is a guess, "" for none (source).
 func (s *templateScope) text(x ast.Expr) (string, bool) {
 	if x == nil {
 		return "", false
 	}
-	if v, ok := s.r.constString(x); ok {
-		return v, true
+	if v, ok := s.constant(x); ok || v != "" {
+		return v, ok
 	}
 	if v, ok := s.r.namePath(x); ok {
-		return v, true
+		args := ast.Unparen(x).(*ast.CallExpr).Args
+		return v, s.everyBuild(args[0]) && s.everyBuild(args[2])
 	}
-	i := paramIndex(s.r.pkg.Info, s.fn, x)
-	if i < 0 || s.up == nil || !passedAt(s.call, i) {
-		return "", false
+	if up, arg := s.argument(x); up != nil {
+		v, ok := up.text(arg)
+		_, given := s.sources(x)
+		return v, ok && given
 	}
-	return s.up.text(s.call.Args[i])
+	return "", false
+}
+
+// texts returns the constants that x, an expression of the template, may be;
+// false when it may be anything else.
+func (s *templateScope) texts(x ast.Expr) ([]literalText, bool) {
+	list, ok := s.sources(x)
+	var values []literalText
+	for _, src := range list {
+		v := literalText{guess: src.guess}
+		if src.x != nil {
+			var constant bool
+			v.text, constant = src.s.constant(src.x)
+			ok, v.guess = ok && constant, v.guess || !constant
+		}
+		values = append(values, v)
+	}
+	return values, ok
 }
 
 // within reports whether the scope stands in a call of fn.
@@ -96,12 +124,12 @@ func (r *rewriter) literalPasswords(call *ast.CallExpr, fn *types.Func) []passwo
 	add := func(s *templateScope, n *parser.Element, path string) {
 		if !named {
 			if literalNames(formInput(r.pkg.Info.TypeOf(sel.X)), path) {
-				s.r.noteUnregistered(s.r.elementPlace(n), sel.X, path)
+				s.r.noteUnregistered(s.r.elementPlace(n), sel.X, path, fn)
 			}
 			return
 		}
 		if path == valuesWithheld {
-			s.r.noteWithheld(s.r.elementPlace(n), types.ExprString(sel.X))
+			s.r.noteWithheld(s.r.elementPlace(n), sel.X, fn)
 		}
 		p := passwordField{input: input, form: form, path: path, param: -1, literal: true}
 		if t := formInput(r.pkg.Info.TypeOf(sel.X)); !slices.Contains(fields, p) && literalNames(t, path) {
@@ -126,14 +154,14 @@ func (r *rewriter) literalPasswords(call *ast.CallExpr, fn *types.Func) []passwo
 				if owner, h := s.r.calledTemplate(n); h != nil {
 					at := s.r.callAt(n.Expression)
 					if called := funcOf(s.r.pkg.Info, at); called != nil && !s.within(called.Origin()) {
-						walk(&templateScope{owner, called.Origin(), at, s}, h.Children)
+						walk(&templateScope{owner, called.Origin(), owner.declOf(called), at, s, s.known, nil}, h.Children)
 					}
 				}
 			}
 			forBodies(n, nil, func(nodes []parser.Node, _ parser.Node, _ bool) { walk(s, nodes) })
 		}
 	}
-	walk(&templateScope{r: r, fn: fn}, el.node.Children)
+	walk(&templateScope{r: r, fn: fn, decl: r.declOf(fn), known: map[sourceOf]*sourceList{}}, el.node.Children)
 	return fields
 }
 
@@ -141,35 +169,66 @@ func (r *rewriter) literalPasswords(call *ast.CallExpr, fn *types.Func) []passwo
 // form's input type t: a submission of any other name is refused. A type
 // parameter's callers tell (passwordsAt).
 func literalNames(t types.Type, path string) bool {
-	_, generic := types.Unalias(t).(*types.TypeParam)
-	return path == valuesWithheld || generic || t != nil && pathFault(t, path, "Field") == ""
+	return path == valuesWithheld || isTypeParam(t) || t != nil && pathFault(t, path, "Field") == ""
+}
+
+// value returns what x may be as the value of the attribute name: a type is
+// followed (texts), a name must be written there, or be a guess at what a
+// component that renders itself gives its own parameter (cycled).
+func (s *templateScope) value(name string, x ast.Expr) ([]literalText, bool) {
+	if strings.EqualFold(name, "type") {
+		return s.texts(x)
+	}
+	v, ok := s.text(x)
+	values := []literalText{{v, !ok}}
+	for at, y := s, x; at != nil; at, y = at.argument(y) {
+		for _, src := range at.cycled(y) {
+			v, _ := src.s.text(src.x)
+			values = append(values, literalText{v, true})
+		}
+	}
+	return values, ok
 }
 
 // noteWithheld notes, once, that the input at place withholds the values of
-// the form written form, and of every other of its input type.
-func (r *rewriter) noteWithheld(place Error, form string) {
-	place.Msg = "the name or the type of this <input> is not constant, and it may be a password input: every form of this input type, " + form +
-		" among them, keeps its values from the browser on the page of a failed submission, where the initial ones are rendered again: write it with " + form +
-		".Field(path), or give it a constant name and type (a name may be f.Name with constant parts); name a password's field in ui.Sensitive in any case"
+// form, one of the component fn, and of every other form of its input type:
+// what a visitor sees, why, and the ways out.
+func (r *rewriter) noteWithheld(place Error, form ast.Expr, fn *types.Func) {
+	f, t := types.ExprString(form), formInput(r.pkg.Info.TypeOf(form))
+	of := "the input type " + typeName(t)
+	if isTypeParam(t) {
+		of = "the input types that the component " + fn.Name() + " is called with (its type parameter " + typeName(t) + ")"
+	}
+	place.Msg = "after a failed submission the browser shows the form's initial values, not what was typed, wherever it renders " + f + ".Values or " + f +
+		".Field itself on the 422 page (the HTML the server sent, and a submission in place, still show what was typed): this <input> may be a password input, since generation cannot read its name or its type, so no form of " +
+		of + ", " + f + " among them, sends its values with that page; write it with " + f +
+		".Field(path) and a constant type, before any attributes that generation cannot read, or give it a constant name (or f.Name with constant parts) and a type that is a constant or that generation can follow to constants (docs/formfields.md, \"A password input written by hand\"); name a password's field in ui.Sensitive in any case"
 	r.note(place)
 }
 
 // noteUnregistered notes, once, that the password input of the field path,
 // or valuesWithheld, that a template writes by hand at place, or in a
 // component called there, stays unregistered: the generated code cannot name
-// the input type of form, nil where the generator cannot tell it.
-func (r *rewriter) noteUnregistered(place Error, form ast.Expr, path string) {
-	what, typ := "an input that may be a password's", "its form's input type"
+// the input type of form, one of the component fn, nil where the generator
+// cannot tell it.
+func (r *rewriter) noteUnregistered(place Error, form ast.Expr, path string, fn *types.Func) {
+	what, typ, values := "an input that may be a password's", "its form's input type", "the form's values"
 	if path != valuesWithheld {
 		what = "the password input " + strconv.Quote(path)
 	}
 	if form != nil {
+		values = types.ExprString(form) + ".Values"
 		if t := formInput(r.pkg.Info.TypeOf(form)); t != nil {
-			typ += ", " + typeName(t) + ","
+			typ += ", " + typeName(t)
+			if isTypeParam(t) {
+				typ += ", a type parameter of the component " + fn.Name()
+			}
 		}
 	}
-	place.Msg = what + ", written by hand, cannot be registered: the generated code cannot name " + typ +
-		" (generic, declared in a function, or unexported in another package); a page that renders the input keeps what was typed in it from the browser, a page that does not (a closed block) may not: name its field in ui.Sensitive"
+	place.Msg = "after a failed submission the browser shows this field empty, not what was typed, wherever it renders " + values +
+		" itself, if the 422 page holds the input as a password input, and may be sent what was typed if it does not (a closed block): " + what +
+		", written by hand, cannot be registered, since the generated code cannot name " + typ +
+		" (generic, declared in a function, or unexported in another package); name its field in ui.Sensitive"
 	r.note(place)
 }
 
@@ -185,54 +244,67 @@ func (r *rewriter) elementPlace(n *parser.Element) Error {
 	return Error{File: r.f.templPath, Line: int(n.NameRange.From.Line) + 1, Column: int(n.NameRange.From.Col)}
 }
 
+// literalText is a constant an attribute may be, or a guess at one.
+type literalText struct {
+	text  string
+	guess bool
+}
+
 // literalAttr is what the attributes of an <input> say of one of them, as
-// far as HTML reads them, where the first of a name wins: the constants it
-// may be, that it may be one the generator cannot read, and that an
-// attribute written whatever the data settled it.
+// far as HTML reads them, where the first of a name wins, in the order templ
+// writes them: the constants it may be, that it may be one the generator
+// cannot read, and that an attribute it could read, written whatever the
+// data, settled it. One bound to a signal is unread whatever the tag writes
+// first: the browser sets it later.
 type literalAttr struct {
-	values          []string
+	values          []literalText
 	unread, settled bool
 }
 
-func (a *literalAttr) add(value string, ok, conditional bool) {
-	switch {
-	case a.settled:
+// add adds the values an attribute may have, all of them with ok.
+func (a *literalAttr) add(values []literalText, ok, conditional bool) {
+	if a.settled {
 		return
-	case ok:
-		a.values = append(a.values, value)
-	default:
-		a.unread = true
 	}
-	a.settled = !conditional
+	a.values, a.unread, a.settled = append(a.values, values...), a.unread || !ok, ok && !conditional
 }
 
 // literalInput is what the attributes of an <input> say of its type and
-// name; field tells that f.Field gives the name.
-type literalInput struct {
-	typ, name literalAttr
-	field     bool
+// name.
+type literalInput struct{ typ, name literalAttr }
+
+// anything notes that a spread may write any attribute.
+func (in *literalInput) anything() {
+	in.typ.add(nil, false, true)
+	in.name.add(nil, false, true)
 }
 
-// mayBePassword reports whether the input's type may be password.
-func (in *literalInput) mayBePassword() bool {
-	return in.typ.unread || slices.ContainsFunc(in.typ.values, func(t string) bool { return strings.EqualFold(t, "password") })
+// isPassword reports whether password is one of the types the input may
+// have, guesses included unless read.
+func (in *literalInput) isPassword(read bool) bool {
+	return slices.ContainsFunc(in.typ.values, func(t literalText) bool {
+		return strings.EqualFold(strings.TrimSpace(t.text), "password") && !(read && t.guess)
+	})
 }
 
-// passwordNames returns the constant names of an input whose type, a
-// constant, may be password; none for one of f.Field, which formControl
-// judged.
+// passwordNames returns the names, guesses included, of an input one of
+// whose types is password, or a guess at it.
 func (in *literalInput) passwordNames() []string {
-	if in.field || in.typ.unread || !in.mayBePassword() {
-		return nil
+	var names []string
+	for _, name := range in.name.values {
+		if name.text != "" && in.isPassword(false) {
+			names = append(names, name.text)
+		}
 	}
-	return slices.DeleteFunc(slices.Clone(in.name.values), func(name string) bool { return name == "" })
+	return names
 }
 
-// unread reports whether the input may be a password input whose name or
-// type the generator cannot read. One without a name sends nothing.
+// unread reports whether the input may be a password input that registering
+// passwordNames does not cover: its name is not read whole, or its type is
+// not and password none it read. One without a name sends nothing.
 func (in *literalInput) unread() bool {
-	named := in.name.unread || slices.ContainsFunc(in.name.values, func(name string) bool { return name != "" })
-	return named && in.mayBePassword() && (in.typ.unread || in.name.unread && !in.field)
+	named := in.name.unread || slices.ContainsFunc(in.name.values, func(name literalText) bool { return name.text != "" })
+	return named && (in.typ.unread || in.isPassword(false)) && (in.name.unread || !in.isPassword(true))
 }
 
 // input reads the attributes of the <input> n of the template.
@@ -242,18 +314,18 @@ func (s *templateScope) input(n *parser.Element) *literalInput {
 	read = func(attrs []parser.Attribute, conditional bool) {
 		for _, a := range attrs {
 			var key parser.AttributeKey
-			var value string
+			var values []literalText
 			ok, maybe := true, conditional
 			switch a := a.(type) {
 			case *parser.ConstantAttribute:
-				key, value = a.Key, a.Value
+				key, values = a.Key, []literalText{{text: html.UnescapeString(a.Value)}} // written as it is
 			case *parser.BoolConstantAttribute:
 				key = a.Key
 			case *parser.BoolExpressionAttribute:
 				key, maybe = a.Key, true
 			case *parser.ExpressionAttribute:
 				key = a.Key
-				value, ok = s.text(s.r.goExprAt(a.Expression))
+				values, ok = s.value(a.Key.String(), s.r.goExprAt(a.Expression))
 			case *parser.ConditionalAttribute:
 				read(a.Then, true)
 				read(a.Else, true)
@@ -263,11 +335,10 @@ func (s *templateScope) input(n *parser.Element) *literalInput {
 			switch key := key.(type) {
 			case parser.ConstantAttributeKey:
 				if at := in.attr(key.Name); at != nil {
-					at.add(value, ok, maybe)
+					at.add(values, ok, maybe)
 				}
 			case parser.ExpressionAttributeKey: // may be either
-				in.typ.add("", false, true)
-				in.name.add("", false, true)
+				in.anything()
 			}
 		}
 	}
@@ -287,35 +358,49 @@ func (in *literalInput) attr(name string) *literalAttr {
 	return nil
 }
 
-// spread adds to in what the spread x may write of its type and name:
-// f.Field a name; Attr and Attrs those they name; any other of the
-// framework's calls neither; a templ.Attributes written there its constant
-// keys; anything else, attributes passed in among them, both.
+// spread adds to in what the spread x may write of its type and name, from
+// each of the expressions its attributes come from (sources): f.Field a
+// name; Attr and Attrs those they name; any other of the framework's calls
+// neither; a templ.Attributes written there, or a key added to one, its
+// constant keys; anything else, attributes passed in among them, both.
 func (s *templateScope) spread(in *literalInput, x ast.Expr, conditional bool) {
-	if lit, ok := ast.Unparen(x).(*ast.CompositeLit); ok {
-		for _, e := range lit.Elts {
-			if e, ok := e.(*ast.KeyValueExpr); ok {
-				s.named(in, e.Key, e.Value)
-			}
+	list, ok := s.sources(x)
+	if !ok {
+		in.anything()
+	}
+	conditional = conditional || !ok || len(list) > 1
+	for _, src := range list {
+		switch {
+		case src.key != nil:
+			src.named(in, conditional)
+		case src.x != nil: // nil: no map, which writes nothing
+			src.spread(in, conditional)
 		}
+	}
+}
+
+// spread is templateScope.spread for one of its sources.
+func (src source) spread(in *literalInput, conditional bool) {
+	s, info := src.s, src.s.r.pkg.Info
+	if lit, ok := src.x.(*ast.CompositeLit); ok {
+		src.literal(in, lit, conditional)
 		return
 	}
-	call, _ := ast.Unparen(x).(*ast.CallExpr)
+	call, _ := src.x.(*ast.CallExpr)
 	if call == nil {
-		in.typ.add("", false, true)
-		in.name.add("", false, true)
+		in.anything()
 		return
 	}
-	info := s.r.pkg.Info
 	fn := funcOf(info, call)
 	switch {
 	case fn == nil || fn.Pkg() == nil || !slices.Contains([]string{uiPath, rxPath, onPath}, fn.Pkg().Path()):
-		in.typ.add("", false, true)
-		in.name.add("", false, true)
+		in.anything()
 	case fn.Name() == "Field" && fn.Pkg().Path() == uiPath:
 		name, ok := s.text(call.Args[0])
-		in.name.add(name, ok, conditional)
-		in.field = true
+		if s.r.fields[call].kind == "password" && (ok || name == "") {
+			name, ok = "", true // registered as Field's, or a stop there (passwordsAt)
+		}
+		in.name.add([]literalText{{name, !ok}}, ok, conditional)
 	case rxCall(info, call) == "Join":
 		for i, a := range call.Args {
 			if !passedAt(call, i) {
@@ -329,23 +414,61 @@ func (s *templateScope) spread(in *literalInput, x ast.Expr, conditional bool) {
 			step = max(len(call.Args), 1) // the one name; none for a ref's
 		}
 		for i := 0; i < len(call.Args); i += step {
-			s.named(in, call.Args[i], nil)
+			s.bound(in, call.Args[i])
 		}
 	}
 }
 
-// named adds to in an attribute whose name is the expression key, written by
-// a spread, whose value the generator reads only to tell that a type is
-// another than password.
-func (s *templateScope) named(in *literalInput, key, value ast.Expr) {
-	name, ok := s.text(key)
+// literal is spread for the composite literal lit: a map's keys, in the
+// order templ writes them, sorted; those of any other type are guesses.
+func (src source) literal(in *literalInput, lit *ast.CompositeLit, conditional bool) {
+	var entries []source
+	if !isAttributeMap(src.s.r.pkg.Info.TypeOf(lit)) {
+		in.anything()
+		src.guess = true
+	}
+	for _, e := range lit.Elts {
+		if e, ok := e.(*ast.KeyValueExpr); ok {
+			entries = append(entries, source{src.s, e.Key, e.Value, src.guess})
+			_, ok := src.s.text(e.Key)
+			conditional = conditional || !ok // it may stand before any other
+		}
+	}
+	slices.SortFunc(entries, func(a, b source) int {
+		x, _ := a.s.text(a.key)
+		y, _ := b.s.text(b.key)
+		return cmp.Compare(x, y)
+	})
+	for _, e := range entries {
+		e.named(in, conditional || src.guess)
+	}
+}
+
+// named adds to in the attribute src.key of a map that is spread.
+func (src source) named(in *literalInput, conditional bool) {
+	name, ok := src.s.text(src.key)
 	if !ok {
-		in.typ.add("", false, true)
-		in.name.add("", false, true)
+		in.anything()
+	}
+	at := in.attr(name)
+	if at == nil {
 		return
 	}
+	values, all := src.s.value(name, src.x)
+	for i := range values {
+		values[i].guess = values[i].guess || src.guess || !ok
+	}
+	at.add(values, all, conditional || !ok)
+}
+
+// bound notes the attribute whose name is the expression key, which a signal
+// decides: the browser sets it later, whatever the tag writes first.
+func (s *templateScope) bound(in *literalInput, key ast.Expr) {
+	name, ok := s.text(key)
+	if !ok {
+		in.typ.unread, in.name.unread = true, true
+	}
 	if at := in.attr(name); at != nil {
-		v, constant := s.text(value)
-		at.add(v, constant && at == &in.typ && !strings.EqualFold(v, "password"), true)
+		at.unread = true
 	}
 }

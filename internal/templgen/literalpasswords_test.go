@@ -12,6 +12,8 @@ import (
 const literalHead = `package lit
 
 import (
+	"strings"
+
 	"github.com/a-h/templ"
 
 	"github.com/yspoof/templstack/ui"
@@ -35,9 +37,11 @@ var k = ui.NewForm("lit.k", func(*ui.Cx, Gen[int]) error { return nil })
 
 func name() string { return "Pin" }
 
+func typ() string { return strings.ToLower("PASSWORD") }
+
 func yes() bool { return true }
 
-var _, _ = name, yes
+var _, _, _ = name, typ, yes
 var _ templ.Attributes
 var _ Signal[string]
 
@@ -89,12 +93,12 @@ func TestLiteralPasswords(t *testing.T) {
 		"a type written before a spread":   {body: `<form { f.Attrs()... }><input type="password" name="Pin" { templ.Attributes{"type": "text"}... }/></form>`, register: `(*In)(nil): {"Pin"},`},
 		"a reactive type, a binding":       {body: `{{ s := State(ctx, "") }}|<form { f.Attrs()... }><input type="password" name="Pin" { Bind(s)... } { Attr("type", s.Get())... }/></form>`, register: `(*In)(nil): {"Pin"},`},
 		"a computed name":                  {body: `<form { f.Attrs()... }><input type="password" name={ name() }/></form>`, noted: 1},
-		"a computed type":                  {body: `<form { f.Attrs()... }><input type={ name() } name="Pin"/></form>`, noted: 1},
+		"a computed type":                  {body: `<form { f.Attrs()... }><input type={ typ() } name="Pin"/></form>`, noted: 1},
 		"a type that is reactive alone":    {body: `{{ s := State(ctx, "") }}|<form { f.Attrs()... }><input name="Pin" { Attr("type", s.Get())... }/></form>`, noted: 1},
-		"attributes passed in":             {body: `<form { f.Attrs()... }>|@loose(templ.Attributes{"type": "password"})|</form>`, noted: 1},
-		"attributes beside Field":          {body: `<form { f.Attrs()... }><input { f.Field("Pin")... } { templ.Attributes{"type": "password"}... }/></form>`, noted: 1},
+		"attributes passed in":             {body: `<form { f.Attrs()... }>|@loose(templ.Attributes{"type": "password"})|</form>`, register: `(*In)(nil): {"Pin"},`, noted: 1},
+		"attributes beside Field":          {body: `<form { f.Attrs()... }><input { f.Field("Pin")... } { templ.Attributes{"type": typ()}... }/></form>`, noted: 1},
 		"attributes written there":         {body: `<form { f.Attrs()... }><input { templ.Attributes{"title": name(), "type": "text"}... } name="Pin"/><input { templ.Attributes{"title": "x"}... } name="Pin"/></form>`},
-		"a password type written there":    {body: `<form { f.Attrs()... }><input { templ.Attributes{"type": "password"}... } name="Pin"/></form>`, noted: 1},
+		"a password type written there":    {body: `<form { f.Attrs()... }><input { templ.Attributes{"type": "password"}... } name="Pin"/></form>`, register: `(*In)(nil): {"Pin"},`},
 		"a key computed there":             {body: `<form { f.Attrs()... }><input { templ.Attributes{name(): "x"}... } name="Pin"/></form>`, noted: 1},
 		"a computed attribute":             {body: `<form { f.Attrs()... }><input type="password" { name() }="Pin"/></form>`, noted: 1},
 		"an input type without a name":     {body: `<form { k.Attrs()... }><input type="password" name="Pin"/><input type="password" name="Code"/><input type="text" name="Pin"/></form>`, unnamed: 1},
@@ -117,7 +121,7 @@ func TestLiteralPasswords(t *testing.T) {
 		}
 		unnamed := 0
 		notes = slices.DeleteFunc(notes, func(n Error) bool {
-			ok := strings.Contains(n.Msg, "cannot be registered") && strings.Contains(n.Msg, "Gen[int]") && strings.Contains(n.Msg, "ui.Sensitive") && n.Line > 45
+			ok := strings.Contains(n.Msg, "cannot be registered") && strings.Contains(n.Msg, "Gen[int]") && strings.Contains(n.Msg, "ui.Sensitive") && n.Line > 49
 			if ok {
 				unnamed++
 			}
@@ -127,7 +131,7 @@ func TestLiteralPasswords(t *testing.T) {
 			t.Errorf("%s: %d notes of an unnamed type, want %d", what, unnamed, c.unnamed)
 		}
 		if len(notes) != c.noted || slices.ContainsFunc(notes, func(n Error) bool {
-			return n.Line < 45 && what != "attributes passed in" || !strings.HasSuffix(n.File, "lit.templ") || !strings.HasPrefix(n.Msg, "the name or the type of this <input> is not constant, and it may be a password input: ") || !strings.Contains(n.Msg, "f.Field(path)")
+			return n.Line < 49 && what != "attributes passed in" || !strings.HasSuffix(n.File, "lit.templ") || !strings.HasPrefix(n.Msg, "after a failed submission the browser shows the form's initial values, not what was typed, ") || !strings.Contains(n.Msg, "f.Field(path)")
 		}) {
 			t.Errorf("%s: notes %v, want %d", what, notes, c.noted)
 		}
@@ -150,18 +154,27 @@ func TestLiteralPasswordOfUnnamedTypeBuilds(t *testing.T) {
 // returns the files, the warnings and the notes about password inputs.
 func generateLiteral(t *testing.T, g *Generator, src string) (map[string][]byte, ErrorList, ErrorList) {
 	t.Helper()
+	return generateLiteralFiles(t, g, map[string]string{"lit.templ": src})
+}
+
+// generateLiteralFiles is generateLiteral for the files sources of a
+// package, lit.templ among them.
+func generateLiteralFiles(t *testing.T, g *Generator, sources map[string]string) (map[string][]byte, ErrorList, ErrorList) {
+	t.Helper()
 	dir, err := os.MkdirTemp("testdata", "literal")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
-	if err := os.WriteFile(filepath.Join(dir, "lit.templ"), []byte(src), 0o666); err != nil {
-		t.Fatal(err)
+	for name, src := range sources {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o666); err != nil {
+			t.Fatal(err)
+		}
 	}
 	abs, _ := filepath.Abs(dir)
 	files, warnings, err := g.Package(abs)
 	if err != nil {
-		_, page, _ := strings.Cut(src, "templ page()")
+		_, page, _ := strings.Cut(sources["lit.templ"], "templ page()")
 		t.Errorf("%.300v in %s", err, page)
 		return nil, nil, nil
 	}

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { settle } from "./taskEnd.mjs";
 import { captureErrors, start } from "./testStart.mjs";
-import { decodeValue, encodeValue, parseCaptureType, parseValueType } from "../wire.js";
+import { decodeValue, encodeValue, parseCaptureType, parseValueType } from "../wireValues.js";
 import { comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
 import { releaseEach } from "./testStart.mjs";
 

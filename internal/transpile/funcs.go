@@ -141,7 +141,7 @@ func (t *translator) callable(c *ast.CallExpr, fn *types.Func, d funcDecl) bool 
 		t.reject(c.Pos(), "calling "+name+", which does not return exactly one result")
 	case sig.Results().At(0).Name() != "":
 		t.reject(c.Pos(), "calling "+name+", which has a named result")
-	case constrained(file, d.file):
+	case Constrained(file, d.file):
 		t.reject(c.Pos(), "calling "+name+", declared in "+file+", a file with build constraints,")
 	default:
 		if r := sig.Recv(); r != nil && !kindOf(r.Type()).value() {
@@ -217,12 +217,12 @@ func (t *translator) fileName(f *ast.File) string {
 	return filepath.Base(t.fset.PositionFor(f.Package, false).Filename)
 }
 
-// constrained reports whether the file named name, whose syntax is f, is
+// Constrained reports whether the file named name, whose syntax is f, is
 // built for some targets only: a //go:build or // +build line before its
 // package clause, an import of "C", which only a cgo build compiles, or a
 // GOOS or GOARCH suffix in its name, by go/build's rule. The server may
 // then be built with another body than the one translated.
-func constrained(name string, f *ast.File) bool {
+func Constrained(name string, f *ast.File) bool {
 	for _, spec := range f.Imports {
 		if spec.Path.Value == `"C"` {
 			return true

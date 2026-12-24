@@ -245,7 +245,6 @@ rendered by the server, every `State` starting again:
 - the body of a block (`if`, `for`, `switch`) that the key decides: from
   `q.Get() != ""`, a change from one word to another keeps the layouts, one
   that shows or hides the body does not;
-- a key the server `Set` while it rendered;
 - a marker that shows a form beside the key, while the page shows that form's
   outcome.
 

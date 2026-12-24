@@ -11,7 +11,7 @@ import { busyAttribute, busyDelay } from "../busy.js";
 import { timersOf } from "../device.js";
 import { computed, createOwner, effect } from "../reactive.js";
 import { maxSets, resource, resourceCache } from "../resource.js";
-import { parseCaptureType } from "../wire.js";
+import { parseCaptureType } from "../wireValues.js";
 import { makeDocument } from "./fakeDom.mjs";
 import { flush } from "./frameworkEventsFake.mjs";
 import { button, click, item, page0, posts, resourcePage, respond, seen, text } from "./resourceFake.mjs";

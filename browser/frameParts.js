@@ -5,7 +5,7 @@
 // navigatePage.js loads this module only on a page that announces
 // development mode, as bind.js loads debug.js.
 
-import { readFrameParts } from "./bind.js";
+import { readFrameParts } from "./ownScript.js";
 
 /**
  * createFrameParts returns the diagnostic of the pages shown in document,

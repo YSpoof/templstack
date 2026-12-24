@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { settle } from "./taskEnd.mjs";
 import { boot } from "../runtime.js";
 import { captureErrors, start } from "./testStart.mjs";
-import { readToken, runtimeUrl } from "../bind.js";
+import { readToken, runtimeUrl } from "../ownScript.js";
 import { comment, fakeFetch, h, makeDocument, svg } from "./fakeDom.mjs";
 
 const token = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"; // 26 characters, as the server writes

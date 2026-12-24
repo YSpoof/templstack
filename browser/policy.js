@@ -62,7 +62,7 @@ export const isTimeLimit = (value) => Number.isInteger(value) && value >= 0 && v
 /**
  * capLimits caps every limit timer of this document for a test (uitest
  * CapTimeLimits): none waits longer than ms. The page announces it once, at
- * start-up (bind.js readTimeCap); null or undefined lifts it, as does a
+ * start-up (ownScript.js readTimeCap); null or undefined lifts it, as does a
  * value that is not whole milliseconds from 1 to 2^31-1, with a console
  * error. It acts where a timer is armed (cappedLimit), never on the wire:
  * a declared limit below it stays, noTimeLimit stays unlimited.

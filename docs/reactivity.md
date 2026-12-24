@@ -64,7 +64,8 @@ to it (`[0]`, a form by its name), and one comment before the body's end tag
 the value each had when the render first wrote it; `m` names the code modules
 the markers' expressions are in, `r` holds the results of the resources the
 render's browser reads. A `Set` later in the render
-shows in the text rendered after it; the browser starts from the first value.
+shows in the text rendered after it; the browser starts from the first value
+(`docs/expressions.md`, "Telling a later component while rendering").
 The browser takes the comment out of the page as it binds it. Raw HTML of
 your own that hides a `</body>` where only a parser quirk reads it (a bogus
 comment such as `<!x </body>>`, CDATA in SVG, a script's escaped comment)

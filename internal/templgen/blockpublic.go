@@ -294,7 +294,11 @@ func (h *roots) fieldKey(x *ast.SelectorExpr) (captureKey, bool) {
 // funcDecl returns the declaration of the function of the package that
 // call calls, or nil: a function of another package, a builtin, a value.
 func (r *rewriter) funcDecl(call *ast.CallExpr) *ast.FuncDecl {
-	fn := funcOf(r.pkg.Info, call)
+	return r.declOf(funcOf(r.pkg.Info, call))
+}
+
+// declOf returns the declaration of fn, a function of the package, or nil.
+func (r *rewriter) declOf(fn *types.Func) *ast.FuncDecl {
 	if fn == nil || fn.Pkg() != r.pkg.Types {
 		return nil
 	}

@@ -9,7 +9,7 @@ import { start as startRuntime } from "../runtime.js";
 import { Element, comment, fakeFetch, h, makeDocument, testToken } from "./fakeDom.mjs";
 import { dictionary } from "./fakeDomExtra.mjs";
 import * as $ from "../expr.js";
-import { runtimeUrl } from "../bind.js";
+import { runtimeUrl } from "../ownScript.js";
 
 // d0.0 focuses the ref, d0.1 opens it as a modal, d0.2 scrolls to it, d0.3
 // submits it. dom.js caches the members it found, so a test that stubs a

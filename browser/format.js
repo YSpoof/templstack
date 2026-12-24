@@ -9,7 +9,7 @@ import { caseRanges } from "./caseTable.js";
 
 /**
  * wellFormed replaces lone surrogates with U+FFFD: the string Go receives
- * for this one through the wire (wire.js), so the result is Go's for it.
+ * for this one through the wire (wireValues.js), so the result is Go's for it.
  */
 const loneSurrogate = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 const wellFormed = (s) => (typeof s.toWellFormed === "function" ? s.toWellFormed() : s.replace(loneSurrogate, "�"));

@@ -178,8 +178,8 @@ templ Rows(keys Signal[[]int]) {
   either, the runtime gets no error, clears the errors, and shows the new
   input only where the browser renders it, in a block or an expression that
   reads `f.Values` or `f.Field`: rows the server alone writes stay as they
-  were. The server logs a warning, once per form, for an `Again` alone
-  answered to the runtime, so the mistake shows.
+  were. In development the server logs a warning, once per form, for an
+  `Again` alone answered to the runtime, so the mistake shows.
 - `cx.Stay()` resets the controls, but the shard keeps its rows and its
   state: set them in a handler of an event the function emits, inside the
   shard, where the state is reachable (`on.Window(on.Event("formrows:saved",

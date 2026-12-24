@@ -9,7 +9,9 @@ package pagetest
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-import . "github.com/yspoof/templstack/rx"
+import (
+	. "github.com/yspoof/templstack/rx"
+)
 
 import templstackref "github.com/yspoof/templstack/rx/ref"
 
@@ -104,7 +106,7 @@ func literalPage() templ.Component {
 			}
 		}
 		templstackref.VaryOut(ctx)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "ff15a8e2.2", open, literalForm); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "ff15a8e2.3", open, literalForm); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if open.Get() {
@@ -115,7 +117,7 @@ func literalPage() templ.Component {
 			var templ_7745c5c3_Var2 string
 			templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(templstackref.FormValues(ctx, literalForm, LiteralInput{}).Email)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templgen/pagetest/literalpasswords.templ`, Line: 19, Col: 48}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templgen/pagetest/literalpasswords.templ`, Line: 23, Col: 48}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
 			if templ_7745c5c3_Err != nil {
@@ -161,7 +163,7 @@ func literalInput(typ, name string) templ.Component {
 		var templ_7745c5c3_Var4 string
 		templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression(typ).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templgen/pagetest/literalpasswords.templ`, Line: 25, Col: 18}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templgen/pagetest/literalpasswords.templ`, Line: 29, Col: 18}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
 		if templ_7745c5c3_Err != nil {
@@ -174,7 +176,7 @@ func literalInput(typ, name string) templ.Component {
 		var templ_7745c5c3_Var5 string
 		templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(name).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templgen/pagetest/literalpasswords.templ`, Line: 25, Col: 32}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templgen/pagetest/literalpasswords.templ`, Line: 29, Col: 32}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
 		if templ_7745c5c3_Err != nil {
@@ -241,7 +243,7 @@ func loosePage() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "ff15a8e2.3", open); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "ff15a8e2.4", open); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if open.Get() {
@@ -252,7 +254,7 @@ func loosePage() templ.Component {
 			var templ_7745c5c3_Var7 string
 			templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(looseName()).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templgen/pagetest/literalpasswords.templ`, Line: 34, Col: 44}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templgen/pagetest/literalpasswords.templ`, Line: 38, Col: 44}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
 			if templ_7745c5c3_Err != nil {
@@ -267,6 +269,101 @@ func loosePage() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</form>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
+// typedPage writes an input whose type a function gives.
+func typedPage() templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<form")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "form", templstackref.FormRef(ctx, typedForm))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "><p>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("ff15a8e2.1", templstackref.FormValues(ctx, typedForm, TypedInput{}).Email+templstackref.FormError(ctx, typedForm, "Email"), typedForm).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</p>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<input name=\"Since\" value=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var9 string
+			templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templstackref.FormValues(ctx, typedForm, TypedInput{}).Since).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templgen/pagetest/literalpasswords.templ`, Line: 47, Col: 66}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var9)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "input", templ.Attributes{"type": dateType(false)})
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -296,7 +393,7 @@ func rawPage() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<form")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<form")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -314,15 +411,15 @@ func rawPage() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "><p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "><p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("ff15a8e2.1", templstackref.FormValues(ctx, rawForm, RawInput{}).Email+templstackref.FormError(ctx, rawForm, "Email"), rawForm).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("ff15a8e2.2", templstackref.FormValues(ctx, rawForm, RawInput{}).Email+templstackref.FormError(ctx, rawForm, "Email"), rawForm).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -330,7 +427,7 @@ func rawPage() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "</form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "</form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -342,8 +439,8 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of literalpasswords.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("ff15a8e2", "[[(looseForm) => ($.formValues(looseForm, ({Email: \"\", Pin: \"\"}), \"{Email:t,Pin:t}\").Email + looseForm.error(\"Email\")), [\"F\"]], [(rawForm) => ($.formValues(rawForm, ({Email: \"\", Pin: \"\", Spare: \"\"}), \"{Email:t,Pin:t,Spare:t}\").Email + rawForm.error(\"Email\")), [\"F\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  o += \"<input type=\\\"password\\\" name=\\\"Hidden\\\"><p>\";\n  o += b.esc(((literalForm) => $.formValues(literalForm, ({Email: \"\", Pin: \"\", Hidden: \"\", Users: []}), \"{Email:t,Pin:t,Hidden:t,Users:[{Name:t,Pin:t}]}\").Email)(c1));\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"F\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  o += \"<input type=\\\"password\\\" name=\\\"\";\n  o += b.esc((() => { const looseName = () => { return \"Pin\"; }; return looseName(); })());\no += \"\\\">\";\n}\nreturn o;\n}, [\"sb\"]]]")
-	templstackref.RegisterCaptures("ff15a8e2", [][]string{{"F"}, {"F"}, {"sb", "F"}, {"sb"}})
+	templstackui.RegisterScript("ff15a8e2", "[[(looseForm) => ($.formValues(looseForm, ({Email: \"\", Pin: \"\"}), \"{Email:t,Pin:t}\").Email + looseForm.error(\"Email\")), [\"F\"]], [(typedForm) => ($.formValues(typedForm, ({Email: \"\", Since: \"\"}), \"{Email:t,Since:t}\").Email + typedForm.error(\"Email\")), [\"F\"]], [(rawForm) => ($.formValues(rawForm, ({Email: \"\", Pin: \"\", Spare: \"\"}), \"{Email:t,Pin:t,Spare:t}\").Email + rawForm.error(\"Email\")), [\"F\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  o += \"<input type=\\\"password\\\" name=\\\"Hidden\\\"><p>\";\n  o += b.esc(((literalForm) => $.formValues(literalForm, ({Email: \"\", Pin: \"\", Hidden: \"\", Users: []}), \"{Email:t,Pin:t,Hidden:t,Users:[{Name:t,Pin:t}]}\").Email)(c1));\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"F\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  o += \"<input type=\\\"password\\\" name=\\\"\";\n  o += b.esc((() => { const looseName = () => { return \"Pin\"; }; return looseName(); })());\no += \"\\\">\";\n}\nreturn o;\n}, [\"sb\"]]]")
+	templstackref.RegisterCaptures("ff15a8e2", [][]string{{"F"}, {"F"}, {"F"}, {"sb", "F"}, {"sb"}})
 }
 
 // init withholds the values of the forms whose templates in literalpasswords.templ write an input that may be a

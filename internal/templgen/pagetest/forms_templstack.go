@@ -40,9 +40,10 @@ func init() {
 		"github.com/yspoof/templstack/internal/templgen/pagetest.TextWrap":      "57f93f65",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.Watch":         "8b8c95cb",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.literalInput":  "f7b85a78",
-		"github.com/yspoof/templstack/internal/templgen/pagetest.literalPage":   "7672097e",
-		"github.com/yspoof/templstack/internal/templgen/pagetest.loosePage":     "d2cfe390",
-		"github.com/yspoof/templstack/internal/templgen/pagetest.rawPage":       "50d42e73",
+		"github.com/yspoof/templstack/internal/templgen/pagetest.literalPage":   "39455cb5",
+		"github.com/yspoof/templstack/internal/templgen/pagetest.loosePage":     "395483db",
+		"github.com/yspoof/templstack/internal/templgen/pagetest.rawPage":       "983d49d4",
+		"github.com/yspoof/templstack/internal/templgen/pagetest.typedPage":     "314b6282",
 	})
 	templstackui.RegisterHandles(map[string]any{
 		"github.com/yspoof/templstack/internal/templgen/pagetest.choiceForm":  &choiceForm,
@@ -53,5 +54,6 @@ func init() {
 		"github.com/yspoof/templstack/internal/templgen/pagetest.planForm":    &planForm,
 		"github.com/yspoof/templstack/internal/templgen/pagetest.rawForm":     &rawForm,
 		"github.com/yspoof/templstack/internal/templgen/pagetest.signIn":      &signIn,
+		"github.com/yspoof/templstack/internal/templgen/pagetest.typedForm":   &typedForm,
 	})
 }

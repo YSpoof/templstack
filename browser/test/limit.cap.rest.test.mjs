@@ -6,12 +6,12 @@
 // |------------------------------------------|-----------------------------------------------------------------------|
 // | a. direct upload, part without progress  | tried again as uncapped: aborted at the cap, not at 60 s; progress    |
 // |    under a cap of 250                    | re-arms it; after the tries the field fails, the begun are aborted    |
-// | b. which elements are read               | only script[src] elements whose src is the runtime's (bind.js         |
+// | b. which elements are read               | only script[src] elements whose src is the runtime's (ownScript.js    |
 // |                                          | ownScripts); two that disagree cap nothing and log nothing            |
 // | c. the value                             | only whole ms from 1 to 2^31-1; others cap nothing, one console error |
 // | d. after a capped timeout                | no request of the kind is sent again, 60 s later either               |
 //
-// The value " 250" fails today: bind.js readTimeCap reads it with Number,
+// The value " 250" fails today: ownScript.js readTimeCap reads it with Number,
 // which trims it, so it caps at 250 instead of capping nothing with one
 // console error.
 import { mock, test } from "node:test";
@@ -19,7 +19,7 @@ import assert from "node:assert/strict";
 import * as $ from "../expr.js";
 import { capLimits } from "../policy.js";
 import { boot } from "../runtime.js";
-import { readTimeCap, runtimeUrl } from "../bind.js";
+import { readTimeCap, runtimeUrl } from "../ownScript.js";
 import { bindForm, form } from "../form.js";
 import { directLimits, uploadFailed } from "../formDirect.js";
 import { createOwner } from "../reactive.js";
@@ -181,10 +181,10 @@ test("without a cap a part keeps its 60 s", async (t) => {
 
 // b. Which script elements announce the cap -------------------------------
 
-// scripts bind with the runtime's own src: bind.js ownScripts keeps the
+// scripts bind with the runtime's own src: ownScript.js ownScripts keeps the
 // elements of the document that match the CSS selector script[src] and whose
 // src, resolved against the document's address or its base, is the runtime's
-// URL without its query. bind.js soleAnnouncement then takes the one value
+// URL without its query. ownScript.js soleAnnouncement then takes the one value
 // the own elements carry, null when none or two values differ.
 const own = (attributes = {}) => h("script", { type: "module", src: runtimeUrl, "data-templstack-token": testToken, "data-templstack-build": "b1", ...attributes });
 const cap = (value) => ({ "data-templstack-timecap": value });
@@ -278,7 +278,7 @@ test("announcements that agree cap", async (t) => {
 });
 
 // notRead are elements that carry data-templstack-timecap and are not read:
-// bind.js ownScripts' selector script[src] is a script with a src, and the
+// ownScript.js ownScripts' selector script[src] is a script with a src, and the
 // src names the runtime's URL, on this origin, query apart.
 const notRead = [
   ["a div element with the runtime's src", () => h("div", { src: runtimeUrl, ...cap("9") })],

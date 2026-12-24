@@ -66,7 +66,7 @@ func TestDocumentStyles(t *testing.T) {
 // comments, fail the render; anything else is written as it is.
 func TestDocumentRefusesADocument(t *testing.T) {
 	setStyles(t, "")
-	for _, c := range []string{"<!DOCTYPE html><html><body></body></html>", " \n\t<!doctype html>", "<HTML lang=en>", "<!-- x --> <html>", "<html>",
+	for _, c := range []string{"<!DOCTYPE html><html><body></body></html>", " \n\t<!doctype html>", "<HTML lang=en>", "<!-- x --> <html>", "<!--><html>", "<!---> <!doctype html>", "<!-- x --!><body>", "<html>",
 		"<head><title>t</title></head>", "<!-- x -->\n<BODY class=x>", "<body>", "<head/>"} {
 		var b strings.Builder
 		err := Document(text(c)).Render(context.Background(), &b)

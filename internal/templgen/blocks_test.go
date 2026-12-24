@@ -49,7 +49,7 @@ func TestBlockConstructsCovered(t *testing.T) {
 	}
 	// The keys the builder asks for (allow) are exactly the allowed rows'.
 	var source []byte
-	for _, name := range []string{"blockjs.go", "blockcapture.go", "blockmarkers.go", "blockbind.go", "blockcalls.go", "blockstmts.go", "blockloops.go", "blockclass.go", "pageview.go", "blockchildren.go", "blockref.go", "blockspread.go", "blockgeneric.go", "blockhead.go", "pagestate.go", "blockisland.go", "blockform.go", "blocknotfound.go", "blockraw.go", "formhandles.go", "blockattrargs.go", "funcargs.go", "structargs.go"} {
+	for _, name := range []string{"blockjs.go", "blockbranches.go", "blockcapture.go", "blockmarkers.go", "blockbind.go", "blockcalls.go", "blockrowkeys.go", "blockstmts.go", "blockloops.go", "blockclass.go", "pageview.go", "blockchildren.go", "blockref.go", "blockspread.go", "blockgeneric.go", "blockhead.go", "pagestate.go", "blockisland.go", "blockform.go", "blocknotfound.go", "blockraw.go", "formhandles.go", "blockattrargs.go", "funcargs.go", "structargs.go"} {
 		data, err := os.ReadFile(name)
 		if err != nil {
 			t.Fatal(err)
@@ -216,7 +216,7 @@ func TestBlockWritesAskTheTable(t *testing.T) {
 		"finish": true,
 	}
 	fset := token.NewFileSet()
-	for _, name := range []string{"blockjs.go", "blockmarkers.go", "blockbind.go", "blockcalls.go"} {
+	for _, name := range []string{"blockjs.go", "blockbranches.go", "blockmarkers.go", "blockbind.go", "blockcalls.go", "blockrowkeys.go"} {
 		f, err := parser.ParseFile(fset, name, nil, 0)
 		if err != nil {
 			t.Fatal(err)

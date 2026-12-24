@@ -7,7 +7,8 @@
 
 import { text } from "./expr.js";
 import { call, get, getAttribute, has, hasAttribute, htmlNamespace, localName, ownerDocument } from "./dom.js";
-import { check, decodeSignal, isScalarType, liveEntry, own, signalInfo } from "./wire.js";
+import { decodeSignal, liveEntry, own, signalInfo } from "./wire.js";
+import { check, isScalarType } from "./wireValues.js";
 import { reportSkipped } from "./signalTable.js";
 import { clearLayers, hasLayers, untracked } from "./reactive.js";
 import { listenOwned, pendingWrites } from "./handlers.js";

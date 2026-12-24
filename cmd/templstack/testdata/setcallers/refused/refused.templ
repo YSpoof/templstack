@@ -1,0 +1,32 @@
+package refused
+
+import (
+	"github.com/yspoof/templstack/cmd/templstack/testdata/setcallers/machines"
+	"github.com/yspoof/templstack/cmd/templstack/testdata/setcallers/models"
+	"github.com/yspoof/templstack/cmd/templstack/testdata/setcallers/passes"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Page gives URL state to components and to a Go function of other packages
+// that set it: refused at each call, also two packages away. One that only
+// reads it is given it freely, and a State is.
+templ Page() {
+	{{ open := QueryFlag(ctx, "open") }}
+	{{ page := Query(ctx, "page", 1) }}
+	{{ s := State(ctx, false) }}
+	@models.Dialogs(open)
+	@passes.Section("far", open)
+	@machines.DialogsAfter(open, s)
+	{{ models.Reset(page, 1) }}
+	@near(open)
+}
+
+// near is given the key by Page.
+templ near(on Signal[bool]) {
+	@models.Dialogs(on)
+}
+
+// Results is a shard's component: it gives its argument on.
+templ Results(open Signal[bool]) {
+	@models.Dialogs(open)
+}

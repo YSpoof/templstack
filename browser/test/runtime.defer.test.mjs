@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { settle } from "./taskEnd.mjs";
 import { captureErrors, reactive, start } from "./testStart.mjs";
 import { boot } from "../runtime.js";
-import { runtimeUrl } from "../bind.js";
+import { runtimeUrl } from "../ownScript.js";
 import { isShardName } from "../policy.js";
 import { readShardMarker } from "../shardMarker.js";
 import { comment, fakeFetch, h, makeDocument, testToken, withToken } from "./fakeDom.mjs";

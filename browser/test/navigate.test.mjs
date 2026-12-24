@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { copiesAttribute, createCache, followsInPlace, fragmentId, isPageList, matchesPage, prefetches, shouldHandle, swapPage } from "../navigate.js";
 import { canonicalPath } from "../navigateRules.js";
-import { readHead, runtimeUrl } from "../bind.js";
+import { readHead, runtimeUrl } from "../ownScript.js";
 import { h, makeDocument } from "./fakeDom.mjs";
 import { setImmediate } from "node:timers/promises";
 import { setup as setupHistory } from "./navigateHistoryFake.mjs";

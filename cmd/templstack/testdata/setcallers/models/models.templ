@@ -1,0 +1,14 @@
+package models
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Dialogs tells what renders after it, through open, whether a dialog
+// shows.
+templ Dialogs(open Signal[bool]) {
+	{{ shown := Query(ctx, "model", "") }}
+	{{ open.Set(shown.Get() != "") }}
+	<button { on.Click(func() { shown.Set("new") })... }>new model</button>
+}

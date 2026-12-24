@@ -30,13 +30,19 @@ if (location.pathname === "/") {
     // The runtime registers the worker again after every load
     // (workerRegister.js): a Clear-Site-Data that lands while that job
     // runs leaves the worker registered. A registration of the driver's
-    // own queues behind the runtime's: once it settles, none runs.
+    // own queues behind the runtime's: once it settles, none runs. The
+    // runtime imports that module while it starts, which may end after the
+    // load on a busy machine: the driver waits for the module too, then for
+    // the task in which the runtime calls it.
     if (document.readyState !== "complete") {
       const { promise, resolve } = Promise.withResolvers();
       addEventListener("load", resolve, { once: true });
       await promise;
     }
-    await wait(0);
+    const imported = () =>
+      performance.getEntriesByType("resource").some((entry) => new URL(entry.name).pathname.endsWith("/workerRegister.js"));
+    await until(imported);
+    await wait(100);
     const { active } = await navigator.serviceWorker.getRegistration();
     await navigator.serviceWorker.register(active.scriptURL, { type: "module", scope: "/", updateViaCache: "none" });
     location.href = "/cleanup";

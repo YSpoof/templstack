@@ -167,16 +167,78 @@ Or redirect to the corrected address: `@ui.Redirect(to)` in a page marked
 a resource. A shard sets no argument either, whatever its kind
 (`docs/shards.md`, "A shard does not set its arguments").
 
-`templstack generate` refuses such a `Set` where it is written, whatever
-condition decides at run time that it runs. It follows the signal, in the
-package, through variables, the parameters of components and shards, a Go
-function that sets its parameter, and a field of a struct the same template
-fills. In an exported component or Go function that returns one, a `Set` of a
-parameter is a warning: a caller in another package may give URL state. What it
-cannot follow (a component of another package, a struct passed on, a method
-value, a literal given to a helper) panics on the server, in a page render and
-in a shard request; there a signal of URL state is refused as the shard's
-argument.
+`templstack generate` refuses such a `Set`, whatever condition decides at run
+time that it runs, in a template and in every Go function of a package that
+holds templates, whatever it returns. It follows the signal, in the package,
+through variables, the parameters of components and shards, a Go function that
+sets its parameter, and a field of a struct the same function fills. The error
+stands at the `Set`, or at the call of a Go function that sets its parameter.
+It follows the signal into the other packages of the module that hold templates
+too: a call that gives URL state, or an argument of a shard, to a component or a
+function there that sets it is refused at that call, however many packages lie
+between, and so is a shard made of such a component; a call that gives a `State`
+is fine.
+
+A `Set` of a parameter of an exported component, or of an exported Go function
+that returns one, is a warning unless other packages of the same run
+(`templstack generate`, a whole module) call it and each of their calls is
+checked: a kit generated alone and a component nobody uses have callers the run
+does not know, and one may give URL state. A call is checked when the generator
+follows its signal to where it is made, and finds no URL state. These are not
+checked, and keep the warning:
+
+- an element (`all[0]`), a loop's variable, what a helper returns, a field of a
+  struct passed on or that is also given a value other than a struct literal;
+- a setter held as a value (`f := kit.Tell`), or a component or function that
+  gives its parameter to one: the calls of `f` are not seen;
+- URL state given in a function literal that nothing the generator follows
+  calls;
+- a call read before the package it calls, in a run over several modules: their
+  packages are read in the order of their directories' names, but for a package
+  after those it imports in its own module.
+
+Give the component the signal itself, and call it by its name. A run given some
+directories warns only of the packages in them, and counts only their calls.
+
+Generation does not refuse URL state in any of the calls above, nor does it see
+what a package without templates calls, a component of another module that the
+run does not generate, a method called through an interface, a method value
+(`f := p.Set`), a literal given to a helper, or a struct changed through a
+pointer; such a call does not keep the warning either. There the render's panic
+is what is left: the server panics at the `Set`, in a page render and in a shard
+request, where a signal of URL state is refused as the shard's argument.
+
+### Telling a later component while rendering
+
+A page declares a `State` and gives it to its components; one sets it while it
+renders, and those rendered after it read it:
+
+```templ
+{{ modelsOpen := State(ctx, false) }}
+@models.Dialogs(modelsOpen)
+@machines.DialogsAfter(modelsOpen)
+```
+
+`Dialogs` holds `{{ open.Set(shown.Get() != "") }}`, and `DialogsAfter` reads its
+parameter in an `if` or a text. The components may be of other packages.
+
+The order is the render's. What is rendered before the `Set` shows the value
+from before it, and nothing goes back to correct it. In the browser the signal
+starts from the value it had where the render first gave it to a marker (a
+text, a block, a `Bind`, a handler that uses it, a shard's argument), and the
+page keeps what the server wrote until the signal changes. So `Set` it before anything shows or
+uses it, in the component that sets it too: then the page and the browser agree.
+After a text that showed `false`, a `Set(true)` shows `true` in the texts below
+it while the browser holds `false`: a handler reads `false`, and setting `false`
+changes nothing.
+
+- The signal is a `State` of the page, or of the component that places the
+  others: never URL state, and never an argument of a shard.
+- A statement that calls `Set` runs on the server only: the page is marked
+  `//templstack:server`, and the component that sets it stands outside every
+  `if`, `for` and `switch` over state.
+- A navigation that changes a render key starts this `State` again from its seed,
+  and the render sets it again (`docs/urlstate.md`, "Which State is kept").
 
 ## Values in JavaScript
 

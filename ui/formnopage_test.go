@@ -46,7 +46,7 @@ func noPageTree(t *testing.T) http.Handler {
 // page whose function ends in NoPage and to one that ends in Fail(404),
 // gets one answer: the plain no-store 404, never the error page; status,
 // body and every header but Date alike. The runtime reports a failed
-// submission with status 404 (browser/form.js answerOf) whatever the body.
+// submission with status 404 (browser/formExchange.js answerOf) whatever the body.
 func TestFormPostToNoPageAnswersAsUnknown(t *testing.T) {
 	h := noPageTree(t)
 	for _, runtime := range []bool{false, true} {

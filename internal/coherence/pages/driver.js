@@ -22,7 +22,8 @@
 
 const { renderContext } = await import(urls.render);
 const { islandsAside, viewSlots } = await import(urls.island);
-const { resolve, lookup, encodeArgument, signalInfo } = await import(urls.wire);
+const { resolve, lookup, signalInfo } = await import(urls.wire);
+const { encodeArgument } = await import(urls.wireValues);
 const { createOwner } = await import(urls.reactive);
 const { fillResources, resourceCache } = await import(urls.resource);
 const { headKey, mergeHead } = await import(urls.head);

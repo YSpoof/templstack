@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { settle } from "./taskEnd.mjs";
 import { boot } from "../runtime.js";
 import { start } from "./testStart.mjs";
-import { runtimeUrl } from "../bind.js";
+import { runtimeUrl } from "../ownScript.js";
 import { Document, testToken, withToken, clobber, comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
 
 // Each counter button raises its own signal once per click; its title

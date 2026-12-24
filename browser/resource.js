@@ -23,11 +23,12 @@ import { countRequest, handOver } from "./busy.js";
 import { awaitRun } from "./device.js";
 import { isShardName, limitTimer, timeLimit, wordLimit } from "./policy.js";
 import { joinLiveResource, liveCatchUp } from "./live.js";
-import { NotYet, bookkeeping, computed, observed, runtimeState, signal, untracked, whenFlushed } from "./reactive.js";
+import { NotYet, bookkeeping, computed, signal, untracked, whenFlushed } from "./reactive.js";
+import { observed, runtimeState } from "./reactiveReads.js";
 import { answer, failed } from "./resourceAnswer.js";
 import { optionLimits } from "./shardMarker.js";
 import { keyOf, reportSkipped } from "./signalTable.js";
-import { check, decodeTyped, encodeArgument } from "./wire.js";
+import { check, decodeTyped, encodeArgument } from "./wireValues.js";
 
 /**
  * maxSets is how many sets one request carries at most, the server's

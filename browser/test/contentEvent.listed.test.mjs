@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { settle } from "./taskEnd.mjs";
-import { runtimeUrl } from "../bind.js";
+import { runtimeUrl } from "../ownScript.js";
 import { boot as bootWith } from "../runtime.js";
 import { announceContent } from "../appEvents.js";
 import { start } from "./testStart.mjs";

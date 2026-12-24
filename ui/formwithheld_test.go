@@ -49,6 +49,16 @@ func TestWithheldValues(t *testing.T) {
 	mustPanic(t, "no pointer", func() { withholdValues(withheldInput{}) }, "gen.WithholdValues")
 }
 
+// Once Assets ran, a late gen.WithholdValues panics, naming the rule.
+func TestWithholdValuesAfterStart(t *testing.T) {
+	beforeStart(t)
+	Assets()
+	const want = "ui: gen.WithholdValues after ui.Assets: the generated code calls it from init, before the program serves"
+	if got := mustPanic(t, "after start", func() { withholdValues((*withheldInput)(nil)) }); got != want {
+		t.Errorf("panic %q, want %q", got, want)
+	}
+}
+
 // A field a page shows with Field and holds a password input of by hand is
 // withheld from member o all the same, without a panic: the page's render
 // is over (render.Context.WithholdPasswords).
@@ -119,6 +129,9 @@ func TestPasswordInputOfAnotherForm(t *testing.T) {
 func TestUnshownFieldsLogged(t *testing.T) {
 	withPageData(t)
 	log := captureCallLog(t)
+	// The notice is logged once per form in a process: as if none was, so a
+	// repeated run (-count=2) sees it too.
+	lookupForm("uiWithheld.shown").unshownWarned.Store(false)
 	post := func(body string) {
 		if rw := submit(codesPage(), "/p?_form=uiWithheld.shown", body, false, func(r *http.Request) { r.Host = "localhost" }); rw.Code != http.StatusUnprocessableEntity {
 			t.Fatalf("%d %s", rw.Code, rw.Body)
@@ -138,5 +151,86 @@ func TestUnshownFieldsLogged(t *testing.T) {
 	post("Code=abc&Extra=y")
 	if got := log.String(); strings.Count(got, notice) != 1 || !strings.Contains(got, "form=uiWithheld.shown") || strings.Contains(got, "abc") {
 		t.Errorf("in development: %s", got)
+	}
+}
+
+// scanPinInput is the input of the form of the tests of the render-time scan
+// with hand-written components.
+type scanPinInput struct{ Email, Pin string }
+
+var formScanPin = NewForm("uiScanPin.form", func(*Cx, scanPinInput) error { return Invalid("Email", "is taken") })
+
+var shardScanPin = NewShard0("uiScanPin.shard", func() templ.Component { return writes(scanPinControl) })
+
+const scanPinControl = `<input type="password" name="Pin">`
+
+// writes is a component that writes s as it is.
+func writes(s string) templ.Component {
+	return templ.ComponentFunc(func(_ context.Context, w io.Writer) error {
+		_, err := io.WriteString(w, s)
+		return err
+	})
+}
+
+// scanPinWidget is a component whose method writes the control.
+type scanPinWidget struct{ control string }
+
+func (p scanPinWidget) view() templ.Component { return writes(p.control) }
+
+// scanPinForm writes the form of formScanPin around its children.
+func scanPinForm() templ.Component {
+	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+		if _, err := io.WriteString(w, "<form"); err != nil {
+			return err
+		}
+		if err := templruntime.RenderAttributes(ctx, w, w, "form", ref.FormRef(ctx, formScanPin)); err != nil {
+			return err
+		}
+		if _, err := io.WriteString(w, ">"); err != nil {
+			return err
+		}
+		if err := templ.GetChildren(ctx).Render(templ.ClearChildren(ctx), w); err != nil {
+			return err
+		}
+		_, err := io.WriteString(w, "</form>")
+		return err
+	})
+}
+
+// scanPinPage is a page whose form holds inner, passed as its children.
+func scanPinPage(inner templ.Component) http.Handler {
+	return Page(func(*http.Request) templ.Component {
+		return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+			return scanPinForm().Render(templ.WithChildren(ctx, inner), w)
+		})
+	})
+}
+
+// The render-time scan finds a password input the generator cannot read
+// wherever a component puts it: in a method's component, in a shard placed
+// inside the form, and in children of the component that writes the form. The
+// posted text is nowhere in the document's 422.
+func TestPasswordInputsOfHandWrittenComponents(t *testing.T) {
+	withPageData(t)
+	const target, body = "/p?_form=uiScanPin.form", "Email=a%40b&Pin=hunter2"
+	// Without a password input the field travels: the cases below would
+	// pass on their own if it did not.
+	plain := submit(scanPinPage(writes(`<input name="Pin">`)), target, body, false, nil).Body.String()
+	if !strings.Contains(plain, `"o":[["uiScanPin.form","",{"Email":["a@b"],"Pin":["hunter2"]},`) {
+		t.Fatalf("a text control: %s", plain)
+	}
+	for what, inner := range map[string]templ.Component{
+		"a method's component":   scanPinWidget{scanPinControl}.view(),
+		"a shard placed":         shardScanPin.Component(),
+		"children of the form's": writes(scanPinControl),
+	} {
+		rw := submit(scanPinPage(inner), target, body, false, nil)
+		got := rw.Body.String()
+		if rw.Code != http.StatusUnprocessableEntity || !strings.Contains(got, scanPinControl) || strings.Contains(got, "hunter2") {
+			t.Errorf("%s: %d %s", what, rw.Code, got)
+		}
+		if !strings.Contains(got, `"o":[["uiScanPin.form","",{"Email":["a@b"]},{"Email":"a@b","Pin":""}]]`) {
+			t.Errorf("%s: member o: %s", what, got)
+		}
 	}
 }

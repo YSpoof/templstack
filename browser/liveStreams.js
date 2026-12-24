@@ -8,7 +8,7 @@
 import { liveStreams } from "./live.js";
 import { failure } from "./procedure.js";
 import { streamPost, streamRead, streamRedirect, streamRequest } from "./stream.js";
-import { check, decodeValue, parseValueType } from "./wire.js";
+import { check, decodeValue, parseValueType } from "./wireValues.js";
 
 const attachHeader = "X-Templstack-Attach";
 

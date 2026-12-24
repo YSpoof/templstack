@@ -10,7 +10,8 @@ import { parentNode, precedes } from "./dom.js";
 import { reportFailure, startPath } from "./handlers.js";
 import { withRun } from "./optimistic.js";
 import { afterBindings, isNotYet, runLimit, sameValue, untracked } from "./reactive.js";
-import { check, liveEntry, own, payloadScope, reference, resolve } from "./wire.js";
+import { liveEntry, own, payloadScope, reference, resolve } from "./wire.js";
+import { check } from "./wireValues.js";
 import { reportSkipped } from "./signalTable.js";
 import { timersOf } from "./device.js";
 

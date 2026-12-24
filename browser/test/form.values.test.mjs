@@ -2,19 +2,21 @@
 // was answered 422: the input the answer carries (member o), as the
 // server's 422 page shows it (browser/testdata/formvalues.json, read by
 // ui TestFormValuesTable too), until an answer shows another state.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { settle } from "./taskEnd.mjs";
 import * as $ from "../expr.js";
 import { bindForm, form } from "../form.js";
 import { computed, createOwner, effect } from "../reactive.js";
-import { encodeArgument } from "../wire.js";
+import { encodeArgument } from "../wireValues.js";
 import { morph } from "../morph.js";
 import { h, makeDocument, withWindow } from "./fakeDom.mjs";
 import { EditEvent, FakeFormData, SubmitEvent, json, response } from "./formFake.mjs";
 import "./fakeDomExtra.mjs"; // a control's form
 import { resourceCache } from "../resource.js";
+import { timeLimit } from "../policy.js";
+import { timers } from "./limitFake.mjs";
 
 const table = JSON.parse(readFileSync(new URL("../testdata/formvalues.json", import.meta.url), "utf8"));
 const type = "{Name:t}";
@@ -153,6 +155,45 @@ for (const [what, act, want] of [
     });
   }
 }
+
+test("a submission past the time limit keeps the values of the 422 before it", async (t) => {
+  timers(t);
+  for (const outcome of [null, { name: "add", key: "", texts: { Name: ["ann"] }, input: { Name: "ann" } }]) {
+    const p = page(t, [name()], { outcome });
+    if (outcome === null) {
+      await p.submit();
+      await p.refuse("ann");
+    }
+    await p.submit();
+    mock.timers.tick(timeLimit);
+    await settle();
+    assert.deepEqual([p.f.failed(), p.values()], ["timeout", "ann"], outcome === null ? "in place" : "the page");
+  }
+});
+
+test("a direct upload hook's 422 gives f.Values the initial values again", async (t) => {
+  const marker = '["add",0,"",["Cover"]]';
+  for (const outcome of [null, { name: "add", key: "", texts: { Name: ["ann"] }, input: { Name: "ann" } }]) {
+    let entries = [["Name", "ann"]];
+    const p = page(t, [name()], { marker, outcome });
+    globalThis.FormData = class {
+      [Symbol.iterator]() {
+        return entries[Symbol.iterator]();
+      }
+    };
+    if (outcome === null) {
+      await p.submit();
+      await p.refuse("ann");
+    }
+    assert.equal(p.values(), "ann");
+    entries = [...entries, ["Cover", new File(["x"], "a.png", { type: "image/png" })]];
+    const sent = p.requests.length;
+    await p.submit();
+    await p.answer(422, json, '{"errors":{"Cover":"is too large"}}');
+    assert.equal(p.requests.length, sent + 1, "the hook's request alone: the form is not submitted");
+    assert.deepEqual([p.f.error("Cover"), p.values()], ["is too large", "initial"], outcome === null ? "in place" : "the page");
+  }
+});
 
 test("an answer whose values are malformed, or another form's, is a malformed response", async (t) => {
   for (const o of [[["other", "", {}, null]], [["add", "k", {}, null]], [["add", "", { Name: "ann" }, null]], [["add", ""]], [], {}, null, "x"]) {

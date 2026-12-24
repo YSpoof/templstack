@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
 import { boot, loader } from "../runtime.js";
-import { readContentName, runtimeUrl } from "../bind.js";
+import { readContentName, runtimeUrl } from "../ownScript.js";
 import { h, makeDocument, testToken, withToken } from "./fakeDom.mjs";
 
 const exprsName = "exprs-0123456789abcdef01234567.js";

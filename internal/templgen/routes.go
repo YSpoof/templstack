@@ -35,9 +35,11 @@ func SkipDir(name string) bool {
 // NewRun returns a generator for one run of the command over several
 // packages: generated files that Provide gives for a package are what the
 // packages generated after it import, and files on disk are read by the
-// rules of included.
+// rules of included. The warnings that depend on the packages generated
+// later are UncheckedSets', not Package's.
 func NewRun() *Generator {
 	g := New()
+	g.setCalls = map[string][]setCall{}
 	g.loader.SetInclude(included)
 	return g
 }

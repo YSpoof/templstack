@@ -27,7 +27,8 @@ for a name, `examples/form_rows` bounds its rows and amounts [`ui/cookie.go`,
 
 ## Forms
 
-`docs/forms.md` [`ui/form.go`, `ui/formserve.go`, `internal/render/formvalues.go`].
+`docs/forms.md` [`ui/form.go`, `ui/formserve.go`, `internal/render/formvalues.go`,
+`internal/render/formfields.go`].
 
 - Cross-site: a submission passes the cross-origin protection of procedures,
   a request the browser marks as cross-site is 403 whatever `ui.TrustOrigin`
@@ -87,8 +88,10 @@ for a name, `examples/form_rows` bounds its rows and amounts [`ui/cookie.go`,
   sensitive in every row, whatever control writes it; the form's
   descriptor and marker name it once, without its index (`Users.Pin`): a
   field's name, never a value. A password input written by hand in the form
-  with a constant `name` is sensitive too; name one of a computed name, or
-  whose `type` comes from attributes passed in, with `ui.Sensitive`:
+  with a constant `name` is sensitive too, also when its `type` may be
+  `password` among the constants generation follows it to
+  (`docs/formfields.md`, "A password input written by hand"); name one of a
+  computed name, or whose `type` comes from attributes passed in, with `ui.Sensitive`:
   without it, `f.Values` returns the password to your template, which must
   never write it back into the page.
 - What a failure sends back (`docs/forms.md`, "What a refused form writes

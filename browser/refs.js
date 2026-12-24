@@ -7,10 +7,7 @@
 // gives the same methods on the element of an id, as $.byID(id).
 
 import { call, get, has, localName, ownerDocument } from "./dom.js";
-// Cycles: bind.js imports bindRef, and expr.js exports byID while bind.js
-// imports expr.js. Safe, as each module uses the others' exports only when
-// called, never while the modules load.
-import { readDev } from "./bind.js";
+import { readDev } from "./ownScript.js";
 
 /**
  * scrollToChild scrolls el, and only el, so that its element child number i

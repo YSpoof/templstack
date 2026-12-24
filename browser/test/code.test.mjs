@@ -7,7 +7,7 @@ import { settle } from "./taskEnd.mjs";
 import { installCode, loadAnswerCode, loadCode, refusedCode } from "../code.js";
 import { codeNames, parseTable } from "../signalTable.js";
 import { boot } from "../runtime.js";
-import { runtimeUrl } from "../bind.js";
+import { runtimeUrl } from "../ownScript.js";
 import { captureErrors, reactive, start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument, testToken, withToken } from "./fakeDom.mjs";
 import { link, setup, tokens } from "./navigateApiFake.mjs";

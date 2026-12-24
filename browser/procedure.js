@@ -9,12 +9,13 @@ import { callGate, cappedLimit, procedureEntry, withTimeLimit } from "./policy.j
 import { streamRequest } from "./stream.js";
 import { attachedRequest } from "./liveStreams.js";
 import { restarting } from "./streamRestart.js";
-import { bookkeeping, computed, runtimeState, signal } from "./reactive.js";
+import { bookkeeping, computed, signal } from "./reactive.js";
+import { runtimeState } from "./reactiveReads.js";
 import { callBody, envelopeOf, refreshesPage, refreshNames, releaseRides, ridersText, rideShards, settleRides } from "./shardRefresh.js";
 import { resourceStamp } from "./resource.js";
 import { dropUnobserved, readsText, refreshResources, releaseReads, resourceHeader, rideResources, takeLive } from "./resourceRides.js";
 import { refusalText } from "./stale.js";
-import { check, decodeTyped, encodeArgument } from "./wire.js";
+import { check, decodeTyped, encodeArgument } from "./wireValues.js";
 import { regionOwnerOf } from "./region.js";
 import { continued } from "./writer.js";
 

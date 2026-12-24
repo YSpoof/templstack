@@ -10,7 +10,8 @@ import { url } from "./format.js";
 import { attributeText, mayBind, safeStyleValue } from "./bind.js";
 import { browserRefId, decodeRef, refIdentity } from "./refs.js";
 import { computed, isNotYet, signal, untracked } from "./reactive.js";
-import { encodeArgument, encodeValue, lookup, parseValueType, registryKey, signalInfo, varied } from "./wire.js";
+import { lookup, registryKey, signalInfo, varied } from "./wire.js";
+import { encodeArgument, encodeValue, parseValueType } from "./wireValues.js";
 import { resourceName } from "./resource.js";
 import { formDescriptor } from "./signalTable.js";
 import { rowless } from "./formMarker.js";
@@ -106,7 +107,7 @@ export const renderContext = (ctx, slots, flat = false) => {
   const lists = [];
   let current = live; // the list the markers being written name
   const token = ctx.token;
-  // A block binds only on a page with a token (runtime.js commentMarker).
+  // A block binds only on a page with a token (textMarker.js commentMarker).
   const marker = (fields) => `${token} ${fields}`;
   const push = (entry) => {
     current.push(entry);

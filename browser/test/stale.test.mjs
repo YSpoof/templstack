@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { settle } from "./taskEnd.mjs";
 import { staleAnswer, staleFetch, staleText } from "../stale.js";
 import { boot } from "../runtime.js";
-import { runtimeUrl } from "../bind.js";
+import { runtimeUrl } from "../ownScript.js";
 import { comment, h, makeDocument, testToken, withToken } from "./fakeDom.mjs";
 
 const runtimeInit = { method: "POST", headers: { "Content-Type": "application/json", "X-Templstack-Request": "1" } };

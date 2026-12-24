@@ -23,7 +23,7 @@ import { boot } from "../runtime.js";
 import { codeLimit, installCode } from "../code.js";
 import { createRefresh } from "../navigateRefresh.js";
 import { prepareLimit } from "../navigatePending.js";
-import { runtimeUrl } from "../bind.js";
+import { runtimeUrl } from "../ownScript.js";
 import { bindForm, form } from "../form.js";
 import { uploadFetch } from "../upload.js";
 import { uploadFailed } from "../formDirect.js";

@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { keyOf } from "../signalTable.js";
-import { decodeValue, encodeArgument, parseValueType } from "../wire.js";
+import { decodeValue, encodeArgument, parseValueType } from "../wireValues.js";
 
 const { cases } = JSON.parse(readFileSync(new URL("../testdata/resourcekeys.json", import.meta.url), "utf8"));
 

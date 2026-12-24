@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -187,6 +188,42 @@ func TestFormValuesAsked(t *testing.T) {
 	// a document's answer is the page.
 	if got := submitParts(t, page, "/p?_form=uiFormValues.shared", body, false, "1").Body.String(); strings.Contains(got, `{"errors"`) {
 		t.Errorf("a document submission: %s", got)
+	}
+}
+
+// unencodableSeats is a named pointer type, which a form takes and the
+// reactive values do not.
+type unencodableSeats *int
+
+var formUnencodable = NewForm("uiFormValues.unencodable", func(*Cx, struct {
+	Name  string
+	Seats unencodableSeats
+}) error {
+	return Invalid("Name", "is taken")
+})
+
+// An input that cannot be encoded travels as null beside the texts sent, on
+// the document's 422 page, which renders, and in the answer in place.
+func TestFormValuesUnencodableInput(t *testing.T) {
+	withPageData(t)
+	page := Page(func(*http.Request) templ.Component {
+		return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+			in := ref.FormValues(ctx, formUnencodable, struct {
+				Name  string
+				Seats unencodableSeats
+			}{})
+			_, err := fmt.Fprintf(w, "<p>%s %d</p>", in.Name, *in.Seats)
+			return err
+		})
+	})
+	const target, body = "/p?_form=uiFormValues.unencodable", "Name=ann&Seats=2"
+	const want = `"o":[["uiFormValues.unencodable","",{"Name":["ann"],"Seats":["2"]},null]]`
+	if rw := submit(page, target, body, false, nil); rw.Code != http.StatusUnprocessableEntity || !strings.Contains(rw.Body.String(), "<p>ann 2</p>") || !strings.Contains(rw.Body.String(), want) {
+		t.Errorf("the page: %d %s", rw.Code, rw.Body)
+	}
+	got := submit(page, target, body, true, func(r *http.Request) { r.Header.Set(valuesHeader, "1") }).Body.String()
+	if got != `{"errors":{"Name":"is taken"},`+want+`}` {
+		t.Errorf("in place: %s", got)
 	}
 }
 

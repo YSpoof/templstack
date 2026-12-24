@@ -4,7 +4,7 @@
 // handler.
 import { setImmediate as settle } from "node:timers/promises";
 import { install } from "../navigate.js";
-import { runtimeUrl } from "../bind.js";
+import { runtimeUrl } from "../ownScript.js";
 import { asPage, fakeFetch, h, makeDocument, testBuild } from "./fakeDom.mjs";
 
 export const origin = "https://site.test";

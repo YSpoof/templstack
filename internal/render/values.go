@@ -14,7 +14,8 @@ import (
 )
 
 // Typed values of the wire format: scalars, structs and slices, described by
-// a type descriptor and encoded as JSON. browser/wire.js is the other side.
+// a type descriptor and encoded as JSON. browser/wireValues.js is the
+// other side.
 //
 //	type  = "i" | "f" | "t" | "b"           int, float64, string, bool
 //	      | "?" ( "i" | "f" | "t" | "b" )    optional value: *int, *float64, *string, *bool

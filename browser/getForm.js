@@ -3,8 +3,8 @@
 // testdata/getforms.json. POST forms belong to add-forms.
 
 import { call, get, getAttribute, hasAttribute, parseUrl } from "./dom.js";
-import { entryPairs } from "./form.js";
-import { noscrollAttribute, reloadAttribute, replaceAttribute } from "./navigatePage.js";
+import { entryPairs } from "./formExchange.js";
+import { noscrollAttribute, reloadAttribute, replaceAttribute } from "./navigateLinks.js";
 
 /**
  * getFormDestination returns the URL a GET form submission is followed in

@@ -98,6 +98,9 @@ type packageForms struct {
 	// pathStops are those of the spreads and calls whose field path the
 	// generator cannot follow (helperpaths.go).
 	pathStops map[*ast.CallExpr]string
+	// refs are the functions of the package that each of them refers to
+	// (literalcalls.go).
+	refs map[*types.Func]map[*types.Func]bool
 }
 
 // qualified returns name, a name of the file's package, qualified by the

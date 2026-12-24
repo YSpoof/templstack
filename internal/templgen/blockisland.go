@@ -275,13 +275,23 @@ func (s declSite) declaredCall(v *types.Var) *ast.CallExpr {
 }
 
 // funcOf returns the function call calls, written f or pkg.f, or nil.
-func funcOf(info *types.Info, call *ast.CallExpr) *types.Func {
-	fun, _, _ := genericFun(call.Fun)
+func funcOf(info *types.Info, call *ast.CallExpr) *types.Func { return funcNamed(info, call.Fun) }
+
+// funcNamed returns the function x names, written f or pkg.f, or an instance
+// of, or nil.
+func funcNamed(info *types.Info, x ast.Expr) *types.Func {
+	fn, _ := info.Uses[nameIn(x)].(*types.Func)
+	return fn
+}
+
+// nameIn returns the identifier of the function x would name (funcNamed), or
+// nil.
+func nameIn(x ast.Expr) *ast.Ident {
+	fun, _, _ := genericFun(x)
 	if sel, ok := ast.Unparen(fun).(*ast.SelectorExpr); ok {
 		fun = sel.Sel
 	}
-	fn, _ := info.Uses[identOf(fun)].(*types.Func)
-	return fn
+	return identOf(fun)
 }
 
 // isFuncCall reports whether call calls one of the functions names of the

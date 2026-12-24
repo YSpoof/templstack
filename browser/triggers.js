@@ -7,7 +7,7 @@
 // mount, flash and failure, and their ui.After timers, to the page (bind.js).
 
 import { get, has, ownerDocument } from "./dom.js";
-import { check } from "./wire.js";
+import { check } from "./wireValues.js";
 import { parseTrigger } from "./options.js";
 import { delayed, eventView, listenOwned, reportFailure, startPath } from "./handlers.js";
 import { withRun } from "./optimistic.js";

@@ -29,11 +29,24 @@ func PlaceTable(html []byte, table string) []byte {
 }
 
 // tagName returns the name at the start of a tag's text after its "<" or
-// "</", lower-case. Only the name is lowered: a tag's attributes, such as
-// the upper-case token of a marker, would make a copy of every tag.
+// "</", lower-case. As to the HTML parser, only white space, "/" and ">" end
+// it: a control byte is part of it. Only the name is lowered: a tag's
+// attributes, such as the upper-case token of a marker, would make a copy of
+// every tag.
 func tagName(text string) string {
-	if k := strings.IndexFunc(text, func(r rune) bool { return r == '>' || r == '/' || r < '!' }); k >= 0 {
+	if k := strings.IndexAny(text, "\t\n\f\r />"); k >= 0 {
 		text = text[:k]
 	}
-	return strings.ToLower(text)
+	return lowerASCII(text)
+}
+
+// lowerASCII returns s with A to Z lowered and every other letter as it is:
+// to the HTML parser "t\u0130tle" is no title.
+func lowerASCII(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'A' && r <= 'Z' {
+			r += 'a' - 'A'
+		}
+		return r
+	}, s)
 }

@@ -2,7 +2,7 @@
 // element's window or its document, owned by the element's part of the page.
 
 import { call, get, getAttribute, has, listen as addListener, localName, ownerDocument, textNode } from "./dom.js";
-import { check } from "./wire.js";
+import { check } from "./wireValues.js";
 import { joinLiveEvent } from "./live.js";
 import { keysMatch, parseHandlerOptions } from "./options.js";
 import { withRun } from "./optimistic.js";

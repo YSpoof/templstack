@@ -3,7 +3,8 @@
 // answer's media type, token and HTML, and the focus kept across an update.
 
 import { call, elementNode, get, getAttribute, localName, nodeType, ownerDocument, precedes, set, setAttribute } from "./dom.js";
-import { check, decodeSignal, encodeValue, inScope, signalInfo } from "./wire.js";
+import { decodeSignal, inScope, signalInfo } from "./wire.js";
+import { check, encodeValue } from "./wireValues.js";
 import { settled } from "./reactive.js";
 import { storedOf } from "./storageState.js";
 import { answerHtml, renderedHtml } from "./trusted.js";

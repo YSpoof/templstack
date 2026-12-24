@@ -7,7 +7,8 @@
 
 import { get, ownerDocument, precedes } from "./dom.js";
 import { beneath, isNotYet, untracked } from "./reactive.js";
-import { bind, check, liveEntry, own } from "./wire.js";
+import { bind, liveEntry, own } from "./wire.js";
+import { check } from "./wireValues.js";
 
 /**
  * registries holds the guards of each document: guards, each { el, message,

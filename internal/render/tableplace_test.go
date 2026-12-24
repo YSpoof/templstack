@@ -48,6 +48,9 @@ func TestPlaceTable(t *testing.T) {
 		{"raw text, end tag of a longer name", `<body><style>a</stylex></body></style></body>`, `<body><style>a</stylex></body></style>` + tbl + `</body>`},
 		{"textarea, end tag of a longer name", `<body><textarea></TEXTAREAS></body></textarea ></body>`, `<body><textarea></TEXTAREAS></body></textarea >` + tbl + `</body>`},
 		{"raw text, end tag with a slash", `<body><title></title/></body>`, `<body><title></title/>` + tbl + `</body>`},
+		{"declaration", `<body><!x </body><p>x</p></body>`, `<body><!x </body><p>x</p>` + tbl + `</body>`},
+		{"a control byte in the end tag's name", "<body><p>x</p></body\x0b><p>y</p></body>", "<body><p>x</p></body\x0b><p>y</p>" + tbl + "</body>"},
+		{"a control byte in a raw text element's name", "<body><title\x01></body><title></body></title>", "<body><title\x01>" + tbl + "</body><title></body></title>"},
 		{"raw text, end tag cut", `<body><xmp></body></xmp`, `<body><xmp></body></xmp` + tbl},
 	} {
 		if got := string(PlaceTable([]byte(c.page), tbl)); got != c.want {
@@ -77,7 +80,7 @@ func TestPlaceTableManyComments(t *testing.T) {
 		"<!-- a --> b --!>": " a ", "<!-- a --!> b -->": " a ", "<!----->": "-", "<!----!>": "", "<!-- a -- b - -> --!-->": " a -- b - -> --!",
 		"<!-- a --": "", "<!-- a --!": "", "<!--->x-->": "", "<!-- - -- ! > -->": " - -- ! > ",
 	} {
-		data, _, closed := commentAt(text)
+		data, _, closed := CommentAt(text)
 		if data != want || closed != strings.HasSuffix(text, ">") {
 			t.Errorf("%s: %q %v, want %q", text, data, closed, want)
 		}
@@ -98,19 +101,27 @@ func TestPlaceTableAllocations(t *testing.T) {
 // tagNameBefore is tagName as it was before it lowered the name only: it
 // lowered the whole text, then cut the name. TestTagName compares the two.
 func tagNameBefore(text string) string {
-	name := strings.ToLower(text)
-	if k := strings.IndexFunc(name, func(r rune) bool { return r == '>' || r == '/' || r < '!' }); k >= 0 {
+	name := lowerASCII(text)
+	if k := strings.IndexFunc(name, func(r rune) bool { return r == '>' || r == '/' || r < 0x80 && isSpaceByte(byte(r)) }); k >= 0 {
 		name = name[:k]
 	}
 	return name
 }
 
-// tagName returns the name that lowering the whole text gave, also for
-// characters whose lower case is ASCII or of another length, and for
-// ill-formed UTF-8: lowering maps no character to one that ends a name, nor
-// one that ends a name to another.
+// tagName cuts and lowers a name as the HTML parser does: only white space,
+// "/" and ">" end it, a control byte is part of it, and only A to Z are
+// lowered. It gives the name that lowering the whole text gave, also for
+// ill-formed UTF-8.
 func TestTagName(t *testing.T) {
-	parts := []string{"a", "Z", "div", "TEMPLATE", "Body", ">", "/", " ", "\t", "\n", "\x00", "=", `"`, "!",
+	for text, want := range map[string]string{
+		"TITLE\tx": "title", "p\n>": "p", "p\fa": "p", "p\r": "p", "Br/>": "br", "p>x": "p", "form": "form", "a=b\"<c d": "a=b\"<c",
+		"form\x0b>": "form\x0b", "title\x01": "title\x01", "p\x00 a": "p\x00", "T\u0130TLE>": "t\u0130tle", "lin\u212a>": "lin\u212a",
+	} {
+		if got := tagName(text); got != want {
+			t.Errorf("%q: %q, want %q", text, got, want)
+		}
+	}
+	parts := []string{"a", "Z", "div", "TEMPLATE", "Body", ">", "/", " ", "\t", "\n", "\x00", "\x0b", "=", `"`, "!",
 		"\u0130", "\u212a", "\u1e9e", "\u00c9", "\u2028", "\xff", "\xe2\x82", "\xc3", "\uffff"}
 	rng := rand.New(rand.NewPCG(1, 2))
 	for range 20000 {

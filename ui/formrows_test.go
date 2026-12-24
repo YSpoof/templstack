@@ -14,6 +14,7 @@ import (
 
 	"github.com/a-h/templ"
 
+	"github.com/yspoof/templstack/internal/render"
 	"github.com/yspoof/templstack/rx/ref"
 )
 
@@ -194,35 +195,37 @@ func TestFormRowsDocument(t *testing.T) {
 // The answers to the runtime: "Error of a row with the runtime", "Again
 // with the runtime" and its warning.
 func TestFormRowsRuntime(t *testing.T) {
+	t.Cleanup(render.SwitchDev(true)) // the warning is a development notice
+	local := func(r *http.Request) { r.Host = "localhost" }
 	log := captureCallLog(t)
 	// The warning is logged once per form in a process: as if none was,
 	// so a repeated run (-count=2) sees it too.
 	lookupForm("uiFormRows.order").againWarned.Store(false)
-	rw := submit(rowsPage, rowsTarget, twoRows+"&Case=row+error", true, nil)
+	rw := submit(rowsPage, rowsTarget, twoRows+"&Case=row+error", true, local)
 	if rw.Code != 422 || rw.Body.String() != `{"errors":{"Items.1.Quantity":"must be positive"}}` {
 		t.Errorf("row error: %d %q", rw.Code, rw.Body)
 	}
 	if strings.Contains(log.String(), "level=WARN") {
 		t.Errorf("an error logged a warning: %s", log)
 	}
-	rw = submit(rowsPage, rowsTarget, twoRows+"&Add=true", true, nil)
+	rw = submit(rowsPage, rowsTarget, twoRows+"&Add=true", true, local)
 	if rw.Code != 422 || rw.Body.String() != `{"errors":{}}` || rw.Header().Get("Content-Type") != "application/json" {
 		t.Errorf("again: %d %q", rw.Code, rw.Body)
 	}
 	if !strings.Contains(log.String(), "level=WARN") || !strings.Contains(log.String(), "form=uiFormRows.order") {
 		t.Errorf("no warning naming the form: %s", log)
 	}
-	rw = submit(rowsPage, rowsTarget, twoRows+"&Case=again+and+error", true, nil)
+	rw = submit(rowsPage, rowsTarget, twoRows+"&Case=again+and+error", true, local)
 	if rw.Code != 422 || rw.Body.String() != `{"errors":{"Items.0.Price":"is required"}}` {
 		t.Errorf("again and error: %d %q", rw.Code, rw.Body)
 	}
 	for _, c := range []string{"stay", "stay+keep"} {
-		rw = submit(rowsPage, rowsTarget, twoRows+"&Case="+c, true, nil)
+		rw = submit(rowsPage, rowsTarget, twoRows+"&Case="+c, true, local)
 		if rw.Code != 422 || rw.Header().Get(stayHeader) != "" {
 			t.Errorf("%s: %d %v", c, rw.Code, rw.Header())
 		}
 	}
-	rw = submit(rowsPage, rowsTarget, twoRows+"&Case=redirect", true, nil)
+	rw = submit(rowsPage, rowsTarget, twoRows+"&Case=redirect", true, local)
 	if rw.Code != 204 || rw.Header().Get(redirectHeader) != "/orders" {
 		t.Errorf("redirect: %d %v", rw.Code, rw.Header())
 	}
@@ -308,16 +311,25 @@ func TestFormRowsUpload(t *testing.T) {
 
 // "Again with the runtime, repeated": a visitor chooses the header that
 // makes a submission the runtime's, so the warning is one line per form,
-// not one per request.
+// not one per request. It tells the author of a mistake in a template, so
+// production does not log it.
 func TestFormRowsRuntimeWarnsOnce(t *testing.T) {
-	log := captureCallLog(t)
-	lookupForm("uiFormRows.order").againWarned.Store(false)
-	for range 100 {
-		if rw := submit(rowsPage, rowsTarget, twoRows+"&Add=true", true, nil); rw.Code != 422 || rw.Body.String() != `{"errors":{}}` {
-			t.Fatalf("again: %d %q", rw.Code, rw.Body)
+	const notice = `level=WARN msg="ui: form shown again to a submission in place, where only what the browser renders from f.Values and f.Field shows the new input: if the server writes the controls, give the buttons formmethod=\"post\", or handle them in place" form=uiFormRows.order`
+	for _, dev := range []bool{false, true} {
+		t.Cleanup(render.SwitchDev(dev))
+		log := captureCallLog(t)
+		lookupForm("uiFormRows.order").againWarned.Store(false)
+		for range 100 {
+			if rw := submit(rowsPage, rowsTarget, twoRows+"&Add=true", true, func(r *http.Request) { r.Host = "localhost" }); rw.Code != 422 || rw.Body.String() != `{"errors":{}}` {
+				t.Fatalf("again: %d %q", rw.Code, rw.Body)
+			}
 		}
-	}
-	if n := strings.Count(log.String(), "level=WARN"); n != 1 || !strings.Contains(log.String(), "form=uiFormRows.order") {
-		t.Errorf("%d warnings for 100 submissions, want 1 naming the form: %.300s", n, log)
+		want := 0
+		if dev {
+			want = 1
+		}
+		if got := log.String(); strings.Count(got, "level=WARN") != want || strings.Count(got, notice) != want {
+			t.Errorf("dev %v: want %d of the warning %s: %.600s", dev, want, notice, got)
+		}
 	}
 }

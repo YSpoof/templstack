@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
 import { computed, effect, signal } from "../runtime.js";
 import { captureErrors, start } from "./testStart.mjs";
-import { readToken, runtimeUrl } from "../bind.js";
+import { readToken, runtimeUrl } from "../ownScript.js";
 import { serverUrl } from "../procedure.js";
 import { clobber, comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
 

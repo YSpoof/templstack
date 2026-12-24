@@ -9,7 +9,7 @@ import { start } from "./testStart.mjs";
 import { start as startRuntime } from "../runtime.js";
 import { adoptVisitor, applyRecord, dropSnapshot, restoreSnapshot, snapshotBytes, snapshotEntries, storeSnapshot } from "../snapshot.js";
 import { stateSignals } from "../urlState.js";
-import { encodeValue, parseValueType } from "../wire.js";
+import { encodeValue, parseValueType } from "../wireValues.js";
 import { createRun, endRun } from "../reactive.js";
 
 const table = (name) => JSON.parse(readFileSync(new URL(`../testdata/${name}`, import.meta.url), "utf8"));

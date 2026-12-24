@@ -1,0 +1,11 @@
+package machines
+
+import . "github.com/yspoof/templstack/rx"
+
+// DialogsAfter reads before, which a component rendered earlier set, and
+// sets open.
+templ DialogsAfter(before, open Signal[bool]) {
+	{{ shown := Query(ctx, "machine", "") }}
+	{{ open.Set(!before.Get() && shown.Get() != "") }}
+	<p>{ before.Get() }</p>
+}

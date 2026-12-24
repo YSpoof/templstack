@@ -874,8 +874,8 @@ rows it renders from what the visitor sent, such as a shard's argument.
 `ui.Again(in)` returned by a form's function, alone or joined with
 `ui.Invalid` errors, SHALL be a failure that shows the input `in` with the
 joined errors, none when alone. A runtime submission SHALL get the 422 of
-those errors, `{}` when none, logged as a warning naming the form when none,
-once per form in a process. Of several `Again` the first SHALL win. A
+those errors, `{}` when none, logged in development as a warning naming the
+form when none, once per form in a process; production logs nothing. Of several `Again` the first SHALL win. A
 `cx.Redirect` SHALL win over it; a `cx.Stay` SHALL NOT change it. Where the
 failure travels to the browser (member `o`, of the page's table or of the
 answer in place), the input `in` SHALL travel whole, also a field no control
@@ -889,12 +889,12 @@ and the warning of an `Again` alone SHALL say so.
 - **THEN** the page comes back with 422, three rows, the two rows' text, and no error
 
 #### Scenario: Again with the runtime
-- **WHEN** the function returns `ui.Again(in)` alone for a runtime submission that asks for no values
+- **WHEN** the function returns `ui.Again(in)` alone for a runtime submission that asks for no values, in development
 - **THEN** the answer is 422 with body `{"errors":{}}`, a warning naming the form is logged, the form's errors are cleared, and the controls keep their values
 
 #### Scenario: Again with the runtime, repeated
-- **WHEN** 100 runtime submissions of one form, asking for no values, each get `ui.Again(in)` alone
-- **THEN** each answer is 422 with body `{"errors":{}}`, and the log holds one warning naming the form
+- **WHEN** 100 runtime submissions of one form, asking for no values, each get `ui.Again(in)` alone, in production and in development
+- **THEN** each answer is 422 with body `{"errors":{}}`, and the log holds no warning in production and one, naming the form, in development (`ui` `TestFormRowsRuntimeWarnsOnce`)
 
 #### Scenario: Again with an error
 - **WHEN** the function returns `errors.Join(ui.Again(in), ui.Invalid("Items.0.Price", "is required"))` for a document submission
@@ -923,6 +923,10 @@ and the warning of an `Again` alone SHALL say so.
 #### Scenario: The function's input travels
 - **WHEN** the function raises the `Age` sent as `041` by one, sets a sensitive `Secret`, and returns `ui.Again(in)` joined to an error
 - **THEN** the page's `f.Values` and member `o` of the answer in place hold `Age` 42 and the text `42`, and `Secret` `""` with no text (`browser/testdata/formvalues.json`, `ui.Again joined to an error: the function's input, its secrets left out`: `ui` `TestFormValuesTable`)
+
+#### Scenario: A field no control shows
+- **WHEN** the function of an `Again` fills `Token` and a sensitive `Secret`, of which the page renders no control, and the form is submitted as a document and in place with the header `X-Templstack-Values: 1`
+- **THEN** member `o` of both 422 answers holds the text and the value of `Token` and `Secret` `""` with no text (`ui` `TestAgainFieldWithoutAControlTravels`)
 
 ### Requirement: Form errors written once per render
 In a page or shard answer with a signal table, a form that the render's
@@ -1641,7 +1645,9 @@ reaches the form; and while the browser renders views. It goes by the table,
 not by the expression. Any other page SHALL NOT carry `o`, a page without a
 failure SHALL never carry it, and no page SHALL carry the values of a form
 for which the generator withholds them ("An input the generator cannot read
-keeps a form's values off the page"). TEXTS SHALL be the texts sent for the
+keeps a form's values off the page"), nor SHALL a page carry `o` whose
+password inputs the scan cannot name ("A password input found in the rendered
+page is left out"). TEXTS SHALL be the texts sent for the
 fields the form declares (a field or row that is not declared, and a row
 beyond the ones the input holds, left out), as the controls show them, and
 INPUT the input with the sensitive fields blank; no text of a password input,
@@ -1651,7 +1657,8 @@ struct does (`typed-values`), with its other fields. After `ui.Again` the
 texts SHALL be the input's values as `Format` writes them, the zero value too
 for a field the submission sent and none for a zero value of a field it did
 not send, and none for a nil pointer field. The sensitive fields' values
-SHALL appear nowhere in the page. They are the submitter's own input, in the
+SHALL appear nowhere in the page. An INPUT that cannot be encoded SHALL travel
+as `null` beside the TEXTS, and the page SHALL still render. They are the submitter's own input, in the
 answer to their own request, which is `no-store`.
 
 #### Scenario: A failed submission
@@ -1685,6 +1692,10 @@ answer to their own request, which is `no-store`.
 #### Scenario: A derived value alone reads it
 - **WHEN** a page of which only a derived value reads `f.Values`, no text or block capturing the form, fails with the default, on the page and in place, and the state the derived value also reads changes
 - **THEN** the browser's text equals the server's 422 page's with that state, and a fresh page carries no `o` (`internal/coherence/pages` `TestDerivedValues`; `/derivedvalues` in `TestPagesCoherence`)
+
+#### Scenario: An input that cannot be encoded
+- **WHEN** a form whose input has a field of a named pointer type fails with `Name` and that field, on a document submission and in place
+- **THEN** member `o` holds both texts and the input `null`, and the page renders (`ui` `TestFormValuesUnencodableInput`)
 
 ### Requirement: Forms in a view or a block
 A block or a view SHALL build with `{ f.Attrs()... }`, `{ f.Field(path)... }` and `{ f.ErrorFor(path)... }` of a form `f` that is a variable (a package form, a local `{{ rf := f.At(key) }}` or a parameter of a component), written by `b.formAttrs(f)`, `b.formField(f, path, kind, own)` and `b.errorFor(f, path, quiet)`, with `kind` and `own` as the server's `FormField` writes them for the element and `quiet` for an `ErrorFor` beside a `role` or `aria-live`. The path SHALL be a constant, or `f.Name(rows, i, field)` with constant rows and field. The browser's render SHALL equal the server's, payloads aside, on a normal render and on the page of a failed submission (the errors of the form and of an instance, the texts sent for each control, `f.Values` after `ui.Again`), for a control of every kind: text-like input, number, checkbox and radio with an own value, hidden input, select, textarea, a sensitive field and a password input, a row of a list by `f.Name`, and a form passed to a component. A block that writes a form's attributes, or calls a component that does, SHALL note the form's descriptor before it opens (`ref.UseForm`), so that the page's table carries it. A view's forms SHALL be captured as payloads are. The form's module (`formRender.js`) SHALL load only for a page whose view or blocks write a form.
@@ -3101,28 +3112,48 @@ changed, or one no block renders again, keeps its text.
 - **WHEN** a 422 page is submitted again, answered with a stay that keeps the values, and a block then renders two of its controls again, one of which the visitor had changed
 - **THEN** before the block all three controls keep their text, `f.Field` writes no `value`, and after it the changed one keeps its text, the unchanged one is empty and the one not rendered keeps the submitted value (`browser` `form.values.test.mjs`: `after a 422 page and a stay that keeps the values, a control rendered again shows the initial value unless the visitor changed it`)
 
+#### Scenario: Past the time limit
+- **WHEN** after a 422, of a document or in place, another submission runs past the form's time limit
+- **THEN** `Failed()` is `timeout` and `f.Values` gives the failed submission (`browser` `form.values.test.mjs`: `a submission past the time limit keeps the values of the 422 before it`)
+
+#### Scenario: A direct upload's hook
+- **WHEN** after a 422, of a document or in place, a file is chosen for a direct upload, and its hook answers the next submission 422
+- **THEN** the field shows the hook's error, the form is not submitted, and `f.Values` gives the initial values (`browser` `form.values.test.mjs`: `a direct upload hook's 422 gives f.Values the initial values again`)
+
+#### Scenario: A local holds the values
+- **WHEN** a block reads `f.Values` through a local `{{ v := f.Values(In{Name: "initial"}) }}` and through a call of its own, and the form is answered in place with `Name` `ann`
+- **THEN** the block captures the local's value and shows `initial` for the local and `ann` for the call (`internal/templgen` `TestValuesHeldInALocal`)
+
 ### Requirement: A password input written by hand is sensitive
-An `<input>` whose type may be `password`, the word in any case, with a
-constant `name` (a constant, or `f.Name` with constant parts, a row's field
-with its index), written inside the element that spreads `f.Attrs()`, in a
-branch or a loop, among the children given to a component, or in a component
-of the same package that it calls, whose parameters are followed to the call,
-SHALL register that name by the form's input type as a password input written
-with `Field` is ("A password input is never given back"): the field is
-sensitive in every form of that input. A name that is no field of the input,
-an input without a name, one outside the form's element and one of another
-type SHALL register nothing. A component of another package, a method
-component, children given to a component that writes the `<form>` itself, a
-shard inside the form and raw HTML are not followed. Where the generated code
-cannot name the form's input type (generic, declared in a function,
-unexported in another package), nothing SHALL be registered or withheld,
-`templstack generate` SHALL print a note that names `ui.Sensitive`, and no
-block or view SHALL stop for the hand-written input, also through a generic
-form helper; `f.Field` of a password input stops as before.
+An `<input>` written inside the element that spreads `f.Attrs()`, in a branch
+or a loop, among the children given to a component, or in a component of the
+same package that it calls, whose parameters are followed to the call, whose
+`type` generation sees to be `password` among its values ("What a hand-written
+input registers and withholds"), the word in any case and with outer spaces,
+SHALL register every `name` generation sees for it by the form's input type as
+a password input written with `Field` is ("A password input is never given
+back"): the field is sensitive in every form of that input. A `name` is a
+constant, `f.Name` with constant parts (a row's field with its index), or a
+component's parameter given one. A name that is no field of the input, an input
+without a name, one outside the form's element and one in which generation sees
+no `password` SHALL register nothing. A component of another package, also one
+placed in the form, a method component, a component rendered as a value, what
+another build compiles in place of a component's file, children given to a
+component that writes the `<form>` itself, a shard inside the form and raw HTML
+are not followed: the page's scan and the runtime cover a password input the
+page renders. Where the generated code cannot name the form's input type
+(generic, declared in a function, unexported in another package), nothing SHALL
+be registered or withheld, `templstack generate` SHALL print a note that names
+`ui.Sensitive`, and no block or view SHALL stop for the hand-written input, also
+through a generic form helper; `f.Field` of a password input stops as before.
 
 #### Scenario: What registers
 - **WHEN** templates write password inputs by hand with a constant name, in a branch, with a type or a name that a condition chooses, in a loop by `f.Name`, in a component of the package, among a component's children, in two forms, in a generic form's component, and beside a spread or a bound `type` after a written `type="password"`, and others outside the form, of another type, without a name or with a name that is no field
 - **THEN** each file registers the former's paths under its form's input type and none of the latter's (`internal/templgen` `TestLiteralPasswords`)
+
+#### Scenario: A password among the values generation follows
+- **WHEN** an input `Pin` takes `password`, in capitals or with outer spaces, among its types from a literal spread, one that writes its name too, a function, a local, a key added to attributes, attributes in a local or returned by a function, a closure that sets a function's local, or a component's parameter, also beside a spread of `f.Field`
+- **THEN** each file registers `Pin`, withholds nothing and has no note (`internal/templgen` `TestLiteralTypes`, the rows `a literal's password`, `a literal's name and password`, `a function that may be password`, `a local that may be password`, `a closure sets the result`, `a component's password`, `attributes in a local, a password`, `a password added`, `attributes two returns give`, `attributes of one, a password`, `a password beside Field`)
 
 #### Scenario: Nowhere in the 422 page
 - **WHEN** a page whose form writes `Pin` by hand, rows' `Pin` through a component and `Hidden` in a closed block fails on a document submission with `hunter2` in each, with the default
@@ -3137,27 +3168,30 @@ form helper; `f.Field` of a password input stops as before.
 - **THEN** generation gives no warning of a stopped block for either (`internal/templgen` `TestLiteralPasswordOfUnnamedTypeBuilds`)
 
 ### Requirement: An input the generator cannot read keeps a form's values off the page
-Where an `<input>` in a form's element, read as above, has a name and may be a
-password input, and its type, or its name, is one the generator cannot read (a
-computed expression, attributes passed in, a computed attribute name; a
-computed name alone beside `f.Field`, which gives the name, does not count),
-the generated file SHALL withhold the values of every form of that input type
+Where an `<input>` in a form's element, read as above, may be a password input
+that registering does not cover ("What a hand-written input registers and
+withholds": a computed name, a type generation cannot read for certain with no
+`password` read for certain, attributes passed in, a computed attribute name;
+what the tag writes after a `name` and a `type` that are settled does not
+count), the generated file SHALL withhold the values of every form of that input type
 (`gen.WithholdValues`): the page of a failed submission SHALL carry no `o` for
 them, also while the browser renders views, so the browser renders the initial
 values again. The answer in place SHALL still carry `o`, without the fields
 the runtime names. `templstack generate` SHALL print a note at each such
-input, changing neither the exit status nor the other output. A registration
+input, changing neither the exit status nor the other output; `templstack dev`
+SHALL print a package's notes on its first generation and then only when they
+differ from the last generation's. A registration
 after `ui.Assets` ran, or of a value that is no nil pointer, SHALL panic. A form
 whose input type the generated code cannot name has nothing to withhold by ("A
 password input written by hand is sensitive").
 
 #### Scenario: What withholds
-- **WHEN** a form writes a password input with a computed name, an input with a computed type, a reactive type alone, attributes passed in, attributes beside `Field` that write `type="password"`, or a computed attribute name, and others whose written attributes settle a type other than password
-- **THEN** the first ones generate `WithholdValues` for the input type with one note at each input, the others neither (`internal/templgen` `TestLiteralPasswords`)
+- **WHEN** a form writes a password input with a computed name, an input whose type comes from another package's function, a reactive type alone, attributes passed in that write `type="password"`, attributes beside `Field` whose `type` cannot be followed, or a computed attribute name, and others whose written attributes settle a type other than password
+- **THEN** the first ones generate `WithholdValues` for the input type with one note at each input, the attributes passed in also registering the input's name, and the others neither (`internal/templgen` `TestLiteralPasswords`)
 
 #### Scenario: The note
 - **WHEN** `templstack generate` reads a form with a password input of a computed name, and another package with a constant one
-- **THEN** the exit status is 0 and standard error holds one note, at the input, saying that every form of that input type keeps its values from the browser on the page of a failed submission (`cmd/templstack` `TestWithheldValuesNote`)
+- **THEN** the exit status is 0 and standard error holds one note, at the input, which says first that the browser shows the form's initial values, not what was typed (`cmd/templstack` `TestWithheldValuesNote`)
 
 #### Scenario: The page and the answer in place
 - **WHEN** a form of a withheld input type fails on a document submission while the browser renders views, and in place with the header `1 Pin`, and another form fails too
@@ -3165,7 +3199,15 @@ password input written by hand is sensitive").
 
 #### Scenario: A name known at run time, in a closed block
 - **WHEN** a page's form has, in a closed block, a password input whose name a function gives, and fails with the default
-- **THEN** the page holds neither the password nor `o` (`internal/templgen/pagetest` `TestLiteralPasswordsWithheld`, the form `pagetest.loose`)
+- **THEN** the page holds neither the password nor `o`, and its HTML still shows the typed email and its error (`internal/templgen/pagetest` `TestLiteralPasswordsWithheld`, the form `pagetest.loose`)
+
+#### Scenario: The note in development
+- **WHEN** `templstack dev` generates a package with such an input, generates it again unchanged, then after a second such input, then unchanged
+- **THEN** the four generations print one note, none, two notes and none (`cmd/templstack` `TestWithheldValuesNoteOncePerDevRerun`)
+
+#### Scenario: A registration after the start
+- **WHEN** `gen.WithholdValues` runs after `ui.Assets` ran
+- **THEN** it panics with `ui: gen.WithholdValues after ui.Assets: the generated code calls it from init, before the program serves` (`ui` `TestWithholdValuesAfterStart`)
 
 ### Requirement: A password input found in the rendered page is left out
 Before the page of a failed submission writes its table, the server SHALL scan
@@ -3185,6 +3227,56 @@ it back. A control that was never a password input on the page, in a form for
 which generation could register nothing, still travels: `ui.Sensitive` covers
 it.
 
+The page SHALL be read as a browser reads it with scripting, where the content
+of a `noscript` is raw text, and as one without, where it is markup. Comments,
+declarations and tags SHALL end where the HTML parser ends them: a quote opens
+a value only right after the `=` of an attribute's name, and `<!`, `<?` or a
+`</` that no letter follows ends at the first `>`. A tag's name SHALL end at
+white space, `/` or `>` only, with `A` to `Z` alone lowered, and an `=` where
+an attribute's name starts SHALL be the name's first character. Of two
+attributes of a name the first SHALL count, its character references read. The
+placing of the signal table and the readers of markers SHALL cut a document
+alike. No form's tag SHALL count in a `template`.
+
+Where either reading finds that a browser may place a control of the page in
+another form than the scan does, the page's forms are in doubt, and the rules
+above on the form an input stands in do not apply: every password input of the
+page SHALL withhold from every form, one too that only a third reading finds,
+to which no element's content is raw text. This is so because a browser may
+move an input into an earlier form, and a page the runtime fetches and adopts
+gives an input to its nearest enclosing form element. The forms are in doubt
+for: a form inside a form, or one never closed; a form's start or end tag, or
+a `template`, in an `svg`, a `math` or a `select`, where a self-closing one of
+these counts as left open; a start tag inside an element of an `svg` or a
+`math` that holds HTML (`foreignObject`, `desc`, `annotation-xml`, `mi`, `mo`,
+`mn`, `ms`, `mtext`); a CDATA section or a declaration in an `svg`, a `math`
+or a `select`; a `<` in the content of a raw text element there; a `<script`
+after `<!--` in a script's text; and a tag cut short. An `object`, an `applet`
+or a `marquee` anywhere in the page, and a `td`, a `th` or a `caption` in a
+`template`, SHALL put them in doubt too, as such an element may leave a marker
+that keeps a formatting element open across forms.
+
+Inside a form, a formatting element (`a`, `b`, `big`, `code`, `em`, `font`,
+`i`, `nobr`, `s`, `small`, `strike`, `strong`, `tt`, `u`), an `svg` or a
+`math`, every element that has an end tag SHALL be closed by it, in order:
+an element closed otherwise, or an end tag that closes none, puts the forms in
+doubt. A void element of HTML needs no end tag outside an `svg` or a `math`
+only: in one, only a `/` ends an element at its start tag. The end tag of a `p`, `li`, `dt`, `dd` or `option` MAY be left out
+where HTML allows it, in no formatting element. The forms are in doubt too for
+a form in a formatting element, a formatting element in another of its name, a
+start tag of HTML that closes the `svg` or `math` it stands in, and more than
+512 elements open so. The end tag of a formatting element that closes none
+puts them in doubt wherever it stands.
+
+What a browser places as the scan does SHALL stay per form. A password input
+written in raw `svg` counts for the form around it, although the browser makes
+no control of it there.
+
+The scan SHALL take time linear in the page. Where raw text elements that a
+browser may read as markup nest deeper than 8, the scan SHALL stop there, and
+as it cannot name the page's password inputs the page's table SHALL carry no
+outcome: no submitted value of any field.
+
 #### Scenario: Raw HTML
 - **WHEN** a form's page holds, through `templ.Raw`, `<INPUT TYPE='PassWord' name="P&#105;n">` and a password input inside `noscript`, and fails with `hunter2` in both fields
 - **THEN** the page holds no `hunter2` and member `o` holds the other values (`internal/templgen/pagetest` `TestLiteralPasswordsWithheld`, the form `pagetest.raw`)
@@ -3201,12 +3293,160 @@ it.
 - **WHEN** a page holds a form with a password input `Code` and another with a text input `Code`, and each fails
 - **THEN** the second's `o` holds `Code`, the first's holds neither its text nor its value (`ui` `TestPasswordInputOfAnotherForm`)
 
+#### Scenario: A form's tag in svg or math
+- **WHEN** a page writes a form's start or end tag in an `svg` or a `math`, one inside another or closed by the other's end tag, beside a password input `Pin` of another form or of none
+- **THEN** `Pin` is left out of member `o` of the form `f`, in whose markup no such input stands as written, and `Code` travels (`internal/render` `TestPasswordInputsOfMisreadForms`, the rows `a form left open in an svg`, `before the real form`, `a form in an svg`, `a form in a math`, `a form in an svg of an svg`, `an end tag of the other kind`, `an end tag in an svg`)
+
+#### Scenario: HTML, a template or CDATA in an svg
+- **WHEN** an `svg` is closed from inside its `foreignObject` or `desc`, holds a `template`, or holds a CDATA section that itself holds an end tag or a start tag
+- **THEN** `Pin` is left out of member `o` of the form `f`, in whose markup no such input stands as written, and `Code` travels (`internal/render` `TestPasswordInputsOfMisreadForms`, the rows `an svg closed in its own html`, `an svg closed in its desc`, `a template in an svg`, `a cdata section in an svg`, `a title after a cdata section`)
+
+#### Scenario: Raw text of an svg
+- **WHEN** a password input stands after markup in the `title` or `style` of an `svg`, or after a self-closing `title` there
+- **THEN** `Pin` is left out of member `o` of the form `f`, in whose markup no such input stands as written, and `Code` travels (`internal/render` `TestPasswordInputsOfMisreadForms`, the rows `an input in an svg's title`, `an input in an svg's style`, `an svg's title closed by the svg`)
+
+#### Scenario: A form in a form or never closed
+- **WHEN** a page holds a form inside a form or one never closed, also through a table left open
+- **THEN** `Pin` is left out of member `o` of the form `f`, in whose markup no such input stands as written, and `Code` travels (`internal/render` `TestPasswordInputsOfMisreadForms`, the rows `a form left open`, `a form in a form`, `a form of f in a form`, `a form in a table left open`)
+
+#### Scenario: A select
+- **WHEN** a `select` holds a form's start or end tag, a `template` or a `style` with an input
+- **THEN** `Pin` is left out of member `o` of the form `f`, in whose markup no such input stands as written, and `Code` travels (`internal/render` `TestPasswordInputsOfMisreadForms`, the rows `a form in a select`, `an end tag in a select`, `a template in a select`, `an input in a select's style`)
+
+#### Scenario: Without scripting
+- **WHEN** a `noscript` leaves a form, a comment, a `style`, an `svg` or a tag open, or holds a form's end tag, or stands in a `template`
+- **THEN** `Pin` is left out of member `o` of the form `f`, in whose markup no such input stands as written, and `Code` travels (`internal/render` `TestPasswordInputsOfMisreadForms`, the rows `a form left open in a noscript`, `an end tag in a noscript`, `a comment left open in a noscript`, `a style left open in a noscript`, `an svg left open in a noscript`, `a tag left open in a noscript`, `a noscript in a template`)
+
+#### Scenario: A tag cut short
+- **WHEN** the end of a `noscript`, or of a `style` in an `svg`, cuts a tag
+- **THEN** `Pin` is left out of member `o` of the form `f`, in whose markup no such input stands as written, and `Code` travels (`internal/render` `TestPasswordInputsOfMisreadForms`, the rows `a tag cut by a noscript's end`, `a tag cut by an svg style's end`)
+
+#### Scenario: A script in a script's comment
+- **WHEN** a script holds `<!--<script></script>` before its own end
+- **THEN** `Pin` is left out of member `o` of the form `f`, in whose markup no such input stands as written, and `Code` travels (`internal/render` `TestPasswordInputsOfMisreadForms`, the rows `a script in a script's comment`)
+
+#### Scenario: Declarations and stray quotes
+- **WHEN** a password input follows a declaration, an instruction or a broken end tag that holds `<title>` or a form's tag, or a tag with a quote after a stray `=`
+- **THEN** `Pin` is left out of member `o` of the form `f`, in whose markup no such input stands as written, and `Code` travels (`internal/render` `TestPasswordInputsOfMisreadForms`, the rows `after a tag in a declaration`, `after a tag in an instruction`, `after a tag in a broken end tag`, `a quote after a stray equals sign`)
+
+#### Scenario: Where a tag ends
+- **WHEN** tags hold `>` in quoted values, a quote after a stray `=`, in an unquoted value or in a name, and others have a value in quotes left open
+- **THEN** each ends at the first `>` outside a value that the `=` of an attribute's name opened, and an open one takes the rest (`internal/render` `TestTagEnd`)
+
+#### Scenario: What a browser places alike
+- **WHEN** a form `g` with a password input `Pin` has before it, after it or in it an icon or a formula in `svg` or `math`, a `select`, a table that holds a form, form tags in `script`, `style`, `textarea`, `title`, `iframe` or a comment, a `noscript` or a `template` with a form, a script's comment or a doctype
+- **THEN** `Pin` travels in member `o` of the form `f` each time (`internal/render` `TestPasswordInputsOfReadForms`)
+
+#### Scenario: Raw svg
+- **WHEN** a password input `Pin` stands in an `svg` in the form `f`, or in the form `f` after a form written in an `svg`
+- **THEN** `Pin` of `f` does not travel (`internal/render` `TestPasswordInputsByForm`, `in an svg in the form` and `after a form written in an svg`)
+
+#### Scenario: Inputs of hand-written components
+- **WHEN** a method's component, a shard placed in the form, or children of the component that writes the `<form>` write a password input `Pin`, and the document's submission fails with `hunter2` in it
+- **THEN** the 422 page holds no `hunter2`, and member `o` holds `Email` and an empty `Pin` (`ui` `TestPasswordInputsOfHandWrittenComponents`)
+
+#### Scenario: Markup closed in order
+- **WHEN** a form `g` with a password input `Pin` has before it, after it or in it formatting elements closed in order, an `svg` or a `math` in a link, blocks in a link, the end tags of `p`, `li`, `dt`, `dd` and `option` left out where HTML allows it, or controls in a formatting element
+- **THEN** `Pin` travels in member `o` of the form `f` each time (`internal/render` `TestPasswordInputsOfReadForms`, the rows `formatting elements`, `an icon in a link`, `blocks in a link`, `ends left out`, `a control in a link`)
+
+#### Scenario: A form directly in a table
+- **WHEN** a form written directly in a `table` holds `Pin` in the table, or `Pin` follows `</table>`, before or after the form's end tag
+- **THEN** `Pin` of `f` is withheld where the form is `f`, and where it is `g` and `Pin` follows `</table>`, and it travels where the form is `g` and closes in the table (`internal/render` `TestPasswordInputsByForm`, the rows `in a form in a table`, `in another in a table`, `after the table of a form in it`, `after the table of another in it`, `after the end tag of a form in it`)
+
+#### Scenario: Elements closed out of order
+- **WHEN** elements are closed out of order in a form `g` that holds `Pin`, or outside every form and formatting element before it
+- **THEN** `Pin` of `f` is withheld for the first and travels for the second (`internal/render` `TestPasswordInputsByForm`, the rows `in a form of such elements`, `after an end tag in another element`, `after elements closed out of order`)
+
+#### Scenario: An element of a form left open
+- **WHEN** the form `f` ends while an element in it is open, and a form `g` written after it holds `Pin` as written
+- **THEN** `Pin` is left out of member `o` of the form `f` and `Code` travels (`internal/render` `TestPasswordInputsOfMisreadForms`, the rows `in an element of f left open`, `in one, g closed by its element`, `in one, g in a table`, `in one, an end tag the parser ignores`, `in one, a self-closing div`, `in one, an end tag after its element`)
+
+#### Scenario: A form in a formatting element
+- **WHEN** a form `g` stands in a `b` that opens again inside the form `f`
+- **THEN** `Pin` is left out of member `o` of the form `f` and `Code` travels (`internal/render` `TestPasswordInputsOfMisreadForms`, the rows `in a format opened again in f`)
+
+#### Scenario: A formatting element moves the input
+- **WHEN** after the form `f` closed across an open element, a page holds `Pin` where the end tag of a formatting element, a second `a` or `nobr`, or an `svg` closed by HTML moves what was read, also in a `noscript`
+- **THEN** `Pin` is left out of member `o` of the form `f` and `Code` travels (`internal/render` `TestPasswordInputsOfMisreadForms`, the rows `moved by an end tag`, `moved, g closed by a p`, `moved, a list item left open`, `moved, a self-closing div`, `moved by a second link`, `moved by a second nobr`, `moved, an end tag the parser ignores`, `moved, an end tag after its element`, `moved, the element opened again`, `moved, more than three alike`, `moved, an svg closed by html`, `moved, an svg closed by an end tag`, `moved, a self-closing svg`, `moved, an svg closed by an input`, `moved, a slash in a value in an svg`, `moved in a noscript`)
+
+#### Scenario: More open elements than the scan follows
+- **WHEN** a form `g` holds a `b` with more than 512 elements open in it before `Pin`
+- **THEN** `Pin` is left out of member `o` of the form `f` and `Code` travels (`internal/render` `TestPasswordInputsOfMisreadForms`, the rows `elements deeper than the scan follows`)
+
+#### Scenario: A doubt after the input
+- **WHEN** a form `g` holds `Pin`, and only after it comes a form's tag in an `svg`, markup in an `svg`'s `title` or a form left open
+- **THEN** `Pin` is left out of member `o` of the form `f` and `Code` travels (`internal/render` `TestPasswordInputsOfMisreadForms`, the rows `a form in an svg after it`, `markup in an svg's title after`, `a form left open after it`)
+
+#### Scenario: A name a browser reads as another
+- **WHEN** a form's end tag or a `title`'s tag holds a control byte after its name, or a tag is named `title` with `İ` for its `i`
+- **THEN** `Pin` is left out of member `o` of the form `f` and `Code` travels (`internal/render` `TestPasswordInputsOfMisreadForms`, the rows `a control byte in a form's end tag`, `a control byte in a title's tag`, `a letter that lowers to an i`)
+
+#### Scenario: Types and attributes named with an equals sign
+- **WHEN** `Pin` has two `type` attributes, a `type` written with a character reference, or an attribute named `=type` or `==type` before its `type`
+- **THEN** `Pin` of `f` is withheld from the form it counts for exactly when the first attribute named `type` reads `password` (`internal/render` `TestPasswordInputsByForm`, the rows `of two types, password first`, `of two types, password last`, `of a type with a reference`, `an attribute named =type`, `one named =type after a value`, `one named =type after a slash`, `one named =type of another`, `one named =type, no password`, `two equals signs before a name`)
+
+#### Scenario: Names and attributes as a browser cuts them
+- **WHEN** tags hold `/` between attributes, quotes, `<`, control bytes or a leading `=` in names, or names with white space or letters beyond ASCII
+- **THEN** the attributes and the tag's name are those the HTML tokenizer reads (`internal/render` `TestAttributes`, `TestTagName`)
+
+#### Scenario: The signal table in a page cut alike
+- **WHEN** a page holds `</body>` in a declaration, or a control byte in the name of a `</body>` end tag or of a `title` start tag
+- **THEN** the signal table is placed where a browser reads the body's end (`internal/render` `TestPlaceTable`, the rows `declaration`, `a control byte in the end tag's name`, `a control byte in a raw text element's name`)
+
+#### Scenario: Raw text elements never closed
+- **WHEN** a page holds 20000 `title` elements never closed, one in another to a browser, in an `svg`, in a page in doubt or after many open elements, before a password input `Pin`
+- **THEN** each page is scanned within 2 s and its table carries no member `o` (`internal/render` `TestPasswordScanManyRawTexts`)
+
+#### Scenario: Deeper than the scan reads
+- **WHEN** raw text elements that are markup to a browser nest deeper than 8 around a comment or a quote in a `textarea` that hides `Pin` from the page's other readings, or after a quote in a script, and on another page one level less deep
+- **THEN** the first pages' tables carry no member `o` and no notice of a value without a control is due, and the last carries `o` without `Pin` (`internal/render` `TestPasswordInputsDeeperThanRead`, the rows `a comment in a textarea`, `a quote in a textarea`, `after a quote in a script`, `less deep`)
+
+#### Scenario: A formatting element in another of its name
+- **WHEN** a page holds one of `a`, `b`, `big`, `code`, `em`, `font`, `i`, `nobr`, `s`, `small`, `strike`, `strong`, `tt`, `u` inside another of its name, both closed in order, before a form `g` with a password input `Pin`
+- **THEN** `Pin` of `g` is left out of member `o` of the form `f`, and the table still carries `o` (`internal/render` `TestPasswordNestingInDoubt`, the rows `a second NAME` for each of those names)
+
+#### Scenario: A stray end tag of a formatting element
+- **WHEN** the end tag of one of those names, which closes none, stands outside every form, before `g`
+- **THEN** `Pin` of `g` is left out of member `o` of the form `f`, and the table still carries `o` (`internal/render` `TestPasswordNestingInDoubt`, the rows `an end tag of no NAME` for each of those names)
+
+#### Scenario: HTML that closes an svg or a math
+- **WHEN** an `svg` or a `math` holds a self-closing start tag of one of `b`, `big`, `blockquote`, `body`, `br`, `center`, `code`, `dd`, `div`, `dl`, `dt`, `em`, `embed`, `h1`, `h2`, `h3`, `h4`, `h5`, `h6`, `head`, `hr`, `i`, `img`, `li`, `listing`, `menu`, `meta`, `nobr`, `ol`, `p`, `pre`, `ruby`, `s`, `small`, `span`, `strong`, `strike`, `sub`, `sup`, `table`, `tt`, `u`, `ul`, `var`, `font` before `g`
+- **THEN** `Pin` of `g` is left out of member `o` of the form `f`, and the table still carries `o` (`internal/render` `TestPasswordNestingInDoubt`, the rows `an svg closed by NAME` and `a math closed by NAME` for each of those names)
+
+#### Scenario: A slash that closes no element
+- **WHEN** a self-closing `div` stands in a form or a `b`, a self-closing `g` in an `svg` in a `select`, a `/` ends an unquoted value in an `svg` or a `math`, or a void element of HTML in an `svg` is left open, before `g`
+- **THEN** `Pin` of `g` is left out of member `o` of the form `f`, and the table still carries `o` (`internal/render` `TestPasswordNestingInDoubt`, the rows `a self-closing div in a form`, `a self-closing div in a format`, `a self-closing g in a select`, `a slash in a value in an svg`, `a slash in a value in a math`, `a void element of html in an svg, open`)
+
+#### Scenario: One element closed out of order
+- **WHEN** before `g`, a form, a formatting element, an `svg` or a `math` holds a list item left open in a `b`, an end tag out of order or without its start tag, or a cell or a row left open
+- **THEN** `Pin` of `g` is left out of member `o` of the form `f`, and the table still carries `o` (`internal/render` `TestPasswordNestingInDoubt`, the rows `a list item left open in a format`, `a last list item left open in a format`, `an svg closed late`, `a math closed late`, `an end tag out of order in a form`, `an end tag out of order in a format`, `an end tag without its start tag`, `a cell left open in a form`, `a row left open in a form`, `a cell left open before another in a form`)
+
+#### Scenario: A form in a format, and too many elements
+- **WHEN** before `g`, a form stands in a `b`, or a `b` holds more than 512 open elements, each closed in order
+- **THEN** `Pin` of `g` is left out of member `o` of the form `f`, and the table still carries `o` (`internal/render` `TestPasswordNestingInDoubt`, the rows `a form in a formatting element`, `more open elements than it holds`)
+
+#### Scenario: An element that leaves a marker
+- **WHEN** before `g`, a page holds an `object`, an `applet` or a `marquee`, in a `template` or not, or a `template` with a `td`, a `th` or a `caption`
+- **THEN** `Pin` of `g` is left out of member `o` of the form `f`, and the table still carries `o` (`internal/render` `TestPasswordNestingInDoubt`, the rows `a cell in a template`, `a heading cell in a template`, `a caption in a template` and `an element NAME` and `an element NAME in a template` for `object`, `applet` and `marquee`)
+
+#### Scenario: A marker keeps a formatting element open
+- **WHEN** markup closed in order leaves a `b` in the parser's list of formatting elements, by an `object` a row closes or left in a `template`, or by a cell left in a `template`, and the form `f` closes before a form `g` with `Pin`
+- **THEN** `Pin` does not travel (`internal/render` `TestPasswordInputsAfterMarkers`, the rows `an object a row closes`, `an object left in a template`, `a cell left in a template`, `a format left in a template`)
+
+#### Scenario: Elements closed in order
+- **WHEN** markup closes its elements in order, an `svg`'s by a `/` too, leaves out the end tags HTML allows outside a formatting element, or holds a void element of HTML, or an `image` or `source` with its end tag in an `svg`
+- **THEN** the order of its elements is in no doubt and nothing stays open (`internal/render` `TestOpenElements`; `TestPasswordInputsOfReadForms`, the row `an image in an svg`)
+
 ### Requirement: Development tells of a value that travels without a control
 In development the server SHALL log, once per form, the fields whose non-empty
 text member `o` of a 422 page holds although the page renders no control of
 that instance named so, a row's once without its index, with the form's name,
 the advice to name a secret in `ui.Sensitive`, and no value. Production SHALL
 NOT log it.
+
+On a page whose forms are in doubt ("A password input found in the rendered
+page is left out") a control of any form SHALL count as naming the field, so
+the log may stay silent about a field that another form names.
 
 #### Scenario: Once, in development
 - **WHEN** a failed submission sends `Extra=x`, for which the page renders no control, in production, then in development with `Extra` empty, then twice with a value
@@ -3215,3 +3455,270 @@ NOT log it.
 #### Scenario: What counts as a control
 - **WHEN** a page renders no control, controls of another form, inputs, selects, textareas and buttons of the form's names, or a password input and an element that is no control
 - **THEN** the unshown fields are all, all, none, and the two row fields, and none when `o` does not travel (`internal/render` `TestUnshownFields`)
+
+### Requirement: Generation reads a hand-written input's type through constants
+For an `<input>` in a form's element, read as "A password input written by hand
+is sensitive" states, generation SHALL take as the input's types every value
+its `type` may have, and SHALL follow to them: a constant in the tag; `if`
+attributes in the tag, each branch; a constant expression; a call of a function
+or method of the same package, through every `return`; a local variable of the
+template or function, through its declaration and all its assignments; and a
+parameter of a component called in the form, to the argument of that
+`@comp(args)` call, also for a component that is exported or also used as a
+value. The attributes spread on the input SHALL be followed the same way: a
+`templ.Attributes` literal or one of an unnamed map type; a local variable that
+holds them, with the keys added to it; a function of the package that returns
+such; and `Join` of them.
+
+A value SHALL be read for certain only where it is of the type `string` or an
+untyped constant, is the same in every build (no function and no constant of a
+file with build constraints), and is not the parameter of a component that
+renders itself. A parameter is read for certain only where it is a `string`
+passed on its own that the component never sets; the parameters of the
+component that writes the form are not read. Where all values are read for
+certain and none is `password`, compared without case and outer spaces, the
+input SHALL be no password input: nothing registered, nothing withheld, no
+note. Attributes that hold no `type` key SHALL leave the tag's own `type` in
+force, and an input without one is a text input.
+
+Only types are followed through functions and local variables: a `name` SHALL
+be read only as a constant, as `f.Name` with constant parts, or through a
+component's parameter. The registration is generated code: after an edit of a
+function, a constant or a component that generation follows, `templstack
+generate` has to run again. Of a type declared per build (an alias that each of
+two constrained files declares) generation reads the methods of the build it
+runs for, and another build may give another `type`.
+
+#### Scenario: A constant, a function, a method
+- **WHEN** an input's type is a constant of a literal spread, a string type of its own converted to `string`, a function, one that calls others, a function's local, a method, an embedded or a generic type's method, or a condition in the tag between a constant and a function, none of them `password`
+- **THEN** nothing is registered or withheld and there is no note (`internal/templgen` `TestLiteralTypes`, the rows `the report's`, `a literal's constant`, `such a constant as a string`, `a function`, `a function that calls others`, `a function's local`, `a method`, `an embedded method`, `a generic method`, `a condition in the tag`)
+
+#### Scenario: A local variable
+- **WHEN** an input's type is a local of the template, set once more in a branch, with a constant or with a function of the package
+- **THEN** nothing is registered or withheld and there is no note (`internal/templgen` `TestLiteralTypes`, the rows `a local`, `a local of a function`)
+
+#### Scenario: A component's parameter
+- **WHEN** the form calls a component that writes `type={ typ }` with a function that returns no `password`, and with one that may return it
+- **THEN** the first registers nothing and the second registers the input's name, neither withholds (`internal/templgen` `TestLiteralTypes`, the rows `a component's`, `a component's password`)
+
+#### Scenario: An exported component, or one also used as a value
+- **WHEN** the form calls, with `text`, a component that is exported, also held in a variable, passed on or used as a function value, and only renders such a value
+- **THEN** nothing is registered or withheld (`internal/templgen` `TestLiteralTypes`, the rows `an exported component's`, `the report's, in an exported component`, `a component also in a variable`, `a component also passed on`, `a component also a function value`, `a component only in a variable`; `TestLiteralTypesOfOtherBuilds`, the rows `a component a Go file does not call`, `a component a Go file calls`)
+
+#### Scenario: A password passed to such a component
+- **WHEN** the form calls an exported component, or one also used as a value, with `password`
+- **THEN** the input's name is registered and nothing is withheld (`internal/templgen` `TestLiteralTypes`, the rows `an exported component's password`, `a password of one also a value`)
+
+#### Scenario: Attributes held, returned or joined
+- **WHEN** the spread attributes are a local, spread on two inputs, a local with a `type` key added, returned by a function, built up by a function, a local of `templ.Attributes` given an unnamed map, or two of them joined, none with `password`
+- **THEN** nothing is registered or withheld and there is no note (`internal/templgen` `TestLiteralTypes`, the rows `attributes in a local`, `a key added`, `attributes of a function`, `attributes a function grows`, `a map literal`, `attributes joined`, `beside Field`)
+
+#### Scenario: Attributes without a type
+- **WHEN** an input's spread attributes hold no `type`, with no `type` in the tag, and with `type="password"` written after the spread
+- **THEN** the first is a text input, the second registers its name, and neither withholds (`internal/templgen` `TestLiteralTypes`, the rows `no type in them`, `no type in them, the tag's own`)
+
+#### Scenario: Constants of every build
+- **WHEN** an input's type is a constant declared from another, or repeated in its group, another package's constant written as a literal, or a constant of the component
+- **THEN** the values are not withheld and there is no note (`internal/templgen` `TestLiteralTypesOfOtherBuilds`, the rows `constants of every build`, `another package's constant`, `a constant of the component`)
+
+#### Scenario: A page with a type a function gives
+- **WHEN** a page's form writes an input with `{ templ.Attributes{"type": dateType(false)}... }`, `dateType` returning `date` or `text`, and fails on a document submission with the default
+- **THEN** member `o` holds the other values and the descriptor lists no sensitive field (`internal/templgen/pagetest` `TestLiteralPasswordsWithheld`, the form `pagetest.typed`)
+
+### Requirement: A type generation cannot follow may be a password's
+An input's `type` SHALL count as one generation cannot read for certain, and so
+as one that may be `password`, when any value it may have cannot be followed or
+is not certain, among them: another package's function; a function literal or
+an interface's method; a function that calls itself or names its result; a
+parameter of a Go function; a package variable; a field; a variable set from
+several results, by an operator such as `+=` or by a `range`; a variable whose
+address is taken or that has a method called on it; a value computed at run
+time; a parameter of a component that the component sets, that takes `...`, of
+the component that writes the form, or of a component that renders itself,
+directly, as a value or through other functions of the package; attributes
+passed to a component; a key that is no constant, or whose value cannot be
+followed; a map that another variable or function also holds; attributes of any
+other type than `templ.Attributes` or an unnamed map, which list their own,
+`templ.OrderedAttributes` among them; a value of a string type of its own, which
+templ prints by its `String` method; a function or a constant of a file that
+only some builds compile, and a constant of another package declared from other
+constants; and a `type` bound to a signal with `Attr` or `Attrs`, whatever the
+tag writes first. A `name` bound so is not read for certain either. What
+generation sees of such a value is a guess. For a component that renders
+itself, directly or through other functions of the package, the arguments that
+the calls within that cycle give its parameters SHALL be guesses too, for the
+`type` and for the `name`.
+
+#### Scenario: Functions that cannot be followed
+- **WHEN** an input's type comes from a function that calls itself, one with a named result, a function literal, a parameter of a function, another package's function or an interface's method
+- **THEN** the form's values are withheld, nothing is registered and there is a note (`internal/templgen` `TestLiteralTypes`, the rows `a function that calls itself`, `a named result`, `a function literal`, `a parameter of a function`, `another package's`, `an interface's method`)
+
+#### Scenario: Variables that cannot be followed
+- **WHEN** an input's type is a package variable, a field, a local of two results, one added to with `+=`, one set through its address or by a pointer method, a `range`'s, a local a `range` sets, or a local set from a call with itself
+- **THEN** the form's values are withheld, nothing is registered and there is a note (`internal/templgen` `TestLiteralTypes`, the rows `a package variable`, `a field`, `a local of two results`, `a local added to`, `a local by its address`, `a local by a pointer method`, `a range's`, `a local a range sets`, `a local set from itself`)
+
+#### Scenario: Parameters that are not read
+- **WHEN** a component sets its `typ` parameter, to a computed value, to a constant or to itself, takes `...`, or the component that writes the form takes the type as its own parameter
+- **THEN** the form's values are withheld and there is a note (`internal/templgen` `TestLiteralTypes`, the rows `a component's, set there`, `a component's parameter set`, `a component's arguments`, `a form component's own parameter`; `TestLiteralParameterSetToItself`)
+
+#### Scenario: A component that renders itself
+- **WHEN** the form calls, with `text`, a component that calls itself and never passes `password`
+- **THEN** the form's values are withheld, nothing is registered and there is a note (`internal/templgen` `TestLiteralTypes`, the row `one that never passes a password`)
+
+#### Scenario: What a component passes itself
+- **WHEN** the form calls, with `text`, a component that calls itself, two that call one another, entered from either of them, one that renders itself as a value, or one that a helper function renders in it, and within that cycle `password` is passed as the type, also beside another `name`
+- **THEN** each name seen is registered and the form's values are withheld with a note (`internal/templgen` `TestLiteralTypes`, the rows `a component that calls itself`, `two components that call another`, `a password two pass on`, `a password two pass on, from the other`, `a component that renders itself as a value`, `a component that a helper renders in it`, `a name one passes itself`)
+
+#### Scenario: Attributes that cannot be followed
+- **WHEN** an input's attributes get a key from a package variable or a key that is no constant, are held by another variable too, passed to a function, copied into, deleted from, cloned, passed to a component, are `templ.OrderedAttributes`, or give `type` a number, a bool or a pair
+- **THEN** the form's values are withheld, nothing is registered and there is a note (`internal/templgen` `TestLiteralTypes`, the rows `a key added that is not constant`, `a key not constant added`, `attributes another name holds`, `attributes passed on`, `attributes copied into`, `attributes deleted from`, `attributes cloned`, `attributes passed in`, `attributes in order`, `a number`, `a bool`, `a pair`)
+
+#### Scenario: Types that print or list themselves
+- **WHEN** an input's type or name is a value of a string type with a `String` method, or its attributes are a map type with methods, also in a local, returned by a function or behind an interface
+- **THEN** the form's values are withheld, nothing is registered and there is a note (`internal/templgen` `TestLiteralTypes`, the rows `a string type that prints itself`, `such a constant`, `such a function`, `such a component's`, `such a type in a map`, `such a name`, `a map that lists itself`, `such a map in a local`, `such a map of a function`, `such a map of a map literal`, `such a map behind an interface`)
+
+#### Scenario: A bound type
+- **WHEN** an input writes `type="text"` and then binds `type` to a signal with `Attr`, `Attrs` or `Join`
+- **THEN** the form's values are withheld, nothing is registered and there is a note (`internal/templgen` `TestLiteralTypes`, the rows `a type bound after the tag's own`, `one of Attrs`, `one joined`)
+
+#### Scenario: What only some builds compile
+- **WHEN** an input's type is a function of a file for one system or with a build constraint, a constant of such a file, a constant that rests on it, or another package's constant declared from other constants
+- **THEN** the form's values are withheld and there is a note (`internal/templgen` `TestLiteralTypesOfOtherBuilds`, the rows `a function of a system's file`, `a function of a tagged file`, `a constant of a tagged file`, `a constant that rests on it`, `another package's, of others`)
+
+#### Scenario: A name a function gives
+- **WHEN** a password input's `name` is a call of a function of the package that returns a constant
+- **THEN** the name is not followed: nothing is registered and the form's values are withheld with a note (`internal/templgen` `TestLiteralPasswords`, the row `a computed name`)
+
+### Requirement: An input's name and type are the first that the tag writes
+The `name` and the `type` of a hand-written input SHALL be the first of each
+that the tag writes, in the order templ renders them, attribute names in any
+case: constant attributes, their character references decoded; the keys of a
+spread `templ.Attributes`, sorted; and the `name` of `f.Field` where it is
+spread. What templ escapes, a value of an expression or of a spread, SHALL NOT
+be decoded. One that is written only under a condition, or that may come from
+one of several attributes, SHALL NOT settle it: a later one counts too.
+Attributes that generation cannot read, and a key that is no constant, before
+the first MAY carry either. A `name` or a `type` bound to a signal SHALL count
+as not read whatever the tag wrote before it.
+
+#### Scenario: The tag and a spread
+- **WHEN** a spread writes `type` or `name` before, and after, the tag's own
+- **THEN** the one written first counts (`internal/templgen` `TestLiteralTypes`, the rows `a password before the tag's type`, `a password after the tag's type`, `a text before the tag's password`, `a name before the tag's own`, `a name after the tag's own`)
+
+#### Scenario: The keys of one spread
+- **WHEN** a spread holds `name` and `NAME`, `TYPE` and `nAmE`, or `name` beside a key that is no constant
+- **THEN** the first by the sorted keys counts, names are matched in any case, and the last registers `Pin` and withholds (`internal/templgen` `TestLiteralTypes`, the rows `two names of one spread`, `keys of any case`, `a name beside a key not constant`)
+
+#### Scenario: Where f.Field is spread
+- **WHEN** attributes with a `name` are spread before, and after, `f.Field` on a password input
+- **THEN** before it both names are registered, the spread's and `Field`'s, and after it `Field`'s alone (`internal/templgen` `TestLiteralTypes`, the rows `a name before Field`, `a name in a local before Field`, `a name after Field`, `a name in a local after Field`)
+
+#### Scenario: Attributes that cannot be read, beside f.Field
+- **WHEN** attributes that generation cannot read are spread before, and after, `f.Field` on a password input
+- **THEN** `Pin` is registered for both, and only the first withholds the values (`internal/templgen` `TestLiteralTypes`, the rows `unreadable attributes before Field`, `unreadable attributes after Field`)
+
+#### Scenario: One that may be there
+- **WHEN** a key `name` is added to attributes under a condition, before the tag's own `name`, or a condition in the tag chooses the name or the type
+- **THEN** each of the names is registered (`internal/templgen` `TestLiteralTypes`, the rows `a name that may be there`; `TestLiteralPasswords`, the rows `a name in a condition`, `a type in a condition`)
+
+#### Scenario: Character references in a constant attribute
+- **WHEN** the tag writes `type="&#112;assword"` or `name="P&#105;n"`, also beside `f.Field`
+- **THEN** they are read as `password` and `Pin`, and `Pin` is registered (`internal/templgen` `TestLiteralTypes`, the rows `a type of character references`, `a name of character references`, `such a type beside Field`)
+
+#### Scenario: References that templ escapes
+- **WHEN** an expression or a spread gives `"&#112;assword"` as a type, or `"P&#105;n"` as a name
+- **THEN** they are not decoded: nothing is registered or withheld (`internal/templgen` `TestLiteralTypes`, the rows `references templ escapes`, `a name of references templ escapes`)
+
+### Requirement: What a hand-written input registers and withholds
+For an input that may have a `name`, with the values of its `type` as
+generation sees them:
+
+- the `type` read for certain and no `password` among its values: nothing SHALL
+  be registered or withheld, whatever its name;
+- `password` read for certain, and the `name` read for certain: the name SHALL
+  be registered and nothing withheld, also where another value of the `type` is
+  not certain;
+- `password` among the values, and the `name` not read for certain: every
+  `name` seen that is a field SHALL be registered and the values withheld;
+- the `type` not read for certain and `password` seen only as a guess: every
+  `name` seen that is a field SHALL be registered and the values withheld;
+- the `type` not read for certain and no `password` seen: nothing SHALL be
+  registered and the values withheld.
+
+An input that certainly has no name SHALL register and withhold nothing.
+
+The `name` that `f.Field` gives a password input SHALL be exempt from these
+rules, since `f.Field` registers it itself or stops the block, unless its path
+is only a guess, such as a constant of a file with build constraints: that path
+SHALL be registered and the values withheld.
+
+#### Scenario: Password and name read for certain
+- **WHEN** an input has a `password` that generation reads for certain beside a value it cannot read, or a written `type="password"` and then a bound `type`
+- **THEN** the name is registered and nothing is withheld (`internal/templgen` `TestLiteralTypes`, the rows `a password or what is unreadable`, `a bound type of a password`; `TestLiteralPasswords`, the row `a reactive type, a binding`)
+
+#### Scenario: A password whose name is not read
+- **WHEN** a password input's name is computed, bound, beside a key that is no constant, or of a string type of its own
+- **THEN** the values are withheld, and the names seen are registered (`internal/templgen` `TestLiteralTypes`, the rows `a computed name, a followed type`, `a bound name of a password`, `a name beside a key not constant`, `a name of a string type of its own`)
+
+#### Scenario: A name that only some builds compile
+- **WHEN** a password input's name, or a row's by `f.Name`, is a constant of a file with a build constraint
+- **THEN** `Pin`, or `Rows.0.Pin`, is registered and the values are withheld (`internal/templgen` `TestLiteralTypesOfOtherBuilds`, the rows `a name of a tagged file`, `a row's name of a tagged file`)
+
+#### Scenario: A password seen as a guess
+- **WHEN** `password` is of a string type of its own, passed to a component in such a type or in attributes, given to a component that renders itself or sets the parameter, or added to attributes that another variable holds
+- **THEN** the name is registered and the values are withheld (`internal/templgen` `TestLiteralTypes`, the rows `a password of a string type of its own`, `such a password of a component`, `a password in attributes passed in`, `a password of one that calls itself`, `a password of one that sets it`, `attributes seen by another name`)
+
+#### Scenario: A password that only some builds compile
+- **WHEN** an input's type is `password` by a constant or a function of a file with a build constraint
+- **THEN** `Pin` is registered and the values are withheld (`internal/templgen` `TestLiteralTypesOfOtherBuilds`, the rows `a password of a tagged file`, `a tagged function's password`)
+
+#### Scenario: The path of f.Field on a password input
+- **WHEN** `f.Field` on a password input takes a constant of a file with a build constraint, and then a constant of every build
+- **THEN** both register `Pin`, and only the first withholds the values (`internal/templgen` `TestLiteralTypesOfOtherBuilds`, the rows `a tagged file's name of Field`, `a name of Field in every build`)
+
+#### Scenario: No name, or no field
+- **WHEN** a password input has no name, or a name that is no field of the input
+- **THEN** nothing is registered or withheld (`internal/templgen` `TestLiteralPasswords`, the rows `no name`, `a name that is no field`)
+
+### Requirement: The notes about hand-written password inputs say first what a visitor sees
+The note at an input that withholds the values SHALL read, `FORM` being the
+form as the spread writes it and `TYPE` its input type without the package:
+`after a failed submission the browser shows the form's initial values, not
+what was typed, wherever it renders FORM.Values or FORM.Field itself on the 422
+page (the HTML the server sent, and a submission in place, still show what was
+typed): this <input> may be a password input, since generation cannot read its
+name or its type, so no form of the input type TYPE, FORM among them, sends its
+values with that page; write it with FORM.Field(path) and a constant type, before any
+attributes that generation cannot read, or
+give it a constant name (or f.Name with constant parts) and a type that is a
+constant or that generation can follow to constants (docs/formfields.md, "A
+password input written by hand"); name a password's field in ui.Sensitive in
+any case`.
+
+The note of a password input whose form's input type the generated code cannot
+name SHALL read: `after a failed submission the browser shows this field empty,
+not what was typed, wherever it renders FORM.Values itself, if the 422 page
+holds the input as a password input, and may be sent what was typed if it does
+not (a closed block): WHAT, written by hand, cannot be registered, since the
+generated code cannot name its form's input type, TYPE (generic, declared in a
+function, or unexported in another package); name its field in ui.Sensitive`,
+`WHAT` being `the password input "PATH"`, or `an input that may be a
+password's` where generation cannot read its name or type.
+
+Where `TYPE` is a type parameter, the first note SHALL name, in place of `the
+input type TYPE`, `the input types that the component NAME is called with (its
+type parameter TYPE)`, and the second SHALL add `, a type parameter of the
+component NAME` after `TYPE`. Where generation cannot tell which form the input
+is in, the second SHALL say `the form's values` and name no type.
+
+#### Scenario: The two notes
+- **WHEN** `f`, of the input type `In`, has a password input of a computed name, and `k`, of the input type `Gen[int]`, has a password input `Pin` and one of a computed name
+- **THEN** the three notes read as above, with `f` and `In`, then `k`, `Gen[int]` and `the password input "Pin"`, then `an input that may be a password's` (`internal/templgen` `TestWithheldNoteText`)
+
+#### Scenario: The note as the command prints it
+- **WHEN** `templstack generate` reads a form `f` of the input type `In` with a password input of a computed name
+- **THEN** standard error holds the file, line and column, `note:` and the first note, and the exit status is 0 (`cmd/templstack` `TestWithheldValuesNote`)
+
+#### Scenario: A generic form component
+- **WHEN** a component with the type parameter `T` writes a form `h` with a password input of a computed name, and another is called with a form that the call does not show
+- **THEN** the first note names `the input types that the component open is called with (its type parameter T), h among them`, and the second says `the form's values` and names no type (`internal/templgen` `TestWithheldNoteGeneric`)

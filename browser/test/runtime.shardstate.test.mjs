@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { settle } from "./taskEnd.mjs";
 import { start } from "./testStart.mjs";
-import { parseCaptureType } from "../wire.js";
+import { parseCaptureType } from "../wireValues.js";
 import { bound, comment, fakeFetch, h, makeDocument, on } from "./fakeDom.mjs";
 import { withTimers } from "./liveFake.mjs";
 import { noAnswer } from "./rereadFake.mjs";

@@ -6,17 +6,18 @@
 // is navigatePending.js's. The drivers (navigateApi.js, navigateHistory.js)
 // decide when this runs and keep the history.
 
-import { readBuild, readDev, readFlashed, readFrame, readHead, readToken, readVisitor } from "./bind.js";
+import { readBuild, readDev, readFlashed, readFrame, readHead, readToken, readVisitor } from "./ownScript.js";
 import { parseReady } from "./parsePage.js";
 import { markLinks, showing } from "./current.js";
 import { addressForms } from "./formMarker.js";
-import { call, elementNode, get, parseUrl, getAttribute, has, hasAttribute, nodeType } from "./dom.js";
+import { call, elementNode, get, nodeType } from "./dom.js";
 import { announceContent } from "./appEvents.js";
 import { between } from "./rerender.js";
 import { navigateWith } from "./expr.js";
-import { closestAcross, createPrefetch, preloadOf, targetOf } from "./prefetch.js";
+import { createPrefetch } from "./prefetch.js";
 import { adoptVisitor, createEntry, markTraversal } from "./snapshot.js";
-import { applyUrl, behind, dropWrites, entryAddress, firstAddress, flushWrites, noteLive, onlyUrlState, restoreLive, setAddressWriter, stateKeys, withoutUrlState } from "./urlState.js";
+import { applyUrl, behind, dropWrites, firstAddress, flushWrites, noteLive, restoreLive, setAddressWriter, stateKeys } from "./urlState.js";
+import { entryAddress, onlyUrlState, withoutUrlState } from "./urlQuery.js";
 import { holdKept, keepReport, keptAcross, leaveKept } from "./keepPage.js";
 import { focusOutside, pageRegion, refocusKept, swapPage, swapRegion } from "./navigateSwap.js";
 import { createRefresh } from "./navigateRefresh.js";
@@ -29,21 +30,14 @@ import { createFetch, follow } from "./navigateFetch.js";
 import { createRegionScroll } from "./regionScroll.js";
 import { aroundSwap } from "./transition.js";
 import { loadAsDocument } from "./navigateDocument.js";
+import { createLinks } from "./navigateLinks.js";
 import { createPending } from "./navigatePending.js";
-import { checkDestination, differsOnlyInFragment, followsInPlace, fragmentId, isPageList, matchesPage, namesViews, prefetches, shouldHandle } from "./navigateRules.js";
+import { checkDestination, isPageList, namesViews, prefetches } from "./navigateRules.js";
 
 export { copiesAttribute, headMarker, pendingAttribute, swapPage } from "./navigateSwap.js";
 export { maxRedirects } from "./navigateFetch.js";
 export { pendingDelay } from "./navigatePending.js";
 
-export const reloadAttribute = "data-templstack-reload";
-/**
- * On a link, a GET form or an ancestor, with any value: a navigation in
- * place replaces the current entry, or keeps the scroll position
- * (add-navigation-hooks).
- */
-export const replaceAttribute = "data-templstack-replace";
-export const noscrollAttribute = "data-templstack-noscroll";
 /**
  * maxAppEntries bounds what both drivers remember of the history entries the
  * application made (pushState, replaceState) and their pages: 200 entries
@@ -167,67 +161,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    */
   let shownToken;
 
-  const baseTarget = () => {
-    const base = call(document, "querySelector", "base[target]");
-    return base === null ? "" : getAttribute(base, "target");
-  };
-
-  /**
-   * linkOf returns the link an event happened in, as the plain object
-   * followsInPlace takes, or null. Links are a and area elements with href,
-   * also a elements inside SVG. target is where the lookup starts: an
-   * element, or for an event the link of its composed path (prefetch.js
-   * targetOf). The link and the attributes on its ancestors are looked for
-   * on the target's own ancestors, from a shadow root on through its host
-   * (closestAcross), as for a link of the page; the shadow elements around
-   * the slot of a slotted link are not among them.
-   */
-  const linkOf = (target) => {
-    if (target === null || typeof target !== "object" || !has(target, "closest")) return null;
-    const element = closestAcross(target, "a[href], area[href]");
-    if (!element) return null;
-    const href = parseUrl(getAttribute(element, "href"), get(document, "baseURI"))?.href ?? "";
-    return {
-      element,
-      href,
-      reload: closestAcross(element, `[${reloadAttribute}]`) !== null,
-      preload: preloadOf(element),
-      rel: getAttribute(element, "rel") ?? "",
-      download: hasAttribute(element, "download"),
-      /**
-       * As the browser does: the link's own target, or else the first base
-       * element's.
-       */
-      target: getAttribute(element, "target") ?? baseTarget(),
-      replace: closestAcross(element, `[${replaceAttribute}]`) !== null,
-      noscroll: closestAcross(element, `[${noscrollAttribute}]`) !== null,
-    };
-  };
-
-  // linkAt returns the link event, a click, happened in (linkOf).
-  const linkAt = (event) => linkOf(targetOf(event));
-  const follows = (link) => followsInPlace(link, location, list);
-  /**
-   * traverses reports whether a back or forward to url is shown in place:
-   * the runtime has its build and the page list (list is set only then),
-   * and url is a page of this origin in it. Other entries (those the
-   * application made with pushState, say) stay with the browser.
-   */
-  const traverses = (url) => Array.isArray(list) && url.origin === location.origin && matchesPage(url.pathname, list);
-  const handles = (event, link) => shouldHandle(event, link, location, list);
-
-  /**
-   * route says where a navigation to the destination to goes: null when
-   * checkDestination refuses it; else its URL, and inPlace when it is a page
-   * of this origin the runtime shows in place.
-   */
-  const route = (to, { external = false } = {}) => {
-    const checked = checkDestination(to, location.href, external);
-    if (checked === null) return null;
-    const { url, form } = checked;
-    const inPlace = form === "path" && traverses(url) && !differsOnlyInFragment(url, new URL(location.href));
-    return { url, inPlace };
-  };
+  const { linkOf, linkAt, follows, handles, traverses, route, isActive, scrollToFragment } = createLinks(document, () => list);
 
   /**
    * fetchPage fetches a page as a navigation's request (navigateFetch.js).
@@ -473,15 +407,6 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     const swapped = region === null ? [get(document, "body")] : between(region.start, region.end);
     announceContent(document, "navigate", (swapped ?? []).filter((n) => nodeType(n) === elementNode));
   };
-
-  const scrollToFragment = (url) => {
-    const element = call(document, "getElementById", fragmentId(url.hash));
-    if (!element) return false;
-    call(element, "scrollIntoView");
-    return true;
-  };
-
-  const isActive = () => Array.isArray(list);
 
   /**
    * scrollRegion scrolls the elements around the page region that scroll

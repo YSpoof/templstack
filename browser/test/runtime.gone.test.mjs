@@ -13,7 +13,7 @@ import { documentLoadStarted } from "../documentLoad.js";
 import { createPages } from "../navigatePage.js";
 import { loadCode } from "../code.js";
 import { follow, navigateWith } from "../expr.js";
-import { runtimeUrl } from "../bind.js";
+import { runtimeUrl } from "../ownScript.js";
 import { comment, h, makeDocument, testToken, withToken } from "./fakeDom.mjs";
 
 // tab is the session storage of one browser tab, shared by its documents.

@@ -94,3 +94,29 @@ test("a derived value over Values reads the submission the page shows", (t) => {
   assert.deepEqual(p.texts(), ["is taken", "false/", "42"]);
   assert.deepEqual(reported, []);
 });
+
+// Each failed submission shown in place gives its own input: a derived value
+// over Values follows the second 422 with no other state of its own
+// changing, and keeps the first while the second is under way
+// (docs/forms.md: the failed submission shows until an answer shows another
+// state).
+test("a derived value over Values follows each failed submission in place", async (t) => {
+  const reported = captureErrors(t);
+  const p = page(t, { key: "k", table: true, errors: { Name: "is taken" }, input: { Count: "41" } });
+  const refused = (count) => JSON.stringify({ errors: { Name: "is taken" }, o: [["edit", "k", {}, { Count: count }]] });
+  assert.equal(p.texts()[2], "42");
+  p.el.dispatchEvent(new SubmitEvent());
+  await settle();
+  assert.equal(p.texts()[2], "42", "while the second submission is under way");
+  p.requests[0](422, json, refused("70"));
+  await settle();
+  await settle();
+  assert.equal(p.texts()[2], "71", "the second failure's input");
+  p.el.dispatchEvent(new SubmitEvent());
+  await settle();
+  p.requests[1](422, json, refused("8"));
+  await settle();
+  await settle();
+  assert.equal(p.texts()[2], "9", "the third failure's input");
+  assert.deepEqual(reported.filter(([m]) => /binding|computed/.test(String(m))), []);
+});

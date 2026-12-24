@@ -4,7 +4,8 @@
 // one; the payload is the first field that starts with "[". A word this
 // runtime does not know makes the marker malformed: it fails closed.
 
-import { check, instanceForm } from "./wire.js";
+import { instanceForm } from "./wire.js";
+import { check } from "./wireValues.js";
 
 /**
  * nameForm is the server's rule of names (ui/proc.go namePattern), the one

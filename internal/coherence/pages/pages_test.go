@@ -640,7 +640,7 @@ func TestTemplVersion(t *testing.T) {
 func runNode(t *testing.T, pages []page, views, reads map[string]string, exprs string) []result {
 	t.Helper()
 	urls := map[string]string{}
-	for name, file := range map[string]string{"expr": "expr.js", "render": "blockRender.js", "island": "blockIsland.js", "wire": "wire.js", "reactive": "reactive.js", "resource": "resource.js", "head": "viewHead.js",
+	for name, file := range map[string]string{"expr": "expr.js", "render": "blockRender.js", "island": "blockIsland.js", "wire": "wire.js", "wireValues": "wireValues.js", "reactive": "reactive.js", "resource": "resource.js", "head": "viewHead.js",
 		"forms": "formRender.js", "table": "signalTable.js", "dom": "test/fakeDom.mjs"} {
 		abs, _ := filepath.Abs(filepath.Join("../../../browser", file))
 		urls[name] = (&url.URL{Scheme: "file", Path: abs}).String()

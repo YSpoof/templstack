@@ -18,7 +18,7 @@
 // navigation is the options of install (navigateViewFake.mjs).
 import { settle as aTurn } from "./taskEnd.mjs";
 import { install } from "../navigate.js";
-import { runtimeUrl } from "../bind.js";
+import { runtimeUrl } from "../ownScript.js";
 import { applyCarried, carriedValues } from "../carry.js";
 import { start as startRuntime, startPageRegion } from "../runtime.js";
 import { asPage, comment, fakeFetch, h, makeDocument, on, testBuild, withToken } from "./fakeDom.mjs";

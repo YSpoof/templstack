@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -93,6 +94,7 @@ func TestRegisteredPasswordsAreSensitive(t *testing.T) {
 		(*aud3Marked)(nil):     {"Password"},
 	})
 	aud3After := NewForm("uiAud3.after", func(cx *Cx, in aud3Registered) error { return Invalid("Email", "is taken") })
+	freeForm(t, "uiAud3.after")
 	withPageData(t)
 	for _, name := range []string{"uiAud3.before", "uiAud3.after"} {
 		form := aud3Before
@@ -121,16 +123,26 @@ func TestRegisteredPasswordsAreSensitive(t *testing.T) {
 }
 
 // beforeStart has the forms take registrations again, as before Assets
-// ran, for the rest of the test. Tests that use it must not run in
-// parallel.
+// ran, for the rest of the test, and forgets those of password inputs it
+// makes. Tests that use it must not run in parallel.
 func beforeStart(t *testing.T) {
 	forms.Lock()
-	started := forms.started
+	started, passwords := forms.started, maps.Clone(forms.passwords)
 	forms.started = false
 	forms.Unlock()
 	t.Cleanup(func() {
 		forms.Lock()
-		forms.started = started
+		forms.started, forms.passwords = started, passwords
+		forms.Unlock()
+	})
+}
+
+// freeForm frees the name of a form the test creates once it ends, for a
+// repeated run (-count=2).
+func freeForm(t *testing.T, name string) {
+	t.Cleanup(func() {
+		forms.Lock()
+		delete(forms.byName, name)
 		forms.Unlock()
 	})
 }
@@ -156,6 +168,7 @@ func TestRegisteredPasswordsLocalType(t *testing.T) {
 	beforeStart(t)
 	registerPasswords(map[any][]string{(*aud3Registered)(nil): {"Password"}})
 	type aud3Registered struct{ Email, Code string }
+	freeForm(t, "uiAud3.local")
 	NewForm("uiAud3.local", func(cx *Cx, in aud3Registered) error { return nil })
 	if d := render.DescribeForm("uiAud3.local"); len(d.Sensitive) != 0 {
 		t.Errorf("the local type's form lists %v as sensitive", d.Sensitive)
@@ -173,6 +186,7 @@ func TestRegisteredRowPasswordIsSensitive(t *testing.T) {
 		Users []struct{ Name, Pin string }
 	}
 	beforeStart(t)
+	freeForm(t, "uiAud3.rows")
 	form := NewForm("uiAud3.rows", func(cx *Cx, in aud3Team) error {
 		if in.Email == "again" {
 			return Again(in)
@@ -216,6 +230,7 @@ func TestRowPasswordSentWithoutIndexIsRefused(t *testing.T) {
 	}
 	beforeStart(t)
 	runs := 0
+	freeForm(t, "uiAud3.noIndex")
 	form := NewForm("uiAud3.noIndex", func(*Cx, aud3Crew) error { runs++; return nil })
 	registerPasswords(map[any][]string{(*aud3Crew)(nil): {"Users.0.Pin"}})
 	page := fieldsPage(form, []string{"Email"}, map[string]string{"Email": "value"})

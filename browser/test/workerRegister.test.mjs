@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
 import { register } from "../workerRegister.js";
 import { boot } from "../runtime.js";
-import { runtimeUrl } from "../bind.js";
+import { runtimeUrl } from "../ownScript.js";
 import { serverUrl } from "../procedure.js";
 import { h, makeDocument, testToken, withToken } from "./fakeDom.mjs";
 

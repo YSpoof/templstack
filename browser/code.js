@@ -15,7 +15,7 @@ import { parseHtml } from "./shardRequest.js";
 /**
  * importCode imports the module name the server writes beside this one: a
  * code module, exprs.js or pages.js under their names by their content
- * (readContentName in bind.js), or in development a page's view
+ * (readContentName in ownScript.js), or in development a page's view
  * (blockPage.js), each checked against its form first.
  */
 export const importCode = (name) => import(new URL(name, import.meta.url));

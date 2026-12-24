@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
 import { boot } from "../runtime.js";
-import { runtimeUrl } from "../bind.js";
+import { runtimeUrl } from "../ownScript.js";
 import "../blockPage.js"; // loaded on demand by the runtime; here ahead, so one task settles a check
 import * as posts from "./viewPosts.mjs";
 import { comment, h, makeDocument, testToken, withToken, withWindow } from "./fakeDom.mjs";

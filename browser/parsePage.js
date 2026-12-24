@@ -2,7 +2,7 @@
 // checks that it can be shown in place, and the load of the code modules its
 // signal table names (code.js) before it is shown.
 
-import { readFrame, readHead, readToken, readVisitor } from "./bind.js";
+import { readFrame, readHead, readToken, readVisitor } from "./ownScript.js";
 import { withoutNoscript } from "./noscript.js";
 import { loadPageCode } from "./code.js";
 import { answerHtml } from "./trusted.js";

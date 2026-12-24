@@ -1,7 +1,7 @@
 # Client navigation
 
 How links between pages of a route tree (`docs/routing.md`) are followed in the
-browser (`browser/navigatePage.js`, `browser/navigateRules.js`,
+browser (`browser/navigatePage.js`, `browser/navigateLinks.js`, `browser/navigateRules.js`,
 `openspec/specs/client-navigation/`).
 
 A link to a page of the application is followed without loading a new document,

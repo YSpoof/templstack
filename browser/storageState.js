@@ -13,8 +13,10 @@
 // that a bare JSON number another script wrote reads for an int or a
 // float64, and anything else reads as the initial value.
 
-import { own, check, decodeValue, encodeValue, signalInfo } from "./wire.js";
-import { signal, storedState } from "./reactive.js";
+import { own, signalInfo } from "./wire.js";
+import { check, decodeValue, encodeValue } from "./wireValues.js";
+import { signal } from "./reactive.js";
+import { storedState } from "./reactiveReads.js";
 import { reportOnce } from "./urlState.js";
 
 /**

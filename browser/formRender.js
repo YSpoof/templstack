@@ -14,7 +14,7 @@ import { fixedAction } from "./formMarker.js";
 import { formDescriptor } from "./signalTable.js";
 import { untracked } from "./reactive.js";
 import { Panic, registerForms, text } from "./expr.js";
-import { decodeValue, parseValueType } from "./wire.js";
+import { decodeValue, parseValueType } from "./wireValues.js";
 import { isErrorKey } from "./form.js";
 
 /**

@@ -183,7 +183,7 @@ func (r *rewriter) passwordsAt(call *ast.CallExpr, fn *types.Func, open map[*typ
 			case form != nil && !literalNames(formInput(r.pkg.Info.TypeOf(form)), e.path):
 				continue // no field of this form: a submission of it is refused
 			case !ok || p.form < 0 && r.inputName(p.input) == "":
-				r.noteUnregistered(r.f.errorAt(r.pkg.Fset.Position(call.Pos()), ""), form, e.path)
+				r.noteUnregistered(r.f.errorAt(r.pkg.Fset.Position(call.Pos()), ""), form, e.path, fn)
 				continue // written as Field's stop advises already
 			}
 		}

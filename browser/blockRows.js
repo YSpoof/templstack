@@ -17,7 +17,8 @@ import { call, commentNode, elementNode, get, htmlNamespace, insertBefore, local
 import { morph } from "./morph.js";
 import { keyOf, staticKept } from "./keep.js";
 import { focusIn, restoreFocus } from "./shardRequest.js";
-import { check, encodeValue, isPlainObject, sameEncoded, signalInfo } from "./wire.js";
+import { sameEncoded, signalInfo } from "./wire.js";
+import { check, encodeValue, isPlainObject } from "./wireValues.js";
 
 // What the page's parser leaves directly under a <table>: any other row
 // (a <tr>, a <col>) gets a section of its own there.
@@ -158,7 +159,7 @@ export const rowsInPlace = (nodes, b, token) => {
  * same reports whether two captured values are the same for a binding:
  * Object.is, or two arrays, or two plain objects with no function among
  * their fields, whose members are the same in turn. Data compares by value:
- * decoded values are frozen (wire.js decodeValue) and translated code makes
+ * decoded values are frozen (wireValues.js decodeValue) and translated code makes
  * a new value for every change (expr.js), so a binding holding an equal one
  * acts alike. Anything else compares by identity: signals and the objects
  * of a procedure, a shard, a form or a ref, which carry functions, Maps and

@@ -394,9 +394,9 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 	if runtime {
 		// The runtime keeps the page as it is: an Again alone changes there
 		// only what the browser renders from the values, which a page that meant its buttons to post
-		// (formmethod="post") or to act in place should know, once per form:
-		// any visitor can send such a submission, as often as they like.
-		if shown.IsValid() && len(errs) == 0 && !f.againWarned.Swap(true) {
+		// (formmethod="post") or to act in place should know. Development
+		// tells its author, once per form.
+		if render.Dev && shown.IsValid() && len(errs) == 0 && !f.againWarned.Swap(true) {
 			slog.WarnContext(r.Context(), "ui: form shown again to a submission in place, where only what the browser renders from f.Values and f.Field shows the new input: if the server writes the controls, give the buttons formmethod=\"post\", or handle them in place", formEndpoint.key, name)
 		}
 		var member []jsontext.Value

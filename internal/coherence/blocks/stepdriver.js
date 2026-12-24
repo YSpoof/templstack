@@ -12,7 +12,8 @@
 // gives them (signalsMatch).
 
 const { renderContext, blockState } = await import(urls.render);
-const { resolve, signalInfo, decodeValue } = await import(urls.wire);
+const { resolve, signalInfo } = await import(urls.wire);
+const { decodeValue } = await import(urls.wireValues);
 const { createOwner } = await import(urls.reactive);
 const { takeTable } = await import(urls.table);
 const { fillResources, resourceCache } = await import(urls.resource);

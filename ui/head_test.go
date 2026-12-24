@@ -36,6 +36,14 @@ func TestHeadDigestTable(t *testing.T) {
 		"icon and canonical":  base + `<link rel="icon" href="/i.png"><link rel="canonical" href="/x"><link rel="preload" href="/f.woff2" as="font">`,
 		"white space between": strings.ReplaceAll(base, "><", ">\n\t  <"),
 		"a comment":           base + `<!-- a note -->`,
+		// To a browser too these are a link without a rel and a meta that
+		// only describes the page: "=rel" and "=http-equiv" are the names.
+		"a link with an =rel":            base + `<link =rel="stylesheet" href="/c.css">`,
+		"a meta with an =http-equiv":     base + `<meta =http-equiv="refresh" name="description" content="5">`,
+		"a title with a longer end tag":  strings.Replace(base, "One", `One</titles><link rel="stylesheet" href="/c.css">`, 1),
+		"a title's end tag with a quote": strings.Replace(base, "</title>", `</title a="><link rel='stylesheet' href='/c.css'>">`, 1),
+		"a comment ended by --!>":        base + `<!-- a --!>`,
+		"empty comments":                 base + `<!--><!--->`,
 	} {
 		if got := digest(doc(head)); got != same {
 			t.Errorf("%s: digest %s, want %s", name, got, same)
@@ -51,10 +59,25 @@ func TestHeadDigestTable(t *testing.T) {
 		"space inside a tag":    strings.Replace(base, `<script src="/a.js">`, `<script  src="/a.js">`, 1),
 		"alternate stylesheet":  base + `<link rel="alternate stylesheet" href="/c.css">`,
 		"an unclosed comment":   base + `<!-- never closed`,
+		// An "=" where a name starts is an attribute of its own.
+		// A comment ends where a browser ends it: what follows counts.
+		"a stylesheet after <!-->":               base + `<!--><link rel="stylesheet" href="/c.css"><!-- -->`,
+		"a stylesheet after <!--->":              base + `<!---><link rel="stylesheet" href="/c.css"><!-- -->`,
+		"a stylesheet after --!>":                base + `<!-- a --!><link rel="stylesheet" href="/c.css"><!-- -->`,
+		"a stylesheet after a stray equals sign": base + `<link = rel="stylesheet" href="/c.css">`,
+		"a refresh after a stray equals sign":    base + `<meta = http-equiv="refresh" name="description" content="5">`,
 	} {
 		if got := digest(doc(head)); got == same {
 			t.Errorf("%s: digest equal to the base head's", name)
 		}
+	}
+	// Raw text ends at its element's own end tag, "</stylex>" is text: the
+	// link after it counts.
+	raw := func(href string) string {
+		return doc(base + `<style></stylex><!--</style><link rel="stylesheet" href="` + href + `"><!-- -->`)
+	}
+	if digest(raw("/c.css")) == digest(raw("/d.css")) {
+		t.Error("a stylesheet after a style that holds </stylex> does not count")
 	}
 	// A head that cannot be scanned gets the digest of the raw bytes: two
 	// identical ones compare equal.

@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 
 	"github.com/a-h/templ"
+	"github.com/yspoof/templstack/internal/render"
 )
 
 // documentWritten is the error of a page that writes the document itself;
@@ -138,11 +139,11 @@ func writesDocument(b []byte) bool {
 		if !bytes.HasPrefix(b, []byte("<!--")) {
 			break
 		}
-		end := bytes.Index(b[4:], []byte("-->"))
-		if end < 0 {
+		_, n, closed := render.CommentAt(string(b))
+		if !closed {
 			return false
 		}
-		b = b[4+end+3:]
+		b = b[n:]
 	}
 	lower := asciiLower(b[:min(len(b), len("<!doctype"))])
 	if bytes.HasPrefix(lower, []byte("<!doctype")) {

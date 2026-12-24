@@ -2,7 +2,8 @@
 // errors of its form instance in place (bindField); split from form.js.
 import { effect } from "./reactive.js";
 import { removeAttribute, setAttribute } from "./dom.js";
-import { captured, formState, isErrorKey, isErrors } from "./form.js";
+import { captured, formState, isErrorKey } from "./form.js";
+import { isErrors } from "./formExchange.js";
 
 /**
  * bindField makes the aria attributes of the control el, written by

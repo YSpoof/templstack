@@ -7,7 +7,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { keyedTarget } from "../keyedModel.js";
 import { createOwner, signal } from "../reactive.js";
-import { parseValueType, signalInfo } from "../wire.js";
+import { signalInfo } from "../wire.js";
+import { parseValueType } from "../wireValues.js";
 import { renderContext } from "../blockRender.js";
 import "../blockMarkers.js";
 

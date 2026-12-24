@@ -1,0 +1,17 @@
+package app
+
+import (
+	"github.com/yspoof/templstack/cmd/templstack/testdata/setcallers/machines"
+	"github.com/yspoof/templstack/cmd/templstack/testdata/setcallers/models"
+	"github.com/yspoof/templstack/cmd/templstack/testdata/setcallers/passes"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Page declares the signals its sections tell one another with.
+templ Page() {
+	{{ modelsOpen := State(ctx, false) }}
+	{{ machinesOpen := State(ctx, false) }}
+	@models.Dialogs(modelsOpen)
+	@machines.DialogsAfter(modelsOpen, machinesOpen)
+	@passes.Section("models", modelsOpen)
+}

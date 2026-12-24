@@ -12,7 +12,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addressOf, readParams } from "../navigateView.js";
-import { parseCaptureType } from "../wire.js";
+import { parseCaptureType } from "../wireValues.js";
 
 const rows = JSON.parse(readFileSync(new URL("../testdata/slashpaths.json", import.meta.url), "utf8"));
 

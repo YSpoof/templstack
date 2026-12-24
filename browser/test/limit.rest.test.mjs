@@ -21,7 +21,7 @@ import { bindForm, form } from "../form.js";
 import { directLimits } from "../formDirect.js";
 import { createOwner } from "../reactive.js";
 import { resourceCache } from "../resource.js";
-import { runtimeUrl } from "../bind.js";
+import { runtimeUrl } from "../ownScript.js";
 import { captureErrors, reactive, releaseEach, start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument, on, testToken, withToken, withWindow } from "./fakeDom.mjs";
 import { realEvents, trigger } from "./frameworkEventsFake.mjs";

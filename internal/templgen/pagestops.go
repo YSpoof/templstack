@@ -424,7 +424,7 @@ func (g *Generator) Stops(component string) []Stop {
 			below := append(slices.Clone(under), s.Calls)
 			if _, ok := g.stops[s.Calls]; !ok {
 				if _, done := g.loaded[s.dir]; !done {
-					_, _, g.loaded[s.dir] = g.Package(s.dir)
+					_, g.loaded[s.dir] = g.generateAside(s.dir)
 				}
 			}
 			if _, ok := g.stops[s.Calls]; ok {

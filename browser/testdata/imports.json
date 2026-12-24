@@ -38,6 +38,7 @@
       "shardRequest.js",
       "rerender.js",
       "wire.js",
+      "wireValues.js",
       "signalTable.js",
       "appEvents.js",
       "blockRows.js"
@@ -50,10 +51,13 @@
     "static": [
       "blockRender.js",
       "reactive.js",
+      "reactiveReads.js",
       "wire.js",
+      "wireValues.js",
       "shardMarker.js",
       "policy.js",
       "urlState.js",
+      "urlQuery.js",
       "storageState.js"
     ],
     "dynamic": []
@@ -106,6 +110,7 @@
       "refs.js",
       "reactive.js",
       "wire.js",
+      "wireValues.js",
       "resource.js",
       "signalTable.js",
       "formMarker.js"
@@ -119,7 +124,8 @@
       "morph.js",
       "keep.js",
       "shardRequest.js",
-      "wire.js"
+      "wire.js",
+      "wireValues.js"
     ],
     "dynamic": []
   },
@@ -127,7 +133,7 @@
     "static": [
       "expr.js",
       "dom.js",
-      "bind.js",
+      "ownScript.js",
       "region.js",
       "navigateRules.js",
       "navigateView.js"
@@ -148,7 +154,8 @@
       "handlers.js",
       "model.js",
       "reactive.js",
-      "wire.js"
+      "wire.js",
+      "wireValues.js"
     ],
     "dynamic": []
   },
@@ -180,7 +187,8 @@
     "static": [
       "dom.js",
       "navigateRules.js",
-      "urlState.js"
+      "urlState.js",
+      "urlQuery.js"
     ],
     "dynamic": []
   },
@@ -226,6 +234,7 @@
       "optimistic.js",
       "reactive.js",
       "wire.js",
+      "wireValues.js",
       "signalTable.js",
       "device.js"
     ],
@@ -243,7 +252,7 @@
       "refs.js",
       "device.js",
       "format.js",
-      "urlState.js",
+      "urlQuery.js",
       "documentLoad.js",
       "reactive.js",
       "wire.js"
@@ -260,9 +269,8 @@
       "resource.js",
       "resourceRides.js",
       "policy.js",
-      "shardRequest.js",
-      "stale.js",
       "reactive.js",
+      "reactiveReads.js",
       "dom.js",
       "signalTable.js",
       "formDirect.js",
@@ -270,7 +278,8 @@
       "region.js",
       "formMarker.js",
       "model.js",
-      "formPasswords.js"
+      "formPasswords.js",
+      "formExchange.js"
     ],
     "dynamic": []
   },
@@ -285,11 +294,23 @@
     ],
     "dynamic": []
   },
+  "formExchange.js": {
+    "static": [
+      "shardRefresh.js",
+      "resourceRides.js",
+      "shardRequest.js",
+      "stale.js",
+      "signalTable.js",
+      "formMarker.js"
+    ],
+    "dynamic": []
+  },
   "formField.js": {
     "static": [
       "reactive.js",
       "dom.js",
-      "form.js"
+      "form.js",
+      "formExchange.js"
     ],
     "dynamic": []
   },
@@ -316,7 +337,7 @@
       "signalTable.js",
       "reactive.js",
       "expr.js",
-      "wire.js",
+      "wireValues.js",
       "form.js"
     ],
     "dynamic": []
@@ -329,15 +350,15 @@
   },
   "frameParts.js": {
     "static": [
-      "bind.js"
+      "ownScript.js"
     ],
     "dynamic": []
   },
   "getForm.js": {
     "static": [
       "dom.js",
-      "form.js",
-      "navigatePage.js"
+      "formExchange.js",
+      "navigateLinks.js"
     ],
     "dynamic": []
   },
@@ -345,14 +366,15 @@
     "static": [
       "dom.js",
       "reactive.js",
-      "wire.js"
+      "wire.js",
+      "wireValues.js"
     ],
     "dynamic": []
   },
   "handlers.js": {
     "static": [
       "dom.js",
-      "wire.js",
+      "wireValues.js",
       "live.js",
       "options.js",
       "optimistic.js",
@@ -379,6 +401,7 @@
   "keyedModel.js": {
     "static": [
       "wire.js",
+      "wireValues.js",
       "reactive.js"
     ],
     "dynamic": []
@@ -435,7 +458,7 @@
       "live.js",
       "procedure.js",
       "stream.js",
-      "wire.js"
+      "wireValues.js"
     ],
     "dynamic": []
   },
@@ -444,6 +467,7 @@
       "expr.js",
       "dom.js",
       "wire.js",
+      "wireValues.js",
       "signalTable.js",
       "reactive.js",
       "handlers.js",
@@ -508,7 +532,7 @@
   },
   "navigateFetch.js": {
     "static": [
-      "bind.js",
+      "ownScript.js",
       "region.js",
       "resource.js",
       "stale.js",
@@ -524,6 +548,14 @@
     ],
     "dynamic": []
   },
+  "navigateLinks.js": {
+    "static": [
+      "dom.js",
+      "prefetch.js",
+      "navigateRules.js"
+    ],
+    "dynamic": []
+  },
   "navigateMove.js": {
     "static": [
       "dom.js",
@@ -536,7 +568,7 @@
   },
   "navigatePage.js": {
     "static": [
-      "bind.js",
+      "ownScript.js",
       "parsePage.js",
       "current.js",
       "formMarker.js",
@@ -547,6 +579,7 @@
       "prefetch.js",
       "snapshot.js",
       "urlState.js",
+      "urlQuery.js",
       "keepPage.js",
       "navigateSwap.js",
       "navigateRefresh.js",
@@ -559,6 +592,7 @@
       "regionScroll.js",
       "transition.js",
       "navigateDocument.js",
+      "navigateLinks.js",
       "navigatePending.js",
       "navigateRules.js",
       "navigateSwap.js",
@@ -626,6 +660,7 @@
       "signalTable.js",
       "region.js",
       "wire.js",
+      "wireValues.js",
       "navigateFetch.js",
       "blockNavigate.js",
       "resource.js",
@@ -664,9 +699,15 @@
     "static": [],
     "dynamic": []
   },
+  "ownScript.js": {
+    "static": [
+      "dom.js"
+    ],
+    "dynamic": []
+  },
   "parsePage.js": {
     "static": [
-      "bind.js",
+      "ownScript.js",
       "noscript.js",
       "code.js",
       "trusted.js",
@@ -704,11 +745,12 @@
       "liveStreams.js",
       "streamRestart.js",
       "reactive.js",
+      "reactiveReads.js",
       "shardRefresh.js",
       "resource.js",
       "resourceRides.js",
       "stale.js",
-      "wire.js",
+      "wireValues.js",
       "region.js",
       "writer.js"
     ],
@@ -716,6 +758,12 @@
   },
   "reactive.js": {
     "static": [],
+    "dynamic": []
+  },
+  "reactiveReads.js": {
+    "static": [
+      "reactive.js"
+    ],
     "dynamic": []
   },
   "recover.js": {
@@ -731,7 +779,7 @@
   "refs.js": {
     "static": [
       "dom.js",
-      "bind.js"
+      "ownScript.js"
     ],
     "dynamic": []
   },
@@ -760,7 +808,9 @@
       "carryView.js",
       "reactive.js",
       "urlState.js",
-      "wire.js"
+      "urlQuery.js",
+      "wire.js",
+      "wireValues.js"
     ],
     "dynamic": []
   },
@@ -774,12 +824,14 @@
       "keep.js",
       "model.js",
       "reactive.js",
+      "reactiveReads.js",
       "region.js",
       "regionState.js",
       "signalTable.js",
       "snapshot.js",
       "urlState.js",
       "wire.js",
+      "wireValues.js",
       "writer.js"
     ],
     "dynamic": []
@@ -790,7 +842,7 @@
       "morph.js",
       "shardRequest.js",
       "reactive.js",
-      "wire.js"
+      "wireValues.js"
     ],
     "dynamic": []
   },
@@ -803,10 +855,11 @@
       "policy.js",
       "live.js",
       "reactive.js",
+      "reactiveReads.js",
       "resourceAnswer.js",
       "shardMarker.js",
       "signalTable.js",
-      "wire.js"
+      "wireValues.js"
     ],
     "dynamic": []
   },
@@ -815,7 +868,7 @@
       "procedure.js",
       "shardTiming.js",
       "stale.js",
-      "wire.js"
+      "wireValues.js"
     ],
     "dynamic": []
   },
@@ -833,7 +886,9 @@
       "navigateDocument.js",
       "dom.js",
       "bind.js",
+      "ownScript.js",
       "effectMarker.js",
+      "textMarker.js",
       "appEvents.js",
       "current.js",
       "formMarker.js",
@@ -848,6 +903,7 @@
       "upload.js",
       "reactive.js",
       "wire.js",
+      "wireValues.js",
       "carry.js",
       "signalTable.js",
       "code.js",
@@ -881,7 +937,8 @@
   },
   "shardMarker.js": {
     "static": [
-      "wire.js"
+      "wire.js",
+      "wireValues.js"
     ],
     "dynamic": []
   },
@@ -896,6 +953,7 @@
     "static": [
       "dom.js",
       "wire.js",
+      "wireValues.js",
       "reactive.js",
       "storageState.js",
       "trusted.js"
@@ -944,7 +1002,7 @@
       "handlers.js",
       "reactive.js",
       "urlState.js",
-      "wire.js"
+      "wireValues.js"
     ],
     "dynamic": []
   },
@@ -958,7 +1016,9 @@
   "storageState.js": {
     "static": [
       "wire.js",
+      "wireValues.js",
       "reactive.js",
+      "reactiveReads.js",
       "urlState.js"
     ],
     "dynamic": []
@@ -967,7 +1027,7 @@
     "static": [
       "procedure.js",
       "shardRequest.js",
-      "wire.js",
+      "wireValues.js",
       "stale.js"
     ],
     "dynamic": []
@@ -985,6 +1045,15 @@
     ],
     "dynamic": []
   },
+  "textMarker.js": {
+    "static": [
+      "expr.js",
+      "dom.js",
+      "wire.js",
+      "rerender.js"
+    ],
+    "dynamic": []
+  },
   "transition.js": {
     "static": [
       "dom.js",
@@ -995,7 +1064,7 @@
   "triggers.js": {
     "static": [
       "dom.js",
-      "wire.js",
+      "wireValues.js",
       "options.js",
       "handlers.js",
       "optimistic.js",
@@ -1015,6 +1084,12 @@
     ],
     "dynamic": []
   },
+  "urlQuery.js": {
+    "static": [
+      "wireValues.js"
+    ],
+    "dynamic": []
+  },
   "urlState.js": {
     "static": [
       "appEvents.js",
@@ -1022,8 +1097,10 @@
       "formMarker.js",
       "reactive.js",
       "signalTable.js",
+      "urlQuery.js",
       "writer.js",
-      "wire.js"
+      "wire.js",
+      "wireValues.js"
     ],
     "dynamic": []
   },
@@ -1040,12 +1117,18 @@
       "form.js",
       "resource.js",
       "reactive.js",
+      "reactiveReads.js",
       "refs.js",
       "shardRefresh.js",
       "urlState.js",
       "storageState.js",
-      "signalTable.js"
+      "signalTable.js",
+      "wireValues.js"
     ],
+    "dynamic": []
+  },
+  "wireValues.js": {
+    "static": [],
     "dynamic": []
   },
   "workerCache.js": {

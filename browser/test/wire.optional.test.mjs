@@ -1,9 +1,9 @@
 // The optional string, a page's *string parameter: descriptor "?t", null
-// or a string (wire.js). Optionals of other scalars and at any depth:
+// or a string (wireValues.js). Optionals of other scalars and at any depth:
 // wire.optionals.test.mjs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeValue, parseCaptureType, parseValueType } from "../wire.js";
+import { decodeValue, parseCaptureType, parseValueType } from "../wireValues.js";
 
 test("?t is the optional string, a capture and a value", () => {
   assert.deepEqual(parseCaptureType("?t"), { kind: "optional", value: { kind: "t" } });

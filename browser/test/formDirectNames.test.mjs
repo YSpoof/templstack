@@ -5,7 +5,7 @@
 // ui/formdirectnames_test.go).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answerOf } from "../form.js";
+import { answerOf } from "../formExchange.js";
 import { uploadDirect } from "../formDirect.js";
 
 const worded = "não pôde ser enviado";

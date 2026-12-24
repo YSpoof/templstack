@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { start } from "../runtime.js";
-import { decodeValue, parseValueType } from "../wire.js";
+import { decodeValue, parseValueType } from "../wireValues.js";
 import { comment, counters, h, makeDocument, testToken, withWindow } from "./fakeDom.mjs";
 
 /**

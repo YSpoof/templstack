@@ -71,7 +71,7 @@ lets such a capture have any integer type (`transpile.BrowserLocals`).
 A value that crosses between the server and the browser is a JSON text read
 by its type, not by its shape: a procedure call's body is an array of
 arguments, one per parameter, each read as its parameter's type
-(`internal/render/values.go`, `DecodeValue`; `browser/wire.js`,
+(`internal/render/values.go`, `DecodeValue`; `browser/wireValues.js`,
 `encodeArgument`). The vocabulary is `int`, `float64`, `string`, `bool`,
 the optional values `*int`, `*float64`, `*string`, `*bool`, and slices and
 structs of these.

@@ -9,7 +9,8 @@ import { call, get, getAttribute, localName } from "./dom.js";
 import { pendingWrites } from "./handlers.js";
 import { twoWayBindings } from "./model.js";
 import { sameValue, settled, untracked } from "./reactive.js";
-import { decodeValue, signalInfo } from "./wire.js";
+import { signalInfo } from "./wire.js";
+import { decodeValue } from "./wireValues.js";
 
 /**
  * serverValues returns what gives a root signal's server value, decoded

@@ -4,8 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { onlyUrlState, queryText, readFlag, readQuery, valueText, writeFlag, writeQuery } from "../urlState.js";
-import { decodeValue, parseValueType } from "../wire.js";
+import { onlyUrlState, queryText, readFlag, readQuery, valueText, writeFlag, writeQuery } from "../urlQuery.js";
+import { decodeValue, parseValueType } from "../wireValues.js";
 
 const table = (name) => JSON.parse(readFileSync(new URL(`../testdata/${name}`, import.meta.url), "utf8"));
 

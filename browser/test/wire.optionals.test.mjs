@@ -1,11 +1,11 @@
 // Optional values, *bool, *int, *float64 and *string: descriptor "?" and
-// the scalar's letter at any depth, null or the scalar (wire.js), checked
+// the scalar's letter at any depth, null or the scalar (wireValues.js), checked
 // against the table the server reads too (browser/testdata/optionals.json;
 // the Go side: internal/render/optionalvalues_test.go).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { decodeValue, encodeArgument, encodeValue, parseCaptureType, parseValueType } from "../wire.js";
+import { decodeValue, encodeArgument, encodeValue, parseCaptureType, parseValueType } from "../wireValues.js";
 import { sameValue } from "../reactive.js";
 
 const table = JSON.parse(readFileSync(new URL("../testdata/optionals.json", import.meta.url), "utf8"));

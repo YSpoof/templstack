@@ -6,7 +6,7 @@
 import { failure, post, redirectOf } from "./procedure.js";
 import { reread } from "./shardTiming.js";
 import { refusalText } from "./stale.js";
-import { check, decodeTyped } from "./wire.js";
+import { check, decodeTyped } from "./wireValues.js";
 
 const resourcePath = "/_templstack/resource/";
 
