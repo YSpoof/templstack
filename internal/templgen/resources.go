@@ -241,9 +241,12 @@ func (p *implicitPass) resourceArg(e parser.Expression, offset int, arg ast.Expr
 		return
 	}
 	read := firstCall(arg, func(call *ast.CallExpr) bool { return resourceGet(p.info, call) })
-	if read != nil {
+	if read == nil {
+		return
+	}
+	if clause, said := p.readOnce(arg.Pos(), noRenderAgain); said {
 		text := types.ExprString(read)
-		p.warn(p.argAt(e, offset+int(read.Pos()-arg.Pos())), fmt.Sprintf(resourceArgOnce, text, text))
+		p.warn(p.argAt(e, offset+int(read.Pos()-arg.Pos())), fmt.Sprintf(resourceArgOnce, text, text)+clause)
 	}
 }
 

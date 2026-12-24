@@ -84,15 +84,24 @@ What each mode sends:
 | --- | --- | --- | --- | --- |
 | default | the full page | the browser renders it (view navigation, one `POST`) when the frame matches and the page has a view that navigates, else the server's page | yes | the full page |
 | `//templstack:server` | the full page | the server's page | yes, binds the region's markers | the full page |
-| `csr=false` | the full page, with no script element, no preload link, no head or frame attribute, no signal table and no region comments | a link from it is a document load; from a page with the runtime, the fetch is answered `204 No Content` after its render (`docs/navigation.md`), so the runtime loads it as a document | none | the full page; forms post as plain HTML |
+| `csr=false` | the full page, with no script element, no preload link, no head or frame attribute, no signal table and no comments of the page region or the head region | a link from it is a document load; from a page with the runtime, the fetch is answered `204 No Content` after its render (`docs/navigation.md`), so the runtime loads it as a document | none | the full page; forms post as plain HTML |
 | `ssr=false` | the layouts around an empty page region (`PageRegion`'s comments with nothing inside); the page component never runs | as for the default; a navigation, by the server or by view, is answered with the page whole | yes | the layouts only, the region empty |
 
 For `csr=false`, the page's data request and view navigation are refused as
 for a page without a view, and its views are not in `pages.js`. An error
-page that a `csr=false` page falls back to keeps the runtime. Its layouts
-are not checked (`internal/templgen/nojs.go`): a layout's handler attributes
-(`data-ts-...`) and reactive-text comments (`<!--ts$ ...-->`) stay in the
-page's bytes, inert, since no runtime reads them.
+page that a `csr=false` page falls back to keeps the runtime.
+
+The framework's other markers stay in the bytes, inert, since no runtime reads
+them: the reactive-text comments (`<!--ts$ ...-->`) of the page's own
+expressions and of the components it places (one that reads a form's error,
+say), the `data-ts-...` attribute written beside each of their attributes,
+classes and styles that read state (`aria-busy={
+strconv.FormatBool(save.Pending()) }` writes one), the attributes of a form and
+its fields (`data-ts-form`, `data-ts-field`), and the comments of blocks
+(`<!--ts% ...-->`) and of shards (`<!--ts# ...-->`). So a test that reads an
+element's text reads its text content, not its inner HTML. Layouts are not
+checked (`internal/templgen/nojs.go`): their markers, those of handlers among
+them, stay the same way.
 
 For `ssr=false`, the head carries the `modulepreload` link of the page's
 view module (left out, for a guarded view, when the request did not pass its

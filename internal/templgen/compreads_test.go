@@ -27,7 +27,7 @@ func TestComponentReads(t *testing.T) {
 	// as followed. HeaderDependent's p, declared from a read, is an
 	// argument of a read the browser follows: it keeps its first value.
 	for _, w := range []string{
-		"pages.templ:23:5: p is declared from Viewer.Get(ctx, id), which is state: where the browser renders p again it keeps the first render's value and does not follow Viewer.Get(ctx, id); read Viewer.Get(ctx, id) where p is used, or declare p inside the block that uses it",
+		"pages.templ:23:5: p is declared from Viewer.Get(ctx, id), which is state: where the browser renders p again it keeps the first render's value and does not follow Viewer.Get(ctx, id); read Viewer.Get(ctx, id) where p is used, or declare p inside the block that uses it; nothing to do where every page that shows it is marked csr=false (the browser renders nothing again there)",
 		"pages.templ:17:8: the resource Viewer is followed by the browser, so its whole result is written into the page: field Person.Email is read nowhere in this file; return a view type that holds only what the page shows",
 		"pages.templ:43:7: the resource cards is read at internal/templgen/testdata/compreads/kit/kit.templ:6:10 by a component that the view of page Lifted renders, so its whole result reaches the browser on a navigation: field Card.Secret is read nowhere by that component; return a view type that holds only what the page shows",
 	} {

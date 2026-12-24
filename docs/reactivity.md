@@ -565,7 +565,9 @@ declares from state (`{{ n := count.Get() }}`, `{{ label := If(open.Get(), "a",
 rendered once, or given to a component there, that is how to keep the first
 value. Read in a block or a binding the browser renders again, it would show
 the first value beside the current state, so the generator warns at the
-declaration (`internal/templgen/testdata/staledecl`):
+declaration (`internal/templgen/testdata/staledecl`). It is not said for a page
+marked `csr=false`, nor for an unexported component only such pages show: the
+browser renders nothing again there.
 
 ```
 warning: n is declared from count.Get(), which is state: where the browser renders n again it keeps the first render's value and does not follow count.Get(); read count.Get() where n is used, or declare n inside the block that uses it

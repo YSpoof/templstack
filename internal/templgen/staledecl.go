@@ -149,7 +149,11 @@ func (p *implicitPass) readAgain(x ast.Node, block parser.Node) {
 			}
 			u := p.stale.uses[obj]
 			if u == nil {
-				msg := fmt.Sprintf(staleDeclaration, obj.Name(), p.stale.from[obj])
+				clause, said := p.readOnce(obj.Pos(), noRenderAgain)
+				if !said {
+					break
+				}
+				msg := fmt.Sprintf(staleDeclaration, obj.Name(), p.stale.from[obj]) + clause
 				u = &staleRead{warn: p.f.errorAt(p.tf.Position(obj.Pos()), msg)}
 				p.stale.uses[obj] = u
 			}

@@ -174,7 +174,9 @@ func failedText(code string) string {
   the form to a generic `templ Field[T any](f ui.Form[T], name string)`.
   `templstack generate` warns for `Error`, `Pending` and `Failed` read in an
   argument of a component call, but not in one of `@Text` or `@Effect`, which
-  follow the form: `@Effect(f.Pending(), func(v bool) { ... })`.
+  follow the form: `@Effect(f.Pending(), func(v bool) { ... })`. It is not said
+  for a page marked `csr=false`, nor for an unexported component only such pages
+  show, since no form is submitted in place there.
 
 ## What a refused form writes back
 

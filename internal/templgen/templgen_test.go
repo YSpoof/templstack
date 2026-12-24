@@ -459,7 +459,7 @@ func TestWarnings(t *testing.T) {
 			"waits.templ:24:46: cost.Get() " + waits("cost"),
 			"waits.templ:27:48: late.Get() " + waits("late"),
 			"waits.templ:28:39: late.Get() " + waits("late"),
-			"waits.templ:34:8: posts.Get(ctx, 1) is read once here: a component given the value does not show a later refresh or argument change; read the resource in the component, or keep the first value with {{ v := posts.Get(ctx, 1) }}",
+			"waits.templ:34:8: posts.Get(ctx, 1) is read once here: a component given the value does not show a later refresh or argument change; read the resource in the component, or keep the first value with {{ v := posts.Get(ctx, 1) }}; nothing to do where every page that shows it is marked csr=false (the browser renders nothing again there)",
 		},
 		"statements": { // Counts, Across, Loops, Field, Inits and Counted build
 			"statements.templ:118:7: this loop's rows have no data-templstack-key or id: when the list changes, rows are matched by position, so typed text and focus may move to another item",

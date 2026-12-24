@@ -179,6 +179,9 @@ type file struct {
 	// module's packages, the framework's included (Generator.moduleSources,
 	// declaring); nil gives none.
 	declarations func(*types.Package) (*types.Info, []*ast.File, error)
+	// quiet are the functions of the package whose markup the browser never
+	// renders (quiet.go).
+	quiet map[types.Object]bool
 	// gen is the generator of the run, for the components of other
 	// packages (foreign.go); table is the source of the file's table once
 	// assembled, "" for none.
@@ -242,8 +245,10 @@ func (g *Generator) Package(dir string) (files map[string][]byte, warnings Error
 	}
 	root := moduleRoot(dir)
 	sources, declarations := g.sources(root), g.moduleSources(root)
+	quiet := quietFuncs(pkg)
 	for _, f := range list {
 		f.sources, f.declarations, f.gen, f.collect = sources, declarations, g, g.collectAll
+		f.quiet = quiet
 	}
 	errs = append(errs, nameClashes(pkg, sources, root)...)
 

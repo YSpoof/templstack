@@ -154,7 +154,9 @@ the value nowhere else:
 total.Get() reads a value derived from the resource quote: while the value waits for the resource's answer, the read stops this function; read the resource here (quote.Get, which waits for it), or show total on the page
 ```
 
-A component given a resource's value renders it once:
+A component given a resource's value renders it once. The warning is not said
+for a page marked `csr=false`, nor for an unexported component only such pages
+show:
 
 ```
 listPosts.Get(ctx) is read once here: a component given the value does not show a later refresh or argument change; read the resource in the component, or keep the first value with {{ v := listPosts.Get(ctx) }}

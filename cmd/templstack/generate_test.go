@@ -346,6 +346,25 @@ func TestFormArgumentWarningDoesNotFail(t *testing.T) {
 	}
 }
 
+// A csr=false page of a route tree, whose function the route handler calls,
+// and the unexported component only it places get no warning of a value
+// read once; without the mark they get it.
+func TestNoReadOnceWarningWithoutRuntime(t *testing.T) {
+	page := "package site\n\nimport \"github.com/yspoof/templstack/ui\"\n\ntype In struct{ Name string }\n\n" +
+		"var form = ui.NewForm(\"site.in\", func(cx *ui.Cx, in In) error { return nil })\n\n" +
+		"templ field(text string) {\n\t<p>{ text }</p>\n}\n\ntempl fields() {\n\t@field(form.Error(\"Name\"))\n}\n\n" +
+		"//templstack:page csr=false\ntempl in() {\n\t@fields()\n}\n"
+	dir := copyOf(t, "testdata/routetree")
+	writeFiles(t, dir, map[string]string{"in.templ": page})
+	if status, stderr := runIn(t, dir, "generate"); status != 0 || stderr != "" {
+		t.Errorf("status %d, standard error %q; want 0 and nothing", status, stderr)
+	}
+	writeFiles(t, dir, map[string]string{"in.templ": strings.Replace(page, " csr=false", "", 1)})
+	if status, stderr := runIn(t, dir, "generate"); status != 0 || !strings.Contains(stderr, `form.Error("Name") is read once here`) {
+		t.Errorf("status %d, standard error %q; want 0 and the warning", status, stderr)
+	}
+}
+
 // A template that does not parse is reported once, not again for the root
 // package, whose route handler reads the whole tree.
 func TestParseErrorReportedOnce(t *testing.T) {

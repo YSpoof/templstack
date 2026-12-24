@@ -53,7 +53,7 @@ templ Page() {
 `
 	const warn = " is read once here: a component given "
 	const tail = " does not show a later "
-	const rest = " of a form submitted in place; pass the form (templ Field[T any](f ui.Form[T], ...)) and read it in the component"
+	const rest = " of a form submitted in place; pass the form (templ Field[T any](f ui.Form[T], ...)) and read it in the component; nothing to do where every page that shows it is marked csr=false (no form is submitted in place there)"
 	for name, c := range map[string]struct {
 		body string
 		want []string

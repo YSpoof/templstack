@@ -1605,6 +1605,12 @@ a seed. A local given to a component that passes it on to a second that shows
 it SHALL warn, at depth two as at depth one, also when both are of another
 package.
 
+In a function whose markup the browser never renders the warning SHALL NOT be
+made, and in a component, a layout or a `csr=false` page that other markup
+places its text SHALL go on with `; nothing to do where every page that shows
+it is marked csr=false (the browser renders nothing again there)`, as
+"A value read once is not warned where the browser renders nothing" says.
+
 #### Scenario: Values that stay as they were
 - **WHEN** a page declares `n := count.Get()`, `label := If(open.Get(), …)`, `doubled := twice(count.Get())`, `b := a + 1` from `a := count.Get()`, `text := q.Get()`, `total := posts.Get(ctx)` and `busy := save.Pending()`, and reads them in an `if`, in a `for` and in a binding
 - **THEN** generation succeeds with one warning at each name read there, as `app.templ:16:5: n is declared from count.Get(), which is state: where the browser renders n again it keeps the first render's value and does not follow count.Get(); read count.Get() where n is used, or declare n inside the block that uses it`, `a` having none, `b` naming `count.Get()` (`internal/templgen` `TestStaleDeclarations`, `testdata/staledecl/app.templ`)
@@ -1681,6 +1687,14 @@ package.
 - **WHEN** blocks give a value declared from state to `kit.Tags(names ...int)`, to `hand.Hand`, written by hand in Go in a package of the module with no `.templ` source, and to `kit.Relay`, which passes it on to `kit.Show`, which shows it
 - **THEN** the first and the third warn at the declaration, and the block of `hand.Hand` stops, rendered once on the server, with that warning alone and none for the value (`internal/templgen` `TestStaleDeclarationsCallees`, `testdata/staledeclcallees/callees.golden`)
 
+#### Scenario: A page's warning and a component's
+- **WHEN** a page with the runtime, and a component of its package that no markup places, each declare `n := count.Get()` and read it in a block
+- **THEN** the page's warning at `app.templ:16:5` ends with `inside the block that uses it`, and the component's at `app.templ:45:5` goes on with `; nothing to do where every page that shows it is marked csr=false (the browser renders nothing again there)` (`internal/templgen` `TestStaleDeclarations`, `testdata/staledecl/staledecl.golden`)
+
+#### Scenario: A declaration where the browser renders nothing
+- **WHEN** a `csr=false` page, or an unexported component that only such pages place, declares `failed := form.Error("")` and reads it in an `if`
+- **THEN** no warning is made for `failed` (`internal/templgen` `TestReadOnceOnPages`, `TestReadOnceInComponents`)
+
 ### Requirement: OptionValue is a name of the dot import
 `OptionValue` of package `rx` SHALL be exported and SHALL join the names the
 dot import brings into a file, so a package that imports `rx` with a dot and
@@ -1690,3 +1704,80 @@ of `rx`.
 #### Scenario: Name collision on OptionValue
 - **WHEN** a package that imports `. "github.com/yspoof/templstack/rx"` declares `func OptionValue() {}`
 - **THEN** generation fails naming the declaration, `already declared through dot-import of package rx` (`internal/templgen` `TestErrors` case `collisionnames`; `rx` `TestExportedNames`)
+
+### Requirement: A value read once is not warned where the browser renders nothing
+The browser renders nothing of a `csr=false` page again. Generation SHALL NOT
+make the three warnings of a value read once (a form's state given to a
+component, capability `forms`; a resource read given to a component, capability
+`resources`; a declaration from state that the browser does not follow) in the
+functions of a package whose markup the browser never renders: a page marked
+`csr=false`, and an unexported function that is no page, layout or error page
+and that such a page places, directly or through others of these, where every
+use of that page or function in the package is a call in one of these functions
+(a component placing itself, or a cycle of components, included when a
+`csr=false` page places it). The calls of the generated route handler, which
+renders a page as itself, are no uses; a hand-written file of the same name is
+Go as any other. A component that no `csr=false` page of the package places, in
+a cycle of components that place only each other too, one used as a value, a
+method component and what it places, a shard's function, what a shard's literal
+calls, a component that a layout or an error page also places, a layout, an
+error page and every exported function that is no page SHALL keep the warnings.
+A generic component is one function whatever its type arguments. Only the uses
+in the package are seen: a `csr=false` page that another package places, or
+mounts with `ui.Page`, on a page with the runtime is not detected, and gets
+none of them.
+
+Where one of the three warnings is made in a component, a layout or a
+`csr=false` page that other markup places, its text SHALL end with `; nothing
+to do where every page that shows it is marked csr=false (WHY)`, WHY being
+`no form is submitted in place there` for a form's state and `the browser
+renders nothing again there` for the two others. In a page not marked
+`csr=false` and in an error page the text SHALL have no such clause.
+
+#### Scenario: A csr=false page
+- **WHEN** a page marked `csr=false`, placed by no other markup, gives `form.Error("")` and `posts.Get(ctx, 1)` to a component and reads in an `if` a value declared from `form.Error("")`
+- **THEN** generation gives no warning; the same page without the mark gets the three, without the clause (`internal/templgen` `TestReadOnceOnPages`)
+
+#### Scenario: A csr=false page that another page places
+- **WHEN** a page with the runtime places that `csr=false` page, or the same markup is a layout
+- **THEN** the three warnings are made, each ending with its clause (`TestReadOnceOnPages`)
+
+#### Scenario: An error page
+- **WHEN** the same markup is in an error page, or in an unexported error page that only a `csr=false` page places
+- **THEN** the three warnings are made without the clause (`TestReadOnceOnPages`, `TestReadOnceInComponents`)
+
+#### Scenario: An unexported component of a csr=false page
+- **WHEN** the markup is an unexported component that a `csr=false` page places, directly, through another unexported component, with the component also placing itself, or in a cycle with another
+- **THEN** generation gives no warning (`TestReadOnceInComponents`)
+
+#### Scenario: A component that may be shown with the runtime
+- **WHEN** the unexported component is also placed by a page with the runtime or by an exported component, is placed nowhere, is also used as a value, or the component is exported
+- **THEN** the three warnings are made, each ending with its clause (`TestReadOnceInComponents`)
+
+#### Scenario: Components that only place each other
+- **WHEN** no page places the unexported component that holds the markup, and it places only itself, or it and another place only each other, beside a `csr=false` page
+- **THEN** the three warnings are made, each ending with its clause (`TestReadOnceInComponents`)
+
+#### Scenario: A method component
+- **WHEN** the markup is a method component, or an unexported component that a `csr=false` page places and a method component places too
+- **THEN** the three warnings are made, each ending with its clause (`TestReadOnceSharedComponents`)
+
+#### Scenario: A generic component
+- **WHEN** a `csr=false` page places a generic unexported component with an `int` and with a `string`, or with an `int` while a page with the runtime places it with a `string`
+- **THEN** the first gets no warning and the second the three, each ending with its clause (`TestReadOnceSharedComponents`)
+
+#### Scenario: A shard's component
+- **WHEN** an unexported component that a `csr=false` page places is also the function of a `ui.NewShard0`, or is called in the function literal given to one
+- **THEN** the three warnings are made, each ending with its clause (`TestReadOnceSharedComponents`)
+
+#### Scenario: A component shared with a layout or an error page
+- **WHEN** an unexported component that a `csr=false` page places is also placed by a layout or by an error page
+- **THEN** the three warnings are made, each ending with its clause (`TestReadOnceSharedComponents`)
+
+#### Scenario: A hand-written file named as the routes file
+- **WHEN** a hand-written `routes_templstack.go` has a function that calls an unexported component that a `csr=false` page places
+- **THEN** the three warnings are made, each ending with its clause (`TestReadOnceHandWrittenRouteFile`)
+
+#### Scenario: The route handler
+- **WHEN** a route tree has an unexported `csr=false` page, which the generated route handler calls, placing an unexported component that gives `form.Error("Name")` to another
+- **THEN** `templstack generate` prints nothing; without the mark it prints the warning (`cmd/templstack` `TestNoReadOnceWarningWithoutRuntime`)

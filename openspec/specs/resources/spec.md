@@ -505,6 +505,16 @@ the resource read and STATE the first read of state in its arguments. A `Get`
 of URL state the page declares in that argument SHALL NOT warn: its key is a
 render key (capability `url-state`), which a navigation renders again.
 
+The warning at a component's argument SHALL be `READ is read once here: a
+component given the value does not show a later refresh or argument change;
+read the resource in the component, or keep the first value with {{ v := READ
+}}`. It SHALL NOT be made in a function whose markup the browser never renders,
+and in a component, a layout or a `csr=false` page that other markup places it
+SHALL go on with `; nothing to do where every page that shows it is marked
+csr=false (the browser renders nothing again there)`, as "A value read once is not warned where the browser renders nothing"
+(capability `templ-integration`)
+says.
+
 #### Scenario: A component's argument
 - **WHEN** a template calls `@List(posts.Get(ctx, 1))` outside a block
 - **THEN** the generator warns that `posts.Get(ctx, 1)` is read once here
@@ -520,6 +530,14 @@ render key (capability `url-state`), which a navigation renders again.
 #### Scenario: A statement's read from URL state
 - **WHEN** a page declares `{{ page := Query(ctx, "page", 1) }}` and reads `{{ list := items.Get(ctx, page.Get()) }}` outside every block
 - **THEN** no warning is made for the read and `page` is a render key (`internal/templgen` `TestRenderKeys`: `Statement`)
+
+#### Scenario: A component's argument in a component
+- **WHEN** a component gives `posts.Get(ctx, 1)` to another outside a block
+- **THEN** the warning at the read goes on after `{{ v := posts.Get(ctx, 1) }}` with `; nothing to do where every page that shows it is marked csr=false (the browser renders nothing again there)` (`internal/templgen` `TestWarnings`, case `waits`)
+
+#### Scenario: A component's argument where the browser renders nothing
+- **WHEN** a `csr=false` page, or an unexported component that only such pages place, gives `posts.Get(ctx, 1)` to a component
+- **THEN** no warning is made for it (`internal/templgen` `TestReadOnceOnPages`, `TestReadOnceInComponents`)
 
 ### Requirement: Blocks waiting for a resource
 A block whose run reads a set without a value SHALL keep its region,

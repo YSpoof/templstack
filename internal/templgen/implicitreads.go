@@ -135,8 +135,12 @@ func (p *implicitPass) formArg(e parser.Expression, offset int, arg ast.Expr) {
 	if read == nil {
 		return
 	}
+	clause, said := p.readOnce(arg.Pos(), noSubmitInPlace)
+	if !said {
+		return
+	}
 	r := formReads[p.formRead(read)]
-	p.warn(p.argAt(e, offset), types.ExprString(read)+" is read once here: a component given "+r.given+" does not show a later "+r.later+" of a form submitted in place; pass the form (templ Field[T any](f ui.Form[T], ...)) and read it in the component")
+	p.warn(p.argAt(e, offset), types.ExprString(read)+" is read once here: a component given "+r.given+" does not show a later "+r.later+" of a form submitted in place; pass the form (templ Field[T any](f ui.Form[T], ...)) and read it in the component"+clause)
 }
 
 // argAt returns an expression that stands at offset in the value of e, for
