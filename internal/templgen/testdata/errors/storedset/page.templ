@@ -1,0 +1,110 @@
+package storedset
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Kinds sets each kind of stored state while it renders, by a key and by a
+// handle.
+//
+//templstack:page
+//templstack:server sets while rendering
+templ Kinds(id string) {
+	{{ l := LocalStorage(ctx, theme, "light") }}
+	{{ s := SessionStorage(ctx, "step", 1) }}
+	{{ m := Memory(ctx, "open", false) }}
+	{{ l.Set("dark") }}
+	if s.Get() > 0 {
+		{{ s.Set(2) }}
+	}
+	{{ alias := m }}
+	{{ alias.Set(true) }}
+	{{ Memory(ctx, "alone", 0).Set(1) }}
+	{{ sent := LocalStorage(ctx, "sent:"+id, false) }}
+	{{ sent.Set(true) }}
+	{{ k, t, p := kept.Use(ctx), tab.Use(ctx), again.Use(ctx) }}
+	{{ k.Set("x") }}
+	{{ t.Set(2) }}
+	{{ p.Set(true) }}
+	{{ reset := func() { t.Set(1) } }}
+	{{ reset() }}
+	<p>{ opened(ctx) }</p>
+}
+
+// Tool is a universal page: the same error, before its own check.
+//
+//templstack:page
+templ Tool() {
+	{{ m := Memory(ctx, "tool", 0) }}
+	{{ m.Set(1) }}
+}
+
+// Given gives stored state to Go functions, to components and to a shard
+// that set their parameter, and in a field.
+templ Given() {
+	{{ k := kept.Use(ctx) }}
+	{{ clear(k) }}
+	{{ n := through(k) }}
+	<p>{ n }</p>
+	@Middle(k)
+	{{ held := props{Theme: k} }}
+	{{ held.Theme.Set("x") }}
+	{{ s := SessionStorage(ctx, "shard", 1) }}
+	@results.Defer(s, nil)
+}
+
+templ Middle(m Signal[string]) {
+	@inner(m)
+}
+
+templ inner(s Signal[string]) {
+	{{ s.Set("") }}
+}
+
+// Results is a shard given stored state: the error names that, not the
+// argument.
+templ Results(n Signal[int]) {
+	{{ n.Set(3) }}
+}
+
+// Guesses shows guesses while it renders, for any signal: refused, also for
+// a parameter other packages may give and in a literal the render calls.
+templ Guesses(given Signal[int]) {
+	{{ s, d := State(ctx, 1), Snapshot(ctx, "draft", "") }}
+	{{ s.SetOptimistic(2) }}
+	{{ d.SetOptimistic("x") }}
+	{{ given.SetOptimistic(3) }}
+	{{ show := func() { s.SetOptimistic(4) } }}
+	{{ show() }}
+	{{ Memory(ctx, "guess", 0).SetOptimistic(1) }}
+	{{ guess(s) }}
+}
+
+// Allowed sets stored state in handlers and an Effect, and a State and a
+// Snapshot while it renders: refused nowhere.
+templ Allowed() {
+	{{ k := kept.Use(ctx) }}
+	{{ m := Memory(ctx, "allowed", 1) }}
+	{{ s, d := State(ctx, m.Get()), Snapshot(ctx, "kept", "") }}
+	{{ s.Set(2) }}
+	{{ d.Set("x") }}
+	{{ next := func() { m.Set(m.Get() + 1) } }}
+	<button { on.Click(next)... }>next</button>
+	<button { on.Click(func() { m.SetOptimistic(2); m.Set(2); k.Set("a") })... }>two</button>
+	@Effect(m.Get(), func(v int) { m.Set(min(v, 9)); s.Set(v) })
+	{{ _ = later(ctx) }}
+}
+
+// Conditions are not weighed: opens is refused, though its one call gives it a
+// condition that never holds.
+templ Unweighed() {
+	{{ m := Memory(ctx, "unweighed", false) }}
+	@opens(m, false)
+}
+
+templ opens(o Signal[bool], seed bool) {
+	if seed {
+		{{ o.Set(true) }}
+	}
+}

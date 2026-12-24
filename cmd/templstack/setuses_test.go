@@ -76,8 +76,8 @@ func goApp(t *testing.T, body string) string {
 }
 
 // A Go function that returns no component runs while a template renders as
-// one that does: URL state it declares, by any constructor, and gives to a
-// setter, directly or through a function of its package or another, is
+// one that does: URL state or stored state it declares, by any constructor, and
+// gives to a setter, directly or through a function of its package or another, is
 // refused at the call. What a literal it returns does may be a handler's.
 func TestSetInAGoFunction(t *testing.T) {
 	const own = "func own(p Signal[bool]) []templ.Component { return []templ.Component{kit.Tell(p)} }\n"
@@ -93,6 +93,9 @@ func TestSetInAGoFunction(t *testing.T) {
 		{"a handle", rows + "return lib.Sections(flag.Use(ctx)) }\n\nvar flag = NewQueryFlagState(\"q\")\n", all, []string{"app/rows.go:11:59: lib.Sections(flag.Use(ctx)) writes"}},
 		{"a setter", "func reset(ctx context.Context) int { kit.Reset(QueryFlag(ctx, \"q\")); return 1 }\n", all, []string{"app/rows.go:11:39: kit.Reset(QueryFlag(ctx, \"q\")) writes"}},
 		{"its own Set", "func direct(ctx context.Context) int { q := QueryFlag(ctx, \"q\"); q.Set(true); return 1 }\n", []string{"kit", "app"}, []string{"app/rows.go:11:66: q.Set writes"}},
+		{"stored state", rows + "l := LocalStorage(ctx, \"l\", false); return lib.Sections(l) }\n", all, []string{"app/rows.go:11:95: lib.Sections(l) writes"}},
+		{"stored state set directly", "func direct(ctx context.Context) int { stored.Use(ctx).Set(true); return 1 }\n\nvar stored = NewMemoryState(\"m\", false)\n", []string{"kit", "app"}, []string{"app/rows.go:11:40: stored.Use(ctx).Set writes"}},
+		{"stored state a helper only a literal calls sets", "func later(ctx context.Context) func() { m := Memory(ctx, \"m\", false); return func() { clear(m) } }\n\nfunc clear(on Signal[bool]) { on.Set(false) }\n", []string{"kit", "app"}, nil},
 		{"a State", rows + "return own(State(ctx, false)) }\n" + own, []string{"kit", "app"}, nil},
 		{"a helper only a literal calls", "func later(ctx context.Context) func() { q := QueryFlag(ctx, \"q\"); return func() { clear(q) } }\n\nfunc clear(on Signal[bool]) { on.Set(false) }\n", []string{"kit", "app"}, nil},
 		{"a literal returned", "func later(ctx context.Context) func() { q := QueryFlag(ctx, \"q\"); return func() { kit.Reset(q) } }\n", []string{"kit", "app"}, nil},
@@ -103,16 +106,17 @@ func TestSetInAGoFunction(t *testing.T) {
 	}
 }
 
-// URL state given to a setter where the generator does not refuse it, in a
+// URL state or stored state given to a setter where the generator does not refuse it, in a
 // literal that nothing it follows calls, is no checked call: the warning
 // stands, whatever declares the state.
 func TestSetURLStateNotJudged(t *testing.T) {
 	for name, state := range map[string]string{
 		"Query": "Query(ctx, \"q\", false)", "QueryFlag": "QueryFlag(ctx, \"q\")", "a handle": "flag.Use(ctx)",
+		"LocalStorage": "LocalStorage(ctx, \"q\", false)", "SessionStorage": "SessionStorage(ctx, \"q\", false)", "Memory": "Memory(ctx, \"q\", false)", "a stored handle": "kept.Use(ctx)",
 		"a State": "State(ctx, false)", "a Snapshot": "Snapshot(ctx, \"q\", false)",
 	} {
 		t.Run(name, func(t *testing.T) {
-			body := "var made = map[string]func(context.Context) []templ.Component{\"a\": func(ctx context.Context) []templ.Component { return lib.Sections(" + state + ") }}\n\nvar flag = NewQueryFlagState(\"q\")\n"
+			body := "var made = map[string]func(context.Context) []templ.Component{\"a\": func(ctx context.Context) []templ.Component { return lib.Sections(" + state + ") }}\n\nvar flag = NewQueryFlagState(\"q\")\n\nvar kept = NewLocalState(\"q\", false)\n"
 			var want []string
 			if !strings.HasPrefix(name, "a S") {
 				want = []string{tellWarns}

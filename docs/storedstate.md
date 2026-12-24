@@ -160,9 +160,9 @@ and `SessionStorage(ctx, "playing", "")` are two signals. It is for
 client-only state that a layout holds and its pages read, such as the track
 that plays or a sidebar's open flag.
 
-The server renders `initial`, and only the browser sets it (`Set` during a
-render panics); no answer of the server sets it. A page that the browser
-renders shows the current value from its first paint: the view renders
+The server renders `initial`, and only the browser sets it (a `Set` during a
+render is refused: Writing); no answer of the server sets it. A page that the
+browser renders shows the current value from its first paint: the view renders
 `initial`, as the server does, and the bind writes the current value in the
 swap's task; so does a page that the server answers in place. A document load
 starts from `initial`, so nothing flashes and `data-templstack-stored` needs
@@ -191,9 +191,16 @@ bigger one in one key (a slice).
 
 ## Writing
 
-A change is written at once. Only the browser writes: `Set` on the server,
-during a render, panics; set the signal in an event handler or an `Effect`. A
-value equal to `initial` (by its encoded text) removes the key, so "absent"
+A change is written at once. Only the browser writes: set the signal in an event
+handler or an `Effect`. `templstack generate` refuses a `Set` that runs while a
+template renders, also through a component or a Go function that sets its
+parameter; what it cannot follow (`docs/expressions.md`, "Statements in
+templates") panics on the server, which has no store. To show another value
+from the render on, set a `State` instead. One made from the signal,
+`State(ctx, favs.Get())`, starts from the signal's `initial`, not from what the
+browser stored.
+
+A value equal to `initial` (by its encoded text) removes the key, so "absent"
 and "stored empty" are one state (`Memory` keeps it: State a layout and its
 pages share); an unchanged
 value writes nothing; an optimistic value (`SetOptimistic`) is never written,

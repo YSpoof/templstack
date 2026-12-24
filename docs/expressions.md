@@ -167,6 +167,11 @@ Or redirect to the corrected address: `@ui.Redirect(to)` in a page marked
 a resource. A shard sets no argument either, whatever its kind
 (`docs/shards.md`, "A shard does not set its arguments").
 
+Stored state (`LocalStorage`, `SessionStorage`, `Memory`, a handle's `Use`) is
+not `Set` while rendering either, as the server has no store
+(`docs/storedstate.md`, "Writing"), and `SetOptimistic` runs while rendering on
+no signal at all.
+
 `templstack generate` refuses such a `Set`, whatever condition decides at run
 time that it runs, in a template and in every Go function of a package that
 holds templates, whatever it returns. It follows the signal, in the package,
@@ -174,25 +179,26 @@ through variables, the parameters of components and shards, a Go function that
 sets its parameter, and a field of a struct the same function fills. The error
 stands at the `Set`, or at the call of a Go function that sets its parameter.
 It follows the signal into the other packages of the module that hold templates
-too: a call that gives URL state, or an argument of a shard, to a component or a
-function there that sets it is refused at that call, however many packages lie
-between, and so is a shard made of such a component; a call that gives a `State`
-is fine.
+too: a call that gives URL state, stored state or an argument of a shard to a
+component or a function there that sets it is refused at that call, however many
+packages lie between, and so is a shard made of such a component; a call that
+gives a `State` is fine. A `SetOptimistic` is refused where it is written,
+whatever its signal.
 
 A `Set` of a parameter of an exported component, or of an exported Go function
 that returns one, is a warning unless other packages of the same run
 (`templstack generate`, a whole module) call it and each of their calls is
 checked: a kit generated alone and a component nobody uses have callers the run
-does not know, and one may give URL state. A call is checked when the generator
-follows its signal to where it is made, and finds no URL state. These are not
-checked, and keep the warning:
+does not know, and one may give URL state or stored state. A call is checked when
+the generator follows its signal to where it is made, and finds neither. These
+are not checked, and keep the warning:
 
 - an element (`all[0]`), a loop's variable, what a helper returns, a field of a
   struct passed on or that is also given a value other than a struct literal;
 - a setter held as a value (`f := kit.Tell`), or a component or function that
   gives its parameter to one: the calls of `f` are not seen;
-- URL state given in a function literal that nothing the generator follows
-  calls;
+- URL state or stored state given in a function literal that nothing the
+  generator follows calls;
 - a call read before the package it calls, in a run over several modules: their
   packages are read in the order of their directories' names, but for a package
   after those it imports in its own module.
@@ -200,7 +206,7 @@ checked, and keep the warning:
 Give the component the signal itself, and call it by its name. A run given some
 directories warns only of the packages in them, and counts only their calls.
 
-Generation does not refuse URL state in any of the calls above, nor does it see
+Generation does not refuse either state in any of the calls above, nor does it see
 what a package without templates calls, a component of another module that the
 run does not generate, a method called through an interface, a method value
 (`f := p.Set`), a literal given to a helper, or a struct changed through a
@@ -233,7 +239,7 @@ it while the browser holds `false`: a handler reads `false`, and setting `false`
 changes nothing.
 
 - The signal is a `State` of the page, or of the component that places the
-  others: never URL state, and never an argument of a shard.
+  others: never URL state, never stored state, and never an argument of a shard.
 - A statement that calls `Set` runs on the server only: the page is marked
   `//templstack:server`, and the component that sets it stands outside every
   `if`, `for` and `switch` over state.

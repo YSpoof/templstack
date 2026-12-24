@@ -15,18 +15,19 @@ import (
 // its exported components and Go functions set while they render
 // (Generator.paramSets), directly or through what they call. A call from
 // another package is then judged as one inside the package is, at the call:
-// URL state, or an argument of a shard, is refused there; a parameter of the
-// caller makes the caller one that sets it, judged at its own calls. A run
-// generates each package after those it imports, whatever order it is given
-// them in, and Go has no import cycle: what a callee sets is known, once and
-// whole, before any caller is read.
+// URL state, stored state or an argument of a shard is refused there; a
+// parameter of the caller makes the caller one that sets it, judged at its own
+// calls. A run generates each package after those it imports, whatever order it
+// is given them in, and Go has no import cycle: what a callee sets is known,
+// once and whole, before any caller is read.
 //
 // Only the callers come later, so a run (NewRun) keeps the warnings of an
 // exported component's own sets to its end: UncheckedSets returns those of
 // the components that no other package of the run calls, or that one calls
 // in a way the generator did not check: with a signal it could not follow
-// (trace), with URL state it did not refuse, or through a value that holds the
-// function (held). A package generated alone (New) gives them at once.
+// (trace), with URL state or stored state it did not refuse, or through a value
+// that holds the function (held). A package generated alone (New) gives them at
+// once.
 //
 // A package of the module that the run was not given is generated in memory
 // where a call needs to know what it sets (facts), and tells only that
@@ -280,11 +281,12 @@ func (s *renderSetter) keepCall(fn *types.Func, call setCall) {
 // call what it did not check: a signal that no function of package rx makes
 // in the package (a helper's result, an element, a field of a struct passed on
 // or given a value that is no literal, a loop's variable) and that is no
-// parameter whose own calls are judged; and URL state, which is an error where
-// the call is judged, and nothing where it is not (a literal no code calls).
+// parameter whose own calls are judged; and URL state or stored state, which is
+// an error where the call is judged, and nothing where it is not (a literal no
+// code calls).
 func (s *renderSetter) trace(x ast.Expr, call *setCall, seen map[any]bool) {
 	if made, ok := ast.Unparen(x).(*ast.CallExpr); ok {
-		if fn := funcOf(s.pkg.Info, made); fn == nil || fn.Pkg() == nil || fn.Pkg().Path() != rxPath || declaresURLState(s.pkg.Info, made) {
+		if fn := funcOf(s.pkg.Info, made); fn == nil || fn.Pkg() == nil || fn.Pkg().Path() != rxPath || refusesSet(s.pkg.Info, made) {
 			call.traced = false
 		}
 		return

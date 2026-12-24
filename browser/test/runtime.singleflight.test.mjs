@@ -3,11 +3,13 @@
 // shards on the page, and its answer's entries land in them, through each
 // instance's own send. The server's side is ui/singleflight_test.go.
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import assert from "node:assert/strict";
 import * as $ from "../expr.js";
 import { captureErrors, reactive, start } from "./testStart.mjs";
 import { fakeFetch, h, makeDocument, on, testToken } from "./fakeDom.mjs";
 import { flush, shard, tick, withTimers } from "./liveFake.mjs";
+import { taskEnd } from "./taskEnd.mjs";
 import { FakeIntersectionObserver } from "./fakeObservers.mjs";
 
 const digestOf = (instance) => `${instance.replaceAll(".", "_")}`.padEnd(22, "D");
@@ -452,29 +454,46 @@ test("a released ride's debounced work and a newer wait make one request", async
 });
 
 // The gap between a mutation's answer and its riders landing (a task of its
-// own): a change of the instance's argument made there sends once its task
-// is over (shardTiming.js changed), after the riders' task: the ride's entry
-// lands, then that newer request's answer replaces it.
-test("a shard request asked for in the gap replaces the ride's entry", async (t) => {
-  const errors = captureErrors(t);
-  const n = [0, "i", "0"];
-  const entryOf = ["todos.add", "overlap", ["todos.list"]];
-  const p = page(t, { handler: "a.1", payload: [entryOf, n], nodes: shard("todos.list", "1", [], [n], h("p", {}, "old")) });
-  await p.click();
-  const call = p.requests[0];
-  call.respond(...envelope(call)); // the handler then writes n
-  await flush();
-  const own = p.requests.filter(isShard);
-  assert.deepEqual(own.map((r) => r.body.args), [[[0, "i", "1"]]], "the newer request was sent");
-  // Before the send at the end of the task, the request left in the gap and
-  // the entry did not land; now it lands while that request is under way.
-  assert.match(p.text(), /new 1$/, "the ride's entry landed");
-  own[0].respond(200, "text/html; charset=utf-8", "<p>fresh</p>");
-  await flush();
-  assert.match(p.text(), /fresh$/);
-  assert.equal(p.requests.length, 2);
-  assert.deepEqual(errors, []);
-});
+// own, a message): a change of the instance's argument made there sends
+// once its task is over (shardTiming.js changed), in a 0 ms timer. A message
+// and a timer are of two task sources, so either may run first (a busy
+// machine ran the timer first). With the timers held each order is run: the
+// riders first, the ride's entry lands and the newer request's answer
+// replaces it; the timer first, the ride is no longer its instance's latest
+// request and is released, and that request's answer shows.
+for (const first of ["the riders' task", "the timer"]) {
+  test(`a shard request asked for in the gap replaces the ride's entry (${first} first)`, async (t) => {
+    const errors = captureErrors(t);
+    withTimers(t);
+    const n = [0, "i", "0"];
+    const entryOf = ["todos.add", "overlap", ["todos.list"]];
+    const p = page(t, { handler: "a.1", payload: [entryOf, n], nodes: shard("todos.list", "1", [], [n], h("p", {}, "old")) });
+    await p.click();
+    const call = p.requests[0];
+    call.respond(...envelope(call)); // the handler then writes n
+    if (first === "the timer") {
+      // No task ran since the answer: the riders' message waits.
+      for (let i = 0; i < 100; i++) await null;
+      await taskEnd();
+      assert.equal(p.requests.filter(isShard).length, 1, "the newer request left in the gap");
+      assert.match(p.text(), /old$/, "no entry landed yet");
+    } else {
+      // Tasks run, the timers do not: the riders land.
+      for (let i = 0; i < 10; i++) await setImmediate();
+      assert.equal(p.requests.filter(isShard).length, 0, "the newer request waits for the end of its task");
+      assert.match(p.text(), /new 1$/, "the ride's entry landed");
+    }
+    await flush();
+    const own = p.requests.filter(isShard);
+    assert.deepEqual(own.map((r) => r.body.args), [[[0, "i", "1"]]], "the newer request was sent");
+    assert.match(p.text(), first === "the timer" ? /old$/ : /new 1$/, "what shows while that request is under way");
+    own[0].respond(200, "text/html; charset=utf-8", "<p>fresh</p>");
+    await flush();
+    assert.match(p.text(), /fresh$/);
+    assert.equal(p.requests.length, 2);
+    assert.deepEqual(errors, []);
+  });
+}
 
 // A second mutation of the same shard started in the gap takes the
 // instance's request over: no content is lost, the shard ends with that

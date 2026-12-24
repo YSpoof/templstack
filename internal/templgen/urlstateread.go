@@ -17,7 +17,7 @@ import (
 // placements of components of the package, and returns the code that may run
 // while it renders: the body of each function, template or Go, and of each
 // literal that makes a shard's. A Go function that only handlers call is one
-// too: it is given its signals, and declares no URL state.
+// too: it is given its signals, and declares no URL state or stored state.
 func (s *renderSetter) read() []ast.Node {
 	var roots []ast.Node
 	called := map[*ast.Ident]bool{} // the names of functions called, or made a shard

@@ -57,7 +57,7 @@ func page(body, more string) string {
 func setLines(stderr string) []string {
 	var lines []string
 	for line := range strings.Lines(stderr) {
-		for _, end := range []string{" runs while", " writes URL", " sets an"} {
+		for _, end := range []string{" runs while", " writes URL", " writes stored", " sets an"} {
 			if i := strings.Index(line, end); i >= 0 {
 				lines = append(lines, line[:i]+end[:strings.LastIndexByte(end, ' ')])
 			}
@@ -79,8 +79,7 @@ func TestSetJudgedCalls(t *testing.T) {
 	}{
 		{"a State", "@kit.Tell(s)", "", false},
 		{"a State through a variable", "{{ o := s }}|@kit.Tell(o)", "", false},
-		{"a stored value", "{{ l := LocalStorage(ctx, \"l\", false) }}|@kit.Tell(l)", "", false},
-		{"a stored handle", "@kit.Tell(stored.Use(ctx))", "\nvar stored = NewLocalState(\"stored\", false)\n", false},
+		{"a Snapshot", "{{ d := Snapshot(ctx, \"d\", false) }}|@kit.Tell(d)", "", false},
 		{"what a function value returns", "@kit.Tell(func() Signal[bool] { return s }())", "", true},
 		{"a field of a struct made here", "{{ p := props{Open: s} }}|@kit.Tell(p.Open)", "", false},
 		{"a field of a struct passed on", "@kit.Tell(given.Open)", "", true},
@@ -113,6 +112,49 @@ func TestSetJudgedCalls(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Stored state given to a component or a function of another package that sets
+// it is refused at the call, as URL state is, also through a component and a
+// function of the package that give their parameter on; one a handler or an
+// Effect gives is not. An optimistic value is refused in its own package,
+// whatever its callers give.
+func TestSetStoredStateAbroad(t *testing.T) {
+	const stored = "\nvar stored = NewLocalState(\"stored\", false)\n"
+	const inner = "\ntempl inner(o Signal[bool]) {\n\t@kit.Tell(o)\n}\n"
+	const both = "\nfunc both(o Signal[bool]) (templ.Component, error) { return kit.Tell(o), nil }\n"
+	for _, c := range []struct{ name, body, more, want string }{
+		{"LocalStorage", "{{ l := LocalStorage(ctx, \"l\", false) }}|@kit.Tell(l)", "", "15:3: kit.Tell(l) writes"},
+		{"SessionStorage", "@kit.Tell(SessionStorage(ctx, \"l\", false))", "", "14:3: kit.Tell(SessionStorage(ctx, \"l\", false)) writes"},
+		{"Memory by a computed key", "{{ m := Memory(ctx, \"m:\"+ctx.Err().Error(), false) }}|@kit.Tell(m)", "", "15:3: kit.Tell(m) writes"},
+		{"a handle", "@kit.Tell(stored.Use(ctx))", stored, "14:3: kit.Tell(stored.Use(ctx)) writes"},
+		{"a function", "{{ m := Memory(ctx, \"m\", false) }}|{{ kit.Reset(m) }}", "", "15:5: kit.Reset(m) writes"},
+		{"through a component", "{{ m := Memory(ctx, \"m\", false) }}|@inner(m)", inner, "21:3: kit.Tell(o) writes"},
+		{"through a function", "{{ m := Memory(ctx, \"m\", false) }}|{{ c, _ := both(m) }}|@c", both, "16:13: both(m) writes"},
+		{"a handler and an Effect", "{{ m := Memory(ctx, \"m\", false) }}|<button { on.Click(func() { m.Set(true) })... }></button>|@Effect(m.Get(), func(v bool) { m.Set(v) })", "", ""},
+		{"an optimistic value of a literal that handlers share", "{{ hold := func() { s.SetOptimistic(true) } }}|<button { on.Click(hold)... }></button>|<button { on.Click(func() { hold() })... }></button>", "", ""},
+		// Not followed: the server's panic covers it.
+		{"what a function returns", "{{ made(ctx).Set(true) }}", "\nfunc made(ctx context.Context) Signal[bool] { return Memory(ctx, \"m\", false) }\n", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			src := page(c.body+"|@kit.Tell(s)|@kit.Theme{}.Tell(s)", c.more)
+			for name, path := range map[string]string{"context.": "context", "templ.": "github.com/a-h/templ", "on.": "github.com/yspoof/templstack/on"} {
+				if strings.Contains(strings.ReplaceAll(c.body+c.more, "|", " "), name) {
+					src = strings.Replace(src, "import (\n", "import (\n\t\""+path+"\"\n", 1)
+				}
+			}
+			var want []string
+			if c.want != "" {
+				want = []string{"app/app.templ:" + c.want}
+			}
+			checkSets(t, kitTree(t, map[string]string{"app/app.templ": src}), want, "app", "kit")
+		})
+	}
+	t.Run("an optimistic value", func(t *testing.T) {
+		kit := strings.Replace(kitSet, "open.Set(true)", "open.SetOptimistic(true)", 1)
+		dir := kitTree(t, map[string]string{"kit/kit.templ": kit, "app/app.templ": page("@kit.Tell(s)|@kit.Theme{}.Tell(s)", "")})
+		checkSets(t, dir, []string{"kit/kit.templ:6:5: open.SetOptimistic sets"}, "kit", "app")
+	})
 }
 
 // A component that is a method of a type of another package is a setter as

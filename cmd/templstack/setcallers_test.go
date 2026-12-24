@@ -32,7 +32,7 @@ func setCallers(t *testing.T, dirs ...string) (ok bool, stderr string) {
 // setWarning is the warning of the run at the place at.
 func setWarning(at, name, of, tail string) string {
 	return at + ": warning: " + name + " runs while the template renders, on a parameter of " + of +
-		", which other packages may call: a caller that gives URL state, or an argument of a shard, fails the render (a panic); " +
+		", which other packages may call: a caller that gives URL state, stored state or an argument of a shard fails the render (a panic); " +
 		render.SetLocal(false) + ", " + render.SetRedirect + ", or unexport the component if only this package uses it" +
 		"; not said when other packages generated in the same run call it and each of their calls is checked" + tail + "\n"
 }

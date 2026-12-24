@@ -20,13 +20,16 @@ import (
 //     address does not follow it, so a document load would show the value
 //     written and a navigation in place to the same address, after which the
 //     browser sets each signal to the address's value, another;
+//   - an error on stored state (LocalStorage, SessionStorage, Memory, a
+//     handle's Use): the server has no store, and panics;
+//   - an error for a SetOptimistic of any signal, which the server refuses;
 //   - an error on an argument of a shard, whatever its kind, in the shard: a
 //     request for the shard alone cannot change the page's signal;
 //   - a warning on a parameter of an exported component of a package others
-//     may import, whose callers may give either, unless the run follows them
-//     (setcallers.go).
+//     may import, whose callers may give any of these, unless the run follows
+//     them (setcallers.go).
 //
-// A handler and an Effect's function run in the browser and may set both.
+// A handler and an Effect's function run in the browser and may set them all.
 //
 // What runs is the code of the package's templates, of its Go functions and of
 // the literals that make a shard (read), the function literals it calls, and
@@ -51,8 +54,10 @@ import (
 // (setByFunc).
 const (
 	setURLState = "%s writes URL state, the key %q%s, while the template renders: the address would not follow, and a navigation in place to it would show another page than a load of it; %s, " + render.SetRedirect
+	setStored   = "%s writes stored state, %s%s, while the template renders: the server has no store, so the render fails (a panic); set it in an event handler or an Effect, which run in the browser, or set a State instead"
+	setGuess    = "%s sets an optimistic value while the template renders: only the browser shows one, so the render fails (a panic); call it in an event handler's or an Effect's own function"
 	setArgument = "%s sets an argument of the shard %s while the shard renders: a request for the shard alone cannot change the page's signal, and the two would show different values; %s, or set the signal in an event handler, or in the page before it places the shard"
-	setExported = "%s runs while the template renders, on a parameter of %s, which other packages may call: a caller that gives URL state, or an argument of a shard, fails the render (a panic); %s, " + render.SetRedirect + ", or unexport the component if only this package uses it; not said when other packages generated in the same run call it and each of their calls is checked"
+	setExported = "%s runs while the template renders, on a parameter of %s, which other packages may call: a caller that gives URL state, stored state or an argument of a shard fails the render (a panic); %s, " + render.SetRedirect + ", or unexport the component if only this package uses it; not said when other packages generated in the same run call it and each of their calls is checked"
 	setDeclared = " (declared at %s)"
 	setByFunc   = " (it sets %s at %s)"
 )
@@ -143,35 +148,46 @@ func (s *renderSetter) judge(root ast.Node, call *ast.CallExpr, x ast.Expr, name
 		e.Msg += msg + tail // after what an unmapped place says
 		return e
 	}
+	declared := ""
+	if d := o.declared; d != nil && (d.Pos() < root.Pos() || d.Pos() >= root.End()) {
+		declared = fmt.Sprintf(setDeclared, s.r.where(d.Pos()))
+	}
+	written := s.write(call)
+	guess := written != nil && written.Sel.Name == "SetOptimistic"
 	switch {
-	case o.declared != nil:
-		declared := ""
-		if o.declared.Pos() < root.Pos() || o.declared.Pos() >= root.End() {
-			declared = fmt.Sprintf(setDeclared, s.r.where(o.declared.Pos()))
-		}
+	case o.stored != "" && !guess:
+		s.errs = append(s.errs, at(fmt.Sprintf(setStored, name, o.stored, declared)))
+	case o.declared != nil && o.stored == "":
 		s.errs = append(s.errs, at(fmt.Sprintf(setURLState, name, o.key, declared, local)))
 	case o.shard != "":
 		s.errs = append(s.errs, at(fmt.Sprintf(setArgument, name, o.shard, local)))
+	case guess:
+		s.errs = append(s.errs, at(fmt.Sprintf(setGuess, name)))
 	case len(o.exported) > 0:
 		s.setsExported(o.exported, place, func(component string) Error { return at(fmt.Sprintf(setExported, name, component, local)) })
 	}
 }
 
-// setOrigin is what a signal may be: a key of URL state, with the call that
-// declares it, an argument of a shard's component, parameters of exported
-// ones.
+// setOrigin is what a signal may be: a key of URL state or of stored state
+// (as storedKey names it), the first found, with the call that declares it, an
+// argument of a shard's component, parameters of exported ones.
 type setOrigin struct {
-	key, shard string
-	declared   *ast.CallExpr
-	exported   []exportedParam
+	key, stored, shard string
+	declared           *ast.CallExpr
+	exported           []exportedParam
 }
 
 // origin adds to o what x may be, followed back through what its variable
 // or parameter is given (seen once each).
 func (s *renderSetter) origin(x ast.Expr, o *setOrigin, seen map[any]bool) {
 	if call, ok := ast.Unparen(x).(*ast.CallExpr); ok {
-		if key, ok := s.key(call); ok && o.declared == nil {
+		if o.declared != nil {
+			return
+		}
+		if key, ok := s.key(call); ok {
 			o.key, o.declared = key, call
+		} else if key := s.storedKey(call); key != "" {
+			o.stored, o.declared = key, call
 		}
 		return
 	}
@@ -254,11 +270,33 @@ func (s *renderSetter) key(call *ast.CallExpr) (string, bool) {
 	return constant.StringVal(k), true
 }
 
-// declaresURLState reports whether call makes a signal of URL state, by any
-// function or method of package rx that does, whether its key is read or not.
-func declaresURLState(info *types.Info, call *ast.CallExpr) bool {
-	name := rxCall(info, call)
-	return name == "Query" || name == "QueryFlag" || useType(info, call) == "QueryHandle"
+// storedKey names the key of the stored state that call declares, by
+// LocalStorage, SessionStorage, Memory or a handle's Use, as a message does:
+// a computed key, or that of a handle the generator cannot read, is not known.
+// It is "" for any other call.
+func (s *renderSetter) storedKey(call *ast.CallExpr) string {
+	const unknown = "a key not known at generation"
+	if h := s.r.storedUse(call); h != nil {
+		if h.key == "" {
+			return unknown
+		}
+		return fmt.Sprintf("the key %q", h.key)
+	}
+	if storageKinds[rxCall(s.pkg.Info, call)] == "" || len(call.Args) < 2 {
+		return ""
+	}
+	if k := s.pkg.Info.Types[call.Args[1]].Value; k != nil && k.Kind() == constant.String {
+		return fmt.Sprintf("the key %q", constant.StringVal(k))
+	}
+	return unknown
+}
+
+// refusesSet reports whether call makes a signal that no render may set, URL
+// state or stored state, by any function or method of package rx that does,
+// whether its key is read or not.
+func refusesSet(info *types.Info, call *ast.CallExpr) bool {
+	name, handle := rxCall(info, call), useType(info, call)
+	return name == "Query" || name == "QueryFlag" || storageKinds[name] != "" || handle == "QueryHandle" || handle == "StoredHandle"
 }
 
 // running calls visit for each call that runs when node does, with the

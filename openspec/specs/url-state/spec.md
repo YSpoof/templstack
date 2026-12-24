@@ -2668,8 +2668,9 @@ variable. Every Go function of a package that holds templates SHALL be judged
 as such code, whatever it returns and whether or not a template calls it; a
 function literal that nothing followed calls, one that the function returns
 included, SHALL NOT be, as it may be a handler. A call in a function literal the browser runs (a handler, an
-`Effect`'s function) SHALL NOT be refused, nor a `Set` of a signal that is not
-URL state. The signal SHALL be followed through the variables of the package's
+`Effect`'s function) SHALL NOT be refused, nor, by this requirement, a `Set` of a signal
+that is not URL state (requirements "No template sets stored state while it
+renders" and "No template sets an optimistic value while it renders"). The signal SHALL be followed through the variables of the package's
 templates, aliases included, and through the parameters of the
 components and the shards of the package it is given to, at any depth, through
 a Go function of the package that sets the parameter it is given to, itself or
@@ -2751,10 +2752,12 @@ while a component renders and whose signal may be a parameter of an exported
 component, or of an exported Go function that returns a `templ.Component`, of a
 package other than `main`, unless the call is refused, or other packages of the
 run call that component and each of those calls is checked: a caller that is not
-known may give URL state, or an argument of a shard, and that render panics. A
+known may give URL state, stored state or an argument of a shard, and that
+render panics. A
 call is checked when each signal it gives to a parameter that is set is followed
-to where a function of package `rx` makes it, one that does not declare URL
-state, through variables, the fields of a struct made where it is read and the
+to where a function of package `rx` makes it, one that declares neither
+URL state nor stored state (`LocalStorage`, `SessionStorage`, `Memory`, a
+handle's `Use`), through variables, the fields of a struct made where it is read and the
 parameters of the calling package's components and Go functions, or to a
 parameter of an exported component or of a shard's component, whose own calls
 are judged. Through an exported Go function that returns no component it is
@@ -2764,8 +2767,8 @@ function value returns; a field of a struct that is a parameter or a receiver,
 or that is also given a value other than a struct literal; a call of a setter,
 or of a component or function that gives its parameter to one, that is also
 used as a value (not one only written in parentheses), whose calls through the
-value are not seen; URL state given in a function literal that nothing followed
-calls; and a call read before the run generated its callee's package. Where one `Set` is reached through several
+value are not seen; URL state or stored state given in a function literal that
+nothing followed calls; and a call read before the run generated its callee's package. Where one `Set` is reached through several
 exported components, there SHALL be one warning at it, left out only when the
 calls of each are so checked, naming the first of them whose calls are not. A call of a
 component or a Go function of another package that sets its parameter, given
@@ -2774,7 +2777,7 @@ The signal is followed as an error's is, so the warning stands where the `Set`
 is written, also in an unexported component the exported one gives its
 parameter to. The warning SHALL read `NAME runs while the template renders, on a
 parameter of COMPONENT, which other packages may call: a caller that gives URL
-state, or an argument of a shard, fails the render (a panic); ` with the two ways
+state, stored state or an argument of a shard fails the render (a panic); ` with the two ways
 out of the error and `, or unexport the component if only this package uses it; not
 said when other packages generated in the same run call it and each of their
 calls is checked`.
@@ -2802,7 +2805,7 @@ render's panic is what is left.
 - **THEN** generation succeeds with a warning at `unused/unused.templ:10:5`, naming `Alone`, and one at `unused/unused.templ:16:3`, reading `models.Dialogs(open) runs while the template renders, on a parameter of Wrap, …` and ending with the place of the `Set`, ` (it sets open at cmd/templstack/testdata/setcallers/models/models.templ:12:5)`, and none at the `Set` of `Dialogs`, which `Wrap` calls (`cmd/templstack` `TestSetCallersUnknown`)
 
 #### Scenario: Calls that are checked
-- **WHEN** a run generates `app` and `kit`, `app` giving `kit.Tell` a `State` (case `a State`), a `State` through a variable (`a State through a variable`), a `LocalStorage` signal (`a stored value`) or a field of a struct that the template makes (`a field of a struct made here`) or what a stored handle's `Use` returns (`a stored handle`), and giving the method `kit.Theme{}.Tell` a `State`
+- **WHEN** a run generates `app` and `kit`, `app` giving `kit.Tell` a `State` (case `a State`), a `State` through a variable (`a State through a variable`), a `Snapshot` (`a Snapshot`) or a field of a struct that the template makes (`a field of a struct made here`), and giving the method `kit.Theme{}.Tell` a `State`
 - **THEN** generation succeeds with no warning (`cmd/templstack` `TestSetJudgedCalls`)
 
 #### Scenario: A call that cannot be followed
@@ -2818,8 +2821,8 @@ render's panic is what is left.
 - **THEN** a `State` given in `another` leaves the warnings at `Tell` and at the method `Theme.Tell` of `kit`, and in `later` the method's alone; a `QueryFlag` in `another` leaves both warnings and the run succeeds, and in `later` it fails with `later/app.templ:14:3: kit.Tell(q) writes URL state`; with the `QueryFlag` in `another` and a `State` in `later` both warnings stand (`cmd/templstack` `TestSetCallersTwoModules`)
 
 #### Scenario: URL state given where nothing is judged
-- **WHEN** a function literal held in a map of the package, which nothing followed calls, gives `lib.Sections`, which gives it on to `kit.Tell`, a signal of `Query`, `QueryFlag` or a handle's `Use`, or a `State` or a `Snapshot`
-- **THEN** generation succeeds, with the warning at `Tell` for each of the three of URL state and none for the `State` and the `Snapshot` (`cmd/templstack` `TestSetURLStateNotJudged`)
+- **WHEN** a function literal held in a map of the package, which nothing followed calls, gives `lib.Sections`, which gives it on to `kit.Tell`, a signal of `Query`, `QueryFlag` or a handle's `Use`, of `LocalStorage`, `SessionStorage`, `Memory` or a stored handle's `Use`, or a `State` or a `Snapshot`
+- **THEN** generation succeeds, with the warning at `Tell` for each of the three of URL state and the four of stored state and none for the `State` and the `Snapshot` (`cmd/templstack` `TestSetURLStateNotJudged`)
 
 #### Scenario: A setter held as a value
 - **WHEN** beside a checked call, `kit.Tell` is held in a local or a package variable or given as an argument, or an unexported component or a Go function that gives its parameter to `kit.Tell` is held in a local, and the value is called with URL state, or `kit` itself holds `Tell` in an exported variable that `app` calls
@@ -2857,7 +2860,9 @@ generates"), with `NAME sets an argument of the
 shard SHARD while the shard renders: a request for the shard alone cannot change
 the page's signal, and the two would show different values; LOCAL, or set the
 signal in an event handler, or in the page before it places the shard`; when the
-signal may be URL state too, the error of URL state stands alone. A
+signal may be URL state too, the error of URL state stands alone, and for a
+`Set` of a signal that may be stored state, that of stored state (requirement
+"No template sets stored state while it renders"). A
 `NewShard0` to `NewShard3` of a component of another package, one that is
 followed, that sets a signal parameter while it renders, an instance of a generic component
 included, SHALL be refused at the component,
@@ -2981,3 +2986,96 @@ render sets it again.
 #### Scenario: A chain of packages
 - **WHEN** four packages each hold 24 Go functions that call the next twice, the last of each those of the next package and the last of all `p.Set(1)`, and a template gives `Query(ctx, "q", 1)` to the first
 - **THEN** generation ends, within a minute, refusing that call at `top/top.templ:10:5` and naming the `Set` of the last package (`cmd/templstack` `TestSetCallersReadOnce`)
+
+### Requirement: No template sets stored state while it renders
+`templstack generate` SHALL refuse each call of `Set` of a signal of stored
+state (`LocalStorage`, `SessionStorage`, `Memory`, a handle's `Use`) that runs
+while a template renders: the server has no store, so the render would panic.
+What runs while a template renders, and how the signal is followed, SHALL be as
+for URL state (requirement "No template sets URL state while it renders"):
+every template and every Go function of a package that holds templates,
+through a function or a component that sets the parameter it is given, and
+into the other packages of the run (requirement "A run follows a signal
+parameter into the other packages it generates"). Conditions SHALL NOT be
+weighed: a `Set` in a branch that is never taken is refused.
+
+The error SHALL stand where that of URL state would and read `NAME writes stored
+state, WHICHPLACE, while the template renders: the server has no store, so the
+render fails (a panic); set it in an event handler or an Effect, which run in
+the browser, or set a State instead`, WHICH being `the key "KEY"`, or `a key not
+known at generation` for a computed key or a handle whose declaration the
+generator does not read, and `NAME`, `PLACE` and the endings for a call in a
+literal that the render calls and for a call of a Go function that sets its
+parameter being those of that requirement. It SHALL stand in place of the error
+of a shard's argument when the signal is one too.
+
+A call in a handler, in an `Effect`'s function or in a function literal that no
+render calls, one that handlers share included, SHALL NOT be refused, nor a
+`Set` that a Go function makes of its parameter when only such a literal gives
+it stored state. A `State` and a `Snapshot` SHALL still be set while rendering.
+
+The signal SHALL NOT be followed where that of URL state is not, nor out of what
+a function returns (`made(ctx).Set(true)`): there the server panics
+(`storage-signals`, "The server does not write storage").
+
+#### Scenario: Each kind of stored state
+- **WHEN** a page marked `//templstack:server` sets, while it renders, a `LocalStorage` signal keyed by a constant, a `SessionStorage` signal in an `if` block, a `Memory` signal through an alias and without a local, a signal of a computed key, the signals of three handles' `Use`, one of them a handle whose declaration the generator does not read, and one in a literal that the render calls, and a universal page sets a `Memory` signal
+- **THEN** generation fails at each call, as `page.templ:17:5: l.Set writes stored state, the key "theme", while the template renders: …` and `page.templ:25:5: sent.Set writes stored state, a key not known at generation, while the template renders: …`, the call in the literal ending with ` (it runs from reset() at page.templ:31:5)` (`internal/templgen` `TestErrors` case `storedset`: `Kinds`, `Tool`)
+
+#### Scenario: A Go function's own Set
+- **WHEN** a Go function of the package declares a `Memory` signal and sets it
+- **THEN** generation fails with `handles.go:35:2: open.Set writes stored state, the key "opened", while the template renders: …` (`TestErrors` case `storedset`: `opened`)
+
+#### Scenario: Given to what sets it
+- **WHEN** a template gives a stored signal to the Go functions `clear`, which sets it, and `through`, which gives it to `clear`, and to a component that gives it on to one that sets it, sets one held in a struct's field, and gives one to a shard that sets its argument
+- **THEN** the two calls are refused, ending with ` (it sets s at handles.go:25:35)`, the other `Set` calls are refused where they are written, `s.Set` of the component naming where the key is declared, and the shard's `n.Set` with the error of stored state, not that of an argument (`TestErrors` case `storedset`: `Given`, `inner`, `Results`)
+
+#### Scenario: A condition that never holds
+- **WHEN** a component sets its parameter in an `if` on a second parameter, and its one call gives it a `Memory` signal and `false`
+- **THEN** generation fails with `page.templ:108:6: o.Set writes stored state, the key "unweighed" (declared at page.templ:102:10), while the template renders: …` (`TestErrors` case `storedset`: `Unweighed`)
+
+#### Scenario: Into another package
+- **WHEN** a page of `app` gives `kit.Tell`, which sets its parameter, a `LocalStorage` signal, a `SessionStorage` signal or what a stored handle's `Use` returns, or a `Memory` signal of a computed key, gives a `Memory` signal to the Go function `kit.Reset`, or gives one to `kit.Tell` through a component or a function of its own package
+- **THEN** generation fails at the call that passes the signal to another package or to the function of its own, as `app/app.templ:15:3: kit.Tell(l) writes stored state` and `app/app.templ:16:13: both(m) writes stored state`, and through the component at its `kit.Tell(o)` (`cmd/templstack` `TestSetStoredStateAbroad`)
+
+#### Scenario: From a Go function that returns no component
+- **WHEN** a Go function of `app` that returns `[]templ.Component` gives a `LocalStorage` signal to `lib.Sections`, which gives it on to a setter, and one that returns an `int` sets a stored handle's signal
+- **THEN** generation fails with `app/rows.go:11:95: lib.Sections(l) writes stored state` and `app/rows.go:11:40: stored.Use(ctx).Set writes stored state`; a `Set` that a Go function makes of its parameter, given a `Memory` signal by a returned literal alone, is not refused (`cmd/templstack` `TestSetInAGoFunction`)
+
+#### Scenario: Handlers, an Effect, a State and a Snapshot
+- **WHEN** a template sets stored signals in `on.Click` handlers, one through a literal held in a local, and in an `Effect`'s function, sets a `State` and a `Snapshot` while it renders, and calls a Go function that only returns a literal that sets a stored signal
+- **THEN** none of these calls is refused (`TestErrors` case `storedset`: `Allowed`, `later`; `cmd/templstack` `TestSetStoredStateAbroad`, case `a handler and an Effect`)
+
+#### Scenario: A signal a function returns
+- **WHEN** a template calls `made(ctx).Set(true)`, `made` returning a `Memory` signal
+- **THEN** generation succeeds, and the server panics when it renders (`cmd/templstack` `TestSetStoredStateAbroad`, case `what a function returns`; `rx` `TestMemoryDeclarations`, case `set on the server`)
+
+### Requirement: No template sets an optimistic value while it renders
+`templstack generate` SHALL refuse each call of `SetOptimistic`, of any signal,
+that runs while a template renders, as "No template sets URL state while it
+renders" says what runs: only the browser shows an optimistic value, so the
+render would panic. The error SHALL stand where the call is written, whatever
+the callers of its component or function give, a parameter of an exported
+component included, and read `NAME sets an optimistic value while the template
+renders: only the browser shows one, so the render fails (a panic); call it in
+an event handler's or an Effect's own function`, with the ending for a call in a
+literal that the render calls. When the signal is URL state, the error of URL
+state SHALL stand instead, and when it is an argument of a shard, that of the
+argument. A handler, an `Effect`'s function and a function literal that no
+render calls SHALL NOT be refused.
+
+#### Scenario: Any signal
+- **WHEN** a template calls `SetOptimistic` while it renders on a `State`, a `Snapshot`, a `Memory` signal, a parameter of its exported component, in a literal that the render calls, and through a Go function `guess`, which calls it on its parameter
+- **THEN** generation fails at each call where it is written, as `page.templ:75:5: s.SetOptimistic sets an optimistic value while the template renders: …` and `handles.go:45:32: s.SetOptimistic sets an optimistic value while the template renders: …`, and nothing is said at the call of `guess`, which is given a `State` (`internal/templgen` `TestErrors` case `storedset`: `Guesses`, `guess`)
+
+#### Scenario: A component of another package
+- **WHEN** `kit.Tell` calls `SetOptimistic` on its parameter and `app` gives it a `State`
+- **THEN** generation fails with the error at `kit/kit.templ:6:5` alone (`cmd/templstack` `TestSetStoredStateAbroad`, case `an optimistic value`)
+
+#### Scenario: URL state and a shard's argument
+- **WHEN** a template calls `SetOptimistic` on a `QueryFlag`, and a shard calls it on its argument
+- **THEN** the first is refused with the error of URL state and the second with that of the shard's argument (`TestErrors` case `urlstateset`: `page.templ:40`, `shard.templ:28`)
+
+#### Scenario: In a handler
+- **WHEN** a template calls `SetOptimistic` in an `on.Click` handler, or in a literal held in a local that two handlers call
+- **THEN** nothing is refused (`TestErrors` case `storedset`: `Allowed`, `later`; `cmd/templstack` `TestSetStoredStateAbroad`, case `an optimistic value of a literal that handlers share`)

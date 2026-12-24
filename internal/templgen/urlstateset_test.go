@@ -17,7 +17,7 @@ import (
 func TestRenderSetWarnings(t *testing.T) {
 	warn := func(at, name, of string, number bool, tail string) string {
 		return at + ": " + name + " runs while the template renders, on a parameter of " + of +
-			", which other packages may call: a caller that gives URL state, or an argument of a shard, fails the render (a panic); " +
+			", which other packages may call: a caller that gives URL state, stored state or an argument of a shard fails the render (a panic); " +
 			render.SetLocal(number) + ", " + render.SetRedirect + ", or unexport the component if only this package uses it" +
 			"; not said when other packages generated in the same run call it and each of their calls is checked" + tail
 	}
