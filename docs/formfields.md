@@ -374,8 +374,10 @@ the server's page shows a value its author wrote. After a stay, which shows
 no outcome, a checkbox written with `Field` gets your `checked` back, as the
 server's page of that state writes it. A control bound to a signal (`Bind`,
 `BindAt`, `BindField`, `BindGroup`), whose attributes a render writes from
-the signal, is emptied, unchecked, or shows its option of `""` (none
-without one), and its signal follows, so the next render writes it empty;
+the signal, is emptied, unchecked, or shows its option of `""` (without
+one, what the server's page shows for a value no option holds: its first
+enabled option, `docs/bindings.md`), and its signal follows, so the next
+render writes it empty;
 a number input bound to a number, which cannot hold no number, shows `0`
 and its signal gets that zero, as `f.Values` holds it for the field; a
 range input shows the nearest value its `min` allows, which its signal

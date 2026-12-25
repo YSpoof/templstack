@@ -123,6 +123,7 @@
       "reactive.js",
       "dom.js",
       "morph.js",
+      "morphChoice.js",
       "keep.js",
       "shardRequest.js",
       "wire.js",
@@ -279,6 +280,8 @@
       "region.js",
       "formMarker.js",
       "model.js",
+      "entered.js",
+      "morphChoice.js",
       "formPasswords.js",
       "formExchange.js"
     ],
@@ -475,7 +478,8 @@
       "keyedModel.js",
       "options.js",
       "entered.js",
-      "writer.js"
+      "writer.js",
+      "morphChoice.js"
     ],
     "dynamic": []
   },
@@ -483,8 +487,15 @@
     "static": [
       "current.js",
       "keep.js",
-      "model.js",
+      "morphChoice.js",
       "style.js",
+      "dom.js"
+    ],
+    "dynamic": []
+  },
+  "morphChoice.js": {
+    "static": [
+      "model.js",
       "dom.js"
     ],
     "dynamic": []

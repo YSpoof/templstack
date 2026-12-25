@@ -1,7 +1,7 @@
 // End-to-end driver for selects a signal writes. boundSelect_e2e_test.go
 // adds this script to its page; it has the blocks and shards render again
 // twice, chooses nothing, and writes what every select then shows, and what
-// #oneWayNoOption showed as served and as the page started, into
+// the selects bound one way showed as served and as the page started, into
 // <pre id="e2e">.
 
 const wait = (ms) => {
@@ -11,8 +11,9 @@ const wait = (ms) => {
 };
 const one = (selector) => document.querySelector(selector);
 
-// ofSelects maps each select's id to read(select).
-const ofSelects = (read) => Object.fromEntries(Array.from(document.querySelectorAll("select"), (select) => [select.id, read(select)]));
+// ofSelects maps the id of each select of doc that matches selector to
+// read(select).
+const ofSelects = (read, selector = "select", doc = document) => Object.fromEntries(Array.from(doc.querySelectorAll(selector), (select) => [select.id, read(select)]));
 
 const shardsInside = ["#shardInside", "#markGone", "#otherMarked", "#arrives", "#arrivesMarked"];
 
@@ -33,9 +34,10 @@ const seen = {};
 try {
   const showing = (select) => select.selectedOptions[0]?.value ?? null;
   const served = new DOMParser().parseFromString(await (await fetch("/")).text(), "text/html");
-  seen.served = showing(served.querySelector("#oneWayNoOption"));
+  seen.served = ofSelects(showing, "[id^=oneWay]", served);
   seen.ready = await e2eReady();
-  seen.started = showing(one("#oneWayNoOption"));
+  seen.started = ofSelects(showing, "[id^=oneWay]");
+  seen.stored = Array.from(document.querySelectorAll("[id^=oneWayStored]"), (select) => select.getAttribute("value"));
   await renderAgain("1");
   await renderAgain("2");
   seen.options = ofSelects((select) => Array.from(select.options, (option) => option.value).join(" "));

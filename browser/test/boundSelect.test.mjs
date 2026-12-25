@@ -3,13 +3,15 @@
 // value, as rx/ref OptionValueRef and OptionSelectedRef do on the server
 // (TestOptionValueRefMarksTheFirstMatch and its kin), and a bound textarea
 // without content gets the value; as the page starts, the binding leaves a
-// select whose options hold none of the value as the server shows it.
+// select whose options hold none of the value as the server shows it, and a
+// later value none holds puts the server's option.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { renderContext } from "../blockRender.js";
 import { takeTable } from "../signalTable.js";
 import { start } from "./testStart.mjs";
-import { comment, h, makeDocument } from "./fakeDom.mjs";
+import { settle } from "./taskEnd.mjs";
+import { bound, comment, h, makeDocument, withWindow } from "./fakeDom.mjs";
 
 /** builder returns a render's builder and a signal that holds v. */
 const builder = (v) => {
@@ -131,11 +133,109 @@ test("as the page starts, a select whose options hold none of the value is left 
   assert.equal(other.el.valueWrites, 1, "an option without a value holds its text");
 });
 
-test("after the start a value no option holds is written", async () => {
-  const { el, s } = page("a", h("option", { value: "a" }, "a"));
+test("after the start a value no option holds shows the server's option, and the signal keeps it", async () => {
+  const option = (value, more = {}) => h("option", { value, ...more }, value);
+  for (const [options, want] of [
+    [[option("a"), option("b"), option("c")], "a"],
+    [[option("a"), option("b", { selected: "" }), option("c")], "b"],
+  ]) {
+    const { el, s } = page("a", ...options);
+    for (const [value, shows] of [["c", "c"], ["z", want], ["y", want], ["c", "c"]]) {
+      s.set(value);
+      await settle();
+      assert.deepEqual([el.value, s.get()], [shows, value]);
+    }
+  }
+});
+
+test("the mark on the option of the value the server rendered is no author's", async () => {
+  const option = (value, more = {}) => h("option", { value, ...more }, value);
+  // A string, a struct's field and a keyed row's: [payload, value -> the signal's].
+  for (const [payload, holding] of [
+    [[[0, "t", "b"]], (v) => v],
+    [[[0, "{Plan:t}", { Plan: "b" }], ["Plan"]], (Plan) => Object.freeze({ Plan })],
+    [[[0, "[{Key:t,Plan:t}]", [{ Key: "k", Plan: "b" }]], "k", "Plan"], (Plan) => Object.freeze([Object.freeze({ Key: "k", Plan })])],
+  ]) {
+    const el = h("select", { "data-ts-model": JSON.stringify(payload) }, option("a"), option("b", { selected: "" }), option("c"));
+    const s = start(makeDocument(el), {}).signals.get("0");
+    for (const [value, shows] of [["c", "c"], ["z", "a"], ["b", "b"], ["y", "a"]]) {
+      s.set(holding(value));
+      await settle();
+      assert.equal(el.value, shows);
+    }
+  }
+});
+
+/** choose has the visitor choose the option of value in the select el. */
+const choose = (el, value) => {
+  for (const o of el.options) o.selected = o.getAttribute("value") === value;
+  for (const type of ["input", "change"]) el.dispatch(type);
+};
+
+test("a choice a handler takes back at once gives way to the server's option", async () => {
+  const { el, s } = page("a", ...["a", "b"].map((value) => h("option", { value }, value)));
   s.set("z");
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(el.valueWrites, 1);
+  await settle();
+  choose(el, "b");
+  assert.equal(s.get(), "b");
+  s.set("z");
+  await settle();
+  assert.deepEqual([el.value, s.get()], ["a", "z"]);
+});
+
+test("a value written one way that is computed anew and stays the same leaves the visitor's choice, but where an option holds it", async () => {
+  const table = { a: [[(s, t) => (t.get(), s.get()), "ss"]] };
+  const el = h("select", { value: "b", ...bound("value", "a.0", [[0, "t", "b"], [1, "t", ""]]) }, ...["a", "b", "c"].map((value) => h("option", { value }, value)));
+  const { signals } = start(makeDocument(el), table);
+  // What the signal is set to, what it shows, and what stays of the choice c.
+  for (const [value, shows, after] of [["z", "a", "c"], ["b", "b", "b"], ["y", "a", "c"]]) {
+    signals.get("0").set(value);
+    await settle();
+    assert.equal(el.value, shows);
+    choose(el, "c");
+    signals.get("1").set(value);
+    await settle();
+    assert.equal(el.value, after, value);
+  }
+});
+
+/**
+ * oneWayPage binds the value of a select with options one way to a signal of
+ * entry; stored is what every key of localStorage holds.
+ */
+const oneWayPage = (entry, options, stored = null) => {
+  const el = h("select", { value: entry[2], ...bound("value", "a.0", [entry]) }, ...options);
+  const doc = makeDocument(h("html", {}, h("body", {}, el)));
+  withWindow(doc, "https://site.test/").localStorage = { getItem: () => stored, setItem: () => {}, removeItem: () => {} };
+  const { signals } = start(doc, { a: [[(s) => s.get(), "s"]] });
+  return { el, s: signals.get("0") };
+};
+
+test("as the page starts, a select bound one way whose options hold none of the value is left alone", async () => {
+  const [a, b, marked] = [["a"], ["b"], ["b", { selected: "" }]].map(([value, more]) => () => h("option", { value, ...more }, value));
+  // A storage signal's value, which the server never knows, is written on the
+  // first run: its attribute is, the select is not.
+  for (const [name, entry, stored] of [
+    ["page state", [0, "t", "z"], null],
+    ["a storage signal without a stored value", [0, "t", "z", ["l", "pick"]], null],
+    ["a storage signal with one", [0, "t", "y", ["l", "pick"]], '"z"'],
+  ]) {
+    for (const [options, want] of [
+      [[a(), b()], "a"],
+      [[a(), marked()], "b"],
+    ]) {
+      const { el } = oneWayPage(entry, options, stored);
+      assert.deepEqual([el.valueWrites, el.value, el.getAttribute("value")], [0, want, "z"], name);
+    }
+  }
+  const stored = oneWayPage([0, "t", "a", ["l", "pick"]], [a(), b()], '"b"');
+  assert.equal(stored.el.value, "b", "a value an option holds is written");
+  const { el, s } = oneWayPage([0, "t", "z"], [a(), b()]);
+  for (const [value, want] of [["b", "b"], ["y", "a"]]) {
+    s.set(value);
+    await settle();
+    assert.equal(el.value, want, "after the start a value no option holds shows the server's option");
+  }
 });
 
 test("an option of a block inside a bound select is not marked; a select inside a block marks its own", () => {

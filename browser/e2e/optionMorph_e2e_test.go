@@ -98,20 +98,21 @@ var optionCases = []optionCase{
 	{id: "removedInGroup", renders: []string{"(g a dory )", "(g qwen a )"}, chosen: "dory", want: "qwen"},
 	{id: "removedGroup", renders: []string{"(g a ) (h dory )", "qwen (g a )"}, chosen: "dory", want: "qwen"},
 
-	// An option the answer marks selected, new or already there.
-	{id: "newSelected", renders: []string{"a dory", "qwen! a dory"}, chosen: "dory", want: "qwen"},
-	{id: "oldSelected", renders: []string{"a b dory", "a b! dory"}, chosen: "dory", want: "b"},
+	// An option the answer marks selected, new or already there, leaves the
+	// choice alone.
+	{id: "newSelected", renders: []string{"a dory", "qwen! a dory"}, chosen: "dory", want: "dory"},
+	{id: "oldSelected", renders: []string{"a b dory", "a b! dory"}, chosen: "dory", want: "dory"},
 	{id: "oldSelectedChosenBefore", renders: []string{"a b dory", "a b! dory"}, chosen: "b dory", want: "dory"},
-	{id: "twoNewSelected", renders: []string{"a dory", "q1! a q2! dory"}, chosen: "dory", want: "q2"},
-	{id: "twoOldSelected", renders: []string{"a b dory", "a! b! dory"}, chosen: "dory", want: "b"},
+	{id: "twoNewSelected", renders: []string{"a dory", "q1! a q2! dory"}, chosen: "dory", want: "dory"},
+	{id: "twoOldSelected", renders: []string{"a b dory", "a! b! dory"}, chosen: "dory", want: "dory"},
 	{id: "shownMarkGone", renders: []string{"p!# a b!", "p!# a b"}, chosen: "a", want: "a"},
 	{id: "shownMarkGoneChosen", renders: []string{"p!# a b!", "p!# a b"}, chosen: "a b", want: "b"},
 	{id: "markAboveChosen", renders: []string{"a b!", "a! b!"}, chosen: "a", want: "a"},
 	{id: "markAboveChosenBefore", renders: []string{"a b!", "a! b!"}, chosen: "a b", want: "b"},
 	{id: "disabledChoiceMarkStays", renders: []string{"a! dory", "a! dory#"}, chosen: "dory", want: "dory"},
-	{id: "movedSelected", renders: []string{"a! b dory", "a b! dory"}, chosen: "dory", want: "b"},
+	{id: "movedSelected", renders: []string{"a! b dory", "a b! dory"}, chosen: "dory", want: "dory"},
 	{id: "sameSelected", renders: []string{"a! dory", "a! qwen dory"}, chosen: "dory", want: "dory"},
-	{id: "laterSelected", renders: []string{"a dory", "qwen a dory", "qwen! a dory"}, chosen: "dory", want: "qwen"},
+	{id: "laterSelected", renders: []string{"a dory", "qwen a dory", "qwen! a dory"}, chosen: "dory", want: "dory"},
 
 	{id: "multiple", attributes: " multiple", renders: []string{"a b dory", "qwen a b dory"}, chosen: "a dory", want: "a dory"},
 	{id: "multipleMarks", attributes: " multiple", quiet: true, renders: []string{"a! b! c", "a! b! c"}, chosen: "a c", want: "a c"},

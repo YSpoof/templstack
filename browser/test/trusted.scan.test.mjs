@@ -61,11 +61,12 @@ const registers = { "workerRegister.js": { calls: "workerUrl" } };
 const computed = {
   "bind.js": [
     "else setAttribute(el, name, next);", // a reactive attribute: mayBind refuses on..., srcdoc and the rest
-    "if (el[name] !== live) el[name] = live;", // a form property: formProperties' names only
+    "else if (el[name] !== live) el[name] = live;", // a form property: formProperties' names only
   ],
   "carryView.js": ["call(el, method);"], // opening: show or showModal
   "current.js": ["setAttribute(el, name, value);"], // setMark: the runtime's marks, constants
   "entered.js": ["for (const name of given) if (hasAttribute(el, name)) setAttribute(fresh, name, getAttribute(el, name));"], // given: constants, on an input never put in the page
+  "form.js": ["if (get(el, name) !== value) set(el, name, value);"], // put: restoreSensitive's names: checked, value or selected
   "handlers.js": ["view[name] = () => {", "view[name] = () => {", "view[name] = () => {"], // functions of a plain object: geometry's names, then pointer's, then the modifier keys
   "keep.js": ["else if (getAttributeNS(to, null, name) !== value) setAttributeNS(to, null, name, value);"], // Keep's names: class, hidden, open, aria-*, data-*
   "liveConnection.js": ["else setAttribute(root, stateAttribute, state);"], // a constant

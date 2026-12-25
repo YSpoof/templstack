@@ -281,27 +281,32 @@ an `<optgroup>` and the children given to a component:
   first render only.
 - When such a block or shard renders again, the select shows the option of
   the signal's value, whatever the options' `selected` marks say: a signal
-  that holds `"c"` selects `"c"` as soon as it is among the options. While
-  no option holds the value, the select stays on the option it showed, or,
-  when that one left, shows the last marked `selected`, else the first
-  enabled one, and the signal keeps its value. So where a page loaded now
-  shows the new first option, `qwen` once `[a]` became `[qwen, a]`, a select
-  with `Bind` whose signal's value no option holds keeps `a` until the signal
-  changes or its option arrives. With `value={ … }` alone, a select whose
-  signal's value no option holds shows none when the page starts, and the
-  first enabled option, `qwen`, once one is added. Such a binding writes no
-  signal: another option the visitor chose stays while it is there, until the
-  signal changes.
+  that holds `"c"` selects `"c"` as soon as it is among the options.
+- With `Bind` and with `value={ … }` alone, a select whose signal takes a
+  value no option holds shows what the server's page shows for it: the last
+  option its author marked `selected`, else the first enabled one, not in a
+  disabled `<optgroup>` either (a list box, `size` above 1, shows none then).
+  The mark a binding writes on the option of its value is not the author's.
+  It does so in place of an option the visitor chose too. The signal keeps its
+  value, and its option shows as it arrives. When the page starts, and while
+  the value is the same, also as a block or shard renders the select again, an
+  option the browser restored or the visitor chose stays; without one, the
+  select follows its options: `qwen` once `[a]` became `[qwen, a]`.
+- Where a component or a spread writes `selected` of its own on an option of a
+  select with `Bind`, on an option whose value the signal also held as the
+  select itself was last rendered, that mark counts as the binding's.
+- A form sends the option shown, not the signal's value, and nothing for a
+  list box that shows none. Where the signal may hold a value no option has,
+  give "nothing chosen" an option of its own, a value the signal can hold:
+  `<option value="">Choose…</option>` first, and `""` in the signal.
+- `value={ … }` alone writes no signal: another option the visitor chose stays
+  while it is there, until the signal changes.
 - A `value={ … }` that reads state outside a block is written once, with a
   warning; to follow the state, render the options in a block inside the
   select, a `for` over the signal's list.
 - The generator sees the attributes written on an option, not those a
   spread brings: do not put `selected` in a spread (`{ attrs... }`) on an
   option of a bound select or of a form's select.
-- A value that no option holds marks none: the select shows its first
-  option, and when the page starts the browser leaves it so and the signal
-  as it is. When the value may match none, add a placeholder option first,
-  `<option value="">Choose…</option>`.
 - Options a component makes stand where the generator cannot see them: the
   component writes `{ OptionValue(v)... }` on each, which writes `value`, and
   `selected` when the nearest bound select around it holds `v`; outside a

@@ -2914,7 +2914,9 @@ writes (`Bind`, `BindAt`, `BindField`, `BindGroup`: it carries the binding's
 attribute) SHALL NOT be given its defaults, which a block's render writes from
 the signal: it SHALL be emptied (a text-like input and a textarea without a
 value, a checkbox and a radio unchecked, a select with the value `""`, which
-shows its option of `""` if it has one), and its signal SHALL follow, so that no
+shows its option of `""` if it has one, else, a single one, what the server's
+page shows for a value no option holds (`client-reactivity`, "Initial content
+of text areas and selects"), its signal `""`), and its signal SHALL follow, so that no
 signal bound to a sensitive control, no next render's markup and no page
 refresh holds what was sent. A number or range input bound to a number SHALL
 show `0` (a range its minimum) and its signal SHALL get that zero, as `f.Values`
@@ -2925,6 +2927,26 @@ while the request was in flight, or added since, SHALL be left as it is.
 `input` and `change` SHALL fire on a control whose state changed and on none
 that already showed its author's. A block rendered again afterwards SHALL write
 attributes only and leave the restored state.
+
+The runtime SHALL write an unbound control's live state only where it differs
+from its author's, so that a control that already showed it follows a later
+answer's default, except that it SHALL always write the value of an unbound
+number, date, time, month, week or datetime-local input, and of any input the
+browser reports as holding text its type does not take (`validity.badInput`),
+so that no text the visitor typed stays on screen where the control's value
+does not tell of it. The radio button or the single select's option that an
+unbound control shows once it was given back SHALL NOT count as the visitor's
+choice: a later answer or block render that marks another member SHALL move
+the group or the select to it, until the visitor chooses again.
+
+A control that was written keeps what it was given against a later default: a
+text-like input, a textarea, a checkbox or a `multiple` select that had to be
+changed (but a hidden input, whose value is its attribute and which so follows
+a later answer's), and, changed or not, an input whose value is always written
+and a `range` or `color` input without a `value`. Two single selects may not
+follow a later mark: one with a `size` above 1 that went back to no option can
+stay empty when the mark lands on the option the visitor had chosen, and one
+whose `value` a signal writes one way keeps the option it was given.
 
 #### Scenario: The server's page
 - **WHEN** a form whose `Text`, `Note`, `Agree`, `Mode`, `Plan` and `Tags` are sensitive and whose `Pass` is written as a password input, and whose fields of a row are all written as password inputs elsewhere, fails on a submission that sends `Text=t&Pass=p&Note=n&Mode=x&Plan=a&Tags=a`, for the fields of the form and, the same, for the fields of `Users.0`
@@ -2973,6 +2995,64 @@ attributes only and leave the restored state.
 #### Scenario: A hidden input
 - **WHEN** hidden inputs of two sensitive fields, one still holding the `value` its author wrote and one a script wrote, and one of another field are answered 422 in place
 - **THEN** the two sensitive ones are `""` and the third keeps its value (`browser` `form.field.test.mjs`: `a sensitive hidden input that holds what was sent is emptied after a 422 in place, an author's value too`)
+
+#### Scenario: A choice given back follows a later mark
+- **WHEN** a form in a shard holds a sensitive select and radio group, their
+  author marking a member or none, untouched or changed by the visitor, the
+  form is answered 422 in place or with a stay that keeps the values, and
+  later answers of the shard move the mark, set one where none was or take it
+  off, and back
+- **THEN** each shows the member each answer marks, and without a mark the
+  select its first enabled option and the group none (`browser/e2e`
+  `TestSensitiveChoiceGivenBackIsNotTheVisitors`; `browser`
+  `form.field.test.mjs`: `a sensitive select and radio group, changed, follow
+  a later mark after …, until the visitor chooses` and its `untouched` rows)
+
+#### Scenario: Chosen again after it was given back
+- **WHEN** after the control was given back the visitor chooses another
+  option, or clicks the radio button that shows already, and later answers
+  mark others
+- **THEN** the visitor's choice stays (`browser/e2e`
+  `TestSensitiveChoiceGivenBackIsNotTheVisitors`, rows `SelectChosenAfter` and
+  `RadioChosenAfter`; `browser` `form.field.test.mjs`, the same rows as above)
+
+#### Scenario: An untouched control follows a later default
+- **WHEN** a sensitive text input, textarea, checkbox and `multiple` select
+  that the visitor never changed are answered 422 in place or with a stay that
+  keeps the values, and a later answer changes their defaults
+- **THEN** each shows the new default (`browser/e2e`
+  `TestSensitiveChoiceGivenBackIsNotTheVisitors`; `browser`
+  `form.field.test.mjs`: `a sensitive control that shows its author's is not
+  written after …: it shows a later default`)
+
+#### Scenario: A changed control keeps what it was given back
+- **WHEN** the visitor had typed into a sensitive text input and textarea,
+  checked a checkbox and chosen in a `multiple` select, the form is answered
+  the same way, and a later answer changes their defaults
+- **THEN** each keeps what it was given back (`browser/e2e`
+  `TestSensitiveChoiceGivenBackIsNotTheVisitors`, rows `TextTyped`,
+  `AreaTyped`, `BoxChanged`, `MultiChanged`)
+
+#### Scenario: Nothing entered stays on screen
+- **WHEN** a sensitive password input holds typed text, a number input
+  `4111-22`, date, time, month, week and datetime-local inputs are half
+  filled, and a text input holds text an input method is still composing, and
+  the form is answered 422 in place or with a stay that keeps the values
+- **THEN** each control shows on screen what it showed as the page loaded
+  (`browser/e2e` `TestSensitiveChoiceGivenBackIsNotTheVisitors`)
+
+#### Scenario: Written where the value may hide text
+- **WHEN** sensitive number, date, time, month, week and datetime-local
+  inputs, one whose type is written `NUMBER`, an email input the browser
+  cannot take and a text input, all holding their author's value, are answered
+  422 in place or with a stay that keeps the values
+- **THEN** the value of each but the text input is written (`browser`
+  `form.field.test.mjs`: `a sensitive control that may show text its value
+  hides is written after …, though its value is its author's`)
+
+#### Scenario: A bound select without an option of the empty text
+- **WHEN** bound selects of a sensitive field, the signal's option marked by the server or one chosen by the visitor, with and without a disabled first option and an option of `""`, are answered 422 in place
+- **THEN** each shows its option of `""` where it has one and else its first enabled option, never the one it was rendered with for that, and each signal is `""` (`browser/e2e` `TestBoundRowsSensitiveSelectShowsItsDefaultInTheBrowser`, rows `Marked`, `MarkedChosen`, `Placeholder`, `Empty`, `EmptyDisabled`, `EmptyChosen`)
 
 ### Requirement: A form's action follows the address shown
 Once a page is bound, after a swap of the page region alone or of the body,

@@ -6,30 +6,20 @@
 //
 // After morph every node's type, name, attributes, text and comment data
 // equal the new content's, except the live state of form controls (value,
-// checked, selected, the selection are not written, but for the one case
-// below: HTML's dirty flags decide whether a changed default shows),
+// checked, selected, the selection are not written, but for the case below:
+// HTML's dirty flags decide whether a changed default shows),
 // liveAttributes, and the style attribute of an element with a Style marker,
 // whose new declarations go to its style object instead (style.js).
 //
-// A select shows the visitor's choice, else what the server's page would. The
-// browser decides which from the selected attributes, so some are written
-// though they do not differ from the answer's: set and removed on an option
-// about to enter, whose selection only the parser made (unselect); toggled on
-// the option shown where it is not the last marked one, which deselects it
-// unless it was chosen (settle, isClean, which disables it meanwhile); and
-// written anew on the last marked option when no choice is left. The selected
-// property, the one live state this module writes, is written where an
-// attribute no longer moves an option the visitor had chosen before: true on
-// the marked option in that last case, false on the one the browser fell back
-// to when none is marked (settle). It is written too in a select a signal
-// writes, on the signal's option, or the one shown, when it is not selected
-// (holder).
+// A single select and a group of radio buttons show the visitor's choice, else
+// what the server's page would: morphChoice.js, which writes some marks and
+// properties of theirs for it.
 
 import { forgetMark, ownsMark } from "./current.js";
 import { keepElements, keyOf } from "./keep.js";
-import { bindingOf, optionValue } from "./model.js";
+import { optionsIn, selectAround, settler, settling, settlingRadios, unselect } from "./morphChoice.js";
 import { answerStyle, forgetAnswer, styled } from "./style.js";
-import { attributeList, call, elementNode, firstChild, get, getAttribute, getAttributeNS, hasAttribute, htmlNamespace, insertBefore, localName, moveBefore, nextSibling, nodeType, parentNode, removeAttribute, removeAttributeNS, removeChild, set, setAttribute, setAttributeNS, textNode } from "./dom.js";
+import { attributeList, elementNode, firstChild, get, getAttribute, getAttributeNS, htmlNamespace, insertBefore, localName, moveBefore, nextSibling, nodeType, removeAttributeNS, removeChild, set, setAttributeNS, textNode } from "./dom.js";
 
 /**
  * liveAttributes are, per HTML element name, the attribute the browser
@@ -217,6 +207,22 @@ const syncAttributes = (el, next, token) => {
 const after = (node, options) => options.opaque?.(node) ?? nextSibling(node);
 
 /**
+ * between returns the old children of parent between start and end, an opaque
+ * range as its first node.
+ */
+const between = (parent, start, end, options) => {
+  const olds = [];
+  for (let node = start === null ? firstChild(parent) : nextSibling(start); node !== end; node = after(node, options)) olds.push(node);
+  return olds;
+};
+
+/**
+ * leavesOf returns the childless nodes that node is or holds, without those
+ * inside an opaque range: every radio button among them.
+ */
+const leavesOf = (node, options) => (firstChild(node) === null ? [node] : between(node, null, null, options).flatMap((child) => leavesOf(child, options)));
+
+/**
  * update makes the kept node old equal to next. Text and comments are
  * character data, whose data no markup can shadow.
  */
@@ -233,167 +239,6 @@ const update = (old, next, options) => {
 };
 
 /**
- * selectAround returns the HTML select that parent is or stands in, or null.
- */
-const selectAround = (parent) => {
-  const select = nodeType(parent) === elementNode ? call(parent, "closest", "select") : null;
-  return select !== null && isHtml(select) ? select : null;
-};
-
-/**
- * optionsIn returns the HTML options that node is or holds, those inside it
- * that match selector.
- */
-const optionsIn = (node, selector = "option") => (nodeType(node) === elementNode ? [node, ...call(node, "querySelectorAll", selector)].filter((el) => localName(el) === "option" && isHtml(el)) : []);
-
-/**
- * unselect takes node, of the answer, out of the select it was parsed in
- * and ends the selection of its options that carry no selected attribute:
- * the parser selects the first option of a select where none carries it.
- * Setting and removing the attribute does it and, unlike a write of the
- * property, leaves the option clean: a later answer's selected counts. It
- * must be out of that select, which would select an option again.
- */
-const unselect = (node) => {
-  const from = parentNode(node);
-  if (from !== null) removeChild(from, node);
-  for (const option of optionsIn(node)) {
-    if (!get(option, "selected") || hasAttribute(option, "selected")) continue;
-    setAttribute(option, "selected", "");
-    removeAttribute(option, "selected");
-  }
-};
-
-/**
- * isClean reports whether option was chosen by neither the visitor nor a
- * script: then it follows its selected attribute, removed and set. It is
- * disabled meanwhile, or the browser, which shows the first enabled option
- * once none is selected, could select it again. Its attributes end as they
- * were; a clean one without a mark ends deselected.
- */
-const isClean = (option) => {
-  const [mark, disabled] = ["selected", "disabled"].map((name) => getAttribute(option, name));
-  if (disabled === null) setAttribute(option, "disabled", "");
-  if (mark === null) setAttribute(option, "selected", "");
-  removeAttribute(option, "selected");
-  const follows = !get(option, "selected");
-  setAttribute(option, "selected", mark ?? "");
-  const clean = follows && get(option, "selected");
-  if (mark === null) removeAttribute(option, "selected");
-  if (disabled === null) removeAttribute(option, "disabled");
-  return clean;
-};
-
-/**
- * settle has the single select show, once its options are the answer's, what
- * a page loaded now would, unless the visitor's choice is still there.
- * choice is the option it showed before. Without a marked option, the shown
- * one is marked and unmarked: the browser then deselects a clean one
- * (isClean) and shows the first enabled one, and leaves a chosen one (dirty)
- * alone. When choice was removed, that one was chosen earlier: deselected, it
- * has the browser show the first enabled one. With marked options, a page
- * shows the last: it is marked anew when choice was removed or lost its
- * selection with its mark, or another option is shown that is clean. A
- * marked one the visitor chose earlier is dirty and does not follow its
- * mark: it is selected.
- */
-const settle = (select, choice) => {
-  const marked = optionsIn(select, "option[selected]").at(-1);
-  const [shown] = get(select, "selectedOptions");
-  const removed = choice !== undefined && !call(select, "contains", choice);
-  if (marked === undefined) {
-    if (shown === undefined) return;
-    setAttribute(shown, "selected", "");
-    removeAttribute(shown, "selected");
-    if (removed && get(shown, "selected")) set(shown, "selected", false);
-    return;
-  }
-  if (shown === marked) return;
-  if (!removed && (shown === undefined ? choice === undefined : !isClean(shown))) return;
-  const value = getAttribute(marked, "selected");
-  removeAttribute(marked, "selected");
-  setAttribute(marked, "selected", value);
-  if (!get(marked, "selected")) set(marked, "selected", true);
-};
-
-/**
- * settler reads what select shows, before its options change, and returns
- * the function that settles it after. A multiple select needs none.
- */
-const settler = (select) => {
-  if (hasAttribute(select, "multiple")) return () => {};
-  const [choice] = get(select, "selectedOptions");
-  return () => settle(select, choice);
-};
-
-/**
- * signalOf returns the value of the signal that writes select, and by, what
- * tells that the select was bound anew or its signal written since: its
- * two-way binding, or the value attribute a one-way binding writes.
- */
-const signalOf = (select) => {
-  if (!hasAttribute(select, "data-ts-model")) {
-    const value = getAttribute(select, "value") ?? "";
-    return { by: value, value };
-  }
-  const by = bindingOf(select);
-  return { by, value: by?.shown() };
-};
-
-/**
- * left holds, for a select a signal writes, the option a render left it
- * showing while no option held the signal's value: not the visitor's choice,
- * though a binding that wrote it earlier made it dirty.
- */
-const left = new WeakMap();
-
-/**
- * holder is settler for a select a signal writes. The marks of a render
- * inside the select do not know the signal: after it the select shows the
- * option of the signal's value, as its binding would write, also one that
- * just arrived; without one, the option it showed. That stays too when it
- * was another than the signal's before the render already, and no binding
- * wrote the select since: the visitor chose it in a select bound one way,
- * where one that is clean or was left showing (left) gives way to the
- * signal's option as that arrives, or a form's reset set it, which its
- * two-way binding reads a task later. Accepted gap: a visitor who leaves the
- * option left showing and comes back to it between two renders is not told
- * from one who never moved.
- */
-const holder = (select) => {
-  const [choice] = get(select, "selectedOptions");
-  const optionsOf = (value) => optionsIn(select).filter((option) => optionValue(option) === value);
-  const before = signalOf(select);
-  const held = optionsOf(before.value);
-  const twoWay = hasAttribute(select, "data-ts-model");
-  const given = held.length > 0 ? held.includes(choice) : left.get(select) === choice; // not by the visitor
-  return () => {
-    const now = signalOf(select);
-    const own = optionsOf(now.value);
-    const apart = () => now.by === before.by && !given && (held.length > 0 || (!twoWay && !isClean(choice)));
-    const stays = choice !== undefined && call(select, "contains", choice) && (own.length === 0 || own.includes(choice) || apart());
-    const option = stays ? choice : own[0];
-    if (option === undefined) settle(select, choice);
-    else if (!get(option, "selected")) set(option, "selected", true);
-    const [shown] = get(select, "selectedOptions");
-    if (own.length > 0 || (shown === choice && !given)) left.delete(select);
-    else left.set(select, shown);
-  };
-};
-
-/**
- * settling returns null when parent neither is nor stands in a select; else
- * it is called before the children of parent change, and the function it
- * returns after. Every change of a select's options goes between the two
- * (morph, and blockRows.js show for rows).
- */
-export const settling = (parent) => {
-  const select = selectAround(parent);
-  if (select === null) return null;
-  return signalWrites(select) && !hasAttribute(select, "multiple") ? holder(select) : settler(select);
-};
-
-/**
  * morph makes the children of parent between start and end (exclusive; null
  * for the first and the last child) the new nodes, keeping the old nodes
  * that match. Old nodes are moved only to reorder, with moveBefore where the
@@ -405,22 +250,18 @@ export const settling = (parent) => {
  * given, returns the node that ends an opaque range that node starts, or
  * undefined: the nodes between them are neither compared, removed nor
  * moved (a block's rows, blockRows.js). When parent is or stands in a
- * select, that is settled at the end (settling). One a signal writes shows
- * the signal's option: its binding lives on, outside the nodes. A bound
- * select among the nodes is bound anew after the morph.
+ * select, that is settled at the end (settling), and so are the groups of
+ * radio buttons the old and new nodes touch (settlingRadios). A select a
+ * signal writes shows the signal's option: its binding lives on, outside the
+ * nodes. A bound select among the nodes is bound anew after the morph.
  */
 export const morph = (parent, start, end, nodes, options = {}) => {
-  const settled = settling(parent);
+  const olds = between(parent, start, end, options);
+  const changing = options.opaque === undefined ? olds : olds.flatMap((node) => leavesOf(node, options));
+  const settled = [settling(parent), settlingRadios(parent, changing, nodes)];
   morphChildren(parent, start, end, nodes, options);
-  settled?.();
+  for (const settle of settled) settle?.();
 };
-
-/**
- * signalWrites reports whether select has the marker of a two-way binding
- * (model.js) or of a reactive value (bind.js, "TOKEN b value PAYLOAD"). A
- * value attribute alone, which HTML ignores on a select, is no signal's.
- */
-const signalWrites = (select) => hasAttribute(select, "data-ts-model") || attributeList(select).some(({ name, value }) => name.startsWith("data-ts-") && /^\S+ b value /.test(value));
 
 /**
  * morphChildren is morph without settling the select. In a select, an old
@@ -432,9 +273,7 @@ const signalWrites = (select) => hasAttribute(select, "data-ts-model") || attrib
  * above the choice, and a kept choice moved up, rely on the former.
  */
 export const morphChildren = (parent, start, end, nodes, options) => {
-  const first = () => (start === null ? firstChild(parent) : nextSibling(start));
-  const olds = [];
-  for (let node = first(); node !== end; node = after(node, options)) olds.push(node);
+  const olds = between(parent, start, end, options);
   const keyed = uniqueKeys(olds) && uniqueKeys(nodes);
   if (!keyed) options.repeatedKey?.(parent);
   const kept = pair(olds, nodes, keyed);
@@ -449,7 +288,7 @@ export const morphChildren = (parent, start, end, nodes, options) => {
       insertBefore(parent, old, end);
     } else removeChild(parent, old);
   }
-  let at = first();
+  let at = start === null ? firstChild(parent) : nextSibling(start);
   nodes.forEach((node, i) => {
     const old = kept[i];
     if (old === null) {

@@ -19,7 +19,7 @@ import (
 
 // rowsKey is the script key of this test's expression table: 0 counts the
 // version up, 1 is its text, 2 the text of a string, and from rowsFirst on
-// stands the block of each case.
+// stands the block of each case, then the one around each case.
 const (
 	rowsKey   = "e2e0b0e5"
 	rowsFirst = 3
@@ -34,6 +34,11 @@ const rowsToken = "ROWSTOKENROWSTOKENROWSTOK2"
 type rowsCase struct {
 	optionCase
 	whole bool
+
+	// around has the select and its block stand in another block, which reads
+	// the signal alone: it renders again, and binds the select anew, when the
+	// signal changes, and the block inside alone when the version does.
+	around bool
 
 	// signal is what the signal of a bound select holds with each render, the
 	// last one from there on; "" for no binding. The binding is two-way or,
@@ -119,12 +124,15 @@ var rowsCases = []rowsCase{
 	{optionCase: optionCase{id: "removedOutsideMarkGone", renders: []string{"x [ a b! ]", "[ a b ]"}, chosen: "b x", want: "a"}},
 	{optionCase: optionCase{id: "removedOutsideMarked", renders: []string{"x [ a b! ]", "[ qwen a b! ]"}, chosen: "a b x", want: "b"}},
 
-	// A row the render marks selected, new or already there.
-	{optionCase: optionCase{id: "newSelected", renders: []string{"[ a dory ]", "[ qwen! a dory ]"}, chosen: "dory", want: "qwen"}},
-	{optionCase: optionCase{id: "oldSelected", renders: []string{"[ a b dory ]", "[ a b! dory ]"}, chosen: "dory", want: "b"}},
+	// A row the render marks selected, new or already there, leaves the
+	// choice alone; one the visitor chose again, after the choice before it
+	// left, too.
+	{optionCase: optionCase{id: "newSelected", renders: []string{"[ a dory ]", "[ qwen! a dory ]"}, chosen: "dory", want: "dory"}},
+	{optionCase: optionCase{id: "oldSelected", renders: []string{"[ a b dory ]", "[ a b! dory ]"}, chosen: "dory", want: "dory"}},
 	{optionCase: optionCase{id: "oldSelectedChosenBefore", renders: []string{"[ a b dory ]", "[ a b! dory ]"}, chosen: "b dory", want: "dory"}},
+	{later: "a b", optionCase: optionCase{id: "chosenAfterRemoved", renders: []string{"[ a b dory ]", "[ a b! ]", "[ a! b ]"}, chosen: "b dory", want: "b"}},
 	{optionCase: optionCase{id: "sameSelected", renders: []string{"[ a! dory ]", "[ a! qwen dory ]"}, chosen: "dory", want: "dory"}},
-	{optionCase: optionCase{id: "twoSelected", renders: []string{"[ a b dory ]", "[ b! a q! dory ]"}, chosen: "dory", want: "q"}},
+	{optionCase: optionCase{id: "twoSelected", renders: []string{"[ a b dory ]", "[ b! a q! dory ]"}, chosen: "dory", want: "dory"}},
 
 	{optionCase: optionCase{id: "multiple", attributes: " multiple", renders: []string{"[ a b dory ]", "[ qwen dory b a ]"}, chosen: "a dory", want: "dory a"}},
 	{optionCase: optionCase{id: "multipleRemoved", attributes: " multiple", renders: []string{"[ a! b dory ]", "[ qwen a! b ]"}, chosen: "b dory", want: "b"}},
@@ -171,8 +179,8 @@ var rowsCases = []rowsCase{
 	// An option takes another value in the render.
 	{signal: "b", key: "x", optionCase: optionCase{id: "valueMoves", renders: []string{"[ x:a k:b ]", "[ x:b k:c ]"}, want: "b"}},
 	{signal: "b c", optionCase: optionCase{id: "valueFollowed", renders: []string{"[ a k:b ]", "[ a k:c ]"}, want: "c"}},
-	{signal: "b", differs: "no option holds b: the option shown stays", optionCase: optionCase{id: "valueLeft", renders: []string{"[ a k:b ]", "[ a k:c ]"}, want: "c"}},
-	{signal: "b", differs: "no option holds b: the option shown stays", optionCase: optionCase{id: "boundNoOption", renders: []string{"[ a ]", "[ qwen a ]"}, want: "a"}},
+	{signal: "b", differs: "no option holds b", optionCase: optionCase{id: "valueLeft", renders: []string{"[ a k:b ]", "[ a k:c ]"}, want: "a"}},
+	{signal: "b", differs: "no option holds b", optionCase: optionCase{id: "boundNoOption", renders: []string{"[ a ]", "[ qwen a ]"}, want: "qwen"}},
 
 	// The signal changes in the update that changes the rows.
 	{signal: "b c", optionCase: optionCase{id: "changedArrives", renders: []string{"[ a b ]", "[ a b c ]"}, want: "c"}},
@@ -196,22 +204,36 @@ var rowsCases = []rowsCase{
 	{signal: "b", oneWay: true, differs: oneWayChoice, optionCase: optionCase{id: "oneWayChosenBack", renders: []string{"[ a b c ]", "[ a c ]", "[ a b c ]"}, chosen: "c", want: "c"}},
 	{signal: "b", oneWay: true, optionCase: optionCase{id: "oneWayBack", renders: []string{"[ a b c ]", "[ a c ]", "[ a b c ]"}, want: "b"}},
 
-	// The option the select was left on when the signal's was gone is no choice
-	// of the visitor's, though the binding had written it: the signal's option
-	// shows as it arrives. The visitor's stays. Accepted gap: a visitor who
-	// leaves that option and comes back to it between two renders is not told
-	// from one who never moved, and loses it (oneWayLeftAndBack).
+	// The option the select shows when the signal's is gone, a loaded page's, is
+	// no choice of the visitor's, though the binding had written it: the signal's
+	// option shows as it arrives. The visitor's stays, also the same option
+	// chosen again.
 	{signal: "b", oneWay: true, optionCase: optionCase{id: "oneWayLeftByPosition", unkeyed: true, renders: []string{"[ a b ]", "[ a c ]", "[ a c b ]"}, want: "b"}},
 	{signal: "b a b", oneWay: true, optionCase: optionCase{id: "oneWayLeftWritten", renders: []string{"[ a b ]", "[ a b ]", "[ a b ]", "[ a ]", "[ a b ]"}, want: "b"}},
 	{signal: "b", oneWay: true, optionCase: optionCase{id: "oneWayLeftTwice", unkeyed: true, renders: []string{"[ a b ]", "[ a c ]", "[ a c d ]", "[ a c d b ]"}, want: "b"}},
 	{signal: "b", oneWay: true, optionCase: optionCase{id: "oneWayLeftTwoLists", unkeyed: true, renders: []string{"[ a b ] [ ]", "[ a c ] [ ]", "[ a c ] [ b ]"}, want: "b"}},
 	{signal: "b", oneWay: true, later: "a", differs: oneWayChoice, optionCase: optionCase{id: "oneWayLeftThenChosen", unkeyed: true, renders: []string{"[ a b ]", "[ a c ]", "[ a c b ]"}, want: "a"}},
 	{signal: "b", oneWay: true, later: "c", differs: oneWayChoice, optionCase: optionCase{id: "oneWayGoneThenChosen", renders: []string{"[ a b c ]", "[ a c ]", "[ a c q ]", "[ a b c q ]"}, want: "c"}},
-	{signal: "b", oneWay: true, later: "a c", optionCase: optionCase{id: "oneWayLeftAndBack", unkeyed: true, renders: []string{"[ a b ]", "[ a c ]", "[ a c b ]"}, want: "b"}},
+	{signal: "b", oneWay: true, later: "c a", differs: oneWayChoice, optionCase: optionCase{id: "oneWayLeftAndBack", unkeyed: true, renders: []string{"[ a b ]", "[ a c ]", "[ a c b ]"}, want: "a"}},
 
-	// No option ever held the signal's value: the one-way binding showed none as
-	// the page started, so the first option shows as one is added.
+	// No option ever held the signal's value: an untouched select shows what a
+	// page loaded now does, as an unbound one.
 	{signal: "b", oneWay: true, differs: "no option holds b", optionCase: optionCase{id: "oneWayNoOption", renders: []string{"[ a ]", "[ qwen a ]"}, want: "qwen"}},
+	{signal: "zz", oneWay: true, differs: "no option holds zz", optionCase: optionCase{id: "oneWayNoOptionMarked", renders: []string{"[ a b ]", "[ a b! ]"}, want: "b"}},
+
+	// A block around the select binds it anew: for a new value no option holds
+	// the server's option shows, and its option as it arrives; with the value
+	// the select was bound with before it is left alone, as at the start.
+	{signal: "a b zz", whole: true, oneWay: true, differs: "no option holds zz", optionCase: optionCase{id: "oneWayBoundAnew", renders: []string{"a b", "a b", "a b"}, want: "a"}},
+	{signal: "a b zz", around: true, oneWay: true, differs: "no option holds zz", optionCase: optionCase{id: "oneWayBoundAnewAround", renders: []string{"[ a b ]"}, want: "a"}},
+	{signal: "a b zz", around: true, oneWay: true, optionCase: optionCase{id: "oneWayBoundAnewArrives", renders: []string{"[ a b ]", "[ a b ]", "[ a b ]", "[ a b zz ]"}, want: "zz"}},
+	{signal: "zz", whole: true, oneWay: true, differs: "no option holds zz", optionCase: optionCase{id: "oneWayBoundAnewSame", renders: []string{"x a b", "a b"}, chosen: "b", want: "b"}},
+
+	// So in a select bound two-way, bound anew before its rows change.
+	{signal: "a b zz", whole: true, differs: "no option holds zz", optionCase: optionCase{id: "boundAnew", renders: []string{"x [ a b ]", "[ a b ]", "y [ a b ]"}, want: "y"}},
+	{signal: "a b zz", whole: true, differs: "no option holds zz", optionCase: optionCase{id: "boundAnewRow", renders: []string{"x [ a b ]", "[ a b ]", "y# [ q a b ]"}, want: "q"}},
+	{signal: "a b zz", whole: true, optionCase: optionCase{id: "boundAnewArrives", renders: []string{"x [ a b ]", "[ a b ]", "y [ a b ]", "y [ a b zz ]"}, want: "zz"}},
+	{signal: "zz", whole: true, differs: "no option holds zz", optionCase: optionCase{id: "boundAnewSame", renders: []string{"x [ a b ]", "y x [ a b ]"}, want: "y"}},
 
 	// HTML ignores a value attribute on a select: without its binding it is no
 	// signal's.
@@ -321,8 +343,47 @@ return o;
 }, ["si"]]`
 }
 
-// rowsContent writes every case as the server renders version, in the
-// markers of its block, function index of the table.
+// content writes c, the i-th case, as the server renders version, in the
+// markers of its block, function rowsFirst+i of the table.
+func (c rowsCase) content(i, version int) string {
+	var b strings.Builder
+	if !c.whole {
+		b.WriteString(c.open(i, version))
+	}
+	fmt.Fprintf(&b, `<!--ts%% %s %s.%d [[0,"i","%d"]]-->`, rowsToken, rowsKey, rowsFirst+i, version)
+	for _, p := range c.parts(i, version) {
+		b.WriteString(p.markup)
+		if p.rows == nil {
+			continue
+		}
+		b.WriteString(`<!--ts%r ` + rowsToken + ` -->`)
+		for _, row := range p.rows {
+			b.WriteString(row[1])
+		}
+		b.WriteString(`<!--/ts%r ` + rowsToken + `-->`)
+	}
+	b.WriteString(`<!--/ts% ` + rowsToken + `-->`)
+	if !c.whole {
+		b.WriteString(`</select>`)
+	}
+	return b.String()
+}
+
+// aroundFunction is the block around c, the i-th case, in the browser: the
+// content of the version that gave the signal its value.
+func (c rowsCase) aroundFunction(i int) string {
+	contents := map[string]string{}
+	for version, value := range strings.Fields(c.signal) {
+		contents[value] = c.content(i, version)
+	}
+	data, err := json.Marshal(contents)
+	if err != nil {
+		panic(err)
+	}
+	return `[(s) => () => (` + string(data) + `)[s.get()], ["st"]]`
+}
+
+// rowsContent writes every case as the server renders version.
 func rowsContent(version int) string {
 	var b strings.Builder
 	for i, c := range rowsCases {
@@ -331,24 +392,10 @@ func rowsContent(version int) string {
 		} else {
 			b.WriteString(`<div>`)
 		}
-		if !c.whole {
-			b.WriteString(c.open(i, version))
-		}
-		fmt.Fprintf(&b, `<!--ts%% %s %s.%d [[0,"i","%d"]]-->`, rowsToken, rowsKey, rowsFirst+i, version)
-		for _, p := range c.parts(i, version) {
-			b.WriteString(p.markup)
-			if p.rows == nil {
-				continue
-			}
-			b.WriteString(`<!--ts%r ` + rowsToken + ` -->`)
-			for _, row := range p.rows {
-				b.WriteString(row[1])
-			}
-			b.WriteString(`<!--/ts%r ` + rowsToken + `-->`)
-		}
-		b.WriteString(`<!--/ts% ` + rowsToken + `-->`)
-		if !c.whole {
-			b.WriteString(`</select>`)
+		if c.around {
+			fmt.Fprintf(&b, `<!--ts%% %s %s.%d [%s]-->%s<!--/ts%% %[1]s-->`, rowsToken, rowsKey, rowsFirst+len(rowsCases)+i, c.entry(i), c.content(i, version))
+		} else {
+			b.WriteString(c.content(i, version))
 		}
 		if c.reset {
 			b.WriteString(`</form>`)
@@ -430,6 +477,9 @@ func TestOptionRowsKeepTheChoiceInTheBrowser(t *testing.T) {
 	}
 	for i, c := range rowsCases {
 		table = append(table, c.function(i))
+	}
+	for i, c := range rowsCases {
+		table = append(table, c.aroundFunction(i))
 	}
 	gen.RegisterScript(rowsKey, `[`+strings.Join(table, ",")+`]`)
 	mux := http.NewServeMux()

@@ -419,7 +419,13 @@ test("an option added to a select does not arrive selected by the parser, unless
 // The marks of a render inside the select do not know the signal.
 test("a select a signal writes keeps the option it showed when the answer's marks take it, while it is there", () => {
   const option = (v, props = {}) => h("option", { value: v, "data-templstack-key": v, ...props }, v);
-  for (const attributes of [{ "data-ts-model": "" }, { value: "b", "data-ts-a.0": `T b value [[1,"t","b"]]` }]) {
+  // Once the option left: a select whose two-way binding could not be made
+  // is left to the browser (the fake shows none); one a signal writes one way
+  // shows what the server's page does for a value no option holds.
+  for (const [attributes, first] of [
+    [{ "data-ts-model": "" }, false],
+    [{ value: "b", "data-ts-a.0": `T b value [[1,"t","b"]]` }, true],
+  ]) {
     const [start, end] = [comment("start"), comment("end")];
     const [a, b] = [option("a"), option("b", { selected: "" })];
     const select = h("select", attributes, start, a, b, end);
@@ -427,7 +433,7 @@ test("a select a signal writes keeps the option it showed when the answer's mark
     morph(select, start, end, [option("a"), option("b")]);
     assert.deepEqual([a.selected, b.selected, b.getAttribute("selected")], [false, true, null]);
     morph(select, start, end, [option("a")]);
-    assert.deepEqual([select.options.length, a.selected], [1, false], "the browser chooses once the option left");
+    assert.deepEqual([select.options.length, a.selected], [1, first]);
   }
 });
 

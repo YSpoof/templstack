@@ -6,7 +6,7 @@ import { setStyle, styleProp } from "./style.js";
 import { attributeList, get, getAttribute, getAttributeNames, hasAttribute, localName, removeAttribute, setAttribute } from "./dom.js";
 import { bind, isIdentity, own, readsKept, reference } from "./wire.js";
 import { handlerTargets, listen } from "./handlers.js";
-import { bindModel, isHtml } from "./model.js";
+import { bindModel, isHtml, writeSelect } from "./model.js";
 import { bindTrigger } from "./triggers.js";
 import { bindRef } from "./refs.js";
 import { forgetMark, markCurrent } from "./current.js";
@@ -137,7 +137,8 @@ const formProperties = new Map([
  * field's property is synced, so state the browser restored on its own
  * agrees with the signal. So is open on details and dialog, which the
  * browser changes on its own and a shard update keeps (morph.js), when its
- * presence differs from the value.
+ * presence differs from the value. A select has rules of its own
+ * (writeSelect).
  */
 const applyAttribute = (el, name, value, first) => {
   let next = null;
@@ -160,7 +161,8 @@ const applyAttribute = (el, name, value, first) => {
   // Written only when it differs, because writing value moves the cursor to
   // the end.
   const live = name === "value" ? (next ?? "") : next !== null;
-  if (el[name] !== live) el[name] = live;
+  if (localName(el) === "select") writeSelect(el, live);
+  else if (el[name] !== live) el[name] = live;
 };
 
 /**

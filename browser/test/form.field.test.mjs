@@ -8,6 +8,7 @@ import { setImmediate as settle } from "node:timers/promises";
 import { start, captureErrors } from "./testStart.mjs";
 import { h, makeDocument, withWindow } from "./fakeDom.mjs";
 import { FakeFormData, SubmitEvent, json, response } from "./formFake.mjs";
+import { showUnread } from "./fakeDomExtra.mjs";
 import { morph } from "../morph.js";
 
 
@@ -197,6 +198,67 @@ test("a block rendered again after a 422 in place leaves a sensitive control as 
   assert.ok(p.form.childNodes.includes(agree) && p.form.childNodes.includes(plan), "the controls are kept");
   assert.deepEqual([agree.checked, plan.value], [false, "b"]);
 });
+
+// What the runtime gives a sensitive control back is its author's, not the
+// visitor's: a later answer's default counts, as for a control never changed
+// (docs/shardstate.md). Chrome: browser/e2e/sensitiveRestore_e2e_test.go.
+const restored = [
+  ["a 422 in place", () => [422, json, JSON.stringify({ errors: { Email: "x" } })]],
+  ["a stay that keeps the values", () => [204, { "X-Templstack-Stay": "keep" }]],
+];
+const optionsOf = (words) => words.split(" ").map((word) => h("option", { value: word.replace("!", ""), ...(word.endsWith("!") ? { selected: "" } : {}) }));
+const radiosOf = (words) => words.split(" ").map((word) => h("input", { type: "radio", name: "Mode", value: word.replace("!", ""), ...(word.endsWith("!") ? { checked: "" } : {}) }));
+
+for (const [name, answer] of restored) {
+  test(`a sensitive control that shows its author's is not written after ${name}: it shows a later default`, async (t) => {
+    const controls = (text, on, tags) => [
+      h("input", { name: "Text", value: text }),
+      h("textarea", { name: "Note" }, text),
+      h("input", { name: "Agree", type: "checkbox", ...(on ? { checked: "" } : {}) }),
+      h("select", { name: "Tags", multiple: "" }, ...optionsOf(tags)),
+    ];
+    const more = controls("a", false, "a b!");
+    const [text, note, agree, tags] = more;
+    const p = page(t, { formMarker: '["signin",0,"",[],["Text","Note","Agree","Tags"]]', more, answer });
+    await p.submit();
+    assert.deepEqual([text.valueWrites, note.valueWrites], [0, 0]);
+    morph(p.form, p.remember, null, controls("b", true, "a! b"));
+    assert.ok(more.every((el) => p.form.childNodes.includes(el)), "the controls are kept");
+    assert.deepEqual([text.value, note.value, agree.checked, tags.selectedOptions.map((o) => o.value)], ["b", "b", true, ["a"]]);
+  });
+
+  // A number or a date shows text its value, "" then, does not tell of; a
+  // write of the value takes it off the screen (Chrome: the e2e case above).
+  test(`a sensitive control that may show text its value hides is written after ${name}, though its value is its author's`, async (t) => {
+    const types = ["number", "date", "time", "month", "week", "datetime-local", "NUMBER", "email", "text"];
+    const more = types.map((type, i) => h("input", { name: `F${i}`, type }));
+    showUnread(more[7]); // an address the browser cannot take
+    const p = page(t, { formMarker: JSON.stringify(["signin", 0, "", [], types.map((_, i) => `F${i}`)]), more, answer });
+    await p.submit();
+    assert.deepEqual(more.map((el) => el.valueWrites), [1, 1, 1, 1, 1, 1, 1, 1, 0]);
+  });
+
+  for (const changed of [false, true]) {
+    test(`a sensitive select and radio group, ${changed ? "changed" : "untouched"}, follow a later mark after ${name}, until the visitor chooses`, async (t) => {
+      const controls = (options, radios) => [h("select", { name: "Plan" }, ...optionsOf(options)), ...radiosOf(radios)];
+      const more = controls("a b!", "x y!");
+      const [plan, x, y] = more;
+      const p = page(t, { formMarker: '["signin",0,"",[],["Plan","Mode"]]', more, answer });
+      if (changed) [plan.value, x.checked, y.checked] = ["a", true, false];
+      await p.submit();
+      assert.deepEqual([plan.value, x.checked, y.checked], ["b", false, true]);
+      morph(p.form, p.remember, null, controls("a! b", "x! y"));
+      assert.ok(more.every((el) => p.form.childNodes.includes(el)), "the controls are kept");
+      assert.deepEqual([plan.value, x.checked], ["a", true]);
+      // The visitor's now.
+      [plan.value, x.checked, y.checked] = ["b", false, true];
+      plan.dispatch("input");
+      y.dispatch("click");
+      morph(p.form, p.remember, null, controls("a! b c", "x! y"));
+      assert.deepEqual([plan.value, x.checked, y.checked], ["b", false, true]);
+    });
+  }
+}
 
 // A password input is never given back, sensitive or not (aud3): one no
 // ui.Sensitive names, a row's field among them, is emptied as a sensitive

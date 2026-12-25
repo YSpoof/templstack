@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"path"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -24,9 +25,10 @@ import (
 // loads only, the page reloads once by itself (recover.js) and its runtime
 // is ready; failing always, the page reloads once, then stays plain HTML:
 // two document requests, not three. The server holds each document's body
-// for 500 ms after its head, so runtime.js fails while the parser still
-// waits, before the deferred scripts run: the error still reaches
-// recover.js's listener, as the browser fires it in document order.
+// after its head until the module has failed, and 500 ms more for Chrome to
+// see that: the module fails while the parser still waits, before the
+// deferred scripts run. The error still reaches recover.js's listener, as the
+// browser fires it in document order.
 func TestRuntimeLoadRecovery(t *testing.T) {
 	for _, tc := range []struct {
 		name, module string
@@ -38,9 +40,8 @@ func TestRuntimeLoadRecovery(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var documents atomic.Int32
-			// early: a module failed while the first document's body was
-			// still held, before the parser could reach the deferred scripts.
-			var bodySent, early atomic.Bool
+			failed := make(chan struct{})
+			markFailed := sync.OnceFunc(func() { close(failed) })
 			page := ui.Page(func(*http.Request) templ.Component { return recoveryPage })
 			mux := http.NewServeMux()
 			mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -52,8 +53,11 @@ func TestRuntimeLoadRecovery(t *testing.T) {
 				head, body, _ := strings.Cut(rec.Body.String(), "</head>")
 				w.Write([]byte(head))
 				http.NewResponseController(w).Flush()
+				select {
+				case <-failed:
+				case <-r.Context().Done():
+				}
 				time.Sleep(500 * time.Millisecond)
-				bodySent.Store(true)
 				w.Write([]byte("</head>" + body))
 			})
 			assets := ui.Assets()
@@ -62,9 +66,9 @@ func TestRuntimeLoadRecovery(t *testing.T) {
 					assets.ServeHTTP(w, r)
 					return
 				}
-				early.CompareAndSwap(false, !bodySent.Load())
 				if conn, _, err := http.NewResponseController(w).Hijack(); err == nil {
 					conn.Close()
+					markFailed()
 				}
 			})
 			server := loggedServer(t, mux)
@@ -76,15 +80,23 @@ func TestRuntimeLoadRecovery(t *testing.T) {
 				if n, kind := documents.Load(), c.evaluate(`performance.getEntriesByType("navigation")[0].type`); n != 2 || kind != `"reload"` {
 					t.Errorf("ready after %d document requests, the last a %s; want 2, a reload", n, kind)
 				}
-				if tc.module == "runtime.js" && !early.Load() {
-					t.Error("runtime.js failed only after the body was sent")
-				}
 				return
 			}
 			c, stop := loadPage(t, server.URL+"/", time.Minute)
 			defer stop()
 			for start := time.Now(); documents.Load() < 2 && time.Since(start) < 15*time.Second; {
 				time.Sleep(25 * time.Millisecond)
+			}
+			// The second document may still be loading, and the first one
+			// still on screen, or replaced under the question.
+			for start := time.Now(); time.Since(start) < 15*time.Second; time.Sleep(50 * time.Millisecond) {
+				raw, refused := c.ask("Runtime.evaluate", map[string]any{"expression": `performance.getEntriesByType("navigation")[0].type + " " + document.readyState`})
+				if refused != "" && refused != replaced {
+					t.Fatalf("Runtime.evaluate: %s", refused)
+				}
+				if strings.Contains(string(raw), `"reload complete"`) {
+					break
+				}
 			}
 			time.Sleep(3 * time.Second) // a second reload would have come by now
 			state := c.evaluate(`[document.readyState, document.documentElement.hasAttribute("data-templstack"), performance.getEntriesByType("navigation")[0].type, JSON.parse(sessionStorage.getItem("templstack.goneReloads")).length].join(" ")`)

@@ -33,6 +33,8 @@ import { uploadTimer } from "./upload.js";
 import { regionOwnerOf } from "./region.js";
 import { fixedAction, formLimits, isErrorKey, isMarker, noteForm, rowless, withForm } from "./formMarker.js";
 import { emptyField } from "./model.js";
+import { dated, unread } from "./entered.js";
+import { give } from "./morphChoice.js";
 import { askValues, keepPasswords, notePassword, notePasswords, wasPassword } from "./formPasswords.js";
 import { answerOf, encodeEntries, isErrors, uploadBody } from "./formExchange.js";
 
@@ -248,7 +250,8 @@ const same = (now, held) => (Array.isArray(held) ? now.length === held.length &&
  * checkbox. A control a signal writes (data-ts-model: Bind, BindAt,
  * BindField, BindGroup) holds the signal's state in its attributes, which a
  * block's render writes, so it is emptied instead (unchecked; a select
- * shows its option of "", or none), and its signal follows; a number or
+ * shows its option of "", else what the server's page shows for a value no
+ * option holds), and its signal follows; a number or
  * range input over a number, whose model refuses an empty field, shows its
  * signal's zero, which the signal gets (model.js emptyField); a template that itself writes a
  * sensitive control's value from a signal it fills in a handler shows what
@@ -257,7 +260,9 @@ const same = (now, held) => (Array.isArray(held) ? now.length === held.length &&
  * flight (by the visitor, or by a script renewing a token) holds what was
  * never sent and is left, its radio group too, as is one added since. Each
  * control that changes then gets input and change, as after an edit, so a
- * signal bound to it (lazy or debounced too) follows.
+ * signal bound to it (lazy or debounced too) follows. The radio or the option
+ * an unbound one shows then is not the visitor's: it gives way to the mark of a
+ * later answer (give), which is told after those events, as they would undo it.
  */
 const restoreSensitive = (sent, outcome) => {
   const radio = (control) => (getAttribute(control, "type") ?? "").toLowerCase() === "radio";
@@ -265,11 +270,41 @@ const restoreSensitive = (sent, outcome) => {
   for (const [control, held] of sent) if (radio(control) && !same(heldOf(control), held)) moved.add(getAttribute(control, "name"));
   const kept = [...sent].filter(([control, held]) => same(heldOf(control), held) && !(radio(control) && moved.has(getAttribute(control, "name"))));
   for (const [control] of kept) restore(control, outcome);
+  const shown = kept.flatMap(([control]) => choiceOf(control));
   for (const [control, held] of kept) {
     if (same(heldOf(control), held)) continue; // shows the same: no edit to announce
     for (const name of ["input", "change"]) call(control, "dispatchEvent", new Event(name, { bubbles: true }));
   }
+  for (const choice of shown) give(...choice);
 };
+
+/**
+ * choiceOf returns, in a list, what give takes for the member the unbound
+ * control shows: a checked radio, or a single select's option; else [].
+ */
+const choiceOf = (control) => {
+  if (hasAttribute(control, "data-ts-model")) return [];
+  if ((getAttribute(control, "type") ?? "").toLowerCase() === "radio") return get(control, "checked") ? [[control, control, "click"]] : [];
+  if (get(control, "localName") !== "select" || hasAttribute(control, "multiple")) return [];
+  return [...get(control, "selectedOptions")].map((option) => [option, control, "input"]);
+};
+
+/**
+ * put writes a property of the live state only when it differs: a write makes
+ * the control dirty, and a dirty one no longer follows its default.
+ */
+const put = (el, name, value) => {
+  if (get(el, name) !== value) set(el, name, value);
+};
+
+/**
+ * mayHide reports whether the input control, of type, may show text its value
+ * does not tell of: "4111-22" in a number, a date with only its month, whose
+ * value is "". Not every browser reports each such state (unread), so these
+ * types count always. What is typed into any other one is in its value, but
+ * for spaces and line breaks.
+ */
+const mayHide = (control, type) => type === "number" || dated.has(type) || unread(control);
 
 /**
  * restore gives control what restoreSensitive gives it, after a 422 when
@@ -280,11 +315,15 @@ const restore = (control, outcome) => {
   const bound = hasAttribute(control, "data-ts-model");
   if (type === "checkbox" || type === "radio") {
     const field = outcome && type === "checkbox" && hasAttribute(control, "data-ts-field") && !hasAttribute(control, "disabled");
-    set(control, "checked", !bound && !field && get(control, "defaultChecked"));
+    put(control, "checked", !bound && !field && get(control, "defaultChecked"));
   } else if (bound) {
     if (!emptyField(control)) set(control, "value", "");
-  } else if (get(control, "localName") !== "select") set(control, "value", type === "hidden" ? "" : get(control, "defaultValue"));
-  else for (const option of get(control, "options")) set(option, "selected", get(option, "defaultSelected"));
+  } else if (get(control, "localName") !== "select") {
+    // Written also where the value is the same: what was typed must go.
+    const write = mayHide(control, type) ? set : put;
+    write(control, "value", type === "hidden" ? "" : get(control, "defaultValue"));
+  }
+  else for (const option of get(control, "options")) put(option, "selected", get(option, "defaultSelected"));
 };
 
 /**

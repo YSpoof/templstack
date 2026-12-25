@@ -8,14 +8,15 @@
 import { text } from "./expr.js";
 import { call, get, getAttribute, has, hasAttribute, htmlNamespace, localName, ownerDocument } from "./dom.js";
 import { decodeSignal, liveEntry, own, signalInfo } from "./wire.js";
-import { check, isScalarType } from "./wireValues.js";
-import { reportSkipped } from "./signalTable.js";
+import { check, decodeValue, isScalarType } from "./wireValues.js";
+import { isReference, reportSkipped, tableEntry } from "./signalTable.js";
 import { clearLayers, hasLayers, untracked } from "./reactive.js";
 import { listenOwned, pendingWrites } from "./handlers.js";
 import { fieldTarget, keyedTarget } from "./keyedModel.js";
 import { parseModelOptions } from "./options.js";
 import { takesTyping } from "./entered.js";
 import { byBinding, correcting, duringEvent } from "./writer.js";
+import { showDefault, showsChoice } from "./morphChoice.js";
 
 export const isHtml = (el) => (get(el, "namespaceURI") ?? htmlNamespace) === htmlNamespace;
 
@@ -73,10 +74,24 @@ const followers = new WeakMap();
 const held = new WeakMap();
 
 /**
- * boundTo holds, per field, the target of its latest binding: { root, id },
- * the signal and, for a view of it, the row and field the view writes.
+ * boundTo holds, per field, the target of its latest binding: { root, id,
+ * rendered }, the signal and, for a view of it, the row and field the view
+ * writes, and for a select the value its options were marked for (renderedFor).
  */
 const boundTo = new WeakMap();
+
+/**
+ * renderedFor returns the value the last render of the select el, bound
+ * two-way, wrote it with: the option that holds it is marked selected by the
+ * framework (rx/ref OptionValueRef, blockRender.js chosen), not by its author.
+ * noteRendered records the value of a render that left the binding (rows,
+ * morphChoice.js holder).
+ */
+export const renderedFor = (el) => boundTo.get(el)?.rendered;
+export const noteRendered = (el, value) => {
+  const target = boundTo.get(el);
+  if (target !== undefined) target.rendered = value;
+};
 
 /** isHeld reports whether the field el holds a waiting write (Lazy, Debounce). */
 export const isHeld = (el) => held.has(el);
@@ -89,9 +104,9 @@ export const isHeld = (el) => held.has(el);
  * leaves the field, so the field shows its new target, and the released
  * binding makes it into its own target (listenWrites).
  */
-const claimTarget = (el, { root, id }) => {
+const claimTarget = (el, { root, id }, rendered) => {
   const before = boundTo.get(el);
-  boundTo.set(el, { root, id });
+  boundTo.set(el, { root, id, rendered });
   const waiting = held.get(el);
   if (waiting === undefined || (before?.root === root && before.id === id)) return;
   clearTimeout(waiting.timer);
@@ -112,35 +127,57 @@ const shows = (s, write, ctx) => {
  * put the click back. With corrects the control may change what it is given
  * (a range input moves a value into min and max, and the empty text becomes
  * its default): the signal follows what the control shows, unless it shows a
- * guess (add-optimistic); the run this causes finds the text equal. At the
- * start a select that has no option of the value is left alone (holds).
+ * guess (add-optimistic); the run this causes finds the text equal. A
+ * select has rules of its own (writeSelect).
  */
 const follow = (el, name, s, ctx, show, corrects = false) => {
-  const write = (start = false) => {
+  const write = () => {
     if (held.has(el)) return;
     const next = show(untracked(() => s.get()));
-    if (el[name] === next || (start && !holds(el, next))) return;
+    if (localName(el) === "select") {
+      writeSelect(el, next);
+      return;
+    }
+    if (el[name] === next) return;
     el[name] = next;
     if (corrects && el[name] !== next && !hasLayers(layered(s))) correcting(() => s.set(el[name]));
   };
   shows(s, write, ctx);
-  let start = true;
   own(ctx, () => {
     s.get();
-    if (!clicking.get(s)) write(start);
-    start = false;
+    if (!clicking.get(s)) write();
   }, "data-ts-model");
 };
 
 /**
- * holds reports whether el takes value: any field but a select whose
- * options hold none of that value, which as the page starts keeps the
- * option the server marked, its first, and leaves the signal as it is.
+ * boundValues holds, per select, the value its binding last had, or the
+ * visitor's choice wrote. A render that keeps the select binds it anew: that
+ * is no start for the select.
  */
-const holds = (el, value) => {
-  if (localName(el) !== "select") return true;
+const boundValues = new WeakMap();
+
+/**
+ * writeSelect writes value, its binding's, two-way or one way (bind.js), into
+ * the select el. Where no option holds it, the select is left alone by its
+ * first binding, on what the browser or the visitor had it show, and shows
+ * what a page loaded now does after it (showDefault), but for the visitor's
+ * choice while the value is the same; the signal stays as it is. A multiple
+ * select, which only a one-way binding writes, shows none for a new value.
+ */
+export const writeSelect = (el, value) => {
+  const before = boundValues.get(el);
+  boundValues.set(el, value);
   const values = Array.from(call(el, "querySelectorAll", "option"), optionValue);
-  return values.length === 0 || values.includes(value);
+  if (values.length > 0 && !values.includes(value)) {
+    if (before === undefined) return;
+    const multiple = hasAttribute(el, "multiple");
+    if (before === value && (multiple || showsChoice(el))) return;
+    if (!multiple) {
+      showDefault(el);
+      return;
+    }
+  }
+  if (el.value !== value) el.value = value;
 };
 
 /** optionValue is the value of an option: its value attribute, else its text stripped and collapsed. */
@@ -226,7 +263,19 @@ const textModel = (el, s, ctx, options) => {
   // A number or range input corrects what is written to it.
   const type = getAttribute(el, "type")?.toLowerCase();
   follow(el, "value", s, ctx, (v) => v, type === "number" || type === "range");
-  const read = (typed = el.value) => input(s, typed, el);
+  const read = (typed = el.value) => {
+    input(s, typed, el);
+    if (localName(el) !== "select") return;
+    // A handler may take the choice back before any effect saw it.
+    boundValues.set(el, typed);
+    // A select the runtime emptied (form.js) shows an option again, once every
+    // event of that was read; where the signal was empty before, no effect
+    // runs that would.
+    if (get(el, "selectedOptions").length > 0) return;
+    queueMicrotask(() => {
+      if (!ctx.owner.disposed) writeSelect(el, untracked(() => s.get()));
+    });
+  };
   listenWrites(el, ctx, read, ["input", "change"], options);
   return read;
 };
@@ -519,6 +568,16 @@ const targetOf = (payload, ctx) => {
 };
 
 /**
+ * renderedValue returns the value the render that wrote payload had for
+ * target: that of its entry, or the signal's own in a render in the browser.
+ */
+const renderedValue = ([entry], { root, pick }, ctx) => {
+  if (entry === root) return pick(untracked(() => root.get()));
+  const [, , value] = isReference(entry) ? tableEntry(ctx, entry[0]) : entry;
+  return pick(decodeValue(signalInfo.get(root).type, value));
+};
+
+/**
  * bindModel binds data-ts-model's value: PAYLOAD, or PAYLOAD OPTIONS. The
  * payload is JSON and ends with ], which no option holds; in a render in the
  * browser it is @N, a live entry (wire.js liveEntry) whose model holds the
@@ -540,7 +599,7 @@ export const bindModel = (el, value, ctx) => {
     check(model !== null, `no two-way binding of a ${what} to ${localName(el)}${type ? ` type=${type}` : ""}`);
     check(options === null || waits(el), "Lazy and Debounce apply to text and number fields");
     const [kind, setup] = model;
-    claimTarget(el, target);
+    claimTarget(el, target, localName(el) === "select" ? renderedValue(payload, target, ctx) : undefined);
     followReset(el, setup(el, s, ctx, options), ctx);
     keepBinding(el, kind, code, radioValue, target, ctx);
   } catch (error) {

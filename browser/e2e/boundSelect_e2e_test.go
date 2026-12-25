@@ -46,6 +46,10 @@ func boundSignal(id int) string {
 	return fmt.Sprintf(`[%d,"t",%q]`, id, boundValues[id])
 }
 
+// boundStored is the entry of a storage signal, whose key the page sets to a
+// value no option has before the runtime starts.
+const boundStored = `[4,"t","",["l","boundSelect.stored"]]`
+
 // boundBlock writes block index of the table around options.
 func boundBlock(index int, options string) string {
 	return `<!--ts% ` + boundToken + ` ` + boundSelectKey + `.` + strconv.Itoa(index) + ` [[0,"i","0"]]-->` + options + `<!--/ts% ` + boundToken + `-->`
@@ -74,11 +78,16 @@ var boundCases = []struct{ id, attributes, content, want string }{
 	{"secondOneBlock", boundModel(boundToken, 2), boundBlock(3, keyedOptions), "b"},
 	{"marked", boundModel(boundToken, 1), boundBlock(1, "") + boundOption("a", " selected") + boundOption("b", ""), "a"},
 	{"valueAttribute", ` value="a" data-ts-` + boundSelectKey + `.4="` + html.EscapeString(boundToken+` b value [`+boundSignal(1)+`]`) + `"`, boundBlock(3, keyedOptions), "a"},
-	// The signal's value has no option: the select stays on the one it shows.
-	{"noOption", boundModel(boundToken, 3), boundBlock(3, keyedOptions), "a"},
-	// A one-way binding shows none then as the page starts, where the page as
-	// served shows the first; an option added shows the first again.
+	// The signal's value has no option: the select, untouched, shows what a page
+	// loaded now does.
+	{"noOption", boundModel(boundToken, 3), boundBlock(3, keyedOptions), "qwen"},
+	// So it does with a one-way binding, also to a storage signal, whose value
+	// the server does not know: the first option, or the author's, which the
+	// block no longer marks.
 	{"oneWayNoOption", ` value="zz" data-ts-` + boundSelectKey + `.4="` + html.EscapeString(boundToken+` b value [`+boundSignal(3)+`]`) + `"`, boundBlock(3, keyedOptions), "qwen"},
+	{"oneWayMarked", ` value="zz" data-ts-` + boundSelectKey + `.4="` + html.EscapeString(boundToken+` b value [`+boundSignal(3)+`]`) + `"`, boundBlock(3, markedOptions("b")), "qwen"},
+	{"oneWayStored", ` value="" data-ts-` + boundSelectKey + `.4="` + html.EscapeString(boundToken+` b value [`+boundStored+`]`) + `"`, boundBlock(3, keyedOptions), "qwen"},
+	{"oneWayStoredMarked", ` value="" data-ts-` + boundSelectKey + `.4="` + html.EscapeString(boundToken+` b value [`+boundStored+`]`) + `"`, boundBlock(3, markedOptions("b")), "qwen"},
 	{"shardInside", boundModel(boundToken, 1), boundShard("inner", innerOptions(0)), "a"},
 	// The page marks the signal's option in a shard inside the select, the
 	// answer none, or another one.
@@ -137,6 +146,7 @@ func outerSelects(token string, count int) string {
 func boundSelectPage() string {
 	var b strings.Builder
 	b.WriteString(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Bound selects</title><script src="/e2e/recorder.js"></script>` +
+		`<script>localStorage.setItem("boundSelect.stored", '"zz"')</script>` +
 		`<script type="module" src="` + ui.AssetsPath + `runtime.js" data-templstack-token="` + boundToken + `" data-templstack-build="bound1"></script></head><body>` +
 		`<button id="again" data-ts-` + boundSelectKey + `.0="` + html.EscapeString(boundToken+` e click [[0,"i","0"]]`) + `">again</button>`)
 	for _, c := range boundCases {
@@ -197,7 +207,10 @@ func TestBoundSelectKeepsItsSignalInTheBrowser(t *testing.T) {
 	for _, c := range boundCases {
 		want[c.id], options[c.id] = c.want, "qwen a b"
 	}
-	for key, value := range map[string]any{"ready": true, "served": "a", "started": nil, "options": options, "shown": want, "signals": []any{"a", "b", "zz"}, "consoleErrors": []any{}} {
+	// As the page starts, a one-way binding leaves what the page as served
+	// shows.
+	atStart := map[string]any{"oneWayNoOption": "a", "oneWayMarked": "b", "oneWayStored": "a", "oneWayStoredMarked": "b"}
+	for key, value := range map[string]any{"ready": true, "served": atStart, "started": atStart, "stored": []any{"zz", "zz"}, "options": options, "shown": want, "signals": []any{"a", "b", "zz"}, "consoleErrors": []any{}} {
 		if !reflect.DeepEqual(seen[key], value) {
 			t.Errorf("%s: saw %v, want %v", key, seen[key], value)
 		}

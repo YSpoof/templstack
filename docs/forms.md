@@ -140,7 +140,10 @@ func failedText(code string) string {
   those that still hold what was sent (`docs/formfields.md`) after a 422 in
   place and after `cx.Stay(ui.KeepValues)`, then sends `input` and
   `change`, as an edit would; a control bound to a signal (`Bind`, lazy or
-  debounced too) is emptied instead, and its signal follows. An answer in place never carries what was sent for them. A path
+  debounced too) is emptied instead, and its signal follows. What the runtime
+  gave back is not the visitor's choice: a later answer of the form's shard or
+  block that marks another option or radio button moves the select or the group
+  (`docs/shardstate.md`, with the exceptions). An answer in place never carries what was sent for them. A path
   that is no field (a row's field included), a file field, a path given
   twice, or none panics at start, naming the form. A field written as
   `<input type="password">` with `f.Field` is sensitive without it

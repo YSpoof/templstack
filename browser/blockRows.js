@@ -14,7 +14,8 @@
 
 import { createOwner } from "./reactive.js";
 import { call, commentNode, elementNode, get, htmlNamespace, insertBefore, localName, moveBefore, nextSibling, nodeType, parentNode, precedes, removeChild } from "./dom.js";
-import { morph, morphChildren, settling } from "./morph.js";
+import { morph, morphChildren } from "./morph.js";
+import { settling, settlingRadios } from "./morphChoice.js";
 import { keyOf, staticKept } from "./keep.js";
 import { focusIn, restoreFocus } from "./shardRequest.js";
 import { sameEncoded, signalInfo } from "./wire.js";
@@ -245,8 +246,11 @@ export const updateRows = (record, b, env) => {
   const outside = b.skeleton !== record.skeleton || !sameEntries(b.live, record.live, eq);
   const skeleton = outside ? env.parse(b.skeleton) : null;
   const focus = focusIn(env.start, env.end);
-  // What a select around a list shows is read before anything changes.
-  const settled = record.lists.map((list) => settling(parentNode(list.anchor)));
+  // What a select around a list, and the radio buttons, show is read before
+  // anything changes.
+  const fresh = plans.flatMap(({ next }) => next.filter((n) => !n.kept).map((n) => n.node));
+  const olds = plans.flatMap(({ next, removed }) => [...removed, ...next.filter((n) => !n.kept && n.old !== undefined).map((n) => n.old)].map((row) => row.node));
+  const settled = [...record.lists.map((list) => settling(parentNode(list.anchor))), settlingRadios(parentNode(env.start), olds, [...fresh, ...(skeleton ?? [])])];
   try {
     if (outside && !reshape(record, b, skeleton, env)) return null;
     show(record, plans, settled, env);
@@ -285,9 +289,9 @@ const reshape = (record, b, nodes, env) => {
 
 /**
  * show makes the DOM of each planned list its rows, then binds the rows that
- * are new or changed under owners of their own. A select around a list is
- * settled as after a morph (morph.js settling), once every list has its
- * rows: settled are the functions that do.
+ * are new or changed under owners of their own. A select around a list, and
+ * the radio buttons, are settled as after a morph (morphChoice.js), once every
+ * list has its rows: settled are the functions that do.
  */
 const show = (record, plans, settled, env) => {
   const { ctx } = env;

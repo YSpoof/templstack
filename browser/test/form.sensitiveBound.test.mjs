@@ -60,7 +60,9 @@ test("a bound sensitive control is emptied after a 422 in place, and the next re
   await settle();
   await settle();
   assert.deepEqual(doc.querySelectorAll("input"), [pass, x, y], "the morph keeps the controls");
-  assert.deepEqual([pass.value, x.checked, y.checked, plan.value], ["", false, false, ""]);
+  // No option holds the emptied signal's "": the select shows what the
+  // server's page shows then, its first enabled option.
+  assert.deepEqual([pass.value, x.checked, y.checked, plan.value], ["", false, false, "a"]);
   assert.deepEqual(["1", "2", "3"].map((id) => signals.get(id).get()), ["", "", ""]);
   assert.deepEqual([pass.getAttribute("value") ?? "", x.getAttribute("checked"), plan.querySelectorAll("option").map((o) => o.getAttribute("selected"))], ["", null, [null, null]]);
 });
