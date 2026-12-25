@@ -202,7 +202,7 @@ test("rx.Dispatch sends a bubbling event whose listeners run before the next sta
 // Requirement "Dispatched details are limited".
 test("rx.Dispatch with a detail over the limit fails the handler", async (t) => {
   const errors = captureErrors(t);
-  const button = h("button", { ...on("click", "c.3", [[4, "t", "x".repeat(300)]]) });
+  const button = h("button", { ...on("click", "c.3", [[4, "t", "x".repeat(65537)]]) });
   const events = [];
   button.addEventListener("todo:saved", () => events.push(1));
   start(makeDocument(button), table);
@@ -210,7 +210,7 @@ test("rx.Dispatch with a detail over the limit fails the handler", async (t) => 
   await settle();
   assert.deepEqual(events, []);
   assert.equal(errors.length, 1);
-  assert.match(String(errors[0][1]), /a detail over 256 bytes/);
+  assert.match(String(errors[0][1]), /a detail over 65536 bytes/);
 });
 
 // Scenario "Object detail from another script", and events without one.
@@ -289,19 +289,19 @@ test("an Effect that feeds itself through a dispatched event is stopped by the r
   assert.match(String(errors[0][0]), /ran 100 times in one update and was stopped/);
 });
 
-// A detail is measured in bytes of UTF-8, not in characters: 128 "é" are
-// 256 bytes and go; 129 are 258 and make the handler fail, reported in the
+// A detail is measured in bytes of UTF-8, not in characters: 32768 "é"
+// are 65536 bytes and go; 32769 are 65538 and make the handler fail, reported in the
 // console with the event's name and the limit, and dispatch nothing.
 test("rx.Dispatch measures a non-ASCII detail in UTF-8 bytes, and reports one over the limit", async (t) => {
   const errors = captureErrors(t);
   const events = [];
-  const buttons = [128, 129].map((n) => h("button", { ...on("click", "c.3", [[4 + n, "t", "é".repeat(n)]]) }));
+  const buttons = [32768, 32769].map((n) => h("button", { ...on("click", "c.3", [[4 + n, "t", "é".repeat(n)]]) }));
   for (const button of buttons) button.addEventListener("todo:saved", (e) => events.push(e.detail.length));
   start(makeDocument(...buttons), table);
   for (const button of buttons) button.dispatch("click");
   await settle();
-  assert.deepEqual(events, [128]);
+  assert.deepEqual(events, [32768]);
   assert.equal(errors.length, 1);
   assert.equal(errors[0][0], "templstack: handler c.3 failed");
-  assert.equal(String(errors[0][1]), "Error: rx.Dispatch of todo:saved: a detail over 256 bytes");
+  assert.equal(String(errors[0][1]), "Error: rx.Dispatch of todo:saved: a detail over 65536 bytes");
 });

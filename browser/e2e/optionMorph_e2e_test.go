@@ -131,7 +131,8 @@ var optionCases = []optionCase{
 }
 
 // optionList writes the options list names: a word is an option of that
-// value, with "!" one that carries selected, with "#" a disabled one; "(g" starts the optgroup g and
+// value, or as "k:v" one of the value v under the key k, with "!" one that
+// carries selected, with "#" a disabled one; "(g" starts the optgroup g and
 // ")" ends it.
 func (c optionCase) optionList(list string) string {
 	key := func(name string) string {
@@ -156,7 +157,11 @@ func (c optionCase) optionList(list string) string {
 		case word[0] == '(':
 			b.WriteString(`<optgroup label="` + word[1:] + `"` + key(word[1:]) + `>`)
 		default:
-			b.WriteString(`<option value="` + name + `"` + key(name) + marks + `>` + name + `</option>`)
+			id, value, keyed := strings.Cut(name, ":")
+			if !keyed {
+				value = id
+			}
+			b.WriteString(`<option value="` + value + `"` + key(id) + marks + `>` + value + `</option>`)
 		}
 	}
 	return b.String()

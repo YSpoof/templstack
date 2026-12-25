@@ -76,7 +76,17 @@ var boundCases = []struct{ id, attributes, content, want string }{
 	{"valueAttribute", ` value="a" data-ts-` + boundSelectKey + `.4="` + html.EscapeString(boundToken+` b value [`+boundSignal(1)+`]`) + `"`, boundBlock(3, keyedOptions), "a"},
 	// The signal's value has no option: the select stays on the one it shows.
 	{"noOption", boundModel(boundToken, 3), boundBlock(3, keyedOptions), "a"},
+	// A one-way binding shows none then as the page starts, where the page as
+	// served shows the first; an option added shows the first again.
+	{"oneWayNoOption", ` value="zz" data-ts-` + boundSelectKey + `.4="` + html.EscapeString(boundToken+` b value [`+boundSignal(3)+`]`) + `"`, boundBlock(3, keyedOptions), "qwen"},
 	{"shardInside", boundModel(boundToken, 1), boundShard("inner", innerOptions(0)), "a"},
+	// The page marks the signal's option in a shard inside the select, the
+	// answer none, or another one.
+	{"markGone", boundModel(boundToken, 2), boundShard("inner", markedOptions("b")), "b"},
+	{"otherMarked", boundModel(boundToken, 2), boundShard("other", markedOptions("b")), "b"},
+	// The signal's option arrives with the answer, unmarked or marked.
+	{"arrives", boundModel(boundToken, 2), boundShard("inner", boundOption("a", ` data-templstack-key="a"`)), "b"},
+	{"arrivesMarked", boundModel(boundToken, 1), boundShard("other", boundOption("b", ` data-templstack-key="b"`)), "a"},
 	// No binding: the untouched select shows its first option.
 	{"unbound", "", boundBlock(3, keyedOptions), "qwen"},
 }
@@ -94,6 +104,11 @@ func innerOptions(count int) string {
 		return boundOption("qwen", ` data-templstack-key="qwen"`) + keyedOptions
 	}
 	return keyedOptions
+}
+
+// markedOptions are the keyed options, the one named by marked selected.
+func markedOptions(marked string) string {
+	return strings.Replace(keyedOptions, `="`+marked+`">`, `="`+marked+`" selected>`, 1)
 }
 
 // outerSelects are bound selects in a shard, whose option the server marks:
@@ -163,11 +178,14 @@ func TestBoundSelectKeepsItsSignalInTheBrowser(t *testing.T) {
 		token := fmt.Sprintf("ANSWER%020d", count)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("X-Templstack-Token", token)
-		if r.PathValue("name") == "e2eBound.inner" {
+		switch r.PathValue("name") {
+		case "e2eBound.inner":
 			w.Write([]byte(innerOptions(count)))
-			return
+		case "e2eBound.other":
+			w.Write([]byte(boundOption("qwen", ` data-templstack-key="qwen"`) + markedOptions("a")))
+		default:
+			w.Write([]byte(outerSelects(token, count)))
 		}
-		w.Write([]byte(outerSelects(token, count)))
 	})
 	mux.HandleFunc("/{$}", serve("text/html", boundSelectPage()))
 	srv := httptest.NewServer(mux)
@@ -179,7 +197,7 @@ func TestBoundSelectKeepsItsSignalInTheBrowser(t *testing.T) {
 	for _, c := range boundCases {
 		want[c.id], options[c.id] = c.want, "qwen a b"
 	}
-	for key, value := range map[string]any{"ready": true, "options": options, "shown": want, "signals": []any{"a", "b", "zz"}, "consoleErrors": []any{}} {
+	for key, value := range map[string]any{"ready": true, "served": "a", "started": nil, "options": options, "shown": want, "signals": []any{"a", "b", "zz"}, "consoleErrors": []any{}} {
 		if !reflect.DeepEqual(seen[key], value) {
 			t.Errorf("%s: saw %v, want %v", key, seen[key], value)
 		}

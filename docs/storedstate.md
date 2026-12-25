@@ -239,7 +239,7 @@ and older data interoperate:
 
 Reading also takes a bare JSON number that another script wrote, at any depth:
 for an `int` a safe integer (`1`, not `1.5` or `9007199254740993`), for a
-`float64` any finite number. Writing always uses the strings above: after the
+`float64` any finite number; for a pointer to one the same. Writing always uses the strings above: after the
 first write the other script reads `"2"`, not `2`.
 
 Decoding is otherwise strict: text that is not JSON, not of the type, or of a

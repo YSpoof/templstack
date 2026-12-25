@@ -58,9 +58,15 @@ options.
 - Form controls keep their live state. The answer's `value`, `checked` and
   `selected` attributes and a `<textarea>`'s text are defaults: a field the
   visitor changed keeps what they typed, an untouched one shows the new
-  default. A single `<select>` differs from a text field in one point: an
+  default. That holds for text fields, text areas, numbers, ranges and
+  checkboxes in every case. Two kinds of control give way to a NEW default on
+  another member of their group, as HTML has it: in a single `<select>`, an
   option the answer newly marks `selected`, and the visitor never chose, is
-  selected in place of the visitor's choice. A field bound to a signal shows
+  selected in place of the visitor's choice; among radio buttons of one
+  name, a radio the answer newly marks `checked`, already there or added, and
+  the visitor never picked, is checked in place of the visitor's pick. A mark
+  the answer only removes, or puts on the visitor's own choice, changes
+  nothing they chose. A field bound to a signal shows
   the signal, as everywhere; to clear it after a save, set the signal the
   server renders (a field bound to a state inside the shard is reset when the
   server renders another value for it, `State inside a shard` below).
@@ -68,13 +74,16 @@ options.
   or removes others around it, also when it disables that option: give the
   options a key, since without keys the choice stays at its position. An
   option the answer newly marks `selected`, added or already there, is shown
-  instead, unless the visitor had chosen that one before (a `multiple` select
-  adds it to the chosen ones). A select the visitor never changed, or a
+  instead, unless the visitor had chosen that one before. In a `multiple`
+  select it is added to the chosen ones when the visitor chose with the
+  modifier key (ctrl or shift), and not after a plain click, which also
+  settles the options it deselected. A select the visitor never changed, or a
   single one whose chosen option the answer drops, shows what a page loaded
   now would: the last option marked `selected`, else the first enabled one
   (none with `multiple` or a `size` above 1). A select bound to a signal shows
   the signal's option instead; one with a block or shard inside it is in
-  `docs/bindings.md`.
+  `docs/bindings.md`. The same rule holds for options that a block renders
+  again in the browser, the rows of a `for` included.
 - An unbound field is not cleared by a render that writes `value=""`: bind it,
   or change its key.
 - `open` on `<details>` and `<dialog>` stays as the visitor left it, unless a

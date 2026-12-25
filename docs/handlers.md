@@ -174,7 +174,8 @@ stops without a report.
 `Dispatch(name)` and `Dispatch(name, detail)` in a handler dispatch a custom
 event that bubbles from the handler's element (from the window or the
 document for a handler bound there). An element around it, or a window
-handler, listens with `on.Event` and reads the detail with `e.Detail()`:
+handler, listens with `on.Event` and reads a text with `e.Detail()`, any
+other value with `DetailOf` ("Details that are not texts", below):
 
 ```templ
 <ul { on.Event("todo:saved", func(e Event) { last.Set(e.Detail()) })... }>
@@ -184,10 +185,10 @@ handler, listens with `on.Event` and reads the detail with `e.Detail()`:
 
 The listeners have run when the handler's next statement runs. The name is a
 constant holding `-`, `:` or `.`, not starting with `templstack:`, checked by
-the generator; the detail is one
-text of at most 256 bytes (more makes the handler fail there, reported in
+the generator; the detail is one value of at most 64 KiB of UTF-8, a text or
+the JSON of any other value (more makes the handler fail there, reported in
 the console: `templstack: handler REF failed Error: rx.Dispatch of NAME: a
-detail over 256 bytes`). In an `on.Visible`, `on.Interval`, `on.Mount` or
+detail over 65536 bytes`). In an `on.Visible`, `on.Interval`, `on.Mount` or
 `on.SizeChange` handler it dispatches from the trigger's element. In the
 function of an `Effect` it dispatches from the element the `@Effect` stands
 in, so a script of the page follows a value a stream sets without a
@@ -244,6 +245,71 @@ server sends from any goroutine over the page's live connection
 generator refuses it on an element or the document.
 
 `e.Detail()` is the event's detail when it is a text, and the empty string
-for an event without one and for any other detail: a custom event of another
-script may carry an object, which never reaches a handler. The text is data:
+for an event without one and for any other detail. The text is data:
 `{ msg.Get() }` shows it escaped, never as markup.
+
+### Details that are not texts
+
+`DetailOf(e, fallback)` returns the detail as a value of the type of
+`fallback`, or `fallback` when the detail is not one. The type is one that
+travels: `bool`, `int`, `float64`, `string`, a pointer to one, a struct or a
+slice of these; the generator refuses any other (`rx.DetailOf of type
+map[string]int is not supported in a reactive expression`). A page whose
+script pairs a phone, with `type Pairing struct { State, Peer string; LAN
+bool; Code string }`:
+
+```templ
+{{ pair := State(ctx, Pairing{State: "none"}) }}
+<div { on.Window(on.Event("app:state", func(e Event) { pair.Set(DetailOf(e, Pairing{State: "none"})) }))... }>
+	{ pair.Get().State } { pair.Get().Peer }
+</div>
+```
+
+```js
+dispatchEvent(new CustomEvent("app:state", { detail: { State: "paired", Peer: "Galaxy de Ana", LAN: true, Code: "4821" } }));
+```
+
+The match is exact, and what does not match gives `fallback` whole, without a
+report:
+
+- an object's keys are the Go field names as they are (`State`, not `state`):
+  every field present, no other key, in any order;
+- an `int` takes a whole number up to 2^53-1 either way, or its decimal text
+  (`"5"`, not `"05"`), which holds the full 64 bits; a `float64` a finite
+  number or its text, never `NaN` or an infinity, nor their texts; `1.5` is no
+  `int`;
+- a pointer takes `null` for nil, or the value; a slice takes an array, never
+  `null`;
+- the detail is read through its JSON text, so a class instance reads as its
+  fields and a `Date` as a text; a cycle, a `BigInt`, a getter that throws, more
+  than 65,536 characters of JSON, and a value without a JSON form anywhere
+  inside (`NaN`, an infinity, `undefined`, a function, a symbol) do not match,
+  for a pointer either;
+- an event without a detail, or with `null`, gives `fallback`, for a pointer
+  type too.
+
+`DetailOf(e, "")` is `e.Detail()`. The object is read when the handler calls
+`DetailOf`: call it before the handler waits, since the script may change the
+object later.
+
+`Dispatch(name, value)` sends such a value the other way:
+
+```templ
+<button { on.Click(func() { Dispatch("app:pair", Pairing{State: "wanted", Code: code.Get()}) })... }>Pair</button>
+```
+
+```js
+document.addEventListener("app:pair", (e) => connect(e.detail.Code)); // { State: "wanted", Peer: "", LAN: false, Code: "4821" }
+```
+
+`event.detail` is plain data made for this event: a struct an object keyed by
+the Go field names, a slice an array, a nil pointer `null`, an `int` a number.
+An `int` beyond 2^53-1, which a JavaScript number cannot hold, makes the
+handler fail, never a text in its place: send such an id as a `string`.
+`DetailOf` in another handler reads back what `Dispatch` sent, with three
+exceptions: a detail holding `NaN` or an infinity gives the fallback, as does a
+nil pointer that is the whole detail, and `-0` comes back as `0`.
+
+The events a server sends (`cx.Emit`, `ui.Emit`) stay texts of at most 256
+bytes: they share a response header or a live connection, and a value belongs
+in a procedure's result or a resource.

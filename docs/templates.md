@@ -65,7 +65,7 @@ The dot import brings these names: `State`, `LiveState`, `Signal`, `Derived`, `C
 `Lazy`, `Debounce`, `Class`, `Style`, `Append`, `With`, `Without`, `Event`,
 `Ref`, `ElementRef`, `ElementByID`, `ScrollOption`, `AlignNearest`,
 `AlignCenter`, `AlignStart`, `AlignEnd`, `Smooth`, `Keep`, `ConfirmLeave`,
-`Dispatch`, `ParseInt`, `ParseDecimal`, `ParsedInt`; a test (`rx/exported_test.go`) keeps
+`DetailOf`, `Dispatch`, `ParseInt`, `ParseDecimal`, `ParsedInt`; a test (`rx/exported_test.go`) keeps
 the list. If your package declares one of them, as a type, function, variable
 or constant, in a Go file or a template, `templstack generate` reports it once,
 at the declaration (`internal/templgen/testdata/errors/collisionfiles`,

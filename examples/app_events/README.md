@@ -14,9 +14,10 @@ scripts/capped.sh go run ./examples/app_events
 
 Try: write a note and press `Save`: the toast reads `saved: ` and the note,
 sent by the server in the `X-Templstack-Emit` header of the answer (network
-tab); a note over 40 characters is cut, since an event's detail is one text of
-at most 256 bytes. Press `red` and `blue`: the list around the buttons hears
-the event and shows the colour.
+tab); a note over 40 characters is cut, since the detail of an
+event a server sends (`cx.Emit`, `ui.Emit`) is one text of at most 256 bytes.
+Press `red` and `blue`: the list around the buttons hears the event and shows
+the colour.
 
 A name holds `-`, `:` or `.` (`app:toast`, `cart-changed`), does not start
 with `templstack:` and is at most 64 bytes, so it is never a standard event.

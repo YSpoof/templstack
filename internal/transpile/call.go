@@ -28,6 +28,9 @@ func (t *translator) call(c *ast.CallExpr) string {
 	if js, ok := t.dispatchCall(c, obj); ok {
 		return js
 	}
+	if js, ok := t.detailCall(c, obj); ok {
+		return js
+	}
 	if js, ok := t.deviceCall(c, obj); ok {
 		return js
 	}

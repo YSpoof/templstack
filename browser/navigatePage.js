@@ -28,7 +28,7 @@ import { regionOf } from "./region.js";
 import { noteKeep, restoreKept } from "./regionState.js";
 import { createFetch, follow } from "./navigateFetch.js";
 import { createRegionScroll } from "./regionScroll.js";
-import { aroundSwap } from "./transition.js";
+import { aroundSwap, markNavigation } from "./transition.js";
 import { loadAsDocument } from "./navigateDocument.js";
 import { createLinks } from "./navigateLinks.js";
 import { createPending } from "./navigatePending.js";
@@ -292,7 +292,9 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * writes its entry there). In a transition it
    * returns a promise that settles when the swap ran; without one the swap
    * ran when it returns, and nothing is returned. refresh binds the new page
-   * with what the visitor entered into bound controls (carry.js). written
+   * with what the visitor entered into bound controls (carry.js). Any other
+   * swap is a navigation's and marked on html with its types, transition or
+   * not (transition.js markNavigation). written
    * is, for a render after a write of a render key (navigateWritten.js), in
    * the same history entry, the address of the values the signals had when
    * it was asked for: the visitor goes on typing, so what ran ahead of them
@@ -305,7 +307,10 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     const report = keepReport(dev);
     // A kept element is the visitor's: a page of another visitor shows its own.
     const pairs = visitor === shownVisitor ? keptAcross(document, next, token, report, region) : [];
-    const swap = () => {
+    // Read before the swap, which moves shownAddress: not location, which
+    // the Navigation API and a traversal move before the page is shown.
+    const same = samePath(address, shownAddress);
+    const swap = (finished) => {
       if (superseded()) return;
       enter();
       if (asked === null && !refresh) rendering.left();
@@ -322,7 +327,9 @@ export const createPages = (document, startPage, driver, patterns, { views: view
       if (focused !== null && inPart(part, focused)) pendingWrites.get(focused)?.();
       const live = asked === null ? [] : noteLive(document, asked, move);
       const keep = refresh || region === null ? null : keepOf(address); // the State a render key's change keeps (regionState.js)
+      let unmark;
       try {
+        if (asked === null && !refresh) unmark = markNavigation(document, same ? `${type} same` : type);
         // The page region alone, bound again; the layouts stay, their links
         // marked and their forms' actions written for the new address. Or
         // the body.
@@ -361,12 +368,10 @@ export const createPages = (document, startPage, driver, patterns, { views: view
         after(region === null ? "body" : "page");
       } finally {
         end();
+        unmark?.(finished);
       }
     };
     const kept = pairs.map((pair) => pair.kept);
-    // Read before the swap, which moves shownAddress: not location, which
-    // the Navigation API and a traversal move before the page is shown.
-    const same = samePath(address, shownAddress);
     return aroundSwap(document, swap, { type, same, decidedBy: decidedBy ?? get(document, "documentElement"), kept, skip });
   };
 

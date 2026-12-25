@@ -166,8 +166,9 @@ func (e Event) TargetData(selector, name string) string { return "" }
 // Detail returns the detail of the event when it is a text: the one that
 // Dispatch or a procedure's cx.Emit sent. For an event without a detail, and
 // for one whose detail is anything else (another script's event may carry
-// an object), it returns the empty string. The text is data: shown through
-// a binding, it is escaped like any text. On the server it is empty.
+// an object, which DetailOf reads), it returns the empty string. The text is
+// data: shown through a binding, it is escaped like any text. On the server
+// it is empty.
 func (e Event) Detail() string { return "" }
 
 // PreventDefault prevents the default action of the event, as on.Prevent

@@ -1,8 +1,10 @@
-// End-to-end driver for selects in a shard updated in place.
-// optionMorph_e2e_test.go adds this script to its page; it chooses options as
-// a visitor would, has the shard render again twice and writes what every
-// select then shows, and what the last answer loaded as a page shows, into
-// <pre id="e2e">.
+// End-to-end driver for selects in a shard updated in place, and for those
+// whose options are a block's rows. optionMorph_e2e_test.go and
+// optionRows_e2e_test.go add this script to their pages; it chooses options as
+// a visitor would, before the first update and where the page asks for it
+// after a later one, has the shard render again (twice, or data-updates times)
+// and writes what every select then shows, and what the last answer loaded as a
+// page shows, into <pre id="e2e">.
 
 const wait = (ms) => {
   const { promise, resolve } = Promise.withResolvers();
@@ -45,12 +47,17 @@ const renderAgain = async (version) => {
 const seen = {};
 try {
   seen.ready = await e2eReady();
-  for (const [id, values] of Object.entries(JSON.parse(one("#choices").textContent))) choose(one(`#${id}`), values);
+  // The choices of each version: the page's own, then those after each update.
+  const [first, ...later] = [JSON.parse(one("#choices").textContent)].flat();
+  const chooseAll = (choices = {}) => Object.entries(choices).forEach(([id, values]) => choose(one(`#${id}`), values));
+  chooseAll(first);
   const records = [];
   const observer = new MutationObserver((list) => records.push(...list));
   observer.observe(one("#shard"), { attributes: true, subtree: true });
-  await renderAgain("1");
-  await renderAgain("2");
+  for (let version = 1; version <= Number(one("#choices").dataset.updates ?? 2); version++) {
+    await renderAgain(String(version));
+    chooseAll(later[version - 1]);
+  }
   records.push(...observer.takeRecords());
   seen.written = {};
   for (const { target, attributeName } of records) {
@@ -59,7 +66,10 @@ try {
   }
   seen.marks = Object.fromEntries(Array.from(document.querySelectorAll("#shard select"), (select) => [select.id, select.innerHTML]));
   seen.shown = shown(one("#shard"));
+  seen.keys = Object.fromEntries(Array.from(document.querySelectorAll("#shard select"), (select) => [select.id, select.selectedOptions[0]?.dataset.templstackKey]));
   seen.loaded = shown(new DOMParser().parseFromString(await (await fetch("/e2e/last")).text(), "text/html"));
+  await wait(20); // a form's reset reaches the signals a task later
+  seen.signals = Object.fromEntries(Array.from(document.querySelectorAll("output"), (output) => [output.id, output.textContent]));
 } catch (error) {
   seen.failure = String(error);
 }

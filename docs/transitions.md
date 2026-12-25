@@ -77,7 +77,8 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation: 2
 - To start NO transition for those moves, write `paths` as the value:
   `<html data-templstack-transition="paths">`. A navigation to another path
   is animated as with any other value; one that would carry `same` swaps the
-  page at once, without `document.startViewTransition`. It is read as `off`
+  page at once, without `document.startViewTransition` (CSS still tells such
+  a move: "Without a view transition", below). It is read as `off`
   is: on the element followed or any ancestor, `html` included. Stilling in
   CSS does not give that: a transition, even one in which nothing moves,
   makes the browser capture the old page and the new one, and from the
@@ -118,6 +119,54 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation: 2
   cancels the navigation's animation.
 - Transitions between documents (a link that loads one) are the browser's own,
   in CSS: `@view-transition { navigation: auto; }`.
+
+## Without a view transition
+
+For the duration of every swap of a navigation in place, the runtime sets
+`data-templstack-navigation` on the `html` element, whether a view transition
+runs or not and with no opt-in. Its value holds the transition's types as
+space-separated words: `forward` or `back`, and `same` beside it on the path
+already shown. Select them with `~=`. So CSS can tell a move back within one
+path under `paths`, which starts no transition: cards that animate in when
+they are new do not animate in again on back.
+
+```css
+.card { transition: opacity 250ms, translate 250ms; }
+@starting-style {
+  html:not([data-templstack-navigation~="back"]) .card { opacity: 0; translate: 0 1rem; }
+}
+```
+
+- Set before the new content is inserted, so its first style computation sees
+  it. A newer navigation replaces the value.
+- Removed after the swap's first rendered frame (two animation frames later),
+  or after 200 ms where no frame comes (a hidden tab, headless Chrome under a
+  virtual time budget). A CSS `animation` declared under the attribute stops
+  with it: gate a `@starting-style` or a `transition`, as above. A
+  `transition` declared only under the attribute keeps running after the
+  removal, unless the `transition-property` that then applies leaves its
+  property out (a base rule with `transition: none` or one for other
+  properties): then it is cancelled and the value jumps to its end.
+- When a view transition runs, removed when the transition has finished or was
+  skipped, so the `::view-transition-*` rules of its animation can use it too.
+  It is set inside the transition's update, after the old page was captured: a
+  `view-transition-name` given only under the attribute is not on the old
+  page's capture.
+- Not set where nothing navigates: a move to a fragment, a write of URL state
+  or of a render key, `ui.RefreshPage`, a shard's update, a document load (a
+  `csr=false` page has no runtime), a navigation the visitor cancels or a
+  newer one supersedes before its swap.
+- A link, a GET form, `ui.Go`, back or forward that changes only URL state the
+  browser follows (no render key) is no navigation either: what the page
+  renders again for it is not marked, so cards enter again on back too. Make
+  the key a render key (`docs/urlstate.md`, "Render keys"), or accept it.
+- It is on `html`, so whatever renders while it is held is styled with it,
+  also what never sets it: a refresh, or a shard's update without a view
+  transition of its own, that arrives during a long transition enters as the
+  navigation's content does (after a back: no entry).
+- The attribute is the runtime's: it is not copied from a destination's
+  `html` element, and one a document came with is removed with the first
+  navigation's.
 
 ## Shards
 

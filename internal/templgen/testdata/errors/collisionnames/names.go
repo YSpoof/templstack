@@ -25,6 +25,7 @@ type (
 )
 
 func Derived()           {}
+func DetailOf()          {}
 func Dispatch()          {}
 func Effect()            {}
 func ElementByID()       {}

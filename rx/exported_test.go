@@ -33,6 +33,7 @@ var exported = []string{
 	"ConfirmLeave",
 	"Debounce",
 	"Derived",
+	"DetailOf",
 	"Dispatch",
 	"Effect",
 	"ElementByID",

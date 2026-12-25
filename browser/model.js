@@ -144,7 +144,7 @@ const holds = (el, value) => {
 };
 
 /** optionValue is the value of an option: its value attribute, else its text stripped and collapsed. */
-const optionValue = (option) => getAttribute(option, "value") ?? get(option, "textContent").split(/[\t\n\f\r ]+/).filter((part) => part !== "").join(" ");
+export const optionValue = (option) => getAttribute(option, "value") ?? get(option, "textContent").split(/[\t\n\f\r ]+/).filter((part) => part !== "").join(" ");
 
 /**
  * flushHeld makes the waiting write of the field el, if it holds one, and
@@ -456,7 +456,7 @@ const modelFor = (el, code, radioValue) => {
  * signal root, the server's from root's server value (wire.js signalInfo);
  * id names the row or field of root it shows, "" for root itself;
  * write(value) writes as the visitor's input does; show() gives the fields
- * of root's what the signal shows.
+ * of root's what the signal shows; shown() is what el should show.
  */
 const pageBindings = new WeakMap();
 
@@ -474,7 +474,7 @@ export const twoWayBindings = (page) => [...(pageBindings.get(page) ?? [])];
  * signal root, written through s, while ctx's owner lives.
  */
 const keepBinding = (el, kind, code, radioValue, { s, root, id, pick }, ctx) => {
-  const binding = { el, kind, code, radioValue, root, id, pick, write: (value) => input(s, radioValue ?? value, el), show: () => followers.get(s)?.forEach((write) => write()), dev: ctx.dev === true };
+  const binding = { el, kind, code, radioValue, root, id, pick, write: (value) => input(s, radioValue ?? value, el), show: () => followers.get(s)?.forEach((write) => write()), shown: () => untracked(() => s.get()), dev: ctx.dev === true };
   bindings.set(el, binding);
   // The whole page's (ctx.top inside the page region, region.js): a
   // refresh carries the layouts' values and the region's.

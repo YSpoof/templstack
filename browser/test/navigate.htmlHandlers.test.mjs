@@ -89,6 +89,6 @@ test("a destination whose html element has the same handler is shown in place", 
   assert.deepEqual(window.loads, []);
   assert.equal(path(), "/b");
   assert.equal(doc.body.getAttribute("class"), "/b");
-  assert.deepEqual(writtenOn(doc.documentElement), ["lang"]);
+  assert.deepEqual(writtenOn(doc.documentElement), ["data-templstack-navigation", "lang"]); // the navigation's mark, then what differs
   assert.equal(doc.documentElement.getAttribute("onkeydown"), "k()");
 });

@@ -2,7 +2,8 @@
   "appEvents.js": {
     "static": [
       "dom.js",
-      "reactive.js"
+      "reactive.js",
+      "wireValues.js"
     ],
     "dynamic": []
   },
@@ -482,6 +483,7 @@
     "static": [
       "current.js",
       "keep.js",
+      "model.js",
       "style.js",
       "dom.js"
     ],
@@ -648,6 +650,7 @@
       "shardRequest.js",
       "keepPage.js",
       "busy.js",
+      "transition.js",
       "region.js",
       "signalTable.js"
     ],

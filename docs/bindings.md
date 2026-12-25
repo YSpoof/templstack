@@ -279,15 +279,19 @@ an `<optgroup>` and the children given to a component:
   where it does not see the select. When the page starts, the binding shows
   the value. Options in a shard inside the select are marked in the page's
   first render only.
-- Options that arrive later, from such a block or shard rendering again,
-  do not make the binding write the select's value again: a signal that
-  holds `"c"` while `"c"` is newly among the options leaves the select on
-  the option it showed, or its first, until the signal changes. The pass
-  that binds new content (`browser/bind.js`) binds only the elements that
-  carry a marker, and tells the select's binding (`browser/model.js`)
-  nothing when the options inside it change. When the options follow
-  state, put the whole select inside the block, so that it renders again
-  with them.
+- When such a block or shard renders again, the select shows the option of
+  the signal's value, whatever the options' `selected` marks say: a signal
+  that holds `"c"` selects `"c"` as soon as it is among the options. While
+  no option holds the value, the select stays on the option it showed, or,
+  when that one left, shows the last marked `selected`, else the first
+  enabled one, and the signal keeps its value. So where a page loaded now
+  shows the new first option, `qwen` once `[a]` became `[qwen, a]`, a select
+  with `Bind` whose signal's value no option holds keeps `a` until the signal
+  changes or its option arrives. With `value={ … }` alone, a select whose
+  signal's value no option holds shows none when the page starts, and the
+  first enabled option, `qwen`, once one is added. Such a binding writes no
+  signal: another option the visitor chose stays while it is there, until the
+  signal changes.
 - A `value={ … }` that reads state outside a block is written once, with a
   warning; to follow the state, render the options in a block inside the
   select, a `for` over the signal's list.

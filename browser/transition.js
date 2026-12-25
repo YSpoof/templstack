@@ -2,9 +2,10 @@
 // document.startViewTransition around a swap the page opted in to, with
 // data-templstack-transition; CSS names and animates. aroundSwap is the one
 // wrapper, whoever fills the swap: a shard's update here, a navigation's
-// swap in the navigation half.
+// swap in the navigation half. A navigation's swap, in a transition or not,
+// is also marked on html (markNavigation).
 
-import { call, elementNode, firstChild, get, getAttribute, has, localName, nextSibling, nodeType, parentNode } from "./dom.js";
+import { call, elementNode, firstChild, get, getAttribute, has, localName, nextSibling, nodeType, parentNode, removeAttribute, setAttribute } from "./dom.js";
 import { keepsWhole } from "./keep.js";
 
 const transitionAttribute = "data-templstack-transition";
@@ -18,6 +19,55 @@ const fragmentNode = 11;
  * of the path already shown, and a shard's shard.
  */
 export const transitionTypes = ["forward", "back", "same", "shard"];
+
+/**
+ * navigationAttribute marks the html element for a navigation's swap, for
+ * CSS that needs no view transition: its value is the types the transition
+ * would carry, space separated (docs/transitions.md).
+ */
+export const navigationAttribute = "data-templstack-navigation";
+
+/**
+ * frameWait (ms) removes the mark where no frame comes: a hidden tab,
+ * headless Chrome under a virtual time budget.
+ */
+const frameWait = 200;
+
+/** marks counts the marks written: only the newest one is removed. */
+let marks = 0;
+
+/**
+ * markNavigation marks document's html element with types, before the swap
+ * changes a node. The function it returns, called after the swap, removes the
+ * mark once finished (the view transition's, when the swap ran in one)
+ * settled, else after the swap's first rendered frame: two animation frames
+ * later, or after frameWait. A newer mark stays.
+ */
+export const markNavigation = (document, types) => {
+  const html = get(document, "documentElement");
+  const mine = ++marks;
+  setAttribute(html, navigationAttribute, types);
+  const remove = () => {
+    if (mine !== marks) return;
+    // The new content is styled with the mark, also when no frame did it.
+    void html.offsetWidth;
+    removeAttribute(html, navigationAttribute);
+  };
+  return (finished) => {
+    if (finished !== undefined) {
+      finished.then(remove, remove);
+      return;
+    }
+    const view = get(document, "defaultView");
+    const timer = setTimeout(remove, frameWait);
+    view.requestAnimationFrame?.(() =>
+      view.requestAnimationFrame(() => {
+        clearTimeout(timer);
+        remove();
+      }),
+    );
+  };
+};
 
 /**
  * optedIn reports whether element and its ancestors ask for a transition:
@@ -104,7 +154,8 @@ const nameKept = (kept) => {
  * the document can animate; unless skip. kept lists the whole kept elements
  * that take part, named for the transition. Without a transition the swap
  * runs at once and nothing is returned (its error is thrown): the callers
- * go on in the order they had before view transitions. In one, it returns
+ * go on in the order they had before view transitions. In one, swap gets the
+ * transition's finished promise and it returns
  * a promise that settles when the swap ran: resolved, or rejected with its
  * error. A newer transition skips the running one's animation; its swap
  * still runs. A browser that refuses the transition gets the swap at once,
@@ -122,19 +173,19 @@ export const aroundSwap = (document, swap, { type, same = false, decidedBy, kept
   const done = Promise.withResolvers();
   let ran = false;
   let timer;
-  const once = () => {
+  const once = (finished) => {
     if (ran) return;
     ran = true;
     clearTimeout(timer);
     try {
-      swap();
+      swap(finished);
       done.resolve();
     } catch (error) {
       done.reject(error);
       throw error;
     }
   };
-  const transition = startTransition(document, once, same ? [type, "same"] : [type]);
+  const transition = startTransition(document, () => once(transition.finished), same ? [type, "same"] : [type]);
   if (transition === null) {
     unname();
     swap();

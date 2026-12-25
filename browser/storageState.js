@@ -14,7 +14,7 @@
 // float64, and anything else reads as the initial value.
 
 import { own, signalInfo } from "./wire.js";
-import { check, decodeValue, encodeValue } from "./wireValues.js";
+import { check, decodeValue, encodeValue, storedNumbers } from "./wireValues.js";
 import { signal } from "./reactive.js";
 import { storedState } from "./reactiveReads.js";
 import { reportOnce } from "./urlState.js";
@@ -132,22 +132,6 @@ const writeText = (view, { area, key, typeText }, text) => {
  * written, which the write back skips.
  */
 const registries = new WeakMap();
-
-/**
- * storedNumbers returns the parsed JSON v of type with every bare number
- * another script may have stored turned into the wire's text: a safe
- * integer where an int is declared, a finite number where a float64 is, at
- * any depth of slices and structs. Anything else is left as it is, for
- * decodeValue to accept or refuse; writes keep the wire's strings.
- */
-const storedNumbers = (type, v) => {
-  if (type.kind === "i" && Number.isSafeInteger(v)) return String(v);
-  if (type.kind === "f" && Number.isFinite(v)) return encodeValue(type, v);
-  if (type.kind === "slice" && Array.isArray(v)) return v.map((element) => storedNumbers(type.element, element));
-  if (type.kind !== "struct" || typeof v !== "object" || v === null || Array.isArray(v)) return v;
-  const fields = new Map(type.fields);
-  return Object.fromEntries(Object.entries(v).map(([name, field]) => [name, fields.has(name) ? storedNumbers(fields.get(name), field) : field]));
-};
 
 /**
  * apply sets entry's signal from text read from storage (null: none): the

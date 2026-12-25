@@ -252,8 +252,9 @@ in-place navigation, since the page list holds paths without the prefix: its
 links load documents. State is not kept across pages, but the layouts' state
 is (`docs/layouts.md`). A navigation copies the
 `html` element's attributes (`lang`) but not `data-ts-*` ones, nor the
-runtime's marks `data-templstack`, `data-templstack-pending` and
-`data-templstack-busy`; bindings on
+runtime's marks `data-templstack`, `data-templstack-pending`,
+`data-templstack-busy`, `data-templstack-live` and
+`data-templstack-navigation`; bindings on
 the `html` element are not supported.
 
 The head region is what the server writes at the end of the head between
@@ -469,6 +470,9 @@ The runtime marks the page so that loading and active states need only CSS
   prefetches and moves between entries of the page on screen do not. A second
   navigation moves the link mark to its link and keeps the document's timer or
   mark;
+- `data-templstack-navigation` on the `html` element while a navigation's
+  page is swapped in and first drawn: `forward` or `back`, `same` beside it
+  within one path (`docs/transitions.md`, "Without a view transition");
 - `aria-current="page"` on every link to the page on screen
   (`docs/currentlinks.md`).
 

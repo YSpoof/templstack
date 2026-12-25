@@ -3,7 +3,7 @@
 // that plain JavaScript does not follow. A Go integer of any type is a BigInt
 // here, always inside its type's range (intN, uintN).
 
-export { dispatch } from "./appEvents.js";
+export { detailOf, dispatch } from "./appEvents.js";
 export { byID } from "./refs.js";
 export { after, afterKeyed, copyText, exitFullscreen, postToWorker, vibrate } from "./device.js";
 export { date, decimal, fixed, money, number, pathEscape, plural, queryEscape, toLower, toUpper, upperFirst, url } from "./format.js";

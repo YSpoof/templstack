@@ -416,6 +416,31 @@ test("an option added to a select does not arrive selected by the parser, unless
   }
 });
 
+// The marks of a render inside the select do not know the signal.
+test("a select a signal writes keeps the option it showed when the answer's marks take it, while it is there", () => {
+  const option = (v, props = {}) => h("option", { value: v, "data-templstack-key": v, ...props }, v);
+  for (const attributes of [{ "data-ts-model": "" }, { value: "b", "data-ts-a.0": `T b value [[1,"t","b"]]` }]) {
+    const [start, end] = [comment("start"), comment("end")];
+    const [a, b] = [option("a"), option("b", { selected: "" })];
+    const select = h("select", attributes, start, a, b, end);
+    makeDocument(select);
+    morph(select, start, end, [option("a"), option("b")]);
+    assert.deepEqual([a.selected, b.selected, b.getAttribute("selected")], [false, true, null]);
+    morph(select, start, end, [option("a")]);
+    assert.deepEqual([select.options.length, a.selected], [1, false], "the browser chooses once the option left");
+  }
+});
+
+test("a value attribute without its binding leaves the select unbound: it follows the answer's marks", () => {
+  const option = (v, props = {}) => h("option", { value: v, "data-templstack-key": v, ...props }, v);
+  const [start, end] = [comment("start"), comment("end")];
+  const b = option("b", { selected: "" });
+  const select = h("select", { value: "b", "data-ts-a.0": `T b title [[1,"t","b"]]` }, start, option("a"), b, end);
+  makeDocument(select);
+  morph(select, start, end, [option("a"), option("b")]);
+  assert.equal(b.selected, false);
+});
+
 // The browser then shows the first enabled option; the fake shows none.
 test("the unmarked option a select shows is deselected unless it was chosen, and carries no mark after", () => {
   const options = () => ["a", "b"].map((v) => h("option", { value: v }, v));

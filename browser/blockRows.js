@@ -14,7 +14,7 @@
 
 import { createOwner } from "./reactive.js";
 import { call, commentNode, elementNode, get, htmlNamespace, insertBefore, localName, moveBefore, nextSibling, nodeType, parentNode, precedes, removeChild } from "./dom.js";
-import { morph } from "./morph.js";
+import { morph, morphChildren, settling } from "./morph.js";
 import { keyOf, staticKept } from "./keep.js";
 import { focusIn, restoreFocus } from "./shardRequest.js";
 import { sameEncoded, signalInfo } from "./wire.js";
@@ -245,9 +245,11 @@ export const updateRows = (record, b, env) => {
   const outside = b.skeleton !== record.skeleton || !sameEntries(b.live, record.live, eq);
   const skeleton = outside ? env.parse(b.skeleton) : null;
   const focus = focusIn(env.start, env.end);
+  // What a select around a list shows is read before anything changes.
+  const settled = record.lists.map((list) => settling(parentNode(list.anchor)));
   try {
     if (outside && !reshape(record, b, skeleton, env)) return null;
-    show(record, plans, env);
+    show(record, plans, settled, env);
   } finally {
     restoreFocus(focus);
   }
@@ -283,9 +285,11 @@ const reshape = (record, b, nodes, env) => {
 
 /**
  * show makes the DOM of each planned list its rows, then binds the rows that
- * are new or changed under owners of their own.
+ * are new or changed under owners of their own. A select around a list is
+ * settled as after a morph (morph.js settling), once every list has its
+ * rows: settled are the functions that do.
  */
-const show = (record, plans, env) => {
+const show = (record, plans, settled, env) => {
   const { ctx } = env;
   for (const { list, next, removed } of plans) {
     const parent = parentNode(list.anchor);
@@ -303,7 +307,7 @@ const show = (record, plans, env) => {
       if (n === undefined) continue;
       changed.delete(node);
       n.old.owner.dispose();
-      morph(parent, before, nextSibling(node), [n.node], env.options);
+      morphChildren(parent, before, nextSibling(node), [n.node], env.options);
       n.node = nextSibling(before);
     }
     let at = nextSibling(list.anchor);
@@ -314,6 +318,7 @@ const show = (record, plans, env) => {
     }
     check(at === list.end, "a list's rows are not as recorded");
   }
+  for (const settle of settled) settle?.();
   for (const { list, next } of plans) {
     list.rows = next.map(({ row, old, kept, node }) => {
       if (kept) return old;

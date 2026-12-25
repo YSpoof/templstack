@@ -101,3 +101,45 @@ var EventCases = map[string]any{
 }
 
 const savedEvent = "todo:saved"
+
+// Pairing, Track and Album are details of events: a flat struct, one with
+// an optional value and a struct that holds others.
+type (
+	Pairing struct {
+		State, Peer string
+		LAN         bool
+	}
+	Track struct {
+		ID    int
+		Title *string
+	}
+	Album struct {
+		By     Pairing
+		Tracks []Track
+		Price  float64
+	}
+)
+
+// DetailCases are the expressions of rx.DetailOf, and of rx.Dispatch with a
+// detail that is not a text.
+var DetailCases = map[string]any{
+	"detailStruct":   func(e rx.Event) { label.Set(rx.DetailOf(e, Pairing{State: "none"}).State) },
+	"detailSlice":    func(e rx.Event) { count.Set(len(rx.DetailOf(e, []Track{}))) },
+	"detailNilSlice": func(e rx.Event) { count.Set(len(rx.DetailOf[[]Track](e, nil))) },
+	"detailString":   func(e rx.Event) { label.Set(rx.DetailOf(e, "")) },
+	"detailInt":      func(e rx.Event) { count.Set(rx.DetailOf(e, 7)) },
+	"detailNested":   func(e rx.Event) { label.Set(rx.DetailOf(e, Album{}).By.Peer) },
+	"detailLater": func(e rx.Event) {
+		read := func() string { return rx.DetailOf(e, Pairing{}).Peer }
+		label.Set(read())
+	},
+	"dispatchStruct": func() { rx.Dispatch("app:state", Pairing{State: "paired", LAN: true}) },
+	"dispatchSlice":  func() { rx.Dispatch("app:tracks", []Track{{ID: 1}}) },
+	"dispatchInt":    func() { rx.Dispatch("app:count", count.Get()) },
+	"dispatchConsts": func() { rx.Dispatch("app:n", 1); rx.Dispatch("app:n", 1.5); rx.Dispatch("app:n", true) },
+	"dispatchOptional": func() {
+		t := Track{ID: 2}
+		rx.Dispatch("app:title", t.Title)
+	},
+	"dispatchStructEffect": func(v string) { rx.Dispatch("app:state", Pairing{State: v}) },
+}

@@ -18,7 +18,7 @@ parameter of type `Event`:
 | `e.Value()` | `string`, the value of the element the handler is attached to |
 | `e.Checked()` | `bool`, the checked state of that element |
 | `e.Key()` | `string`, the key of a keyboard event |
-| `e.Detail()` | `string`, the detail of an event of the application (`docs/handlers.md`) |
+| `e.Detail()` | `string`, the detail of an event of the application (`docs/handlers.md`); `DetailOf(e, fallback)` reads one that is not a text |
 | `e.Open()` | `bool`, in an `on.Toggle` handler: whether the element is open now; in an `on.BeforeToggle` handler: whether it is going to be |
 | `e.ScrollLeft()`, `e.ScrollTop()` | `int`, how far that element is scrolled |
 | `e.ScrollWidth()`, `e.ScrollHeight()` | `int`, the size of its content |

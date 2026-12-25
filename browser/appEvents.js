@@ -1,12 +1,17 @@
 // Application events (add-app-events): the events rx.Dispatch sends from a
 // handler and a procedure's cx.Emit asks the runtime to dispatch on the
-// window. browser/testdata/procedures.json pins the name rule and the limits
+// window, and the details that rx.DetailOf reads. browser/testdata/procedures.json pins the name rule and the limits
 // for server and browser (render.ValidAppEvent and render.EmitHeader in
 // internal/render/appevent.go).
 
 import { call, get, has, nodeType, ownerDocument, parentNode, precedes } from "./dom.js";
 import { whenFlushed } from "./reactive.js";
+import { decodeValue, parseValueType, storedNumbers } from "./wireValues.js";
 
+/**
+ * appEventLimits are the limits of the events a server sends (cx.Emit,
+ * ui.Emit), whose detail is a text. A handler's own have dispatchedBytes.
+ */
 export const appEventLimits = { nameBytes: 64, events: 8, detailBytes: 256, headerBytes: 4096 };
 
 const visibleAscii = /^[!-~]+$/;
@@ -270,6 +275,80 @@ export const emitOn = (view, events) => {
 const connected = (node) => !has(node, "isConnected") || get(node, "isConnected") === true;
 
 /**
+ * readUnits is the longest JSON text of a detail rx.DetailOf reads, in
+ * UTF-16 code units, as storedBytes is of a storage key (storageState.js).
+ */
+export const readUnits = 65536;
+
+/**
+ * jsonOnly is the replacer that refuses a value JSON has no form for:
+ * JSON.stringify writes null for it in an array, and for a number that is
+ * not finite anywhere, which a pointer type would read as nil. It sees each
+ * value, a hole of an array too, before that.
+ */
+const jsonOnly = (_, v) => {
+  const n = v instanceof Number ? Number(v) : v;
+  const ok = typeof n === "number" ? Number.isFinite(n) : !["undefined", "function", "symbol"].includes(typeof n);
+  return ok ? v : fail("a value without a JSON form");
+};
+
+/**
+ * allFinite reports whether no number in the decoded value v is NaN or an
+ * infinity, whose texts the wire's float64 has (wireValues.js isFloatText)
+ * and a detail's has not.
+ */
+const allFinite = (v) => {
+  if (typeof v === "number") return Number.isFinite(v);
+  return typeof v !== "object" || v === null || Object.values(v).every(allFinite);
+};
+
+/**
+ * detailOf is rx.DetailOf(e, fallback): the detail of the event of the view
+ * event as a value of the type typeText, else fallback. Any script of the
+ * page may have sent it, so only plain data parsed from its JSON text is
+ * read, as strictly as a storage key's: no getter or prototype reaches the
+ * decoder. A string is the one e.Detail() gives, of any length.
+ */
+export const detailOf = (event, fallback, typeText) => {
+  const type = parseValueType(typeText);
+  const detail = event.rawDetail() ?? null;
+  if (detail === null) return fallback;
+  if ((type.value ?? type).kind === "t") return typeof detail === "string" ? detail : fallback;
+  try {
+    const text = JSON.stringify(detail, jsonOnly);
+    if (text.length > readUnits) return fallback;
+    const value = decodeValue(type, storedNumbers(type, JSON.parse(text)));
+    return allFinite(value) ? value : fallback;
+  } catch {
+    // Not JSON (a cycle, a getter that throws), or not of the type.
+    return fallback;
+  }
+};
+
+/**
+ * dispatchedBytes is the longest detail of rx.Dispatch in bytes of UTF-8:
+ * of a text, or of the JSON of another value.
+ */
+export const dispatchedBytes = 65536;
+
+/**
+ * plainData returns the translated value v as new plain data for listeners:
+ * a struct an object with its fields, a slice an array, an int a number. An
+ * int a number cannot hold exactly throws: as a text it would change its
+ * type with its value.
+ */
+const plainData = (name, v) => {
+  if (typeof v === "bigint") {
+    const n = Number(v);
+    if (!Number.isSafeInteger(n)) fail(`rx.Dispatch of ${name}: the int ${v} is beyond 2^53-1, which a JavaScript number cannot hold; send it as a string`);
+    return n;
+  }
+  if (Array.isArray(v)) return v.map((element) => plainData(name, element));
+  if (typeof v !== "object" || v === null) return v;
+  return Object.fromEntries(Object.entries(v).map(([field, value]) => [field, plainData(name, value)]));
+};
+
+/**
  * dispatch is rx.Dispatch(name, detail) in a handler: a custom event that
  * bubbles from the handler's element (the window or the document for a
  * handler bound there), which the event view the handler received names;
@@ -277,12 +356,14 @@ const connected = (node) => !has(node, "isConnected") || get(node, "isConnected"
  * the run names. An element an update removed while the handler awaited
  * dispatches from the first node of the path it had at the start (startPath,
  * handlers.js) still in the document: listeners of the new content are not on it. The
- * generator checked the name; a detail over the limit throws, so the
- * handler fails there.
+ * generator checked the name and the detail's type; a detail over the limit
+ * throws, so the handler fails there.
  */
-export const dispatch = (event, name, detail = "") => {
+export const dispatch = (event, name, value = "") => {
   if (!isAppEvent(name)) fail(`rx.Dispatch: ${JSON.stringify(name)} is not an application event name`);
-  if (!detailFits(detail)) fail(`rx.Dispatch of ${name}: a detail over ${appEventLimits.detailBytes} bytes`);
+  const detail = plainData(name, value);
+  const text = typeof detail === "string" ? detail : JSON.stringify(detail);
+  if (utf8.encode(text).length > dispatchedBytes) fail(`rx.Dispatch of ${name}: a detail over ${dispatchedBytes} bytes`);
   const target = event?.target ?? null;
   if (target === null) fail(`rx.Dispatch of ${name}: the handler has no element`);
   const from = [target, ...(event.path ?? [])].find(connected) ?? target;

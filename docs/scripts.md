@@ -3,9 +3,19 @@
 For someone who has read `docs/reactivity.md` and `docs/shards.md`. The
 framework needs no JavaScript of yours, but an application may keep some: a
 player, a chart, a library bound to elements. This page says what the browser
-keeps of what such a script set when it renders content again, and the one
+keeps of what such a script set when it renders content again, how the script
+and handlers exchange values, and the one
 event that tells the script that content is on screen. Loading a script:
 `docs/files.md`.
+
+## Talking to handlers
+
+A script sends a value to a handler with `dispatchEvent(new CustomEvent("app:state",
+{ detail: { State: "paired" } }))`, which `on.Window(on.Event("app:state", ...))` reads
+with `DetailOf`, and hears a handler's `Dispatch("app:pair", value)` with
+`document.addEventListener("app:pair", (e) => ... e.detail ...)`. The keys are the Go field
+names, and the match is exact: `docs/handlers.md`, "Details that are not texts". Send
+once the page is ready (`docs/files.md`): no handler hears an event before.
 
 ## What a block keeps when it renders again
 

@@ -13,6 +13,7 @@ import (
 	"go/types"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -71,6 +72,23 @@ type sourced struct {
 	err   error
 }
 
+// buildContext is build.Default with the root of the Go tree: a program built
+// with -trimpath has no runtime.GOROOT, and go/build then finds neither the
+// standard library nor, with no go command it may ask, the packages of a
+// module. The go command on PATH, which a generator's run needs in any case,
+// says where its tree is; GOROOT in the environment still wins, as go/build
+// reads it itself.
+var buildContext = sync.OnceValue(func() build.Context {
+	ctxt := build.Default
+	if ctxt.GOROOT != "" {
+		return ctxt
+	}
+	if out, err := exec.Command("go", "env", "GOROOT").Output(); err == nil {
+		ctxt.GOROOT = strings.TrimSpace(string(out))
+	}
+	return ctxt
+})
+
 // NewLoader returns a loader with an empty cache of imports. Imports are
 // type-checked from source, so the cache must not outlive a change to them,
 // except through Provide.
@@ -78,7 +96,7 @@ func NewLoader() *Loader {
 	// The build's own cgo setting, as route discovery matches files with
 	// build.Default too; files that import "C" are checked with FakeImportC
 	// instead of running the cgo tool.
-	return &Loader{fset: token.NewFileSet(), ctxt: build.Default, packages: map[string]*types.Package{},
+	return &Loader{fset: token.NewFileSet(), ctxt: buildContext(), packages: map[string]*types.Package{},
 		deps: map[string][]string{}, provided: map[string]Overlay{}, resolved: map[string]string{}, scopes: map[string]string{},
 		sourced: map[string]sourced{}}
 }

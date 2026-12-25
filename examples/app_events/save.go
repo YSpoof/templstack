@@ -6,8 +6,8 @@ import (
 	"github.com/yspoof/templstack/ui"
 )
 
-// maxNote is the length of a note the toast repeats, in characters: an
-// event's detail holds at most 256 bytes.
+// maxNote is the length of a note the toast repeats, in characters: the
+// detail of an event a server sends holds at most 256 bytes.
 const maxNote = 40
 
 // save saves nothing, but tells the page it did: the event app:toast, which

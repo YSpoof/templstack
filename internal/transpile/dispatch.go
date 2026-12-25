@@ -20,7 +20,8 @@ import (
 // reactive value has no element.
 // The name is a constant that passes the application event name rule,
 // checked here, so a page never dispatches an event the browser would take
-// for its own.
+// for its own. The detail is one value of a type that travels, which the
+// runtime turns into plain data.
 func (t *translator) dispatchCall(c *ast.CallExpr, obj types.Object) (string, bool) {
 	fn, ok := obj.(*types.Func)
 	if !ok || !inPackage(fn, rxPath, "Dispatch") {
@@ -51,11 +52,31 @@ func (t *translator) dispatchCall(c *ast.CallExpr, obj types.Object) (string, bo
 		t.fail(c.Args[0].Pos(), "rx.Dispatch of "+strconv.Quote(name)+": "+render.AppEventRule)
 		return "", true
 	}
+	if len(c.Args) == 2 && !travels(t.typeOf(c.Args[1])) {
+		t.rejectType(c.Args[1].Pos(), "rx.Dispatch with a detail of type ", t.typeOf(c.Args[1]))
+		return "", true
+	}
 	if !t.isHandler(t.rootLit()) {
 		t.run = true
 		return "$.dispatch(" + runParam + ", " + t.args(c.Args) + ")", true
 	}
 	return "$.dispatch(" + t.eventParam() + ", " + t.args(c.Args) + ")", true
+}
+
+// detailCall translates rx.DetailOf(e, fallback) to $.detailOf(e, fallback,
+// TYPE), the event's detail decoded as a TYPE, else fallback, or returns
+// false for any other call.
+func (t *translator) detailCall(c *ast.CallExpr, obj types.Object) (string, bool) {
+	fn, ok := obj.(*types.Func)
+	if !ok || !inPackage(fn, rxPath, "DetailOf") {
+		return "", false
+	}
+	typ := t.typeOf(c)
+	if !travels(typ) {
+		t.rejectType(c.Pos(), "rx.DetailOf of type ", typ)
+		return "", true
+	}
+	return "$.detailOf(" + t.eventReceiver(c.Args[0]) + ", " + t.valueAs(c.Args[1], typ) + ", " + strconv.Quote(descriptor(typ)) + ")", true
 }
 
 // isHandler reports whether lit, the root literal, is an event handler: no

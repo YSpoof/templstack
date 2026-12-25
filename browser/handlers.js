@@ -28,9 +28,11 @@ export const eventView = (el, event) => {
   const key = typeof event.key === "string" ? event.key : "";
   const pointerType = typeof event.pointerType === "string" ? event.pointerType : "";
   /**
-   * Only a text detail reaches a handler (add-app-events), never an object.
+   * e.Detail() gives a text detail only (add-app-events); any other is
+   * read by rx.DetailOf alone, against a type (appEvents.js detailOf).
    */
-  const detail = typeof event.detail === "string" ? event.detail : "";
+  const sent = event.detail;
+  const detail = typeof sent === "string" ? sent : "";
   // rx.Dispatch sends from here: currentTarget is null once dispatch ends.
   const target = el ?? event.currentTarget ?? null;
   // Its path now, should an update remove it while the handler awaits.
@@ -39,7 +41,7 @@ export const eventView = (el, event) => {
   // root's host): it changes as the event travels on, so it is read now,
   // and matched when the handler asks.
   const started = event.target ?? null;
-  const view = { value: () => value, checked: () => checked, key: () => key, detail: () => detail, pointerType: () => pointerType, target, path };
+  const view = { value: () => value, checked: () => checked, key: () => key, detail: () => detail, rawDetail: () => sent, pointerType: () => pointerType, target, path };
   view.targetMatches = (selector) => matched(started, el, selector) !== null;
   view.targetData = (selector, name) => {
     const match = matched(started, el, selector);

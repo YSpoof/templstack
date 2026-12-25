@@ -60,6 +60,38 @@ func TestEventSources(t *testing.T) {
 	}
 }
 
+// TestDetailSources: rx.DetailOf(e, fallback) becomes $.detailOf with the
+// event view, the fallback and the descriptor of its type; rx.Dispatch takes
+// one detail of any type that travels, written as the value itself.
+func TestDetailSources(t *testing.T) {
+	const pairing, track = `{State:t,Peer:t,LAN:b}`, `{ID:i,Title:?t}`
+	const none = `({State: "", Peer: "", LAN: false})`
+	for key, want := range map[string]string{
+		"detailStruct":         `(label) => (e) => { label.set($.detailOf(e, ({State: "none", Peer: "", LAN: false}), "` + pairing + `").State); }`,
+		"detailSlice":          `(count) => (e) => { count.set($.length($.detailOf(e, [], "[` + track + `]"))); }`,
+		"detailNilSlice":       `(count) => (e) => { count.set($.length($.detailOf(e, [], "[` + track + `]"))); }`,
+		"detailString":         `(label) => (e) => { label.set($.detailOf(e, "", "t")); }`,
+		"detailInt":            `(count) => (e) => { count.set($.detailOf(e, 7n, "i")); }`,
+		"detailNested":         `(label) => (e) => { label.set($.detailOf(e, ({By: ` + none + `, Tracks: [], Price: 0}), "{By:` + pairing + `,Tracks:[` + track + `],Price:f}").By.Peer); }`,
+		"detailLater":          `(label) => (e) => { let read = () => { return $.detailOf(e, ` + none + `, "` + pairing + `").Peer; }; label.set(read()); }`,
+		"dispatchStruct":       `() => (e$) => { $.dispatch(e$, "app:state", ({State: "paired", Peer: "", LAN: true})); }`,
+		"dispatchSlice":        `() => (e$) => { $.dispatch(e$, "app:tracks", [({ID: 1n, Title: null})]); }`,
+		"dispatchInt":          `(count) => (e$) => { $.dispatch(e$, "app:count", count.get()); }`,
+		"dispatchConsts":       `() => (e$) => { $.dispatch(e$, "app:n", 1n); $.dispatch(e$, "app:n", 1.5); $.dispatch(e$, "app:n", true); }`,
+		"dispatchOptional":     `() => (e$) => { let t = ({ID: 2n, Title: null}); $.dispatch(e$, "app:title", t.Title); }`,
+		"dispatchStructEffect": `() => (v, run$) => { $.dispatch(run$, "app:state", ({State: v, Peer: "", LAN: false})); }`,
+	} {
+		js, err := apiCase(t, key)
+		if err != nil {
+			t.Errorf("%s: %v", key, err)
+			continue
+		}
+		if js.Source != want {
+			t.Errorf("%s:\n got %s\nwant %s", key, js.Source, want)
+		}
+	}
+}
+
 // Requirements "Handlers of a framework value" and "Framework value
 // handlers are handlers": the function of on.Flash or on.Failure, marked by
 // transpile.ValueHandler, takes its value as an object, and Reset and

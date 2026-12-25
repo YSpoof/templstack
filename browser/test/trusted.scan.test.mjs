@@ -73,6 +73,7 @@ const computed = {
   "morph.js": ["if (a.name !== live && getAttributeNS(el, a.namespaceURI, a.localName) !== a.value) setAttributeNS(el, a.namespaceURI, a.name, a.value);"], // sameKind: newHandler replaces the element
   "refs.js": ['const result = typeof how === "function" ? how(el, ...args) : call(el, name, ...how);'], // methods: a fixed table of DOM methods and constant arguments
   "runtime.js": ["document[started] = true;"], // a symbol
+  "transition.js": ["setAttribute(html, navigationAttribute, types);"], // a constant
   "navigateSwap.js": ["if (copiesAttribute(name) && getAttribute(html, name) !== value) setAttribute(html, name, value);"], // copiesAttribute leaves on... out
 };
 

@@ -23,9 +23,13 @@ can do with that is narrow [`ui/emit.go`, `browser/appEvents.js`]:
   window, with `isTrusted` false. It reaches the handlers bound to that name
   with `on.Window(on.Event(...))` and the page's own scripts.
 - The detail is one text of at most 256 bytes; at most 8 events per answer,
-  4096 bytes of header. A detail that is not a text, from any source, reads
-  as the empty string in a handler. Shown through a binding, the text is
-  escaped like any text; no form of the framework inserts it as markup.
+  4096 bytes of header. A detail that is not a text, which only a script of
+  the page or a handler's `Dispatch` can send, reads as the empty string with
+  `e.Detail()`; `DetailOf` reads it from its JSON text, strictly against a Go
+  type, or gives its fallback (`docs/handlers.md`, "Details that are not
+  texts"), so no getter, prototype or unknown field reaches a handler. Shown
+  through a binding, the text is escaped like any text; no form of the
+  framework inserts it as markup.
 - A header the browser refuses dispatches nothing and is reported once in
   the console; the call's result is still delivered.
 

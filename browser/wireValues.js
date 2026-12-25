@@ -256,6 +256,24 @@ export const encodeValue = (type, v) => {
 };
 
 /**
+ * storedNumbers returns the parsed JSON v of type, which another script
+ * wrote (a storage key, an event's detail), with every bare number turned
+ * into the wire's text: a safe integer where an int is declared, a finite
+ * number where a float64 is, at any depth of slices and structs, optional
+ * values included. Anything else is left as it is, for decodeValue to
+ * accept or refuse; writes keep the wire's strings.
+ */
+export const storedNumbers = (type, v) => {
+  if (type.kind === "optional") return storedNumbers(type.value, v);
+  if (type.kind === "i" && Number.isSafeInteger(v)) return String(v);
+  if (type.kind === "f" && Number.isFinite(v)) return encodeValue(type, v);
+  if (type.kind === "slice" && Array.isArray(v)) return v.map((element) => storedNumbers(type.element, element));
+  if (type.kind !== "struct" || typeof v !== "object" || v === null || Array.isArray(v)) return v;
+  const fields = new Map(type.fields);
+  return Object.fromEntries(Object.entries(v).map(([name, field]) => [name, fields.has(name) ? storedNumbers(fields.get(name), field) : field]));
+};
+
+/**
  * encodeArgument writes a procedure argument by its JavaScript value alone,
  * since the browser does not know the parameter types: an int is a BigInt,
  * a float64 a number, a slice an array and a struct a plain object, written

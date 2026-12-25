@@ -166,7 +166,7 @@ digest.
   `ref.BindFieldContentRef` for Go helpers, `docs/bindings.md`),
   `BindOption`, `OptionValue` (an option a component makes for a bound
   select: `value`, and `selected` when the select holds it; `ref.OptionValueRef`
-  for Go helpers, `docs/bindings.md`), `Class`, `Computed`, `Debounce`, `Derived`, `Dispatch`,
+  for Go helpers, `docs/bindings.md`), `Class`, `Computed`, `Debounce`, `Derived`, `DetailOf`, `Dispatch`,
   `Effect`, `ElementByID`, `ElementRef` (`docs/refs.md`), `Event` (`Value`, `Checked`, `Key`, `Detail`, `Open`, `ScrollLeft`, `ScrollTop`, `ScrollWidth`, `ScrollHeight`, `ClientWidth`, `ClientHeight`, `ClientX`, `ClientY`, `PageX`, `PageY`, `PointerType`, `Button`, `Buttons`, `CtrlKey`, `ShiftKey`, `AltKey`, `MetaKey`, `TargetMatches`, `TargetData`, `PreventDefault`), `Format`,
   `If`, `Join` (attributes passed to a component, `docs/templates.md`), `Lazy`,
   `LiveState` (`State` that something on the page keeps current, `docs/layouts.md`),
