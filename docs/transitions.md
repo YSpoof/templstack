@@ -34,8 +34,14 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation: 2
 - Who decides: a navigation started by a link or a GET form, the link (form)
   and its ancestors, `html` included; one without (back, forward, `ui.Go`,
   `ui.Replace`, `ui.Back`, a redirect), the `html` element. Any value but
-  `off` turns it on; `off` on the element or an ancestor wins. The page being
+  `off` turns it on (`paths`: not within one path, below); `off` on the
+  element or an ancestor wins. The page being
   left decides; the destination's `html` decides its own later navigations.
+  The marks are read when the page is swapped: a link that is no longer in
+  the document by then (its handler closed the menu it stood in) counts with
+  what is left around it, and the `html` element decides the rest; an `off`
+  meant for such a link goes on the link itself, not on an ancestor that
+  leaves with it. For a link in a shadow tree the marks above its host count.
 - The runtime runs the swap inside `document.startViewTransition` with the
   type `back` for a traversal to an earlier entry (`ui.Back` included) and
   `forward` for any other navigation, under both drivers (the History driver
@@ -56,6 +62,32 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation: 2
   html:active-view-transition-type(same)::view-transition-new(root) { animation: none; }
   ```
 
+  That stills the page's own cross-fade only. Every element with a
+  `view-transition-name` of yours, and every kept element (it gets a temporary
+  name, below), is captured in a group of its own, which the browser moves and
+  resizes from its old place to its new one: cards that are on both pages of a
+  list still morph. To still those too, write the rules for every group:
+
+  ```css
+  html:active-view-transition-type(same)::view-transition-group(*),
+  html:active-view-transition-type(same)::view-transition-new(*) { animation: none; }
+  html:active-view-transition-type(same)::view-transition-old(*) { display: none; }
+  ```
+
+- To start NO transition for those moves, write `paths` as the value:
+  `<html data-templstack-transition="paths">`. A navigation to another path
+  is animated as with any other value; one that would carry `same` swaps the
+  page at once, without `document.startViewTransition`. It is read as `off`
+  is: on the element followed or any ancestor, `html` included. Stilling in
+  CSS does not give that: a transition, even one in which nothing moves,
+  makes the browser capture the old page and the new one, and from the
+  capture of the old page until the animation starts every pointer hit test
+  answers the `html` element, whatever `pointer-events` says (some tens of
+  milliseconds, more on a busy machine; a pointer an element captured, a drag
+  under way, goes on). Around a shard `paths` is a value as any other. A page
+  that already wrote `paths` as a value of its own loses its transitions
+  within one path.
+
 - Nothing is animated without the API, when the visitor prefers reduced
   motion, in a hidden tab, when the browser animated the traversal itself (a
   swipe back), for moves that keep the page (a fragment), and for every
@@ -67,10 +99,13 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation: 2
   the runtime swaps the page, binds it, ends the loading marks and scrolls, so
   the new state is captured complete. The navigation is done when the update
   ran, not when the animation ends: `templstack:navigate` fires and the next
-  click may start at once, which skips the running animation.
+  click may start at once, which skips the running animation (one that starts
+  no transition, by `off` or `paths`, swaps the page under an animation still
+  running).
 - The new page is live during the animation; `::view-transition` takes the
   pointer's clicks meanwhile, so long animations want `::view-transition {
-  pointer-events: none; }`.
+  pointer-events: none; }`. Before the animation, from the capture of the old
+  page on, the `html` element takes them, and no CSS changes that.
 - An element kept across the navigation (`data-templstack-keep`) gets a
   temporary `view-transition-name`, `templstack-keep-N`, unless it has its own:
   the browser moves it from its old place to its new one instead of fading it

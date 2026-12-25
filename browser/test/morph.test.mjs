@@ -378,7 +378,10 @@ test("value and checked attributes change defaults: a changed control keeps its 
   assert.equal(area.value, "new", "the text, the default value, is synced");
 });
 
-test("selected attributes are defaults: a select the visitor changed keeps its choice, an untouched one follows", () => {
+// Which option a changed select then shows is the browser's rule, which the
+// fake DOM lacks: Chrome shows the one the answer marks anew
+// (browser/e2e/optionMorph_e2e_test.go, movedSelected).
+test("selected attributes are defaults: written on kept options, an untouched select follows", () => {
   const options = (chosen) => ["a", "b", "c"].map((v) => h("option", v === chosen ? { value: v, selected: "" } : { value: v }, v));
   const changed = h("select", {}, options("a"));
   const untouched = h("select", {}, options("a"));
@@ -388,8 +391,61 @@ test("selected attributes are defaults: a select the visitor changed keeps its c
   update(h("select", {}, options("c")), h("select", {}, options("c")));
   same([...changed.childNodes, ...untouched.childNodes], kept);
   assert.equal(changed.childNodes[2].getAttribute("selected"), "", "the default moved");
-  assert.equal(changed.value, "b");
+  assert.equal(changed.childNodes[1].selected, true, "the visitor's choice is not written");
   assert.equal(untouched.value, "c");
+});
+
+// The answer's select is parsed on its own: the parser selects its first
+// option when none carries selected. What Chrome then shows is in
+// browser/e2e/optionMorph_e2e_test.go.
+test("an option added to a select does not arrive selected by the parser, unless it carries selected", () => {
+  const keyed = (name, props = {}) => h("option", { value: name, "data-templstack-key": name, ...props }, name);
+  const select = h("select", {}, h("optgroup", { id: "g" }, keyed("dory")));
+  const { update } = page(select);
+  const [dory] = select.options;
+  dory.selected = true; // the visitor's choice
+  const [added, grouped, marked] = [keyed("added"), keyed("grouped"), keyed("marked", { selected: "" })];
+  for (const option of [added, grouped]) option.parserSelects();
+  update(h("select", {}, h("optgroup", { id: "new" }, grouped), h("optgroup", { id: "g" }, added, keyed("dory"), marked)));
+  same(select.options, [grouped, added, dory, marked]);
+  assert.deepEqual(select.options.map((o) => o.selected), [false, false, true, true]);
+  for (const option of [added, grouped]) {
+    assert.equal(option.getAttribute("selected"), null);
+    option.setAttribute("selected", "");
+    assert.equal(option.selected, true, "a later answer's selected still counts: the option is not dirty");
+  }
+});
+
+// The browser then shows the first enabled option; the fake shows none.
+test("the unmarked option a select shows is deselected unless it was chosen, and carries no mark after", () => {
+  const options = () => ["a", "b"].map((v) => h("option", { value: v }, v));
+  const [untouched, chosen] = [h("select", {}, options()), h("select", {}, options())];
+  const { update } = page(untouched, chosen);
+  untouched.options[1].parserSelects();
+  chosen.options[1].selected = true;
+  update(h("select", {}, options()), h("select", {}, options()));
+  assert.deepEqual([untouched, chosen].map((s) => s.options.map((o) => o.selected)), [[false, false], [false, true]]);
+  assert.deepEqual([...untouched.options, ...chosen.options].map((o) => o.getAttribute("selected")), [null, null, null, null]);
+});
+
+test("the chosen option removed: the marked one is selected, also when it was chosen before", () => {
+  const option = (v, props = {}) => h("option", { value: v, "data-templstack-key": v, ...props }, v);
+  const select = h("select", {}, option("a"), option("b", { selected: "" }), option("dory"));
+  const { update } = page(select);
+  const [, marked, dory] = select.options;
+  marked.selected = false; // chosen before: dirty
+  dory.selected = true;
+  update(h("select", {}, option("a"), option("b", { selected: "" })));
+  assert.deepEqual(select.options.map((o) => o.selected), [false, true]);
+  assert.equal(marked.getAttribute("selected"), "");
+});
+
+test("a select the answer adds keeps what the parser selected", () => {
+  const first = h("option", { value: "a" }, "a");
+  first.parserSelects();
+  const { update } = page();
+  update(h("select", {}, first, h("option", { value: "b" }, "b")));
+  assert.equal(first.selected, true);
 });
 
 test("a radio group keeps the visitor's choice when the answer keeps its defaults", () => {

@@ -17,14 +17,14 @@ const settle = async () => {
 };
 
 // optIn makes the page on screen and every page parsed later carry the
-// attribute on html.
-const optIn = (s) => {
-  s.doc.documentElement.setAttribute("data-templstack-transition", "");
+// attribute on html, with value.
+const optIn = (s, value = "") => {
+  s.doc.documentElement.setAttribute("data-templstack-transition", value);
   const parse = globalThis.DOMParser;
   globalThis.DOMParser = class {
     parseFromString(text) {
       const doc = new parse().parseFromString(text);
-      doc.documentElement.setAttribute("data-templstack-transition", "");
+      doc.documentElement.setAttribute("data-templstack-transition", value);
       return doc;
     }
   };
@@ -80,9 +80,9 @@ const drivers = [
 
 // typesOf runs the moves in turn, from the document load of path, and returns
 // the types of each transition.
-const typesOf = async (t, driver, moves, answer, path) => {
+const typesOf = async (t, driver, moves, answer, path, mark = "") => {
   const s = await driver.setup(t, answer, path);
-  optIn(s);
+  optIn(s, mark);
   const calls = withTransitions(s.doc);
   for (const move of moves) {
     move(s);
@@ -102,6 +102,25 @@ for (const driver of drivers) {
     const { s, types } = await typesOf(t, driver, [(s) => follow(s, "/a?page=2"), (s) => follow(s, "/b"), (s) => follow(s, "/b?page=2#x")]);
     assert.deepEqual(types, [same, ["forward"], same]);
     assert.equal(s.doc.body.getAttribute("class"), "/b");
+  });
+
+  // The value paths: a navigation within one path starts no transition at
+  // all (the page is swapped at once); another path is animated as ever.
+  test(`${name}: with the value paths a navigation within one path starts no transition`, async (t) => {
+    const moves = [(s) => follow(s, "/a?page=2"), back, forward, (s) => follow(s, "/b"), (s) => follow(s, "/b?page=2"), (s) => jump(s, -2)];
+    const { s, types } = await typesOf(t, driver, moves, undefined, undefined, " Paths ");
+    assert.deepEqual(types, [["forward"], ["back"]], "only the two moves between /a and /b");
+    assert.equal(s.doc.body.getAttribute("class"), "/a", "the pages within one path were shown all the same");
+  });
+
+  test(`${name}: with the value paths a GET form to the path and a redirect back to it start none`, async (t) => {
+    const answer = (r) => {
+      const { pathname } = new URL(r.url);
+      return pathname === "/save" ? [204, "", "", "", { "X-Templstack-Redirect": "/a?saved=1" }] : [200, "text/html", pathname];
+    };
+    const { s, types } = await typesOf(t, driver, [(s) => search(s, "/a"), (s) => follow(s, "/save"), (s) => search(s, "/c")], answer, undefined, "paths");
+    assert.deepEqual(types, [["forward"]], "only the form to another path");
+    assert.equal(s.doc.body.getAttribute("class"), "/c");
   });
 
   test(`${name}: a GET form to the path on screen is typed same`, async (t) => {

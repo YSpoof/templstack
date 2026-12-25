@@ -8,6 +8,8 @@ import { call, elementNode, firstChild, get, getAttribute, has, localName, nextS
 import { keepsWhole } from "./keep.js";
 
 const transitionAttribute = "data-templstack-transition";
+// fragmentNode is the nodeType of a shadow root (a DocumentFragment).
+const fragmentNode = 11;
 
 /**
  * transitionTypes are the types a transition carries, which CSS selects with
@@ -23,16 +25,34 @@ export const transitionTypes = ["forward", "back", "same", "shard"];
  * of them wins. For a shard's update (shard true) the html element cannot
  * turn it on: a page-wide setting does not animate every shard; its "off"
  * still counts. The rule's cases: browser/testdata/transitions.json.
+ * The value "paths" (any case) is "off" for a navigation within the path on
+ * screen (same) and a value as any other for the rest: stilled in CSS, such
+ * a transition would still have the browser capture both states, a moment
+ * in which the page takes no pointer.
+ * With root, the html element, which a navigation gives: the walk goes on
+ * from a shadow root to its host, as a link's other attributes are read
+ * (prefetch.js closestAcross); and an element no longer in the document (a
+ * link its own handler took away with the menu it stood in), which has no
+ * html element above it, leaves the decision to root after its own marks and
+ * those left above it, as a navigation without a link does.
  */
-export const optedIn = (element, { shard = false } = {}) => {
+export const optedIn = (element, { shard = false, root = null, same = false } = {}) => {
   let on = false;
-  for (let el = element; el !== null && nodeType(el) === elementNode; el = parentNode(el)) {
+  let top = null;
+  const above = (el) => {
+    const up = parentNode(el);
+    return root !== null && up !== null && nodeType(up) === fragmentNode && has(up, "host") ? get(up, "host") : up;
+  };
+  for (let el = element; el !== null && nodeType(el) === elementNode; el = above(el)) {
+    top = el;
     const value = getAttribute(el, transitionAttribute);
     if (value === null) continue;
-    if (value.trim().toLowerCase() === "off") return false;
+    const word = value.trim().toLowerCase();
+    if (word === "off" || (same && word === "paths")) return false;
     if (!shard || localName(el) !== "html") on = true;
   }
-  return on;
+  if (root === null || top === root) return on;
+  return optedIn(root, { shard, same }) || (on && getAttribute(root, transitionAttribute) === null);
 };
 
 /**
@@ -93,7 +113,8 @@ const nameKept = (kept) => {
  * runs once, whoever calls it.
  */
 export const aroundSwap = (document, swap, { type, same = false, decidedBy, kept = [], skip = false }) => {
-  if (skip || decidedBy === null || !optedIn(decidedBy, { shard: type === "shard" }) || !canAnimate(document)) {
+  const root = type === "shard" ? null : get(document, "documentElement");
+  if (skip || decidedBy === null || !optedIn(decidedBy, { shard: type === "shard", root, same }) || !canAnimate(document)) {
     swap();
     return undefined;
   }

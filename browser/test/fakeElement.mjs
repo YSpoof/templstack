@@ -70,6 +70,14 @@ export class Element extends Node {
   }
 
   /**
+   * parserSelects selects an option as the HTML parser's reset of a select
+   * without a selected option does: no attribute, and the option not dirty.
+   */
+  parserSelects() {
+    this.#selected = true;
+  }
+
+  /**
    * attachShadow gives the element a shadow root; shadowRoot shows an open
    * one only, as in browsers.
    */

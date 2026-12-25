@@ -6,15 +6,26 @@
 //
 // After morph every node's type, name, attributes, text and comment data
 // equal the new content's, except the live state of form controls (value,
-// checked, selected, the selection are never written: HTML's dirty flags
-// decide whether a changed default shows), liveAttributes, and the style
-// attribute of an element with a Style marker, whose new declarations go to
-// its style object instead (style.js).
+// checked, selected, the selection are not written, but for the one case
+// below: HTML's dirty flags decide whether a changed default shows),
+// liveAttributes, and the style attribute of an element with a Style marker,
+// whose new declarations go to its style object instead (style.js).
+//
+// A select shows the visitor's choice, else what the server's page would. The
+// browser decides which from the selected attributes, so some are written
+// though they do not differ from the answer's: set and removed on an option
+// about to enter, whose selection only the parser made (unselect); toggled on
+// the option shown where it is not the last marked one, which deselects it
+// unless it was chosen (settle, isClean, which disables it meanwhile); and
+// written anew on the last marked option when no choice is left. The selected
+// property is written in that last case only, on a marked option the visitor
+// had chosen before, which its attribute no longer moves: the one live state
+// this module writes.
 
 import { forgetMark, ownsMark } from "./current.js";
 import { keepElements, keyOf } from "./keep.js";
 import { answerStyle, forgetAnswer, styled } from "./style.js";
-import { attributeList, elementNode, firstChild, get, getAttribute, getAttributeNS, htmlNamespace, insertBefore, localName, moveBefore, nextSibling, nodeType, removeAttributeNS, removeChild, setAttributeNS, textNode } from "./dom.js";
+import { attributeList, call, elementNode, firstChild, get, getAttribute, getAttributeNS, hasAttribute, htmlNamespace, insertBefore, localName, moveBefore, nextSibling, nodeType, parentNode, removeAttribute, removeAttributeNS, removeChild, set, setAttribute, setAttributeNS, textNode } from "./dom.js";
 
 /**
  * liveAttributes are, per HTML element name, the attribute the browser
@@ -211,7 +222,88 @@ const update = (old, next, options) => {
     return;
   }
   syncAttributes(old, next, options.token);
-  morph(old, null, null, Array.from(get(next, "childNodes")), options);
+  const nodes = Array.from(get(next, "childNodes"));
+  if (localName(old) === "select" && isHtml(old)) morphSelect(old, old, null, null, nodes, options);
+  else morphChildren(old, null, null, nodes, options);
+};
+
+/**
+ * selectAround returns the HTML select that parent is or stands in, or null.
+ */
+const selectAround = (parent) => {
+  const select = nodeType(parent) === elementNode ? call(parent, "closest", "select") : null;
+  return select !== null && isHtml(select) ? select : null;
+};
+
+/**
+ * optionsIn returns the HTML options that node is or holds, those inside it
+ * that match selector.
+ */
+const optionsIn = (node, selector = "option") => (nodeType(node) === elementNode ? [node, ...call(node, "querySelectorAll", selector)].filter((el) => localName(el) === "option" && isHtml(el)) : []);
+
+/**
+ * unselect takes node, of the answer, out of the select it was parsed in
+ * and ends the selection of its options that carry no selected attribute:
+ * the parser selects the first option of a select where none carries it.
+ * Setting and removing the attribute does it and, unlike a write of the
+ * property, leaves the option clean: a later answer's selected counts. It
+ * must be out of that select, which would select an option again.
+ */
+const unselect = (node) => {
+  const from = parentNode(node);
+  if (from !== null) removeChild(from, node);
+  for (const option of optionsIn(node)) {
+    if (!get(option, "selected") || hasAttribute(option, "selected")) continue;
+    setAttribute(option, "selected", "");
+    removeAttribute(option, "selected");
+  }
+};
+
+/**
+ * isClean reports whether option, the one its select shows, was chosen by
+ * neither the visitor nor a script: then it follows its selected attribute,
+ * and removing that deselects it. It is disabled meanwhile, or the browser,
+ * which then shows the first enabled option, could select it again. Its
+ * attributes end as they were.
+ */
+const isClean = (option) => {
+  const [mark, disabled] = ["selected", "disabled"].map((name) => getAttribute(option, name));
+  if (disabled === null) setAttribute(option, "disabled", "");
+  if (mark === null) setAttribute(option, "selected", "");
+  removeAttribute(option, "selected");
+  const clean = !get(option, "selected");
+  if (mark !== null) setAttribute(option, "selected", mark);
+  if (disabled === null) removeAttribute(option, "disabled");
+  return clean;
+};
+
+/**
+ * settle has the single select show, once its options are the answer's, what
+ * a page loaded now would, unless the visitor's choice is still there.
+ * choice is the option it showed before. Without a marked option, the shown
+ * one is marked and unmarked: the browser then deselects a clean one
+ * (isClean) and shows the first enabled one, and leaves a chosen one (dirty)
+ * alone. With marked options, a page shows the last: it is marked anew when
+ * choice was removed or lost its selection with its mark, or another option
+ * is shown that is clean. A marked one the visitor chose earlier is dirty
+ * and does not follow its mark: it is selected.
+ */
+const settle = (select, choice) => {
+  const marked = optionsIn(select, "option[selected]").at(-1);
+  const [shown] = get(select, "selectedOptions");
+  if (marked === undefined) {
+    if (shown === undefined) return;
+    setAttribute(shown, "selected", "");
+    removeAttribute(shown, "selected");
+    return;
+  }
+  if (shown === marked) return;
+  const removed = choice !== undefined && !call(select, "contains", choice);
+  if (!removed && (shown === undefined ? choice === undefined : !isClean(shown))) return;
+  const value = getAttribute(marked, "selected");
+  removeAttribute(marked, "selected");
+  setAttribute(marked, "selected", value);
+  if (!get(marked, "selected")) set(marked, "selected", true);
 };
 
 /**
@@ -225,9 +317,44 @@ const update = (old, next, options) => {
  * against which the answer's marks are verified. options.opaque(node), when
  * given, returns the node that ends an opaque range that node starts, or
  * undefined: the nodes between them are neither compared, removed nor
- * moved (a block's rows, blockRows.js).
+ * moved (a block's rows, blockRows.js). When parent is or stands in a
+ * select, that is settled at the end, unless a signal writes it: its binding
+ * lives on, outside the nodes, and shows an option no mark tells. A bound
+ * select among the nodes is bound anew after the morph.
  */
 export const morph = (parent, start, end, nodes, options = {}) => {
+  const select = selectAround(parent);
+  if (select === null || signalWrites(select)) morphChildren(parent, start, end, nodes, options);
+  else morphSelect(select, parent, start, end, nodes, options);
+};
+
+/**
+ * signalWrites reports whether select has a two-way binding (model.js) or a
+ * reactive value (bind.js), whose attribute the server writes too.
+ */
+const signalWrites = (select) => hasAttribute(select, "data-ts-model") || hasAttribute(select, "value");
+
+/**
+ * morphSelect is morphChildren for parent, select or an element inside it,
+ * and settles select.
+ */
+const morphSelect = (select, parent, start, end, nodes, options) => {
+  const single = !hasAttribute(select, "multiple");
+  const choice = single ? get(select, "selectedOptions")[0] : undefined;
+  morphChildren(parent, start, end, nodes, options);
+  if (single) settle(select, choice);
+};
+
+/**
+ * morphChildren is morph without settling the select. In a select, an old
+ * node with a chosen option is removed last, so that the browser then
+ * selects among the answer's options. It is first moved behind the others,
+ * where its option wins under both rules for two selected options meeting:
+ * browsers and web-platform-tests keep the one inserted, the HTML standard's
+ * text the last in the tree (whatwg/html#13461). A marked option inserted
+ * above the choice, and a kept choice moved up, rely on the former.
+ */
+const morphChildren = (parent, start, end, nodes, options) => {
   const first = () => (start === null ? firstChild(parent) : nextSibling(start));
   const olds = [];
   for (let node = first(); node !== end; node = after(node, options)) olds.push(node);
@@ -236,11 +363,20 @@ export const morph = (parent, start, end, nodes, options = {}) => {
   const kept = pair(olds, nodes, keyed);
   const whole = keepElements(olds, nodes, kept, keyed, options); // data-templstack-keep
   const keeping = new Set(kept);
-  for (const old of olds) if (!keeping.has(old)) removeChild(parent, old);
+  const select = selectAround(parent);
+  const chosen = [];
+  for (const old of olds) {
+    if (keeping.has(old)) continue;
+    if (select !== null && optionsIn(old).some((option) => get(option, "selected"))) {
+      chosen.push(old);
+      insertBefore(parent, old, end);
+    } else removeChild(parent, old);
+  }
   let at = first();
   nodes.forEach((node, i) => {
     const old = kept[i];
     if (old === null) {
+      if (select !== null) unselect(node);
       insertBefore(parent, node, at);
       return;
     }
@@ -248,4 +384,5 @@ export const morph = (parent, start, end, nodes, options = {}) => {
     else moveBefore(parent, old, at);
     if (!whole.has(i)) update(old, node, options);
   });
+  for (const old of chosen) removeChild(parent, old);
 };
