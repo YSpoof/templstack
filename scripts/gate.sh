@@ -9,8 +9,9 @@
 #   test  scripts/test.sh: format, syntax, the Node suite, vet, the Go tests
 #   race  the packages with concurrent code, again under the race detector
 #   e2e   scripts/e2e.sh without the tests named Differ
-#   diff  the tests named Differ (the differential test of internal/differ,
-#         every tree; a view check of examples/resources bears the name too)
+#   diff  the tests named Differ, two packages at once (the differential test
+#         of internal/differ, every tree; a view check of examples/resources
+#         bears the name too)
 #
 # GATE_LOGS is the directory of the logs (default .templstack/gate). The caps
 # of capped.sh apply (CAP_CPU, CAP_TIMEOUT: here 3600 s for each command).
@@ -21,7 +22,7 @@ mkdir -p "$logs"
 export CAP_TIMEOUT="${CAP_TIMEOUT:-3600}"
 # The steps choose their own packages: what the caller's shell holds for
 # scripts/test.sh and scripts/e2e.sh must not narrow the check.
-unset PKGS GO_ONLY
+unset PKGS GO_ONLY E2E_P
 
 gen() {
 	CAP_MEM=4G scripts/capped.sh go run ./cmd/templstack generate ./examples internal/integration \
@@ -66,7 +67,7 @@ for step in "$@"; do
 	test) scripts/test.sh -count=1 -timeout=40m ;;
 	race) GO_ONLY=1 PKGS="./ui/... ./rx/... ./internal/render/..." scripts/test.sh -race -count=1 -timeout=50m ;;
 	e2e) scripts/e2e.sh -skip Differ -count=1 -timeout=50m ;;
-	diff) TEMPLSTACK_DIFF=1 PKGS=$(differPackages) scripts/e2e.sh -run Differ -count=1 -timeout=40m -v ;;
+	diff) TEMPLSTACK_DIFF=1 E2E_P=2 PKGS=$(differPackages) scripts/e2e.sh -run Differ -count=1 -timeout=40m -v ;;
 	esac >"$logs/$step.log" 2>&1 || code=$?
 	[ "$code" -eq 0 ] || failed=1
 	echo "$step=$code $(($(date +%s) - begin))s"

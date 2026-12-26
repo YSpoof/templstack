@@ -5,95 +5,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
-import { captureErrors, start } from "./testStart.mjs";
-import { comment, h, makeDocument, testToken } from "./fakeDom.mjs";
-import { parsing } from "./blockFake.mjs";
+import { kinds, page, row } from "./rowEffectFake.mjs";
 import { computed, liveEffects, signal } from "../reactive.js";
 import { peek } from "../expr.js";
 
-const rowType = "{Base:i,ID:t}";
-const row = (ID, Base) => ({ Base, ID });
-/** data is the row p as a marker carries it. */
-const data = (p) => ({ Base: String(p.Base), ID: p.ID });
-
-/** sum is the value the rows' Effects watch, unless a test gives another. */
-const sum = (p, picks) => p.Base + picks.get();
-
-/**
- * table is the page's table; its Effects add ROW:VALUE to calls, then give
- * then(p, picks). With beside, each row has a second Effect, which watches
- * beside(p) and adds ROW+:VALUE.
- */
-const table = (calls, watched, then, beside) => ({
-  a: [
-    // a.0: keyed rows, each with a State shown, an Effect that sets it to
-    // Base + picks, and radio buttons bound to it.
-    [
-      (rows, picks) => (b) => {
-        let o = b.list();
-        for (const p of rows.get()) {
-          b.row(o.length, p.ID);
-          const shown = b.state("t", "2");
-          o += `<li data-templstack-key="${b.esc(p.ID)}">${b.effect("a.1", "a.2", [p, picks], [p, picks, shown])}${beside === null ? "" : b.effect("a.4", "a.5", [p], [p])}`;
-          for (const v of ["1", "2", "3", "4"]) o += `<input type="radio" name="${b.esc(p.ID)}"${b.bind("group", shown, v, "")}>`;
-          o += `${b.text("a.3", [shown])}</li>`;
-          b.rowEnd(o.length);
-        }
-        return o + b.listEnd();
-      },
-      [`s[${rowType}]`, "si"],
-    ],
-    [watched, [rowType, "si"]],
-    [
-      (p, picks, shown) => (v) => {
-        calls.push(`${p.ID}${p.Base}:${v}`);
-        shown.set(String(v));
-        return then(p, picks);
-      },
-      [rowType, "si", "st"],
-    ],
-    [(shown) => shown.get(), ["st"]],
-    [beside, [rowType]],
-    [(p) => (v) => calls.push(`${p.ID}${p.Base}+:${v}`), [rowType]],
-  ],
-});
-
-/**
- * page is a page with the rows a and b, both of Base 2, and picks 0, whose
- * State starts at 2. With rendered, the block has rendered every row once in
- * the browser, so that the rows' Effects are younger than the block's.
- */
-const page = async (t, rendered, { watched = sum, then = () => {}, beside = null } = {}) => {
-  const errors = captureErrors(t);
-  const calls = [];
-  const rows = [row("a", 2n), row("b", 2n)];
-  const json = [1, `[${rowType}]`, rows.map(data)];
-  const picks = [2, "i", "0"];
-  const nodes = rows.map((p, i) => {
-    const shown = [3 + i, "t", "2"];
-    const radios = ["1", "2", "3", "4"].map((v) => h("input", { type: "radio", name: p.ID, value: v, ...(v === "2" ? { checked: "" } : {}), "data-ts-model": JSON.stringify([shown, v]) }));
-    return h("li", { "data-templstack-key": p.ID }, comment(`ts! a.1 a.2 ${JSON.stringify([[data(p), picks], [data(p), picks, shown]])}`), ...(beside === null ? [] : [comment(`ts! a.4 a.5 ${JSON.stringify([[data(p)], [data(p)]])}`)]), ...radios, comment(`ts$ a.3 ${JSON.stringify([shown])}`), "2", comment("/ts$"));
-  });
-  const list = h("ul", {}, comment(`ts% a.0 ${JSON.stringify([json, picks])}`), comment(`ts%r ${testToken} `), ...nodes, comment(`/ts%r ${testToken}`), comment("/ts% [3,4]"));
-  const doc = makeDocument(h("html", {}, h("body", {}, list)));
-  parsing(doc);
-  const owner = start(doc, table(calls, watched, then, beside));
-  const signals = { rows: owner.signals.get("1"), picks: owner.signals.get("2") };
-  if (rendered) {
-    signals.rows.set([row("a", 1n), row("b", 1n)]);
-    await settle();
-    signals.rows.set(rows);
-    await settle();
-  }
-  assert.deepEqual(errors, []);
-  assert.deepEqual(calls, []);
-  /** shown is what each row shows: its text, and the value of its checked button. */
-  const shown = () => list.querySelectorAll("li").map((li) => `${li.textContent}/${li.querySelectorAll("input").filter((el) => el.checked).map((el) => el.value)}`);
-  assert.deepEqual(shown(), ["2/2", "2/2"]);
-  return { ...signals, owner, calls, errors, shown };
-};
-
-for (const [when, rendered] of [["bound from the server's markup", false], ["bound from the block's render", true]]) {
+for (const [when, rendered] of kinds) {
   test(`${when}: a change of the row's data alone calls nothing, and its State stays`, async (t) => {
     const { rows, calls, errors, shown } = await page(t, rendered);
     rows.set([row("a", 1n), row("b", 2n)]);

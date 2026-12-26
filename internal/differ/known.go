@@ -61,7 +61,8 @@ var knownDifferences = map[string]known{
 	// shards.go) and writes the count as its button's key and text. The
 	// browser run renders it once more on the server: the development
 	// check's GET after the first view navigation to a route
-	// (navigateCheck.js). With the count read as N, the regions are equal.
+	// (navigateCheck.js), which the run waits for (run.go). With the count
+	// read as N, the regions are equal.
 	"refs /{$}": {why: "the loader shard writes the count of its renders, and the browser run's development check renders the page once more on the server", reads: []reading{renders, {regexp.MustCompile(`(<button[^>]*? data-templstack-key=")[0-9]+("[^>]*>Load</button>)`), "${1}N${2}"}}},
 	// The page places an island whose content the server renders and which
 	// counts its server renders (the stamp and the ticker of

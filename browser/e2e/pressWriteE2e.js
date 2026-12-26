@@ -42,6 +42,22 @@
         return `${above}<div${on(1, "second")}>${button}</div>`;
       case "innerStill":
         return `<div${on(1, "second")}>${button}</div><p>${typed}</p>`;
+      case "rows":
+      case "rowsDebounced":
+      case "rowsChange":
+      case "rowsFocusout": {
+        // The pick is the rows' order, which the test writes by itself: a
+        // handler that wrote it would make the field's waiting write first.
+        e2eWrite.pick = pick;
+        const option = kind === "rowsDebounced" ? "debounce:20000" : "lazy";
+        let o = `<ul>${b.list()}`;
+        for (const key of (pick.get() || "abc").replace("!", "")) {
+          b.row(o.length, key);
+          o += `<li data-templstack-key="${key}"><input${key === "c" ? ` id="field"${b.bind("value", s, "", option)}` : ""}></li>`;
+          b.rowEnd(o.length);
+        }
+        return `${o}${b.listEnd()}</ul>`;
+      }
     }
     return above + button;
   }, ["st", "st", "t", "sb"]],

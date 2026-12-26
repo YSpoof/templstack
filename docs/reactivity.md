@@ -243,15 +243,60 @@ writes the source:
 
 Do not declare that value with `Derived` in the row: each render of the block
 makes a new one, so the row counts as changed and is bound anew at every
-render, which restarts its `on.Interval`, `on.Visible` and `ui.After`.
+render, which restarts its `on.Interval` and `on.Visible`.
 
 Where the call owed to a row bound anew is still lost, or made by the data
 alone: a row whose element is replaced instead of kept; a conditional text
 before the `@Effect` that shifts its place (put the effect first in the keyed
 element); rows without keys that shift; one component called twice behind a
 condition; a signal set and set back in the update that changes the row's
-data. An `apply` that is awaiting a call when its row is bound anew stops at
-that await: what it would have set afterwards is not set.
+data.
+
+When a keyed row that the browser renders one by one
+([structure](structure.md#rows-rendered-one-by-one)) is bound anew, an `apply`
+of it that is awaiting (a procedure call, a stream, `ui.CopyText`, a resource)
+runs to its end, with the data it started with, as a handler does: nothing is
+called or requested again for it, a stream goes on, and its `ui.After` timers,
+pending or started later, run. A call owed meanwhile waits for that end, so an
+open stream holds it back until the stream ends, as in an effect outside a row.
+When the row is gone (removed, or its block, shard or page part released), the
+`apply` stops at that await without an error report, and its stream and timers
+end.
+
+Everywhere else in a block a render that binds the effect anew stops its
+`apply` in the same way: outside rows (a panel of a `switch` that closes), and
+in rows without keys or whose keys repeat, also when the row stays. So it does
+in a keyed row whose element is replaced, whose `@Effect` a conditional text
+before it shifts, or whose markup the parser moves (a `<tr>` without its
+`<tbody>`). A closed panel's stream is aborted, but a procedure call it awaits
+is not: the first call of the panel shown in its place waits for that answer (30
+seconds at most by default, `docs/timelimits.md`).
+
+The rows of these loops are not rendered one by one, keyed or not, so a render
+of the block stops the `apply` of each, unless the loop stands inside a keyed
+row that is (below):
+
+- a row that is not one element, or one call without children of a component
+  of the package whose body is one element: two elements, text beside the
+  element, an `if` around it (`{{ }}` declarations before it are fine);
+- a row after which templ writes a space: an inline one (`<a>`, `<span>`,
+  `<button>`) when text or something inline follows the loop, a component call
+  when text follows it;
+- a loop in a component that the block calls, in the children it gives to a
+  call, or inside another `for`;
+- a `for` that does not range over a slice: over an int, with a condition, or
+  with three clauses.
+
+Inside one keyed row an effect is still found by its place, so an `apply` may
+go on for another one:
+
+- Two branches with the same component in the same element
+  (`if p.Done { @Note("a") } else { @Note("b") }`): when the branch flips, the
+  closed one's timer still fires, and its open stream goes on and holds back
+  the other's call. Give the branches different elements or components.
+- A `for` without keys inside the keyed row: its effects belong to the outer
+  row. When the first of two inner rows is removed, its `apply` goes on and the
+  one of the second stops. Key the inner rows.
 
 Within one update (`browser/reactive.js`): all texts, attributes, toggles and
 fields are current before any function runs. Functions run in document order.

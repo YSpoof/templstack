@@ -13,7 +13,7 @@ import { afterBindings, isNotYet, outdated, runLimit, running, sameValue, untrac
 import { liveEntry, own, payloadScope, reference, resolve } from "./wire.js";
 import { check } from "./wireValues.js";
 import { reportSkipped } from "./signalTable.js";
-import { timersOf } from "./device.js";
+import { moveKeys, timersOf } from "./device.js";
 
 /**
  * noStartValue stands for an effect's value before one has computed; it
@@ -41,23 +41,86 @@ const decodePairs = (computeRef, applyRef, text, ctx) => {
  * and the morph keeps the comment. handOver() gives what the new effect goes
  * on from: owed, whether a source of the old one's value changed since its
  * function was last asked, a change that would be lost with it; seen, the
- * value the function last saw; the count of its own calls; and under, the
- * promise of a call still awaited, or null. The comment is matched as the
+ * value the function last saw; the count of its own calls; under, the
+ * promise of a call still awaited, or null; and life, the function's
+ * (lifeOf), or null when it is over or ends with the old binding: it goes on
+ * only in the same keyed row (sameRow).
+ * The comment is matched as the
  * morph matches it: among rows without a key that shift, an effect may go on
  * from a neighbour's value, when something that one read changed too.
  */
 const bound = new WeakMap();
 
 /**
+ * lifeOf returns the life of an effect's function: what it awaits (a
+ * procedure's call or stream, procedure.js; a browser call, device.js
+ * awaitRun) and its timers last as long. It is an owner of their cleanups
+ * that ends with part, the owner the effect is bound in: a row, or another
+ * part of the page. The effect bound anew in the same keyed row moves it to
+ * its own owner (bindIn), so that a call still awaited runs to its end, with
+ * the captures it started with, and a pending timer fires, for as long as
+ * the row stays. The render disposes the old owner and binds the new one in one go:
+ * no code that awaits sees the life ended between, and the cleanups, which
+ * cannot tell before the render is over, wait for a microtask. Once they
+ * ran it is over for good. wrote() is told what the function writes, by
+ * whichever binding's captures.
+ */
+const lifeOf = () => {
+  const cleanups = new Set();
+  const end = () => {
+    if (!life.part.disposed) return;
+    life.ended = true;
+    for (const fn of cleanups) fn();
+    cleanups.clear();
+  };
+  const life = {
+    part: null,
+    wrote: null,
+    ended: false,
+    get disposed() {
+      return life.part.disposed;
+    },
+    onDispose(fn) {
+      if (life.disposed) fn();
+      else cleanups.add(fn);
+      return () => cleanups.delete(fn);
+    },
+    bindIn(part) {
+      if (life.part !== null) moveKeys(life.part, part);
+      life.part = part;
+      part.onDispose(() => {
+        if (cleanups.size > 0) queueMicrotask(end);
+      });
+    },
+  };
+  // ui.After finds the function's timers on each run.
+  life.timers = timersOf(life);
+  return life;
+};
+
+/**
+ * rowOf returns the keyed row ctx's owner binds (blockRows.js keyedRow), or
+ * null: outside such a row, also in a shard or a block inside it.
+ */
+const rowOf = (ctx) => (ctx.row?.owner === ctx.owner ? ctx.row : null);
+
+/**
+ * sameRow reports whether two rows of rowOf are one: the same key, shown by
+ * the same element. Elsewhere the comment an effect is bound at tells only a
+ * place, where a render may show another component's effect.
+ */
+const sameRow = (a, b) => a !== null && b !== null && a.node === b.node && a.key === b.key;
+
+/**
  * takeOver returns what the effect bound at anchor before hands over to the
- * one of the references refs bound there now, or null. Only a render of a
+ * one of the references refs bound there now, in row, or null. Only a render of a
  * block in the browser (live) goes on from it: what a shard's answer or a
  * page shows is the server's, the start of its effects.
  */
-const takeOver = (anchor, refs, live) => {
+const takeOver = (anchor, refs, live, row) => {
   const last = bound.get(anchor);
   bound.delete(anchor);
-  return live && last?.refs === refs ? last.handOver() : null;
+  return live && last?.refs === refs ? last.handOver(row) : null;
 };
 
 export const bindEffect = (anchor, spec, ctx) => {
@@ -67,7 +130,8 @@ export const bindEffect = (anchor, spec, ctx) => {
     const text = spec.slice(computeRef.length + applyRef.length + 2);
     const live = text.startsWith("@");
     const refs = `${computeRef} ${applyRef}`;
-    const last = takeOver(anchor, refs, live);
+    const row = rowOf(ctx);
+    const last = takeOver(anchor, refs, live, row);
     const owed = last?.owed ? last : null;
     const [[compute, computeCaptures], [makeApply, applyCaptures]] = live ? liveEntry(ctx, refs, text).pairs : decodePairs(computeRef, applyRef, text, ctx);
     // The function's signal captures are its own: their writes are recorded
@@ -90,20 +154,27 @@ export const bindEffect = (anchor, spec, ctx) => {
         return isNotYet(error);
       }
     };
-    const ownCapture = (capture) =>
-      typeof capture?.set === "function" && typeof capture?.get === "function"
-        ? {
-            get: () => capture.get(),
-            set: (next) => {
-              capture.set(next);
-              ownWrite = changesValue();
-            },
-            optimistic: (next, run) => {
-              capture.optimistic(next, run);
-              ownWrite = changesValue();
-            },
-          }
-        : capture;
+    // In a keyed row bound anew, the function that still awaits a call from
+    // before goes on, and writes for this effect.
+    const life = last?.life ?? lifeOf();
+    life.bindIn(ctx.owner);
+    life.wrote = () => (ownWrite = changesValue());
+    const ownCapture = (capture) => {
+      // A procedure's calls and streams stop the function when its life ends.
+      if (typeof capture?.forLife === "function") return capture.forLife(life);
+      if (typeof capture?.set !== "function" || typeof capture?.get !== "function") return capture;
+      return {
+        get: () => capture.get(),
+        set: (next) => {
+          capture.set(next);
+          life.wrote();
+        },
+        optimistic: (next, run) => {
+          capture.optimistic(next, run);
+          life.wrote();
+        },
+      };
+    };
     const apply = makeApply(...applyCaptures.map(ownCapture));
     check(typeof apply === "function", "apply expression did not give a function");
 
@@ -133,16 +204,14 @@ export const bindEffect = (anchor, spec, ctx) => {
     // in a row on, the effect is slowed to one call per second, said once,
     // until a call makes no own change. Whatever the guard does, the latest
     // value is always handled: a later call is always scheduled for it.
-    // An effect that is owed a change goes on with the count.
-    let { madeOwnChange, ownCalls, slowed, lastCallAt } = owed ?? { madeOwnChange: false, ownCalls: 0, slowed: false, lastCallAt: -Infinity };
+    // An effect bound anew goes on with the count.
+    let { madeOwnChange, ownCalls, slowed, lastCallAt } = last ?? { madeOwnChange: false, ownCalls: 0, slowed: false, lastCallAt: -Infinity };
     let timer = null;
     // Registered before the effect: it is asked before it stops.
     ctx.owner.onDispose(() => {
       clearTimeout(timer);
       if (node !== null && outdated(node)) moved = true;
     });
-    // ui.After finds the effect's timers on each run.
-    const timers = timersOf(ctx.owner);
     /**
      * wait keeps the function from being called until the call promise is of
      * settles, this effect's or the one's bound here before, and then calls
@@ -190,7 +259,7 @@ export const bindEffect = (anchor, spec, ctx) => {
       const value = seen;
       busy = true;
       const result = withRun((run) => {
-        run.timers = timers;
+        run.timers = life.timers;
         // rx.Dispatch sends from the element the marker stands in, or from
         // its path at the start once an update removed it.
         run.target = parentNode(anchor);
@@ -246,7 +315,7 @@ export const bindEffect = (anchor, spec, ctx) => {
     );
     bound.set(anchor, {
       refs,
-      handOver: () => ({ owed: !first && moved, seen, madeOwnChange: madeOwnChange || ownWrite, ownCalls, slowed, lastCallAt, under }),
+      handOver: (next) => ({ owed: !first && moved, seen, madeOwnChange: madeOwnChange || ownWrite, ownCalls, slowed, lastCallAt, under, life: !life.ended && sameRow(row, next) ? life : null }),
     });
   } catch (error) {
     reportSkipped(`templstack: binding ${computeRef} skipped`, error);

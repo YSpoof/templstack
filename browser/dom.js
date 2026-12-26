@@ -153,9 +153,23 @@ export const moveBefore = (parent, node, ref) => {
       // Inserting below does what can be done.
     }
   }
-  insertBefore(parent, node, ref);
+  const outer = moving;
+  moving = true;
+  try {
+    insertBefore(parent, node, ref);
+  } finally {
+    moving = outer;
+  }
   return false;
 };
+let moving = false;
+
+/**
+ * isMoving reports whether moveBefore is inserting. A focused field in the
+ * node loses the focus and may tell change and blur then, though the visitor
+ * did not leave it.
+ */
+export const isMoving = () => moving;
 
 export const listen = (target, type, listener, options) => call(target, "addEventListener", type, listener, options);
 /** unlisten undoes listen: options with the same capture, or the listener stays. */

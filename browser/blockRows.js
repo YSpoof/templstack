@@ -55,6 +55,15 @@ const isComment = (node, data) => node !== undefined && node !== null && nodeTyp
 export const rowsRecord = (made, content) => ({ lists: [], misplaced: false, made, content, outside: createOwner(content.signals, content) });
 
 /**
+ * keyedRow returns ctx.row of the walk that binds the row node under owner:
+ * what tells an Effect bound there (effectMarker.js) that the row it was
+ * bound in before is this one, still shown by its element. null for a row
+ * without a key, or in a list where one repeats: such rows match by place,
+ * so an element may show another row now.
+ */
+const keyedRow = (owner, node, key) => (key === null ? null : { owner, node, key });
+
+/**
  * bindRows binds the list of rows that starts at the comment anchor, in a
  * walk of a block's region (ctx.rows, a record): each row under an owner of
  * its own. It returns the end comment, after which the walk goes on. Outside
@@ -84,9 +93,12 @@ export const bindRows = (anchor, ctx, walk, pass) => {
     record.misplaced = true;
     return undefined;
   }
+  const keys = nodes.map(keyOf);
+  const named = keys.filter((key) => key !== null);
+  const unique = new Set(named).size === named.length;
   const rows = nodes.map((node, i) => {
     const owner = createOwner(ctx.signals, record.content);
-    walk(node, nextSibling(node), { ...ctx, owner, rows: undefined, live: made?.[i].live ?? ctx.live }, pass);
+    walk(node, nextSibling(node), { ...ctx, owner, row: keyedRow(owner, node, unique ? keys[i] : null), rows: undefined, live: made?.[i].live ?? ctx.live }, pass);
     return { node, owner };
   });
   record.lists.push({ anchor, end, rows });
@@ -327,7 +339,7 @@ const show = (record, plans, settled, env) => {
     list.rows = next.map(({ row, old, kept, node }) => {
       if (kept) return old;
       const owner = createOwner(ctx.signals, record.content);
-      env.walk(node, nextSibling(node), { ...ctx, owner, rows: undefined, live: row.live });
+      env.walk(node, nextSibling(node), { ...ctx, owner, row: keyedRow(owner, node, keyOf(node) === row.key ? row.key : null), rows: undefined, live: row.live });
       return { node, owner, key: row.key, html: row.html, live: row.live };
     });
   }

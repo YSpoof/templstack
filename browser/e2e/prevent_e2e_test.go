@@ -119,6 +119,15 @@ func TestConditionalPreventInTheBrowser(t *testing.T) {
 			page, stop := openPage(t, srv.URL+c.path)
 			defer stop()
 			page.call("Input.dispatchMouseEvent", map[string]any{"type": "mouseWheel", "x": 100, "y": 100, "deltaX": 0, "deltaY": 400})
+			// The handler has run when the wheel turn has been handled, however
+			// slow the machine; what the page did not do by then, it has 500 ms
+			// more to do wrongly.
+			for i := 0; i < 500 && page.evaluate(`document.querySelector("#count").textContent`) != `"1"`; i++ {
+				time.Sleep(20 * time.Millisecond)
+			}
+			for i := 0; c.scrolled && i < 250 && page.evaluate(`scrollY > 0`) != "true"; i++ {
+				time.Sleep(20 * time.Millisecond)
+			}
 			time.Sleep(500 * time.Millisecond)
 			got := page.evaluate(`[scrollY > 0, document.querySelector("#count").textContent, (globalThis.e2eErrors ?? []).length].join(" ")`)
 			want := fmt.Sprintf(`"%v 1 0"`, c.scrolled)

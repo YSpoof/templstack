@@ -6,7 +6,7 @@
 // A details element binds a bool to its open state.
 
 import { text } from "./expr.js";
-import { call, get, getAttribute, has, hasAttribute, htmlNamespace, localName, ownerDocument } from "./dom.js";
+import { call, get, getAttribute, has, hasAttribute, htmlNamespace, isMoving, localName, ownerDocument } from "./dom.js";
 import { decodeSignal, liveEntry, own, signalInfo } from "./wire.js";
 import { check, decodeValue, isScalarType } from "./wireValues.js";
 import { isReference, reportSkipped, tableEntry } from "./signalTable.js";
@@ -252,14 +252,17 @@ const listenWrites = (el, ctx, write, events, options) => {
     if (options.debounce) waiting.timer = setTimeout(() => ripen(el), options.debounce);
   }, ctx.owner);
   listenOwned(el, ["change"], (event) => {
+    if (isMoving()) return; // the blur that follows decides
     hold(event);
     ripen(el);
   }, ctx.owner);
   // A text typed and undone tells no change: due as the field is left, it is
   // not made over what is typed next. A window that loses the focus leaves it.
-  listenOwned(el, ["blur"], () => {
+  // So does a move of the field, which has the focus back after the render.
+  const left = () => {
     if (held.has(el) && get(ownerDocument(el), "activeElement") !== el) ripen(el);
-  }, ctx.owner);
+  };
+  listenOwned(el, ["blur"], () => (isMoving() ? queueMicrotask(left) : left()), ctx.owner);
   const form = formOf(el);
   if (form) listenOwned(form, ["submit"], flush, ctx.owner, { capture: true });
 };

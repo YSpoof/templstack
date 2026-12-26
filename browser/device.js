@@ -13,8 +13,8 @@ import { continued } from "./writer.js";
 /**
  * awaitRun awaits promise for run, the run of a handler, a trigger or an
  * Effect function, and throws when the owner of the run's timers was
- * released meanwhile: the page for a handler's run, the part of the page
- * for an Effect's. The error is the one a procedure call stops its run with
+ * released meanwhile: the page for a handler's run, the function's life for
+ * an Effect's (effectMarker.js lifeOf). The error is the one a procedure call stops its run with
  * (disposed: reportFailure reports nothing), so code after the wait never
  * navigates, dispatches, writes or acts on an element for a page that was
  * left. Every browser call that translated code awaits must go through it;
@@ -52,8 +52,8 @@ const writeClipboard = async (text) => {
 
 /**
  * timersOf returns the holder of the timers ui.After starts from one
- * binding of owner's part of the page: an Effect or a trigger the new
- * content runs again. Each run of the binding carries it as run.timers.
+ * binding, which end with owner: a trigger's part of the page, or the life
+ * of an Effect's function (effectMarker.js lifeOf). Each run of the binding carries it as run.timers.
  */
 export const timersOf = (owner) => ({ owner, pending: null, forget: null });
 
@@ -75,24 +75,26 @@ export const pageTimers = (el, ref, page) => {
 
 /**
  * after runs fn once, ms milliseconds from now, unless the owner of run's
- * timers is released first: the page for a handler's, the part of the page
- * for an Effect's. A timer still pending from the same site, the call's
- * number in the binding's code, is replaced, so a check that goes away
- * after a moment waits again after a second click; other sites and other
- * bindings keep theirs. The holder is known to its owner only while a timer
- * is pending: a page that lives long keeps nothing of the bindings of
- * contents rendered since.
+ * timers is released first: the page for a handler's, the function's life
+ * for an Effect's (effectMarker.js lifeOf), the part of the page for a
+ * trigger's. A timer still pending from the same site, the call's number in
+ * the binding's code, is replaced, so a check that goes away after a moment
+ * waits again after a second click; other sites and other bindings keep
+ * theirs. The holder is known to its owner only while a timer is pending: a
+ * page that lives long keeps nothing of the bindings of contents rendered
+ * since.
  */
-export const after = (run, site, ms, fn) => {
-  const timers = run.timers;
+export const after = (run, site, ms, fn) => startTimer(run.timers, site, ms, fn);
+
+const startTimer = (timers, site, ms, fn, fired = () => {}) => {
   if (timers.owner.disposed) return;
   timers.pending ??= new Map();
   const pending = timers.pending;
   if (pending.size === 0) timers.forget = timers.owner.onDispose(() => pending.forEach((timer) => clearTimeout(timer)));
   clearTimeout(pending.get(site));
   const timer = setTimeout(() => {
-    pending.delete(site);
-    if (pending.size === 0) timers.forget();
+    dropTimer(timers, site);
+    fired();
     try {
       fn();
     } catch (error) {
@@ -101,26 +103,48 @@ export const after = (run, site, ms, fn) => {
       else console.error("templstack: the function of ui.After failed", error);
     }
   }, ms);
-  timers.pending.set(site, timer);
+  pending.set(site, timer);
+};
+
+/** dropTimer clears the timer pending from site, if any. */
+const dropTimer = (timers, site) => {
+  const { pending } = timers;
+  if (!pending?.has(site)) return;
+  clearTimeout(pending.get(site));
+  pending.delete(site);
+  if (pending.size === 0) timers.forget();
 };
 
 /**
- * keyed holds, per owner of run's timers, the holder of its ui.AfterKeyed
- * timers: one for every binding of the owner, so the page's handlers share
- * a key; an Effect's part of the page has its own.
+ * keyed holds, per part of the page, the holder of the timer pending for
+ * each key of ui.AfterKeyed: every binding of the part shares its keys, the
+ * page's handlers the page's. An Effect's part is the one it is bound in
+ * now.
  */
-const keyed = new WeakMap(); // owner -> holder
+const keyed = new WeakMap(); // owner -> key -> holder
 
 /**
- * afterKeyed is after with key, a string, as the site of a holder the owner
- * of run's timers shares among its bindings: a call replaces the pending
- * timer of the key from any of them. The owner's release cancels it, as
- * for after.
+ * moveKeys gives the part to, bound anew in place of from, the keys of from,
+ * whose Effects' timers go on.
+ */
+export const moveKeys = (from, to) => {
+  if (keyed.has(from)) keyed.set(to, keyed.get(from));
+};
+
+/**
+ * afterKeyed is after with key, a string, as the site, which the bindings
+ * of run's part of the page share: a call replaces the pending timer of the
+ * key from any of them. The release that cancels run's timers cancels it.
  */
 export const afterKeyed = (run, key, ms, fn) => {
-  const owner = run.timers.owner;
-  if (!keyed.has(owner)) keyed.set(owner, timersOf(owner));
-  after({ timers: keyed.get(owner) }, key, ms, fn);
+  const { timers } = run;
+  const part = timers.owner.part ?? timers.owner;
+  if (part.disposed) return;
+  if (!keyed.has(part)) keyed.set(part, new Map());
+  const holders = keyed.get(part);
+  if (holders.has(key)) dropTimer(holders.get(key), key);
+  holders.set(key, timers);
+  startTimer(timers, key, ms, fn, () => holders.delete(key));
 };
 
 /**

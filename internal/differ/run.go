@@ -2,6 +2,7 @@ package differ
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -24,6 +25,9 @@ type navigation struct {
 	Render   *string `json:"render"`
 	TimedOut bool    `json:"timedOut"`
 	Added    bool    `json:"added"`
+	// Check is the address the development check of this view navigation
+	// fetches, the first to its route in the document; "" otherwise.
+	Check string `json:"check"`
 }
 
 // outcome is one run of a page in one mode.
@@ -61,14 +65,14 @@ func renderOf(n navigation) string {
 // for none; a browser run fails when it does not load.
 func runPage(c *cdp, mode, start, target, view string) (o outcome) {
 	c.t.Helper()
-	srv, err := startServer(c.t, mode, 2*time.Minute)
+	srv, err := startServer(c.t, mode, serverLife)
 	if err != nil {
 		return outcome{failure: err.Error()}
 	}
 	defer srv.stop()
 	c.call("Network.clearBrowserCookies", map[string]any{})
 	if !c.open(srv.url + start) {
-		return outcome{failure: "the runtime was not ready on " + start + " after 20 seconds"}
+		return outcome{failure: "the runtime was not ready on " + start + " after " + readyWait.String()}
 	}
 	// step runs expression into v; the first failure ends the run.
 	step := func(what, expression string, v any) bool {
@@ -87,6 +91,16 @@ func runPage(c *cdp, mode, start, target, view string) (o outcome) {
 		}
 		step(what+", settling", `differ.settle()`, nil)
 	}
+	// checked returns the requests of a navigation, the development check's
+	// included: the next one would cancel a check still waiting, and the
+	// page's renders would be counted or not by the machine's load.
+	checked := func(nav navigation) string {
+		requests := srv.requestsWith(nav.Check)
+		if nav.Check != "" {
+			step("settling after the development check", `differ.settle()`, nil)
+		}
+		return requests
+	}
 	var warm, back navigation
 	step("driver", driverScript, nil)
 	if mode == "browser" {
@@ -97,7 +111,7 @@ func runPage(c *cdp, mode, start, target, view string) (o outcome) {
 	}
 	srv.requests()
 	navigate("warm-up navigation to "+target, `differ.follow(`+strconv.Quote(target)+`)`, &warm)
-	o.steps = append(o.steps, fmt.Sprintf("warm-up %s/%s [%s]", renderOf(warm), warm.Swap, srv.requests()))
+	o.steps = append(o.steps, fmt.Sprintf("warm-up %s/%s [%s]", renderOf(warm), warm.Swap, checked(warm)))
 	if mode == "browser" && view != "" {
 		var loaded bool
 		step("view module", `differ.viewLoaded(`+strconv.Quote(view)+`)`, &loaded)
@@ -107,13 +121,14 @@ func runPage(c *cdp, mode, start, target, view string) (o outcome) {
 		}
 	}
 	navigate("back to "+start, `differ.follow(`+strconv.Quote(start)+`)`, &back)
-	o.steps = append(o.steps, fmt.Sprintf("back %s/%s [%s]", renderOf(back), back.Swap, srv.requests()))
+	o.steps = append(o.steps, fmt.Sprintf("back %s/%s [%s]", renderOf(back), back.Swap, checked(back)))
 	step("kept elements", `differ.markKept()`, nil)
 	navigate("navigation to "+target, `differ.follow(`+strconv.Quote(target)+`)`, &o.nav)
-	o.requests = srv.requests()
 	if step("snapshot", `differ.snapshot()`, &o.before) && o.before != nil && len(o.before.Kept) > 0 {
 		o.steps = append(o.steps, fmt.Sprintf("kept nodes %v", o.before.Kept))
 	}
+	// After the snapshot, which the wait must not delay.
+	o.requests = checked(o.nav)
 	if step("interaction", `differ.interact() ?? ""`, &o.acted) && o.acted != "" {
 		step("settling after the interaction", `differ.settleInput()`, nil)
 		step("snapshot after the interaction", `differ.snapshot()`, &o.after)
@@ -122,6 +137,22 @@ func runPage(c *cdp, mode, start, target, view string) (o outcome) {
 		o.failure = fmt.Sprintf("errors: %v", err)
 	}
 	return o
+}
+
+// checkWait bounds the wait for the development check's GET: the check
+// waits up to 2 s for the browser to be idle (navigateCheck.js idleTimeout),
+// and is never made of a region that changed meanwhile.
+const checkWait = 5 * time.Second
+
+// requestsWith returns the page requests seen since the last call, once
+// they hold the GET of check (within checkWait at the latest); at once when
+// check is "".
+func (s *server) requestsWith(check string) string {
+	requests := s.requests()
+	for start := time.Now(); check != "" && time.Since(start) < checkWait && !slices.Contains(strings.Split(requests, ", "), "GET "+check); time.Sleep(25 * time.Millisecond) {
+		requests = strings.Trim(requests+", "+s.requests(), ", ")
+	}
+	return requests
 }
 
 // shortErrors joins errors, each on one line and cut at 300 bytes, for the

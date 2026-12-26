@@ -101,6 +101,18 @@ field shows the typing at once; only the signal waits. A pending write is
 made before a handler of the same element runs (an Enter handler reads what
 was typed), before any handler while the field has the focus (a ctrl+s
 shortcut on the window) and before the form's `submit` reaches any handler.
+A render that moves the focused field, such as a list put in another order,
+makes no write: the field keeps the focus and its text, and the write waits on.
+A browser without `moveBefore` takes the field out and puts it in again, with
+these exceptions:
+
+- the field may tell `change`, `blur` and `focusout` as it is moved. A handler
+  of the field or of an element around it that hears one of them runs, and the
+  write is made for it first;
+- a field that does not get the focus back is written after the render;
+- Enter with nothing more typed since the move tells no `change`, so a `Lazy`
+  field writes nothing until it is left, unless a key handler hears the Enter
+  or it submits the field's form.
 
 A press on another control takes the focus from the field, so its `change`
 comes with the button still down (for a finger, before the click). A block

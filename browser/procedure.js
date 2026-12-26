@@ -234,7 +234,8 @@ const answered = async (fetch, name, text, signal, keepalive) => {
 /**
  * disposed is the error a call rejects with when its run's life is
  * disposed while it is under way: the page for a handler's run, the part of
- * the page for an Effect's or a stream's (run below). It stops the awaiting
+ * the page for an Effect's (effectMarker.js lifeOf) or a stream's (run
+ * below). It stops the awaiting
  * code there; it is not a failure, so nothing reports it. device.js
  * awaitRun stops a browser call's wait with the same flag.
  */
@@ -248,8 +249,8 @@ const disposed = (name) => Object.assign(new Error(`procedure ${name}: its page 
 const redirected = (name, to) => Object.assign(new Error(`procedure ${name} redirected to ${to}`), { redirected: true });
 
 /**
- * abortSignalOf returns the signal that aborts the calls made through owner
- * when it is disposed: one controller per owner.
+ * abortSignalOf returns the signal that aborts the requests of owner, the
+ * page or a stream's life, when it is disposed: one controller per owner.
  */
 const controllers = new WeakMap();
 const abortSignalOf = (owner) => {
@@ -322,24 +323,26 @@ const sharedProcedure = (name, policy, restart, shards, resources, limit, ctx) =
     /**
      * each reads the stream name (stream.js), calling fn with each value; a
      * restarting one over the page's live connection (liveStreams.js).
-     * Unlike a call's, a stream's request ends with the handler's part of
-     * the page (own): a stream names no stale shards, and nobody reads it.
+     * Unlike a call's, a stream's request ends with life (own), the
+     * handler's part of the page or an Effect's life: a stream names no
+     * stale shards, and nobody reads it.
      */
-    each(args, fn, owner) {
+    each(args, fn, owner, life = owner) {
       const read = restart ? attachedRequest : streamRequest;
-      return shared.run("stream", args, owner, (body, signal, halted, own, opened) => read(ctx.fetch, name, body, AbortSignal.any([signal, own]), fn, halted, opened, documentOf(ctx.root)));
+      return shared.run("stream", args, owner, (body, signal, halted, own, opened) => read(ctx.fetch, name, body, AbortSignal.any([signal, own]), fn, halted, opened, documentOf(ctx.root)), life);
     },
     /**
      * run sends one call or stream read, kind "procedure" or "stream":
      * send(body, signal, halted, own, opened) makes the request and returns
      * the answer, { value, refresh, events } or { redirect, events }; signal
-     * is the page's (and the policy's), own aborts with life (below), the
-     * caller's part of the page for a stream; a stream calls opened once
-     * its answer is a stream. A restarting stream sends again until it
-     * stops for good, within the same turn and pending state.
-     * life is the owner whose release stops the awaiting code at the call:
+     * is the page's (and the policy's), own a stream's alone, which aborts
+     * with life (below); a stream calls opened once its answer is a
+     * stream. A restarting stream sends again until it stops for good,
+     * within the same turn and pending state.
+     * life tells, disposed, whether the awaiting code stops at the call:
      * the page for a handler's run, which a render of its part does not
-     * stop (bind.js); owner itself for the others.
+     * stop (bind.js); an Effect's own, which a render that binds the Effect
+     * anew does not end (effectMarker.js lifeOf); owner for the others.
      */
     async run(kind, args, owner, send, life = owner) {
       const body = args.map((arg, i) => {
@@ -349,16 +352,17 @@ const sharedProcedure = (name, policy, restart, shards, resources, limit, ctx) =
           throw failure(name, `argument ${i + 1}: ${error.message}`, "invalid argument");
         }
       });
-      // A call whose life was released is refused: an Effect's or a
-      // restarting trigger's whose part of the page rendered again (the new
-      // content runs it again), any once the page is left. The only guard
+      // A call whose life was released is refused: a restarting trigger's
+      // whose part of the page rendered again (the new content runs it
+      // again), an Effect's whose part is gone (a keyed row bound anew is
+      // not: effectMarker.js lifeOf), any once the page is left. The only guard
       // after such a release: code after an awaited call may still run its
       // synchronous statements once, when the answer and the release land in
       // the same tick (JavaScript resumes an await one microtask after the
       // value is delivered, and the release may fall in it). Its next call
       // then stops here.
-      const abort = abortSignalOf(life);
-      if (abort.aborted) throw disposed(name);
+      if (life.disposed) throw disposed(name);
+      const own = kind === "stream" ? abortSignalOf(life) : null;
       // A dropped call throws here, before it counts as pending. The
       // request belongs to the page: releasing the caller's part of it (a
       // render of the shard it is in) must not drop an answer that names
@@ -372,7 +376,7 @@ const sharedProcedure = (name, policy, restart, shards, resources, limit, ctx) =
        * halted returns the error of a call that is no longer wanted: its
        * life was released, or the policy dropped or replaced it.
        */
-      const halted = () => (abort.aborted ? disposed(name) : turn.stopped());
+      const halted = () => (life.disposed ? disposed(name) : turn.stopped());
       /**
        * heard tells whether the page still takes the answer's own effects:
        * Failed(), the flash, the emitted events and the failure. They are
@@ -382,7 +386,7 @@ const sharedProcedure = (name, policy, restart, shards, resources, limit, ctx) =
        * whose page was released (a navigation in place). A stream's request
        * ends with its owner, so its release is no failure of the stream.
        */
-      const heard = () => turn.stopped() === null && (!abort.aborted || (kind === "procedure" && !page.disposed));
+      const heard = () => turn.stopped() === null && (!life.disposed || (kind === "procedure" && !page.disposed));
       // A call may start inside an effect's apply; its bookkeeping is not a
       // read of that effect.
       bookkeeping(() => calls.set(calls.get() + 1));
@@ -402,9 +406,9 @@ const sharedProcedure = (name, policy, restart, shards, resources, limit, ctx) =
         if (stop) throw stop;
         const answer = await (kind === "stream" && restart
           ? restarting({
-              attempt: (opened) => send(body, turn.signal, halted, abort, opened),
+              attempt: (opened) => send(body, turn.signal, halted, own, opened),
               halted,
-              signal: AbortSignal.any([turn.signal, abort]),
+              signal: AbortSignal.any([turn.signal, own]),
               doc: documentOf(ctx.root),
               /**
                * An open restarting stream, or one waiting, is no request the
@@ -417,7 +421,7 @@ const sharedProcedure = (name, policy, restart, shards, resources, limit, ctx) =
               failed: (text) => bookkeeping(() => failed.set(text)),
               announce: (error) => announceFailure(ctx.root, kind, name, error.status ?? 0, error.short, owner),
             })
-          : send(body, turn.signal, halted, abort));
+          : send(body, turn.signal, halted, own));
         // In a microtask: after the code that awaits the call wrote its
         // values, in the same update, and outside this call's success. A
         // refresh of the page renders every shard anew. The rides land
@@ -467,7 +471,7 @@ const sharedProcedure = (name, policy, restart, shards, resources, limit, ctx) =
           // replaced meanwhile is ignored, its events too: the turn's own
           // stop, not the owner's release. A caller in a layout kept on
           // screen sees the region it left replaced (region.js).
-          if (shown !== false && shown !== "document" && (abort.aborted || region?.disposed === true) && turn.stopped() === null) emitOn(ctx.view, answer.events);
+          if (shown !== false && shown !== "document" && (life.disposed || region?.disposed === true) && turn.stopped() === null) emitOn(ctx.view, answer.events);
           throw redirected(name, answer.redirect);
         }
         return answer.value;
@@ -528,16 +532,24 @@ export const procedure = (entry, ctx) => {
   const life = ctx.life ?? ctx.owner;
   const key = life === ctx.owner ? name : `${name} page`;
   if (!byName.has(key)) {
-    byName.set(key, {
+    const view = (life, reader) => ({
       // The code that awaits either goes on as the run it is of (writer.js).
       call: (...args) => continued(shared.call(args, ctx.owner, life)),
       /**
-       * Each translates to each(args..., fn).
+       * Each translates to each(args..., fn); reader's release ends it.
        */
-      each: (...args) => continued(shared.each(args.slice(0, -1), args.at(-1), ctx.owner)),
+      each: (...args) => continued(shared.each(args.slice(0, -1), args.at(-1), ctx.owner, reader)),
       pending: shared.pending,
       failed: shared.failed,
+      /**
+       * forLife is the object for an Effect's function: life, { disposed,
+       * onDispose }, tells its calls and streams when to stop it, whoever
+       * decoded the capture (the Effect's marker, or the block that
+       * rendered it).
+       */
+      forLife: (life) => view(life, life),
     });
+    byName.set(key, view(life, ctx.owner));
   }
   return byName.get(key);
 };

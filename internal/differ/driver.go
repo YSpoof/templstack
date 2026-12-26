@@ -34,7 +34,10 @@ addEventListener("unhandledrejection", (e) => differErrors.push(String(e.reason)
 //   - differ.follow(path) follows a link to path in place: the first link
 //     of the page whose href is path, or one the driver adds to the body
 //     (outside the page region) and removes after; it resolves to what
-//     templstack:navigate reported, { swap, render, timedOut, added }.
+//     templstack:navigate reported, { swap, render, timedOut, added }, and
+//     check: the address the development check fetches (navigateCheck.js)
+//     when the view rendered it, the first to its route in the document,
+//     else "".
 //   - differ.settle() resolves once no fetch is in flight and for 250 ms
 //     neither the document changed nor a fetch ended (the page reads and
 //     shows an answer after its fetch resolved), after 6 seconds at the
@@ -115,7 +118,17 @@ const driverScript = `globalThis.differ = (() => {
     followed = link.href;
     const seen = await navigated(() => link.click());
     if (added) link.remove();
-    return { ...seen, added };
+    return { ...seen, added, check: await checkOf(seen.render) };
+  };
+
+  // The runtime checks the first view navigation to each route (navigateView.js check).
+  const checkedRoutes = new Set();
+  const checkOf = async (render) => {
+    if (render !== "browser") return "";
+    const route = (await views()).route(new URL(location.href));
+    if (checkedRoutes.has(route)) return "";
+    checkedRoutes.add(route);
+    return location.pathname + location.search;
   };
 
   // settle resolves once settled, and least ms after it began at the earliest.

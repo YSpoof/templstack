@@ -1,7 +1,7 @@
 // Event handlers: the listener of a handler marker on its element, the
 // element's window or its document, owned by the element's part of the page.
 
-import { call, get, getAttribute, has, hasAttribute, listen as addListener, localName, ownerDocument, textNode } from "./dom.js";
+import { call, get, getAttribute, has, hasAttribute, isMoving, listen as addListener, localName, ownerDocument, textNode } from "./dom.js";
 import { check } from "./wireValues.js";
 import { joinLiveEvent } from "./live.js";
 import { keysMatch, parseHandlerOptions } from "./options.js";
@@ -592,6 +592,8 @@ export const listen = (el, kind, field, ref, handler, owner, timers = timersOf(o
       // An active handler runs at once (never delayed) and reaches the live
       // event until its first await, after which the event is handled.
       if (options.active) view.preventDefault = () => event.preventDefault();
+      // A moved field, without the focus here, tells no second change later.
+      if (isMoving()) pendingWrites.get(pathOf(event)[0] ?? event.target)?.();
       run(view);
     },
     owner,

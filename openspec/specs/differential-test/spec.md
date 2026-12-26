@@ -11,7 +11,11 @@ For each page of an example tree's list (`differ.Tree.Pages`, the pages
 `templstack generate -explain` calls `SSR+CSR`), the test SHALL navigate to it in
 headless Chrome in two runs, each from a fresh server process of the tree: one
 with `ui.ServerNavigation(true)` (the server renders) and one with
-`ui.ServerNavigation(false)` (the browser renders the page's view). Each run
+`ui.ServerNavigation(false)` (the browser renders the page's view). The server
+process of a run SHALL live at most 3 minutes. A run SHALL wait at most one
+minute for the runtime of its start page to be ready, and one whose runtime is
+not ready by then SHALL fail with `the runtime was not ready on START after
+1m0s`. Each run
 SHALL load a start page as a document, navigate in place to the page, go back
 to the start page and navigate to the page again, in both modes alike (the first
 navigation to a route only loads its view module), and measure the last
@@ -27,7 +31,8 @@ the development check reports as different, SHALL be a difference.
 The browser run of a page that has a view in `pages.js` SHALL wait, after the
 warm-up navigation, for the module of that view (its name in `views`), at once
 when it was fetched already (a link of the start page to the route loads it
-when the view navigation is made), at most 5 seconds; a browser run whose view
+when the view navigation is made), at most 5 seconds for it to be fetched and
+5 more for it and its code module to load; a browser run whose view
 module does not load SHALL fail, naming the module and the page. A run SHALL
 count as settled only when no fetch is in flight and for 250 ms neither the
 document has changed nor a fetch has ended (the page reads and shows an answer
@@ -35,6 +40,18 @@ after its fetch resolved), after 6 seconds at the latest; after the
 interaction it SHALL also wait out the delay with which the runtime writes the
 URL state the interaction changed (`queryWriteDelay` of `urlState.js`) and 200
 ms more, so that the address is read after the write.
+After the first view navigation to each route of a document, one that
+`templstack:navigate` reports as rendered by `browser` in either run, the
+runtime's development check requests the address shown from the server again.
+After such a navigation (the warm-up, the way back or the measured one) a run
+SHALL wait until the requests the server saw in that step hold the `GET` of
+the address shown, 5 seconds at most, and then settle again, before the next
+navigation or the interaction, so that what the server was asked to render does
+not depend on the load of the machine. A check that makes no request in those 5
+seconds SHALL NOT fail the run. After any other navigation a run SHALL NOT wait
+for such a request. The region of the measured navigation SHALL be recorded
+before this wait. The requests of a step, the check's among them, are reported
+with a difference and SHALL NOT be compared between the runs.
 
 #### Scenario: A tree whose pages are equal
 - **WHEN** `TEMPLSTACK_DIFF=1` and the test of the tree `slash` runs, its list holding `/posts`, `/posts/{id}` and `/{$}`
@@ -43,6 +60,10 @@ ms more, so that the address is read after the write.
 #### Scenario: The trees that always run
 - **WHEN** `TEMPLSTACK_DIFF` is not `1`
 - **THEN** the trees `rules`, `prefetch` and `shared_funcs` run (`examples/rules`, `examples/prefetch`, `examples/shared_funcs` `TestDiffer*`), every other tree skips with `runs with TEMPLSTACK_DIFF=1`
+
+#### Scenario: The request of the development check
+- **WHEN** a step's requests are read with no check to wait for, and then with the check of `/a` to wait for, whose `GET` reaches the server 100 ms after the request for `/b`
+- **THEN** the first are those the server has seen at once, and the second are `GET /b, GET /a` (`internal/differ/checkwait_test.go` `TestDifferRequestsAwaitTheCheck`)
 
 ### Requirement: What is compared
 After each run's navigation has settled, and again after one interaction, the
@@ -170,6 +191,10 @@ navigation with the full page, and only the render is excused), `triggers /{$}` 
 trigger counts: the entry reads the count in its `ticks` span and nothing else,
 so one run that settles after the first second and one before it are equal).
 All eight pages SHALL be equal beyond their entries.
+The count of `refs /{$}` is one higher in the browser run because of the
+development check's request, which the run waits for (see `Every page that
+navigates is navigated twice`): its strict entry therefore holds whatever the
+load of the machine, the request reaching the server within that wait.
 
 #### Scenario: A listed page that differs
 - **WHEN** `streams /{$}` is navigated in both runs and the regions differ in the time
@@ -275,7 +300,13 @@ tree and per page: its slashes become underscores, an underscore and a percent
 sign are escaped as in a URL (`%5F`, `%25`), and every other character, braces
 and dots included, is kept. Each tree SHALL have a directory of its own, so that
 two trees never share a file, and two pages differ in their file names whenever
-their patterns differ.
+their patterns differ. Several
+packages of one run MAY write the report at once: once their writes are done
+`.templstack/differ-report.txt` SHALL hold every tree's table whole, and a
+reader of it SHALL never see a part of a report. A writer SHALL wait for
+another at most 10 seconds and then write all the same: the lock
+`.templstack/differ-report.lock` that a killed run left SHALL delay the next
+writer and fail no test, and SHALL be gone once that writer is done.
 
 #### Scenario: Names of pages
 - **WHEN** the regions of the pages `/{$}`, `/posts/{id}`, `/posts/id`, `/files/{path...}`, `/a.b`, `/a_b`, `/a/b` and `/` of the tree `shop/admin` are written
@@ -284,6 +315,14 @@ their patterns differ.
 #### Scenario: Names of trees
 - **WHEN** the tree `a/b` with the page `/c`, the tree `a` with the page `/b/c` and the tree `a_b` with the page `/c` are written
 - **THEN** the files are `a/_b_c.*`, `a%5Fb/_c.*` and `a_b/_c.*`, three directories that share nothing (`internal/differ` `TestDifferRegionFilesPerTree`)
+
+#### Scenario: Trees written at once
+- **WHEN** the reports of eight trees are written at once, in each of ten rounds, while a reader reads the combined report over and over
+- **THEN** the combined report holds every tree's table after each round, and every read of it holds whole tables alone (`internal/differ/reportwrite_test.go` `TestDifferReportsWrittenAtOnce`)
+
+#### Scenario: A lock a killed run left
+- **WHEN** the lock file is there and no run holds it
+- **THEN** a writer goes on once its wait is over, and the lock file is gone when it is done (`internal/differ/reportwrite_test.go` `TestDifferReportStaleLock`)
 
 ### Requirement: A drifting page fails the test naming the page
 A page that differs between two renders and is not in the known differences

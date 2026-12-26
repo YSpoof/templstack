@@ -17,6 +17,8 @@
 #   scripts/e2e.sh [go test flags]
 #
 # PKGS limits them to some packages (default: all of the above).
+# E2E_P is how many packages run at once (default 1), each with its own
+# Chrome and servers.
 # $PKGS is split on purpose: it may hold several patterns.
 # shellcheck disable=SC2086
 set -eu
@@ -28,4 +30,4 @@ CAP_MEM=4G CAP_TIMEOUT=600 scripts/capped.sh nice -n 3 \
 
 CAP_MEM=3G CAP_TASKS=1024 CAP_TIMEOUT="${CAP_TIMEOUT:-300}" scripts/capped.sh env -u DBUS_SESSION_BUS_ADDRESS \
 	unshare --map-root-user --net sh -c 'ip link set lo up && exec nice -n 5 "$@"' sh \
-	go test -p 1 -tags e2e -count=1 "$@" $PKGS
+	go test -p "${E2E_P:-1}" -tags e2e -count=1 "$@" $PKGS

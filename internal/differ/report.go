@@ -2,6 +2,7 @@ package differ
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -111,12 +112,27 @@ func report(t *testing.T, tree string, rows []row, took time.Duration) {
 		t.Logf("no report file: %v", err)
 		return
 	}
-	if err := os.WriteFile(filepath.Join(dir, fileName.Replace(tree)+".txt"), out.Bytes(), 0o644); err != nil {
-		t.Logf("no report file: %v", err)
-		return
-	}
 	dump(t, filepath.Join(dir, "regions"), tree, rows)
-	names, _ := filepath.Glob(filepath.Join(dir, "*.txt"))
+	if err := writeReport(filepath.Dir(dir), tree, out.Bytes()); err != nil {
+		t.Logf("no report file: %v", err)
+	}
+}
+
+// reportWait is how long a writer of the report waits for another's lock
+// file before it takes the lock for one that a killed run left.
+const reportWait = 10 * time.Second
+
+// writeReport writes data as tree's file dir/differ/TREE.txt and every
+// tree's file, in name order, as dir/differ-report.txt. Packages that run at
+// once (E2E_P, scripts/e2e.sh) write it too: a lock file orders the writers,
+// and the report is renamed into place, so no reader sees half of it.
+func writeReport(dir, tree string, data []byte) error {
+	defer lockFile(filepath.Join(dir, "differ-report.lock"), reportWait)()
+	trees := filepath.Join(dir, "differ")
+	if err := os.WriteFile(filepath.Join(trees, fileName.Replace(tree)+".txt"), data, 0o644); err != nil {
+		return err
+	}
+	names, _ := filepath.Glob(filepath.Join(trees, "*.txt"))
 	slices.Sort(names)
 	var all bytes.Buffer
 	for _, name := range names {
@@ -126,9 +142,30 @@ func report(t *testing.T, tree string, rows []row, took time.Duration) {
 			all.WriteString("\n")
 		}
 	}
-	if err := os.WriteFile(filepath.Join(root, ".templstack", "differ-report.txt"), all.Bytes(), 0o644); err != nil {
-		t.Logf("no report file: %v", err)
+	temp, err := os.CreateTemp(dir, "differ-report-*.tmp")
+	if err != nil {
+		return err
 	}
+	defer os.Remove(temp.Name()) // gone already once renamed
+	_, err = temp.Write(all.Bytes())
+	if err := errors.Join(err, temp.Chmod(0o644), temp.Close()); err != nil {
+		return err
+	}
+	return os.Rename(temp.Name(), filepath.Join(dir, "differ-report.txt"))
+}
+
+// lockFile creates the file path, waiting while another holds it, and returns
+// what removes it. After wait it gives up waiting and the caller goes on:
+// a stale lock never fails a test, and goes with the caller's.
+func lockFile(path string, wait time.Duration) (unlock func()) {
+	for start := time.Now(); time.Since(start) < wait; time.Sleep(10 * time.Millisecond) {
+		file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL, 0o644)
+		if err == nil {
+			file.Close()
+			break
+		}
+	}
+	return func() { os.Remove(path) }
 }
 
 // moduleRoot returns the directory of go.mod above the working directory.

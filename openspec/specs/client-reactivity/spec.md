@@ -985,8 +985,29 @@ the field SHALL start the wait anew: a `Debounce` waits for its delay again, a
 A `Lazy` or `Debounce` field that loses the focus while it still holds
 unwritten text SHALL have its write made due at that moment, in its order
 among the waiting writes, also where the browser fires no `change` (the text
-typed and undone). A window that loses the focus leaves the field focused and
-SHALL NOT make its write due.
+typed and undone), but for a render's move of the field (below). A window that
+loses the focus leaves the field focused and SHALL NOT make its write due.
+
+A render that moves the focused field is not the visitor leaving it. While a
+render moves the focused field of a `Lazy` or `Debounce` binding, also in a
+browser without `moveBefore`, the runtime SHALL NOT make the field's waiting
+write because of the `change` or `blur` the move causes, unless a handler hears
+an event of the move; the field SHALL keep its focus, selection and text, and
+the write SHALL wait for the next `change`, the field being left or the end of
+its delay. Where the field stays bound while it is moved (a row a block keeps),
+the write SHALL be made due after the render, as for a field left, when the
+field did not get the focus back. When a handler of the field or of an element
+around it hears a `change`, `blur` or `focusout` that the move causes, the
+runtime SHALL make the field's waiting write before the handler runs, so that
+the handler reads the text typed; this too holds where the field stays bound
+while it is moved.
+
+Enter with nothing more typed since a move without `moveBefore` tells no
+`change`: it makes no write, which waits until the field is left, or a
+`Debounce` field's delay ends, unless Enter submits the field's form. A field
+of a changed row or of a shard's render is not bound while it is moved, so
+there the move makes nothing due, and a handler that hears it gets no write
+made for it. Safari's events during a move were not measured.
 
 A checkbox or radio button whose click makes the waiting write SHALL keep the
 choice clicked through the render made before the click's handlers run, bound
@@ -1187,6 +1208,26 @@ for no press.
 #### Scenario: A text typed and undone in a field a press leaves
 - **WHEN** a letter is typed into a `Lazy` or `Debounce` field and deleted, code sets the signal to another value, and a press on a button takes the focus from the field, which reports no `change`
 - **THEN** the signal keeps the code's value while the button is pressed, and holds the field's text once the press ends (`browser` `runtime.pressWrite.test.mjs`, "a text typed and undone whose field a press leaves waits for the press, as a changed one does")
+
+#### Scenario: A list put in another order around the typed field
+- **WHEN** in a browser without `moveBefore`, text is typed into the focused `Lazy` or `Debounce` field in the last row of a block's list, the list is rendered reversed, and no handler hears an event of the move
+- **THEN** the signal is not written, the field is the same element and keeps its focus, caret and text, and the text is written once the field is left (`browser` `runtime.movedField.test.mjs`, "lazy: a row moved with its field makes no write; the field left does", "debounce:20000: ..."; `browser/e2e` `TestDelayedWriteOfAMovedFieldInTheBrowser`, cases `lazy without moveBefore`, `debounce without moveBefore`)
+
+#### Scenario: The same move with moveBefore
+- **WHEN** the same list is rendered reversed in a browser with `moveBefore`
+- **THEN** the field is told no `blur`, `focusout`, `change` or `focus`, keeps its focus, caret and text, and its text is written only once it is left (`browser/e2e` `TestDelayedWriteOfAMovedFieldInTheBrowser`, cases `lazy with moveBefore`, `debounce with moveBefore`)
+
+#### Scenario: A moved field that does not get the focus back
+- **WHEN** in a browser without `moveBefore`, a row a block keeps is moved with its typed `Lazy` or `Debounce` field, and the field refuses the focus after the move
+- **THEN** the signal holds the typed text after the render (`browser` `runtime.movedField.test.mjs`, "lazy: a moved field that does not get the focus back is written", "debounce:20000: ...")
+
+#### Scenario: A handler around the list hears the move
+- **WHEN** in a browser without `moveBefore`, a list with the typed `Lazy` or `Debounce` field in a kept row is rendered reversed, and an element around the list has a handler for `change` or for `focusout`
+- **THEN** the handler reads the typed text, the signal holds it, and the field keeps its focus (`browser` `runtime.movedField.test.mjs`, "lazy: a handler around the rows that hears the move's change reads the text typed", "lazy: ... focusout ...", and the same two of "debounce:20000: ..."); in Chrome, with `Lazy`, the handler runs once and the caret and text are kept too (`browser/e2e` `TestHandlerOfAMovedFieldsEventInTheBrowser`, `rowsChange`, `rowsFocusout`)
+
+#### Scenario: Enter after a move
+- **WHEN** a typed `Lazy` field's row is moved and Enter is pressed with nothing more typed, the field in no form and with no handler
+- **THEN** without `moveBefore` nothing is written until the field is left, and with it Enter writes the text (`browser/e2e` `TestEnterInAMovedFieldInTheBrowser`, cases `without moveBefore`, `with moveBefore`)
 
 ### Requirement: Element references
 `Ref(ctx)` SHALL return an `ElementRef` of the render. `{ r.Attr()... }`
@@ -2002,18 +2043,25 @@ not rendered or an element not in the page.
 handler, from the element the effect's marker stands in, and in an
 `on.SizeChange` handler from that trigger's element, with the limits of a
 handler's `Dispatch`. In the handler of a trigger (`on.SizeChange`,
-`on.Mount`) and in the function of an `Effect` whose element an update removed
-while it awaited, the event SHALL start where it does for any handler: at the
-first node still in the document of the path the element had when the run
-started (the effect's element is the one its marker stands in); an element
-still connected, or moved elsewhere in the document, dispatches itself.
+`on.Mount`) and in the function of an `Effect` that is still running after an
+update removed its element while it awaited, the event SHALL start where it
+does for any handler: at the first node still in the document of the path the
+element had when the run started (the effect's element is the one its marker
+stands in); an element still connected, or moved elsewhere in the document,
+dispatches itself. Such a function is still running when it awaits something
+else than a procedure call, a stream, `ui.CopyText` or a resource read, or
+when the update did not release the effect's part of the page. One that awaits
+one of those four stops there when the removal releases that part, as for a
+row removed or a block's content bound anew outside a row rendered one by one
+(`browser-runtime`, "Runs the new content starts again stop at the call"), and
+dispatches nothing.
 
 #### Scenario: Event from an Effect
 - **WHEN** `<main>` holds `@Effect(status.Get(), func(s string) { Dispatch("app:status", s) })` and binds `on.Event("app:status", fn)`, and `status` changes to `done`
 - **THEN** the handler of `<main>` reads `done` from `e.Detail()`, and a listener of the window gets the event too
 
 #### Scenario: An Effect whose element was replaced
-- **WHEN** an `Effect`'s function awaits and dispatches `app:status` with `done`, and the list item holding the effect's element is replaced while it awaits
+- **WHEN** an `Effect`'s function awaits a plain promise and then dispatches `app:status` with `done`, and meanwhile the list item holding the effect's element is swapped out of the document, the effect's part not released
 - **THEN** the event starts at the element's old parent: the list and the document hear `done` (`browser/test/dispatch.replaced.test.mjs`: `an Effect whose element was replaced during the await dispatches from its old parent`)
 
 #### Scenario: An Effect whose element is still connected
@@ -2164,11 +2212,18 @@ unless the visitor prefers reduced motion.
 `ui.AfterKeyed(key, d, fn)` SHALL run its function once, `d` after the last
 call with the key from any handler of the page; an `Effect` or a trigger its
 content runs again shares the key within its part of the page. Leaving the
-page or releasing the part SHALL cancel it.
+page or releasing the part SHALL cancel it. A keyed row of a block's `for`
+bound anew whose `Effect`s' runs go on (`browser-runtime`,
+"Runs the new content starts again stop at the call") is not released for them:
+their keys stay with the row and their pending timers SHALL run.
 
 #### Scenario: Three handlers, one timer
 - **WHEN** `on.Wheel` and `on.KeyDown` handlers call `ui.AfterKeyed("hold", 3*time.Second, fn)` 2 s apart
 - **THEN** `fn` runs once, 3 s after the second call
+
+#### Scenario: A key shared across a re-bind
+- **WHEN** one `Effect` of a row calls `ui.AfterKeyed` with a key, the row is bound anew, and another `Effect` of the row calls it with the same key before the delay ends
+- **THEN** only the second function runs
 
 ### Requirement: Focusing a match inside an element
 `focusFirst(selector)` SHALL focus the first element below the ref's element,

@@ -121,13 +121,22 @@ func (c *cdp) try(expression string, v any) error {
 	}
 }
 
+// readyWait is how long open waits for a page's runtime: a fresh server and
+// Chrome's first load of it took more than 20 seconds once on a machine
+// under sixteen other runs, and the wait costs nothing where the page comes.
+const readyWait = time.Minute
+
+// serverLife is how long the server of one run lives at most: the run may
+// wait readyWait for its first page and then makes three navigations.
+const serverLife = 3 * time.Minute
+
 // open loads url in the page and waits until the runtime is ready; false
-// after 20 seconds.
+// after readyWait.
 func (c *cdp) open(url string) bool {
 	c.t.Helper()
 	c.call("Page.navigate", map[string]any{"url": url})
 	check := `location.href === ` + strconv.Quote(url) + ` && document.documentElement?.dataset.templstack === "ready"`
-	for start := time.Now(); time.Since(start) < 20*time.Second; time.Sleep(25 * time.Millisecond) {
+	for start := time.Now(); time.Since(start) < readyWait; time.Sleep(25 * time.Millisecond) {
 		ready := false
 		if c.try(check, &ready) == nil && ready {
 			return true

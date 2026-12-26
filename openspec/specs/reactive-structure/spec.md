@@ -113,8 +113,11 @@ refused in a row whose element has no key, and in a block inside a shard.
 ### Requirement: Disposal of a body
 A render again SHALL stop every effect, listener and trigger of the markup it
 replaces before it binds the new markup, and the `ui.After` timers of its
-effects and of the triggers `visible`, `size` and `interval`. A row rendered
-alone that is unchanged or moved SHALL keep them. A handler's run and its
+effects and of the triggers `visible`, `size` and `interval`, except that
+the awaiting function, the streams and the timers of an `Effect` in a keyed
+row that the browser renders one by one, bound anew and keeping its element,
+SHALL go on (`browser-runtime`). A row rendered alone that is unchanged or moved SHALL
+keep them. A handler's run and its
 `ui.After` timers SHALL belong to the page, as in a shard.
 
 #### Scenario: Timer of a panel that closes

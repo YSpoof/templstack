@@ -74,6 +74,7 @@ func pressWritePage(kind, options string) string {
 	block := func(content string) string {
 		return fmt.Sprintf(`<!--ts%% %s %s.2 [%s,%s,"%s",%s]-->%s<!--/ts%% %[1]s-->`, pressWriteToken, pressWriteKey, pressWriteText, pressWritePick, kind, pressWriteDone, content)
 	}
+	field := ` id="field"` + strings.Replace(model(`[`+pressWriteText+`]`), `]"`, `] `+options+`"`, 1)
 	var content string
 	switch kind {
 	case "moved":
@@ -136,6 +137,15 @@ func pressWritePage(kind, options string) string {
 		content = fmt.Sprintf(`<!--ts! %s %s.12 %[2]s.13 [[%s],[%s]]-->`, pressWriteToken, pressWriteKey, pressWriteText, pressWriteKept) + strings.Replace(button, html.EscapeString(pressWriteText+`,"first"`), html.EscapeString(pressWriteKept+`,"kept"`), 1)
 	case "reset":
 		content = `<button id="press" type="reset">reset</button>`
+	case "rows", "rowsDebounced", "rowsChange", "rowsFocusout":
+		var rows strings.Builder
+		for _, key := range []string{"a", "b", "c"} {
+			rows.WriteString(`<li data-templstack-key="` + key + `"><input` + map[string]string{"c": field}[key] + `></li>`)
+		}
+		content = block(`<ul><!--ts%r ` + pressWriteToken + ` -->` + rows.String() + `<!--/ts%r ` + pressWriteToken + `--></ul>`)
+		if hears := map[string]string{"rowsChange": "change", "rowsFocusout": "focusout"}[kind]; hears != "" {
+			content = `<div` + marker(0, "e "+hears, `[`+pressWriteText+`,"heard"]`) + `>` + content + `</div>`
+		}
 	case "amount", "amountRefused":
 		content = `<input id="press" type="radio" name="amount" value="10"` + model(`[`+pressWriteText+`,"10"]`) + `>`
 		if kind == "amountRefused" {
@@ -158,7 +168,11 @@ func pressWritePage(kind, options string) string {
 	text := func(name, entry string) string {
 		return fmt.Sprintf(`<p id="%s"><!--ts$ %s %s.3 [%s,"%[1]s"]--><!--/ts$ %[2]s--></p>`, name, pressWriteToken, pressWriteKey, entry)
 	}
-	page := `<p><input id="field"` + strings.Replace(model(`[`+pressWriteText+`]`), `]"`, `] `+options+`"`, 1) + `></p>` + content + text("text", pressWriteText) + text("pick", pressWritePick)
+	first := `<p><input` + field + `></p>`
+	if strings.HasPrefix(kind, "rows") {
+		first = "" // the block's last row holds the field
+	}
+	page := first + content + text("text", pressWriteText) + text("pick", pressWritePick)
 	page += fmt.Sprintf(`<p id="done"><!--ts$ %s %s.14 [%s]-->false<!--/ts$ %[1]s--></p>`, pressWriteToken, pressWriteKey, pressWriteDone)
 	swap := func(old, new string) {
 		page = strings.NewReplacer(old, new, html.EscapeString(old), html.EscapeString(new)).Replace(page)
