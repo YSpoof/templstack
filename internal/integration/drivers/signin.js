@@ -3,7 +3,7 @@
 // guard, the sign-in and sign-out forms, the sign-in procedure and a page
 // that moved, and navigates with ui.Go and ui.Back.
 
-import { at, click, one, seen, text, type, until, wait } from "./lib.js";
+import { at, click, one, seen, text, type, untilFetched, wait } from "./lib.js";
 
 export default async () => {
   const start = history.length;
@@ -19,7 +19,7 @@ export default async () => {
   await type("#signin .name", "ada");
   await type("#signin .password", "wrong");
   await click("#signin .submit");
-  seen.wrongShown = await until(() => text("#signin .wrong") === "Wrong password.");
+  seen.wrongShown = await untilFetched(() => text("#signin .wrong") === "Wrong password.");
 
   // The link to /account is fetched ahead while signed out: its answer is
   // the guard's redirect. The sign-in forgets it, so /account is asked for
@@ -27,7 +27,7 @@ export default async () => {
   performance.clearResourceTimings();
   const accountFetches = () => performance.getEntriesByType("resource").filter((entry) => entry.name === `${location.origin}/account`).length;
   one('nav a[href="/account"]').dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
-  seen.prefetchedSignedOut = await until(() => accountFetches() === 1);
+  seen.prefetchedSignedOut = await untilFetched(() => accountFetches() === 1);
   one('nav a[href="/account"]').dispatchEvent(new PointerEvent("pointerout", { bubbles: true }));
 
   // The right one: the form's answer redirects back to /account. The
@@ -56,8 +56,9 @@ export default async () => {
   seen.signedOut = await at("/signin", "#signin");
   seen.signedOutEntries = entries();
   history.back();
+  await untilFetched(() => location.search === "?next=%2Faccount" && document.querySelector("#signin") !== null);
   await wait(500);
-  seen.notPrivateAfterBack = (await until(() => document.querySelector("#signin") !== null)) && document.querySelector("#account") === null && window.e2eMarker === "kept";
+  seen.notPrivateAfterBack = document.querySelector("#signin") !== null && document.querySelector("#account") === null && window.e2eMarker === "kept";
   seen.backSignedOut = location.pathname + location.search === "/signin?next=%2Faccount" && document.querySelector("#account") === null;
 
   // A chain: /profile moved to /account, whose guard redirects to the
@@ -74,10 +75,13 @@ export default async () => {
   seen.callSignedIn = await at("/account", "#account");
 
   // A sign-out in another tab: a page fetched ahead before it is forgotten
-  // when this tab is shown again, so the link shows the guard's answer.
+  // when this tab is shown again, so the link shows the guard's answer. The
+  // link to the page on screen is never fetched ahead: start from home.
+  one('nav a[href="/"]').click();
+  await at("/", "p.server");
   performance.clearResourceTimings();
   one('nav a[href="/account"]').dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
-  await until(() => accountFetches() === 1);
+  seen.prefetchedSignedIn = await untilFetched(() => accountFetches() === 1);
   await fetch("/account?_form=account.signOut", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Templstack-Request": "1" },

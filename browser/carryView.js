@@ -5,19 +5,13 @@
 // as is the render after a write of a render key, which finds the focused
 // field without an id too (placeOf).
 
-import { attributeList, call, elementNode, get, getAttribute, has, hasAttribute, localName, nodeType, parentNode, precedes, set } from "./dom.js";
+import { attributeList, call, elementNode, get, getAttribute, has, hasAttribute, localName, nodeType, parentNode, set } from "./dom.js";
 import { edited, holds } from "./entered.js";
 import { bindingOf } from "./model.js";
 import { sameValue, settled, untracked } from "./reactive.js";
 import { selectionOf } from "./shardRequest.js";
 import { stateSignals } from "./urlState.js";
 import { signalInfo } from "./wire.js";
-
-/**
- * inPart reports whether node is in part of its document: a range
- * { start, end } (a page region), or the body for null.
- */
-export const inPart = (part, node) => part === null || (precedes(part.start, node) && precedes(node, part.end));
 
 /**
  * noteFocus returns { el, find, selection, number } of the focused element

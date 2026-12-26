@@ -3,7 +3,7 @@
 // stylesheet can give, and keeps them across a navigation in place and
 // back.
 
-import { one, seen, until, wait } from "./lib.js";
+import { one, seen, untilFetched, wait } from "./lib.js";
 
 const style = (selector) => getComputedStyle(one(selector));
 
@@ -19,9 +19,9 @@ export default async () => {
   // A navigation in place and back keeps the stylesheet: one link, the
   // same document, the same computed style.
   one('nav a[href="/"]').click();
-  seen.home = await until(() => location.pathname === "/" && !document.querySelector("#styled"));
+  seen.home = await untilFetched(() => location.pathname === "/" && !document.querySelector("#styled"));
   history.back();
-  seen.back = await until(() => location.pathname === "/styled" && document.querySelector("#box") !== null);
+  seen.back = await untilFetched(() => location.pathname === "/styled" && document.querySelector("#box") !== null);
   await wait(20);
   seen.keptDocument = window.e2eMarker === "kept";
   seen.links = document.querySelectorAll('link[rel="stylesheet"]').length;

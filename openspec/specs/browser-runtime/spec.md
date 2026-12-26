@@ -160,8 +160,9 @@ A value that no option holds SHALL mark no option on either side. As the
 page starts, and while the value is the same, also when a render binds the
 select anew or a one-way value is computed again, an option the browser
 restored or the visitor chose SHALL stay where no option holds the value, and
-the signal SHALL stay as it is; a mark a shard's answer wrote for another value
-of the signal SHALL NOT show in a select the page keeps.
+the signal SHALL stay as it is; a mark the server or a shard's answer wrote for
+another value of the signal SHALL NOT show, neither as the page starts, nor
+in a `select` the page keeps, nor in one an answer inserts.
 When the signal of a single `select`, bound two-way or by `value={ … }`,
 takes a value no option holds after the start, the `select` SHALL show what the
 server's page shows for it, also in place of the visitor's choice: the last
@@ -172,6 +173,10 @@ In a `select` bound two-way, a mark on an option whose value the signal
 held when the `select` itself was last rendered SHALL count as the binding's,
 not the author's; a block or a shard rendered again inside the `select` SHALL
 NOT count as such a render.
+An option that shows the signal's value, whether the binding or a render wrote
+it, the browser restored it or the visitor chose it, SHALL NOT count as the
+visitor's choice: where a render gives it another value in place and no option
+holds the signal's value, the `select` SHALL show what the server's page shows.
 While no option holds the value, a `select` without a choice of the
 visitor's SHALL follow its options as they change, and the option of the
 signal's value SHALL show as it arrives.
@@ -183,6 +188,18 @@ signal's value SHALL show as it arrives.
 #### Scenario: A select that holds no option of the value
 - **WHEN** a select is bound to a signal holding `z` and its options hold `a` and `b`, and the runtime starts
 - **THEN** the select's value is not written and the signal still holds `z`; an option without a `value` counts by its text, stripped and collapsed (`browser` `boundSelect.test.mjs`, "as the page starts, a select whose options hold none of the value is left alone")
+
+#### Scenario: The mark of the server's value as the page starts
+- **WHEN** a page holds two-way bound selects of `a`, `b` and `c`, one of page state and two of storage signals, those two with `b` marked by the server, and a one-way one whose value is `zz`, each signal holding `zz` in the browser, and the runtime starts
+- **THEN** each shows `a`, also those that showed `b` before the start, and the signals hold `zz` (`browser/e2e` `TestBoundRowsKeepARestoredChoiceInTheBrowser`; `browser` `boundSelect.test.mjs`, "as the page starts, the mark of the server's value does not show for a stored one no option holds, a choice made before does")
+
+#### Scenario: An option the browser restored
+- **WHEN** the visitor chooses `c` in all of those selects but one of a storage signal, leaves, and comes back through the history to a page Chrome loads anew, not from its back/forward cache
+- **THEN** after the start the chosen ones show `c`, the other one `a`, and the signals hold `zz` (`browser/e2e` `TestBoundRowsKeepARestoredChoiceInTheBrowser`)
+
+#### Scenario: A choice made before the runtime started
+- **WHEN** the visitor chooses `c` in all of those selects but one of a storage signal before the runtime starts
+- **THEN** after the start the chosen ones show `c`, the other one `a`, and the signals hold `zz` (`browser/e2e` `TestBoundRowsKeepAnEarlyChoiceInTheBrowser`; `browser` `boundSelect.test.mjs`, "as the page starts, the mark of the server's value does not show for a stored one no option holds, a choice made before does")
 
 #### Scenario: A one-way select with no option of the value at the start
 - **WHEN** a select of the options `a` and `b`, `b` marked `selected` or not, has its `value` bound one way to page state `z`, to a storage signal `z` with nothing stored, or to a storage signal whose stored value is `z`, and the runtime starts
@@ -241,8 +258,8 @@ signal's value SHALL show as it arrives.
 - **THEN** a choice of the visitor's stays, and a select without one follows the new options (`browser/e2e` `TestOptionRowsKeepTheChoiceInTheBrowser`, cases `oneWayBoundAnewSame`, `boundAnewSame`)
 
 #### Scenario: A shard's answer marks another value of the signal
-- **WHEN** a shard holds two-way bound selects of `a`, `b` and `c`, one of page state and one of a storage signal, both holding `zz` in the browser, a one-way one whose value is `zz` and where the visitor chose `c`, and its answers mark `b` in each
-- **THEN** the two-way selects show `a` and the one-way one stays on `c` (`browser/e2e` `TestBoundRowsAnswerMarksAnOldValueInTheBrowser`)
+- **WHEN** a shard holds selects of `a`, `b` and `c` whose option of `b` is marked: a two-way one of page state at `b`, a two-way one of a storage signal whose stored value is `zz`, and a one-way one whose value is `zz`; the page starts, the visitor chooses `c` in the one-way one, the page state becomes `zz`, and two answers each mark `b` in every select, adding a two-way one of the page state
+- **THEN** as the page starts they show `b`, `a` and `b`; after the choice and the change `a`, `a` and `c`; and after each answer the same, the added select showing `a` (`browser/e2e` `TestBoundRowsAnswerMarksAnOldValueInTheBrowser`)
 
 #### Scenario: A mark of the value the select was last rendered with
 - **WHEN** the signal of a two-way select whose author marked `b` holds `b` as the select is rendered, and then becomes `a` and `zz`
@@ -259,6 +276,14 @@ signal's value SHALL show as it arrives.
 #### Scenario: A choice a handler takes back at once
 - **WHEN** no option holds the signal's value `z`, the visitor chooses `b` in a two-way select, and the signal is `z` again before any binding saw `b`
 - **THEN** the select shows the server's option `a`, and the signal holds `z` (`browser` `boundSelect.test.mjs`, "a choice a handler takes back at once gives way to the server's option")
+
+#### Scenario: The signal's option takes another value in place
+- **WHEN** an option that shows the signal's value, written by the binding or chosen by the visitor, is given another value in place, so that no option holds the signal's, and in a one-way select the same is done to a choice that never showed the signal's value
+- **THEN** the select shows the server's option and the signal keeps its value, but the choice that never showed it stays (`browser/e2e` `TestOptionRowsKeepTheChoiceInTheBrowser`, cases `boundRenamed`, `oneWayRenamed`, `boundRenamedArrived`, `oneWayRenamedArrived`, `boundRenamedChosen`, `boundRenamedChosenInside`, `oneWayRenamedCaughtUp`, `oneWayRenamedTwice`, `oneWayRenamedChosenAgain`, `oneWayRenamedArrivedChosen`, `oneWayRenamedChosen`; `browser` `runtime.boundRows.test.mjs`, "the signal's option given another value in place shows no more, a one-way choice does")
+
+#### Scenario: An option of the signal's value chosen before the start
+- **WHEN** the visitor chooses the option of the signal's value `b` in a one-way select before the runtime starts, and a render then gives that option the value `c` in place
+- **THEN** the select shows the server's option `a` (`browser` `runtime.boundRows.test.mjs`, "the signal's option given another value in place shows no more, a one-way choice does")
 
 ### Requirement: Procedure state per page
 Each procedure SHALL have one pending and one failure state per page. A page
@@ -2094,11 +2119,11 @@ After a shard answer that changes the page was received and checked, before anyt
 
 ### Requirement: Holding a shard update
 
-`hold(value)` of a `templstack:beforeshard` detail, called during dispatch any number of times by any listener, SHALL delay the update until every held thenable settled, fulfilled or rejected, or 5 seconds passed, whichever comes first. A value that is not thenable SHALL be ignored. A call after dispatch SHALL do nothing and, in development mode, be reported once. Without a hold the answer SHALL be applied in the same task as without a listener.
+`hold(value)` of a `templstack:beforeshard` detail, called during dispatch any number of times by any listener, SHALL delay the update until every held thenable settled, fulfilled or rejected, or 5 seconds passed, whichever comes first. A pointer held inside the shard (requirement "A shard's answer waits for a held pointer") SHALL delay it further, within the same 5 seconds. A value that is not thenable SHALL be ignored. A call after dispatch SHALL do nothing and, in development mode, be reported once. Without a hold, and with no pointer held inside the shard, the answer SHALL be applied in the same task as without a listener.
 
 #### Scenario: No hold
 
-- **WHEN** a listener of `templstack:beforeshard` holds nothing, or no listener is registered
+- **WHEN** a listener of `templstack:beforeshard` holds nothing, or no listener is registered, and no pointer is held inside the shard
 - **THEN** the answer is applied in the same task in which it was read, as before this event existed
 
 #### Scenario: One hold
@@ -3368,3 +3393,89 @@ the page sees. Each SHALL keep its own limit under a cap.
 #### Scenario: The page refresh
 - **WHEN** a cap of 250 ms is on and a page refresh's answer takes 1000 ms, and another's never comes
 - **THEN** the first has no capped timer, only the navigation's own, completes in place and loads no document, and the second loads the document asking (`{ ask: true }`) at `prepareLimit` (`browser` `limit.cap.test.mjs`: `a page refresh whose answer takes 1000 ms completes in place under the cap, and past navigation's own limit loads the document`)
+
+### Requirement: A shard's answer waits for a held pointer
+
+A press SHALL start at the `pointerdown` of a primary pointer (a mouse, a finger or a pen) with the main button, without Ctrl. While it is held on something inside a shard, the content of nested shards included, an answer that changes the shard SHALL wait, the instance staying pending, whatever asked for it. `templstack:beforeshard` SHALL be dispatched as the answer arrives; the answer SHALL be applied after the release and after the handlers its click runs, and then `templstack:shard` SHALL be dispatched. A press outside the shard, also one on the content of a shard around it, SHALL hold nothing, as SHALL one with another button, with Ctrl or of a pointer that is not primary.
+
+The press SHALL end at its pointer's `pointerup` (for a finger or a pen at the click after it, or 350 ms later without one; a click a script dispatches, `isTrusted` false, SHALL NOT end it meanwhile) or `pointercancel`, at a `contextmenu`, as the window loses the focus, at an `input` or `change` of the pressed element itself, and at the next primary `pointerdown`. While the pointer is down, the `input` or `change` of another element, a `click` and the `pointerup` of another pointer SHALL NOT end it.
+
+An answer SHALL wait at most 5 seconds from its arrival, what listeners hold included, a press begun while it waits being waited for within the same 5 seconds; then it SHALL be applied under the pointer. A press SHALL hold nothing 10 seconds after it began. The waiting answer is a held one (requirement "A held shard update"): a newer request of the instance SHALL drop it.
+
+An update that runs in a view transition SHALL wait for a press held as its answer arrives before the transition starts. It SHALL NOT wait for a press that begins after the answer arrived, or after its wait ended for one that waited, and before the browser runs the update.
+
+An answer equal to the last one the instance received and a 204 SHALL NOT wait, and no answer SHALL wait for a press whose pressed element has left the page when the answer looks for one. A navigation, a region swap and a refresh of the page SHALL NOT wait for a press on this account; the render after a write of a render key waits by its own requirement (capability `url-state`, "A render waits for what is under way in the part it replaces").
+
+Two cases are not covered: a block that renders again in the browser during the press, and an update of another shard above the pressed control, which moves it.
+
+#### Scenario: A taller answer under the pressed button
+- **WHEN** a number is typed into a field that feeds its shard, a button below it is pressed, and the answer, taller above the button, arrives while the button is down
+- **THEN** nothing of the shard changes while it is down, and on the release the button's handler runs once, the click before `templstack:shard`, and the answer is applied (`browser/e2e` `TestShardAnswerWaitsForAPressInTheBrowser`, case `moved`; `browser` `runtime.shardhold.press.test.mjs`, "the answer waits, pending, for the release of a press inside the shard, and comes after its click")
+
+#### Scenario: An answer that removes the pressed button
+- **WHEN** the waiting answer no longer holds the pressed button
+- **THEN** the click still runs the button's handler once, and then the answer takes the button away (`browser/e2e` `TestShardAnswerWaitsForAPressInTheBrowser`, case `gone`)
+
+#### Scenario: Released outside the button
+- **WHEN** the pointer is moved off the button and released
+- **THEN** no click happens and the answer is applied (`browser/e2e` `TestShardAnswerWaitsForAPressInTheBrowser`, case `released outside`)
+
+#### Scenario: A press never released
+- **WHEN** the release never comes
+- **THEN** the answer is applied at the limit, 5 seconds after it arrived, not before and not long after (`browser/e2e` `TestShardAnswerOfAPressNeverReleasedInTheBrowser`, with a shorter limit; `browser` `runtime.shardhold.press.test.mjs`, "a press never let go holds an answer for 5 seconds")
+
+#### Scenario: A range dragged in the shard it feeds
+- **WHEN** a range input inside a shard, bound to the shard's argument, is pressed and dragged
+- **THEN** the shard keeps updating with the button down, its `input` having ended the press (`browser/e2e` `TestRangeDraggedInItsShardInTheBrowser`)
+
+#### Scenario: A touch tap over a live frame
+- **WHEN** an answer of a live shard lands under a finger on its button, and more frames come before the finger is lifted
+- **THEN** the click runs its handler, then the answer is applied, and the frames that came meanwhile make one request more (`browser/e2e` `TestTouchTapOverALiveFrameInTheBrowser`)
+
+#### Scenario: A finger or a pen
+- **WHEN** a finger or a pen goes up on the shard and its click comes in a later task, or none comes
+- **THEN** the press ends after the click, or 350 ms after the pointer went up (`browser` `press.test.mjs`, "a touch's click may come in a later task: it is waited for, for 350 ms", "a pen's click may come in a later task: it is waited for, for 350 ms", "a click's own input and change do not end the wait earlier")
+
+#### Scenario: A script's click while a finger's click is waited for
+- **WHEN** a finger went up on the shard and a script dispatches a click before the finger's own
+- **THEN** the press goes on, and ends after the finger's click (`browser` `press.test.mjs`, "a script's click while a finger's is waited for does not end the wait")
+
+#### Scenario: A prevented click on a bound checkbox
+- **WHEN** a bound checkbox of the shard is pressed while an answer arrives, and the click's default is prevented
+- **THEN** the signal and the checkbox are as before the click once the answer is applied (`browser/e2e` `TestPressRefusedOverAnAnswerInTheBrowser`)
+
+#### Scenario: Nested shards
+- **WHEN** a pointer is held on a button of an inner shard, or on a button of the outer shard or outside both
+- **THEN** in the first case an answer of the outer shard waits; a press outside a shard, or on the outer shard's own content for the inner one's answer, holds nothing (`browser` `runtime.shardhold.press.test.mjs`, "a press in an inner shard holds the answer of the shard around it", "a press outside the shard holds nothing", "a press in the shard around it holds nothing")
+
+#### Scenario: A press that holds nothing
+- **WHEN** the pointer goes down with another button, with Ctrl, or is not the primary one
+- **THEN** no answer waits, and a second finger leaves the first one's press (`browser` `press.test.mjs`, "a press with another button holds nothing", "a press with Ctrl, which opens a menu on macOS holds nothing", "a press with a second finger holds nothing", "a second finger leaves the first one's press"; `browser/e2e` `TestShardHoldInTheBrowser`)
+
+#### Scenario: What ends a press
+- **WHEN** the pointer goes up, also elsewhere, or is cancelled, a context menu opens, the window loses the focus, or the pressed field has an `input` or a `change`
+- **THEN** the press ends after the timers the handlers of that event set (`browser` `press.test.mjs`, the cases "... ends a press, after the timers its handlers set")
+
+#### Scenario: What leaves a press
+- **WHEN** another field has a `change`, a script clicks, or another pointer goes up while the pointer is down
+- **THEN** the press goes on (`browser` `press.test.mjs`, "the change of a field that lost the focus leaves the press", "a script's click leaves the press", "the pointerup of another pointer leaves the press")
+
+#### Scenario: A new press
+- **WHEN** a press whose end was never told is followed by another one
+- **THEN** the wait for the first ends and the second one holds (`browser` `press.test.mjs`, "a new press ends the wait for one whose end was never told, and holds in its turn")
+
+#### Scenario: A listener's hold and a press
+- **WHEN** a listener of `templstack:beforeshard` holds the answer and a pointer goes down in the shard before the held promise settles, or a press is followed by another while the answer waits
+- **THEN** the answer waits for both, and is applied 5 seconds after it arrived at the latest (`browser` `runtime.shardhold.press.test.mjs`, "a listener's hold and a press share the 5 seconds, and each is waited for", "a press begun while the answer waits is waited for too, within the same 5 seconds")
+
+#### Scenario: A press held for long
+- **WHEN** an answer arrives 8 seconds after a press began
+- **THEN** it is applied 10 seconds after the press began (`browser` `runtime.shardhold.press.test.mjs`, "a press holds no answer 10 seconds after it began")
+
+#### Scenario: The click changes the shard's argument
+- **WHEN** the click of the release writes an argument of the shard while its answer waits
+- **THEN** that answer is never applied, and the new request's answer dispatches its own `templstack:beforeshard` and is applied (`browser` `runtime.shardhold.press.test.mjs`, "a click that writes the argument drops the held answer for its own")
+
+#### Scenario: What waits for nothing
+- **WHEN** during a press an answer equals the last one the instance received, the instance leaves the page, or the pressed element has left the page before the answer
+- **THEN** the equal answer dispatches no `templstack:beforeshard`, the released instance's answer is dropped without an error, and the last is applied at once (`browser` `runtime.shardhold.press.test.mjs`, "an answer equal to the last, and one of an instance that left the page, wait for nothing", "a pressed element that left the page holds nothing")

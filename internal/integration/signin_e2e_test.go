@@ -32,7 +32,9 @@ func TestSignInInTheBrowser(t *testing.T) {
 			"home":          true,
 			"chain":         true,
 			"callSignedIn":  true,
-			"otherTab":      true,
+			// The fetch ahead that the sign-out in another tab makes stale.
+			"prefetchedSignedIn": true,
+			"otherTab":           true,
 		}, true)
 	})
 }

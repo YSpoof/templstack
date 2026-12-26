@@ -67,6 +67,12 @@ func withScripts(app http.Handler, start string, drivers []string, hide bool) ht
 	}
 	mux.Handle("/e2e/recorder.js", script(recorder))
 	mux.Handle("/e2e/hide.js", script(hideNavigationAPI))
+	// A request holds Chrome's virtual time for as long as it takes to
+	// answer: untilFetched (drivers/lib.js) polls with this one.
+	mux.HandleFunc("/e2e/beat", func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(25 * time.Millisecond)
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.Handle("/e2e/", http.StripPrefix("/e2e/", http.FileServerFS(files)))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		page := httptest.NewRecorder()

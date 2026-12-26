@@ -256,13 +256,13 @@ func TestSelectShowsTheLastSelected(t *testing.T) {
 		// The first navigation to a route loads its view; the next one,
 		// once the view's module is there, renders the page from it.
 		c.load(t, srv.URL, "/edit")
+		c.waitViews(t)
 		var render string
 		for _, path := range []string{"/choose", "/edit", "/choose"} {
 			if err := c.evaluate(t, fmt.Sprintf(followTo, path), &render); err != nil {
 				t.Fatal(err)
 			}
-			waitTrue(t, c, `performance.getEntriesByType("resource").some((e) => e.name.includes("/view-") && e.responseEnd > 0)`)
-			time.Sleep(200 * time.Millisecond) // the module's code and checks
+			c.waitViews(t, path)
 		}
 		if render != "browser" {
 			t.Fatalf("the view did not render /choose: %q", render)

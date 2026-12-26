@@ -235,6 +235,25 @@ var rowsCases = []rowsCase{
 	{signal: "a b zz", whole: true, optionCase: optionCase{id: "boundAnewArrives", renders: []string{"x [ a b ]", "[ a b ]", "y [ a b ]", "y [ a b zz ]"}, want: "zz"}},
 	{signal: "zz", whole: true, differs: "no option holds zz", optionCase: optionCase{id: "boundAnewSame", renders: []string{"x [ a b ]", "y x [ a b ]"}, want: "y"}},
 
+	// The signal's option takes another value in place, in a block around the
+	// select: the option the binding wrote, there or as the rows arrived, or the
+	// visitor chose two-way, is the signal's and no choice apart from it, as with
+	// the block inside.
+	{signal: "a b", whole: true, differs: "no option holds b", optionCase: optionCase{id: "boundRenamed", renders: []string{"a k:b", "a k:b", "a k:c"}, want: "a"}},
+	{signal: "a b", whole: true, oneWay: true, differs: "no option holds b", optionCase: optionCase{id: "oneWayRenamed", renders: []string{"a k:b", "a k:b", "a k:c"}, want: "a"}},
+	{signal: "b", whole: true, differs: "no option holds b", optionCase: optionCase{id: "boundRenamedArrived", renders: []string{"[ a ]", "[ a k:b ]", "a k:c"}, want: "a"}},
+	{signal: "b", whole: true, oneWay: true, differs: "no option holds b", optionCase: optionCase{id: "oneWayRenamedArrived", renders: []string{"[ a ]", "[ a k:b ]", "a k:c"}, want: "a"}},
+	{signal: "a", whole: true, differs: "no option holds b", optionCase: optionCase{id: "boundRenamedChosen", renders: []string{"a k:b", "a k:c"}, chosen: "b", want: "a"}},
+	{signal: "a", differs: "no option holds b", optionCase: optionCase{id: "boundRenamedChosenInside", renders: []string{"a k:b", "a k:c"}, chosen: "b", want: "a"}},
+	// So is a one-way choice once the signal takes its value, or the rows give it
+	// the signal's.
+	{signal: "a b", whole: true, oneWay: true, differs: "no option holds b", optionCase: optionCase{id: "oneWayRenamedCaughtUp", renders: []string{"a k:b", "a k:b", "a k:c"}, chosen: "b", want: "a"}},
+	{signal: "b", whole: true, oneWay: true, differs: "no option holds b", optionCase: optionCase{id: "oneWayRenamedTwice", renders: []string{"[ a k:c ]", "[ a k:c ]", "[ a k:b ]", "a k:c"}, chosen: "c", want: "a"}},
+	// So is the signal's own option chosen again, or chosen once it arrived.
+	{signal: "b", whole: true, oneWay: true, differs: "no option holds b", optionCase: optionCase{id: "oneWayRenamedChosenAgain", renders: []string{"a k:b", "a k:c"}, chosen: "a b", want: "a"}},
+	{signal: "b", whole: true, oneWay: true, later: "b", differs: "no option holds b", optionCase: optionCase{id: "oneWayRenamedArrivedChosen", renders: []string{"[ a c ]", "[ a k:b c ]", "a k:q c"}, chosen: "c", want: "a"}},
+	{signal: "zz", whole: true, oneWay: true, differs: oneWayChoice, optionCase: optionCase{id: "oneWayRenamedChosen", renders: []string{"a k:b", "a k:c"}, chosen: "b", want: "c"}},
+
 	// HTML ignores a value attribute on a select: without its binding it is no
 	// signal's.
 	{optionCase: optionCase{id: "strayArrives", attributes: ` value="b"`, renders: []string{"[ a ]", "[ a b ]"}, want: "a"}},

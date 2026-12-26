@@ -11,12 +11,13 @@
 // keeps no snapshot, as a link.
 
 import { onWork, workOf } from "./busy.js";
-import { inPart, placeOf, shownBy } from "./carryView.js";
-import { call, get, getAttribute, has, listen, localName, parentNode, unlisten } from "./dom.js";
+import { placeOf, shownBy } from "./carryView.js";
+import { call, get, getAttribute, has, listen, localName, parentNode } from "./dom.js";
 import { edited, lagsBehind, takesTyping, typeOf, unread } from "./entered.js";
 import { trueGuard } from "./guard.js";
 import { keepAttribute, keepsWhole, keyOf } from "./keep.js";
 import { bindingOf, isHeld } from "./model.js";
+import { inPart, pressEnds, watchPress } from "./press.js";
 import { onUpdate, sameValue, settled, untracked, within } from "./reactive.js";
 import { isStored } from "./reactiveReads.js";
 import { regionOf } from "./region.js";
@@ -33,15 +34,10 @@ import { isEditable } from "./writer.js";
  * text is not complete, without an event of it, in ms.
  */
 export const idle = 2000;
-/** pressLimit is how long it waits for a pointer held down, whose end may never be told, in ms. */
-const pressLimit = 10_000;
 /** slowWork is how long a call holds a render before development mode names it, in ms. */
 const slowWork = 2000;
 
 const noFields = new Set();
-
-/** released are the events that end a press: a select whose list opened may tell no pointerup. */
-const released = ["pointerup", "pointercancel", "click", "change"];
 
 /** enterless are the inputs nothing is entered into. */
 const enterless = new Set(["hidden", "button", "submit", "reset", "image"]);
@@ -73,7 +69,7 @@ const changed = (el, { kind, root, pick, radioValue }) => {
  * - wait(part) is a promise of the end of what is under way there, null for
  *   nothing: a procedure call or a submission, which the render would abort;
  *   an input method that composes text; a pointer held down, whose click
- *   would be lost; and in the focused field a number that is not complete
+ *   would be lost (press.js); and in the focused field a number that is not complete
  *   ("1e", "1."), until its next input, until it loses the focus, or for
  *   idle ms.
  * - loss(part, writing) is what the visitor would lose whatever the server
@@ -95,11 +91,11 @@ const changed = (el, { kind, root, pick, radioValue }) => {
  *   call or a submission.
  */
 export const createHold = (document, dev, choosing, retry) => {
+  watchPress(document);
   let composing = null; // { el, at }
   let pointed = null; // the number field whose text ends in a decimal point
   const typed = new WeakMap(); // number field -> its value at its last input
   let actedAt = -Infinity; // when a key was pressed or a field changed last
-  let pressed = null; // { el, at }: the element a pointer is held on
   let edits = []; // the editable elements the visitor changed
   let watching = false; // whether a render is held back
   let later = null; // the timer of the retry
@@ -108,8 +104,6 @@ export const createHold = (document, dev, choosing, retry) => {
   const on = (types, run) => types.forEach((type) => listen(document, type, run, { capture: true, passive: true }));
   on(["compositionstart", "compositionupdate"], (event) => (composing = { el: event.target, at: Date.now() }));
   on(["compositionend"], () => (composing = null));
-  on(["pointerdown"], (event) => (pressed = event.button === 0 ? { el: event.target, at: Date.now() } : null));
-  on(released, () => (pressed = null));
   on(["keydown"], () => (actedAt = Date.now()));
   on(["input"], (event) => {
     const el = event.target;
@@ -144,7 +138,7 @@ export const createHold = (document, dev, choosing, retry) => {
     const { promise, resolve } = Promise.withResolvers();
     const done = () => {
       clearTimeout(timer);
-      for (const type of types) unlisten(document, type, done, { capture: true });
+      for (const type of types) call(document, "removeEventListener", type, done, { capture: true });
       resolve();
     };
     const timer = setTimeout(done, ms);
@@ -187,7 +181,8 @@ export const createHold = (document, dev, choosing, retry) => {
     if (workOf(document, mine).length > 0) return workEnds(mine);
     const left = (at, limit) => at + limit - Date.now();
     if (composing !== null && left(composing.at, idle) > 0 && inPart(part, composing.el)) return next(["compositionend"], left(composing.at, idle));
-    if (pressed !== null && left(pressed.at, pressLimit) > 0 && inPart(part, pressed.el)) return next(released, left(pressed.at, pressLimit));
+    const press = pressEnds(document, part);
+    if (press !== null) return press;
     const el = get(document, "activeElement");
     if (el === null || !inPart(part, el) || !incomplete(el) || left(actedAt, idle) <= 0) return null;
     return next(["input", "keydown", "focusout"], left(actedAt, idle));

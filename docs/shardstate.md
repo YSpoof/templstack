@@ -191,7 +191,11 @@ listeners. An update resets the text, classes, styles and attributes a script
 wrote on a kept element to the answer's; `Keep` (below) protects the
 attributes it names, or the whole element. `templstack:beforeshard` fires before
 the update, and `e.detail.hold(promise)` makes it wait, for a script that must
-finish first (`docs/reference.md`, `examples/runtime_events`).
+finish first (`docs/reference.md`, `examples/runtime_events`). No script is
+needed for a press: while the visitor holds a pointer down on something inside
+the shard, the update waits for the release and its click, 5 seconds at most.
+An update in a view transition does not wait for a press that begins between
+the answer's arrival and the update (`docs/reference.md`, Events).
 
 ```js
 // setUp draws the charts inside root (an element, or the document) that are

@@ -147,14 +147,17 @@ func viewNavRun(t *testing.T, c *cdp, s *viewNavServer, step viewNavStep) {
 
 // viewNavLoaded waits until the page has loaded a view module since the
 // last navigation started (the driver clears the resource timings at the
-// click), and a little more for its checks and its code module.
+// click), then for the load of the route of the page on screen to settle,
+// its checks and code module included (navigateView.js loadModule).
 func viewNavLoaded(t *testing.T, c *cdp) {
 	t.Helper()
 	if loaded := c.evaluate(`(async () => {
   const wait = (ms) => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, ms); return promise; };
   for (let i = 0; i < 500; i++) {
     if (performance.getEntriesByType("resource").some((e) => e.name.includes("/view-") && e.responseEnd > 0)) {
-      await wait(100);
+      const url = new URL("navigateView.js", document.querySelector('script[type="module"][src$="/runtime.js"]').src);
+      const views = await (await import(url)).viewsOf(document);
+      await views.loadModule(new URL(location.href));
       return true;
     }
     await wait(10);

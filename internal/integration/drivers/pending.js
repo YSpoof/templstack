@@ -3,7 +3,7 @@
 // follows links to a fast and a slow page, goes back, and types into a
 // search whose shard renders slowly or fails.
 
-import { at, one, seen, text, until } from "./lib.js";
+import { at, one, seen, text, untilFetched } from "./lib.js";
 
 const pending = "data-templstack-pending";
 // ticks lets the microtasks run: the runtime's updates, but no timer. Under
@@ -64,15 +64,15 @@ export default async () => {
   type("go");
   await ticks();
   seen.spinnerWhileSearching = spinnerShown();
-  seen.searched = await until(() => !spinnerShown());
+  seen.searched = await untilFetched(() => !spinnerShown());
   seen.matches = [...document.querySelectorAll("#searching .matches li")].map((li) => li.textContent);
   type("fail");
-  seen.failed = await until(() => text("#searching .failed") === "status 500");
+  seen.failed = await untilFetched(() => text("#searching .failed") === "status 500");
   seen.spinnerAfterFailure = spinnerShown();
   seen.matchesAfterFailure = document.querySelectorAll("#searching .matches li").length;
   globalThis.e2eErrors.splice(0); // the runtime reports the failed render: expected
   type("golang");
   await ticks();
   seen.failureKeptWhileSearching = text("#searching .failed");
-  seen.cleared = await until(() => !spinnerShown() && text("#searching .failed") === "");
+  seen.cleared = await untilFetched(() => !spinnerShown() && text("#searching .failed") === "");
 };

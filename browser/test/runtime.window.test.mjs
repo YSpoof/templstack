@@ -151,7 +151,10 @@ test("a kept element's handler follows a changed kind and event across shard ren
   for (const [text, el] of Object.entries(renders)) doc.fragments.set(`<div>${text}</div>`, () => [el]);
   const view = withWindow(doc);
   const owner = start(doc, shardTable, { fetch });
-  const counts = () => [view.listenerCount("keydown"), doc.listenerCount("click"), first.listenerCount("input"), view.listenerCount("keyup")];
+  // The document's own click listener is the press tracker's (press.js),
+  // there once a shard is bound: counted from it.
+  const tracker = doc.listenerCount("click");
+  const counts = () => [view.listenerCount("keydown"), doc.listenerCount("click") - tracker, first.listenerCount("input"), view.listenerCount("keyup")];
   assert.deepEqual(counts(), [1, 0, 0, 0]);
   owner.signals.get("0").set("a");
   await settle();

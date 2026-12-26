@@ -2,9 +2,9 @@
 // textarea"): the builder's methods mark the first option that holds the
 // value, as rx/ref OptionValueRef and OptionSelectedRef do on the server
 // (TestOptionValueRefMarksTheFirstMatch and its kin), and a bound textarea
-// without content gets the value; as the page starts, the binding leaves a
-// select whose options hold none of the value as the server shows it, and a
-// later value none holds puts the server's option.
+// without content gets the value; a value none of the options holds shows the
+// server's option, as the page starts, but for an option the browser restored or
+// the visitor chose, and later.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { renderContext } from "../blockRender.js";
@@ -131,6 +131,21 @@ test("as the page starts, a select whose options hold none of the value is left 
   assert.equal(s.get(), "z", "the signal stays");
   const other = page("sky blue", h("option", { value: "a" }, "a"), h("option", {}, " sky\n blue "));
   assert.equal(other.el.valueWrites, 1, "an option without a value holds its text");
+});
+
+test("as the page starts, the mark of the server's value does not show for a stored one no option holds, a choice made before does", async () => {
+  // Which option is dirty before the start, and what the select then shows.
+  for (const [early, want] of [[undefined, "a"], ["b", "b"], ["c", "c"]]) {
+    const options = ["a", "b", "c"].map((value) => h("option", { value, ...(value === "b" ? { selected: "" } : {}) }, value));
+    const el = h("select", { "data-ts-model": JSON.stringify([[0, "t", "b", ["l", "pick"]]]) }, ...options);
+    const doc = makeDocument(h("html", {}, h("body", {}, el)));
+    const written = [];
+    withWindow(doc, "https://site.test/").localStorage = { getItem: () => '"z"', setItem: (...entry) => written.push(entry), removeItem: () => {} };
+    if (early !== undefined) for (const o of options) o.selected = o.getAttribute("value") === early;
+    start(doc, {});
+    await settle();
+    assert.deepEqual([el.value, written, options[1].getAttribute("selected")], [want, [], ""]);
+  }
 });
 
 test("after the start a value no option holds shows the server's option, and the signal keeps it", async () => {

@@ -71,6 +71,7 @@ func TestPrefetchSendsTheViewsRequest(t *testing.T) {
 	page := b.open(t, "", freshDriver)
 	defer page.close(t)
 	page.load(t, srv.URL, "/")
+	page.waitViews(t)
 	var at []float64
 	if err := page.evaluate(t, `document.body.setAttribute("data-templstack-preload", "hover");
 		const box = document.getElementById("toWizard").getBoundingClientRect();

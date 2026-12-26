@@ -29,12 +29,12 @@ document.addEventListener("templstack:error", (e) => {
   note.hidden = false;
 });
 
-// Hold the ticker's updates while a primary press is down inside it, so a
-// new render never changes the button under a press (the runtime waits 5 s
-// at most). Released after pointerup's task, which for a mouse holds the
-// click. A press that opens the context menu (another button, Ctrl+click on
-// macOS) gets no pointerup: it holds nothing, and contextmenu or the
-// window's blur releases a hold.
+// Hold the ticker's updates while a primary press is down inside it. The
+// runtime does this for a press by itself; the recipe shows how a script makes
+// an update wait for something of its own (5 s at most). Released after
+// pointerup's task, which for a mouse holds the click. A press that opens the
+// context menu (another button, Ctrl+click on macOS) gets no pointerup: it
+// holds nothing, and contextmenu or the window's blur releases a hold.
 const ticker = document.querySelector(".ticker");
 let press = null;
 ticker.addEventListener("pointerdown", (e) => {

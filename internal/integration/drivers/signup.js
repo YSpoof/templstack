@@ -4,7 +4,7 @@
 // the typed values kept, pending during the hop, a double click sending
 // once, the redirect followed in place.
 
-import { at, one, seen, text, type, until, wait } from "./lib.js";
+import { at, one, seen, text, type, untilFetched, wait } from "./lib.js";
 
 const field = (name) => `#signup input[name="${name}"]`;
 
@@ -24,7 +24,7 @@ export default async () => {
   one("#signup .submit").click();
   await wait(0);
   seen.pendingDuringHop = one("#signup .submit").disabled;
-  seen.errorsInPlace = await until(() => text("#signup .city-error") === "is required" && text("#signup .terms-error") === "must be accepted");
+  seen.errorsInPlace = await untilFetched(() => text("#signup .city-error") === "is required" && text("#signup .terms-error") === "must be accepted");
   seen.focus = document.activeElement?.getAttribute("name");
   seen.kept = one(field("Name")).value;
   seen.sentOnce = posts() === 1;
@@ -33,7 +33,7 @@ export default async () => {
   await type(field("Address.City"), "Lisbon");
   one(field("Terms")).click();
   one("#signup .submit").click();
-  seen.formError = await until(() => text("#signup .form-error") === "This name is taken: try another." && text("#signup .city-error") === "");
+  seen.formError = await untilFetched(() => text("#signup .form-error") === "This name is taken: try another." && text("#signup .city-error") === "");
 
   // Success: the redirect is followed in place, one entry added.
   await type(field("Name"), "linus");
@@ -50,5 +50,5 @@ export default async () => {
   one('a[href="/theme"]').click();
   await at("/theme", "#theme");
   one("#theme .dark").click();
-  seen.themeDark = await until(() => text("#theme .current") === "This visitor's theme is dark.");
+  seen.themeDark = await untilFetched(() => text("#theme .current") === "This visitor's theme is dark.");
 };

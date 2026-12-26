@@ -243,24 +243,18 @@ func perfViewsRun(t *testing.T, c *cdp, base string, cell perfViewsCell, mode pe
 	return result
 }
 
-// perfViewsInstalled waits until the page has loaded the view navigation
-// (navigateView.js), which navigatePage.js imports once the page list names
-// views: a click before it is a server navigation that loads no view
-// module.
+// perfViewsInstalled waits until the runtime made its view navigation
+// (navigateView.js viewsOf), which navigatePage.js does once the page list
+// names views: a click before it is a server navigation.
 func perfViewsInstalled(t *testing.T, c *cdp) {
 	t.Helper()
-	if loaded := c.evaluate(`(async () => {
-  const wait = (ms) => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, ms); return promise; };
-  for (let i = 0; i < 1000; i++) {
-    if (performance.getEntriesByType("resource").some((e) => e.name.endsWith("/navigateView.js") && e.responseEnd > 0)) {
-      await wait(200);
-      return true;
-    }
-    await wait(10);
-  }
-  return false;
-})()`); loaded != "true" {
-		t.Fatal("the view navigation did not load in 10 seconds")
+	if made := c.evaluate(`(() => {
+  const { promise: late, resolve } = Promise.withResolvers();
+  setTimeout(resolve, 10000, false);
+  const url = new URL("navigateView.js", document.querySelector('script[type="module"][src$="/runtime.js"]').src);
+  return Promise.race([late, import(url).then((m) => m.viewsOf(document)).then(() => true)]);
+})()`); made != "true" {
+		t.Fatal("the view navigation was not made in 10 seconds")
 	}
 }
 

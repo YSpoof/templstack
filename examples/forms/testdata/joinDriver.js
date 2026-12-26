@@ -18,6 +18,13 @@ const $ = (selector) => document.querySelector(selector);
 const report = (result) => fetch("/e2e/result", { method: "POST", body: JSON.stringify(result) });
 const modules = async () => Number(await (await fetch("/e2e/modules")).text());
 
+// views resolves to the runtime's view navigation, once created
+// (browser/navigateView.js viewsOf), from the module the runtime loaded.
+const views = async () => {
+  const module = await import(new URL("navigateView.js", $('script[type="module"][src$="/runtime.js"]').src));
+  return module.viewsOf(document);
+};
+
 // follow follows a link to path in place and resolves to who rendered the
 // page (templstack:navigate's render).
 const follow = (path) => {
@@ -45,13 +52,13 @@ const fetched = (part) => performance.getEntriesByType("resource").some((e) => e
 const run = async () => {
   const seen = { ready: await until(() => document.documentElement.dataset.templstack === "ready") };
   seen.navigates = await until(() => fetched("/navigateView.js"));
-  await wait(200); // its import and the views it creates
+  await views();
   seen.modulesOnFirst = await modules();
   // The first navigation to a route loads its view module; the next one
   // renders the page from it.
   seen.warmUp = await follow("/join");
   seen.viewLoaded = await until(() => fetched("/view-"));
-  await wait(200); // its code and checks
+  await (await views()).loadModule(new URL("/join", location.href));
   seen.back = await follow("/");
   seen.join = await follow("/join");
   const form = $("form");

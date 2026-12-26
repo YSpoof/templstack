@@ -1,0 +1,220 @@
+// The press a pointer holds on the page (press.js): what starts one, what
+// ends it, when the wait for its end is over, and its limits. The order of a
+// browser's events is browser/e2e/shardpress_e2e_test.go's.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mock } from "node:test";
+import { setImmediate } from "node:timers/promises";
+import { comment, h, makeDocument, withWindow } from "./fakeDom.mjs";
+import "./fakeDomExtra.mjs"; // isConnected
+import { inPart, pressEnds, watchPress } from "../press.js";
+import { clock } from "./taskEnd.mjs";
+
+const pressLimit = 10_000; // press.js
+const clickWait = 350; // press.js
+const types = ["pointerdown", "pointerup", "pointercancel", "contextmenu", "click", "input", "change"];
+
+// opened is a page whose part, between two comments, holds a button and a
+// field; other stands after it. send dispatches an event of the mouse.
+const opened = (t) => {
+  clock(t, { apis: ["setTimeout", "Date"] });
+  const [start, end] = [comment("start"), comment("end")];
+  const [button, field, other] = [h("button", {}), h("input", {}), h("button", {})];
+  const doc = makeDocument(h("html", {}, h("body", {}, start, h("p", {}, button, field), end, other)));
+  const view = withWindow(doc);
+  watchPress(doc);
+  const send = (type, target = button, more = {}) => doc.dispatchEvent({ type, target, pointerId: 1, isPrimary: true, pointerType: "mouse", button: 0, ctrlKey: false, ...more });
+  return { doc, view, part: { start, end }, button, field, other, send };
+};
+
+// waits tells whether the press holds the part, and notes in over that the
+// wait ended.
+const waits = (page, part = page.part) => {
+  const ends = pressEnds(page.doc, part);
+  const state = { held: ends !== null, over: false };
+  ends?.then(() => (state.over = true));
+  return state;
+};
+
+const pass = async (ms) => {
+  mock.timers.tick(ms);
+  await setImmediate();
+};
+
+test("inPart: a range holds what stands between its comments, null the whole body", (t) => {
+  const page = opened(t);
+  assert.deepEqual([page.button, page.field, page.other, page.part.start].map((node) => inPart(page.part, node)), [true, true, false, false]);
+  assert.equal(inPart(null, page.other), true);
+});
+
+test("a primary press holds the part it is in, the body, and no other part", (t) => {
+  const page = opened(t);
+  assert.equal(waits(page).held, false, "nothing is pressed");
+  page.send("pointerdown");
+  assert.deepEqual([waits(page).held, waits(page, null).held], [true, true]);
+  page.send("pointerdown", page.other);
+  assert.deepEqual([waits(page).held, waits(page, null).held], [false, true]);
+  assert.equal(pressEnds(makeDocument(), null), null, "a document nothing watches");
+});
+
+for (const [what, more] of [
+  ["another button", { button: 2 }],
+  ["Ctrl, which opens a menu on macOS", { ctrlKey: true }],
+  ["a second finger", { isPrimary: false }],
+]) {
+  test(`a press with ${what} holds nothing`, (t) => {
+    const page = opened(t);
+    page.send("pointerdown", page.button, more);
+    assert.equal(waits(page).held, false);
+  });
+}
+
+test("a second finger leaves the first one's press", (t) => {
+  const page = opened(t);
+  page.send("pointerdown");
+  page.send("pointerdown", page.other, { isPrimary: false, pointerId: 2 });
+  page.send("pointerup", page.other, { isPrimary: false, pointerId: 2 });
+  assert.equal(waits(page).held, true);
+});
+
+// Two tasks after the release: a click in the release's own task runs its
+// handlers first, and then the timer it set (model.js afterClick).
+for (const [type, send] of [
+  ["pointerup", (page) => page.send("pointerup")],
+  ["pointerup elsewhere", (page) => page.send("pointerup", page.other)],
+  ["pointercancel", (page) => page.send("pointercancel")],
+  ["contextmenu", (page) => page.send("contextmenu", page.other, { pointerId: undefined })],
+  ["the window's blur", (page) => page.view.dispatchEvent({ type: "blur", target: page.view })],
+  ["the pressed field's input", (page) => page.send("input", page.field)],
+  ["the pressed field's change", (page) => page.send("change", page.field)],
+]) {
+  test(`${type} ends a press, after the timers its handlers set`, async (t) => {
+    const page = opened(t);
+    page.send("pointerdown", type.startsWith("the pressed") ? page.field : page.button);
+    const wait = waits(page);
+    await pass(100);
+    assert.equal(wait.over, false);
+    let timer = "";
+    send(page);
+    setTimeout(() => (timer = `over ${wait.over}`), 0);
+    await setImmediate();
+    assert.deepEqual([wait.over, waits(page).held], [false, true], "not in a microtask of the release");
+    await pass(0);
+    await pass(0);
+    assert.deepEqual([wait.over, timer, waits(page).held], [true, "over false", false]);
+  });
+}
+
+for (const [what, send] of [
+  ["the change of a field that lost the focus", (page) => page.send("change", page.field)],
+  ["a script's click", (page) => page.send("click", page.other)],
+  ["the pointerup of another pointer", (page) => page.send("pointerup", page.button, { pointerId: 7 })],
+]) {
+  test(`${what} leaves the press`, async (t) => {
+    const page = opened(t);
+    page.send("pointerdown");
+    const wait = waits(page);
+    send(page);
+    await pass(1000);
+    assert.deepEqual([wait.over, waits(page).held], [false, true]);
+  });
+}
+
+test("a click's own input and change do not end the wait earlier", async (t) => {
+  const page = opened(t);
+  page.send("pointerdown", page.field, { pointerType: "touch" });
+  const wait = waits(page);
+  page.send("pointerup", page.field, { pointerType: "touch" });
+  for (const type of ["input", "change"]) page.send(type, page.field);
+  await pass(0);
+  await pass(0);
+  assert.equal(wait.over, false, "the click is still to come");
+});
+
+for (const pointerType of ["touch", "pen"]) {
+  test(`a ${pointerType}'s click may come in a later task: it is waited for, for ${clickWait} ms`, async (t) => {
+    const page = opened(t);
+    const tap = () => {
+      page.send("pointerdown", page.button, { pointerType });
+      const wait = waits(page);
+      page.send("pointerup", page.button, { pointerType });
+      return wait;
+    };
+    const clicked = tap();
+    await pass(100);
+    assert.equal(clicked.over, false);
+    page.send("click");
+    await setImmediate();
+    assert.equal(clicked.over, false);
+    await pass(0);
+    await pass(0);
+    assert.equal(clicked.over, true);
+    const none = tap();
+    await pass(clickWait - 1);
+    assert.equal(none.over, false);
+    await pass(1);
+    assert.equal(none.over, true);
+  });
+}
+
+test("a script's click while a finger's is waited for does not end the wait", async (t) => {
+  const page = opened(t);
+  page.send("pointerdown", page.button, { pointerType: "touch" });
+  const wait = waits(page);
+  page.send("pointerup", page.button, { pointerType: "touch" });
+  page.send("click", page.other, { isTrusted: false });
+  await pass(0);
+  await pass(0);
+  assert.equal(wait.over, false);
+  page.send("click", page.button, { isTrusted: true });
+  await pass(0);
+  await pass(0);
+  assert.equal(wait.over, true);
+});
+
+test("a press is over 10 seconds after it began, whoever waits", async (t) => {
+  const page = opened(t);
+  page.send("pointerdown");
+  await pass(4000);
+  const wait = waits(page);
+  await pass(pressLimit - 4001);
+  assert.deepEqual([wait.over, waits(page).held], [false, true]);
+  await pass(1);
+  assert.deepEqual([wait.over, waits(page).held], [true, false]);
+  page.send("pointerdown");
+  await pass(pressLimit);
+  assert.equal(waits(page).held, false, "nobody waited");
+});
+
+test("a pressed element that left the page holds nothing", (t) => {
+  const page = opened(t);
+  page.send("pointerdown");
+  page.button.parentNode.removeChild(page.button);
+  assert.deepEqual([waits(page).held, waits(page, null).held], [false, false]);
+});
+
+test("a new press ends the wait for one whose end was never told, and holds in its turn", async (t) => {
+  const page = opened(t);
+  page.send("pointerdown");
+  const first = waits(page);
+  page.send("pointerdown");
+  await setImmediate();
+  const second = waits(page);
+  assert.deepEqual([first.over, second.held], [true, true]);
+});
+
+test("a document is listened to once, and a press adds no listener", async (t) => {
+  const page = opened(t);
+  const counts = () => [...types.map((type) => page.doc.listenerCount(type)), page.view.listenerCount("blur")];
+  const once = [...types.map(() => 1), 1];
+  assert.deepEqual(counts(), once);
+  watchPress(page.doc);
+  for (let i = 0; i < 3; i++) {
+    page.send("pointerdown");
+    waits(page);
+    page.send("pointerup");
+    await pass(0);
+    await pass(0);
+  }
+  assert.deepEqual(counts(), once);
+});

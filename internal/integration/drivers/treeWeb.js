@@ -4,7 +4,7 @@
 // page of its own, and leaves the click to the browser: a document load,
 // which this handler answers 404.
 
-import { click, one, seen, text, until, wait } from "./lib.js";
+import { click, one, seen, text, untilFetched, wait } from "./lib.js";
 
 const fetches = (path) => performance.getEntriesByType("resource").filter((entry) => entry.name === `${location.origin}${path}`).length;
 
@@ -27,8 +27,9 @@ export default async () => {
   own.setAttribute("data-templstack-preload", "hover");
   document.body.append(own);
   await hover(own);
+  await untilFetched(() => fetches("/?again=1") > 0);
   seen.ownPrefetched = fetches("/?again=1");
   seen.otherTreeStatus = (await fetch("/p/demo")).status;
   await click("button.hello");
-  seen.hello = (await until(() => text(".answer") !== "")) && text(".answer");
+  seen.hello = (await untilFetched(() => text(".answer") !== "")) && text(".answer");
 };

@@ -4,7 +4,7 @@
 // kept on the server, back and forward, a forged marker and a page that is
 // not found, each page followed in place.
 
-import { click, one, seen, text, type, until, visit, wait } from "./lib.js";
+import { click, one, seen, text, type, untilFetched, visit, wait } from "./lib.js";
 
 export default async () => {
   await visit('nav a[href="/counter"]', "/counter", "#first");
@@ -45,13 +45,13 @@ export default async () => {
   const shows = (part, list) => JSON.stringify(words(part)) === JSON.stringify(list);
   seen.searchInitial = words(".first");
   await type("#search .query", "go");
-  await until(() => shows(".first", ["go", "gopher", "goroutine", "golang"]));
+  await untilFetched(() => shows(".first", ["go", "gopher", "goroutine", "golang"]));
   seen.searchGo = words(".first");
   await click("#search .first .like", 3);
   seen.likesRaised = text("#search .first .likes");
   seen.likesOther = text("#search .second .likes");
   await type("#search .query", "gol");
-  await until(() => shows(".first", ["golang"]) && shows(".second", ["golang"]));
+  await untilFetched(() => shows(".first", ["golang"]) && shows(".second", ["golang"]));
   seen.searchGol = words(".first");
   seen.searchGolSecond = words(".second");
   seen.likesKept = text("#search .first .likes");
@@ -60,7 +60,7 @@ export default async () => {
   seen.likesAfterRender = text("#search .first .likes");
   // Three quick inputs: the lists end with the matches of the last.
   for (const query of ["s", "se", "ser"]) await type("#search .query", query);
-  await until(() => shows(".first", ["server"]) && shows(".second", ["server"]));
+  await untilFetched(() => shows(".first", ["server"]) && shows(".second", ["server"]));
   await wait(200); // a late answer to an older request would show now
   seen.searchFast = words(".first");
   seen.searchFastSecond = words(".second");
@@ -72,7 +72,7 @@ export default async () => {
   performance.clearResourceTimings();
   const todosFetches = () => performance.getEntriesByType("resource").filter((entry) => entry.name === `${location.origin}/todos`).length;
   one('nav a[href="/todos"]').dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
-  seen.todosPreloaded = await until(() => todosFetches() === 1);
+  seen.todosPreloaded = await untilFetched(() => todosFetches() === 1);
 
   // A todo list kept on the server: each handler calls a procedure and
   // raises the signal the list's shard takes, so the server renders the
@@ -83,7 +83,7 @@ export default async () => {
   seen.addDisabledInitially = one("#todos .add").disabled;
   await type("#todos .title", "   ");
   await click("#todos .add");
-  await until(() => text("#todos .answer") !== "");
+  await untilFetched(() => text("#todos .answer") !== "");
   seen.todosRefused = text("#todos .answer");
   // The button turns disabled while the call is under way, when the title
   // is not yet cleared: once the call is back an empty title disables it.
@@ -95,18 +95,18 @@ export default async () => {
   watch.observe(add, { attributes: true, attributeFilter: ["disabled"] });
   await type("#todos .title", "Write the tests");
   await click("#todos .add");
-  await until(() => tasks().length === 1);
+  await untilFetched(() => tasks().length === 1);
   watch.disconnect();
   seen.addDisabledWhilePending = disabledWhilePending;
   seen.todosAdded = tasks();
   seen.titleAfterAdd = one("#todos .title").value;
   seen.answerAfterAdd = text("#todos .answer");
   await click("#todos .tasks li:first-child input");
-  await until(() => tasks()[0]?.startsWith("done"));
+  await untilFetched(() => tasks()[0]?.startsWith("done"));
   seen.todosToggled = tasks();
   await type("#todos .title", "Ship it");
   await click("#todos .add");
-  await until(() => tasks().length === 2);
+  await untilFetched(() => tasks().length === 2);
   seen.todosAnother = tasks();
   seen.firstStillChecked = one("#todos .tasks li:first-child input").checked;
   // Still the same document at /todos, and the page was fetched only once.
@@ -120,11 +120,11 @@ export default async () => {
   await click("#post-2 .like", 2);
   seen.likesBeforeBack = text("#post-2 .likes");
   history.back();
-  seen.backArrived = (await until(() => location.pathname === "/posts" && document.querySelector(".post-list") !== null)) && window.e2eMarker === "kept";
+  seen.backArrived = (await untilFetched(() => location.pathname === "/posts" && document.querySelector(".post-list") !== null)) && window.e2eMarker === "kept";
   await wait(20);
   seen.backHeading = text(".posts > h2");
   history.forward();
-  seen.forwardArrived = (await until(() => location.pathname === "/posts/2" && document.querySelector("#post-2") !== null)) && window.e2eMarker === "kept";
+  seen.forwardArrived = (await untilFetched(() => location.pathname === "/posts/2" && document.querySelector("#post-2") !== null)) && window.e2eMarker === "kept";
   await wait(20);
   seen.likesAfterForward = text("#post-2 .likes");
   await click("#post-2 .like");
@@ -141,7 +141,7 @@ export default async () => {
   link.href = "/posts/" + encodeURIComponent(forged);
   document.body.append(link);
   link.click();
-  seen.forgedArrived = await until(() => location.pathname.startsWith("/posts/") && document.querySelector(".not-found") !== null);
+  seen.forgedArrived = await untilFetched(() => location.pathname.startsWith("/posts/") && document.querySelector(".not-found") !== null);
   await wait(20);
   link.remove();
   const main = one("main");

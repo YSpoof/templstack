@@ -2,10 +2,10 @@
 // once the runtime is ready, and writes what they saw into <pre id="e2e">.
 // The test compares that with what it wants.
 
-import { seen, until } from "./lib.js";
+import { seen, untilFetched } from "./lib.js";
 
 try {
-  await until(() => document.documentElement.dataset.templstack === "ready");
+  await untilFetched(() => document.documentElement.dataset.templstack === "ready");
   seen.ready = document.documentElement.dataset.templstack === "ready";
   window.e2eMarker = "kept";
   // Which driver runs: the test hides the Navigation API for the History one.

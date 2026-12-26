@@ -213,3 +213,23 @@ func (c *tab) load(t *testing.T, base, address string) {
 		}
 	}
 }
+
+// views is a promise of the runtime's view navigation (browser/
+// navigateView.js viewsOf), from the module the runtime loaded.
+const views = `import(new URL("navigateView.js", document.querySelector('script[type="module"][src$="/runtime.js"]').src)).then((m) => m.viewsOf(document))`
+
+// waitViews waits for the runtime's view navigation, which the runtime is
+// ready before: until then a hover or a click asks for the page, not for its
+// view. It then waits for the view modules of the paths named to settle
+// (loadModule), which a click needs to render in the browser.
+func (c *tab) waitViews(t *testing.T, paths ...string) {
+	t.Helper()
+	named, err := json.Marshal(paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expression := views + `.then((v) => Promise.all(` + string(named) + `.map((path) => v.loadModule(new URL(path, location.href))))).then(() => true)`
+	if err := c.evaluate(t, expression, nil); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -113,6 +113,30 @@ export const give = (el, field, event) => {
 };
 
 /**
+ * written holds, per select, the option that last showed as its signal's,
+ * whoever chose it, until the visitor chooses another. Only showsChoice reads
+ * it: given another value in place, such an option is no choice, but settle
+ * keeps it like one, for a render that leaves the binding out. One option and
+ * one listener per select: a signal may follow ever-new options.
+ */
+const written = new WeakMap();
+
+/**
+ * noteWritten records whether the option the single select shows is its
+ * signal's (own), now and as the visitor chooses.
+ */
+export const noteWritten = (select, own = true) => {
+  const [shown] = get(select, "selectedOptions");
+  if (!written.has(select)) {
+    listen(select, "input", () => {
+      const [chosen] = get(select, "selectedOptions");
+      noteWritten(select, chosen !== undefined && optionValue(chosen) === signalOf(select).value);
+    }, { capture: true });
+  }
+  written.set(select, own ? shown : undefined);
+};
+
+/**
  * settle has the single select show, once its options are the answer's, the
  * visitor's choice, or without one what a page loaded now would. choice is
  * the option it showed before: the visitor's when it is dirty and not answered.
@@ -205,12 +229,13 @@ export const showDefault = (select) => {
 
 /**
  * showsChoice reports whether the single select shows the visitor's choice: a
- * dirty option that no answer or showDefault had shown. Where it does not, a
- * clean option without a mark ends deselected (isClean).
+ * dirty option that no answer or showDefault had shown and that is not its
+ * signal's (written). Where it does not, a clean option without a mark may end
+ * deselected (isClean).
  */
 export const showsChoice = (select) => {
   const [shown] = get(select, "selectedOptions");
-  return shown !== undefined && !answered.has(shown) && !isClean(shown);
+  return shown !== undefined && !answered.has(shown) && written.get(select) !== shown && !isClean(shown);
 };
 
 /**
@@ -266,6 +291,7 @@ const holder = (select) => {
     const apart = () => now.by === before.by && !given && (held.length > 0 || (!twoWay && chosen()));
     const option = own.length === 0 || (stays && (own.includes(choice) || apart())) ? choice : own[0];
     if (!get(option, "selected")) set(option, "selected", true);
+    noteWritten(select, own.includes(option));
   };
 };
 

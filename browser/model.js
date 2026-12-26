@@ -16,7 +16,7 @@ import { fieldTarget, keyedTarget } from "./keyedModel.js";
 import { parseModelOptions } from "./options.js";
 import { takesTyping } from "./entered.js";
 import { byBinding, correcting, duringEvent } from "./writer.js";
-import { showDefault, showsChoice } from "./morphChoice.js";
+import { noteWritten, showDefault, showsChoice } from "./morphChoice.js";
 
 export const isHtml = (el) => (get(el, "namespaceURI") ?? htmlNamespace) === htmlNamespace;
 
@@ -151,33 +151,33 @@ const follow = (el, name, s, ctx, show, corrects = false) => {
 
 /**
  * boundValues holds, per select, the value its binding last had, or the
- * visitor's choice wrote. A render that keeps the select binds it anew: that
- * is no start for the select.
+ * visitor's choice wrote. A render that keeps the select binds it anew: the
+ * value is then the one before.
  */
 const boundValues = new WeakMap();
 
 /**
  * writeSelect writes value, its binding's, two-way or one way (bind.js), into
- * the select el. Where no option holds it, the select is left alone by its
- * first binding, on what the browser or the visitor had it show, and shows
- * what a page loaded now does after it (showDefault), but for the visitor's
- * choice while the value is the same; the signal stays as it is. A multiple
- * select, which only a one-way binding writes, shows none for a new value.
+ * the select el. Where no option holds it, the select shows what a page loaded
+ * now does (showDefault), but for an option the browser restored or the
+ * visitor chose (showsChoice), which stays at the first binding and while the
+ * value is the same; the signal stays as it is. A multiple select, which only a
+ * one-way binding writes, is left alone then, and shows none for a new value.
  */
 export const writeSelect = (el, value) => {
   const before = boundValues.get(el);
   boundValues.set(el, value);
   const values = Array.from(call(el, "querySelectorAll", "option"), optionValue);
+  const multiple = hasAttribute(el, "multiple");
   if (values.length > 0 && !values.includes(value)) {
-    if (before === undefined) return;
-    const multiple = hasAttribute(el, "multiple");
-    if (before === value && (multiple || showsChoice(el))) return;
+    if ((before === undefined || before === value) && (multiple || showsChoice(el))) return;
     if (!multiple) {
       showDefault(el);
       return;
     }
   }
   if (el.value !== value) el.value = value;
+  if (!multiple) noteWritten(el); // also the visitor's choice of that option before
 };
 
 /** optionValue is the value of an option: its value attribute, else its text stripped and collapsed. */
@@ -268,6 +268,7 @@ const textModel = (el, s, ctx, options) => {
     if (localName(el) !== "select") return;
     // A handler may take the choice back before any effect saw it.
     boundValues.set(el, typed);
+    noteWritten(el); // the signal holds the choice now
     // A select the runtime emptied (form.js) shows an option again, once every
     // event of that was read; where the signal was empty before, no effect
     // runs that would.

@@ -1931,6 +1931,10 @@ In a `select` bound two-way, a mark on an option whose value the signal
 held when the `select` itself was last rendered SHALL count as the binding's,
 not the author's; a block or a shard rendered again inside the `select` SHALL
 NOT count as such a render.
+An option that shows the signal's value, whether the binding or a render wrote
+it, the browser restored it or the visitor chose it, SHALL NOT count as the
+visitor's choice: where a render gives it another value in place and no option
+holds the signal's value, the `select` SHALL show what the server's page shows.
 In a `select` with a reactive `value` alone, another option the
 visitor chose SHALL stay while it remains and the signal does not change, also
 when the signal's option arrives; an option that a render left showing because
@@ -1940,8 +1944,10 @@ bound two-way, another option than the signal's that it showed while an option
 held the value, and that no binding has written over since, as after a form's
 reset, which the binding reads later, SHALL stay while it remains. The update
 SHALL leave the signal its value. Such a `select` that a shard's response
-holds is bound anew and follows its signal; a mark the answer wrote for another
-value of the signal SHALL NOT show in a `select` the page keeps. A `value` attribute alone, which
+holds is bound anew and follows its signal; a mark the server or a
+shard's answer wrote for another value of the signal SHALL NOT show, neither
+as the page starts, nor in a `select` the page keeps, nor in one an answer
+inserts. A `value` attribute alone, which
 HTML ignores on a `select`, SHALL leave it unbound.
 
 #### Scenario: Options added around the choice
@@ -2060,8 +2066,8 @@ HTML ignores on a `select`, SHALL leave it unbound.
 - **THEN** the select shows the new first option
 
 #### Scenario: A shard's answer marks another value of the signal
-- **WHEN** a shard holds two-way bound selects of `a`, `b` and `c`, one of page state and one of a storage signal, both holding `zz` in the browser, a one-way one whose value is `zz` and where the visitor chose `c`, and its answers mark `b` in each
-- **THEN** the two-way selects show `a` and the one-way one stays on `c` (`browser/e2e` `TestBoundRowsAnswerMarksAnOldValueInTheBrowser`)
+- **WHEN** a shard holds selects of `a`, `b` and `c` whose option of `b` is marked: a two-way one of page state at `b`, a two-way one of a storage signal whose stored value is `zz`, and a one-way one whose value is `zz`; the page starts, the visitor chooses `c` in the one-way one, the page state becomes `zz`, and two answers each mark `b` in every select, adding a two-way one of the page state
+- **THEN** as the page starts they show `b`, `a` and `b`; after the choice and the change `a`, `a` and `c`; and after each answer the same, the added select showing `a` (`browser/e2e` `TestBoundRowsAnswerMarksAnOldValueInTheBrowser`)
 
 #### Scenario: A bound select in a shard's response
 - **WHEN** a shard renders again a bound select with an option added above the one its signal marks
@@ -2114,6 +2120,34 @@ HTML ignores on a `select`, SHALL leave it unbound.
 #### Scenario: An option takes another value
 - **WHEN** a render moves the signal's value to another option, the signal changes to follow the option shown, or no option holds the value any more
 - **THEN** the select shows the option that holds the signal's value, and without one what a page loaded now shows, the visitor having chosen nothing
+
+#### Scenario: The written option takes another value around the select
+- **WHEN** a select bound two-way or by `value` in a block around it shows the option the binding wrote, the signal having gone from `a` to `b`, or the option of `b` that arrived in its rows, and a render gives that option the value `c` in place
+- **THEN** the select shows the server's option `a` and the signal holds `b` (`browser/e2e` `TestOptionRowsKeepTheChoiceInTheBrowser`, cases `boundRenamed`, `oneWayRenamed`, `boundRenamedArrived`, `oneWayRenamedArrived`)
+
+#### Scenario: An option chosen two-way takes another value
+- **WHEN** the visitor chooses `b` in a two-way select, and a block around the select or inside it renders that option with the value `c` in place
+- **THEN** the select shows the server's option `a` and the signal holds `b` (`browser/e2e` `TestOptionRowsKeepTheChoiceInTheBrowser`, cases `boundRenamedChosen`, `boundRenamedChosenInside`)
+
+#### Scenario: A one-way choice the signal takes up
+- **WHEN** the visitor chooses `b` in a one-way select whose value is `a`, the signal is set to `b`, and a render then gives that option the value `c` in place
+- **THEN** the select shows the server's option `a` and the signal holds `b` (`browser/e2e` `TestOptionRowsKeepTheChoiceInTheBrowser`, case `oneWayRenamedCaughtUp`)
+
+#### Scenario: A one-way choice the rows give the signal's value
+- **WHEN** the visitor chooses `c` in a one-way select whose value `b` no option holds, a render gives that option the value `b` in place, and a later one the value `c` again
+- **THEN** the select shows the server's option `a` and the signal holds `b` (`browser/e2e` `TestOptionRowsKeepTheChoiceInTheBrowser`, case `oneWayRenamedTwice`)
+
+#### Scenario: The signal's own option chosen again
+- **WHEN** the visitor chooses `a` and then `b` again in a one-way select whose value is `b`, and a render gives the option of `b` the value `c` in place
+- **THEN** the select shows the server's option `a` and the signal holds `b` (`browser/e2e` `TestOptionRowsKeepTheChoiceInTheBrowser`, case `oneWayRenamedChosenAgain`)
+
+#### Scenario: The signal's option chosen once it arrived
+- **WHEN** the visitor chooses `c` in a one-way select whose value `b` no option holds, a render adds the option of `b`, the visitor chooses it, and a later render gives it the value `q` in place
+- **THEN** the select shows the server's option `a` and the signal holds `b` (`browser/e2e` `TestOptionRowsKeepTheChoiceInTheBrowser`, case `oneWayRenamedArrivedChosen`)
+
+#### Scenario: A one-way choice takes another value
+- **WHEN** the visitor chooses `b` in a one-way select whose value `zz` no option holds, so that the choice never showed it, and a render gives that option the value `c` in place
+- **THEN** the choice stays and the select shows `c` (`browser/e2e` `TestOptionRowsKeepTheChoiceInTheBrowser`, case `oneWayRenamedChosen`)
 
 #### Scenario: The signal changes in the update that renders
 - **WHEN** one update changes the signal and the options of a select bound two-way or by `value`, adding the new value's option or removing the old one, by rows, by the markup around them or by a block around the select, the visitor having chosen an option or not

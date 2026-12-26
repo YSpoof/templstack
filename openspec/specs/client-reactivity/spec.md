@@ -357,8 +357,9 @@ JavaScript show it. A value that no option holds SHALL mark no option on either 
 page starts, and while the value is the same, also when a render binds the
 select anew or a one-way value is computed again, an option the browser
 restored or the visitor chose SHALL stay where no option holds the value, and
-the signal SHALL stay as it is; a mark a shard's answer wrote for another value
-of the signal SHALL NOT show in a select the page keeps.
+the signal SHALL stay as it is; a mark the server or a shard's answer wrote for
+another value of the signal SHALL NOT show, neither as the page starts, nor
+in a `select` the page keeps, nor in one an answer inserts.
 When the signal of a single `select`, bound two-way or by `value={ … }`,
 takes a value no option holds after the start, the `select` SHALL show what the
 server's page shows for it, also in place of the visitor's choice: the last
@@ -369,6 +370,10 @@ In a `select` bound two-way, a mark on an option whose value the signal
 held when the `select` itself was last rendered SHALL count as the binding's,
 not the author's; a block or a shard rendered again inside the `select` SHALL
 NOT count as such a render.
+An option that shows the signal's value, whether the binding or a render wrote
+it, the browser restored it or the visitor chose it, SHALL NOT count as the
+visitor's choice: where a render gives it another value in place and no option
+holds the signal's value, the `select` SHALL show what the server's page shows.
 While no option holds the value, a `select` without a choice of the
 visitor's SHALL follow its options as they change, and the option of the
 signal's value SHALL show as it arrives.

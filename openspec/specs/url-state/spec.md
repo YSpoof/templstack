@@ -2417,9 +2417,19 @@ for nothing that the render after a write waits for.
 A render after a write SHALL wait, without a limit of its own, while the part of
 the page it replaces has a procedure call or a form's submission under way, and
 while in that part an input method composes text (until 2 s without an event of
-it), a pointer is held down (at most 10 s), or the focused number field shows
+it), a primary pointer is held down, or the focused number field shows
 what is not whole, one its type does not take or ending in a decimal point (until
-the next input, the loss of the focus, or 2 s without input). What is under way
+the next input, the loss of the focus, or 2 s without input). A pointer is held from the
+`pointerdown` of a primary pointer with the main button, without Ctrl, until
+that press ends: at its pointer's `pointerup` (for a finger or a pen at the
+click after it, not one a script dispatches, or 350 ms later without one) or
+`pointercancel`, at a
+`contextmenu`, as the window loses the focus, at an `input` or `change` of the
+pressed element itself, or at the next primary `pointerdown`; the `input` or
+`change` of another element SHALL NOT end it. A press SHALL hold nothing 10 s
+after it began, nor once its pressed element has left the page. After a release
+the render SHALL come after the handlers the click runs, and a call they make
+SHALL be waited for in its turn. What is under way
 outside that part SHALL hold back nothing. An answer that arrives meanwhile SHALL
 be kept and shown when the work ends, unless the address it was asked for is no
 longer the one wanted. In development mode the console SHALL name once per page
@@ -2456,6 +2466,14 @@ a call or submission waited for longer than 2 s.
 #### Scenario: A pointer held
 - **WHEN** a pointer is held on a button of the page when the answer arrives
 - **THEN** the page is swapped only once it is let go (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a pointer held on the page is waited for, so its click is not lost`, and `api: ...`)
+
+#### Scenario: Another field's change while a pointer is held
+- **WHEN** a pointer is held on a button of the page and another field tells its `change`
+- **THEN** the page is swapped only once the pointer is let go (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: another field's change does not end the wait for a pointer`, and `api: ...`)
+
+#### Scenario: The click of the release
+- **WHEN** the pointer is let go and its click, in the same task, calls a procedure
+- **THEN** the page is not swapped before the click, the call is not aborted and the page is swapped after it ends (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: the answer comes after the click of the release, not in a microtask of it`, and `api: ...`)
 
 #### Scenario: A number not yet one
 - **WHEN** a focused number field ends in a decimal point, typed or uncovered by a deletion, or holds text its type does not take

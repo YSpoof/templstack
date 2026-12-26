@@ -19,7 +19,7 @@ import { settle, table } from "./navigateRegionFake.mjs";
 import { open } from "./renderWriteFake.mjs";
 
 const composeIdle = 2000; // renderHold.js
-const pressLimit = 10_000; // renderHold.js
+const pressLimit = 10_000; // press.js
 
 // e2.26: a mount handler that moves the page's scroll, as a browser may during a swap.
 let scrolls = () => {};
@@ -427,6 +427,31 @@ for (const driver of ["history", "api"]) {
     const s = await during(t, save, (s) => s.doc.dispatchEvent({ type: "pointerdown", target: at(s, "[id=mine]"), button: 0 }));
     assert.equal(shown(s.doc), "0 false  1");
     s.doc.dispatchEvent({ type: "pointerup", target: at(s, "[id=mine]") });
+    await s.wait(0);
+    assert.equal(shown(s.doc), "0 false a 1");
+  });
+
+  // The field that lost the focus to the press tells its change.
+  test(`${driver}: another field's change does not end the wait for a pointer`, async (t) => {
+    const s = await during(t, save, (s) => s.doc.dispatchEvent({ type: "pointerdown", target: at(s, "[id=mine]"), button: 0 }));
+    s.doc.dispatchEvent({ type: "change", target: at(s, "input[name=note]") });
+    await s.wait(100);
+    assert.equal(shown(s.doc), "0 false  1");
+    s.doc.dispatchEvent({ type: "pointerup", target: at(s, "[id=mine]") });
+    await s.wait(0);
+    assert.equal(shown(s.doc), "0 false a 1");
+  });
+
+  // A mouse's click comes in the task of its pointerup, after its microtasks.
+  test(`${driver}: the answer comes after the click of the release, not in a microtask of it`, async (t) => {
+    const s = await during(t, save, (s) => s.doc.dispatchEvent({ type: "pointerdown", target: at(s, "[id=mine]"), button: 0 }));
+    s.doc.dispatchEvent({ type: "pointerup", target: at(s, "[id=mine]") });
+    for (let i = 0; i < 50; i++) await null;
+    assert.equal(shown(s.doc), "0 false  1");
+    at(s, "[id=mine]").dispatch("click");
+    await s.wait(0);
+    assert.deepEqual([shown(s.doc), calls(s).length, calls(s)[0].aborted], ["0 false  1", 1, false], "the click's call is waited for in its turn");
+    calls(s)[0].respond(200, "application/json", '["i","1"]');
     await s.wait(0);
     assert.equal(shown(s.doc), "0 false a 1");
   });

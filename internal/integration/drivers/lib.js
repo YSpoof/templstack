@@ -4,6 +4,10 @@
 
 export const seen = {};
 
+// The drivers count Resource Timing entries, and each poll of untilFetched
+// adds one: Chrome's default of 250 could fill and drop the counted one.
+performance.setResourceTimingBufferSize(2000);
+
 export const wait = (ms) => {
   const { promise, resolve } = Promise.withResolvers();
   setTimeout(resolve, ms);
@@ -46,11 +50,24 @@ export const until = async (check) => {
   return Boolean(check());
 };
 
+// untilFetched is until for what waits on a request. Virtual time stands
+// still while a request is under way and runs ahead while only timers wait,
+// so on a loaded machine until's three seconds can pass before the answer
+// shows. Each poll also waits for a request the server holds (/e2e/beat:
+// 25 ms), so this waits up to five real seconds.
+export const untilFetched = async (check) => {
+  for (let i = 0; i < 200 && !check(); i++) {
+    await wait(10);
+    await fetch("/e2e/beat", { cache: "no-store" });
+  }
+  return Boolean(check());
+};
+
 // at waits for the address (path and query) and an element of the page,
 // then for the new body's bindings; the marker on window shows that no
 // document was loaded.
 export const at = async (address, ready) => {
-  const arrived = await until(() => location.pathname + location.search === address && document.querySelector(ready) !== null);
+  const arrived = await untilFetched(() => location.pathname + location.search === address && document.querySelector(ready) !== null);
   await wait(20);
   return arrived && window.e2eMarker === "kept";
 };
@@ -59,7 +76,7 @@ export const at = async (address, ready) => {
 // holds ready, as at does; seen records whether it arrived in place.
 export const visit = async (selector, path, ready) => {
   one(selector).click();
-  const arrived = await until(() => location.pathname === path && document.querySelector(ready) !== null);
+  const arrived = await untilFetched(() => location.pathname === path && document.querySelector(ready) !== null);
   await wait(20); // the new body's bindings start after it is in place
   seen[`visit ${path}`] = arrived && window.e2eMarker === "kept";
 };

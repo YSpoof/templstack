@@ -597,8 +597,8 @@
       "navigateSwap.js",
       "navigateRefresh.js",
       "navigateWritten.js",
-      "carryView.js",
       "handlers.js",
+      "press.js",
       "region.js",
       "regionState.js",
       "navigateFetch.js",
@@ -749,6 +749,12 @@
     ],
     "dynamic": []
   },
+  "press.js": {
+    "static": [
+      "dom.js"
+    ],
+    "dynamic": []
+  },
   "procedure.js": {
     "static": [
       "expr.js",
@@ -837,6 +843,7 @@
       "guard.js",
       "keep.js",
       "model.js",
+      "press.js",
       "reactive.js",
       "reactiveReads.js",
       "region.js",
@@ -945,7 +952,8 @@
   },
   "shardHold.js": {
     "static": [
-      "appEvents.js"
+      "appEvents.js",
+      "press.js"
     ],
     "dynamic": []
   },
@@ -986,6 +994,7 @@
       "shardTiming.js",
       "shardDigest.js",
       "transition.js",
+      "press.js",
       "shardHold.js",
       "stale.js",
       "optimistic.js",

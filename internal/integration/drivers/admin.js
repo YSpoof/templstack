@@ -3,7 +3,7 @@
 // visitor with a redirect, which the runtime follows for a link, a
 // procedure call and a shard request alike.
 
-import { at, click, one, seen, text, type, until } from "./lib.js";
+import { at, click, one, seen, text, type, untilFetched } from "./lib.js";
 
 // signIn signs ada in on the sign-in page, which redirects back.
 const signIn = async () => {
@@ -37,9 +37,9 @@ export default async () => {
   seen.signedIn = await signIn();
   seen.who = text(".admin-who");
   await click("#admin .purge");
-  seen.purged = await until(() => text("#admin .result") === "purged by ada");
+  seen.purged = await untilFetched(() => text("#admin .result") === "purged by ada");
   await click("#admin .refresh");
-  seen.refreshed = await until(() => text("#admin .stats") === "Stats for ada, refreshed 1 times.");
+  seen.refreshed = await untilFetched(() => text("#admin .stats") === "Stats for ada, refreshed 1 times.");
 
   // The session ends; a procedure click lands on the sign-in page, the
   // button disabled while the call and the navigation are under way.

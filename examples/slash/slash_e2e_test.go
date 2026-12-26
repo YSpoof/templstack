@@ -71,6 +71,10 @@ func (n *seen) String() string {
 // the documents the page loads.
 const renders = `globalThis.e2eRenders = []; document.addEventListener("templstack:navigate", (e) => e2eRenders.push(e.detail.render));`
 
+// views is a promise of the runtime's view navigation, once created
+// (browser/navigateView.js viewsOf), from the module the runtime loaded.
+const views = `import(new URL("navigateView.js", document.querySelector('script[type="module"][src$="/runtime.js"]').src)).then((m) => m.viewsOf(document))`
+
 // navigate clicks selector and waits for the h1 of the page shown to be
 // heading, then for the requests to settle; it returns them and forgets
 // them, and checks that the browser rendered the page in place.
@@ -98,13 +102,13 @@ func TestSlashPagesInTheBrowser(t *testing.T) {
 	// The first navigation to each route goes through the server and loads
 	// its view module, once the view navigation is installed; the next ones
 	// are the browser's.
-	c.waitFor(`performance.getEntriesByType("resource").some((e) => e.name.endsWith("/navigateView.js"))`)
-	c.sleep(300 * time.Millisecond)
+	c.evaluate(views + `.then(() => true)`)
 	c.click(`nav a[href="/posts/"]`)
 	c.waitFor(`document.querySelector("h1")?.textContent === "Posts"`)
 	c.sleep(500 * time.Millisecond) // a region that animates takes no clicks
 	c.click(`a[href="/posts/2/"]`)
 	c.waitFor(`document.querySelector("h1")?.textContent === "Post 2" && performance.getEntriesByType("resource").filter((e) => e.name.includes("/view-")).length >= 2`)
+	c.evaluate(views + `.then((v) => Promise.all(["/posts/", "/posts/2/"].map((path) => v.loadModule(new URL(path, location.href))))).then(() => true)`)
 	c.sleep(500 * time.Millisecond)
 	if got := navigate(t, c, n, `nav a[href="/posts/"]`, "Posts", "/posts/"); got != "VIEW /posts/" {
 		t.Errorf("to the posts: %s, want VIEW /posts/", got)

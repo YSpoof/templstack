@@ -92,6 +92,10 @@ func (n *seen) String() string {
 	return strings.Join(n.list, ", ")
 }
 
+// views is a promise of the runtime's view navigation, once created
+// (browser/navigateView.js viewsOf), from the module the runtime loaded.
+const views = `import(new URL("navigateView.js", document.querySelector('script[type="module"][src$="/runtime.js"]').src)).then((m) => m.viewsOf(document))`
+
 // A navigation from About to Home is rendered by the browser: one request,
 // the view navigation, no document; the title is Home's, merged into the
 // head; the island shows its fallback, then loads with one shard request.
@@ -103,13 +107,14 @@ func TestDefaultPagesInTheBrowser(t *testing.T) {
 	if got := c.evaluate(`document.title`); got != `"About · Page modes"` {
 		t.Errorf("title: %s", got)
 	}
-	// A press fetches a page's view module and data ahead, so these two
-	// navigations are the browser's too; going to About and back first
-	// makes sure both view modules are loaded when the requests are listed.
+	// A navigation to a route whose view module is not loaded goes through
+	// the server and loads it: going to Home and About first, then waiting
+	// for Home's module, makes the navigation listed below the browser's.
 	c.click(`#home`)
 	c.waitFor(`document.title === "Home · Page modes"`)
 	c.click(`#toAbout`)
-	c.waitFor(`document.title === "About · Page modes" && performance.getEntriesByType("resource").some((e) => e.name.includes("/view-"))`)
+	c.waitFor(`document.title === "About · Page modes"`)
+	c.evaluate(views + `.then((v) => v.loadModule(new URL("/", location.href))).then(() => true)`)
 	c.sleep(500 * time.Millisecond)
 	c.evaluate(`globalThis.e2eMark = "kept"`)
 	n.reset()

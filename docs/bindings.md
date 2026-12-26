@@ -291,7 +291,12 @@ an `<optgroup>` and the children given to a component:
   value, and its option shows as it arrives. When the page starts, and while
   the value is the same, also as a block or shard renders the select again, an
   option the browser restored or the visitor chose stays; without one, the
-  select follows its options: `qwen` once `[a]` became `[qwen, a]`.
+  select follows its options: `qwen` once `[a]` became `[qwen, a]`. So the
+  server's mark for its own value does not show where the browser stores
+  another, no option's.
+- The option the signal's value showed, also one chosen in a select with
+  `Bind`, is no such choice: where a render gives it another value, the
+  select shows the server's option.
 - Where a component or a spread writes `selected` of its own on an option of a
   select with `Bind`, on an option whose value the signal also held as the
   select itself was last rendered, that mark counts as the binding's.

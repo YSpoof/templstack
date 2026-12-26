@@ -516,7 +516,8 @@ follows (`examples/runtime_events`):
   update wait: it is applied once every held promise settled, fulfilled or
   rejected alike, or 5 seconds after the event, whichever comes first. A value
   that is not a thenable is ignored; `hold` called after dispatch does
-  nothing (reported once in development mode). Without a hold the update is
+  nothing (reported once in development mode). Without a hold, and with no
+  pointer held inside the shard (next entry), the update is
   applied in the same task, as without a listener. Every cause of a shard
   update fires it: `Refresh()`, a signal argument's change, a poll, a frame of
   a live shard, a procedure's or form's refresh header, a lazy or deferred
@@ -526,9 +527,27 @@ follows (`examples/runtime_events`):
   request of the instance drops the held answer, as a superseded one, and its
   own answer fires its own event; an instance that leaves the page (a
   navigation, its parent shard rendered again) drops it without an error.
-  Nothing else waits: other shards, procedures and navigation go on. The
-  recipe that holds a shard's updates while a pointer is down inside it is
-  in `examples/runtime_events`.
+  Nothing else waits: other shards, procedures and navigation go on.
+- A pointer held inside a shard holds its updates by itself, with no script,
+  so a click is not lost to an answer that moves or removes what is pressed.
+  While a primary press (the main button, a finger or a pen, without Ctrl) is
+  down on something inside the shard, also inside a shard within it, an answer
+  that would be held for `templstack:beforeshard` waits: the event fires as the
+  answer comes, the click runs its handlers, then the update is applied and
+  `templstack:shard` fires. The press ends as that pointer goes up (for a
+  finger or a pen after its click, or 350 ms later without one) or is
+  cancelled, as a context menu opens, as the window loses the focus, and as the
+  pressed field itself changes, so a range input that is dragged goes on
+  updating the shard it feeds. An answer waits 5 seconds at most, the
+  listeners' holds included, and a press holds nothing 10 seconds after it
+  began; then the update is applied under the pointer. A click that changes an
+  argument of the shard drops the waiting answer for its own request's. What
+  does not wait: a navigation, a refresh of the page, a 204 and an answer equal
+  to the last one. Three cases are not covered: a block that renders again in
+  the browser during the press, an update of another shard above the pressed
+  control that moves it, and a shard that updates in a view transition
+  (`docs/transitions.md`) when the press begins after its answer arrived and
+  before the browser runs the update, usually a frame later.
 - `templstack:error` when a request of the runtime failed and its `Failed()`
   was set to a non-empty text. `detail: { kind, name, status, reason }`:
   `kind` is `procedure`, `stream`, `shard`, `resource` or `form`; `reason` is the text
