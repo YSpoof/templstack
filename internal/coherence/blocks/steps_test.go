@@ -98,6 +98,22 @@ var stepCases = map[string][]step{
 	"SiblingWrapped": siblingPairSteps(view.SiblingWrapped),
 	"SiblingParts":   siblingPairSteps(view.SiblingParts),
 	"SiblingBoxes":   siblingPairSteps(view.SiblingBoxes),
+	// State behind ui.NotFound (cases_frames.templ): neither branch takes the
+	// other's, and a row's follows its key.
+	"HiddenBranches": {
+		{server: view.HiddenBranches(true, 10, 20)},
+		{do: []action{model(0, `"55"`)}, server: view.HiddenBranches(true, 55, 20), same: true},
+		{do: []action{capture(1, "false")}, server: view.HiddenBranches(false, 55, 20)},
+		{do: []action{model(0, `"77"`)}, server: view.HiddenBranches(false, 55, 77)},
+		{do: []action{capture(1, "true")}, server: view.HiddenBranches(true, 10, 77)},
+	},
+	"HiddenRows": {
+		{server: view.HiddenRows([]string{"a", "b"}, "")},
+		{do: []action{model(1, "true")}, server: view.HiddenRows([]string{"a", "b"}, "b"), same: true},
+		{do: []action{capture(1, `["b"]`)}, server: view.HiddenRows([]string{"b"}, "b")},
+		{do: []action{capture(1, `["a","b"]`)}, server: view.HiddenRows([]string{"a", "b"}, "b")},
+		{do: []action{capture(1, `["b","a"]`)}, server: view.HiddenRows([]string{"b", "a"}, "b")},
+	},
 	// A branch that leaves drops its state: it starts again when it returns.
 	"SiblingElseIfs": {
 		{server: view.SiblingElseIfs(1, 1)},

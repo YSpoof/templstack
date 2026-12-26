@@ -155,6 +155,27 @@ func (r *rewriter) foreignOf(call *ast.CallExpr, suffix string, page bool) *comp
 	return f
 }
 
+// foreignEffect reports whether the component of another package that call
+// calls may hold an Effect. One of a package whose generated files are stale
+// may: scopes named for no Effect change no path, one left out gives two
+// Effects the same.
+func (r *rewriter) foreignEffect(call *ast.CallExpr) bool {
+	f, stale := r.foreignValue(call)
+	return stale || f != nil && f.effect
+}
+
+// foreignValue is foreignOf for a call a block may only make a value of, and
+// whether its package's generated files are stale. That error is the
+// builder's to raise, at a call it renders: a block that stops before it is
+// no error.
+func (r *rewriter) foreignValue(call *ast.CallExpr) (f *componentForm, stale bool) {
+	errs := len(r.errs)
+	f = r.foreignOf(call, "", false)
+	stale = len(r.errs) > errs
+	r.errs = r.errs[:errs]
+	return f, stale
+}
+
 // sameModule reports whether the package path, in dir, belongs to the
 // module of the file, by the rule of functions (sources): its import path
 // is under the module's, and the nearest go.mod above it is the module's.
@@ -309,8 +330,8 @@ const FormsFile = "forms_templstack.go"
 // formPrint returns the fingerprint of the forms of the component
 // qualified as keepForms kept them, a block's and a view's, of the
 // component and of its key, with the handles each takes and whether it
-// renders what it is given, a form that does
-// not build, or of a template marked //templstack:server, as "-"; "" when
+// renders what it is given or hides a State, a form that does not build, or
+// of a template marked //templstack:server, as "-"; "" when
 // none builds. A block or a view of another package that copied one of
 // them was generated against that fingerprint: RegisterUses checks it
 // against the one RegisterForms registered, so a change of the component's
@@ -327,6 +348,9 @@ func (g *Generator) formPrint(qualified string) string {
 		source := f.source
 		if f.given {
 			source += "\x02given" // its callers name their scopes (rendersGiven)
+		}
+		if f.hidden {
+			source += "\x02hidden" // as do those of one that hides a State (hidesState)
 		}
 		for _, h := range f.handles {
 			source += "\x01" + h.qualified() + ":" + h.typ // what its callers capture

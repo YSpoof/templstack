@@ -1,13 +1,18 @@
 package templgen
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // effectScopesSource is a template whose block calls a component in each
@@ -187,6 +192,36 @@ func TestNotFoundEffectScopes(t *testing.T) {
 	}
 }
 
+// generatePair generates the package kit of the template kit and then the
+// package page of the template page, whose import "KIT" is the first, without
+// a warning, and returns the Go of each.
+func generatePair(t *testing.T, kit, page string) (kitGo, pageGo string) {
+	t.Helper()
+	root, err := os.MkdirTemp("testdata", "effectscopes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(root) })
+	page = strings.Replace(page, `"KIT"`, strconv.Quote("github.com/yspoof/templstack/internal/templgen/"+filepath.ToSlash(root)+"/kit"), 1)
+	g := NewRun()
+	generate := func(name, src string) string {
+		dir := filepath.Join(root, name)
+		if err := os.Mkdir(dir, 0o777); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name+".templ"), []byte(src), 0o666); err != nil {
+			t.Fatal(err)
+		}
+		files, warnings := generateIn(t, g, dir)
+		if len(warnings) > 0 {
+			t.Fatal(warnings)
+		}
+		return string(files[name+"_templ.go"])
+	}
+	kitGo = generate("kit", kit)
+	return kitGo, generate("page", page)
+}
+
 // The Effect of a component of another package names the scopes of the
 // block that calls it, though the block's own package shows none; a block
 // that calls a component with neither names none. A row of a loop that is no
@@ -252,38 +287,21 @@ templ Item(n Signal[int], s string) {
 		</ul>`, `i0b0 l1 r" + String(i2), true i2b0 c3`},
 	} {
 		t.Run(name, func(t *testing.T) {
-			root, err := os.MkdirTemp("testdata", "effectscopes")
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { os.RemoveAll(root) })
-			dirs := []string{filepath.Join(root, "kit"), filepath.Join(root, "page")}
-			for i, src := range []string{kit, `package page
+			_, page := generatePair(t, kit, `package page
 
 import (
 	. "github.com/yspoof/templstack/rx"
-	"github.com/yspoof/templstack/internal/templgen/` + filepath.ToSlash(dirs[0]) + `"
+	"KIT"
 )
 
 templ Page(xs []string) {
 	{{ n := State(ctx, 0) }}
 	if n.Get() > 0 {
-		` + c.body + `
+		`+c.body+`
 	}
 }
-`} {
-				if err := os.Mkdir(dirs[i], 0o777); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(filepath.Join(dirs[i], filepath.Base(dirs[i])+".templ"), []byte(src), 0o666); err != nil {
-					t.Fatal(err)
-				}
-			}
-			files, warnings := generateIn(t, NewRun(), dirs...)
-			if len(warnings) > 0 {
-				t.Fatal(warnings)
-			}
-			if got := entered(t, tableSource(t, string(files["page_templ.go"]))); got != c.scopes {
+`)
+			if got := entered(t, tableSource(t, page)); got != c.scopes {
 				t.Errorf("the scopes of the block are\n%s, want\n%s", got, c.scopes)
 			}
 		})
@@ -330,5 +348,154 @@ templ rows(xs []string) {
 		if js := tableSource(t, string(files["rows_templ.go"])); !strings.Contains(js, c.row) {
 			t.Errorf("%s: no %s in\n%s", name, c.row, js)
 		}
+	}
+}
+
+// A block that stops before it comes to a component of a package whose
+// generated files are stale warns, as it did before a block looked for an
+// Effect in the values its calls are given (holdsEffect): that look raises no
+// error, which only the builder does, at the call it renders, as a value of
+// another call too.
+func TestForeignStaleValue(t *testing.T) {
+	const source = `package page
+
+import (
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/foreignstale/kit"
+)
+
+var feed = ui.NewShard0("page.feed", Feed)
+
+templ Feed() {
+	<p>feed</p>
+}
+
+templ List() {
+	{{ n := State(ctx, 1) }}
+	if n.Get() > 0 {
+		%s
+	}
+}
+`
+	_, files, warnings := generateSource(t, "page.templ", fmt.Sprintf(source, `@feed.Lazy(kit.Badge("new"))`))
+	if len(warnings) != 1 || !strings.Contains(warnings[0].Msg, stopShardBlock) || strings.Contains(string(files["page_templ.go"]), "BlockOpen(") {
+		t.Errorf("warnings %v, want one that the block %s, and no block", warnings, stopShardBlock)
+	}
+	dir, err := os.MkdirTemp("testdata", "stalevalue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	for _, body := range []string{
+		`@ui.NotFound(kit.Badge("new"))`,
+		"{{ v := kit.Badge(\"new\") }}\n@ui.NotFound(v)",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, "page.templ"), []byte(fmt.Sprintf(source, body)), 0o666); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := New().Package(dir); err == nil || !strings.Contains(err.Error(), "kit_templ.go is not what its template generates now") {
+			t.Errorf("%s: got %v, want the refusal of the stale kit_templ.go", body, err)
+		}
+	}
+}
+
+// renderPair renders the block of page, which calls components of kit, as
+// renderSlots does that of one package, the tables of both being loaded.
+func renderPair(t *testing.T, kit, page string) [2]rendered {
+	t.Helper()
+	kitGo, pageGo := generatePair(t, kit, page)
+	key := func(src string) string {
+		return regexp.MustCompile(`RegisterScript\(("[0-9a-f]{8}")`).FindStringSubmatch(src)[1]
+	}
+	open := regexp.MustCompile(`BlockOpen\(ctx, \w+, "[0-9a-f]{8}\.(\d+)", n\)`).FindStringSubmatch(pageGo)
+	if open == nil {
+		t.Fatalf("no block of n alone in\n%s", pageGo)
+	}
+	module := func(name string) string {
+		abs, err := filepath.Abs(filepath.Join("../../browser", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strconv.Quote((&url.URL{Scheme: "file", Path: abs}).String())
+	}
+	// slotsProgram names one table: kit's stands beside it, by its own key.
+	keys := key(kitGo) + ", " + tableSource(t, kitGo) + "], [" + key(pageGo)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "node", "--input-type=module", "-")
+	cmd.Stdin = strings.NewReader(fmt.Sprintf(slotsProgram, module("expr.js"), module("blockRender.js"), tableSource(t, pageGo), keys, `["n"]`, open[1]))
+	out, err := cmd.CombinedOutput()
+	var renders [2]rendered
+	if err != nil || json.Unmarshal(out, &renders) != nil {
+		t.Fatalf("%v: %s\nof %s", err, out, tableSource(t, pageGo))
+	}
+	return renders
+}
+
+// An Effect changes no slot of a State beside it in the children a caller
+// gives, nor in a component of another package: a render with n 1 and one
+// with n 0 give the slots of the generator and the browser's code at
+// 98faaaf34, before an Effect named its scopes (TestStateSlotsAsBeforeEffects).
+func TestStateSlotsOfChildrenAndPackages(t *testing.T) {
+	const kit = `package kit
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Counter(n Signal[int]) {
+	{{ m := State(ctx, 0) }}
+	<i>{ m.Get() + n.Get() }</i>
+}
+
+templ Note(n Signal[int]) {
+	@Effect(n.Get(), func(v int) { n.Set(v) })
+}
+
+templ Both(n Signal[int]) {
+	{{ m := State(ctx, 0) }}
+	<i>{ m.Get() }</i>
+	@Effect(n.Get(), func(v int) { n.Set(v) })
+}
+`
+	const page = `package page
+
+import (
+	. "github.com/yspoof/templstack/rx"
+	"KIT"
+)
+
+templ Page() {
+	{{ n := State(ctx, 1) }}
+	%s
+	@kit.Note(n)
+}
+
+templ box(n Signal[int]) {
+	<div>{ children... }</div>
+	@Effect(n.Get(), func(v int) { n.Set(v) })
+}
+`
+	const given = "{{ m := State(ctx, 0) }}\n<i>{ m.Get() }</i>\n@Effect(n.Get(), func(v int) { n.Set(v) })\n"
+	for name, c := range map[string]struct {
+		block string
+		slots [2]string
+	}{
+		"State in given children": {
+			"if n.Get() > 0 {\n@box(n) {\n" + given + "}\n} else {\n@box(n)\n@box(n) {\n" + given + "}\n}",
+			[2]string{`["i0b0","c1","c0"]#0`, `["i0b1","c3","c0"]#0`},
+		},
+		"State of another package": {
+			"if n.Get() > 0 {\n@kit.Both(n)\n@kit.Note(n)\n} else {\n@kit.Note(n)\n@kit.Counter(n)\n@kit.Both(n)\n}",
+			[2]string{`["i0b0","c1"]#0`, `["i0b1","c4"]#0 ["i0b1","c5"]#0`},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			for i, r := range renderPair(t, kit, fmt.Sprintf(page, c.block)) {
+				if got := strings.Join(r.Slots, " "); got != c.slots[i] {
+					t.Errorf("render %d: the slots are\n%s, want\n%s", i, got, c.slots[i])
+				}
+			}
+		})
 	}
 }

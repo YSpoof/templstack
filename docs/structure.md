@@ -271,12 +271,26 @@ leaves takes its state with it and the others keep theirs. Every `if`,
 generator gives (`internal/templgen/blockjs.go`, `scope`). A loop that has no
 key names its rows by their index. Reordered rows keep their state, a row that
 leaves loses it, and coming back
-it starts from its initial value. A row with `State` needs a key: the row's
-element's, or, when the row is a component call, the key of the element the
-component starts with (the component's `State` is kept by it), which may read
-the component's parameters and the locals it declares from them before that
-element (`{{ id := c.ID }}`), each assigned once. A block
-inside a shard may not declare `State` (a shard's request sends its state
+it starts from its initial value.
+
+A `State` inside a component passed as a value (`@ui.NotFound(counter(x))`, a
+local, a parameter or a struct's field that holds one) keeps its own state per
+written call too, also where another component gives the value on. In a loop it
+follows the row's key where the row's element carries one: the element the row
+starts with, or the one the component starts with that the row calls or gives
+to `ui.NotFound` in the call itself. Anywhere else, a key that cannot be
+computed from the component's parameters included, it follows the row's index,
+without a warning, so a row that leaves hands its state to the next: key the
+row's element (`<li data-templstack-key={ it.ID }>` around the call) to keep
+each row's own.
+
+A row that declares `State`, itself or in a component it calls, needs a key:
+the row's element's, or, when the row is a component call, the key of the
+element the component starts with (the component's `State` is kept by it),
+which may read the component's parameters and the locals it declares from them
+before that element (`{{ id := c.ID }}`), each assigned once.
+
+A block inside a shard may not declare `State` (a shard's request sends its state
 back by order, which rows the browser reorders would break). The first run
 adopts the signals the server's markers declared; state of a row the browser
 made is not sent to the server, kept in a snapshot or carried by

@@ -62,10 +62,11 @@ type componentForm struct {
 	// it holds a block of its own; state that it, or a component it calls,
 	// declares state; given that it renders children or a component value
 	// it is given (rendersGiven), whose state its caller holds then; effect
-	// that it, or a component it calls, holds an Effect (holdsEffect).
-	tables                       map[string]string
-	reads                        []string
-	nested, state, given, effect bool
+	// that it, or a component it calls, holds an Effect (holdsEffect); hidden
+	// that a State may run in a component value they make (hidesState).
+	tables                               map[string]string
+	reads                                []string
+	nested, state, given, effect, hidden bool
 	// children tells that the component's tree writes { children... }: its
 	// form takes the children's function as its last parameter, ch
 	// (blockchildren.go).
@@ -117,7 +118,7 @@ func (r *rewriter) formOf(key formKey, h *parser.HTMLTemplate, body func(cb *blo
 		return f
 	}
 	f := &componentForm{name: key.name, tables: map[string]string{}, nested: r.hasCandidate(h.Children), state: r.declaresState(h.Children),
-		given: r.rendersGiven(h.Children), effect: r.holdsEffect(h.Children), children: r.rendersChildren(h.Children)}
+		given: r.rendersGiven(h.Children), effect: r.holdsEffect(h.Children), hidden: r.hidesState(h.Children), children: r.rendersChildren(h.Children)}
 	name := templateName(h)
 	fd := r.templateDecl(h)
 	if fd == nil {

@@ -554,8 +554,7 @@ export const pageSlots = (ctx) => {
  *
  * An Effect is told apart by its path, the scopes of a slot and those that
  * enterCall opened, which name no slot: the generator writes them where it
- * sees an Effect and no State. A State that runs there all the same, one it
- * does not see, has the slot it had before the Effect was written.
+ * sees an Effect and no State, not even one behind a component value.
  */
 export const blockState = (ctx) => {
   let slots = new Map();

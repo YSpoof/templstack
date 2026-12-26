@@ -82,17 +82,24 @@ func (bb *blockBuilder) forStatement(n *parser.ForExpression, stmt ast.Stmt, nex
 		after = rest[0]
 	}
 	bb.nodes(before, after, false)
-	// An Effect alone takes only a key the row writes anyway: another may be
-	// one the generator cannot express, which stops the block.
+	// An Effect or a hidden State alone takes only a key the row writes
+	// anyway: another may be one the generator cannot express, which stops the
+	// block, and which hiddenKey tries.
 	if key != nil && !rows && !bb.state && (row == nil || rest[0] != parser.Node(row)) {
 		key = nil
 	}
-	k := "String(" + i + ")" // a loop with no state of its own: by index
+	k := ""
 	switch {
-	case key != nil && (rows || bb.state || bb.effects):
+	case key != nil && (rows || bb.state || bb.effects || bb.hidden):
 		k = key()
-	case bb.effects:
-		k += ", true" // an Effect's path tells it from a key (blockRender.js blockState)
+	case bb.hidden && !rows:
+		k = bb.hiddenKey(n.Children, rest)
+	}
+	if k == "" { // a loop with no state of its own, or none it can key: by index
+		k = "String(" + i + ")"
+		if bb.effects {
+			k += ", true" // an Effect's path tells it from a key (blockRender.js blockState)
+		}
 	}
 	if rows {
 		bb.line("b.row(o.length, " + k + ");")

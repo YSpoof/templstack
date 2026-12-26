@@ -390,8 +390,11 @@ func (bb *blockBuilder) componentRef(owner *rewriter, h *parser.HTMLTemplate, at
 // template is h, of the file of owner.
 func componentBody(owner *rewriter, h *parser.HTMLTemplate) func(cb *blockBuilder) string {
 	return func(cb *blockBuilder) string {
-		// A page's view names no scope for an Effect (blockBuilder.effects).
-		cb.state, cb.effects = owner.holdsState(h.Children), !cb.page && (owner.runsEffect(h.Children) || owner.takesComponent(h))
+		cb.state = owner.holdsState(h.Children)
+		if !cb.page { // a view names no scope for these (blockBuilder.effects)
+			takes := owner.takesComponent(h)
+			cb.effects, cb.hidden = takes || owner.runsEffect(h.Children), takes || owner.hidesState(h.Children)
+		}
 		cb.nodes(h.Children, nil, true)
 		cb.flush()
 		return "{\nlet o = \"\";\n" + cb.out.String() + "return o;\n}"
@@ -496,8 +499,8 @@ func (r *rewriter) declaresState(nodes []parser.Node) bool {
 
 // holdsState reports whether a State or a Ref may run among nodes or
 // below: declared there (declaresState), or in what they are given
-// (rendersGiven). A function that holds state names its scopes (blockjs.go
-// scope).
+// (rendersGiven). One that holds state names its scopes (blockjs.go scope),
+// as one that hides it does (hidesState).
 func (r *rewriter) holdsState(nodes []parser.Node) bool {
 	return r.declaresState(nodes) || r.rendersGiven(nodes)
 }
@@ -509,8 +512,8 @@ func (r *rewriter) runsEffect(nodes []parser.Node) bool {
 }
 
 // takesComponent reports whether the component of h has a parameter that is
-// a component value, or a struct that holds one: whatever it carries, an
-// Effect too, runs where the component renders it, also through ui.NotFound,
+// a component value, or a struct that holds one: whatever it carries, State
+// or an Effect, runs where the component renders it, also through ui.NotFound,
 // which rendersGiven does not follow. Its callers see the call that makes
 // the value among their own (writtenCalls).
 func (r *rewriter) takesComponent(h *parser.HTMLTemplate) bool {
@@ -523,17 +526,14 @@ func (r *rewriter) takesComponent(h *parser.HTMLTemplate) bool {
 
 // holdsEffect reports whether an Effect stands among nodes or below, also in
 // the components they call or make values of (writtenCalls), of other
-// packages too. State does not follow a value (declaresState): two branches
-// that give one to ui.NotFound share its slots, a known limit, which the
-// scopes named for its Effect leave as it is (blockjs.go enter).
+// packages too (hidesState is State's).
 func (r *rewriter) holdsEffect(nodes []parser.Node) bool {
 	return r.anyCalled(nodes, (*rewriter).writtenCalls, func(r *rewriter, n parser.Node) bool {
 		return slices.ContainsFunc(r.writtenCalls(n), func(call *ast.CallExpr) bool {
 			if m := r.nested[call]; m != nil {
 				return m.m.kind == effectKind
 			}
-			f := r.foreignOf(call, "", false)
-			return f != nil && f.effect
+			return r.foreignEffect(call)
 		})
 	})
 }
@@ -542,8 +542,8 @@ func (r *rewriter) holdsEffect(nodes []parser.Node) bool {
 // result is a component, those among the arguments of another too: whatever
 // component value n renders, or a node after it, the call that makes it is
 // among them, unless the template is given it (takesComponent). A call of a
-// Go helper is not: asking for its form would generate its package, and
-// refuse one whose files are stale (foreignForm), which no block renders.
+// Go helper is not: asking for its form would generate its package,
+// whose templates no block renders.
 func (r *rewriter) writtenCalls(n parser.Node) []*ast.CallExpr {
 	var written []ast.Node
 	switch n := n.(type) {

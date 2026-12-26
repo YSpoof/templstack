@@ -32,31 +32,31 @@ func (bb *blockBuilder) rowKey(body []parser.Node) func() string {
 	if !ok {
 		return nil
 	}
-	at := call.Expression.Range.From
+	return bb.callKey(bb.r.callAt(call.Expression), calledName(call), call.Expression.Range.From)
+}
+
+// callKey is rowKey for a row that starts with call, of the component written
+// name, at at.
+func (bb *blockBuilder) callKey(call *ast.CallExpr, name string, at parser.Position) func() string {
 	var keyRef func() string
-	if owner, h := bb.r.calledTemplate(call); h != nil {
+	if owner, h := bb.r.templateOf(call); h != nil {
 		key := rowKeyAttr(rowElement(h.Children))
 		if key == nil {
 			return nil
 		}
 		keyRef = func() string { return bb.componentKeyRef(owner, h, key, at) }
-	} else if f := bb.r.foreignCall(call, "#key", bb.page); f != nil {
-		keyRef = func() string { return bb.foreignRef(f, calledName(call), at) }
+	} else if f := bb.r.foreignOf(call, "#key", bb.page); f != nil {
+		keyRef = func() string { return bb.foreignRef(f, name, at) }
 	} else {
 		return nil
 	}
 	return func() string {
 		args := []string{keyRef()}
-		// callComponent wraps the arguments' products in the Go already.
-		c := ast.Unparen(bb.expr(call.Expression)).(*ast.CallExpr)
-		for i, a := range c.Args {
-			if param := bb.r.paramType(c, i); bb.r.isComponent(param) || isAttributes(param) || isOptionalString(param) {
-				args = append(args, bb.argument(a, param))
-				continue
-			}
-			v, _ := bb.js(a, false)
-			args = append(args, v)
+		products := len(bb.products)
+		for i, a := range call.Args {
+			args = append(args, bb.argument(a, bb.r.paramType(call, i)))
 		}
+		bb.products = bb.products[:products] // writeCall wraps them in the Go
 		return "b.component(" + strings.Join(args, ", ") + ")"
 	}
 }

@@ -3,6 +3,7 @@ package view
 import (
 	"github.com/yspoof/templstack/internal/coherence/blocks/view/kit"
 	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
 )
 
 // Sibling scopes through components of another package (steps_test.go):
@@ -109,6 +110,45 @@ templ UnkeyedGiven(items0 []string) {
 			<i>{ n.Get() }</i>
 		}
 		@stepEachValue(items.Get(), stepShown())
+	}
+}
+
+// HiddenBranches gives ui.NotFound a stepCounter in each branch of an if,
+// starting at x0 and at y0: no call of the block shows their state.
+templ HiddenBranches(a0 bool, x0, y0 int) {
+	{{ shown := State(ctx, true) }}
+	{{ a := State(ctx, a0) }}
+	if shown.Get() {
+		hidden branches
+		if a.Get() {
+			@ui.NotFound(stepCounter(x0))
+		} else {
+			@ui.NotFound(stepCounter(y0))
+		}
+	}
+}
+
+// hiddenRow is a row that holds a state, on at first when it is set.
+templ hiddenRow(id string, on0 bool) {
+	{{ on := State(ctx, on0) }}
+	<li id={ id }>
+		<input type="checkbox" { Bind(on)... }/>
+		<b>{ on.Get() }</b>
+	</li>
+}
+
+// HiddenRows gives ui.NotFound a hiddenRow for each of items0, that of set
+// on: a row's state follows the key of its element.
+templ HiddenRows(items0 []string, set string) {
+	{{ shown := State(ctx, true) }}
+	{{ items := State(ctx, items0) }}
+	if shown.Get() {
+		hidden rows
+		<ul>
+			for _, s := range items.Get() {
+				@ui.NotFound(hiddenRow(s, s == set))
+			}
+		</ul>
 	}
 }
 

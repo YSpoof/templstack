@@ -134,6 +134,14 @@ for (const n of [1n, 0n]) {
 	const live = [...b.live, ...b.lists.flat().flatMap((row) => row.live)];
 	out.push({ slots: names, paths: live.filter((e) => "path" in e).map((e) => e.path ?? null) });
 }
+// A component's function that nothing in the tables calls is left over.
+const sources = Object.values(ctx.table).flat().map(([fn]) => String(fn));
+for (const [key, entries] of Object.entries(ctx.table)) {
+	entries.forEach(([fn], i) => {
+		const ref = '"' + key + "." + i + '"';
+		if (String(fn).startsWith("() => (b") && !sources.some((s) => s.includes(ref))) throw new Error("nothing calls " + ref + ": " + fn);
+	});
+}
 process.stdout.write(JSON.stringify(out));
 `
 
@@ -178,51 +186,50 @@ func renderSlots(t *testing.T, block string) [2]rendered {
 }
 
 // slotsBlocks are blocks of slotsSource with State, with what a render with
-// n 1 and one with n 0 give: the names of the slots, those of the generator
-// and the browser's code at 98faaaf34, before an Effect named its scopes, and
-// the paths of the Effects, "#0" being a row named by its index.
+// n 1 and one with n 0 give: the names of the slots, and the paths of the
+// Effects, "#0" being a row named by its index.
 var slotsBlocks = []struct {
 	name, block  string
 	slots, paths [2]string
 }{
 	{"value in a loop", "if n.Get() >= 0 {\nfor _, x := range xs {\n@ui.NotFound(row(x))\n}\n}",
-		[2]string{`[]#0 []#1`, `[]#0 []#1`},
+		[2]string{`["i0b0","l1","rx","c2"]#0 ["i0b0","l1","ry","c2"]#0`, `["i0b0","l1","rx","c2"]#0 ["i0b0","l1","ry","c2"]#0`},
 		[2]string{``, ``}},
 	{"value with an Effect in a loop", "if n.Get() >= 0 {\nfor _, x := range xs {\n@ui.NotFound(rowBoth(x, n))\n}\n}",
-		[2]string{`[]#0 []#1`, `[]#0 []#1`},
-		[2]string{`["i0b0","l1","#0","c2"] ["i0b0","l1","#1","c2"]`, `["i0b0","l1","#0","c2"] ["i0b0","l1","#1","c2"]`}},
+		[2]string{`["i0b0","l1","rx","c2"]#0 ["i0b0","l1","ry","c2"]#0`, `["i0b0","l1","rx","c2"]#0 ["i0b0","l1","ry","c2"]#0`},
+		[2]string{`["i0b0","l1","rx","c2"] ["i0b0","l1","ry","c2"]`, `["i0b0","l1","rx","c2"] ["i0b0","l1","ry","c2"]`}},
 	{"value with an Effect in keyed rows", "if n.Get() >= 0 {\n<ul>\nfor _, x := range xs {\n<li id={ x }>\n@ui.NotFound(both(n))\n</li>\n}\n</ul>\n}",
-		[2]string{`["rx"]#0 ["ry"]#0`, `["rx"]#0 ["ry"]#0`},
+		[2]string{`["i0b0","l1","rx","c2"]#0 ["i0b0","l1","ry","c2"]#0`, `["i0b0","l1","rx","c2"]#0 ["i0b0","l1","ry","c2"]#0`},
 		[2]string{`["i0b0","l1","rx","c2"] ["i0b0","l1","ry","c2"]`, `["i0b0","l1","rx","c2"] ["i0b0","l1","ry","c2"]`}},
 	{"value in two branches", "if n.Get() > 0 {\n@ui.NotFound(counter(n))\n} else {\n@ui.NotFound(counter(n))\n}",
-		[2]string{`[]#0`, `[]#0`},
+		[2]string{`["i0b0","c1"]#0`, `["i0b1","c2"]#0`},
 		[2]string{``, ``}},
 	{"value with an Effect in two branches", "if n.Get() > 0 {\n@ui.NotFound(both(n))\n} else {\n@ui.NotFound(both(n))\n}",
-		[2]string{`[]#0`, `[]#0`},
+		[2]string{`["i0b0","c1"]#0`, `["i0b1","c2"]#0`},
 		[2]string{`["i0b0","c1"]`, `["i0b1","c2"]`}},
 	{"local with an Effect", "if n.Get() > 0 {\n{{ v := both(n) }}\n@ui.NotFound(v)\n} else {\n{{ v := both(n) }}\n@ui.NotFound(v)\n}",
-		[2]string{`[]#0`, `[]#0`},
+		[2]string{`["i0b0","c1"]#0`, `["i0b1","c2"]#0`},
 		[2]string{`["i0b0","c1"]`, `["i0b1","c2"]`}},
 	{"parameter", "if n.Get() >= 0 {\n@gone(n.Get() > 0, counter(n), counter(n))\n}",
-		[2]string{`[]#0`, `[]#0`},
+		[2]string{`["i0b0","c1","i0b0","c1"]#0`, `["i0b0","c1","i0b1","c2"]#0`},
 		[2]string{``, ``}},
 	{"parameter with an Effect", "if n.Get() >= 0 {\n@gone(n.Get() > 0, both(n), both(n))\n}",
-		[2]string{`[]#0`, `[]#0`},
+		[2]string{`["i0b0","c1","i0b0","c1"]#0`, `["i0b0","c1","i0b1","c2"]#0`},
 		[2]string{`["i0b0","c1","i0b0","c1"]`, `["i0b0","c1","i0b1","c2"]`}},
 	{"generic parameter with an Effect", "if n.Get() >= 0 {\n@either(n.Get() > 0, both(n), both(n))\n}",
-		[2]string{`[]#0`, `[]#0`},
+		[2]string{`["i0b0","c1","i0b0","c1"]#0`, `["i0b0","c1","i0b1","c2"]#0`},
 		[2]string{`["i0b0","c1","i0b0","c1"]`, `["i0b0","c1","i0b1","c2"]`}},
 	{"parameter passed on", "if n.Get() >= 0 {\n@passed(n.Get() > 0, both(n), counter(n))\n}",
-		[2]string{`[]#0 []#1`, `[]#0 []#1`},
+		[2]string{`["i0b0","c1","c0","i0b0","c1"]#0 ["i0b0","c1","c1","i0b0","c1"]#0`, `["i0b0","c1","c0","i0b1","c2"]#0 ["i0b0","c1","c1","i0b1","c2"]#0`},
 		[2]string{`["i0b0","c1","c0","i0b0","c1"]`, `["i0b0","c1","c1","i0b1","c2"]`}},
 	{"parameter shown", "if n.Get() >= 0 {\n@shown(n.Get() > 0, both(n), counter(n))\n}",
 		[2]string{`["i0b0","c1","i0b0","c1"]#0`, `["i0b0","c1","i0b1","c2"]#0`},
 		[2]string{`["i0b0","c1","i0b0","c1"]`, ``}},
 	{"parameters side by side", "if n.Get() >= 0 {\n@pair(both(n), counter(n))\n@pair(counter(n), both(n))\n}",
-		[2]string{`[]#0 []#1 []#2 []#3`, `[]#0 []#1 []#2 []#3`},
+		[2]string{`["i0b0","c1","c0"]#0 ["i0b0","c1","c1"]#0 ["i0b0","c2","c0"]#0 ["i0b0","c2","c1"]#0`, `["i0b0","c1","c0"]#0 ["i0b0","c1","c1"]#0 ["i0b0","c2","c0"]#0 ["i0b0","c2","c1"]#0`},
 		[2]string{`["i0b0","c1","c0"] ["i0b0","c2","c1"]`, `["i0b0","c1","c0"] ["i0b0","c2","c1"]`}},
 	{"field", "if n.Get() >= 0 {\n@held(n.Get() > 0, slot{Body: both(n)})\n}",
-		[2]string{`[]#0`, `[]#0`},
+		[2]string{`["i0b0","c1","i0b0","c1"]#0`, `["i0b0","c1","i0b1","c2"]#0`},
 		[2]string{`["i0b0","c1","i0b0","c1"]`, `["i0b0","c1","i0b1","c2"]`}},
 	{"calls in two branches", "if n.Get() > 0 {\n@counter(n)\n} else {\n@counter(n)\n}",
 		[2]string{`["i0b0","c1"]#0`, `["i0b1","c2"]#0`},
@@ -238,13 +245,12 @@ var slotsBlocks = []struct {
 		[2]string{`["i0b0","c1"] ["i0b0","s2b0","c3"]`, `["i0b0","c1"]`}},
 }
 
-// An Effect changes no slot of a State: a scope named for an Effect alone, the
-// State beside it unseen in a component given to ui.NotFound (declaresState),
-// is one of the Effect's path only. That State shares one slot in two
-// branches, a known limit, and in a loop takes them in the order of its
-// calls, without a warning. The paths of two Effects, or of one Effect given
-// in two places, are never equal, also where the component that renders them
-// is given them.
+// An Effect changes no slot of a State, which a block names for the State
+// alone: in a component it calls, or unseen in one given to ui.NotFound
+// (hidesState), each written call has its own, and a row's follows its key,
+// without a warning. The paths of two Effects, or of one Effect given in two
+// places, are never equal, also where the component that renders them is given
+// them.
 func TestStateSlotsAsBeforeEffects(t *testing.T) {
 	for _, c := range slotsBlocks {
 		t.Run(c.name, func(t *testing.T) {
