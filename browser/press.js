@@ -6,8 +6,10 @@
 // A press starts on a primary pointerdown of the main button, without Ctrl,
 // which opens a menu on macOS. It ends as its pointer goes up or is cancelled,
 // as a menu opens, as the window loses the focus, and as the pressed element
-// itself changes its value: a range input under the pointer, a select, whose
-// list may tell no pointerup.
+// itself changes its value: a range input under the pointer, a select. Chrome
+// tells no pointerup for a button that went up with a select's list open when
+// a key closes the list with nothing chosen. So a press also ends as a key
+// goes down, and as its pointer moves without a button.
 
 import { call, get, has, listen, precedes } from "./dom.js";
 
@@ -17,11 +19,15 @@ const pressLimit = 10_000;
 /** clickWait is how long after its pointerup the click of a finger or a pen may come, in ms. */
 const clickWait = 350;
 
+/** modifiers are the keys held during a click, which end no press. */
+const modifiers = new Set(["Shift", "Control", "Alt", "AltGraph", "Meta"]);
+
 /**
  * inPart reports whether node is in part of its document: a range
- * { start, end } (a page region), or the body for null.
+ * { start, end } (a page region), with a null end all that comes after start,
+ * or the body for null.
  */
-export const inPart = (part, node) => part === null || (precedes(part.start, node) && precedes(node, part.end));
+export const inPart = (part, node) => part === null || (precedes(part.start, node) && (part.end === null || precedes(node, part.end)));
 
 const rootOf = (node) => (has(node, "getRootNode") ? call(node, "getRootNode") : null);
 
@@ -121,6 +127,13 @@ export const watchPress = (document) => {
   // Not a script's click, which a touchend handler may make before the finger's own.
   on(["click"], (event) => event.isTrusted !== false && state.press?.awaitsClick && state.press.release());
   on(["contextmenu"], () => held()?.release());
+  // Not the repeats of a key that was down before the press.
+  on(["keydown"], (event) => event.repeat !== true && !modifiers.has(event.key) && held()?.release());
+  // The button went up earlier, so no click is to come: over at once.
+  on(["pointermove"], (event) => {
+    const press = held();
+    if (press !== null && event.buttons === 0 && press.pointerId === event.pointerId) press.end();
+  });
   on(["input", "change"], (event) => held()?.el === targetOf(event) && held().release());
   // Not in the capture phase, which would hear every element lose the focus.
   get(document, "defaultView")?.addEventListener?.("blur", () => held()?.release(), { passive: true });

@@ -8,11 +8,12 @@ import { setImmediate } from "node:timers/promises";
 import { comment, h, makeDocument, withWindow } from "./fakeDom.mjs";
 import "./fakeDomExtra.mjs"; // isConnected
 import { inPart, pressEnds, watchPress } from "../press.js";
+import { holdShard } from "../shardHold.js";
 import { clock } from "./taskEnd.mjs";
 
 const pressLimit = 10_000; // press.js
 const clickWait = 350; // press.js
-const types = ["pointerdown", "pointerup", "pointercancel", "contextmenu", "click", "input", "change"];
+const types = ["pointerdown", "pointerup", "pointercancel", "pointermove", "contextmenu", "click", "keydown", "input", "change"];
 
 // opened is a page whose part, between two comments, holds a button and a
 // field; other stands after it. send dispatches an event of the mouse.
@@ -57,6 +58,39 @@ test("a primary press holds the part it is in, the body, and no other part", (t)
   assert.equal(pressEnds(makeDocument(), null), null, "a document nothing watches");
 });
 
+test("a part without an end holds what it contains and what comes after its start, not what comes before", (t) => {
+  const page = opened(t);
+  const from = { start: page.part.start, end: null };
+  const below = { start: page.part.end, end: null };
+  page.send("pointerdown");
+  assert.deepEqual([waits(page, from).held, waits(page, below).held], [true, false]);
+  page.send("pointerdown", page.other);
+  assert.deepEqual([waits(page, from).held, waits(page, below).held, waits(page).held], [true, true, false]);
+  page.send("pointerdown", page.doc.body);
+  assert.equal(waits(page, from).held, false, "an element around the part");
+});
+
+test("the answers of a shard above the press and of its own come after it, as they came; a shard below waits for nothing", async (t) => {
+  const page = opened(t);
+  const markers = ["above", "own", "below"].map((name) => [name, comment(name)]);
+  const [above, own, below] = markers.map(([, start]) => start);
+  page.button.parentNode.insertBefore(above, page.button);
+  page.button.parentNode.insertBefore(own, page.button);
+  page.button.parentNode.appendChild(below);
+  const applied = [];
+  const answer = (name) => holdShard(new Map(markers).get(name), name, "1", new AbortController().signal, false)?.then(() => applied.push(name)) ?? null;
+  page.send("pointerdown");
+  assert.equal(answer("below"), null);
+  answer("own");
+  answer("above");
+  await pass(100);
+  assert.deepEqual(applied, []);
+  page.send("pointerup");
+  await pass(0);
+  await pass(0);
+  assert.deepEqual(applied, ["own", "above"]);
+});
+
 for (const [what, more] of [
   ["another button", { button: 2 }],
   ["Ctrl, which opens a menu on macOS", { ctrlKey: true }],
@@ -85,6 +119,7 @@ for (const [type, send] of [
   ["pointercancel", (page) => page.send("pointercancel")],
   ["contextmenu", (page) => page.send("contextmenu", page.other, { pointerId: undefined })],
   ["the window's blur", (page) => page.view.dispatchEvent({ type: "blur", target: page.view })],
+  ...["Tab", "CapsLock", "Process"].map((key) => [`the key ${key}`, (page) => page.send("keydown", page.other, { key })]),
   ["the pressed field's input", (page) => page.send("input", page.field)],
   ["the pressed field's change", (page) => page.send("change", page.field)],
 ]) {
@@ -109,6 +144,10 @@ for (const [what, send] of [
   ["the change of a field that lost the focus", (page) => page.send("change", page.field)],
   ["a script's click", (page) => page.send("click", page.other)],
   ["the pointerup of another pointer", (page) => page.send("pointerup", page.button, { pointerId: 7 })],
+  ...["Shift", "Control", "Alt", "AltGraph", "Meta"].map((key) => [`${key} alone`, (page) => page.send("keydown", page.button, { key })]),
+  ["the repeat of a key held down", (page) => page.send("keydown", page.other, { key: "a", repeat: true })],
+  ["a move with the button down", (page) => page.send("pointermove", page.other, { buttons: 1 })],
+  ["a move of another pointer", (page) => page.send("pointermove", page.other, { buttons: 0, pointerId: 7 })],
 ]) {
   test(`${what} leaves the press`, async (t) => {
     const page = opened(t);
@@ -119,6 +158,45 @@ for (const [what, send] of [
     assert.deepEqual([wait.over, waits(page).held], [false, true]);
   });
 }
+
+test("a move of the pressed pointer without a button ends the press at once: its release was not told", async (t) => {
+  const page = opened(t);
+  page.send("pointerdown");
+  const wait = waits(page);
+  page.send("pointermove", page.other, { buttons: 0 });
+  await setImmediate();
+  assert.deepEqual([wait.over, waits(page).held], [true, false]);
+});
+
+test("a key or a move while a finger's click is waited for does not end the wait", async (t) => {
+  const page = opened(t);
+  page.send("pointerdown", page.button, { pointerType: "touch" });
+  const wait = waits(page);
+  page.send("pointerup", page.button, { pointerType: "touch" });
+  page.send("keydown", page.other, { key: "a" });
+  page.send("pointermove", page.button, { pointerType: "touch", buttons: 0 });
+  await pass(0);
+  await pass(0);
+  assert.equal(wait.over, false);
+});
+
+test("a move without a press reads nothing of its event", (t) => {
+  const page = opened(t);
+  const read = [];
+  const move = () => {
+    const event = { type: "pointermove", target: page.button };
+    for (const name of ["buttons", "pointerId"]) Object.defineProperty(event, name, { get: () => read.push(name) });
+    page.doc.dispatchEvent(event);
+  };
+  move();
+  page.send("pointerdown");
+  page.send("pointerup");
+  move();
+  assert.deepEqual(read, []);
+  page.send("pointerdown");
+  move();
+  assert.notDeepEqual(read, [], "with one it does");
+});
 
 test("a click's own input and change do not end the wait earlier", async (t) => {
   const page = opened(t);

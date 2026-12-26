@@ -517,8 +517,8 @@ follows (`examples/runtime_events`):
   rejected alike, or 5 seconds after the event, whichever comes first. A value
   that is not a thenable is ignored; `hold` called after dispatch does
   nothing (reported once in development mode). Without a hold, and with no
-  pointer held inside the shard (next entry), the update is
-  applied in the same task, as without a listener. Every cause of a shard
+  pointer held inside the shard or after it (next entry), the update is applied
+  in the same task, as without a listener. Every cause of a shard
   update fires it: `Refresh()`, a signal argument's change, a poll, a frame of
   a live shard, a procedure's or form's refresh header, a lazy or deferred
   load; a page's first render, a navigation, a 204 and an answer equal to
@@ -528,26 +528,64 @@ follows (`examples/runtime_events`):
   own answer fires its own event; an instance that leaves the page (a
   navigation, its parent shard rendered again) drops it without an error.
   Nothing else waits: other shards, procedures and navigation go on.
-- A pointer held inside a shard holds its updates by itself, with no script,
-  so a click is not lost to an answer that moves or removes what is pressed.
-  While a primary press (the main button, a finger or a pen, without Ctrl) is
-  down on something inside the shard, also inside a shard within it, an answer
-  that would be held for `templstack:beforeshard` waits: the event fires as the
-  answer comes, the click runs its handlers, then the update is applied and
-  `templstack:shard` fires. The press ends as that pointer goes up (for a
-  finger or a pen after its click, or 350 ms later without one) or is
-  cancelled, as a context menu opens, as the window loses the focus, and as the
+- A pointer held inside a shard, or on something after it in the document,
+  holds the shard's updates by itself, with no script, so a click is not lost
+  to an answer that moves or removes what is pressed. While a primary press
+  (the main button, a finger or a pen, without Ctrl) is down on something
+  inside the shard, also inside a shard within it, or on something that comes
+  after the shard in the document, which a taller or shorter shard would move,
+  an answer that would be held for `templstack:beforeshard` waits: the event
+  fires as the answer comes, the click runs its handlers, then the update is
+  applied and `templstack:shard` fires. The press ends as that pointer goes up
+  (for a finger or a pen after its click, or 350 ms later without one) or is
+  cancelled, as a context menu opens, as the window loses the focus, as the
   pressed field itself changes, so a range input that is dragged goes on
-  updating the shard it feeds. An answer waits 5 seconds at most, the
-  listeners' holds included, and a press holds nothing 10 seconds after it
-  began; then the update is applied under the pointer. A click that changes an
-  argument of the shard drops the waiting answer for its own request's. What
-  does not wait: a navigation, a refresh of the page, a 204 and an answer equal
-  to the last one. Three cases are not covered: a block that renders again in
-  the browser during the press, an update of another shard above the pressed
-  control that moves it, and a shard that updates in a view transition
-  (`docs/transitions.md`) when the press begins after its answer arrived and
-  before the browser runs the update, usually a frame later.
+  updating the shard it feeds, as any key but a modifier alone (Shift, Control,
+  Alt, AltGr, Meta) goes down anywhere on the page, Caps Lock and a key of an
+  input method included, a key's repeats not, as that pointer moves with no
+  button down, and as the next primary press begins. The key and the move are
+  for a release the page is not told of: in Chrome (measured on Linux) a click
+  that opens a `<select>`'s list, its button let go with the list open, has no
+  `pointerup` when Escape, or Enter on the same option, closes the list; the
+  move Chrome reports as the list closes then ends the press. Choosing with the
+  mouse, a click outside the list and the release of a scrollbar have theirs. A
+  key pressed while the button is in fact down ends the press too: the update
+  may then be applied under the pointer and that click be lost. An answer waits
+  5 seconds at most, the listeners' holds included, and a press holds nothing
+  10 seconds after it began; then the update is applied under the pointer. A
+  click that changes an argument of the shard drops the waiting answer for its
+  own request's. Answers that wait for the same press are applied in the order
+  they came.
+
+  What a long press costs: a text selection or a press on a fixed toolbar holds
+  every shard before it in the document, each answer for 5 seconds at most and
+  all of them until 10 seconds after the press began; the shards show as
+  pending meanwhile. A control made of other elements that is dragged or held
+  down (a slider, a resize handle, a button that repeats) and feeds a shard
+  that contains it or comes before it costs more: each value sends a request
+  that drops the waiting answer, so the shard shows nothing new until the
+  release, or until 10 seconds after the press began. A native range input
+  updates it live, since its own `input` ends the press. So does a control that dispatches an `input` event on the element that was pressed,
+  and one that stands before the shard in the document, wherever the style
+  shows it. The answers a press holds also keep their places among the 4
+  requests that frames of live shards and resources may have under way in a
+  page: with 4 held, the next frame's request waits for one of them, also for a
+  shard below the press; it is late, not lost.
+
+  What does not wait: a shard that comes after the pressed element in the
+  document, a navigation, a refresh of the page, a 204 and an answer equal to
+  the last one. What is not covered:
+
+  - a block that renders again in the browser during the press;
+  - a shard that comes after the pressed control in the document and still
+    moves it, through a flex `order`, a reversed column, centered content or
+    positioning;
+  - a shard inside a shadow tree, for a press outside that tree;
+  - a press inside an `<iframe>`, which the page is not told of;
+  - a shard that updates in a view transition (`docs/transitions.md`) when the
+    press begins after its answer arrived and before the browser runs the
+    update, usually a frame later.
+
 - `templstack:error` when a request of the runtime failed and its `Failed()`
   was set to a non-empty text. `detail: { kind, name, status, reason }`:
   `kind` is `procedure`, `stream`, `shard`, `resource` or `form`; `reason` is the text

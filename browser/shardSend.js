@@ -271,11 +271,12 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
           if (superseded()) return;
         }
         timer.clear(); // read whole: the hold and the swap take no part of it
-        // A listener of templstack:beforeshard, or a pointer held inside the
-        // shard, may hold an answer that changes the page (shardHold.js);
-        // without a hold it goes on in this task. A held answer stays pending and is dropped as a superseded
-        // one when a newer request or the instance's release aborts it.
-        const held = sameAsShown(start, html, token) ? null : holdShard(start, end, name, instance, mine.signal, ctx.dev);
+        // A listener of templstack:beforeshard, or a pointer held inside or
+        // after the shard, may hold an answer that changes the page
+        // (shardHold.js); without a hold it goes on in this task. A held
+        // answer stays pending and is dropped as a superseded one when a
+        // newer request or the instance's release aborts it.
+        const held = sameAsShown(start, html, token) ? null : holdShard(start, name, instance, mine.signal, ctx.dev);
         if (held !== null) {
           await held;
           if (superseded()) return;

@@ -24,8 +24,8 @@ The ticker renders again every second. Press `Press and hold` and keep it
 down: the tick stops, since the script holds the shard's updates while a
 pointer (mouse, pen or finger) is down inside it; release it: the click is
 counted and the waiting update is applied. For a press the runtime does this by
-itself, in every shard, also without the script (`docs/reference.md`, Events):
-copy the recipe, at the end of `events.js`, for a wait of your own, as a
+itself, also without the script: every shard waits for a press inside it or on
+something after it in the document (`docs/reference.md`, Events). Copy the recipe, at the end of `events.js`, for a wait of your own, as a
 gesture or an animation the runtime knows nothing of. On a primary press
 inside the shard (`pointerdown` with `isPrimary`, button 0 and no Ctrl) it
 makes a promise, which every `templstack:beforeshard` of that shard holds

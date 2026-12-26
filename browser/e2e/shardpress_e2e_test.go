@@ -50,7 +50,8 @@ document.addEventListener("templstack:shard", () => e2ePress.note("shard"));
 
 // pressContent is the content of the shard of page for the value n of its
 // argument, which the number field feeds: every answer is taller above the
-// control than the page's.
+// control than the page's. The field and the button of the pages "above" and
+// "below" stand outside it (pressAround).
 func pressContent(token, page string, n int) string {
 	model := func(payload, options string) string {
 		return ` data-ts-model="` + html.EscapeString(token+" "+payload) + options + `"`
@@ -60,16 +61,39 @@ func pressContent(token, page string, n int) string {
 	field := fmt.Sprintf(`<p><input id="field" type="number" value="%d"%s></p>`, n, model(number, " debounce:800"))
 	button := `<button id="press" type="button" data-ts-` + pressKey + `.0="` + token + ` e click []">press</button>`
 	switch {
+	case page == "above", page == "below":
+		return content
 	case page == "range":
 		return content + fmt.Sprintf(`<input id="press" type="range" min="0" max="100" value="%d" style="width:300px"%s>`, n, model(number, ""))
 	case page == "refused":
 		return content + field + `<input id="press" type="checkbox" data-refuse` + model(`[[1,"b",false]]`, "") + `>`
+	case page == "select":
+		return content + field + `<select id="press"><option>one</option><option>two</option><option>three</option></select>`
+	case page == "list":
+		return content + field + `<div id="press" style="width:300px;height:100px;overflow-y:scroll"><div style="height:1000px">results</div></div>`
 	case page == "tap":
 		return content + button
 	case page == "gone" && n > 0:
 		return content + field
 	}
 	return content + field + button
+}
+
+// pressAround is what stands before and after the shard of page: for "above"
+// and "below", where the shard stands above or below the pressed button, the
+// field that feeds it and another shard, which holds the button.
+func pressAround(page string) (before, after string) {
+	field, button, _ := strings.Cut(pressContent(pressToken, "moved", 0), `</p>`)
+	_, field, _ = strings.Cut(field, `</div>`)
+	field += `</p>`
+	other := `<div><!--ts# ` + pressToken + ` e2ePress.other 2 []-->` + button + `<!--/ts# ` + pressToken + `--></div>`
+	switch page {
+	case "above":
+		return field, other
+	case "below":
+		return field + other, ""
+	}
+	return "", ""
 }
 
 // openPress opens page, whose shard's answers come at once, with the
@@ -103,11 +127,12 @@ func openPress(t *testing.T, page, name string, edit *strings.Replacer) (c *cdp,
 		w.Header().Set("X-Templstack-Token", token)
 		w.Write([]byte(pressContent(token, page, n)))
 	})
+	before, after := pressAround(page)
 	mux.HandleFunc("/{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		fmt.Fprint(w, `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Press</title><script>`+recorder+`</script>`+
-			`<script type="module" src="`+ui.AssetsPath+`runtime.js" data-templstack-token="`+pressToken+`" data-templstack-build="press1"></script></head><body>`+
-			`<div id="panel"><!--ts# `+pressToken+` e2ePress.panel 1 [[0,"i","0"]]-->`+pressContent(pressToken, page, 0)+`<!--/ts# `+pressToken+`--></div>`+
+			`<script type="module" src="`+ui.AssetsPath+`runtime.js" data-templstack-token="`+pressToken+`" data-templstack-build="press1"></script></head><body>`+before+
+			`<div id="panel"><!--ts# `+pressToken+` e2ePress.panel 1 [[0,"i","0"]]-->`+pressContent(pressToken, page, 0)+`<!--/ts# `+pressToken+`--></div>`+after+
 			`<p id="signal"><!--ts$ `+pressToken+` `+pressKey+`.1 [[1,"b",false]]-->false<!--/ts$ `+pressToken+`--></p>`+
 			`<script>`+pressRecorder+`</script></body></html>`)
 	})
@@ -195,8 +220,9 @@ func (c *cdp) noPressErrors() {
 // TestShardAnswerWaitsForAPressInTheBrowser: a number typed into a field of
 // a shard it feeds, then a press of a button below it. The answer would move
 // the button (moved) or take it away (gone); it waits, the click reaches the
-// button's handler once, and then it is applied. A release outside the
-// button is no click, and applies it too.
+// button's handler once, and then it is applied. So does one of a shard above
+// the button's own. A release outside the button is no click, and applies the
+// answer too.
 func TestShardAnswerWaitsForAPressInTheBrowser(t *testing.T) {
 	for _, row := range []struct {
 		name, page string
@@ -205,6 +231,7 @@ func TestShardAnswerWaitsForAPressInTheBrowser(t *testing.T) {
 	}{
 		{"moved", "moved", false, []string{"before", "click", "handled", "shard"}},
 		{"gone", "gone", false, []string{"before", "click", "handled", "shard"}},
+		{"in a shard above", "above", false, []string{"before", "click", "handled", "shard"}},
 		{"released outside", "moved", true, []string{"before", "shard"}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
@@ -227,6 +254,22 @@ func TestShardAnswerWaitsForAPressInTheBrowser(t *testing.T) {
 			c.noPressErrors()
 		})
 	}
+}
+
+// TestShardAnswerBelowAPressInTheBrowser: an answer of a shard that comes
+// after the pressed button in the document cannot move it, and is applied with
+// the button down.
+func TestShardAnswerBelowAPressInTheBrowser(t *testing.T) {
+	c, stop := openPress(t, "below", "", nil)
+	defer stop()
+	at := c.typeAndPress("3")
+	c.until("the answer applied with the button down", `e2ePress.log.includes("shard")`)
+	if seen := c.pressSeen(); !slices.Equal(seen.Log, []string{"before", "shard"}) || seen.At[1]-seen.At[0] >= 3000 {
+		t.Errorf("saw %v at %v, want the answer applied as it came", seen.Log, seen.At)
+	}
+	c.mouse("mouseReleased", at)
+	c.until("the click", `e2ePress.log.includes("handled")`)
+	c.noPressErrors()
 }
 
 // TestShardAnswerOfAPressNeverReleasedInTheBrowser: a press whose end never
@@ -284,6 +327,18 @@ func TestPressRefusedOverAnAnswerInTheBrowser(t *testing.T) {
 	c.noPressErrors()
 }
 
+// pressFrames counts in e2eFrames the refresh frames of the live connection,
+// as the runtime reads them.
+const pressFrames = `
+globalThis.e2eFrames = 0;
+const { read } = ReadableStreamDefaultReader.prototype;
+ReadableStreamDefaultReader.prototype.read = async function () {
+  const chunk = await read.call(this);
+  if (chunk.value) e2eFrames += new TextDecoder().decode(chunk.value).split('"refresh"').length - 1;
+  return chunk;
+};
+`
+
 var (
 	pressLiveVersion atomic.Int64
 	pressLive        = ui.NewShard0("e2ePress.live", func() templ.Component {
@@ -297,7 +352,9 @@ var (
 // TestTouchTapOverALiveFrameInTheBrowser: a tap on a button of a live shard
 // whose answer lands under the finger. A finger's click comes in a task after
 // its pointerup; the answer waits for it, and the frames that came meanwhile
-// make one request more.
+// make one request more. The server writes a frame at most every 100 ms: the
+// finger goes up once the page has read the last one, which would otherwise
+// make a request of its own.
 func TestTouchTapOverALiveFrameInTheBrowser(t *testing.T) {
 	gen.RegisterScript(pressKey, pressExpressions)
 	pressLiveVersion.Store(0)
@@ -313,7 +370,7 @@ func TestTouchTapOverALiveFrameInTheBrowser(t *testing.T) {
 	})
 	page := inOrder(
 		rawHTML(func(context.Context) string {
-			return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Tap</title><script>` + recorder + `</script>`
+			return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Tap</title><script>` + recorder + pressFrames + `</script>`
 		}),
 		ui.Scripts(),
 		rawHTML(func(context.Context) string { return `</head><body><div id="panel">` }),
@@ -330,9 +387,12 @@ func TestTouchTapOverALiveFrameInTheBrowser(t *testing.T) {
 	defer stop()
 	c.call("Emulation.setTouchEmulationEnabled", map[string]any{"enabled": true})
 	c.until("the live connection", `document.documentElement.getAttribute("data-templstack-live") === "open"`)
+	var frames int
 	invalidate := func() {
 		pressLiveVersion.Add(1)
 		ui.Invalidate(pressLive)
+		frames++
+		c.until("the frame", fmt.Sprintf("e2eFrames === %d", frames))
 	}
 	invalidate()
 	for start := time.Now(); requests.Load() == 0; time.Sleep(5 * time.Millisecond) {
@@ -340,6 +400,7 @@ func TestTouchTapOverALiveFrameInTheBrowser(t *testing.T) {
 			t.Fatal("no request for the frame")
 		}
 	}
+	invalidate()
 	at := c.pressPoint()
 	// A finger held for long is no tap: the answer is released under it.
 	down := time.Now()
@@ -347,8 +408,6 @@ func TestTouchTapOverALiveFrameInTheBrowser(t *testing.T) {
 	answer.release(nil, nil)
 	c.until("the answer under the finger", `e2ePress.log.includes("before")`)
 	invalidate()
-	invalidate()
-	time.Sleep(50 * time.Millisecond)
 	c.call("Input.dispatchTouchEvent", map[string]any{"type": "touchEnd", "touchPoints": []any{}})
 	held := time.Since(down)
 	c.until("the newest answer", `document.querySelector("#panel div").textContent === "3"`)

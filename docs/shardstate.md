@@ -193,7 +193,9 @@ attributes it names, or the whole element. `templstack:beforeshard` fires before
 the update, and `e.detail.hold(promise)` makes it wait, for a script that must
 finish first (`docs/reference.md`, `examples/runtime_events`). No script is
 needed for a press: while the visitor holds a pointer down on something inside
-the shard, the update waits for the release and its click, 5 seconds at most.
+the shard, or after it in the document, the update waits for the release and
+its click, 5 seconds at most. A key, but for a modifier alone, ends that wait
+too.
 An update in a view transition does not wait for a press that begins between
 the answer's arrival and the update (`docs/reference.md`, Events).
 

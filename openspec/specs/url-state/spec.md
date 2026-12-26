@@ -2425,8 +2425,12 @@ that press ends: at its pointer's `pointerup` (for a finger or a pen at the
 click after it, not one a script dispatches, or 350 ms later without one) or
 `pointercancel`, at a
 `contextmenu`, as the window loses the focus, at an `input` or `change` of the
-pressed element itself, or at the next primary `pointerdown`; the `input` or
-`change` of another element SHALL NOT end it. A press SHALL hold nothing 10 s
+pressed element itself, as a key other than a modifier alone (Shift, Control,
+Alt, AltGraph, Meta) goes down anywhere in the document, a key's repeats not
+counted, as its pointer moves with no button down, or at the next primary `pointerdown`; the `input` or
+`change` of another element SHALL NOT end it, and a key or a move SHALL NOT end
+the wait for the click of a finger or a pen. Here a press holds the render only
+when the replaced part contains the pressed element. A press SHALL hold nothing 10 s
 after it began, nor once its pressed element has left the page. After a release
 the render SHALL come after the handlers the click runs, and a call they make
 SHALL be waited for in its turn. What is under way
@@ -2486,6 +2490,10 @@ a call or submission waited for longer than 2 s.
 #### Scenario: A form in submission
 - **WHEN** a render key is written while a form of the page is being submitted, or the form is submitted while the page is asked for
 - **THEN** the submission is not aborted and the page is not swapped under it; when it ends the page is asked for, or the answer already there is shown (`browser/test/urlState.renderWriteHeld.test.mjs`: `history: a render waits for a form's submission, then asks for the page`, `history: a form submitted while the page is asked for is not aborted: the answer is shown after it`, and `api: ...`)
+
+#### Scenario: A key or a move without a button ends the press
+- **WHEN** a key that is no modifier goes down, or the pressed pointer moves with no button down, while a press is held
+- **THEN** the press is over and holds nothing more (`browser` `press.test.mjs`, "the key Tab ends a press, after the timers its handlers set", "a move of the pressed pointer without a button ends the press at once: its release was not told")
 
 ### Requirement: A render shows only the written address
 A render SHALL never show an answer for another address than the last one

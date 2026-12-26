@@ -1,6 +1,6 @@
 // A shard's answer that changes the page waits while a pointer is held on
-// something inside the shard, without a listener of templstack:beforeshard
-// (shardHold.js, press.js). What a press is: press.test.mjs.
+// something inside or after the shard, without a listener of
+// templstack:beforeshard (shardHold.js, press.js). What a press is: press.test.mjs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { captureErrors, reactive, start } from "./testStart.mjs";
@@ -18,18 +18,19 @@ const table = {
 };
 
 // pressPage binds shard "list" of signal 0, which holds a button and an inner
-// shard "inner" with one of its own, and a button outside; every request
+// shard "inner" with one of its own, a button before it and one after it; every request
 // waits for its answer. log records the framework's events.
 const pressPage = (t) => {
   withClock(t);
   const { fetch, requests } = fakeFetch(() => null);
   const inside = h("button", { id: "in", ...on("click", "a.1", [[0, "t", ""]]) });
   const nested = h("button", { id: "nested" });
-  const outside = h("button", { id: "out" });
+  const [before, after] = [h("button", { id: "before" }), h("button", { id: "after" })];
   const doc = makeDocument(
     ...reactive("a.0", ["list"], "idle"),
-    outside,
+    before,
     ...shard("list", "1", [], [[0, "t", ""]], h("p", {}, "old"), inside, ...shard("inner", "2", [], [[1, "t", ""]], nested)),
+    after,
   );
   for (const text of ["new", "newer"]) doc.fragments.set(`<${text}>`, () => [h("p", {}, text)]);
   const log = [];
@@ -42,7 +43,7 @@ const pressPage = (t) => {
     requests.at(-1).respond(200, "text/html; charset=utf-8", text);
     await flush();
   };
-  return { doc, owner, requests, log, inside, nested, outside, send, answer, shows: () => doc.querySelector("p")?.textContent };
+  return { doc, owner, requests, log, inside, nested, before, after, send, answer, shows: () => doc.querySelector("p")?.textContent };
 };
 
 test("the answer waits, pending, for the release of a press inside the shard, and comes after its click", async (t) => {
@@ -59,10 +60,10 @@ test("the answer waits, pending, for the release of a press inside the shard, an
 });
 
 for (const [where, signal, log] of [
-  ["outside", "0", ["beforeshard list", "shard list"]],
+  ["before", "0", ["beforeshard list", "shard list"]],
   ["inside", "1", ["beforeshard inner", "shard inner"]],
 ]) {
-  test(`a press ${where === "outside" ? "outside the shard" : "in the shard around it"} holds nothing`, async (t) => {
+  test(`a press ${where === "before" ? "before the shard" : "in the shard around it, before it,"} holds nothing`, async (t) => {
     const page = pressPage(t);
     page.send("pointerdown", page[where]);
     await page.answer(signal, "go", "<new>");
@@ -78,6 +79,16 @@ test("a press in an inner shard holds the answer of the shard around it", async 
   page.send("pointerup", page.nested);
   await flush();
   assert.equal(page.shows(), "new");
+});
+
+test("a press after the shard, which its answer would move, holds the answer", async (t) => {
+  const page = pressPage(t);
+  page.send("pointerdown", page.after);
+  await page.answer("0", "go", "<new>");
+  assert.deepEqual([page.log, page.shows()], [["beforeshard list"], "old"]);
+  page.send("pointerup", page.after);
+  await flush();
+  assert.deepEqual([page.log, page.shows()], [["beforeshard list", "shard list"], "new"]);
 });
 
 test("a press never let go holds an answer for 5 seconds", async (t) => {
