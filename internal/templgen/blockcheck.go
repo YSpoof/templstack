@@ -420,7 +420,7 @@ func (r *rewriter) block(n parser.Node, c *candidate, next parser.Node, foreign 
 		return nil, nil
 	}
 	bb := r.newBlockBuilder(stmt, c)
-	bb.state = r.holdsState([]parser.Node{n})
+	bb.state, bb.effects = r.holdsState([]parser.Node{n}), r.runsEffect([]parser.Node{n})
 	bb.structure(n, next)
 	if bb.stop == nil {
 		bb.stop = bb.unreadStop(stmt)

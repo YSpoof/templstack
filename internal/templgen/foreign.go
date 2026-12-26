@@ -135,7 +135,12 @@ func (r *rewriter) foreignFunc(call *ast.CallExpr) *types.Func {
 // foreignCall returns the form of the component of another package that
 // n calls, for a view when page, or nil.
 func (r *rewriter) foreignCall(n *parser.TemplElementExpression, suffix string, page bool) *componentForm {
-	call := r.callAt(n.Expression)
+	return r.foreignOf(r.callAt(n.Expression), suffix, page)
+}
+
+// foreignOf returns the form of the component of another package that call
+// calls, for a view when page, or nil.
+func (r *rewriter) foreignOf(call *ast.CallExpr, suffix string, page bool) *componentForm {
 	if call == nil || r.nested[call] != nil {
 		return nil
 	}

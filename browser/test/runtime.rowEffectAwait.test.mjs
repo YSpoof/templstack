@@ -397,9 +397,9 @@ for (const [when, rendered] of kinds) {
     assert.deepEqual([called.errors, read.errors], [[], []]);
   });
 
-  // Inside one keyed row an Effect is found by its place alone: the panels'
-  // Effects are one to the row.
-  test(`${when}: known limit: in one keyed row, a branch with the same component goes on for the one that replaces it`, async (t) => {
+  // The panels' block names no branch, as one of an older generator: in one
+  // keyed row the two Effects are one call to it.
+  test(`${when}: in one keyed row, of calls the scopes do not tell apart, one goes on for the one that replaces it`, async (t) => {
     const ran = [];
     const timed = await panels(t, rendered, (name, { run }) => after(run, 1, 2000, () => ran.push(name)), { inRow: true });
     const read = await panels(t, rendered, (name, { search, v }) => search.each(v, () => {}), { inRow: true });

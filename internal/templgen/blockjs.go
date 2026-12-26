@@ -47,9 +47,13 @@ type blockBuilder struct {
 	// state tells that state may run in the function (holdsState):
 	// branches, loops, rows and call sites name their slots
 	// (browser/blockRender.js blockState); scopes counts the names given
-	// (scope).
-	state  bool
-	scopes int
+	// (scope). effects tells that an Effect may (runsEffect), whose call the
+	// names tell apart from another of its component, and which rows named by
+	// index are told to (blockloops.go forStatement); without state they name
+	// no slot (enter). A page's view and its components leave it false: a
+	// view's render has no use for them.
+	state, effects bool
+	scopes         int
 	// loops counts the for loops around the node being written, inner the
 	// builder functions of children or of a fallback (writeWith), whose
 	// markup is a string of their own.
@@ -551,23 +555,32 @@ func (bb *blockBuilder) scope(kind string) string {
 	return kind + strconv.Itoa(bb.scopes-1)
 }
 
-// enter opens the scope name, when state may run in the function.
-func (bb *blockBuilder) enter(name string) {
-	if bb.state {
-		bb.line("b.enter(" + transpile.Quote(name) + ");")
+// enter opens the scope named by key, JavaScript, when state or an Effect
+// may run in the function. A scope for an Effect alone is one of its path
+// and of no slot's: State that runs there unseen, in a component given to
+// ui.NotFound (declaresState), keeps the slot it has without the Effect.
+func (bb *blockBuilder) enter(key string) {
+	switch {
+	case bb.state:
+		bb.line("b.enter(" + key + ");")
+	case bb.effects:
+		bb.line("b.enterCall(" + key + ");")
 	}
 }
 
 // leave closes the scope enter opened.
 func (bb *blockBuilder) leave() {
-	if bb.state {
+	switch {
+	case bb.state:
 		bb.line("b.leave();")
+	case bb.effects:
+		bb.line("b.leaveCall();")
 	}
 }
 
 // scoped writes what write writes inside the scope name (enter).
 func (bb *blockBuilder) scoped(name string, write func()) {
-	bb.enter(name)
+	bb.enter(transpile.Quote(name))
 	write()
 	bb.leave()
 }

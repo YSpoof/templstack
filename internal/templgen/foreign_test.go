@@ -100,6 +100,32 @@ func TestForeignStale(t *testing.T) {
 	}
 }
 
+// TestForeignStaleHelper generates a page whose block calls a Go helper of
+// the stale kit of testdata/foreignstale, and renders none of its components:
+// the helper is translated, or refused, as one of any package, and the
+// package's stale templates are no error of the page.
+func TestForeignStaleHelper(t *testing.T) {
+	_, files, warnings := generateSource(t, "page.templ", `package page
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/foreignstale/kit"
+)
+
+templ Page(p string) {
+	{{ n := State(ctx, 1) }}
+	if n.Get() > 0 {
+		{{ t := kit.Title(p) }}
+		<b>{ t }</b>
+	}
+}
+`)
+	if len(warnings) > 0 || !strings.Contains(string(files["page_templ.go"]), "BlockOpen(") {
+		t.Errorf("want a block and no warning, got %v", warnings)
+	}
+}
+
 // TestForeignGuarded generates the route tree testdata/foreignguard, whose
 // directory admin is behind middleware that guards code: admin/page's block
 // renders admin/kit.Counter in the browser; public's block that calls it

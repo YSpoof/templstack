@@ -26,7 +26,7 @@ handlers are in `docs/templates.md`, the rest of reactivity in
 
 The effect does not run when the page starts: a page rendered with `open`
 already true also needs `on.Mount(func() { if open.Get() { dialog.ShowModal() } })`
-on the dialog (`docs/reactivity.md`, "Effects").
+on the dialog (`docs/effects.md`).
 
 `Ref(ctx)` returns an `ElementRef` of the render, and `{ r.Attr()... }` names
 the element it is spread on. Each method but `FocusFirst`, `FocusLast` and

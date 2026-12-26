@@ -73,7 +73,7 @@ page does. One started by an `Effect` function or by `on.Visible`,
 `on.SizeChange` or `on.Interval`, which the new content runs again, goes
 with its part of the page, and the state it was to set stays as it is. In a
 keyed row that the browser renders one by one, an `Effect`'s timers go on when
-the row is bound anew and stays ([reactivity](reactivity.md), which lists the
+the row is bound anew and stays ([effects](effects.md), which lists the
 loops without such rows). A
 second call from the same call site of the same binding, made while the
 first is pending, replaces it, so a second click restarts the delay, also

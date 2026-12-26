@@ -206,8 +206,7 @@ value it computes then: it runs when a signal it reads changed, also in the
 same update, not because the row's data changed. Write a value computed from
 the row's data as an expression where it is shown, not as a `State` that an
 effect sets, nor as a `Derived` declared in the row: that is a new one at each
-render, so the row would be bound anew every time (`docs/reactivity.md`,
-"Effects").
+render, so the row would be bound anew every time (`docs/effects.md`).
 
 When blocks render again the runtime dispatches `templstack:content` with
 cause `block`, listing the rows added or changed (`docs/scripts.md`). Inside

@@ -390,7 +390,8 @@ func (bb *blockBuilder) componentRef(owner *rewriter, h *parser.HTMLTemplate, at
 // template is h, of the file of owner.
 func componentBody(owner *rewriter, h *parser.HTMLTemplate) func(cb *blockBuilder) string {
 	return func(cb *blockBuilder) string {
-		cb.state = owner.holdsState(h.Children)
+		// A page's view names no scope for an Effect (blockBuilder.effects).
+		cb.state, cb.effects = owner.holdsState(h.Children), !cb.page && (owner.runsEffect(h.Children) || owner.takesComponent(h))
 		cb.nodes(h.Children, nil, true)
 		cb.flush()
 		return "{\nlet o = \"\";\n" + cb.out.String() + "return o;\n}"
@@ -416,7 +417,12 @@ func (r *rewriter) owner(name *ast.Ident) (*rewriter, *parser.HTMLTemplate) {
 // calledTemplate returns the template that n calls and the rewriter of its
 // file, or nil for a marker or anything else.
 func (r *rewriter) calledTemplate(n *parser.TemplElementExpression) (*rewriter, *parser.HTMLTemplate) {
-	call := r.callAt(n.Expression)
+	return r.templateOf(r.callAt(n.Expression))
+}
+
+// templateOf returns the template that call calls and the rewriter of its
+// file, or nil for a marker or anything else.
+func (r *rewriter) templateOf(call *ast.CallExpr) (*rewriter, *parser.HTMLTemplate) {
 	if call == nil || r.nested[call] != nil {
 		return nil, nil
 	}
@@ -431,6 +437,17 @@ func (r *rewriter) calledTemplate(n *parser.TemplElementExpression) (*rewriter, 
 // of r, or below; with follow, also in the templates of the components they
 // call, each entered once. match is given the rewriter of the node's file.
 func (r *rewriter) anyNode(nodes []parser.Node, follow bool, match func(r *rewriter, n parser.Node) bool) bool {
+	return r.anyCalled(nodes, func(r *rewriter, n parser.Node) []*ast.CallExpr {
+		if t, ok := n.(*parser.TemplElementExpression); ok && follow {
+			return []*ast.CallExpr{r.callAt(t.Expression)}
+		}
+		return nil
+	}, match)
+}
+
+// anyCalled is anyNode, also in the templates of the calls that called
+// gives for each node.
+func (r *rewriter) anyCalled(nodes []parser.Node, called func(r *rewriter, n parser.Node) []*ast.CallExpr, match func(r *rewriter, n parser.Node) bool) bool {
 	found := false
 	entered := map[*parser.HTMLTemplate]bool{}
 	var walk func(r *rewriter, nodes []parser.Node)
@@ -439,8 +456,8 @@ func (r *rewriter) anyNode(nodes []parser.Node, follow bool, match func(r *rewri
 			if found = found || match(r, n); found {
 				return
 			}
-			if call, ok := n.(*parser.TemplElementExpression); ok && follow {
-				if owner, h := r.calledTemplate(call); h != nil && !entered[h] {
+			for _, call := range called(r, n) {
+				if owner, h := r.templateOf(call); h != nil && !entered[h] {
 					entered[h] = true
 					walk(owner, h.Children)
 				}
@@ -483,6 +500,72 @@ func (r *rewriter) declaresState(nodes []parser.Node) bool {
 // scope).
 func (r *rewriter) holdsState(nodes []parser.Node) bool {
 	return r.declaresState(nodes) || r.rendersGiven(nodes)
+}
+
+// runsEffect reports whether an Effect may run among nodes or below: one
+// that stands there (holdsEffect), or in what they are given (rendersGiven).
+func (r *rewriter) runsEffect(nodes []parser.Node) bool {
+	return r.holdsEffect(nodes) || r.rendersGiven(nodes)
+}
+
+// takesComponent reports whether the component of h has a parameter that is
+// a component value, or a struct that holds one: whatever it carries, an
+// Effect too, runs where the component renders it, also through ui.NotFound,
+// which rendersGiven does not follow. Its callers see the call that makes
+// the value among their own (writtenCalls).
+func (r *rewriter) takesComponent(h *parser.HTMLTemplate) bool {
+	fd := r.templateDecl(h)
+	return fd != nil && slices.ContainsFunc(paramsOf(fd), func(id *ast.Ident) bool {
+		obj := r.pkg.Info.Defs[id]
+		return obj != nil && (r.isComponent(obj.Type()) || r.componentStruct(obj.Type()))
+	})
+}
+
+// holdsEffect reports whether an Effect stands among nodes or below, also in
+// the components they call or make values of (writtenCalls), of other
+// packages too. State does not follow a value (declaresState): two branches
+// that give one to ui.NotFound share its slots, a known limit, which the
+// scopes named for its Effect leave as it is (blockjs.go enter).
+func (r *rewriter) holdsEffect(nodes []parser.Node) bool {
+	return r.anyCalled(nodes, (*rewriter).writtenCalls, func(r *rewriter, n parser.Node) bool {
+		return slices.ContainsFunc(r.writtenCalls(n), func(call *ast.CallExpr) bool {
+			if m := r.nested[call]; m != nil {
+				return m.m.kind == effectKind
+			}
+			f := r.foreignOf(call, "", false)
+			return f != nil && f.effect
+		})
+	})
+}
+
+// writtenCalls returns the calls written in n, an @ element or a {{ }}, whose
+// result is a component, those among the arguments of another too: whatever
+// component value n renders, or a node after it, the call that makes it is
+// among them, unless the template is given it (takesComponent). A call of a
+// Go helper is not: asking for its form would generate its package, and
+// refuse one whose files are stale (foreignForm), which no block renders.
+func (r *rewriter) writtenCalls(n parser.Node) []*ast.CallExpr {
+	var written []ast.Node
+	switch n := n.(type) {
+	case *parser.TemplElementExpression:
+		if x := r.goExprAt(n.Expression); x != nil {
+			written = append(written, x)
+		}
+	case *parser.GoCode:
+		for _, s := range r.goStatements(n) {
+			written = append(written, s)
+		}
+	}
+	var calls []*ast.CallExpr
+	for _, w := range written {
+		ast.Inspect(w, func(x ast.Node) bool {
+			if call, ok := x.(*ast.CallExpr); ok && r.isComponent(r.pkg.Info.TypeOf(call)) {
+				calls = append(calls, call)
+			}
+			return true
+		})
+	}
+	return calls
 }
 
 // rendersGiven reports whether children or a component value are rendered

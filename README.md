@@ -28,7 +28,8 @@ Experimental. What works, each with its guide and its example
 - Dates, numbers, money, case and URL escapes written the same on the
   server and in the browser, package `format`: `docs/format.md`.
 - Derived values, effects, class and style toggles, structs and slices in
-  state: `docs/reactivity.md`; `counter`, `effects`, `toggles`, `lists`.
+  state: `docs/reactivity.md`, `docs/effects.md`; `counter`, `effects`,
+  `toggles`, `lists`.
 - Handler options, window and document events: `docs/handleroptions.md`,
   `docs/handlers.md`; `handler_options`, `window_events`.
 - Element references, `ElementByID` for an element of another shard:
@@ -232,7 +233,7 @@ the generator, the race detector and the whole differential test.
 
 ## More
 
-- `docs/templates.md`, `bindings.md`, `reactivity.md`, `handlers.md`, `shards.md`, `shardstate.md`, `server.md`,
+- `docs/templates.md`, `bindings.md`, `reactivity.md`, `effects.md`, `handlers.md`, `shards.md`, `shardstate.md`, `server.md`,
   `serveranswers.md`, `routing.md`, `endpoints.md`, `typedlinks.md`, `trees.md`, `navigation.md`, `dev.md`: templates; fields bound to
   signals and shared field components; derived values, effects, toggles; handlers and events;
   re-rendering parts of a page; procedures; redirects, statuses and failures; URLs; endpoints; typed links; route trees,

@@ -63,7 +63,7 @@ func TestRowStateByIndex(t *testing.T) {
 		t.Errorf("warnings %d, want 2:\n%s", len(got), all)
 	}
 	src := string(files["rows_templ.go"])
-	if !strings.Contains(src, `b.enter(\"r\" + String(i1));`) || strings.Count(src, "BlockOpen(") != 1 {
+	if !strings.Contains(src, `b.enter(\"r\" + String(i1), true);`) || strings.Count(src, "BlockOpen(") != 1 {
 		t.Errorf("the children's rows are not kept by index in the one block:\n%s", src[strings.Index(src, "RegisterScript"):])
 	}
 }

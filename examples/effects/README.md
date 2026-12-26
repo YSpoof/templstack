@@ -27,5 +27,5 @@ renders nothing.
   running the effects, the marker each effect writes, and the procedure's
   answers.
 
-Read `docs/reactivity.md` (Effects). After editing `app.templ`, regenerate:
+Read `docs/effects.md`. After editing `app.templ`, regenerate:
 `go run ./cmd/templstack generate examples/effects`.

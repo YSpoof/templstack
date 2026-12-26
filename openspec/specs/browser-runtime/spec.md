@@ -2337,17 +2337,19 @@ SHALL end with its part.
 For an `Effect` of a block that a render of the block binds anew, the
 following holds. When a render of a block binds anew a row of its `for` that
 the browser renders one by one, and the row has a key that does not repeat in
-its list and keeps its element and the place of its `Effect`, a function of that `Effect` that awaits a
-procedure call, a stream, `ui.CopyText` or a resource read SHALL run to its
-end with the captures it started with, whether the server or the browser
-rendered the row; the runtime SHALL NOT call the function again or send a
+its list and keeps its element, a function of an `Effect` of the row from which
+an `Effect` of the new binding goes on (`client-reactivity`, "Effects run after
+a change") and that awaits a procedure call, a stream, `ui.CopyText` or a
+resource read SHALL run to its end with the captures it started with, whether
+the server or the browser rendered the row; the runtime SHALL NOT call the function again or send a
 request again because of it, and a call owed to the new binding SHALL start
 only after the old call, or the stream it reads, has ended. A `ui.After` or
 `ui.AfterKeyed` timer of that function SHALL run, whether it was pending at
 the re-bind or started after it, and a later call from the same call site, or
 with the same key in that row, SHALL replace it. When the row is removed,
-when its block, shard or page part is released, or when a render binds an
-`Effect` of a block anew anywhere else (outside rows, or in a row that is not
+when its block, shard or page part is released, when no `Effect` of the row's
+new binding goes on from the function's (its branch closes, or another call
+takes its place), or when a render binds an `Effect` of a block anew anywhere else (outside rows, or in a row that is not
 rendered one by one, has no key or has a key that repeats), the function
 SHALL stop at its await without an error report, its stream's request SHALL
 be aborted and its pending timers SHALL be cancelled. A closed panel's stream
@@ -2366,16 +2368,19 @@ inside another `for`; or for a `for` over an int, with a condition or with
 three clauses. A render of the block stops the function in each of their
 rows, keyed or not, unless the loop stands inside a keyed row that is
 rendered one by one. A keyed row counts as anywhere else where its element is
-replaced, where a conditional text before the `@Effect` shifts it, or where
-the parser moves its markup (a `<tr>` without its `<tbody>`).
+replaced, or where the parser moves its markup (a `<tr>` without its
+`<tbody>`).
 
-Known limits: inside one keyed row an `Effect` is still found by its place,
-so a function may go on for another one. With two branches that call the same
-component in the same element (`if p.Done { @Note("a") } else { @Note("b") }`),
-the closed branch's timer still fires when the branch flips, and its open
-stream goes on and holds back the other's call. The effects of a `for`
-without keys inside the keyed row belong to that row: when the first of two
-inner rows is removed, its function goes on and the second's stops.
+Known limits: inside one keyed row a function may still go on for another
+`Effect`, or stop. The effects of a `for` without keys inside the keyed row are
+found by their place: when the first of two inner rows is removed, its
+function goes on and the second's stops; so it is for an inner row that is a
+call (`@Item(t)`, its key inside the component) and holds only effects. A
+component value placed once (`@v`)
+that becomes another one of the same component has the first one's function go
+on for the second. Where else an `Effect` is not found by its call
+(`client-reactivity`, "Effects run after a change"), the kept comment tells, by
+its place.
 
 #### Scenario: Effect replaced during a call
 - **WHEN** an `Effect` function inside a shard awaits a call and the shard's content is replaced before the result arrives
@@ -2457,9 +2462,21 @@ inner rows is removed, its function goes on and the second's stops.
 - **WHEN** the other panel shows while the function of the first one's `Effect` reads a stream
 - **THEN** the request is aborted, a change then has the new panel's `Effect` read the stream without waiting for the old one, and no error is reported
 
+#### Scenario: Two branches with one component in a keyed row
+- **WHEN** a keyed row shows one of two branches that call the same component in the same element, and the branch flips while the first one's `Effect` awaits a call, has a pending `ui.After` or reads a stream
+- **THEN** the statements after the call do not run, the timer does not fire, the stream is aborted, and the other branch's `Effect` starts anew, held back by none of it (`browser` `runtime.rowEffectPath.test.mjs`: `A4 a branch gives way to one with the same component: none goes on`)
+
 #### Scenario: Known limit: two branches with one component in a keyed row
-- **WHEN** a keyed row shows one of two branches that call the same component in the same element, and the branch flips while the first one's `Effect` has a pending `ui.After` or reads a stream
-- **THEN** that timer fires, the stream is not aborted, and the other branch's call is made only after the stream ends
+- **WHEN** a keyed row of a block generated before effects had paths shows one of two branches that call the same component in the same element, and the branch flips while the first one's `Effect` has a pending `ui.After` or reads a stream
+- **THEN** that timer fires, the stream is not aborted, and the other branch's call is made only after the stream ends (`browser` `runtime.rowEffectAwait.test.mjs`: `in one keyed row, of calls the scopes do not tell apart, one goes on for the one that replaces it`)
+
+#### Scenario: A text before the Effect during a run
+- **WHEN** a render of the block puts a text before an `Effect` of a keyed row whose function awaits a call, has a pending `ui.After` or reads a stream
+- **THEN** the call ends with nothing called again, the timer fires and the stream stays open (`browser` `runtime.rowEffectPath.test.mjs`: `A1 a text comes before an Effect: x on for itself`)
+
+#### Scenario: A branch gives way to one with the same markup outside rows
+- **WHEN** outside rows a branch gives way to another with the same component, markup and captures while the first one's `Effect` has a pending `ui.After` or reads a stream
+- **THEN** the timer does not fire, the stream is aborted and the new `Effect` is not held back by it (`browser` `runtime.rowEffectPath.test.mjs`: `outside rows a branch gives way to one with the same markup and captures: it stops, and a change is handed over once`)
 
 ### Requirement: A run's reference reaches its own element
 A ref decoded by a render SHALL act on the element that render bound for its

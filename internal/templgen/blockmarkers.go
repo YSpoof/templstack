@@ -241,7 +241,11 @@ func (bb *blockBuilder) marker(element string, m *nestedMarker, call *ast.CallEx
 		bb.bind(m, call, at)
 	case effectKind:
 		bb.allow("effectKeep")
-		bb.write("b.effect(" + transpile.Quote(m.refs[0]) + ", " + transpile.Quote(m.refs[1]) + ", " + bb.captureList(m.js[0], pos) + ", " + bb.captureList(m.js[1], pos) + ")")
+		scoped := ""
+		if bb.effects {
+			scoped = ", true" // the scopes around it are named (blockRender.js b.effect)
+		}
+		bb.write("b.effect(" + transpile.Quote(m.refs[0]) + ", " + transpile.Quote(m.refs[1]) + ", " + bb.captureList(m.js[0], pos) + ", " + bb.captureList(m.js[1], pos) + scoped + ")")
 	case keepKind:
 		bb.allow("effectKeep")
 		names := make([]string, len(args))

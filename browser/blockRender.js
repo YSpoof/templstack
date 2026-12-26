@@ -348,13 +348,22 @@ export const renderContext = (ctx, slots, flat = false) => {
       bound(sent[0] ?? "", sent.length > 0, sent, Boolean(outcome) && !(formDescriptor(form.name)?.[4] ?? []).includes(rowless(path)));
       choice.shown = Boolean(outcome);
     },
-    /** effect writes EffectRef's comment. */
-    effect(computeRef, applyRef, computeCaptures, applyCaptures) {
+    /**
+     * effect writes EffectRef's comment. The entry's path names the scopes
+     * around the call (blockState): two call sites of one component have
+     * equal references, and different paths. A row named by its index, not
+     * by a key, is "#0" there, not "r0": another item's row may take its
+     * place. So a path holds ["# or ,"# where such a row is around the call,
+     * and nowhere else, whatever a key holds. It is undefined, unknown,
+     * unless scoped: code of an older generator names the scopes only where
+     * a State may run, so its call sites may share a path.
+     */
+    effect(computeRef, applyRef, computeCaptures, applyCaptures, scoped = false) {
       const pairs = [
         [fn(computeRef), computeCaptures],
         [fn(applyRef), applyCaptures],
       ];
-      return `<!--ts! ${marker(`${computeRef} ${applyRef} ${push({ ref: `${computeRef} ${applyRef}`, pairs })}`)}-->`;
+      return `<!--ts! ${marker(`${computeRef} ${applyRef} ${push({ ref: `${computeRef} ${applyRef}`, pairs, path: scoped ? slots.path() : undefined })}`)}-->`;
     },
     /** keep writes KeepRef's attribute; names are joined by spaces. */
     keep: (names) => ` data-templstack-keep="${esc(marker(names).trimEnd())}"`,
@@ -390,7 +399,7 @@ export const renderContext = (ctx, slots, flat = false) => {
       const ids = slots.ids().slice(at);
       return `${open}${body}<!--/ts% ${ids.length === 0 ? token : marker(JSON.stringify(ids))}-->`;
     },
-    /** state, enter and leave: the body's State (blockState). */
+    /** state, enter and leave: the body's State (blockState); enterCall and leaveCall: its Effects alone. */
     state: (typeText, initial) => slots.state(typeText, initial),
     /**
      * vary is the start (1) or the end (-1) of a body of an if, an else, a
@@ -428,8 +437,10 @@ export const renderContext = (ctx, slots, flat = false) => {
     queryFlag: part("queryFlag"),
     stored: part("stored"),
     snapshot: part("snapshot"),
-    enter: (key) => slots.enter(key),
+    enter: (key, index) => slots.enter(key, index),
     leave: () => slots.leave(),
+    enterCall: (key, index) => slots.enterCall(key, index),
+    leaveCall: () => slots.leaveCall(),
     /** list writes RowsOpen's comment and opens a list of rows. */
     list() {
       lists.push([]);
@@ -437,9 +448,9 @@ export const renderContext = (ctx, slots, flat = false) => {
     },
     /** listEnd writes RowsClose's comment. */
     listEnd: () => `<!--/ts%r ${token}-->`,
-    /** row starts the row of key at offset at: its state and live list. */
-    row(at, key) {
-      slots.enter(`r${key}`);
+    /** row starts the row of key, its index with index, at offset at: its state and live list. */
+    row(at, key, index) {
+      slots.enter(`r${key}`, index);
       const row = { key, start: at, end: at, live: flat ? live : [] };
       lists.at(-1).push(row);
       current = row.live;
@@ -495,9 +506,9 @@ const makeState = (ctx, id, typeText, initial) => {
  * as the server's region numbers them (internal/render/scope.go), so a
  * region the view renders binds as the server's does; a State made inside
  * a body of an if, a for or a switch case (vary) is varied (wire.js), as
- * the server's member k lists it unknown. enter and leave do nothing; ids
- * returns the identities of the State and Ref calls so far,
- * those a block's end comment lists.
+ * the server's member k lists it unknown. The scopes do nothing, so path is
+ * unknown; ids returns the identities of the State and Ref calls so
+ * far, those a block's end comment lists.
  */
 export const pageSlots = (ctx) => {
   const ids = [];
@@ -520,6 +531,9 @@ export const pageSlots = (ctx) => {
     derived: next,
     enter() {},
     leave() {},
+    enterCall() {},
+    leaveCall() {},
+    path: () => undefined,
     ids: () => ids,
   };
 };
@@ -537,14 +551,22 @@ export const pageSlots = (ctx) => {
  * made in the browser gets a signal of its own, with no identity, and a ref
  * identity of the browser's (refs.js browserRefId); a slot no render
  * reached is dropped. A Derived takes no identity: nothing adopts one.
+ *
+ * An Effect is told apart by its path, the scopes of a slot and those that
+ * enterCall opened, which name no slot: the generator writes them where it
+ * sees an Effect and no State. A State that runs there all the same, one it
+ * does not see, has the slot it had before the Effect was written.
  */
 export const blockState = (ctx) => {
   let slots = new Map();
   let next = null; // the slots of the run under way
   let path = [];
+  let calls = []; // an Effect's path (b.effect): path, index rows marked, with the scopes of enterCall
   let counts = new Map();
   let adopt = null;
   const make = (id, typeText, initial) => makeState(ctx, id, typeText, initial);
+  const enterCall = (key, index = false) => calls.push(index ? `#${text(key).slice(1)}` : text(key));
+  const leaveCall = () => calls.pop();
   // nextSlot returns the slot of the next call: its path and ordinal there.
   // The path as JSON: a row's key is data, and may hold any separator.
   const nextSlot = () => {
@@ -558,6 +580,7 @@ export const blockState = (ctx) => {
     begin(ids) {
       next = new Map();
       path = [];
+      calls = [];
       counts = new Map();
       adopt = ids === null ? null : [...ids];
     },
@@ -567,12 +590,18 @@ export const blockState = (ctx) => {
     },
     /** signals returns the signals of the last run that completed. */
     signals: () => [...slots.values()].filter((s) => signalInfo.has(s)),
-    enter(key) {
+    enter(key, index) {
       path.push(text(key));
+      enterCall(key, index);
     },
     leave() {
       path.pop();
+      leaveCall();
     },
+    enterCall,
+    leaveCall,
+    /** path returns the path of an Effect called now, "" outside any scope. */
+    path: () => (calls.length === 0 ? "" : JSON.stringify(calls)),
     state(typeText, initial) {
       const slot = nextSlot();
       let s = slots.get(slot);

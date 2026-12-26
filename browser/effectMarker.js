@@ -35,8 +35,10 @@ const decodePairs = (computeRef, applyRef, text, ctx) => {
 };
 
 /**
- * bound holds, per marker comment, the effect last bound there: { refs,
- * handOver }. A block that renders again stops the effects of a row whose
+ * bound holds, per marker comment, the effect last bound there: { ref,
+ * path, handOver }, which a keyed row holds too (blockRows.js bindRow): path
+ * tells its call in the row, and handOver is null when it hands over nothing,
+ * or did. A block that renders again stops the effects of a row whose
  * captures changed and binds them anew in one go (blockRows.js, rerender.js),
  * and the morph keeps the comment. handOver() gives what the new effect goes
  * on from: owed, whether a source of the old one's value changed since its
@@ -45,9 +47,10 @@ const decodePairs = (computeRef, applyRef, text, ctx) => {
  * promise of a call still awaited, or null; and life, the function's
  * (lifeOf), or null when it is over or ends with the old binding: it goes on
  * only in the same keyed row (sameRow).
- * The comment is matched as the
- * morph matches it: among rows without a key that shift, an effect may go on
- * from a neighbour's value, when something that one read changed too.
+ * In a keyed row the new effect goes on from the one its own call made.
+ * Elsewhere the comment tells, matched as the morph matches it: among rows
+ * without a key that shift, an effect may go on from a neighbour's value,
+ * when something that one read changed too.
  */
 const bound = new WeakMap();
 
@@ -99,7 +102,7 @@ const lifeOf = () => {
 };
 
 /**
- * rowOf returns the keyed row ctx's owner binds (blockRows.js keyedRow), or
+ * rowOf returns the keyed row ctx's owner binds (blockRows.js bindRow), or
  * null: outside such a row, also in a shard or a block inside it.
  */
 const rowOf = (ctx) => (ctx.row?.owner === ctx.owner ? ctx.row : null);
@@ -112,15 +115,20 @@ const rowOf = (ctx) => (ctx.row?.owner === ctx.owner ? ctx.row : null);
 const sameRow = (a, b) => a !== null && b !== null && a.node === b.node && a.key === b.key;
 
 /**
- * takeOver returns what the effect bound at anchor before hands over to the
- * one of the references refs bound there now, in row, or null. Only a render of a
- * block in the browser (live) goes on from it: what a shard's answer or a
- * page shows is the server's, the start of its effects.
+ * takeOver returns what effect, about to be bound at anchor in row, goes on
+ * from, or null: what the effect the row finds hands over, outside keyed rows
+ * the one bound at anchor before, when it has the same references. Only a
+ * render of a block in the browser (live) goes on from it: what a shard's
+ * answer or a page shows is the server's, the start of its effects.
  */
-const takeOver = (anchor, refs, live, row) => {
-  const last = bound.get(anchor);
-  bound.delete(anchor);
-  return live && last?.refs === refs ? last.handOver(row) : null;
+const takeOver = (anchor, effect, live, row) => {
+  const here = bound.get(anchor);
+  bound.set(anchor, effect);
+  const last = row === null ? here : row.before(effect, here);
+  if (!live || last?.ref !== effect.ref) return null;
+  const { handOver } = last;
+  last.handOver = null;
+  return handOver?.(row) ?? null;
 };
 
 export const bindEffect = (anchor, spec, ctx) => {
@@ -131,9 +139,11 @@ export const bindEffect = (anchor, spec, ctx) => {
     const live = text.startsWith("@");
     const refs = `${computeRef} ${applyRef}`;
     const row = rowOf(ctx);
-    const last = takeOver(anchor, refs, live, row);
+    const entry = live ? liveEntry(ctx, refs, text) : null;
+    const effect = { ref: refs, path: entry?.path, handOver: null };
+    const last = takeOver(anchor, effect, live, row);
     const owed = last?.owed ? last : null;
-    const [[compute, computeCaptures], [makeApply, applyCaptures]] = live ? liveEntry(ctx, refs, text).pairs : decodePairs(computeRef, applyRef, text, ctx);
+    const [[compute, computeCaptures], [makeApply, applyCaptures]] = live ? entry.pairs : decodePairs(computeRef, applyRef, text, ctx);
     // The function's signal captures are its own: their writes are recorded
     // for this effect, from wherever in the function they come (before or
     // after any await). A handler or another effect has its own captures,
@@ -313,10 +323,7 @@ export const bindEffect = (anchor, spec, ctx) => {
       },
       computeRef,
     );
-    bound.set(anchor, {
-      refs,
-      handOver: (next) => ({ owed: !first && moved, seen, madeOwnChange: madeOwnChange || ownWrite, ownCalls, slowed, lastCallAt, under, life: !life.ended && sameRow(row, next) ? life : null }),
-    });
+    effect.handOver = (next) => ({ owed: !first && moved, seen, madeOwnChange: madeOwnChange || ownWrite, ownCalls, slowed, lastCallAt, under, life: !life.ended && sameRow(row, next) ? life : null });
   } catch (error) {
     reportSkipped(`templstack: binding ${computeRef} skipped`, error);
   }

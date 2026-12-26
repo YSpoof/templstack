@@ -63,7 +63,7 @@ func (bb *blockBuilder) forStatement(n *parser.ForExpression, stmt ast.Stmt, nex
 	rows := slice && bb.rowList(n, next)
 	// The loop's scope holds its rows' slots apart from those of another
 	// loop of the same parent whose rows have the same keys.
-	bb.enter(bb.scope("l"))
+	bb.enter(transpile.Quote(bb.scope("l")))
 	if rows {
 		bb.write("b.list()")
 		bb.products = append(bb.products, bb.rowsEdits(stmt)...)
@@ -82,23 +82,29 @@ func (bb *blockBuilder) forStatement(n *parser.ForExpression, stmt ast.Stmt, nex
 		after = rest[0]
 	}
 	bb.nodes(before, after, false)
-	k := "String(" + i + ")" // a loop with no state of its own: by index
-	if key != nil && (rows || bb.state) {
-		k = key()
+	// An Effect alone takes only a key the row writes anyway: another may be
+	// one the generator cannot express, which stops the block.
+	if key != nil && !rows && !bb.state && (row == nil || rest[0] != parser.Node(row)) {
+		key = nil
 	}
+	k := "String(" + i + ")" // a loop with no state of its own: by index
 	switch {
-	case rows:
+	case key != nil && (rows || bb.state || bb.effects):
+		k = key()
+	case bb.effects:
+		k += ", true" // an Effect's path tells it from a key (blockRender.js blockState)
+	}
+	if rows {
 		bb.line("b.row(o.length, " + k + ");")
-	case bb.state:
-		bb.line("b.enter(\"r\" + " + k + ");")
+	} else {
+		bb.enter("\"r\" + " + k)
 	}
 	bb.nodes(rest, next, false)
 	bb.loops--
-	switch {
-	case rows:
+	if rows {
 		bb.line("b.rowEnd(o.length);")
-	case bb.state:
-		bb.line("b.leave();")
+	} else {
+		bb.leave()
 	}
 	bb.depth--
 	bb.line("}")

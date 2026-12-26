@@ -182,5 +182,119 @@ export const page = async (t, rendered, { watched = sum, then = () => {}, beside
   return { ...signals, owner, calls, errors, shown, requests, answer, streams, replace };
 };
 
+/**
+ * drawn is a page with a block that shows a list of one keyed row, whose
+ * content is draw(at), at the value of the signal at, 0 at the start. A
+ * content is a list of: "$", a reactive text; another string, a plain text;
+ * { note, at, refs, old }, an Effect whose value is the name note with the
+ * signal n, old one without a path; and { el, key, holds }, an element. Two Effects with the same refs
+ * ("d.1 d.2" by default) are of one component; at is the scopes its call
+ * names, as the generator writes them (blockRender.js enter), one of its own
+ * per note by default. An Effect's call adds its value to calls and gives
+ * then(NOTE, { search, v, run }). With rendered, the browser rendered the row
+ * before. More options: old, the Effects have no paths, as in a block
+ * generated before they had them; still, the Effects do not capture at, so
+ * that the row's data stays; unattached, the block's first run throws, so that
+ * the server's row has no render to pair with; whole(at), the block has a
+ * second list, so that a change of it renders the whole region again; bare,
+ * the content stands in an element outside rows, with no list;
+ * twice(at), a second row has the same key; tag(at), the row's element.
+ */
+export const drawn = async (t, rendered, draw, { then = () => {}, old = false, still = false, unattached = false, whole = () => false, bare = false, twice = () => false, tag = () => "li" } = {}) => {
+  const errors = captureErrors(t);
+  const calls = [];
+  const [at, n] = [[1, "i", "0"], [2, "i", "0"]];
+  const watched = [(note, n) => `${note}${n.get()}`, ["t", "si"]];
+  const apply = [
+    (note, search, at) => (v, run) => {
+      calls.push(v);
+      return then(note, { search, v, run });
+    },
+    ["t", "p", "i"],
+  ];
+  const refsOf = (item) => item.refs ?? "d.1 d.2";
+  const attributes = ({ key }) => (key === undefined ? {} : { "data-templstack-key": key });
+  /** scoped is what write writes inside the scopes names. */
+  const scoped = (b, names, write) => {
+    for (const name of names) b.enter(name);
+    const o = write();
+    for (const _ of names) b.leave();
+    return o;
+  };
+  const effect = (b, item, n, search, at) => {
+    const o = b.effect(...refsOf(item).split(" "), [item.note, n], [item.note, search, at], true);
+    if (old || item.old) (b.lists.at(-1)?.at(-1) ?? b).live.at(-1).path = undefined;
+    return o;
+  };
+  const content = (b, items, n, search, at) =>
+    items
+      .map((item) => {
+        if (item === "$") return b.text("d.3", [n]);
+        if (typeof item === "string") return b.plain(item);
+        if (item.note !== undefined) return scoped(b, item.at ?? [`c-${item.note}`], () => effect(b, item, n, search, still ? 0n : at));
+        const attrs = Object.entries(attributes(item)).map(([name, value]) => ` ${name}="${value}"`);
+        return `<${item.el}${attrs.join("")}>${content(b, item.holds ?? [], n, search, at)}</${item.el}>`;
+      })
+      .join("");
+  let failing = unattached;
+  const table = {
+    d: [
+      [
+        (at, n, search) => (b) => {
+          const now = Number(at.get());
+          if (failing) {
+            failing = false;
+            throw new Error("the first run fails");
+          }
+          if (bare) return `<section>${content(b, draw(now), n, search, at.get())}</section>`;
+          const list = scoped(b, ["l0"], () => {
+            let o = b.list();
+            for (const _ of twice(now) ? [0, 1] : [0]) {
+              b.row(o.length, "k");
+              o += `<${tag(now)} data-templstack-key="k">${content(b, draw(now), n, search, at.get())}</${tag(now)}>`;
+              b.rowEnd(o.length);
+            }
+            return o + b.listEnd();
+          });
+          return whole(now) ? list + b.list() + b.listEnd() : list;
+        },
+        ["si", "si", "p"],
+      ],
+      watched,
+      apply,
+      [(n) => n.get(), ["si"]],
+      watched,
+      apply,
+    ],
+  };
+  const served = (items) =>
+    items.flatMap((item) => {
+      if (item === "$") return [comment(`ts$ d.3 ${JSON.stringify([n])}`), "0", comment("/ts$")];
+      if (typeof item === "string") return [item];
+      if (item.note !== undefined) return [comment(`ts! ${refsOf(item)} ${JSON.stringify([[item.note, n], [item.note, "app.search", "0"]])}`)];
+      return [h(item.el, attributes(item), ...served(item.holds ?? []))];
+    });
+  const rows = [comment(`ts%r ${testToken} `), h(tag(0), { "data-templstack-key": "k" }, ...served(draw(0))), comment(`/ts%r ${testToken}`)];
+  const list = h("ul", {}, comment(`ts% d.0 ${JSON.stringify([at, n, "app.search"])}`), ...(bare ? [h("section", {}, ...served(draw(0)))] : rows), comment("/ts%"));
+  const doc = makeDocument(h("html", {}, h("body", {}, list)));
+  parsing(doc);
+  const { fetch, requests, streams } = network();
+  const owner = start(doc, table, { fetch });
+  if (unattached) assert.match(String(errors.splice(0)), /the first run fails/);
+  const signals = { at: owner.signals.get("1"), n: owner.signals.get("2") };
+  for (const other of rendered ? [1n, 0n] : []) {
+    signals.at.set(other);
+    await settle();
+  }
+  assert.deepEqual([errors, calls], [[], []]);
+  /** answer answers every request sent so far that is not answered. */
+  let answered = 0;
+  const answer = async () => {
+    while (answered < requests.length) requests[answered++].respond(200, "application/json", '["t","x"]');
+    await settle();
+  };
+  return { ...signals, calls, errors, streams, answer };
+};
+
 /** kinds are the two ways a row is bound before a test: [title, rendered]. */
 export const kinds = [["bound from the server's markup", false], ["bound from the block's render", true]];

@@ -55,13 +55,85 @@ const isComment = (node, data) => node !== undefined && node !== null && nodeTyp
 export const rowsRecord = (made, content) => ({ lists: [], misplaced: false, made, content, outside: createOwner(content.signals, content) });
 
 /**
- * keyedRow returns ctx.row of the walk that binds the row node under owner:
- * what tells an Effect bound there (effectMarker.js) that the row it was
- * bound in before is this one, still shown by its element. null for a row
- * without a key, or in a list where one repeats: such rows match by place,
- * so an element may show another row now.
+ * effectsIn holds, per element that shows a keyed row, the Effects of the
+ * row's last binding (effectMarker.js), { ref, path, handOver }, in document
+ * order.
  */
-const keyedRow = (owner, node, key) => (key === null ? null : { owner, node, key });
+const effectsIn = new WeakMap();
+
+/** effectEntries returns the Effects' entries of a live list: they have pairs. */
+const effectEntries = (live) => live.filter(({ pairs }) => pairs !== undefined);
+
+/**
+ * known reports whether the path of an Effect is: it is undefined in markup
+ * the block did not render, in a page view and in code of an older
+ * generator, and empty outside any scope.
+ */
+const known = ({ path }) => path !== undefined && path !== "";
+
+/**
+ * indexScope matches, in a path, the scope of a row named by its index,
+ * "#0", not by a key; a key's quotes are escaped (blockRender.js effect).
+ */
+const indexScope = /(?<=[[,])"#\d+"/g;
+
+/** indexed reports whether path has such a scope: another row may take it. */
+const indexed = (path) => path.search(indexScope) >= 0;
+
+/**
+ * callOf returns which call of the template made an Effect of a row, or its
+ * live entry: its references, which the calls of one component share, and
+ * the path of the scopes around the call (blockRender.js effect), without
+ * the indexes in it.
+ */
+const callOf = ({ ref, path }) => `${ref} ${path?.replace(indexScope, '"#"')}`;
+
+/**
+ * bindRow binds the row node under an owner of its own, a child of content,
+ * and returns the owner. key is null for a row without a key, or in a list
+ * where one repeats: such rows match by place, so an element may show another
+ * row now. live is the row's live list, undefined for markup the block did
+ * not render.
+ *
+ * ctx.row of its walk tells an Effect bound there that the row it was bound
+ * in before is this one, still shown by its element. before(effect, here)
+ * adds the Effect about to be bound, and returns the one it goes on from, if
+ * any: the one the same call made in the row's last binding. here, the one
+ * bound last at its comment, is it where a path is not known, and, when it is
+ * of the same call, where several share the call or a row named by its index
+ * is around it. Once the row is bound, what no Effect went on from is over.
+ */
+const bindRow = (node, key, live, content, ctx, walk, pass) => {
+  const owner = createOwner(ctx.signals, content);
+  const last = effectsIn.get(node) ?? [];
+  const now = [];
+  if (key === null) effectsIn.delete(node);
+  else effectsIn.set(node, now);
+  const [olds, news] = [last, effectEntries(live ?? [])].map((effects) => Map.groupBy(effects, callOf));
+  const before = (effect, here) => {
+    now.push(effect);
+    if (!known(effect)) return here;
+    const call = callOf(effect);
+    const old = olds.get(call) ?? [];
+    if (old.length === 1 && news.get(call).length === 1 && !indexed(effect.path)) return old[0];
+    return here === undefined || !known(here) || callOf(here) === call ? here : undefined;
+  };
+  walk(node, nextSibling(node), { ...ctx, owner, row: key === null ? null : { owner, node, key, before }, rows: undefined, live: live ?? ctx.live }, pass);
+  for (const effect of last) effect.handOver = null;
+  return owner;
+};
+
+/**
+ * nameEffects gives the Effects bound in row, a row of the server's markup,
+ * the paths of the render it was paired with (attach). When the two do not
+ * hold the same Effects in order, the paths stay unknown.
+ */
+const nameEffects = ({ node, live }) => {
+  const effects = effectsIn.get(node) ?? [];
+  const entries = effectEntries(live);
+  if (entries.length !== effects.length || entries.some(({ ref }, i) => ref !== effects[i].ref)) return;
+  entries.forEach(({ path }, i) => (effects[i].path = path));
+};
 
 /**
  * bindRows binds the list of rows that starts at the comment anchor, in a
@@ -96,11 +168,7 @@ export const bindRows = (anchor, ctx, walk, pass) => {
   const keys = nodes.map(keyOf);
   const named = keys.filter((key) => key !== null);
   const unique = new Set(named).size === named.length;
-  const rows = nodes.map((node, i) => {
-    const owner = createOwner(ctx.signals, record.content);
-    walk(node, nextSibling(node), { ...ctx, owner, row: keyedRow(owner, node, unique ? keys[i] : null), rows: undefined, live: made?.[i].live ?? ctx.live }, pass);
-    return { node, owner };
-  });
+  const rows = nodes.map((node, i) => ({ node, owner: bindRow(node, unique ? keys[i] : null, made?.[i].live, record.content, ctx, walk, pass) }));
   record.lists.push({ anchor, end, rows });
   return end;
 };
@@ -120,7 +188,8 @@ export const asRendered = (signals) =>
  * attach completes the record a walk filled with the render b of the same
  * markup, and returns it; null when the walk found other lists than b has,
  * a list's keys repeat (rows matched by position), or a row stands under
- * another key (keep.js keyOf) than b's row.
+ * another key (keep.js keyOf) than b's row. The rows' Effects get the paths
+ * of b's (nameEffects).
  */
 export const attach = (record, b) => {
   if (record.misplaced || record.lists.length !== b.lists.length) return null;
@@ -133,6 +202,7 @@ export const attach = (record, b) => {
       Object.assign(row, { key: made[i].key, html: made[i].html, live: made[i].live });
     }
   }
+  for (const { rows } of record.lists) rows.forEach(nameEffects);
   return Object.assign(record, { skeleton: b.skeleton, live: b.live });
 };
 
@@ -204,11 +274,11 @@ const remembered = () => {
 
 /**
  * sameEntries reports whether two live lists (blockRender.js) bind alike:
- * entry by entry the same reference and function, and the same captures,
- * model or pairs, as eq compares them.
+ * entry by entry the same reference and function, the same path of an
+ * Effect's call, and the same captures, model or pairs, as eq compares them.
  */
 const sameEntries = (a, b, eq = same) =>
-  a.length === b.length && a.every((x, i) => x.ref === b[i].ref && x.fn === b[i].fn && eq(x.captures, b[i].captures) && eq(x.model, b[i].model) && eq(x.pairs, b[i].pairs));
+  a.length === b.length && a.every((x, i) => x.ref === b[i].ref && x.fn === b[i].fn && x.path === b[i].path && eq(x.captures, b[i].captures) && eq(x.model, b[i].model) && eq(x.pairs, b[i].pairs));
 
 /**
  * updateRows shows the render b in the region of record, the rows rendered
@@ -338,8 +408,7 @@ const show = (record, plans, settled, env) => {
   for (const { list, next } of plans) {
     list.rows = next.map(({ row, old, kept, node }) => {
       if (kept) return old;
-      const owner = createOwner(ctx.signals, record.content);
-      env.walk(node, nextSibling(node), { ...ctx, owner, row: keyedRow(owner, node, keyOf(node) === row.key ? row.key : null), rows: undefined, live: row.live });
+      const owner = bindRow(node, keyOf(node) === row.key ? row.key : null, row.live, record.content, ctx, env.walk);
       return { node, owner, key: row.key, html: row.html, live: row.live };
     });
   }
