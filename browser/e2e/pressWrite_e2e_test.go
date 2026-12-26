@@ -146,6 +146,8 @@ func pressWritePage(kind, options string) string {
 		if kind == "delayedRange" {
 			content = strings.Replace(content, `]"`, `] `+options+`"`, 1)
 		}
+	case "secondText":
+		content = `<input id="press"` + strings.Replace(model(`[`+pressWriteText+`]`), `]"`, `] `+options+`"`, 1) + `>`
 	case "form":
 		content = `<form method="post" action="/posted"><input type="hidden" name="sent" value=""` + marker(5, "b value", `[`+pressWriteText+`]`) + `><button id="press">send</button></form>`
 	case "linkState":

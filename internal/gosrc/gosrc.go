@@ -45,7 +45,8 @@ type Overlay struct {
 // checking several directories does not check the same imports again.
 // Imported packages are read from source, with the build constraints of
 // the current platform and without cgo, and with the files that Provide
-// gave for their directory.
+// gave for their directory. The standard library and the module cache, whose
+// files do not change, are checked once for all loaders (sharedCache).
 type Loader struct {
 	mu       sync.Mutex
 	fset     *token.FileSet
@@ -58,9 +59,14 @@ type Loader struct {
 	// without asking go/build or the go command again.
 	resolved map[string]string
 	scopes   map[string]string // the scope of each importing directory
+	failed   map[string]error  // the imports that failed in this check, by resolved's keys
 	resolves int               // directory lookups, for the test that pins the cost
 	include  func(path string) bool
 	sourced  map[string]sourced // Source's results, by directory
+	cache    *sharedCache
+	version  string                  // of the Go tree, part of the cache's keys
+	shared   map[*types.Package]bool // the imported packages that are the cache's
+	checked  []string                // the directories of the imports it checked, for tests
 }
 
 // sourced is a result of Source: pkg is the package it checked, whose
@@ -89,16 +95,17 @@ var buildContext = sync.OnceValue(func() build.Context {
 	return ctxt
 })
 
-// NewLoader returns a loader with an empty cache of imports. Imports are
-// type-checked from source, so the cache must not outlive a change to them,
+// NewLoader returns a loader that imported nothing yet. Imports are
+// type-checked from source, so the loader must not outlive a change to them,
 // except through Provide.
 func NewLoader() *Loader {
 	// The build's own cgo setting, as route discovery matches files with
 	// build.Default too; files that import "C" are checked with FakeImportC
 	// instead of running the cgo tool.
-	return &Loader{fset: token.NewFileSet(), ctxt: buildContext(), packages: map[string]*types.Package{},
+	ctxt := buildContext()
+	return &Loader{fset: fileSetAt(ownBase), ctxt: ctxt, packages: map[string]*types.Package{},
 		deps: map[string][]string{}, provided: map[string]Overlay{}, resolved: map[string]string{}, scopes: map[string]string{},
-		sourced: map[string]sourced{}}
+		sourced: map[string]sourced{}, cache: process, version: goVersion(ctxt.GOROOT), shared: map[*types.Package]bool{}}
 }
 
 // Provide makes every later import of the package in dir read it with
@@ -193,7 +200,8 @@ func (l *Loader) Source(pkg *types.Package) (*types.Info, []*ast.File, error) {
 // full type information, as the package path, or as the package's name
 // when path is "". It runs with the loader's lock held.
 func (l *Loader) check(dir, path string, overlay Overlay) (*Package, error) {
-	sources, err := l.sources(dir, overlay)
+	l.failed = map[string]error{}
+	sources, _, err := l.sources(dir, overlay)
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +218,7 @@ func (l *Loader) check(dir, path string, overlay Overlay) (*Package, error) {
 			Scopes: map[ast.Node]*types.Scope{},
 		},
 	}
-	files, errs := l.parse(dir, sources)
+	files, errs := parse(l.fset, dir, sources)
 	if len(errs) > 0 {
 		return nil, errors.Join(errs...)
 	}
@@ -235,12 +243,12 @@ func (l *Loader) check(dir, path string, overlay Overlay) (*Package, error) {
 	return pkg, nil
 }
 
-// parse parses sources, in the order of their names.
-func (l *Loader) parse(dir string, sources map[string][]byte) ([]*ast.File, []error) {
+// parse parses sources into fset, in the order of their names.
+func parse(fset *token.FileSet, dir string, sources map[string][]byte) ([]*ast.File, []error) {
 	var files []*ast.File
 	var errs []error
 	for _, name := range slices.Sorted(maps.Keys(sources)) {
-		file, err := parser.ParseFile(l.fset, filepath.Join(dir, name), sources[name], parser.ParseComments|parser.SkipObjectResolution)
+		file, err := parser.ParseFile(fset, filepath.Join(dir, name), sources[name], parser.ParseComments|parser.SkipObjectResolution)
 		var list scanner.ErrorList
 		switch {
 		case errors.As(err, &list):
@@ -258,13 +266,15 @@ func (l *Loader) parse(dir string, sources map[string][]byte) ([]*ast.File, []er
 
 // sources returns the content of every Go file of dir to check, by file
 // name: the files on disk that are not test files, match the build
-// constraints and are kept, and the overlay's files.
-func (l *Loader) sources(dir string, overlay Overlay) (map[string][]byte, error) {
+// constraints and are kept, and the overlay's files. whole reports that
+// include and the overlay changed nothing and that no file was left out
+// because it could not be read, which may pass.
+func (l *Loader) sources(dir string, overlay Overlay) (sources map[string][]byte, whole bool, err error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, err
+		return nil, false, err
 	}
-	sources := map[string][]byte{}
+	sources, whole = map[string][]byte{}, len(overlay.Files) == 0
 	for _, entry := range entries {
 		name := entry.Name()
 		path := filepath.Join(dir, name)
@@ -272,20 +282,21 @@ func (l *Loader) sources(dir string, overlay Overlay) (map[string][]byte, error)
 			continue
 		}
 		if Regular(path) != nil {
+			whole = false
 			continue // a named pipe or a device, which a read might never end
 		}
 		if ok, err := l.ctxt.MatchFile(dir, name); err != nil || !ok {
+			whole = whole && err == nil
 			continue // a file the build would leave out, such as //go:build ignore
 		}
 		switch {
-		case l.include != nil && !l.include(path):
-			continue
-		case l.include == nil && overlay.Skip != nil && overlay.Skip(name):
+		case l.include != nil && !l.include(path), l.include == nil && overlay.Skip != nil && overlay.Skip(name):
+			whole = false
 			continue
 		}
 		src, err := ReadRegular(path)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if !l.ctxt.CgoEnabled && ImportsC(src) {
 			continue // go build leaves cgo files out without cgo
@@ -297,7 +308,7 @@ func (l *Loader) sources(dir string, overlay Overlay) (map[string][]byte, error)
 			sources[name] = src
 		}
 	}
-	return sources, nil
+	return sources, whole, nil
 }
 
 // ReadRegular reads the file at path, also through a link, when it is a
@@ -337,8 +348,21 @@ func (im *importer) ImportFrom(path, srcDir string, _ types.ImportMode) (*types.
 	if path == "unsafe" {
 		return types.Unsafe, nil
 	}
+	key := path + "\x00" + (*Loader)(im).scope(srcDir)
+	if err := im.failed[key]; err != nil {
+		return nil, err
+	}
+	pkg, err := im.find(key, path, srcDir)
+	if err != nil {
+		im.failed[key] = err
+	}
+	return pkg, err
+}
+
+// find returns the package that path means in srcDir, which key names in
+// resolved: the one imported before, or else it imports it.
+func (im *importer) find(key, path, srcDir string) (*types.Package, error) {
 	l := (*Loader)(im)
-	key := path + "\x00" + l.scope(srcDir)
 	if dir, ok := l.resolved[key]; ok {
 		if pkg, ok := l.packages[dir]; ok && pkg != nil {
 			return pkg, nil
@@ -376,37 +400,88 @@ func (im *importer) ImportFrom(path, srcDir string, _ types.ImportMode) (*types.
 }
 
 // checkImport parses and type-checks the package in bp.Dir, imported as
-// path. It returns the package and the directories of the packages it
-// imports.
+// path, or takes it from the process's cache. It returns the package and the
+// directories of the packages it imports.
 func (im *importer) checkImport(bp *build.Package, path string) (*types.Package, []string, error) {
 	l := (*Loader)(im)
-	sources, err := l.sources(bp.Dir, l.provided[bp.Dir])
+	slot := l.sharedSlot(bp.ImportPath, bp.Dir)
+	if slot != nil {
+		if p := slot.load(); p != nil && im.reusable(p, bp.Dir) {
+			return l.take(p)
+		}
+	}
+	sources, whole, err := l.sources(bp.Dir, l.provided[bp.Dir])
 	if err != nil {
 		return nil, nil, err
 	}
-	files, errs := l.parse(bp.Dir, sources)
+	fset := l.fset
+	if slot != nil {
+		fset = l.cache.fileSet(sources)
+	}
+	files, errs := parse(fset, bp.Dir, sources)
 	if len(errs) == 0 && len(files) == 0 {
 		errs = append(errs, fmt.Errorf("no Go files in %s", bp.Dir))
 	}
 	if len(errs) > 0 {
 		return nil, nil, fmt.Errorf("importing %s: %w", path, errs[0])
 	}
-	// Function bodies do not change what a package exports. The imports
-	// are recorded through the importer, so Provide can drop dependents.
-	var deps []string
-	record := importerFunc(func(path, dir string) (*types.Package, error) {
-		pkg, err := im.ImportFrom(path, dir, 0)
-		if pkg != nil && pkg != types.Unsafe {
-			deps = append(deps, l.dirOf(pkg))
+	p := &sharedPackage{}
+	var failed error
+	p.imports, p.deps, failed = im.importsOf(files, bp.Dir)
+	if slot != nil {
+		p.files = slices.Collect(fset.Iterate)
+		if whole && failed == nil && l.allShared(p.imports) {
+			slot.mu.Lock()
+			defer slot.mu.Unlock()
+			if q := slot.pkg; q != nil && maps.Equal(q.imports, p.imports) {
+				return l.take(q) // another loader checked it meanwhile
+			}
+		} else {
+			slot = nil
 		}
-		return pkg, err
-	})
-	config := types.Config{Importer: record, IgnoreFuncBodies: true, FakeImportC: true}
-	pkg, err := config.Check(bp.ImportPath, l.fset, files, nil)
-	if err != nil {
+		l.fset.AddExistingFiles(p.files...)
+	}
+	// Function bodies do not change what a package exports.
+	config := types.Config{Importer: importerFunc(func(path, _ string) (*types.Package, error) {
+		if pkg := p.imports[path]; pkg != nil {
+			return pkg, nil
+		}
+		return nil, failed
+	}), IgnoreFuncBodies: true, FakeImportC: true}
+	l.checked = append(l.checked, bp.Dir)
+	if p.types, err = config.Check(bp.ImportPath, l.fset, files, nil); err != nil {
 		return nil, nil, fmt.Errorf("importing %s: %w", path, err)
 	}
-	return pkg, deps, nil
+	if slot != nil {
+		slot.pkg = p
+		l.shared[p.types] = true
+	}
+	return p.types, p.deps, nil
+}
+
+// importsOf imports what files, of the package in dir, import. It returns the
+// packages by import path and their directories, which Provide drops
+// dependents by, up to the first import that fails.
+func (im *importer) importsOf(files []*ast.File, dir string) (map[string]*types.Package, []string, error) {
+	imports := map[string]*types.Package{}
+	var deps []string
+	for _, file := range files {
+		for _, spec := range file.Imports {
+			path, _ := strconv.Unquote(spec.Path.Value) // the parser accepted it
+			if path == "C" || imports[path] != nil {
+				continue // the type checker makes up "C" itself
+			}
+			pkg, err := im.ImportFrom(path, dir, 0)
+			if err != nil {
+				return imports, deps, err
+			}
+			imports[path] = pkg
+			if pkg != types.Unsafe {
+				deps = append(deps, (*Loader)(im).dirOf(pkg))
+			}
+		}
+	}
+	return imports, deps, nil
 }
 
 // moduleDir returns the directory of the package path when it belongs to
@@ -502,7 +577,7 @@ func (l *Loader) scope(srcDir string) string {
 		return scope
 	}
 	scope := "std"
-	if rel, err := filepath.Rel(filepath.Join(l.ctxt.GOROOT, "src"), srcDir); err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+	if !within(filepath.Join(l.ctxt.GOROOT, "src"), srcDir) {
 		scope, _ = moduleOf(srcDir)
 	}
 	l.scopes[srcDir] = scope

@@ -13,7 +13,7 @@
 // | frame while a in flight, wait for b, back to a    | 0 a, 250 a (the frame's follow-up) | the follow-up's shown  |
 // | the same, the argument stays b                    | 0 a (aborted), 300 b               | b's shown, nothing more |
 // | poll due, a fails and rests, back to a            | 9300 a, 10100 a (retry), 15100 a   | the retry carries it   |
-// | poll due, frame, a cancelled (model)              | 9300, 10150 (follow-up), 10200     | poll after the last end |
+// | poll due, frame, a cancelled (model)              | 9300, 10200 (the wait's)           | poll after the last end |
 // | frame, a fails and rests, the wait ends           | 0 a (aborted), 300 b               | nothing after b's      |
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -197,7 +197,8 @@ test("a frame while a request is in flight during a wait moves to the wait's req
 // words: queue and quiet send after the current task, aborting the request
 // under way, whose end then never comes; end() ends the one under way, as
 // its answer or its cancel does (shardSend.js cancel: ended, no failure).
-// sent holds the send times.
+// sent holds the send times; push(done) is a frame whose turn came, and
+// asks again at once when one more is to follow (liveFrames.js, places free).
 const model = (t, words) => {
   withClock(t);
   const owner = { disposed: false, onDispose: () => {} };
@@ -229,9 +230,11 @@ const model = (t, words) => {
     underWay: () => !queued && flight !== null,
     covered: () => queued,
   });
+  const push = (done) => timing.pushed(done, () => push(done));
   return {
     timing,
     sent,
+    push,
     end: async () => {
       flight = null;
       timing.ended(true);
@@ -240,7 +243,7 @@ const model = (t, words) => {
   };
 };
 
-test("a cancel during a wait with a poll due and a frame pending reschedules the poll and follows the frame once", async (t) => {
+test("a cancel during a wait with a poll due and a frame pending reschedules the poll and leaves the frame to the wait's request", async (t) => {
   const m = model(t, [["debounce", 300], ["every", 5000]]);
   m.timing.bound();
   await tick(5000);
@@ -253,30 +256,29 @@ test("a cancel during a wait with a poll due and a frame pending reschedules the
   await tick(100); // 10000: the poll comes due
   await tick(100);
   const done = [];
-  m.timing.pushed(() => done.push(Date.now())); // 10100: a frame
+  m.push(() => done.push(Date.now())); // 10100: a frame
   await tick(50);
   await m.end(); // 10150: cancelled
-  assert.deepEqual(m.sent, [5000, 9300, 10_150], "the frame's follow-up");
+  assert.deepEqual([m.sent, done], [[5000, 9300], [10_100, 10_150]], "the wait owes the frame, which holds no place");
   await tick(50);
-  assert.deepEqual([m.sent.slice(3), done], [[10_200], []], "the wait's request");
+  assert.deepEqual(m.sent.slice(2), [10_200], "the wait's request");
   await tick(100);
   await m.end();
-  assert.deepEqual(done, [10_300], "the frame ends once, with the last request");
   await tick(5000);
-  assert.deepEqual(m.sent.slice(4), [15_300], "the poll, at the interval after it");
+  assert.deepEqual(m.sent.slice(3), [15_300], "the poll, at the interval after it");
 });
 
-// Each frame holds one place among the live connection's requests until
-// its done (live.js pump). Two frames carried by one request hold one place
-// while that request is under way, and both are done once it ends.
+// A frame's request holds one place among the live connection's requests
+// until its done (liveFrames.js pump); a frame that arrives while it is under
+// way holds none. The wait's request that replaces it keeps its place.
 test("a frame's follow-up moved to a wait's request leaves one place held with it", async (t) => {
   const m = model(t, [["debounce", 300]]);
   const done = [];
-  m.timing.pushed(() => done.push(["F0", Date.now()])); // 0: its request
+  m.push(() => done.push(["F0", Date.now()])); // 0: its request
   await flush();
   m.timing.changed(); // a wait
   await tick(100);
-  m.timing.pushed(() => done.push(["F1", Date.now()])); // 100: one more after it
+  m.push(() => done.push(["F1", Date.now()])); // 100: one more after it
   await tick(200); // 300: the wait's request replaces it
   assert.deepEqual([m.sent, done.length], [[0, 300], 1], "one place held");
   await tick(100);

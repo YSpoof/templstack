@@ -228,6 +228,31 @@ that render shows and runs on later changes in the browser. It does not run
 because a shard rendered again with another value. To act when the server
 renders a state, put `on.Mount` on an element that exists only in that state.
 
+The same holds for a row of a block's `for` whose data changed: the row is bound
+anew, its `State` stays, and its effect starts from the value it computes now, so
+the change of the data alone does not call `apply`. A signal the effect reads
+that changed in the same update still calls it, once, with the new row's data.
+A value that must follow the row's data is therefore not a `State` that an
+effect sets: write the expression where the row shows it, with a handler that
+writes the source:
+
+```templ
+<input type="radio" name={ p.ID } value="a" checked?={ choiceOf(p, picks.Get()) == "a" }
+	{ on.Change(func() { picks.Set(withChoice(picks.Get(), p.ID, "a")) })... }/>
+```
+
+Do not declare that value with `Derived` in the row: each render of the block
+makes a new one, so the row counts as changed and is bound anew at every
+render, which restarts its `on.Interval`, `on.Visible` and `ui.After`.
+
+Where the call owed to a row bound anew is still lost, or made by the data
+alone: a row whose element is replaced instead of kept; a conditional text
+before the `@Effect` that shifts its place (put the effect first in the keyed
+element); rows without keys that shift; one component called twice behind a
+condition; a signal set and set back in the update that changes the row's
+data. An `apply` that is awaiting a call when its row is bound anew stops at
+that await: what it would have set afterwards is not set.
+
 Within one update (`browser/reactive.js`): all texts, attributes, toggles and
 fields are current before any function runs. Functions run in document order.
 What a function changes is applied before the next runs, and an effect whose

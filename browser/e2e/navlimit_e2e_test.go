@@ -95,6 +95,7 @@ func navLimitUntil(limit time.Duration, check func() bool) bool {
 func TestNavigationLimitLoadsDocumentInTheBrowser(t *testing.T) {
 	for _, driver := range []string{"api", "history"} {
 		t.Run(driver, func(t *testing.T) {
+			t.Parallel() // each waits 30 s, with a server and a browser of its own
 			held := &navLimitHeld{}
 			finish := make(chan struct{})
 			mux := http.NewServeMux()

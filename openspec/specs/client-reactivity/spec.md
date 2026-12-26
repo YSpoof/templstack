@@ -52,17 +52,38 @@ it.
 ### Requirement: Effects do not run at start
 `@Effect(expr, fn)` SHALL render nothing visible. The function `fn` SHALL NOT
 run when the page starts in the browser, because the server rendered the
-page from the same state, and SHALL never run on the server.
+page from the same state, and SHALL never run on the server. A row of a
+block that the block's render in the browser binds anew because its data
+changed SHALL keep its `State`, and its effect SHALL start from the value
+computed then, except for a change owed to it ("Effects run after a change").
 
 #### Scenario: Page load
 - **WHEN** a page with `@Effect(query.Get(), func(q string) { hits.Set(search.Call(q)) })` loads
 - **THEN** `fn` has not run on the server or in the browser and no request was sent
 
+#### Scenario: A row's data alone
+- **WHEN** an effect of keyed rows watches `p.Base + picks.Get()` and sets a `State` of its row, and only the list changes, giving one row another `Base`
+- **THEN** `fn` does not run and the row shows the value its `State` had
+
 ### Requirement: Effects run after a change
 When the value of an effect's expression changed, the browser SHALL call the
 effect's function once with the new value. Several changes made together
 SHALL lead to one call with the latest value. A recomputed value equal to
-the previous one SHALL NOT cause a call.
+the previous one SHALL NOT cause a call. When a block's render in the browser
+binds an effect anew in the same update in which state its expression read, a
+pending or failed state included, changed, the browser SHALL call the
+effect's function once, with the value computed from the new captures, if
+that value differs from the one the function last saw or, before any call,
+the one at start; while a call made before the effect was bound anew is
+awaited, that call SHALL wait until it ends; a change of the row's data
+alone, or of a signal the expression only peeks at, SHALL NOT cause a call.
+The effect bound anew SHALL go on with the count of the calls in a row whose
+function changed the watched value itself.
+
+The change is still lost, or an effect may go on from a neighbour's value,
+where the row's element is replaced rather than kept, where a conditional text
+before the effect shifts its place, where rows without a key shift, and where
+one component is called twice behind a condition.
 
 #### Scenario: One change
 - **WHEN** a handler sets `query` from `""` to `go`
@@ -75,6 +96,54 @@ the previous one SHALL NOT cause a call.
 #### Scenario: Same value again
 - **WHEN** the expression is `len(query.Get()) > 2` and `query` changes from `golang` to `gopher`
 - **THEN** `fn` does not run
+
+#### Scenario: A row's data and the signal together
+- **WHEN** an effect of the keyed rows `a` and `b`, both of `Base` 2, watches `p.Base + picks.Get()` with `picks` 0, and one update gives `a` the `Base` 3 and sets `picks` to 1
+- **THEN** `fn` of `a` runs once, with `4` and the new row, and `fn` of `b` runs once, with `3`
+
+#### Scenario: A change the old row's value does not show
+- **WHEN** the watched value of a row changes with `picks` only for the row's new data, and one update gives the row that data and sets `picks`
+- **THEN** `fn` runs once, with the value computed from the new data
+
+#### Scenario: A change the new row's value does not show
+- **WHEN** one update gives row `a` the `Base` 1 and sets `picks` from 0 to 1, so its value stays `2`
+- **THEN** `fn` of `a` does not run
+
+#### Scenario: The signal alone
+- **WHEN** only `picks` changes from 0 to 1
+- **THEN** `fn` of each row runs once, with `3`
+
+#### Scenario: A row removed with the change
+- **WHEN** one update removes row `a` and sets `picks`, and the row is added back later with the data it had first
+- **THEN** `fn` of `a` runs neither time, and the row added back has a new effect
+
+#### Scenario: A kept row
+- **WHEN** one update changes the data of row `a` and sets `picks`
+- **THEN** `fn` of row `b`, whose data is unchanged, runs once
+
+#### Scenario: A row's effect that keeps changing its value
+- **WHEN** `fn` of a row sets `picks` and changes its row's data on every call
+- **THEN** the effect is slowed to one call per second and the console says so
+
+#### Scenario: State read through an object
+- **WHEN** a row's watched value reads a state, or a derived state, through an object's `pending()`, and one update changes that state and the row's data
+- **THEN** `fn` of each row runs once, with the new value, and a later change of the data alone does not call it
+
+#### Scenario: A value that stays nil
+- **WHEN** a row's watched value is nil before and after one update that changes the row's data and a signal the expression reads
+- **THEN** `fn` does not run
+
+#### Scenario: A signal only peeked at
+- **WHEN** the watched value peeks at a signal, captured by the row or not, and one update changes that signal and the row's data
+- **THEN** `fn` does not run
+
+#### Scenario: A call still awaited
+- **WHEN** a row is bound anew while `fn` of its effect waits, and `picks` changes with the data or after it
+- **THEN** `fn` is not called again until that call ends, then once with the latest value and the latest row, and never twice at the same time
+
+#### Scenario: Two effects in one row
+- **WHEN** a row has two effects and one update changes its data and the signal only one of them reads
+- **THEN** only that effect's `fn` runs
 
 ### Requirement: Only the expression is tracked
 Signals read inside the effect's function SHALL NOT make the effect run
@@ -876,12 +945,15 @@ binding, it SHALL be escaped as any text. On the server it SHALL be empty.
 
 ### Requirement: Debounced and lazy fields
 `{ Bind(q, Debounce(d))... }` SHALL write what the visitor types to `q` once
-the visitor has stopped typing for `d`, and `{ Bind(q, Lazy)... }` when the
-field reports a change (on leaving it or pressing Enter). Meanwhile the
+the visitor has stopped typing for `d`, or earlier when the field reports a
+`change` or is left, and `{ Bind(q, Lazy)... }` when the field is left, also
+where the browser reports no `change` because the text is again what it was at
+focus, or when it reports one while it keeps the focus (Enter). Meanwhile the
 field SHALL show what is typed, and a change of `q` made elsewhere SHALL
 still be shown in the field.
 
-The write of a `change`, or of a `Debounce` whose delay ends, SHALL wait while
+The write of a `change`, of a `Debounce` whose delay ends, or one made due by
+the field's loss of focus, SHALL wait while
 a primary press is held on another element than the field (a press:
 capability `browser-runtime`, "A shard's answer waits for a held pointer").
 The first handler that runs SHALL make the waiting write, and the bindings,
@@ -893,10 +965,28 @@ write, and it SHALL be made at most 1 second after it was due. Every handler
 the event had SHALL run once; one whose element that render removed SHALL run
 with the detached element.
 Another control's write of the same signal, a navigation, a refresh and a
-snapshot SHALL make it earlier. A field that an update removes, or binds
+snapshot SHALL make it earlier. When another control bound to the same signal
+(the same field of a row or a struct, where the binding names one) writes, the
+unwritten text of a `Lazy` or `Debounce` field that still has the focus SHALL
+be written first, so that the control touched last holds the signal and the
+field then shows it; a field of another signal, or of another row or field,
+SHALL NOT be written. A write that waited for a press, made then, is no such
+write: it SHALL leave the focused field's text, which is newer. A `Set` by
+code is not a control's write and SHALL NOT of itself write that text (a
+handler finds it written already, as any waiting write of a focused field).
+A reset of a form that holds a control of the signal counts as that control's
+write: a focused field outside the form SHALL be written first and then show
+the reset value.
+A field that an update removes, or binds
 elsewhere, SHALL make its write without waiting for the press. Typing on in
 the field SHALL start the wait anew: a `Debounce` waits for its delay again, a
-`Lazy` field for its next `change`.
+`Lazy` field for its next `change` or for losing the focus.
+
+A `Lazy` or `Debounce` field that loses the focus while it still holds
+unwritten text SHALL have its write made due at that moment, in its order
+among the waiting writes, also where the browser fires no `change` (the text
+typed and undone). A window that loses the focus leaves the field focused and
+SHALL NOT make its write due.
 
 A checkbox or radio button whose click makes the waiting write SHALL keep the
 choice clicked through the render made before the click's handlers run, bound
@@ -1053,6 +1143,50 @@ for no press.
 #### Scenario: A radio button without a name
 - **WHEN** the clicked radio button and another one, checked one way by the same signal, are rendered anew by the write, the two sharing a name or having none
 - **THEN** with a name the group stays as clicked, and without one the other radio button shows what the signal says (`browser` `runtime.pressWrite.test.mjs`, "a click on a radio button leaves its group as it is, and one without a name follows its signal")
+
+#### Scenario: A control moved while the typed field keeps the focus
+- **WHEN** `40` is typed into a field bound with `Lazy` or `Debounce`, the field keeps the focus and reports no `change`, and a slider of the same signal is moved to `70` with no press: a slider without a delay, one delayed as the field is, whose `change` comes, or one with an `on.Input` handler
+- **THEN** the field, the slider and the signal hold `70`, the handler reads `70`, an effect reading the signal runs for `70` and not for `40`, and all stay so after the field's later `change` and its delay (`browser` `runtime.pressWrite.test.mjs`, "lazy: a slider moved while the field of its signal keeps the focus has the last word", "lazy: a slider as delayed ...", "lazy: a slider with a handler ...", and the same three of "debounce:300: ...")
+
+#### Scenario: A finger on a slider after a typed number
+- **WHEN** `40` is typed into a field bound with `Lazy` or `Debounce` and a slider of the same signal is tapped with a finger, and the field is then left
+- **THEN** the focus stays in the field through the tap, and the field, the slider and the signal hold the slider's value, after the tap and after the field was left (`browser/e2e` `TestSliderUnderAFingerAfterATypedNumberInTheBrowser`)
+
+#### Scenario: A control that gives the signal the value it has
+- **WHEN** a focused `Lazy` or `Debounce` field holds unwritten text and a radio button is clicked whose value the signal already holds
+- **THEN** the signal holds that value, the field shows it and the radio button is checked, also after the delay (`browser` `runtime.pressWrite.test.mjs`, "lazy: a control that gives the signal the value it has takes the focused field's text back", "debounce:300: ...")
+
+#### Scenario: A control of another signal or row
+- **WHEN** a focused `Lazy` or `Debounce` field holds unwritten text and a control of another signal, or of the same field of another row, writes
+- **THEN** the field keeps its text and its signal or row its value until the field's `change`, which writes the text and leaves what the control wrote (`browser` `runtime.pressWrite.test.mjs`, "lazy: the focused field's text waits on when a control of another signal, or row, writes", "debounce:300: ...")
+
+#### Scenario: A write that waited for a press, and newer text
+- **WHEN** a `Lazy` field's write waits for a press and another field of the same signal has the focus and holds newer unwritten text as the press ends
+- **THEN** the signal gets the older text, the focused field keeps the newer, and its `change` writes that into the signal and both fields (`browser` `runtime.pressWrite.test.mjs`, "a write that waited for a press leaves the newer text of the focused field")
+
+#### Scenario: A slider of the same field of a row or a struct
+- **WHEN** a text field and a slider are bound to the same field of a row, or of a struct, the text field bound with `Lazy` or `Debounce` keeps the focus with `40` unwritten, and the slider is moved to `70`
+- **THEN** the row or struct and the field hold `70`, also after the field's later `change` and its delay (`browser` `runtime.pressWrite.test.mjs`, "lazy: a slider of the same field of a row, or of a struct, has the last word over the focused field's text", "debounce:300: ...")
+
+#### Scenario: A text typed and undone, then another field of its signal
+- **WHEN** a letter is typed into a `Debounce` field and deleted, the field is left without a `change`, and text is typed into a second `Debounce` field of the signal within the delay
+- **THEN** the first field's write is made as it is left, so the second field keeps the typed text when the first field's delay ends, and the signal and both fields end with it (`browser` `runtime.pressWrite.test.mjs`, "debounce:300: a text typed and undone is written as its field is left, not over what is typed next"; `browser/e2e` `TestTextUndoneBeforeAnotherFieldOfItsSignalInTheBrowser`)
+
+#### Scenario: A text typed and undone, then a submit
+- **WHEN** a letter is typed into a `Lazy` field of a form and deleted, the field is left without a `change`, another `Lazy` field of the signal is typed into and reports its `change`, and the form is submitted
+- **THEN** the signal and both fields hold the second field's text (`browser` `runtime.pressWrite.test.mjs`, "lazy: a text typed and undone is not written over a later one by its form's submission")
+
+#### Scenario: The window loses the focus
+- **WHEN** a `Lazy` or `Debounce` field with unwritten text gets a `blur` and stays the document's active element
+- **THEN** its write goes on waiting (`browser` `runtime.pressWrite.test.mjs`, "a window that loses the focus leaves the write of its focused field waiting")
+
+#### Scenario: A form reset with a control of the signal
+- **WHEN** a `Lazy` field outside a form keeps the focus with unwritten text, and the form, holding a slider of the signal, is reset
+- **THEN** the signal and the field hold the reset value, also after the field's later `change` (`browser` `runtime.pressWrite.test.mjs`, "a form reset with a control of the signal gives the focused field outside it the default")
+
+#### Scenario: A text typed and undone in a field a press leaves
+- **WHEN** a letter is typed into a `Lazy` or `Debounce` field and deleted, code sets the signal to another value, and a press on a button takes the focus from the field, which reports no `change`
+- **THEN** the signal keeps the code's value while the button is pressed, and holds the field's text once the press ends (`browser` `runtime.pressWrite.test.mjs`, "a text typed and undone whose field a press leaves waits for the press, as a changed one does")
 
 ### Requirement: Element references
 `Ref(ctx)` SHALL return an `ElementRef` of the render. `{ r.Attr()... }`

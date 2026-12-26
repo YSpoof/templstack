@@ -404,7 +404,7 @@ func TestLiteralTypes(t *testing.T) {
 		"beside Field":                               {`<input { f.Field("Pin")... } { templ.Attributes{"type": kind()}... }/>`, shows},
 		"a password beside Field":                    {`<input { f.Field("Pin")... } { templ.Attributes{"type": secret()}... }/>`, pin},
 	} {
-		files, _, notes := generateLiteral(t, NewRun(), literalTypesImports+literalTypesHead+"\ntempl page(typ string) {\n\t<form { f.Attrs()... }>\n\t"+strings.ReplaceAll(c.body, "|", "\n\t")+"\n\t</form>\n}\n")
+		files, _, notes := generateLiteral(t, literalTypesImports+literalTypesHead+"\ntempl page(typ string) {\n\t<form { f.Attrs()... }>\n\t"+strings.ReplaceAll(c.body, "|", "\n\t")+"\n\t</form>\n}\n")
 		if files == nil {
 			t.Errorf("%s: not generated", what)
 			continue
@@ -427,7 +427,7 @@ func TestLiteralTypes(t *testing.T) {
 // The note of an input that withholds its form's values says first what a
 // visitor sees, then which input and form, then the ways out.
 func TestWithheldNoteText(t *testing.T) {
-	_, _, notes := generateLiteral(t, NewRun(), literalHead+"\ntempl page() {\n\t<form { f.Attrs()... }><input type=\"password\" name={ name() }/></form>\n\t<form { k.Attrs()... }><input type=\"password\" name=\"Pin\"/><input type=\"password\" name={ name() }/></form>\n}\n")
+	_, _, notes := generateLiteral(t, literalHead+"\ntempl page() {\n\t<form { f.Attrs()... }><input type=\"password\" name={ name() }/></form>\n\t<form { k.Attrs()... }><input type=\"password\" name=\"Pin\"/><input type=\"password\" name={ name() }/></form>\n}\n")
 	want := []string{
 		`after a failed submission the browser shows the form's initial values, not what was typed, wherever it renders f.Values or f.Field itself on the 422 page (the HTML the server sent, and a submission in place, still show what was typed): this <input> may be a password input, since generation cannot read its name or its type, so no form of the input type In, f among them, sends its values with that page; write it with f.Field(path) and a constant type, before any attributes that generation cannot read, or give it a constant name (or f.Name with constant parts) and a type that is a constant or that generation can follow to constants (docs/formfields.md, "A password input written by hand"); name a password's field in ui.Sensitive in any case`,
 		`after a failed submission the browser shows this field empty, not what was typed, wherever it renders k.Values itself, if the 422 page holds the input as a password input, and may be sent what was typed if it does not (a closed block): the password input "Pin", written by hand, cannot be registered, since the generated code cannot name its form's input type, Gen[int] (generic, declared in a function, or unexported in another package); name its field in ui.Sensitive`,
@@ -479,7 +479,7 @@ func TestLiteralTypesOfOtherBuilds(t *testing.T) {
 		if c.calls != "" {
 			sources["calls.go"] = c.calls
 		}
-		files, _, notes := generateLiteralFiles(t, NewRun(), sources)
+		files, _, notes := generateLiteralFiles(t, sources)
 		src := string(files["lit_templ.go"])
 		if got := strings.Contains(src, "WithholdValues((*In)(nil))"); files == nil || got != c.withheld || (len(notes) > 0) != c.withheld {
 			t.Errorf("%s: withheld %v, want %v; notes %v", what, got, c.withheld, notes)
@@ -494,7 +494,7 @@ func TestLiteralTypesOfOtherBuilds(t *testing.T) {
 
 // A parameter a component sets to itself ends the reading, unread.
 func TestLiteralParameterSetToItself(t *testing.T) {
-	files, _, _ := generateLiteral(t, NewRun(), literalHead+"\ntempl same(typ string) {\n\t{{ typ = typ }}\n\t<input type={ typ } name=\"Pin\"/>\n}\n\ntempl page() {\n\t<form { f.Attrs()... }>\n\t@same(\"text\")\n\t</form>\n}\n")
+	files, _, _ := generateLiteral(t, literalHead+"\ntempl same(typ string) {\n\t{{ typ = typ }}\n\t<input type={ typ } name=\"Pin\"/>\n}\n\ntempl page() {\n\t<form { f.Attrs()... }>\n\t@same(\"text\")\n\t</form>\n}\n")
 	if !strings.Contains(string(files["lit_templ.go"]), "WithholdValues((*In)(nil))") {
 		t.Error("not withheld")
 	}
@@ -508,7 +508,7 @@ func TestWithheldNoteGeneric(t *testing.T) {
 		`@open(f)`:         "since generation cannot read its name or its type, so no form of the input types that the component open is called with (its type parameter T), h among them, sends its values with that page; write it with h.Field(path)",
 		`@labeled(both())`: "wherever it renders the form's values itself, if the 422 page holds the input as a password input, and may be sent what was typed if it does not (a closed block): the password input \"Pin\", written by hand, cannot be registered, since the generated code cannot name its form's input type (generic, declared in a function",
 	} {
-		_, _, notes := generateLiteral(t, NewRun(), literalHead+`
+		_, _, notes := generateLiteral(t, literalHead+`
 func both() (string, ui.Form[In]) { return "", f }
 
 templ open[T any](h ui.Form[T]) {

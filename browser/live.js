@@ -49,8 +49,10 @@ const registries = new WeakMap(); // document -> registry
 /**
  * joinLive adds a live instance of shard name, whose marker carried
  * generation gen, to the registry of its document, until ctx's owner is
- * released. pushed(done) renders it again for a frame and calls done when
- * the request it caused ended (at once when it sent none). It returns the
+ * released. pushed(done, again) renders it again for a frame and calls done
+ * when the request it caused ended or its answer is held (at once when it
+ * sent none: its request is under way, and again() asks once more as that
+ * ends). It returns the
  * instance, { gen, failed }: gen the generation it holds, which a refresh
  * frame and a page swap (region.js) set; failed() the text its last request
  * failed with (what Failed() reads), "" for none.

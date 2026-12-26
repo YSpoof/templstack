@@ -14,8 +14,9 @@ export const liveLimits = { liveNames: 64, liveLineBytes: 4096, liveRequests: 4 
 
 /**
  * frameRequests returns the queue of the requests caused by frames:
- * push(member) asks for member's request (its pushed(done)), unqueue(member)
- * takes it out of those waiting for their turn.
+ * push(member) asks for member's request (its pushed(done, again): done()
+ * gives its place back, again() asks for one more), unqueue(member) takes it
+ * out of those waiting for their turn.
  */
 export const frameRequests = () => {
   // Requests caused by frames: at most liveRequests under way, the others
@@ -34,12 +35,15 @@ export const frameRequests = () => {
       const instance = waiting.shift();
       running++;
       let done = false;
-      instance.pushed(() => {
-        if (done) return;
-        done = true;
-        running--;
-        pump();
-      });
+      instance.pushed(
+        () => {
+          if (done) return;
+          done = true;
+          running--;
+          pump();
+        },
+        () => push(instance),
+      );
     }
   };
   const push = (instance) => {

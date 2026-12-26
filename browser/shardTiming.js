@@ -88,8 +88,10 @@ const firstElement = (start, end) => {
  * changed(), a signal argument changed; now(), a refresh; bound(), at the end
  * of binding; ended(ok, status, poll), the instance's latest request ended,
  * with its answer's status (0 for none) and X-Templstack-Poll (null for
- * none); pushed(done), a frame of a live shard, done called when the
- * request it caused ended (at once when it caused none). label names the
+ * none); pushed(done, again), a frame of a live shard, done called when the
+ * request it caused ended or its answer is held (at once when it caused
+ * none), again when one more is to follow the request under way; held(), the
+ * answer of the request under way waits (shardHold.js). label names the
  * instance in reports; underWay() reports a request under way and none
  * queued; resting() reports that the request under way waits to be sent
  * again (reread); covered() reports a request queued, or the latest sent,
@@ -130,19 +132,21 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
    */
   const inFlight = () => underWay() && !resting();
   /**
+   * sendNow asks for a request that leaves after the frames that asked for
+   * one more: it carries them.
+   */
+  const sendNow = () => {
+    pushAfter = null;
+    queue();
+  };
+  /**
    * sendWaiting sends a debounced wait's request, and the instance stays
-   * pending throughout. It leaves after the frames that asked for one more
-   * request: it carries them, and ends them as its own.
+   * pending throughout.
    */
   const sendWaiting = () => {
     clearTimeout(debounceTimer);
     debounceTimer = null;
-    if (pushAfter !== null) {
-      endPush();
-      pushDone = pushAfter;
-      pushAfter = null;
-    }
-    queue();
+    sendNow();
     wait(false);
   };
   /**
@@ -218,8 +222,9 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
   };
 
   /**
-   * Frames of a live shard: pushDone ends the request a frame caused,
-   * pushAfter asks for one more after the request under way.
+   * Frames of a live shard: pushDone gives back the place of the request a
+   * frame caused, pushAfter asks for one more after the request under way,
+   * which holds no place until its turn.
    */
   let pushDone = null;
   let pushAfter = null;
@@ -231,7 +236,6 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
 
   ctx.owner.onDispose(() => {
     endPush();
-    pushAfter?.();
     pushAfter = null;
     clearTimeout(debounceTimer);
     debounceTimer = null;
@@ -308,7 +312,7 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
       if (unseen()) return;
       refused = false;
       if (debounceTimer !== null) stopWaiting();
-      else queue();
+      else sendNow();
     },
     /**
      * ride tells whether the instance sends its request inside a
@@ -330,7 +334,8 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
         schedule();
       }
     },
-    pushed: (done) => {
+    held: endPush,
+    pushed: (done, again) => {
       // Nothing seen to render again, or a request queued that carries the
       // latest values: nothing more to send.
       if (ctx.owner.disposed || unseen() || (!idle() && !underWay())) {
@@ -341,8 +346,8 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
       // one more follows it, whatever the number of frames (a debounced
       // wait's request that replaces it carries them).
       if (inFlight()) {
-        if (pushAfter === null) pushAfter = done;
-        else done();
+        pushAfter = again;
+        done();
         return;
       }
       // Else a debounced wait's request carries it, and owes it.
@@ -354,7 +359,6 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
       // One that waits to be sent again carries nothing yet: the frame's
       // goes now, in its place, and also covers the one more an earlier
       // frame asked for.
-      pushAfter?.();
       pushAfter = null;
       endPush();
       pushDone = done;
@@ -368,11 +372,11 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
       refused = finalStatus(status);
       polling = polling || (every !== undefined && observer === null);
       schedule();
-      if (pushAfter !== null && !ctx.owner.disposed) {
-        pushDone = pushAfter;
-        pushAfter = null;
-        quiet();
-      }
+      // Read after endPush: the place it gave back may have gone to this
+      // instance, whose request then carries the frames.
+      const again = pushAfter;
+      pushAfter = null;
+      again?.();
     },
   };
 };

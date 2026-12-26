@@ -216,7 +216,8 @@ held back while writes were paused for a navigation under way, which was for
 the entry left (`dropWrites`). A waiting write (`Bind(s, Debounce(d))`,
 `Lazy`) of a field SHALL be held by the focused field alone, or by one a press
 has just left (capability `client-reactivity`, "Debounced and lazy fields"): a
-field that loses the focus gets `change`, which makes it. On a back or forward (a
+field that loses the focus has that write made, also where the browser reports
+no `change`. On a back or forward (a
 traversal) that write SHALL be made first, in this order: the effects of the
 state left run once with the typed text, the write of URL state they cause is
 dropped, so that neither the entry left nor the entry reached is written to

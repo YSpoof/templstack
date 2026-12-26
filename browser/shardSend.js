@@ -278,6 +278,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
         // newer request or the instance's release aborts it.
         const held = sameAsShown(start, html, token) ? null : holdShard(start, name, instance, mine.signal, ctx.dev);
         if (held !== null) {
+          timing.held(); // a frame's place guards nothing while it waits
           await held;
           if (superseded()) return;
         }

@@ -19,6 +19,7 @@ for (const [driver, setup, clickB, back] of drivers) {
     let page;
     const s = await setup(t, { start: () => page.owner.dispose() });
     page = leaving(s.doc);
+    t.mock.timers.enable({ apis: ["setTimeout"] }); // the pending mark comes after 200 ms
     clickB(s);
     await settle();
     assert.deepEqual(page.log, [

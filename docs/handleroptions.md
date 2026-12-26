@@ -96,7 +96,7 @@ on.Keys filters keyboard events (keydown, keyup, keypress), not click
 
 `Bind` takes one option: `Bind(q, Debounce(300*time.Millisecond))` writes the
 signal once the visitor stopped typing for 300 ms, and at once on `change`;
-`Bind(q, Lazy)` writes it on `change` only (leaving the field, Enter). The
+`Bind(q, Lazy)` writes it only as the field is left or on Enter (`change`). The
 field shows the typing at once; only the signal waits. A pending write is
 made before a handler of the same element runs (an Enter handler reads what
 was typed), before any handler while the field has the focus (a ctrl+s
@@ -133,7 +133,9 @@ timer, a server's event) waits for no press.
 What the visitor typed wins over a `Set` of the same signal made while the
 write waits by code no handler starts then: after an `await`, from a live
 update, in a timer (`ui.After`). The text lands after it, within the second,
-and replaces it.
+and replaces it. Resetting a form that holds a control of the signal counts as
+that control's write: a focused `Lazy` field outside the form is written first,
+then shows the reset value.
 
 A changed argument of a shard or a resource sends once the task is over: on one
 `change` the binding writes its signal and a handler on the same element, or
@@ -165,7 +167,8 @@ when the page is hidden, while with the Navigation API it is dropped with the
 traversal, as every back or forward drops it: writing it from the traversal's
 `navigate` event would be a navigation of its own, which aborts that event.
 Only the focused field, or one a press has just left, can hold a pending
-write: leaving a field is a `change`, which makes it. They apply to text and
+write: leaving a field makes it, also where the browser tells no `change`
+because the text is again what it was. They apply to text and
 number inputs and textareas; a checkbox, radio button or select writes on
 one act, and is refused (`a select writes its signal on each choice; Lazy and
 Debounce apply to text and number fields`).

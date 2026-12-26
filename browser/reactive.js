@@ -64,10 +64,11 @@ const mark = (node, state) => {
 };
 
 /**
- * refresh brings node up to date: a computed is evaluated again and an
- * effect runs, but only when one of their sources really changed.
+ * outdated reports whether a source of node, a computed or an effect
+ * (running), really changed since node last ran; it brings the computeds
+ * node read up to date to tell. An effect stopped has no sources: ask before.
  */
-const refresh = (node) => {
+export const outdated = (node) => {
   if (node.state === check) {
     for (const source of node.sources) {
       if (source.kind === "computed") refresh(source);
@@ -76,7 +77,15 @@ const refresh = (node) => {
     }
     if (node.state === check) node.state = clean;
   }
-  if (node.state === dirty) node.update();
+  return node.state === dirty;
+};
+
+/**
+ * refresh brings node up to date: a computed is evaluated again and an
+ * effect runs, but only when one of their sources really changed.
+ */
+const refresh = (node) => {
+  if (outdated(node)) node.update();
 };
 
 /**

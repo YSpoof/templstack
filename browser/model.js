@@ -11,7 +11,7 @@ import { decodeSignal, liveEntry, own, signalInfo } from "./wire.js";
 import { check, decodeValue, isScalarType } from "./wireValues.js";
 import { isReference, reportSkipped, tableEntry } from "./signalTable.js";
 import { clearLayers, hasLayers, untracked } from "./reactive.js";
-import { clickedAsFound, flushHeld, flushParked, held, isAsFound, listenOwned, pendingWrites, release, ripen, unpark } from "./handlers.js";
+import { clickedAsFound, flushFocused, flushHeld, flushParked, held, isAsFound, listenOwned, pendingWrites, release, ripen, unpark } from "./handlers.js";
 import { fieldTarget, keyedTarget } from "./keyedModel.js";
 import { parseModelOptions } from "./options.js";
 import { checked, takesTyping, typeOf } from "./entered.js";
@@ -52,16 +52,24 @@ const input = (s, value, el) => {
 
 /**
  * setValue writes value into s, as its field el (writer.js), and leaves its
- * layers: a click that may still be cancelled. A write of s that waits for
- * el's press is older, and made first.
+ * layers: a click that may still be cancelled. A write of s that waits, for
+ * el's press or in the focused field, is older, and made first.
  */
 const setValue = (s, value, el) => {
   flushOf(s, el);
   byBinding(el, () => s.set(value));
 };
 
-/** flushOf makes the writes of the signal of s that wait for a press (ripen), on el's page. */
-const flushOf = (s, el) => flushParked(ownerDocument(el), (field) => boundTo.get(field)?.root === layered(s));
+/**
+ * flushOf makes, on el's page, the writes of the signal of s that wait for a
+ * press (ripen), and that of another field bound to s that kept the focus
+ * while el was used, as it does when a finger moves a slider.
+ */
+const flushOf = (s, el) => {
+  const document = ownerDocument(el);
+  flushParked(document, (field) => boundTo.get(field)?.root === layered(s));
+  flushFocused(document, (field) => field !== el && boundTo.get(field)?.s === s);
+};
 
 /**
  * clicking counts, per signal, the clicks on its checkboxes and radios whose
@@ -72,9 +80,10 @@ const clicking = new WeakMap();
 const followers = new WeakMap();
 
 /**
- * boundTo holds, per field, the target of its latest binding: { root, id,
- * rendered }, the signal and, for a view of it, the row and field the view
- * writes, and for a select the value its options were marked for (renderedFor).
+ * boundTo holds, per field, the target of its latest binding: { s, root, id,
+ * rendered }: what it writes (the signal, or the view its bindings share of a
+ * row or field), the signal, the row and field the view writes, and for a
+ * select the value its options were marked for (renderedFor).
  */
 const boundTo = new WeakMap();
 
@@ -102,9 +111,9 @@ export const isHeld = (el) => held.has(el);
  * leaves the field, so the field shows its new target, and the released
  * binding makes it into its own target (listenWrites).
  */
-const claimTarget = (el, { root, id }, rendered) => {
+const claimTarget = (el, { s, root, id }, rendered) => {
   const before = boundTo.get(el);
-  boundTo.set(el, { root, id, rendered });
+  boundTo.set(el, { s, root, id, rendered });
   const waiting = held.get(el);
   if (waiting !== undefined && (before?.root !== root || before.id !== id)) release(el, waiting);
 };
@@ -197,8 +206,8 @@ export const optionValue = (option) => getAttribute(option, "value") ?? get(opti
  * listenWrites runs write, which sets the signal from the field's text (or
  * the text it is given), on events.
  * With options the write on input waits: lazy until change, debounce until
- * the delay after the last input. A waiting write is made at once by
- * change, but for a press elsewhere (ripen), before a handler of el runs
+ * the delay after the last input. A waiting write is made at once by change
+ * and blur, but for a press elsewhere (ripen), before a handler of el runs
  * (pendingWrites) and in the capture phase of the submit of the
  * field's form, before any submit handler. The field shows what is typed
  * meanwhile. A shard or block rendered again disposes its content before
@@ -245,6 +254,11 @@ const listenWrites = (el, ctx, write, events, options) => {
   listenOwned(el, ["change"], (event) => {
     hold(event);
     ripen(el);
+  }, ctx.owner);
+  // A text typed and undone tells no change: due as the field is left, it is
+  // not made over what is typed next. A window that loses the focus leaves it.
+  listenOwned(el, ["blur"], () => {
+    if (held.has(el) && get(ownerDocument(el), "activeElement") !== el) ripen(el);
   }, ctx.owner);
   const form = formOf(el);
   if (form) listenOwned(form, ["submit"], flush, ctx.owner, { capture: true });

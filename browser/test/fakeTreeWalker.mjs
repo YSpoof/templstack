@@ -18,6 +18,14 @@ const read = (node, name) => {
 };
 
 /**
+ * last returns the last node inside node in document order, or node itself.
+ */
+const last = (node) => {
+  for (let children = read(node, "childNodes"); children.length > 0; children = read(node, "childNodes")) node = children.at(-1);
+  return node;
+};
+
+/**
  * TreeWalker stands for a tree walker that shows comments only (whatToShow
  * 0x80, SHOW_COMMENT), the one kind the runtime makes: the logical children
  * of its root are root's comments in document order, at any depth. It reads
@@ -37,29 +45,37 @@ export class TreeWalker {
     return this.#current;
   }
 
-  #comments() {
-    const found = [];
-    const visit = (node) => {
-      for (const child of read(node, "childNodes")) {
-        if (read(child, "nodeType") === 8) found.push(child);
-        visit(child);
-      }
-    };
-    visit(this.#root);
-    return found;
+  /**
+   * #back returns the last comment at or before node in document order,
+   * above and without the root, or null.
+   */
+  #back(node) {
+    while (node !== null && node !== this.#root && read(node, "nodeType") !== 8) node = this.#before(node);
+    return node === this.#root ? null : node;
+  }
+
+  /**
+   * #before returns the node before node in document order: the last one
+   * inside its previous sibling, or its parent.
+   */
+  #before(node) {
+    const parent = read(node, "parentNode");
+    if (parent === null) return null;
+    const siblings = read(parent, "childNodes");
+    const at = siblings.indexOf(node);
+    return at === 0 ? parent : last(siblings[at - 1]);
   }
 
   lastChild() {
-    const last = this.#current === this.#root ? (this.#comments().at(-1) ?? null) : null;
-    if (last !== null) this.#current = last;
-    return last;
+    return this.#current === this.#root ? this.#move(this.#back(last(this.#root))) : null;
   }
 
   previousSibling() {
-    if (this.#current === this.#root) return null;
-    const comments = this.#comments();
-    const previous = comments[comments.indexOf(this.#current) - 1] ?? null;
-    if (previous !== null) this.#current = previous;
-    return previous;
+    return this.#current === this.#root ? null : this.#move(this.#back(this.#before(this.#current)));
+  }
+
+  #move(node) {
+    if (node !== null) this.#current = node;
+    return node;
   }
 }

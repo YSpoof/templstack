@@ -191,7 +191,8 @@ or `node` directly where they work. Without systemd, run `go test ./...` and
 `node --test browser/test/` uncapped. `scripts/e2e.sh` drives Chrome against the
 examples, the browser pages, `internal/integration`, `internal/browsercases`
 and `internal/differ`, under its own cap and in a network namespace of its
-own (`unshare`).
+own (`unshare`). `scripts/gate.sh` runs all of them before a release, with
+the generator, the race detector and the whole differential test.
 
 ## Layout
 

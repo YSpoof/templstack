@@ -5,7 +5,10 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+
+	"github.com/yspoof/templstack/internal/gosrc"
 )
 
 // literalHead starts the sources of TestLiteralPasswords.
@@ -106,7 +109,7 @@ func TestLiteralPasswords(t *testing.T) {
 		"a generic form's, of such a type": {body: `@form(k)`, unnamed: 1},
 		"twice, noted once each":           {body: `<form { f.Attrs()... }><input type="password" name={ name() }/><input type="password" name={ name() }/><input type="password" name="Code"/></form>`, register: `(*In)(nil): {"Code"},`, noted: 2},
 	} {
-		files, _, notes := generateLiteral(t, NewRun(), literalHead+"\ntempl wrap() {\n\t{ children... }\n}\n\ntempl page() {\n\t"+strings.ReplaceAll(c.body, "|", "\n\t")+"\n}\n")
+		files, _, notes := generateLiteral(t, literalHead+"\ntempl wrap() {\n\t{ children... }\n}\n\ntempl page() {\n\t"+strings.ReplaceAll(c.body, "|", "\n\t")+"\n}\n")
 		if files == nil {
 			continue
 		}
@@ -143,23 +146,29 @@ func TestLiteralPasswords(t *testing.T) {
 // only a password input written with Field stops it.
 func TestLiteralPasswordOfUnnamedTypeBuilds(t *testing.T) {
 	for _, form := range []string{"f", "k"} {
-		_, warnings, _ := generateLiteral(t, NewRun(), literalHead+"\ntempl page() {\n\t{{ s := State(ctx, true) }}\n\tif s.Get() {\n\t\t@form("+form+")\n\t}\n}\n")
+		_, warnings, _ := generateLiteral(t, literalHead+"\ntempl page() {\n\t{{ s := State(ctx, true) }}\n\tif s.Get() {\n\t\t@form("+form+")\n\t}\n}\n")
 		if len(warnings) > 0 {
 			t.Errorf("%s: %v", form, warnings)
 		}
 	}
 }
 
+// literalLoader returns the loader the runs of generateLiteralFiles share, as
+// NewRun sets it up.
+var literalLoader = sync.OnceValue(func() *gosrc.Loader { return NewRun().loader })
+
 // generateLiteral generates src as lit.templ of a package of its own and
 // returns the files, the warnings and the notes about password inputs.
-func generateLiteral(t *testing.T, g *Generator, src string) (map[string][]byte, ErrorList, ErrorList) {
+func generateLiteral(t *testing.T, src string) (map[string][]byte, ErrorList, ErrorList) {
 	t.Helper()
-	return generateLiteralFiles(t, g, map[string]string{"lit.templ": src})
+	return generateLiteralFiles(t, map[string]string{"lit.templ": src})
 }
 
 // generateLiteralFiles is generateLiteral for the files sources of a
-// package, lit.templ among them.
-func generateLiteralFiles(t *testing.T, g *Generator, sources map[string]string) (map[string][]byte, ErrorList, ErrorList) {
+// package, lit.templ among them. Each package has a run of its own, which
+// shares with the others only the loader, and so the imported packages,
+// type-checked once: none of these packages imports another or is provided.
+func generateLiteralFiles(t *testing.T, sources map[string]string) (map[string][]byte, ErrorList, ErrorList) {
 	t.Helper()
 	dir, err := os.MkdirTemp("testdata", "literal")
 	if err != nil {
@@ -172,6 +181,8 @@ func generateLiteralFiles(t *testing.T, g *Generator, sources map[string]string)
 		}
 	}
 	abs, _ := filepath.Abs(dir)
+	g := NewRun()
+	g.loader = literalLoader()
 	files, warnings, err := g.Package(abs)
 	if err != nil {
 		_, page, _ := strings.Cut(sources["lit.templ"], "templ page()")

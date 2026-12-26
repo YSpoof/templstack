@@ -198,6 +198,11 @@ rebuild. It then generates and builds again. Only when both succeed does it
 stop the running application and start the new one. Any other change does
 nothing.
 
+Generation type-checks the standard library and the module cache once per
+`dev` process: a file edited by hand inside the module cache or GOROOT may not
+be seen until `dev` restarts, while a dependency upgraded with `go get` is (it
+has a new directory).
+
 Nothing happens for files whose name starts with `.`, `_` or `#` (editor locks
 and backups, `.templstack-*.tmp`), for `_test.go` files, for generated files
 (`_templ.go`, `routes_templstack.go`, `links_templstack.go`, `forms_templstack.go`,

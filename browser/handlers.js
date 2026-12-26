@@ -225,8 +225,14 @@ export const isSettling = () => settling;
  */
 export const flushPending = (document, counts = () => true) => {
   const made = flushParked(document, counts);
+  return flushFocused(document, counts) || made;
+};
+
+/** flushFocused is flushPending for the focused field alone. A parked write makes none (landing): what is typed there is newer. */
+export const flushFocused = (document, counts) => {
+  if (landing) return false;
   const focused = has(document, "activeElement") ? get(document, "activeElement") : null;
-  return (focused !== null && counts(focused) && pendingWrites.get(focused)?.() === true) || made;
+  return focused !== null && counts(focused) && pendingWrites.get(focused)?.() === true;
 };
 
 /**

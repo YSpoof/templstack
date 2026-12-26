@@ -3,6 +3,7 @@
 // HTML parser on purpose. Here are the template, the document and its
 // window.
 
+import "./longTimers.mjs";
 import { append, withToken } from "./fakeBuild.mjs";
 import { Element } from "./fakeElement.mjs";
 import { Fragment, Node, Text, alone, setHome } from "./fakeNode.mjs";

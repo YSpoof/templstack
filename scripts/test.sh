@@ -8,24 +8,29 @@
 #
 # PKGS limits vet and the Go tests to some packages (default ./...); the
 # formatting check and the browser's steps always cover the whole checkout.
+# GO_ONLY=1 leaves those two out, for a second run on the same tree.
 set -eu
 cd "$(dirname "$0")/.."
 export PKGS="${PKGS:-./...}"
 
-# .templstack is working space (a build's temporary files may be there).
-unformatted=$(find . \( -path ./.git -o -path ./.templstack \) -prune -o -name '*.go' -print0 | xargs -0 gofmt -l)
-if [ -n "$unformatted" ]; then
-	echo "not formatted with gofmt:"
-	echo "$unformatted"
-	exit 1
-fi
+if [ -z "${GO_ONLY:-}" ]; then
+	# .templstack is working space (a build's temporary files may be there).
+	unformatted=$(find . \( -path ./.git -o -path ./.templstack \) -prune -o -name '*.go' -print0 | xargs -0 gofmt -l)
+	if [ -n "$unformatted" ]; then
+		echo "not formatted with gofmt:"
+		echo "$unformatted"
+		exit 1
+	fi
 
-for file in browser/*.js browser/e2e/*.js browser/e2e/*/*.js browser/test/*.mjs; do
-	scripts/capped.sh node --check "$file"
-done
-# Browser unit tests, when there are any. They need no browser.
-if ls browser/test/*.test.mjs >/dev/null 2>&1; then
-	scripts/capped.sh nice -n 5 node --test browser/test/
+	# One capped run for all files: a scope per file took longer than the check.
+	printf '%s\0' browser/*.js browser/e2e/*.js browser/e2e/*/*.js browser/test/*.mjs |
+		scripts/capped.sh xargs -0 -n 1 -P 2 node --check
+	# Browser unit tests, when there are any. They need no browser. Node takes
+	# its number of files at once from the CPU quota (two cores: one file), and
+	# most files wait more than they compute, so the number is given.
+	if ls browser/test/*.test.mjs >/dev/null 2>&1; then
+		scripts/capped.sh nice -n 5 node --test --test-concurrency=4 browser/test/
+	fi
 fi
 
 # Compiling may need more memory than running, so it gets its own cap.

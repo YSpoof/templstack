@@ -472,30 +472,35 @@ connection unless it listens to a server event or runs a restarting stream.
 - **THEN** the page connects with `{"shards":{}}` and the stream attaches to that connection
 
 ### Requirement: Refresh on a frame
-A frame SHALL render every live instance of the named shard on the page
-again, as `Refresh()` does, as polls do: without counting toward the busy
-mark and without emptying navigation's cache. An instance with a request
-under way SHALL send one more when it ends, instead of aborting it; one with
-a request queued SHALL send nothing more. An instance whose last try got no
-answer and whose retry waits SHALL send the frame's request at once, in the
-retry's place: the retry is dropped, and no console line or failure results;
-a debounced shard sends it without the delay. When a frame arrived during the
-try that failed and rests, the frame's request in its place covers the one
-more that frame asked for: nothing follows it. One whose retry is in flight
-counts as a request under way. An instance that waits out a debounce SHALL
-send nothing for a frame, the wait's request carrying it, and the frame is
-owed to the wait only when no request is in flight (under way and not waiting
-between two tries): when the wait ends without a request because the argument
-came back to the values of the request last sent, the waiting request SHALL be
-sent after all, for the frame is owed. With a request in flight the frame
-SHALL follow that request once, as without the wait: a change back to the
-covered values sends nothing and aborts nothing, and the follow-up is sent at
-the request's end. A wait's request that replaces the request in flight, or
-the one that rests, SHALL carry the frame that was to follow the replaced
-request: nothing is sent after it for that frame. Each frame's completion
-SHALL be reported exactly once; frames carried by one request hold one place
-among the connection's requests while it is under way, and are all done once
-it ends.
+A frame SHALL render every live instance of the named shard on the page again,
+as `Refresh()` does, as polls do: without counting toward the busy mark and
+without emptying navigation's cache. An instance with a request under way, one
+whose answer is held included, SHALL NOT abort it for a frame. When that
+request ends, the instance SHALL ask once more through the same queue,
+whatever the number of frames, unless a newer request (a wait's, a refresh's,
+another frame's) carried them or the instance was released. When it ends
+during a debounced wait, the wait's request SHALL carry the frames, and they
+are owed to the wait. An instance with a request queued SHALL send nothing
+more. An instance whose last try got no answer and whose retry waits SHALL
+send the frame's request at once, in the retry's place: the retry is dropped,
+and no console line or failure results; a debounced shard sends it without the
+delay. When a frame arrived during the try that failed and rests, the frame's
+request in its place covers the one more that frame asked for: nothing follows
+it. One whose retry is in flight counts as a request under way. An instance
+that waits out a debounce SHALL send nothing for a frame, the wait's request
+carrying it, and the frame is owed to the wait when no request is in flight
+(under way and not waiting between two tries) as its turn comes: when the wait
+ends without a request because the argument came back to the values of the
+request last sent, the waiting request SHALL be sent after all, for the frame
+is owed. With a request in flight the frame SHALL be followed once after that
+request, as without the wait: a change back to the covered values sends
+nothing and aborts nothing, and the follow-up is asked for at the request's
+end. A wait's request that replaces the request in flight, or the one that
+rests, SHALL carry the frame that was to follow the replaced request: nothing
+is sent after it for that frame. Each frame's completion SHALL be reported
+exactly once: that of a frame whose own request is sent when that request ends
+or its answer is held, that of any other at once (requirement "Requests caused
+by frames are bounded").
 
 #### Scenario: Two instances
 - **WHEN** a page places `cards` twice with different arguments and a frame for `tool.cards` arrives
@@ -543,15 +548,43 @@ it ends.
 
 #### Scenario: Two frames carried by one request
 - **WHEN** a frame's request is in flight, a change of an argument waits, another frame arrives during the wait, and the wait's request replaces the request in flight
-- **THEN** one place among the connection's requests is held while the wait's request is under way, and both frames are done once, when it ends (`browser/test/coveredOwed.inFlight.test.mjs`: `a frame's follow-up moved to a wait's request leaves one place held with it`)
+- **THEN** the second frame is done as it arrives and holds no place, one place among the connection's requests is held, the first frame's, while the wait's request is under way, and the first frame is done once, when that request ends (`browser/test/coveredOwed.inFlight.test.mjs`: `a frame's follow-up moved to a wait's request leaves one place held with it`)
 
 ### Requirement: Requests caused by frames are bounded
-A page SHALL have at most 4 shard requests caused by frames under way at
-once; further ones SHALL wait, in document order.
+A page SHALL have at most 4 requests caused by frames, of live shards and live
+resources together, holding a place at once; further ones SHALL wait, in
+document order, a resource's first. A frame's request SHALL hold its place
+from its sending until it ends or its answer is held; a wait's request or a
+refresh that replaces it before then SHALL keep that place until it ends or
+its own answer is held. A frame that arrives while the instance's request is
+under way (not waiting to be sent again) or its answer is held SHALL hold
+none. A live resource's answer is not held: the request that follows one of
+its requests for a frame that arrived meanwhile SHALL take over that request's
+place.
 
 #### Scenario: Restart with many shards
 - **WHEN** a page with ten live instances reconnects to a restarted server and every generation moved
 - **THEN** at most 4 of their requests are under way at any time and all ten are sent
+
+#### Scenario: Held answers hold no place
+- **WHEN** four live shards above a pressed button each hold the answer to a frame's request, three more frames arrive for each, and frames then name a fifth shard after the button and a live resource
+- **THEN** the fifth shard's request and the resource's are sent at once; on the release the four held answers show and their follow-ups are sent as places are free, two at once, one follow-up each whatever the number of frames, and the newest content shows (`browser/test/runtime.livePlaces.test.mjs`: `held answers and the frames behind them hold no place; the release sends one follow-up each, four at a time`)
+
+#### Scenario: Frames behind requests under way hold no place
+- **WHEN** two shards have a frame's request under way, three more frames arrive for each, and frames then name three more shards
+- **THEN** two of the three are sent at once and the third waits; it is sent when the first request ends, ahead of that shard's follow-up, which takes its turn in the queue as any other request, and each of the two shards asks once more (`browser/test/runtime.livePlaces.test.mjs`: `two requests under way with frames behind them leave two places`)
+
+#### Scenario: Followed and waiting for its turn
+- **WHEN** a second frame arrives while a shard's request is under way, frames for three other shards fill the places, and a third frame for the first shard then arrives
+- **THEN** when the first shard's request ends it sends one request, not two (`browser/test/runtime.livePlaces.test.mjs`: `an instance that waits for its turn while its request is under way asks once more, not twice`)
+
+#### Scenario: A click changes an argument or refreshes while the answer is held
+- **WHEN** a live shard holds the answer to a frame's request for a press on a button, three more frames arrive, and the button's click changes an argument of the shard, or calls its `Refresh()`
+- **THEN** the click's request drops the held answer and carries the frames: nothing follows it, all four places are free for other shards, and its answer shows (`browser/test/runtime.livePlaces.test.mjs`: `a click that changes an argument carries the frames of the held answer: no follow-up, every place free`, `a click that refreshes the shard carries the frames of the held answer: no follow-up, every place free`)
+
+#### Scenario: Page released while its answers are held
+- **WHEN** a page with four held answers and frames behind them is released, the press then ends, and the next page of the document opens its connection and gets a frame for five shards
+- **THEN** the released page sends no follow-up, and the next page sends four requests at once (`browser/test/runtime.livePlaces.test.mjs`: `a page released while its answers are held sends no follow-up and leaves every place free`)
 
 ### Requirement: Reconnecting after a lost connection
 After an end with the cause `lost`, the browser SHALL connect again after

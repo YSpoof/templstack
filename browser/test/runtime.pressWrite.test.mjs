@@ -183,6 +183,171 @@ test("a slider of the signal, itself delayed, whose change comes before the pres
   }
 });
 
+// A finger on a slider sends no mousedown, so the field keeps the focus and
+// its typed text has had no change.
+const typeFocused = (p, field, value) => {
+  p.doc.activeElement = field;
+  field.typeInto(value, value.length);
+};
+
+for (const options of ["lazy", "debounce:300"]) {
+  for (const [what, delay, handlers] of [["slider", "", {}], ["slider as delayed", options, {}], ["slider with a handler", "", handler("input")]]) {
+    test(`${options}: a ${what} moved while the field of its signal keeps the focus has the last word`, async (t) => {
+      const range = h("input", { type: "range", ...bound([text], delay), ...handlers });
+      const p = opened(t, options, { more: [range] });
+      const seen = [];
+      const stop = effect(() => seen.push(p.value()));
+      typeFocused(p, p.field, "40");
+      range.typeInto("70", 2);
+      if (delay !== "") range.dispatch("change");
+      await pass(0);
+      assert.deepEqual([p.value(), p.field.value, range.value], ["70", "70", "70"]);
+      if (what.endsWith("handler")) assert.equal(p.copied(), "[70]");
+      p.field.dispatch("change");
+      await pass(2000);
+      assert.deepEqual([p.value(), p.field.value, range.value, seen], ["70", "70", "70", ["a", "70"]]);
+      stop();
+    });
+  }
+
+  test(`${options}: a control that gives the signal the value it has takes the focused field's text back`, async (t) => {
+    const radio = h("input", { type: "radio", checked: "", ...bound([text, "a"], "") });
+    const p = opened(t, options, { more: [radio] });
+    typeFocused(p, p.field, "40");
+    radio.dispatch("click");
+    await pass(0);
+    await pass(2000);
+    assert.deepEqual([p.value(), p.field.value, radio.checked], ["a", "a", true]);
+  });
+
+  test(`${options}: the focused field's text waits on when a control of another signal, or row, writes`, async (t) => {
+    const rows = [2, "[{Key:t,Name:t}]", [{ Key: "k", Name: "a" }, { Key: "m", Name: "b" }]];
+    for (const [mine, others] of [[[text], [other]], [[rows, "k", "Name"], [rows, "m", "Name"]]]) {
+      const field = h("input", bound(mine, options));
+      const range = h("input", { type: "range", ...bound(others, "") });
+      const p = opened(t, options, { more: [field, range] });
+      const names = () => p.page.signals.get("2").value().map((row) => row.Name);
+      const values = () => (mine[0] === rows ? names() : [p.value(), p.copied()]);
+      const [before] = values();
+      typeFocused(p, field, "40");
+      range.typeInto("70", 2);
+      await pass(0);
+      assert.deepEqual([values(), field.value], [[before, "70"], "40"]);
+      field.dispatch("change");
+      assert.deepEqual(values(), ["40", "70"]);
+      mock.timers.reset();
+    }
+  });
+}
+
+for (const options of ["lazy", "debounce:300"]) {
+  test(`${options}: a slider of the same field of a row, or of a struct, has the last word over the focused field's text`, async (t) => {
+    const row = [2, "[{Key:t,Name:t}]", [{ Key: "k", Name: "a" }]];
+    const struct = [2, "{Name:t}", { Name: "a" }];
+    for (const target of [[row, "k", "Name"], [struct, ["Name"]]]) {
+      const field = h("input", bound(target, options));
+      const range = h("input", { type: "range", ...bound(target, "") });
+      const p = opened(t, options, { more: [field, range] });
+      const name = () => [p.page.signals.get("2").value()].flat()[0].Name;
+      typeFocused(p, field, "40");
+      range.typeInto("70", 2);
+      await pass(0);
+      assert.deepEqual([name(), field.value], ["70", "70"]);
+      field.dispatch("change");
+      await pass(2000);
+      assert.deepEqual([name(), field.value], ["70", "70"]);
+      mock.timers.reset();
+    }
+  });
+}
+
+// A browser tells no change of a text that is, as the field is left, what it
+// was at its focus.
+const undone = (p, next) => {
+  typeFocused(p, p.field, "b");
+  p.field.typeInto("a", 1);
+  p.doc.activeElement = next;
+  p.field.dispatch("blur");
+};
+
+test("debounce:300: a text typed and undone is written as its field is left, not over what is typed next", async (t) => {
+  const second = h("input", bound([text], "debounce:300"));
+  const p = opened(t, "debounce:300", { more: [second] });
+  undone(p, second);
+  await pass(200);
+  second.typeInto("z", 1);
+  await pass(100);
+  assert.deepEqual([p.value(), second.value], ["a", "z"], "the first field's delay is over");
+  await pass(200);
+  assert.deepEqual([p.value(), p.field.value, second.value], ["z", "z", "z"]);
+});
+
+test("lazy: a text typed and undone is not written over a later one by its form's submission", async (t) => {
+  const field = h("input", bound([text], "lazy"));
+  const form = h("form", {}, field);
+  const second = h("input", bound([text], "lazy"));
+  const p = opened(t, "lazy", { more: [form, second] });
+  p.field = field;
+  undone(p, second);
+  second.typeInto("z", 1);
+  second.dispatch("change");
+  form.dispatch("submit");
+  await pass(0);
+  assert.deepEqual([p.value(), field.value, second.value], ["z", "z", "z"]);
+});
+
+test("a text typed and undone whose field a press leaves waits for the press, as a changed one does", async (t) => {
+  for (const options of ["lazy", "debounce:300"]) {
+    const p = opened(t, options);
+    typeFocused(p, p.field, "b");
+    p.field.typeInto("a", 1);
+    p.page.signals.get("0").set("set");
+    p.send("pointerdown");
+    p.doc.activeElement = p.button;
+    p.field.dispatch("blur");
+    await pass(0);
+    assert.equal(p.value(), "set", `${options}: held while the button is pressed`);
+    await released(p);
+    assert.equal(p.value(), "a", `${options}: written as the press ends`);
+    mock.timers.reset();
+  }
+});
+
+test("a window that loses the focus leaves the write of its focused field waiting", async (t) => {
+  for (const options of ["lazy", "debounce:300"]) {
+    const p = opened(t, options);
+    typeFocused(p, p.field, "typed");
+    p.field.dispatch("blur");
+    await pass(200);
+    assert.equal(p.value(), "a", options);
+    mock.timers.reset();
+  }
+});
+
+test("a form reset with a control of the signal gives the focused field outside it the default", async (t) => {
+  const range = h("input", { type: "range", ...bound([text], "", { value: "a" }) });
+  const form = h("form", {}, range);
+  const p = opened(t, "lazy", { more: [form] });
+  typeFocused(p, p.field, "40");
+  form.reset();
+  await pass(0);
+  await pass(0);
+  p.field.dispatch("change");
+  assert.deepEqual([p.value(), p.field.value], ["a", "a"]);
+});
+
+test("a write that waited for a press leaves the newer text of the focused field", async (t) => {
+  const second = h("input", bound([text], "lazy"));
+  const p = opened(t, "lazy", { more: [second] });
+  leave(p, "older");
+  typeFocused(p, second, "newer");
+  await released(p);
+  assert.deepEqual([p.value(), second.value], ["older", "newer"]);
+  second.dispatch("change");
+  await pass(0);
+  assert.deepEqual([p.value(), p.field.value], ["newer", "newer"]);
+});
+
 // The visitor's text wins over what a timer or an answer sets meanwhile.
 test("a Set of the signal while the write waits, by a timer or after an await, is replaced by the text", async (t) => {
   for (const by of ["a timer", "a promise"]) {

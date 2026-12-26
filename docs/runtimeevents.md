@@ -106,10 +106,7 @@ follows (`examples/runtime_events`):
   release, or until 10 seconds after the press began. A native range input
   updates it live, since its own `input` ends the press. So does a control that dispatches an `input` event on the element that was pressed,
   and one that stands before the shard in the document, wherever the style
-  shows it. The answers a press holds also keep their places among the 4
-  requests that frames of live shards and resources may have under way in a
-  page: with 4 held, the next frame's request waits for one of them, also for a
-  shard below the press; it is late, not lost.
+  shows it.
 
   What does not wait: a shard that comes after the pressed element in the
   document, a navigation, a refresh of the page, a 204 and an answer equal to

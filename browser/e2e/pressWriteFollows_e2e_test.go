@@ -103,6 +103,74 @@ func TestSliderAfterATypedNumberInTheBrowser(t *testing.T) {
 	}
 }
 
+// TestSliderUnderAFingerAfterATypedNumberInTheBrowser: the slider is moved by a
+// finger, which leaves the focus, and the text no change told yet, in the
+// field. The slider still wins, also once the field is left.
+func TestSliderUnderAFingerAfterATypedNumberInTheBrowser(t *testing.T) {
+	for _, options := range []string{"lazy", "debounce:300"} {
+		t.Run(options, func(t *testing.T) {
+			c, _ := openPressWrite(t, "range", options, "")
+			c.call("Emulation.setTouchEmulationEnabled", map[string]any{"enabled": true})
+			c.typeInField("40")
+			at := c.pressPoint()
+			c.call("Input.dispatchTouchEvent", map[string]any{"type": "touchStart", "touchPoints": []any{map[string]any{"x": at.X + 60, "y": at.Y}}})
+			c.call("Input.dispatchTouchEvent", map[string]any{"type": "touchEnd", "touchPoints": []any{}})
+			c.until("the slider's move", `document.querySelector("#press").value !== "0"`)
+			time.Sleep(500 * time.Millisecond) // past the delay, and the click of the tap
+			t.Logf("events %v", c.writeSeen().Events)
+			if got := c.evaluate(`document.activeElement.id`); got != `"field"` {
+				t.Errorf("the focus after the tap: %s, want it still in the field", got)
+			}
+			check := func(when string) {
+				t.Helper()
+				value := c.evaluate(`document.querySelector("#press").value`)
+				got := c.evaluate(`["#field", "#press"].map((id) => document.querySelector(id).value).concat(document.querySelector("#text").textContent)`)
+				if want := "[" + value + "," + value + "," + value + "]"; got != want || value == `"40"` {
+					t.Errorf("%s: the field, the slider and the signal: %s, want the slider's", when, got)
+				}
+			}
+			check("after the tap")
+			c.evaluate(`document.querySelector("#field").blur()`)
+			time.Sleep(200 * time.Millisecond)
+			check("the field left")
+			if errors := c.evaluate(`[...e2eErrors, ...e2eUncaught]`); errors != "[]" {
+				t.Errorf("console: %s", errors)
+			}
+		})
+	}
+}
+
+// TestTextUndoneBeforeAnotherFieldOfItsSignalInTheBrowser: a letter typed and
+// deleted tells no change as its field is left with Tab. Its write does not
+// land, once its delay ends, over what is typed in the next field.
+func TestTextUndoneBeforeAnotherFieldOfItsSignalInTheBrowser(t *testing.T) {
+	c, _ := openPressWrite(t, "secondText", "debounce:1000", "")
+	key := func(name string, code int) {
+		for _, kind := range []string{"rawKeyDown", "keyUp"} {
+			c.call("Input.dispatchKeyEvent", map[string]any{"type": kind, "key": name, "code": name, "windowsVirtualKeyCode": code, "nativeVirtualKeyCode": code})
+		}
+	}
+	c.typeInField("b")
+	key("Backspace", 8)
+	key("Tab", 9)
+	if got := c.evaluate(`[document.querySelector("#field").value, document.activeElement.id]`); got != `["","press"]` {
+		t.Fatalf("the first field and the focus: %s, want it empty and left", got)
+	}
+	c.call("Input.insertText", map[string]any{"text": "z"})
+	time.Sleep(2500 * time.Millisecond) // past both delays
+	seen := c.writeSeen()
+	t.Logf("saw %v at %v; events %v", seen.Log, seen.At, seen.Events)
+	if slices.Contains(seen.Events, "change") {
+		t.Errorf("the events came as %v, want no change", seen.Events)
+	}
+	if got := c.evaluate(`["#field", "#press"].map((id) => document.querySelector(id).value).concat(document.querySelector("#text").textContent)`); got != `["z","z","z"]` {
+		t.Errorf("the fields and the signal: %s, want the text typed last", got)
+	}
+	if errors := c.evaluate(`[...e2eErrors, ...e2eUncaught]`); errors != "[]" {
+		t.Errorf("console: %s", errors)
+	}
+}
+
 // TestHandlerFindsWhatFollowsFromADelayedWriteInTheBrowser: the handler of the
 // click submits a form whose hidden field shows the text, or reads a signal an
 // effect sets from it.

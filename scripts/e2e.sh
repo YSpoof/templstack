@@ -15,12 +15,17 @@
 # to 127.0.0.1: a page whose runtime was loading then stays without it.
 #
 #   scripts/e2e.sh [go test flags]
+#
+# PKGS limits them to some packages (default: all of the above).
+# $PKGS is split on purpose: it may hold several patterns.
+# shellcheck disable=SC2086
 set -eu
 cd "$(dirname "$0")/.."
+PKGS="${PKGS:-./examples/... ./browser/... ./internal/integration/... ./internal/browsercases/... ./internal/differ/...}"
 
 CAP_MEM=4G CAP_TIMEOUT=600 scripts/capped.sh nice -n 3 \
-	go test -p 4 -tags e2e -run '^$' ./examples/... ./browser/... ./internal/integration/... ./internal/browsercases/... ./internal/differ/... >/dev/null
+	go test -p 4 -tags e2e -run '^$' $PKGS >/dev/null
 
 CAP_MEM=3G CAP_TASKS=1024 CAP_TIMEOUT="${CAP_TIMEOUT:-300}" scripts/capped.sh env -u DBUS_SESSION_BUS_ADDRESS \
 	unshare --map-root-user --net sh -c 'ip link set lo up && exec nice -n 5 "$@"' sh \
-	go test -p 1 -tags e2e -count=1 "$@" ./examples/... ./browser/... ./internal/integration/... ./internal/browsercases/... ./internal/differ/...
+	go test -p 1 -tags e2e -count=1 "$@" $PKGS

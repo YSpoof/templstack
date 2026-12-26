@@ -9,7 +9,7 @@
 import { parentNode, precedes } from "./dom.js";
 import { reportFailure, startPath } from "./handlers.js";
 import { withRun } from "./optimistic.js";
-import { afterBindings, isNotYet, runLimit, sameValue, untracked } from "./reactive.js";
+import { afterBindings, isNotYet, outdated, runLimit, running, sameValue, untracked } from "./reactive.js";
 import { liveEntry, own, payloadScope, reference, resolve } from "./wire.js";
 import { check } from "./wireValues.js";
 import { reportSkipped } from "./signalTable.js";
@@ -34,12 +34,42 @@ const decodePairs = (computeRef, applyRef, text, ctx) => {
   return [resolve(computeRef, payload[0], ctx, scope), resolve(applyRef, payload[1], ctx, scope)];
 };
 
+/**
+ * bound holds, per marker comment, the effect last bound there: { refs,
+ * handOver }. A block that renders again stops the effects of a row whose
+ * captures changed and binds them anew in one go (blockRows.js, rerender.js),
+ * and the morph keeps the comment. handOver() gives what the new effect goes
+ * on from: owed, whether a source of the old one's value changed since its
+ * function was last asked, a change that would be lost with it; seen, the
+ * value the function last saw; the count of its own calls; and under, the
+ * promise of a call still awaited, or null. The comment is matched as the
+ * morph matches it: among rows without a key that shift, an effect may go on
+ * from a neighbour's value, when something that one read changed too.
+ */
+const bound = new WeakMap();
+
+/**
+ * takeOver returns what the effect bound at anchor before hands over to the
+ * one of the references refs bound there now, or null. Only a render of a
+ * block in the browser (live) goes on from it: what a shard's answer or a
+ * page shows is the server's, the start of its effects.
+ */
+const takeOver = (anchor, refs, live) => {
+  const last = bound.get(anchor);
+  bound.delete(anchor);
+  return live && last?.refs === refs ? last.handOver() : null;
+};
+
 export const bindEffect = (anchor, spec, ctx) => {
   const [computeRef, applyRef = ""] = spec.split(" ", 2);
   try {
     check(reference.test(computeRef) && reference.test(applyRef), "the effect needs two references");
     const text = spec.slice(computeRef.length + applyRef.length + 2);
-    const [[compute, computeCaptures], [makeApply, applyCaptures]] = text.startsWith("@") ? liveEntry(ctx, `${computeRef} ${applyRef}`, text).pairs : decodePairs(computeRef, applyRef, text, ctx);
+    const live = text.startsWith("@");
+    const refs = `${computeRef} ${applyRef}`;
+    const last = takeOver(anchor, refs, live);
+    const owed = last?.owed ? last : null;
+    const [[compute, computeCaptures], [makeApply, applyCaptures]] = live ? liveEntry(ctx, refs, text).pairs : decodePairs(computeRef, applyRef, text, ctx);
     // The function's signal captures are its own: their writes are recorded
     // for this effect, from wherever in the function they come (before or
     // after any await). A handler or another effect has its own captures,
@@ -81,11 +111,18 @@ export const bindEffect = (anchor, spec, ctx) => {
     // evaluation throws (browser and server disagree), there is no start
     // value: the first value that computes later counts as a change. An
     // evaluation that throws later changes nothing: latest keeps the last
-    // good value, and the failure is reported by the effect.
-    let first = true;
-    let latest = noStartValue;
-    let seen = noStartValue;
+    // good value, and the failure is reported by the effect. An effect bound
+    // anew that is owed a change (takeOver) has started already: its first
+    // value is compared with the one the function last saw.
+    let first = owed === null;
+    let latest = owed === null ? noStartValue : owed.seen; // a nil value is null
+    let seen = latest;
+    // moved says that something the value expression read changed since the
+    // function was last asked; node is the effect that evaluates it.
+    let moved = !first;
+    let node = null;
     let busy = false;
+    let under = null; // the promise of the call awaited
     // A function that changes the value its effect watches calls itself
     // again. In one update the run limit stops that; an async function's next
     // call comes in a later update, so the effect counts its calls in a row
@@ -96,14 +133,30 @@ export const bindEffect = (anchor, spec, ctx) => {
     // in a row on, the effect is slowed to one call per second, said once,
     // until a call makes no own change. Whatever the guard does, the latest
     // value is always handled: a later call is always scheduled for it.
-    let madeOwnChange = false; // the last call's function changed the watched value
-    let ownCalls = 0;
-    let slowed = false;
-    let lastCallAt = -Infinity;
+    // An effect that is owed a change goes on with the count.
+    let { madeOwnChange, ownCalls, slowed, lastCallAt } = owed ?? { madeOwnChange: false, ownCalls: 0, slowed: false, lastCallAt: -Infinity };
     let timer = null;
-    ctx.owner.onDispose(() => clearTimeout(timer));
+    // Registered before the effect: it is asked before it stops.
+    ctx.owner.onDispose(() => {
+      clearTimeout(timer);
+      if (node !== null && outdated(node)) moved = true;
+    });
     // ui.After finds the effect's timers on each run.
     const timers = timersOf(ctx.owner);
+    /**
+     * wait keeps the function from being called until the call promise is of
+     * settles, this effect's or the one's bound here before, and then calls
+     * it when something changed meanwhile.
+     */
+    const wait = (promise) => {
+      busy = true;
+      under = promise;
+      promise.finally(() => {
+        busy = false;
+        under = null;
+        if (moved || !sameValue(latest, seen)) afterBindings(task);
+      });
+    };
     /**
      * call runs the function once, with the value computed in this update.
      * An async function is not called again until it settles; a change
@@ -111,21 +164,24 @@ export const bindEffect = (anchor, spec, ctx) => {
      * later update.
      */
     const call = () => {
-      if (busy || timer !== null || ctx.owner.disposed || sameValue(latest, seen)) return;
+      if (busy || timer !== null || ctx.owner.disposed) return;
+      moved = false;
+      if (sameValue(latest, seen)) return;
       ownCalls = madeOwnChange ? ownCalls + 1 : 0;
       madeOwnChange = false;
       if (ownCalls < runLimit) slowed = false;
       else {
         if (!slowed) console.error(`templstack: effect ${computeRef} keeps changing the value it watches; slowed to one run per second`);
         slowed = true;
-        const wait = lastCallAt + 1000 - Date.now();
-        if (wait > 0) {
+        const delay = lastCallAt + 1000 - Date.now();
+        if (delay > 0) {
           ownCalls--; // counted again when the call happens
           madeOwnChange = true;
+          moved = true;
           timer = setTimeout(() => {
             timer = null;
             call();
-          }, wait);
+          }, delay);
           return;
         }
       }
@@ -150,11 +206,8 @@ export const bindEffect = (anchor, spec, ctx) => {
         () => console.error(`templstack: effect ${computeRef}: its function has not finished after 30 seconds; the effect stays blocked until it does`),
         30_000,
       );
-      result.finally(() => {
-        clearTimeout(stuck);
-        busy = false;
-        if (!sameValue(latest, seen)) afterBindings(task);
-      });
+      result.finally(() => clearTimeout(stuck));
+      wait(result);
     };
     // The function runs after the bindings of the same update, so it sees
     // the page updated; effects run in document order (their comments').
@@ -163,10 +216,13 @@ export const bindEffect = (anchor, spec, ctx) => {
       before: (other) => precedes(anchor, other.anchor),
       run: call,
     };
+    if (last !== null && last.under !== null) wait(last.under);
     own(
       ctx,
       () => {
+        node = running;
         const isFirst = first;
+        moved = !isFirst;
         // An evaluation that waits for a resource leaves the effect at its
         // start: its first value, from the page or from the answer, is the
         // start value, with no call. One that fails starts it without one.
@@ -180,14 +236,18 @@ export const bindEffect = (anchor, spec, ctx) => {
         const wroteOwn = ownWrite;
         ownWrite = false;
         if (isFirst) seen = latest;
-        else if (!sameValue(latest, seen)) {
+        else {
           // Changed by the function's own writes since the last evaluation.
-          if (wroteOwn) madeOwnChange = true;
+          if (wroteOwn && !sameValue(latest, seen)) madeOwnChange = true;
           afterBindings(task);
         }
       },
       computeRef,
     );
+    bound.set(anchor, {
+      refs,
+      handOver: () => ({ owed: !first && moved, seen, madeOwnChange: madeOwnChange || ownWrite, ownCalls, slowed, lastCallAt, under }),
+    });
   } catch (error) {
     reportSkipped(`templstack: binding ${computeRef} skipped`, error);
   }
