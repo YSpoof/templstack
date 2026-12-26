@@ -34,7 +34,7 @@
 // adds a marked radio button, that one may then be dirty, and count as the
 // visitor's in later answers.
 
-import { bindingOf, isHtml, noteRendered, optionValue, renderedFor } from "./model.js";
+import { bindingOf, choosing, isHtml, noteRendered, optionValue, renderedFor } from "./model.js";
 import { attributeList, call, commentNode, elementNode, get, getAttribute, has, hasAttribute, listen, localName, nodeType, parentNode, removeAttribute, removeChild, set, setAttribute } from "./dom.js";
 
 /**
@@ -100,17 +100,23 @@ const isClean = (option) => {
  * answered holds the options and radio buttons that show though they are dirty
  * because the answer had them shown, or a form gave them back (form.js
  * restoreSensitive), not the visitor: they give way to a later answer as a
- * clean one does. give adds el until event says that the
- * visitor chose in field: input on el's select, click on el, a radio button,
- * also one that shows already. Both come before change, and capture before
- * the field's own handlers: one may render before change fires.
+ * clean one does. It holds them per field, an option's select or the radio
+ * button itself. give adds el until event says that the visitor chose in
+ * field: input on a select, click on a radio button, also one that shows
+ * already. Both come before change, and capture before the field's own
+ * handlers: one may render before change fires. One listener per field, which
+ * reaches none of its options: a select nobody touches may be given ever-new
+ * ones.
  */
-const answered = new WeakSet();
+const answered = new WeakMap();
 export const give = (el, field, event) => {
-  if (answered.has(el)) return;
-  answered.add(el);
-  listen(field, event, () => answered.delete(el), { once: true, capture: true });
+  if (!answered.has(field)) {
+    answered.set(field, new WeakSet());
+    listen(field, event, () => answered.delete(field), { once: true, capture: true });
+  }
+  answered.get(field).add(el);
 };
+const isAnswered = (el, field) => answered.get(field)?.has(el) === true;
 
 /**
  * written holds, per select, the option that last showed as its signal's,
@@ -144,7 +150,7 @@ export const noteWritten = (select, own = true) => {
 const settle = (select, choice) => {
   const marked = optionsIn(select, "option[selected]").at(-1);
   const [shown] = get(select, "selectedOptions");
-  const gone = choice !== undefined && (answered.has(choice) || !call(select, "contains", choice));
+  const gone = choice !== undefined && (isAnswered(choice, select) || !call(select, "contains", choice));
   if (marked === undefined) {
     if (shown === undefined) return;
     if (!gone || isClean(shown)) flash(shown);
@@ -235,7 +241,7 @@ export const showDefault = (select) => {
  */
 export const showsChoice = (select) => {
   const [shown] = get(select, "selectedOptions");
-  return shown !== undefined && !answered.has(shown) && written.get(select) !== shown && !isClean(shown);
+  return shown !== undefined && !isAnswered(shown, select) && written.get(select) !== shown && !isClean(shown);
 };
 
 /**
@@ -262,7 +268,7 @@ const holder = (select) => {
   const before = signalOf(select);
   const held = optionsOf(before.value);
   const twoWay = hasAttribute(select, "data-ts-model");
-  const given = held.length > 0 ? held.includes(choice) : answered.has(choice); // not by the visitor
+  const given = held.length > 0 ? held.includes(choice) : isAnswered(choice, select); // not by the visitor
   defaulted.delete(select);
   return () => {
     if (!signalWrites(select, "value")) {
@@ -391,6 +397,8 @@ const signalSays = (radio, changed) => {
  * asked after: a block's new bindings may have run by then (blockRows.js
  * reshape), and those of a row that is kept do not run again. The visitor's
  * stays only where no signal says otherwise.
+ * A radio button being chosen (model.js choosing) stays checked: what writes
+ * its signal has not read it yet.
  */
 export const settlingRadios = (parent, olds, nodes) => {
   const radiosOf = (list) => list.filter((node) => nodeType(node) === elementNode).flatMap(radiosIn);
@@ -406,12 +414,17 @@ export const settlingRadios = (parent, olds, nodes) => {
   for (const group of groupsOf(root, names)) {
     const [shown, marked] = [shownOf(group), markedOf(group)];
     if (shown === undefined && marked !== undefined) emptied.add(marked);
-    if (shown === undefined || answered.has(shown) || (shown === marked && sameChoice(shown))) continue;
+    if (shown === undefined || isAnswered(shown, shown) || (shown === marked && sameChoice(shown))) continue;
     if (!hasAttribute(shown, "checked") || !isCleanRadio(shown)) own.add(shown);
   }
   const changed = new Set([...radiosOf(olds), ...coming]);
   return () => {
+    const chosen = choosing();
     for (const group of groupsOf(root, names)) {
+      if (group.includes(chosen)) {
+        set(chosen, "checked", true);
+        continue;
+      }
       const pick = group.findLast((radio) => own.has(radio));
       if (group.some((radio) => signalWrites(radio, "checked"))) {
         const says = new Map(group.map((radio) => [radio, signalSays(radio, changed.has(radio))]));
@@ -422,8 +435,8 @@ export const settlingRadios = (parent, olds, nodes) => {
       }
       if (pick !== undefined && !get(pick, "checked")) set(pick, "checked", true);
       const [shown, marked] = [shownOf(group), markedOf(group)];
-      const chosen = shown !== undefined && (own.has(shown) || (!hasAttribute(shown, "checked") && !answered.has(shown)));
-      if (shown === marked || chosen || emptied.has(marked)) continue;
+      const picked = shown !== undefined && (own.has(shown) || (!hasAttribute(shown, "checked") && !isAnswered(shown, shown)));
+      if (shown === marked || picked || emptied.has(marked)) continue;
       if (marked === undefined) set(shown, "checked", false);
       else if (!isCleanRadio(marked)) {
         set(marked, "checked", true);

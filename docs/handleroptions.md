@@ -92,14 +92,50 @@ on.Outside needs an element to be outside of, but a handler of on.Window listens
 on.Keys filters keyboard events (keydown, keyup, keypress), not click
 ```
 
+## The options of Bind
+
 `Bind` takes one option: `Bind(q, Debounce(300*time.Millisecond))` writes the
 signal once the visitor stopped typing for 300 ms, and at once on `change`;
 `Bind(q, Lazy)` writes it on `change` only (leaving the field, Enter). The
 field shows the typing at once; only the signal waits. A pending write is
 made before a handler of the same element runs (an Enter handler reads what
 was typed), before any handler while the field has the focus (a ctrl+s
-shortcut on the window) and before the form's `submit` reaches any handler. A
-changed argument of a shard or a resource sends once the task is over: on one
+shortcut on the window) and before the form's `submit` reaches any handler.
+
+A press on another control takes the focus from the field, so its `change`
+comes with the button still down (for a finger, before the click). A block
+that reads the signal would then move or remove the pressed control and the
+click would be lost, so while the main button, a finger or a pen is down on
+another element (the press of `docs/runtimeevents.md`) the write of a `change`,
+or of a `Debounce` whose delay ends, waits:
+
+- the first handler that runs makes it, and the page and its effects follow
+  before the handler's code: the click's handler reads what was typed, and a
+  hidden field or a signal an `Effect` keeps from it is up to date. Every
+  handler the click had runs, once, also where the block took its button away:
+  such a handler has an element that is no longer in the page, so a reference
+  to it does nothing and its sizes read 0. A checkbox or radio button of the
+  block keeps the choice clicked, unless a signal says otherwise once its
+  handlers ran (a handler that refuses it and has the block render);
+- a click on a link and a form's submission make it before anything else, so a
+  leave guard and a hidden field know what was typed, and so do the end of the
+  page and a control bound to the same signal, whose own value comes last;
+- else the end of the press makes it, a release beside the control included.
+
+It waits a second at most. A click is still lost when the press is longer than
+that, and when a handler runs between the press and the click and the block
+moves the control: the field's own `on.Change` or `on.Blur`, an `on.MouseDown`
+or `on.PointerDown`, one of a pointer's move or a scroll (`on.PointerMove`,
+`on.Scroll`), of a server's event, or a delayed one (`on.Debounce`,
+`on.Throttle`) whose time comes. A block that renders for another reason (a
+timer, a server's event) waits for no press.
+
+What the visitor typed wins over a `Set` of the same signal made while the
+write waits by code no handler starts then: after an `await`, from a live
+update, in a timer (`ui.After`). The text lands after it, within the second,
+and replaces it.
+
+A changed argument of a shard or a resource sends once the task is over: on one
 `change` the binding writes its signal and a handler on the same element, or
 on an ancestor, sets another, and the shard they feed sends ONE request with
 both values; the page and its effects still update after each listener. Two
@@ -128,8 +164,8 @@ There a URL-state write still waiting for the entry left is written into it
 when the page is hidden, while with the Navigation API it is dropped with the
 traversal, as every back or forward drops it: writing it from the traversal's
 `navigate` event would be a navigation of its own, which aborts that event.
-Only the focused field can hold a
-pending write: leaving a field is a `change`, which makes it. They apply to text and
+Only the focused field, or one a press has just left, can hold a pending
+write: leaving a field is a `change`, which makes it. They apply to text and
 number inputs and textareas; a checkbox, radio button or select writes on
 one act, and is refused (`a select writes its signal on each choice; Lazy and
 Debounce apply to text and number fields`).

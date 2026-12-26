@@ -481,6 +481,7 @@ const byPosition = (a, b) => (a.before(b) ? -1 : 1);
  * Whatever throws, a later write queues a flush again.
  */
 const flush = () => {
+  flushing = true;
   try {
     const runs = new Map();
     for (;;) {
@@ -507,7 +508,7 @@ const flush = () => {
       }
     }
   } finally {
-    flushQueued = false;
+    flushing = flushQueued = false;
     for (const fn of [...flushed.splice(0), ...watchers]) {
       try {
         fn();
@@ -517,6 +518,16 @@ const flush = () => {
     }
   }
 };
+
+/**
+ * flushNow runs the update the writes so far wait for, at once, for code that
+ * reads the page next. Within an update, or in an effect's first run, it does
+ * nothing: the update goes on, or comes in its microtask.
+ */
+export const flushNow = () => {
+  if (!flushing && running === null) flush();
+};
+let flushing = false;
 
 /** onUpdate runs fn after each update, for as long as the document lives. */
 const watchers = new Set();

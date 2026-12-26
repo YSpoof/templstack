@@ -22,7 +22,7 @@ import { holdKept, keepReport, keptAcross, leaveKept } from "./keepPage.js";
 import { focusOutside, pageRegion, refocusKept, swapPage, swapRegion } from "./navigateSwap.js";
 import { createRefresh } from "./navigateRefresh.js";
 import { createWritten } from "./navigateWritten.js";
-import { pendingWrites } from "./handlers.js";
+import { flushPending } from "./handlers.js";
 import { inPart } from "./press.js";
 import { regionOf } from "./region.js";
 import { noteKeep, restoreKept } from "./regionState.js";
@@ -323,8 +323,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
       if (shownToken === undefined) shownToken = readToken(document);
       // A field about to go makes its waiting write (Lazy, Debounce) first.
       const part = region?.live ?? null;
-      const focused = asked === null ? null : get(document, "activeElement");
-      if (focused !== null && inPart(part, focused)) pendingWrites.get(focused)?.();
+      if (asked !== null) flushPending(document, (el) => inPart(part, el));
       const live = asked === null ? [] : noteLive(document, asked, move);
       const keep = refresh || region === null ? null : keepOf(address); // the State a render key's change keeps (regionState.js)
       let unmark;

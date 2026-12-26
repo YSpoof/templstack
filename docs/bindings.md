@@ -198,11 +198,12 @@ binding listens for: `input` or `change` after setting `value` on a text input,
 textarea or select; `input` on a number or range input; `change` after setting
 `checked` on a checkbox or radio button; nothing after setting `open` on a
 `<details>`, whose `toggle` the browser fires. With `Lazy` the signal waits for
-`change`; with `Debounce`, `input` writes after the delay and `change` at once.
+`change`; with `Debounce`, `input` writes after the delay and `change` at once
+(both wait for a pointer held on another element, `docs/handleroptions.md`).
 A write from the signal into the field sets the property and dispatches no
 event, and there is no hook for a script to observe it (the runtime events
-`templstack:shard` and `templstack:error`, `docs/reference.md`, do not report
-it): a script that must
+`templstack:shard` and `templstack:error`, `docs/runtimeevents.md`, do not
+report it): a script that must
 reformat after a signal change sees only the changes it is told about, such
 as an application event a handler dispatches with `Dispatch` beside its `Set`
 (`docs/handlers.md`). `browser/test/runtime.model.script.test.mjs` checks each

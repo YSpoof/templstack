@@ -149,7 +149,7 @@ An error page shown by a navigation in place runs no script of its body
 (`docs/navigation.md`), and its layouts stay. A recovery (reset the service
 worker, load the page again) goes in the layout's script, which reads the
 status of the page now on screen from `templstack:navigate`'s
-`detail.status` (`docs/reference.md`, Events). A document load of the error
+`detail.status` (`docs/runtimeevents.md`). A document load of the error
 page runs its scripts as any page's: a script in the error page covers that
 case.
 

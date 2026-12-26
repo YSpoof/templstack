@@ -73,7 +73,7 @@ again when the browser changed them. One listener covers every moment:
 after the first load (`ready`), a navigation in place (`navigate`), a shard's
 answer (`shard`) and the blocks the browser rendered again (`block`: the rows
 added or changed, or the block's top-level elements when more than rows
-rendered; an untouched row is not listed); `docs/reference.md`, Events. For
+rendered; an untouched row is not listed); `docs/runtimeevents.md`. For
 cause `shard` the detail also holds the shard's `name` and `instance`. No
 listed element is inside another, so `setUp(root)` over each visits every
 element once. Load the script with `ui.Script` (`docs/files.md`) and make its setup

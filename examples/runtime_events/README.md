@@ -25,7 +25,7 @@ down: the tick stops, since the script holds the shard's updates while a
 pointer (mouse, pen or finger) is down inside it; release it: the click is
 counted and the waiting update is applied. For a press the runtime does this by
 itself, also without the script: every shard waits for a press inside it or on
-something after it in the document (`docs/reference.md`, Events). Copy the recipe, at the end of `events.js`, for a wait of your own, as a
+something after it in the document (`docs/runtimeevents.md`). Copy the recipe, at the end of `events.js`, for a wait of your own, as a
 gesture or an animation the runtime knows nothing of. On a primary press
 inside the shard (`pointerdown` with `isPrimary`, button 0 and no Ctrl) it
 makes a promise, which every `templstack:beforeshard` of that shard holds
@@ -69,7 +69,8 @@ A click from the keyboard (`e.detail` 0) has no press to protect and passes.
   `browser/e2e/shardhold_e2e_test.go`, which presses the ticker's button
   with a real pointer and runs this `events.js`.
 
-Read `docs/reference.md` (Events, `data-templstack-busy`), `docs/shardstate.md`
-(Scripts and shards) and `docs/serveranswers.md` (Failing with a status). After
+Read `docs/runtimeevents.md`, `docs/reference.md` (`data-templstack-busy`),
+`docs/shardstate.md` (Scripts and shards) and `docs/serveranswers.md` (Failing
+with a status). After
 editing, regenerate:
 `go run ./cmd/templstack generate examples/runtime_events`.

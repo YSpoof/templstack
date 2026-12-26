@@ -158,7 +158,8 @@ export const moveBefore = (parent, node, ref) => {
 };
 
 export const listen = (target, type, listener, options) => call(target, "addEventListener", type, listener, options);
-export const unlisten = (target, type, listener) => call(target, "removeEventListener", type, listener);
+/** unlisten undoes listen: options with the same capture, or the listener stays. */
+export const unlisten = (target, type, listener, options) => call(target, "removeEventListener", type, listener, options);
 
 /**
  * parseUrl returns text resolved against base as a URL, or null when it is

@@ -5,8 +5,8 @@ import { text, toLower, url } from "./expr.js";
 import { setStyle, styleProp } from "./style.js";
 import { attributeList, get, getAttribute, getAttributeNames, hasAttribute, localName, removeAttribute, setAttribute } from "./dom.js";
 import { bind, isIdentity, own, readsKept, reference } from "./wire.js";
-import { handlerTargets, listen } from "./handlers.js";
-import { bindModel, isHtml, writeSelect } from "./model.js";
+import { handlerTargets, isSettling, listen } from "./handlers.js";
+import { bindModel, choosing, isHtml, writeSelect } from "./model.js";
 import { bindTrigger } from "./triggers.js";
 import { bindRef } from "./refs.js";
 import { forgetMark, markCurrent } from "./current.js";
@@ -131,6 +131,9 @@ const formProperties = new Map([
   ["selected", ["option"]],
 ]);
 
+/** isOfChoice reports whether el is box, the one chosen, or a radio button of its group, which one without a name has not. */
+const isOfChoice = (el, box) => el === box || ([el, box].every((one) => getAttribute(one, "type")?.toLowerCase() === "radio" && getAttribute(one, "name")) && getAttribute(el, "name") === getAttribute(box, "name") && get(el, "form") === get(box, "form"));
+
 /**
  * applyAttribute follows the rendering rules of attr in rx/ref/forms.go. On
  * the first run the attribute is left as the server wrote it, but a form
@@ -138,7 +141,10 @@ const formProperties = new Map([
  * agrees with the signal. So is open on details and dialog, which the
  * browser changes on its own and a shard update keeps (morph.js), when its
  * presence differs from the value. A select has rules of its own
- * (writeSelect).
+ * (writeSelect). While a box is chosen (model.js choosing), checked follows
+ * the attribute once the click is over; the first run in the render before
+ * the click's handlers (handlers.js isSettling) leaves the choice as it is:
+ * no handler took it back yet.
  */
 const applyAttribute = (el, name, value, first) => {
   let next = null;
@@ -162,6 +168,9 @@ const applyAttribute = (el, name, value, first) => {
   // the end.
   const live = name === "value" ? (next ?? "") : next !== null;
   if (localName(el) === "select") writeSelect(el, live);
+  else if (name === "checked" && choosing() !== null) {
+    if (!first || !isSettling() || !isOfChoice(el, choosing())) setTimeout(() => (el.checked = hasAttribute(el, "checked")), 0);
+  }
   else if (el[name] !== live) el[name] = live;
 };
 

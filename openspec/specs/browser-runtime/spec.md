@@ -1020,8 +1020,11 @@ reference.
 ### Requirement: Pending field writes
 A two-way binding with `lazy` SHALL write the signal on `change` only; one
 with `debounce:N` SHALL write it N milliseconds after the last `input` and
-at once on `change`. A pending write SHALL be made before a handler of the
-same element runs, before any handler while the field has the focus, and
+at once on `change`; the write of
+a `change`, and of a delay that ends, waits for a press held on another
+element (capability `client-reactivity`, "Debounced and lazy fields"). A
+pending write SHALL be made before a handler of the same element runs, before
+any handler while the field has the focus or the write waits for a press, and
 before the form's `submit` reaches any handler. Each
 listener of an event SHALL be a turn of its own: on one `change` the binding
 writes its signal and the page updates, then a handler on the same element
@@ -2854,11 +2857,13 @@ error that names the zero shard, never a nil dereference.
 A navigation in place SHALL make the waiting write (`lazy`, `debounce:N`) of
 the focused field when it begins, before the page's part leaves, so the
 effects of the leaving page see what was typed, also when no `blur`
-happens (a `ui.Go` from a timer). A back or forward SHALL make it first too,
+happens (a `ui.Go` from a timer). It SHALL make a write that waits for a press
+(capability `client-reactivity`, "Debounced and lazy fields") likewise. A back or forward SHALL make it first too,
 for the effects of the state left, then drop the URL-state write those effects
 cause, and show the entry reached as it was (capability `url-state`,
-requirement "Pending writes and navigation"). Only the focused field can hold
-a waiting write: a field that lost the focus got `change`, which made it.
+requirement "Pending writes and navigation"). Only the focused field, or one a press has
+just left, can hold a waiting write: leaving a field is a `change`, which makes
+it.
 
 #### Scenario: Navigation inside a debounce
 - **WHEN** a debounced field has the focus and typed text, and a link to another page of the same layout is followed before the wait ends
@@ -2867,6 +2872,10 @@ a waiting write: a field that lost the focus got `change`, which made it.
 #### Scenario: Back inside a debounce
 - **WHEN** a debounced field has the focus and typed text, and the visitor goes back within URL state before the wait ends
 - **THEN** the effect that saves the field is called once with the typed text, then with the entry's value, and nothing is saved late (`browser/test/navigate.waitingWrite.test.mjs`: `history, debounce:300: back with typed text waiting shows the entry reached as it was; the typed text reaches the effects first`, and `api, debounce:300: ...`)
+
+#### Scenario: Navigation while a write waits for a press
+- **WHEN** a field bound with `Lazy` or `Debounce` lost the focus to a press, its write waits, and the page is navigated in place
+- **THEN** the effects of the page left see the typed text once, before the swap, and not again (`browser` `navigate.waitingWritePress.test.mjs`: `history, lazy: a navigation in place makes the write that waits for a press, once`, `history, debounce:300: ...`, `api, lazy: ...`, `api, debounce:300: ...`)
 
 ### Requirement: Copying an element's text in the browser
 `ui.CopyTextOf(ref)` SHALL write to the clipboard, as `ui.CopyText` writes a
@@ -3406,10 +3415,10 @@ An update that runs in a view transition SHALL wait for a press held as its answ
 
 An answer equal to the last one the instance received and a 204 SHALL NOT wait, and no answer SHALL wait for a press whose pressed element has left the page when the answer looks for one. A navigation, a region swap and a refresh of the page SHALL NOT wait for a press on this account; the render after a write of a render key waits by its own requirement (capability `url-state`, "A render waits for what is under way in the part it replaces").
 
-Not covered: a block that renders again in the browser during the press; a shard that comes entirely after the pressed element and still moves it through layout; a shard in a shadow tree, for a press outside that tree; a press inside an `iframe`, which the page is not told of. A key typed while the button is really held ends the press, Caps Lock and a key of an input method included, so the answer may be applied under the pointer and that press's click be lost. A custom slider, a resize handle or a repeating button that feeds a shard containing it or before it shows nothing new until the release or 10 seconds after the press began. A held answer keeps its live-request slot, so frames for other shards may be delayed until the press ends.
+Not covered: a block that renders again during the press for another reason than the delayed write (`Lazy`, `Debounce`) of the field the press left, because a handler ran before the click, or because the press outlasted the 1 second that write waits (capability `client-reactivity`, "Debounced and lazy fields"); a shard that comes entirely after the pressed element and still moves it through layout; a shard in a shadow tree, for a press outside that tree; a press inside an `iframe`, which the page is not told of. A key typed while the button is really held ends the press, Caps Lock and a key of an input method included, so the answer may be applied under the pointer and that press's click be lost. A custom slider, a resize handle or a repeating button that feeds a shard containing it or before it shows nothing new until the release or 10 seconds after the press began. A held answer keeps its live-request slot, so frames for other shards may be delayed until the press ends.
 
 #### Scenario: A taller answer under the pressed button
-- **WHEN** a number is typed into a field that feeds its shard, a button below it is pressed, and the answer, taller above the button, arrives while the button is down
+- **WHEN** a button below a shard is pressed, the shard's argument is then given a number through a field bound without a delay, and the answer, taller above the button, arrives while the button is down
 - **THEN** nothing of the shard changes while it is down, and on the release the button's handler runs once, the click before `templstack:shard`, and the answer is applied (`browser/e2e` `TestShardAnswerWaitsForAPressInTheBrowser`, case `moved`; `browser` `runtime.shardhold.press.test.mjs`, "the answer waits, pending, for the release of a press inside the shard, and comes after its click")
 
 #### Scenario: An answer that removes the pressed button

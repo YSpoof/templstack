@@ -12,7 +12,7 @@
 
 import { onWork, workOf } from "./busy.js";
 import { placeOf, shownBy } from "./carryView.js";
-import { call, get, getAttribute, has, listen, localName, parentNode } from "./dom.js";
+import { call, get, getAttribute, has, listen, localName, parentNode, unlisten } from "./dom.js";
 import { edited, lagsBehind, takesTyping, typeOf, unread } from "./entered.js";
 import { trueGuard } from "./guard.js";
 import { keepAttribute, keepsWhole, keyOf } from "./keep.js";
@@ -138,7 +138,7 @@ export const createHold = (document, dev, choosing, retry) => {
     const { promise, resolve } = Promise.withResolvers();
     const done = () => {
       clearTimeout(timer);
-      for (const type of types) call(document, "removeEventListener", type, done, { capture: true });
+      for (const type of types) unlisten(document, type, done, { capture: true });
       resolve();
     };
     const timer = setTimeout(done, ms);

@@ -133,6 +133,7 @@ func openPress(t *testing.T, page, name string, edit *strings.Replacer) (c *cdp,
 		fmt.Fprint(w, `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Press</title><script>`+recorder+`</script>`+
 			`<script type="module" src="`+ui.AssetsPath+`runtime.js" data-templstack-token="`+pressToken+`" data-templstack-build="press1"></script></head><body>`+before+
 			`<div id="panel"><!--ts# `+pressToken+` e2ePress.panel 1 [[0,"i","0"]]-->`+pressContent(pressToken, page, 0)+`<!--/ts# `+pressToken+`--></div>`+after+
+			`<input id="feed" type="number" value="0" hidden data-ts-model="`+html.EscapeString(pressToken+` [[0,"i","0"]]`)+`">`+
 			`<p id="signal"><!--ts$ `+pressToken+` `+pressKey+`.1 [[1,"b",false]]-->false<!--/ts$ `+pressToken+`--></p>`+
 			`<script>`+pressRecorder+`</script></body></html>`)
 	})
@@ -188,15 +189,15 @@ func (c *cdp) mouse(kind string, at pressPoint) {
 	c.call("Input.dispatchMouseEvent", map[string]any{"type": kind, "x": at.X, "y": at.Y, "button": "left", "buttons": buttons, "clickCount": 1})
 }
 
-// typeAndPress types value into the number field and presses #press: the
-// field loses the focus and its write leaves at once, and the answer lands
-// with the button down.
+// typeAndPress presses #press and gives the shard's argument value through
+// #feed, a field without a delay, so the answer lands with the button down:
+// what #field, which has one, got would wait for the press
+// (pressWrite_e2e_test.go).
 func (c *cdp) typeAndPress(value string) pressPoint {
 	c.t.Helper()
-	c.evaluate(`(() => { const field = document.querySelector("#field"); field.focus(); field.select(); })()`)
-	c.call("Input.insertText", map[string]any{"text": value})
 	at := c.pressPoint()
 	c.mouse("mousePressed", at)
+	c.evaluate(`(() => { const feed = document.querySelector("#feed"); feed.value = "` + value + `"; feed.dispatchEvent(new Event("input", { bubbles: true })); })()`)
 	c.until("the answer while the button is down", `e2ePress.log.includes("before")`)
 	return at
 }

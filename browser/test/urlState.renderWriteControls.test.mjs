@@ -7,6 +7,7 @@
 // (renderWriteRecord.mjs).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { leaveByPress } from "./fakePress.mjs";
 import { queryWriteDelay, queryWriteGap } from "../urlState.js";
 import { h, on } from "./fakeDom.mjs";
 import { settle } from "./navigateRegionFake.mjs";
@@ -140,5 +141,19 @@ for (const driver of ["history", "api"]) {
     assert.deepEqual([s.now(), s.signal("q").value(), s.at("own") === old, s.at("own").value, s.doc.activeElement === s.at("own")], [["/a?page=2", "2", "2"], "abc", false, "abc", true]);
     await s.wait(queryWriteGap);
     assert.deepEqual([s.address(), s.paths(), s.at("own").value], ["/a?page=2&q=abc", ["/a?page=2", "/a?page=2&q=abc"], "abc"]);
+  });
+
+  test(`${driver}: a Lazy field a press left makes its write before another key's render takes it away`, async (t) => {
+    const lazy = { nodes: (params) => [h("input", { id: "own", value: params.get("q") ?? "", "data-ts-model": '[["0:5"]] lazy' })] };
+    const s = await openRecord(t, driver, { draft: "", guarded: false, page: lazy });
+    s.at("own").focus();
+    leaveByPress(s.doc, s.at("own"), "abc", s.doc.querySelector("h1"));
+    s.typed("page", 2n);
+    await s.wait(queryWriteDelay);
+    assert.deepEqual([s.signal("q").value(), s.at("own").value], ["", "abc"], "both wait for the press");
+    s.doc.dispatchEvent({ type: "pointerup", target: s.doc.querySelector("h1"), pointerId: 1, pointerType: "mouse" });
+    await s.wait(queryWriteDelay);
+    await s.wait(queryWriteGap);
+    assert.deepEqual([s.signal("q").value(), s.at("own").value, s.address()], ["abc", "abc", "/a?page=2&q=abc"]);
   });
 }

@@ -11,10 +11,11 @@ import { decodeSignal, liveEntry, own, signalInfo } from "./wire.js";
 import { check, decodeValue, isScalarType } from "./wireValues.js";
 import { isReference, reportSkipped, tableEntry } from "./signalTable.js";
 import { clearLayers, hasLayers, untracked } from "./reactive.js";
-import { listenOwned, pendingWrites } from "./handlers.js";
+import { clickedAsFound, flushHeld, flushParked, held, isAsFound, listenOwned, pendingWrites, release, ripen, unpark } from "./handlers.js";
 import { fieldTarget, keyedTarget } from "./keyedModel.js";
 import { parseModelOptions } from "./options.js";
-import { takesTyping } from "./entered.js";
+import { checked, takesTyping, typeOf } from "./entered.js";
+import { watchPress } from "./press.js";
 import { byBinding, correcting, duringEvent } from "./writer.js";
 import { noteWritten, showDefault, showsChoice } from "./morphChoice.js";
 
@@ -51,9 +52,16 @@ const input = (s, value, el) => {
 
 /**
  * setValue writes value into s, as its field el (writer.js), and leaves its
- * layers: a click that may still be cancelled.
+ * layers: a click that may still be cancelled. A write of s that waits for
+ * el's press is older, and made first.
  */
-const setValue = (s, value, el) => byBinding(el, () => s.set(value));
+const setValue = (s, value, el) => {
+  flushOf(s, el);
+  byBinding(el, () => s.set(value));
+};
+
+/** flushOf makes the writes of the signal of s that wait for a press (ripen), on el's page. */
+const flushOf = (s, el) => flushParked(ownerDocument(el), (field) => boundTo.get(field)?.root === layered(s));
 
 /**
  * clicking counts, per signal, the clicks on its checkboxes and radios whose
@@ -62,16 +70,6 @@ const setValue = (s, value, el) => byBinding(el, () => s.set(value));
  */
 const clicking = new WeakMap();
 const followers = new WeakMap();
-
-/**
- * held holds, per field with a waiting write (Lazy, Debounce), { make,
- * timer, event }: make, the write of its binding, the debounce's timer and
- * the event it waits since, as whose write it is made (writer.js). The
- * field shows what is typed, whatever the signal shows meanwhile (a layer
- * that ends). A new binding of the field to the same target takes the write
- * over (claimTarget, listenWrites).
- */
-const held = new WeakMap();
 
 /**
  * boundTo holds, per field, the target of its latest binding: { root, id,
@@ -108,9 +106,7 @@ const claimTarget = (el, { root, id }, rendered) => {
   const before = boundTo.get(el);
   boundTo.set(el, { root, id, rendered });
   const waiting = held.get(el);
-  if (waiting === undefined || (before?.root === root && before.id === id)) return;
-  clearTimeout(waiting.timer);
-  held.delete(el);
+  if (waiting !== undefined && (before?.root !== root || before.id !== id)) release(el, waiting);
 };
 
 /** shows adds write to the followers of s while ctx's owner lives. */
@@ -121,14 +117,26 @@ const shows = (s, write, ctx) => {
 };
 
 /**
+ * choosing returns the checkbox or radio button whose click made the writes
+ * that waited for it (handlers.js clickedAsFound), or null. The render that
+ * follows comes before its choice is read, by its binding or a handler of its
+ * change: what is checked stays as the click left it until that is over.
+ */
+export const choosing = () => {
+  const clicked = clickedAsFound();
+  return clicked !== null && checked.has(typeOf(clicked)) ? clicked : null;
+};
+
+/**
  * follow makes the field's property name show show(value) whenever the
  * signal changes, written only when it differs. While a click on a field of
  * the signal is under way the fields are left alone: the browser may still
- * put the click back. With corrects the control may change what it is given
- * (a range input moves a value into min and max, and the empty text becomes
- * its default): the signal follows what the control shows, unless it shows a
- * guess (add-optimistic); the run this causes finds the text equal. A
- * select has rules of its own (writeSelect).
+ * put the click back; so are the boxes a render binds while one is chosen
+ * (choosing), until the click is over. With corrects the
+ * control may change what it is given (a range input moves a value into min
+ * and max, and the empty text becomes its default): the signal follows what
+ * the control shows, unless it shows a guess (add-optimistic); the run this
+ * causes finds the text equal. A select has rules of its own (writeSelect).
  */
 const follow = (el, name, s, ctx, show, corrects = false) => {
   const write = () => {
@@ -145,7 +153,9 @@ const follow = (el, name, s, ctx, show, corrects = false) => {
   shows(s, write, ctx);
   own(ctx, () => {
     s.get();
-    if (!clicking.get(s)) write();
+    if (clicking.get(s)) return;
+    if (name !== "checked" || choosing() === null) write();
+    else setTimeout(() => ctx.owner.disposed || clicking.get(s) || write(), 0); // afterClick writes it then
   }, "data-ts-model");
 };
 
@@ -184,24 +194,12 @@ export const writeSelect = (el, value) => {
 export const optionValue = (option) => getAttribute(option, "value") ?? get(option, "textContent").split(/[\t\n\f\r ]+/).filter((part) => part !== "").join(" ");
 
 /**
- * flushHeld makes the waiting write of the field el, if it holds one, and
- * reports whether it did.
- */
-const flushHeld = (el) => {
-  const waiting = held.get(el);
-  if (waiting === undefined) return false;
-  held.delete(el);
-  clearTimeout(waiting.timer);
-  duringEvent(waiting.event, () => waiting.make());
-  return true;
-};
-
-/**
  * listenWrites runs write, which sets the signal from the field's text (or
  * the text it is given), on events.
  * With options the write on input waits: lazy until change, debounce until
  * the delay after the last input. A waiting write is made at once by
- * change, before a handler of el runs (pendingWrites) and in the capture phase of the submit of the
+ * change, but for a press elsewhere (ripen), before a handler of el runs
+ * (pendingWrites) and in the capture phase of the submit of the
  * field's form, before any submit handler. The field shows what is typed
  * meanwhile. A shard or block rendered again disposes its content before
  * the morph keeps the field: the field's new binding to the same target
@@ -215,14 +213,13 @@ const listenWrites = (el, ctx, write, events, options) => {
     listenOwned(el, events, () => write(), ctx.owner);
     return;
   }
+  watchPress(ownerDocument(el));
   const hold = (event) => {
     const waiting = held.get(el) ?? { timer: undefined };
-    waiting.make = write;
-    waiting.event = event ?? waiting.event;
-    held.set(el, waiting);
+    held.set(el, Object.assign(waiting, { make: write, event }));
     return waiting;
   };
-  if (held.has(el)) hold();
+  if (held.has(el)) held.get(el).make = write;
   const flush = () => flushHeld(el);
   pendingWrites.set(el, flush);
   ctx.owner.onDispose(() => {
@@ -235,21 +232,19 @@ const listenWrites = (el, ctx, write, events, options) => {
     const typed = el.value;
     queueMicrotask(() => {
       if (waiting.make !== write) return;
-      if (held.get(el) === waiting) held.delete(el);
-      clearTimeout(waiting.timer);
+      release(el, waiting);
       duringEvent(waiting.event, () => write(typed));
     });
   });
   listenOwned(el, ["input"], (event) => {
     const waiting = hold(event);
-    if (options.debounce) {
-      clearTimeout(waiting.timer);
-      waiting.timer = setTimeout(flush, options.debounce);
-    }
+    unpark(el); // typed on: it waits anew
+    clearTimeout(waiting.timer);
+    if (options.debounce) waiting.timer = setTimeout(() => ripen(el), options.debounce);
   }, ctx.owner);
   listenOwned(el, ["change"], (event) => {
     hold(event);
-    flush();
+    ripen(el);
   }, ctx.owner);
   const form = formOf(el);
   if (form) listenOwned(form, ["submit"], flush, ctx.owner, { capture: true });
@@ -297,7 +292,9 @@ const textModel = (el, s, ctx, options) => {
  * sees the clicked value, which is about to be put back.
  *
  * When the field's owner is disposed before that task, the click ends at
- * once and writes nothing into the signal: its part of the page is gone.
+ * once and writes nothing into the signal: its part of the page is gone. Not
+ * by the render of the writes that waited for the click (isAsFound), which
+ * leaves the click its outcome.
  *
  * A click ends the signal's optimistic layers only once it sticks: until
  * then it writes the value and the guess still shows (a click handler reads
@@ -306,7 +303,8 @@ const textModel = (el, s, ctx, options) => {
  * update(put, changed) writes the field's state with put(s, value, el);
  * changed is true for a change event.
  */
-const afterClick = (s, update, owner) => (event) => {
+const afterClick = (el, s, update, owner) => (event) => {
+  flushOf(s, el);
   /**
    * The value before the click: a cancelled click on a radio of a group
    * where none was checked leaves no radio to say so.
@@ -332,6 +330,7 @@ const afterClick = (s, update, owner) => (event) => {
     for (const write of followers.get(s) ?? []) write();
   }, 0);
   const stop = owner.onDispose(() => {
+    if (isAsFound(event)) return;
     clearTimeout(timer);
     clicking.set(s, clicking.get(s) - 1);
     for (const write of followers.get(s) ?? []) write();
@@ -341,7 +340,7 @@ const afterClick = (s, update, owner) => (event) => {
 const checkboxModel = (el, s, ctx) => {
   follow(el, "checked", s, ctx, (v) => v);
   const update = (put) => put(s, el.checked === true, el);
-  listenOwned(el, ["click", "change"], afterClick(s, update, ctx.owner), ctx.owner);
+  listenOwned(el, ["click", "change"], afterClick(el, s, update, ctx.owner), ctx.owner);
   return () => update(input);
 };
 
@@ -398,7 +397,7 @@ const radioModel = (value) => (el, s, ctx) => {
     }
     if (none && changed) put(s, "", el);
   };
-  listenOwned(el, ["click", "change"], afterClick(s, update, ctx.owner), ctx.owner);
+  listenOwned(el, ["click", "change"], afterClick(el, s, update, ctx.owner), ctx.owner);
   return () => update(input);
 };
 

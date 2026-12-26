@@ -381,6 +381,7 @@
       "wireValues.js",
       "live.js",
       "options.js",
+      "press.js",
       "optimistic.js",
       "device.js",
       "reactive.js",
@@ -478,6 +479,7 @@
       "keyedModel.js",
       "options.js",
       "entered.js",
+      "press.js",
       "writer.js",
       "morphChoice.js"
     ],

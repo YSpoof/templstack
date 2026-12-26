@@ -3,6 +3,7 @@
 // limits, a full storage and the memory fallback.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { leaveByPress } from "./fakePress.mjs";
 import { readFileSync } from "node:fs";
 import { bound, h, makeDocument, withWindow } from "./fakeDom.mjs";
 import { start } from "./testStart.mjs";
@@ -176,9 +177,9 @@ test("records are kept for one visitor", (t) => {
 // Finding 3 of the review: a field bound with Lazy or Debounce whose write
 // still waits (the visitor typed and pressed Back at once) is written before
 // the store, as a handler makes it first.
-test("the focused field's waiting write is made before the store", (t) => {
+test("the waiting write of the focused field, or of one a press left, is made before the store", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  for (const options of ["lazy", "debounce:300"]) {
+  for (const [options, pressed] of [["lazy", false], ["debounce:300", false], ["lazy", true], ["debounce:300", true]]) {
     const field = h("textarea", { "data-ts-model": `${JSON.stringify([[0, "t", "", ["s", "draft"]]])} ${options}` });
     const doc = makeDocument(h("html", {}, h("body", {}, h("p", snap(0, "t", "", "draft")), field)));
     const window = withWindow(doc, "https://site.test/edit?id=3");
@@ -186,9 +187,10 @@ test("the focused field's waiting write is made before the store", (t) => {
     Object.defineProperty(window, "sessionStorage", { get: () => storage, configurable: true });
     start(doc, { a: [[(s) => s.get(), "s"]] });
     field.focus();
-    field.typeInto("typed", 5);
+    if (pressed) leaveByPress(doc, field, "typed", doc.querySelector("p"));
+    else field.typeInto("typed", 5);
     storeSnapshot(doc, "k1", new URL("https://site.test/edit?id=3"), "b1", "v1");
-    assert.deepEqual(JSON.parse(storage.getItem("templstack:snapshot:k1")).values.draft, ["t", "typed"], options);
+    assert.deepEqual(JSON.parse(storage.getItem("templstack:snapshot:k1")).values.draft, ["t", "typed"], `${options}, pressed ${pressed}`);
   }
 });
 

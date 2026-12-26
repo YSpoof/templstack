@@ -42,12 +42,14 @@ addEventListener("unhandledrejection", (e) => differErrors.push(String(e.reason)
 //   - differ.settleInput() settles after an interaction: also not before
 //     the runtime wrote the URL state the interaction changed, which it
 //     does queryWriteDelay ms after the change (urlState.js), with a margin.
-//   - differ.installed() resolves once navigateView.js was fetched, after
-//     10 seconds at the latest, to whether it was.
+//   - differ.installed() resolves once the runtime made its view navigation
+//     (navigateView.js viewsOf), after 10 seconds at the latest, to whether
+//     it did.
 //   - differ.viewLoaded(name) resolves once the view module name (pages.js
-//     views) was fetched, at once when it was already (a link of the page
-//     to its route loads it when the view navigation is made), after 5
-//     seconds at the latest, to whether it was.
+//     views) of the page followed last was fetched (a link of the page to its
+//     route loads it when the view navigation is made), after 5 seconds at the
+//     latest, and it and its code module are loaded, after 5 more at the
+//     latest, to whether they were.
 //   - differ.markKept() remembers the document's elements with
 //     data-templstack-keep, to tell after a navigation which stayed the
 //     same node (keepPage.js).
@@ -100,6 +102,7 @@ const driverScript = `globalThis.differ = (() => {
     return promise;
   };
 
+  let followed = null; // the address of the last link follow clicked
   const follow = async (path) => {
     let link = [...document.querySelectorAll("a[href]")].find((a) => a.getAttribute("href") === path);
     const added = link === undefined;
@@ -109,6 +112,7 @@ const driverScript = `globalThis.differ = (() => {
       link.textContent = "differ";
       document.body.append(link);
     }
+    followed = link.href;
     const seen = await navigated(() => link.click());
     if (added) link.remove();
     return { ...seen, added };
@@ -132,28 +136,19 @@ const driverScript = `globalThis.differ = (() => {
     await settle(delay + 200);
   };
 
-  const installed = async () => {
-    for (let i = 0; i < 400; i++) {
-      if (performance.getEntriesByType("resource").some((e) => e.name.endsWith("/navigateView.js") && e.responseEnd > 0)) {
-        await wait(200); // its import and the views it creates
-        return true;
-      }
-      await wait(25);
-    }
-    return false;
-  };
+  // settles resolves to whether promise is fulfilled within ms.
+  const settles = (promise, ms) => Promise.race([promise.then(() => true, () => false), wait(ms).then(() => false)]);
+
+  // views resolves to the view navigation once the runtime made it.
+  const views = async () => (await import(new URL("navigateView.js", runtimeSrc()).href)).viewsOf(document);
+
+  const installed = () => settles(views(), 10000);
 
   const viewLoaded = async (name) => {
     const fetched = () => performance.getEntriesByType("resource").some((e) => e.name.endsWith("/" + name) && e.responseEnd > 0);
-    if (fetched()) return true;
-    for (let i = 0; i < 200; i++) {
-      await wait(25);
-      if (fetched()) {
-        await wait(200); // its code module and checks
-        return true;
-      }
-    }
-    return false;
+    for (let i = 0; i < 200 && !fetched(); i++) await wait(25);
+    // Asked for by the navigation, not by loadModule, which joins its load.
+    return fetched() && settles(views().then((v) => v.loadModule(new URL(followed))), 5000);
   };
 
   let seenKept = new WeakSet();

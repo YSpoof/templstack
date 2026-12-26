@@ -157,15 +157,16 @@ export class Node {
   addEventListener(type, listener, options) {
     const once = options?.once === true;
     const list = this.#listeners.get(type) ?? [];
-    list.push({ listener, once });
+    list.push({ listener, once, capture: captures(options) });
     this.#listeners.set(type, list);
   }
 
-  removeEventListener(type, listener) {
+  /** removeEventListener takes off a listener added with the same capture, as browsers do. */
+  removeEventListener(type, listener, options) {
     const list = this.#listeners.get(type) ?? [];
     this.#listeners.set(
       type,
-      list.filter((l) => l.listener !== listener),
+      list.filter((l) => l.listener !== listener || l.capture !== captures(options)),
     );
   }
 
@@ -280,6 +281,9 @@ export class Node {
     return event;
   }
 }
+
+/** captures reads the capture flag of a listener's options, an object or the flag itself. */
+const captures = (options) => options === true || options?.capture === true;
 
 /**
  * checkpoint resolves once the microtasks queued before it, and those they

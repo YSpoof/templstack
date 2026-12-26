@@ -10,7 +10,7 @@
 // records stay.
 
 import { get, has } from "./dom.js";
-import { pendingWrites } from "./handlers.js";
+import { flushPending } from "./handlers.js";
 import { sameValue } from "./reactive.js";
 import { reportOnce, settledOf, stateSignals } from "./urlState.js";
 import { decodeValue, encodeValue, parseValueType } from "./wireValues.js";
@@ -216,7 +216,7 @@ const rendersWith = (coming, key, { typeText }, value) => {
  */
 export const storeSnapshot = (document, entryKey, url, build, visitor, stays = false) => {
   if (visitor === unknownVisitor) return;
-  if (!stays && has(document, "activeElement")) pendingWrites.get(get(document, "activeElement"))?.();
+  if (!stays) flushPending(document);
   const window = get(document, "defaultView");
   try {
     storeIn(storageOf(window), document, entryKey, url, build, visitor);

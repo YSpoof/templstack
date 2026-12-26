@@ -1,7 +1,8 @@
 // The press a pointer holds on the page, one per document. What would replace
 // a part of the page under it waits for its end, so the click is not lost: a
 // shard's answer (shardHold.js) and the render after a write of a render key
-// (renderHold.js).
+// (renderHold.js). So does the write of the field the press took the focus
+// from, whose readers may move what is pressed (model.js).
 //
 // A press starts on a primary pointerdown of the main button, without Ctrl,
 // which opens a menu on macOS. It ends as its pointer goes up or is cancelled,
@@ -11,7 +12,7 @@
 // a key closes the list with nothing chosen. So a press also ends as a key
 // goes down, and as its pointer moves without a button.
 
-import { call, get, has, listen, precedes } from "./dom.js";
+import { call, get, has, listen, ownerDocument, precedes } from "./dom.js";
 
 /** pressLimit bounds a press, whose end may never be told, in ms. */
 const pressLimit = 10_000;
@@ -140,12 +141,17 @@ export const watchPress = (document) => {
 };
 
 /**
- * pressEnds returns a promise of the end of the press held on something in
- * part (inPart) of document, null for none. One on an element that left the
- * page holds nothing: its click is lost already.
+ * endOf returns a promise of the end of the press held on an element of
+ * document that counts accepts, null for none. One on an element that left
+ * the page holds nothing: its click is lost already.
  */
-export const pressEnds = (document, part) => {
+const endOf = (document, counts) => {
   const press = watched.get(document)?.press ?? null;
-  if (press === null || get(press.el, "isConnected") !== true || !isUnder(part, press.el) || !press.holds()) return null;
-  return press.ended;
+  return press !== null && get(press.el, "isConnected") === true && counts(press.el) && press.holds() ? press.ended : null;
 };
+
+/** pressEnds is endOf for a press held on something in part (inPart) of document. */
+export const pressEnds = (document, part) => endOf(document, (el) => isUnder(part, el));
+
+/** pressElsewhere is endOf for a press held on another element than field. */
+export const pressElsewhere = (field) => endOf(ownerDocument(field), (el) => el !== field);

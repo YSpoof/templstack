@@ -92,7 +92,8 @@ Experimental. What works, each with its guide and its example
 - The leave event, `on.Leave`: `docs/leaving.md`, `docs/triggers.md`;
   `leave`.
 - Runtime events for the page's own scripts (`templstack:ready` among them), and the busy mark:
-  `docs/shardstate.md`, `docs/serveranswers.md`, `docs/reference.md`; `runtime_events`.
+  `docs/runtimeevents.md`, `docs/shardstate.md`, `docs/serveranswers.md`,
+  `docs/reference.md`; `runtime_events`.
 - State in the address (`Query`, `QueryFlag`) and state kept with a history
   entry (`Snapshot`): `docs/urlstate.md`, `docs/navigation.md`,
   `docs/reactivity.md`; `url_state`, `snapshots`.
@@ -252,6 +253,8 @@ own (`unshare`).
   from any goroutine; refreshing the page in place.
 - `docs/serverevents.md`: events the server sends to the open pages, over
   their live connection.
+- `docs/runtimeevents.md`: the events the runtime dispatches for the page's own
+  scripts, and how to hold a shard's update.
 - `docs/functions.md`, `docs/values.md`, `docs/refs.md`, `docs/triggers.md`:
   functions in expressions; the values they compute with; element
   references; handlers for what is not an event.

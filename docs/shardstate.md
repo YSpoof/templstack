@@ -182,7 +182,7 @@ for a shard its `detail` is `{ cause: "shard", elements, name, instance }`.
 The event of the shard alone is `templstack:shard` on `document`, fired after
 each update with `detail: { name, instance, elements }`; `templstack:navigate`
 tells of a page shown in place, with its `swap` and `refresh`
-(`docs/reference.md`, `examples/runtime_events`). `elements` holds the
+(`docs/runtimeevents.md`, `examples/runtime_events`). `elements` holds the
 shard's top-level elements on the page, after the update (a shard has no
 element of its own around its content): set up inside them instead of
 searching the whole document. Make the setup idempotent: an element kept by the
@@ -191,13 +191,13 @@ listeners. An update resets the text, classes, styles and attributes a script
 wrote on a kept element to the answer's; `Keep` (below) protects the
 attributes it names, or the whole element. `templstack:beforeshard` fires before
 the update, and `e.detail.hold(promise)` makes it wait, for a script that must
-finish first (`docs/reference.md`, `examples/runtime_events`). No script is
+finish first (`docs/runtimeevents.md`, `examples/runtime_events`). No script is
 needed for a press: while the visitor holds a pointer down on something inside
 the shard, or after it in the document, the update waits for the release and
 its click, 5 seconds at most. A key, but for a modifier alone, ends that wait
 too.
 An update in a view transition does not wait for a press that begins between
-the answer's arrival and the update (`docs/reference.md`, Events).
+the answer's arrival and the update (`docs/runtimeevents.md`).
 
 ```js
 // setUp draws the charts inside root (an element, or the document) that are

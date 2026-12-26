@@ -159,6 +159,8 @@ func TestSlashEarlyPressLoadsTheView(t *testing.T) {
 	}
 	open()
 	c.waitFor(`performance.getEntriesByType("resource").some((e) => e.name.includes("/view-"))`)
+	// The early click asked for the module: once it is loaded, not only fetched.
+	c.evaluate(views + `.then((v) => v.loadModule(new URL("/posts/", location.href))).then(() => true)`)
 	c.evaluate(`history.back()`)
 	c.waitFor(`document.querySelector("h1")?.textContent === "Home"`)
 	c.sleep(500 * time.Millisecond) // a region that animates takes no clicks

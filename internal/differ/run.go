@@ -103,7 +103,7 @@ func runPage(c *cdp, mode, start, target, view string) (o outcome) {
 		step("view module", `differ.viewLoaded(`+strconv.Quote(view)+`)`, &loaded)
 		o.steps = append(o.steps, fmt.Sprintf("view module %s loaded %v", view, loaded))
 		if !loaded && o.failure == "" {
-			o.failure = "the view module " + view + " of " + target + " did not load in 5 seconds"
+			o.failure = "the view module " + view + " of " + target + " did not load in 10 seconds"
 		}
 	}
 	navigate("back to "+start, `differ.follow(`+strconv.Quote(start)+`)`, &back)

@@ -84,7 +84,7 @@ Reading order for a newcomer:
 | [resources](resources) | a list read from a resource that follows a search box (`ui.Debounce`) and a page number in a block, a detail a handler waits for, `cx.Refresh` after an add with `ui.Refreshes`: the call's answer carries the list, `Pending`, `Failed` and a retry with `Refresh` | `docs/resources.md` |
 | [routing](routing) | pages from files, a path parameter, a layout, the error page | `docs/routing.md` |
 | [rules](rules) | `ui.Rules`: a redirect with a wildcard, one over a page followed in place, a header | `docs/rules.md` |
-| [runtime_events](runtime_events) | a page's own script on `templstack:shard` (set up inside the shard's elements after a render) and `templstack:error` (one message for any failed request); a bar on `data-templstack-busy` | `docs/shards.md`, `docs/serveranswers.md`, `docs/reference.md` |
+| [runtime_events](runtime_events) | a page's own script on `templstack:shard` (set up inside the shard's elements after a render) and `templstack:error` (one message for any failed request); a bar on `data-templstack-busy` | `docs/shards.md`, `docs/serveranswers.md`, `docs/runtimeevents.md`, `docs/reference.md` |
 | [service_worker](service_worker) | the built-in service worker: the tree's generated `ServiceWorker`, files listed in `PublicFiles`, a web manifest | `docs/serviceworker.md` |
 | [sessions](sessions) | sign-in and sign-out: `ui.StartSession`, `ui.Session`, `ui.EndSession`, a store in memory | `docs/sessions.md` |
 | [shard_options](shard_options) | when a shard asks the server: `ui.Debounce`, `ui.Every`, `Lazy` | `docs/shardoptions.md` |

@@ -4,7 +4,7 @@
 // focused field's waiting write a navigation makes first.
 
 import { clearMark, setMark } from "./current.js";
-import { get, has } from "./dom.js";
+import { get } from "./dom.js";
 import { forgetPages } from "./prefetch.js";
 import { mayLeave as leaveAllowed, resumeGuard } from "./guard.js";
 import { dropWrites, pauseWrites, resumeWrites } from "./urlState.js";
@@ -13,7 +13,7 @@ import { regionOf } from "./region.js";
 import { navigationMarked } from "./busy.js";
 import { createLeave } from "./leave.js";
 import { whenFlushed, within } from "./reactive.js";
-import { pendingWrites } from "./handlers.js";
+import { flushPending } from "./handlers.js";
 import { movesWithinPage } from "./navigateRules.js";
 
 /**
@@ -221,11 +221,11 @@ export const createPending = (document, { dev, prefetch, stopRefresh, preparePag
   // restored from the back-forward cache (end) drops them.
   const limits = new Set();
   /**
-   * typed makes the focused field's waiting write (Lazy, Debounce) and
-   * reports whether it held one. Only the focused field can: change, which a
-   * field gets when it loses the focus, makes its write.
+   * typed makes the waiting writes (Lazy, Debounce) and reports whether there
+   * was one: the focused field's, or that of a field a press took the focus
+   * from; change makes any other's.
    */
-  const typed = () => has(document, "activeElement") && pendingWrites.get(get(document, "activeElement"))?.() === true;
+  const typed = () => flushPending(document);
   /**
    * typedFirst starts a back or forward: the focused field's waiting write
    * is made first, so the effects of the state left see what was typed.

@@ -6,6 +6,7 @@
 // carried, control by control, is carry.test.mjs's.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { leaveByPress } from "./fakePress.mjs";
 import { setImmediate } from "node:timers/promises";
 import * as $ from "../expr.js";
 import { applyCarried, carriedValues } from "../carry.js";
@@ -282,6 +283,15 @@ for (const driver of ["history", "api"]) {
     s.requests.at(-1).respond(200, "text/html", "/a", "", { "X-Templstack-Page": "build1" });
     await settle();
     assert.deepEqual([s.value("6"), s.byId("lazy").value], ["during", "during"]);
+  });
+
+  test(`${driver}: a Lazy write that waits for a press is made before the fetch`, async (t) => {
+    const s = await page(t, driver, { hold: true });
+    leaveByPress(s.doc, s.byId("lazy"), "before", s.doc.querySelector("h1") ?? s.doc.body);
+    assert.equal(s.value("6"), "", "the write waits");
+    $.refreshPage();
+    await settle();
+    assert.equal(s.value("6"), "before");
   });
 
   // Scenario "Head changed": the reload asks the leave guard; kept, the

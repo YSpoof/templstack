@@ -1,10 +1,15 @@
-// Which radio button a group shows after a morph (morphChoice.js), as far as
+// Which radio button a group shows after a morph (morphChoice.js), and what a
+// select notes of the options shown in place of a choice, as far as
 // the fake DOM can tell: it knows the dirty flags, not that checking one radio
 // button unchecks the others. What Chrome shows is in
 // browser/e2e/liveState_e2e_test.go and liveRows_e2e_test.go.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
+import { setImmediate as settle } from "node:timers/promises";
 import { morph } from "../morph.js";
+import { give, showDefault, showsChoice } from "../morphChoice.js";
 import { comment, h, makeDocument } from "./fakeDom.mjs";
 import { countWrites } from "./fakeWrites.mjs";
 
@@ -87,4 +92,56 @@ test("an untouched group whose mark stays gets no attribute written", () => {
   const counted = countWrites([of("a"), of("b")]);
   update("a! b");
   assert.deepEqual([counted(), checked()], [0, ["a"]]);
+});
+
+/** kept counts the elements refs still reach after a garbage collection. */
+const kept = async (refs) => {
+  await settle();
+  setFlagsFromString("--expose-gc");
+  runInNewContext("gc")();
+  await settle();
+  return refs.filter((ref) => ref.deref() !== undefined).length;
+};
+
+test("a select nobody touches, shown ever-new defaults, has one listener and keeps none of the options that left", async () => {
+  const select = h("select", {}, h("option", { value: "0" }));
+  makeDocument(select);
+  const left = [];
+  for (let i = 1; i <= 50; i++) {
+    showDefault(select);
+    left.push(new WeakRef(select.options[0]));
+    select.appendChild(h("option", { value: String(i) }));
+    select.removeChild(select.options[0]);
+  }
+  showDefault(select);
+  assert.deepEqual([select.value, select.listenerCount("input"), await kept(left)], ["50", 1, 0]);
+});
+
+test("a radio shown in place of a choice is not kept once it left", async () => {
+  const shown = () => {
+    const [radio] = radios("a!");
+    give(radio, radio, "click");
+    return new WeakRef(radio);
+  };
+  assert.equal(await kept(Array.from({ length: 50 }, shown)), 0);
+});
+
+test("every option shown as a select's default is no choice, until the visitor chooses", () => {
+  const [a, b] = ["a", "b"].map((value) => h("option", { value }));
+  const select = h("select", {}, a, b);
+  makeDocument(select);
+  const show = (option) => {
+    for (const other of [a, b]) other.selected = other === option;
+    return showsChoice(select);
+  };
+  assert.equal(show(b), true);
+  showDefault(select);
+  a.setAttribute("disabled", "");
+  showDefault(select);
+  a.removeAttribute("disabled");
+  assert.deepEqual([show(a), show(b)], [false, false]);
+  select.dispatch("input");
+  assert.deepEqual([show(a), show(b)], [true, true]);
+  showDefault(select);
+  assert.deepEqual([show(a), show(b)], [false, true]);
 });

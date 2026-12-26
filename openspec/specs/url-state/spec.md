@@ -214,8 +214,9 @@ starts a navigation and when the page is hidden, and SHALL be dropped when
 back or forward changes the current entry first, with the change of URL state
 held back while writes were paused for a navigation under way, which was for
 the entry left (`dropWrites`). A waiting write (`Bind(s, Debounce(d))`,
-`Lazy`) of a field SHALL be held by the focused field alone (a field that
-lost the focus got `change`, which made it). On a back or forward (a
+`Lazy`) of a field SHALL be held by the focused field alone, or by one a press
+has just left (capability `client-reactivity`, "Debounced and lazy fields"): a
+field that loses the focus gets `change`, which makes it. On a back or forward (a
 traversal) that write SHALL be made first, in this order: the effects of the
 state left run once with the typed text, the write of URL state they cause is
 dropped, so that neither the entry left nor the entry reached is written to
@@ -304,6 +305,10 @@ handler would abort the traversal).
 #### Scenario: A change held back while writes are paused
 - **WHEN** writes are paused for a navigation, a URL-state signal changes, back or forward drops the waiting writes, and writes resume
 - **THEN** nothing is written to the address (`browser/test/runtime.urlstate.test.mjs`: `dropWrites forgets a change held back while writes are paused`)
+
+#### Scenario: Back while a write waits for a press
+- **WHEN** a field lost the focus to a press, its write waits, and the visitor goes back
+- **THEN** the effects saw the typed text once, the entry reached is shown with its own field, and no write comes late (`browser` `navigate.waitingWritePress.test.mjs`: `history, lazy: back makes the write that waits for a press, once`, `history, debounce:300: ...`, `api, lazy: ...`, `api, debounce:300: ...`)
 
 ### Requirement: Back and forward between URL states
 Back or forward to an entry of the page on screen that differs from the

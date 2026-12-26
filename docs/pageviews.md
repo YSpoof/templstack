@@ -145,7 +145,8 @@ to such a page fetched ahead (`docs/navigation.md`, on press, hover, focus,
 touch or in view) loads the module and sends this data request, marked
 `X-Templstack-Prefetch: 1` (`ui.IsPrefetch`), whose answer its click renders
 in the browser. `templstack:navigate`'s `detail.render`
-says which one rendered: `browser`, `server` or `none` (`docs/reference.md`).
+says which one rendered: `browser`, `server` or `none`
+(`docs/runtimeevents.md`).
 
 A view navigation is a `POST` to the page's URL: a middleware tells it from
 a form submission by `ui.IsViewNavigation(r)` (`ui.IsDataRequest(r)` for any

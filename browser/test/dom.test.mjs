@@ -1,7 +1,7 @@
-// The moveBefore wrapper of dom.js on the fake DOM.
+// The moveBefore and listener wrappers of dom.js on the fake DOM.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moveBefore } from "../dom.js";
+import { listen, moveBefore, unlisten } from "../dom.js";
 import { Element, h, makeDocument, useMoveBefore } from "./fakeDom.mjs";
 
 // media builds a page with a list and returns its parts and the attribute
@@ -47,4 +47,18 @@ test("a move by insertion writes no attribute", (t) => {
   assert.equal(moveBefore(list, audio, end), false);
   assert.equal(moveBefore(list, box, audio), false);
   assert.deepEqual(writes, []);
+});
+
+test("unlisten takes off the listener added with the same capture", () => {
+  const el = h("p");
+  makeDocument(el);
+  const heard = () => {};
+  listen(el, "click", heard, { capture: true, passive: true });
+  unlisten(el, "click", heard);
+  assert.equal(el.listenerCount("click"), 1, "another listener to the browser");
+  unlisten(el, "click", heard, { capture: true });
+  assert.equal(el.listenerCount("click"), 0);
+  listen(el, "click", heard);
+  unlisten(el, "click", heard);
+  assert.equal(el.listenerCount("click"), 0);
 });

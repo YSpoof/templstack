@@ -2,11 +2,11 @@
 // the page on screen fetched again and shown with what the visitor entered
 // kept, slowed by the brake (refreshBrake.js).
 
-import { get, has } from "./dom.js";
+import { get } from "./dom.js";
 import { forgetPages } from "./prefetch.js";
 import { flushWrites } from "./urlState.js";
 import { noteView, restoreView } from "./carryView.js";
-import { pendingWrites } from "./handlers.js";
+import { flushPending } from "./handlers.js";
 import { whenFlushed } from "./reactive.js";
 import { brake } from "./refreshBrake.js";
 import { prepareLimit } from "./navigatePending.js";
@@ -48,7 +48,7 @@ export const createRefresh = (document, { busy, active, begin, end, fetchPage, p
       reload();
       return;
     }
-    if (has(document, "activeElement")) pendingWrites.get(get(document, "activeElement"))?.();
+    flushPending(document);
     flushWrites(document);
     const address = new URL(location.href);
     begin(null, null);
