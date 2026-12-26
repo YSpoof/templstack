@@ -264,7 +264,7 @@ func workerBuild(public, network []string, exprs, pages *asset) *asset {
 		dir := AssetsPath + runtimeDir() + "/"
 		add(&buildFiles, dir+contentName("exprs", exprs), exprs)
 		add(&buildFiles, dir+contentName("pages", pages), pages)
-		modules := staticAssets()
+		modules := embeddedModules()
 		for _, name := range slices.Sorted(maps.Keys(modules)) {
 			add(&runtimeFiles, dir+name, modules[name])
 		}
@@ -305,7 +305,7 @@ func serveWorkerScript(rw http.ResponseWriter, r *http.Request, file *asset, wor
 	if worker {
 		header.Set("Service-Worker-Allowed", "/")
 	}
-	http.ServeContent(rw, r, "", time.Time{}, bytes.NewReader(file.body))
+	http.ServeContent(rw, r, "", time.Time{}, file.open())
 }
 
 // removerAsset is the removing worker, built once.

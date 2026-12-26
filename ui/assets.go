@@ -1,11 +1,13 @@
 package ui
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json/jsontext"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"net/http"
@@ -25,17 +27,39 @@ const AssetsPath = "/_templstack/"
 
 // asset is one served file with its validator.
 type asset struct {
-	body []byte
-	etag string
+	// body is the content, nil for a module of the runtime: source opens
+	// that one in the program's own data, so no copy of it stays in memory.
+	body   []byte
+	source func() io.ReadSeeker
+	etag   string
 	// gzipped returns the gzip-compressed copy, built on first use, or nil
 	// when it would not be shorter (encoding.go).
 	gzipped func() *asset
 }
 
 func newAsset(body []byte) *asset {
-	a := &asset{body: body, etag: etagOf(body)}
-	a.gzipped = sync.OnceValue(func() *asset { return compress(a.body) })
+	return (&asset{body: body, etag: etagOf(body)}).withGzip()
+}
+
+// withGzip returns a, which compresses its content on first use.
+func (a *asset) withGzip() *asset {
+	a.gzipped = sync.OnceValue(func() *asset { return compress(a.open()) })
 	return a
+}
+
+// open returns the content of a, from its start.
+func (a *asset) open() io.ReadSeeker {
+	if a.source != nil {
+		return a.source()
+	}
+	return bytes.NewReader(a.body)
+}
+
+// text returns the content of a as a copy of the caller's own.
+func (a *asset) text() string {
+	var b strings.Builder
+	_, _ = io.Copy(&b, a.open()) // neither fails: both are in memory
+	return b.String()
 }
 
 // etagOf returns the strong ETag of body: its quoted hexadecimal SHA-256.
@@ -168,24 +192,33 @@ func exprsBody(keys []string, sources map[string]string) []byte {
 	return []byte("import * as $ from \"./expr.js\";\n" + builderImports(used...) + "export default " + withFiles(string(table)+"}") + ";\n")
 }
 
-// staticAssets holds every embedded .js file, read once. Listing the
+// embeddedModules holds the runtime's modules, hashed once.
+var embeddedModules = sync.OnceValue(newModules)
+
+// newModules returns an asset for every embedded .js file. Listing the
 // directory rather than naming files means a new module is served as soon as
 // it is embedded.
-var staticAssets = sync.OnceValue(func() map[string]*asset {
+func newModules() map[string]*asset {
 	names, err := fs.Glob(browser.Files, "*.js")
 	if err != nil {
 		panic(err) // only a malformed pattern fails
 	}
 	files := map[string]*asset{}
+	h, buf := sha256.New(), make([]byte, 32<<10)
 	for _, name := range names {
-		body, err := browser.Files.ReadFile(name)
-		if err != nil {
-			panic(err) // embedded at build time, so this is a build bug
+		source := func() io.ReadSeeker {
+			f, err := browser.Files.Open(name)
+			if err != nil {
+				panic(err) // embedded at build time, so this is a build bug
+			}
+			return f.(io.ReadSeeker) // as embed.FS documents; Close does nothing
 		}
-		files[name] = newAsset(body)
+		h.Reset()
+		_, _ = io.CopyBuffer(h, source(), buf) // neither fails: both are in memory
+		files[name] = (&asset{source: source, etag: quoteSum(h.Sum(nil))}).withGzip()
 	}
 	return files
-})
+}
 
 // Assets returns the handler for everything the framework serves below
 // AssetsPath: the browser runtime, the JavaScript of every reactive
@@ -320,7 +353,7 @@ func Assets() http.Handler {
 		case inDir && generatedFile.MatchString(name):
 			file, cache = namedFile(r.Context(), name), immutableCache
 		default:
-			file = staticAssets()[name]
+			file = embeddedModules()[name]
 			if inDir {
 				cache = immutableCache
 			}
@@ -370,7 +403,7 @@ func namedFile(ctx context.Context, name string) *asset {
 // ETag of every embedded module. It changes only with the runtime, so a
 // deploy that keeps the framework keeps the browser's cached modules.
 var runtimeDir = sync.OnceValue(func() string {
-	return "runtime-" + contentHash(staticAssets(), func(a *asset) string { return a.etag })
+	return "runtime-" + contentHash(embeddedModules(), func(a *asset) string { return a.etag })
 })
 
 // getOrHead reports whether r is a GET or a HEAD, the methods a file is

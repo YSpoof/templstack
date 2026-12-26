@@ -96,7 +96,19 @@ options.
   one (none with `multiple` or a `size` above 1). A select bound to a signal
   shows the signal's option instead; one with a block or shard inside it is in
   `docs/bindings.md`. The same rules hold for options and radio buttons that a
-  block renders again in the browser, the rows of a `for` included.
+  block renders again in the browser, the rows of a `for` included: there too a
+  radio group or a select whose `checked` or `value` a signal writes
+  (`checked?={ … }`, `BindGroup`, `Bind`, `value={ … }`) shows the signal, not
+  the visitor's earlier choice. The reactive form for a radio button or a
+  checkbox is `checked?={ bool }`; `checked={ … }` writes the text.
+  A signal writes the control only when it has `Bind` or `BindGroup`, or when
+  the expression in `checked?={ … }` or `value={ … }` itself reads state
+  (`checked?={ pick.Get() == v }`). An expression over a local or a row's value
+  is plain markup the block writes, though that value came from state:
+  `{{ cur := pick.Get() }}` with `checked?={ cur == v }`, or `for _, q := range
+  qs.Get()` with `checked?={ q.Answer == v }`. Such a group is unbound, so the
+  visitor's pick stays when the data marks another radio. To have the data win,
+  read the state in the expression or bind the group.
 - An unbound field is not cleared by a render that writes `value=""`: bind it,
   or change its key.
 - `open` on `<details>` and `<dialog>` stays as the visitor left it, unless a

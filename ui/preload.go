@@ -36,14 +36,15 @@ func withoutComments(source string) string {
 }
 
 // imports returns the relative names source imports statically and
-// dynamically, in order, outside comments.
+// dynamically, in order, outside comments. Each is a copy, so a kept name
+// does not keep the source.
 func imports(source string) (static, dynamic []string) {
 	code := withoutComments(source)
 	for _, m := range staticImport.FindAllStringSubmatch(code, -1) {
-		static = append(static, strings.TrimPrefix(m[1], "./"))
+		static = append(static, strings.Clone(strings.TrimPrefix(m[1], "./")))
 	}
 	for _, m := range dynamicImport.FindAllStringSubmatch(code, -1) {
-		dynamic = append(dynamic, strings.TrimPrefix(m[1], "./"))
+		dynamic = append(dynamic, strings.Clone(strings.TrimPrefix(m[1], "./")))
 	}
 	return static, dynamic
 }
@@ -63,14 +64,14 @@ func startupModules(files map[string]*asset) []string {
 			}
 			seen = append(seen, name)
 			if file := files[name]; file != nil {
-				static, _ := imports(string(file.body))
+				static, _ := imports(file.text())
 				queue = append(queue, static...)
 			}
 		}
 	}
 	var static, dynamic []string
 	if file := files["runtime.js"]; file != nil {
-		static, dynamic = imports(string(file.body))
+		static, dynamic = imports(file.text())
 	}
 	walk(static)
 	walk(slices.DeleteFunc(dynamic, func(name string) bool { return slices.Contains(onDemand, name) }))
@@ -78,7 +79,7 @@ func startupModules(files map[string]*asset) []string {
 }
 
 // preloads is the start-up graph of the embedded modules, read once.
-var preloads = sync.OnceValue(func() []string { return startupModules(staticAssets()) })
+var preloads = sync.OnceValue(func() []string { return startupModules(embeddedModules()) })
 
 // modulePreload returns the modulepreload link of the module name of the
 // runtime directory, with nonce, the attribute or "". No crossorigin: the

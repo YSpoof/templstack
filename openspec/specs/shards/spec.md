@@ -649,7 +649,11 @@ not change shows the new default. For a group of radio buttons and a single
 `select` that holds for the whole group, whatever other radio button or option
 the answer marks; what they and a `multiple` select show is what those
 requirements say. A bound control SHALL follow its signal as its new binding
-does.
+does. After a shard's update or a block's render, a group of which a signal writes
+any radio button's `checked` (`checked?={ … }`, `BindGroup`) SHALL show the
+radio button the signal has checked, not the visitor's earlier pick; the pick
+SHALL stay only where no signal says otherwise. This holds also where
+the rows of the group are kept and no binding of it runs again.
 
 #### Scenario: Search field inside its results
 - **WHEN** a text field bound to the shard's `query` argument sits inside that shard and the visitor types `gol` with the caret after `o` of `go|l` while the shard renders again
@@ -2223,19 +2227,34 @@ requirement says of it.
 ### Requirement: A group of radio buttons keeps the visitor's pick, else follows the server
 The radio buttons of one name and one form owner in the document, also across
 shards, are one group. After a shard's update or a block's render, a group
-SHALL show the radio button the visitor picked while it is still there,
-whatever other one the answer marks `checked`, newly or not, added or already
-there, and also when the picked one loses its mark. What the answer marks in
-another form's group of the same name SHALL change nothing in it. A pick
-counts from the visitor's click on a radio button, also on the one that shows
-already, so a render that the pick's own handler causes keeps it.
+that no signal writes SHALL show the radio button the visitor picked while it
+is still there, whatever other one the answer marks `checked`, newly or not,
+added or already there, and also when the picked one loses its mark. What the
+answer marks in another form's group of the same name SHALL change nothing in
+it. A pick counts from the visitor's click on a radio button, also on the one
+that shows already, so a render that the pick's own handler causes keeps it.
 
-A group the visitor never changed, or whose picked radio button the answer
-removed, SHALL show what a page loaded now shows, the last marked radio
-button, else none, and SHALL follow later answers. A group that a script
-emptied while one of its radio buttons was marked SHALL stay empty while that
-mark is the last. A group with a radio button whose `checked` a signal writes,
-one way or two ways, SHALL be left to the signal.
+A group that no signal writes and that the visitor never changed, or whose
+picked radio button the answer removed, SHALL show what a page loaded now
+shows, the last marked radio button, else none, and SHALL follow later
+answers. One that a script emptied while one of its radio buttons was marked
+SHALL stay empty while that mark is the last.
+
+After a shard's update or a block's render, a group of which a signal writes
+any radio button's `checked` (`checked?={ … }`, `BindGroup`) SHALL show the
+radio button the signal has checked, not the visitor's earlier pick; the pick
+SHALL stay only where no signal says otherwise. This holds
+wherever in its block the group stands, in one row of a list, as rows of its
+own, in the markup around the rows or in the iterations of a `for` of several
+elements each, which are no rows, and whichever of them the render changes,
+also where the rows of its radio buttons are kept and their bindings do not
+run again, and where the signal changed in an earlier update.
+
+A signal writes a radio button or a `select` only when it has `Bind` or
+`BindGroup`, or when the expression in `checked?={ … }` or `value={ … }` itself
+reads state. A control whose expression reads a local or a row's value is
+written by the block's markup: its group is unbound and SHALL keep the
+visitor's pick when the data marks another radio button.
 
 A radio button or an option that a script checked or selected counts as the
 visitor's choice, since the browser does not tell the two apart.
@@ -2325,3 +2344,61 @@ may then count as the visitor's.
   identical group the visitor did not touch
 - **THEN** the picked radio button stays checked, and the untouched group
   shows the newly marked one
+
+#### Scenario: A signal moves off the pick in a block
+- **WHEN** a signal writes `checked`, one way or two ways, on the radio
+  buttons `a` and `b` of a block, the visitor picked `b`, and the signal is
+  set to `a` in the update that renders the block with other text beside the
+  group, and later to `b` in another
+- **THEN** the group shows `a`, and then `b`
+
+#### Scenario: The rows of the bound group are kept
+- **WHEN** the visitor picked `b` of such a group, and the signal is set to
+  `a`, and later to `b`, in updates that render the block changing another
+  row only, or the row of one of its radio buttons only
+- **THEN** the group shows `a`, and then `b`
+
+#### Scenario: Rows change after the signal did
+- **WHEN** the visitor picked `b` of such a group, the signal is set to `a`
+  in an update that changes no row, and a later render changes the rows and
+  leaves the signal
+- **THEN** the group shows `a` after both, and `b` once the signal is set to
+  `b` in a later update
+
+#### Scenario: The data shows the pick, then another answer
+- **WHEN** a one-way `checked` follows the signal while it is set and else the
+  data, the visitor picked `b`, and renders bring data that shows `b` as the
+  signal is emptied, in the same update or a later one, and then data that
+  shows `a`
+- **THEN** the group shows `b` while the data does, then `a`, and follows the
+  data from then on
+
+#### Scenario: One radio button of the group bound
+- **WHEN** a signal writes `checked` on `a` alone, the visitor picked `b`,
+  renders whose data marks `b` leave `a` unchecked, and a later one has the
+  signal check `a`
+- **THEN** `b` stays checked until that one, and then the group shows `a`
+
+#### Scenario: The signal has no radio button checked
+- **WHEN** the visitor picked `b` of a group bound one way or two ways, in a
+  row or in the block's markup around the rows, the block renders with the
+  pick, and the signal is then set to the empty string, which no radio button
+  has, the data showing none either
+- **THEN** no radio button is checked
+
+#### Scenario: A loop that is no list of rows
+- **WHEN** the radio buttons of a bound group stand in the iterations of a
+  `for` of several elements each, the visitor picked `b`, and the signal and
+  the data change as in the scenarios above
+- **THEN** the group shows what it shows in a row: the signal's radio button,
+  or none
+
+#### Scenario: A loop whose expression reads no state
+- **WHEN** a `for` of several elements each writes `checked` from a local, the
+  visitor picked `b`, and renders mark none and then `a` again
+- **THEN** `b` stays checked
+
+#### Scenario: No signal writes the group of a block
+- **WHEN** no signal writes a group of a block, the visitor picked `b`, and
+  renders change the text beside it, removing the mark of `a` and returning it
+- **THEN** `b` stays checked

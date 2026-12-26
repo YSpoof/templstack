@@ -151,7 +151,13 @@ The modules, `exprs.js`, `pages.js`, the code modules and the stylesheet are sen
 with `Content-Encoding: gzip` and `Vary: Accept-Encoding`, to a browser whose
 `Accept-Encoding` accepts gzip, unless compressing would make the file longer;
 the compressed answer's ETag is the SHA-256 of the compressed bytes. The two
-service worker files are sent as they are.
+service worker files are sent as they are. Each file is compressed once, when it
+is first asked for, and one at a time in the whole program: a browser that asks
+for every module right after a start raises the program's memory by about 1 MB,
+the one compressor, which is freed later, and by the compressed copies, which
+are kept.
+The modules are served from the program's own embedded bytes: only their
+compressed copies are kept on the heap.
 
 A CDN or proxy rule may cache `runtime-HASH/` for long, `exprs-X.js` and
 `pages-X.js` there included, but must leave `no-cache` on its plain

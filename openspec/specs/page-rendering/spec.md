@@ -739,6 +739,14 @@ stylesheet, at any of their paths, whose `Accept-Encoding` names `gzip` or
 than the file. Its ETag SHALL be the SHA-256 of the compressed bytes. Every
 answer of these files SHALL carry `Vary: Accept-Encoding`.
 
+The framework SHALL compress each of its files at most once, when it is
+first asked for with gzip, and SHALL run at most one compression at a time
+in the whole program; requests for other files not yet compressed wait their
+turn, and the compressed bytes and ETags are those of a compression run
+alone. The runtime's modules SHALL be served from the program's own embedded
+bytes: the program keeps no uncompressed copy of them on the heap, only
+their compressed copies.
+
 #### Scenario: Browser accepts gzip
 - **WHEN** `/_templstack/runtime-HASH/runtime.js` is requested with `Accept-Encoding: gzip, deflate, br`
 - **THEN** the body is the served `runtime.js` gzip-compressed, with `Content-Encoding: gzip`, `Vary: Accept-Encoding` and `Content-Length` of the compressed body
@@ -782,6 +790,22 @@ answer of these files SHALL carry `Vary: Accept-Encoding`.
 #### Scenario: Worker files
 - **WHEN** `/_templstack/serviceWorker.js` or `/_templstack/serviceWorkerBuild.js` is requested with gzip accepted
 - **THEN** it is sent uncompressed, as before this change
+
+#### Scenario: Every module asked for at once
+- **WHEN** every module that has a compressed copy is requested twice with gzip accepted, all requests at the same time, none compressed before
+- **THEN** no two compressions run at a time, each module is compressed once, both answers for a module are equal, and each is a 200 whose body decompresses to the module, with the ETag a compression of that module alone gives
+
+#### Scenario: Bytes of a compression run alone
+- **WHEN** every module, an empty file, a file of one byte, 100 KiB of noise, a text of 1 MiB and a short text after it are compressed one after another
+- **THEN** each compressed copy is byte for byte what a gzip writer of its own writes at the best level, with the SHA-256 of those bytes as its ETag, and a file that this would not shorten has none
+
+#### Scenario: No uncompressed copy kept
+- **WHEN** every module has been sent as it is and with gzip accepted, and the start-up import graph has been read
+- **THEN** what stays on the heap for the modules is their compressed copies, no copy of their content
+
+#### Scenario: Answers as from bytes held in memory
+- **WHEN** each module is requested without gzip with `GET` and `HEAD`, whole, by ranges, with `If-Range`, `If-None-Match` and `If-Match`
+- **THEN** status, headers and body are those `http.ServeContent` gives for the module's bytes held in memory, the ETag being the SHA-256 of the embedded file
 
 ### Requirement: Runtime directory named by content
 `ui.Assets()` SHALL also serve every runtime module, `exprs.js` and

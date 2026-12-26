@@ -3,26 +3,65 @@ package ui
 import (
 	"bytes"
 	"compress/gzip"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+	"weak"
 )
 
 // immutableCache is the Cache-Control of a file whose URL names its content.
 const immutableCache = "public, max-age=31536000, immutable"
 
-// compress returns body gzip-compressed at the best level as an asset, or
-// nil when that is not shorter than body.
-func compress(body []byte) *asset {
-	var buf bytes.Buffer
-	w, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression) // a valid level never fails
-	_, _ = w.Write(body)                                    // a bytes.Buffer never fails
-	_ = w.Close()
-	if buf.Len() >= len(body) {
+// compressor is what a compression works with, about 1 MB.
+type compressor struct {
+	gzip *gzip.Writer
+	out  bytes.Buffer
+	in   [32 << 10]byte
+}
+
+// compressing lets one compression run at a time in the whole program, with
+// one compressor: a browser asks for every module at once right after a
+// start, and a compressor for each would raise the program's resident memory
+// far above what it needs later. The garbage collector takes the idle one.
+var compressing struct {
+	sync.Mutex
+	idle weak.Pointer[compressor]
+	// watch, set by a test only, is called with 1 before the work of a
+	// compression and with -1 after it.
+	watch func(delta int32)
+}
+
+// compress returns content gzip-compressed at the best level as an asset,
+// or nil when that is not shorter than content. It waits for its turn.
+func compress(content io.Reader) *asset {
+	compressing.Lock()
+	defer compressing.Unlock()
+	c := compressing.idle.Value()
+	if c == nil {
+		c = &compressor{}
+		c.gzip, _ = gzip.NewWriterLevel(&c.out, gzip.BestCompression) // a valid level never fails
+		compressing.idle = weak.Make(c)
+	}
+	watch := compressing.watch
+	if watch != nil {
+		watch(1)
+	}
+	c.out.Reset()
+	c.gzip.Reset(&c.out)
+	size, _ := io.CopyBuffer(c.gzip, content, c.in[:]) // neither fails: both are in memory
+	_ = c.gzip.Close()                                 // compresses all of a short content
+	if watch != nil {
+		watch(-1)
+	}
+	if int64(c.out.Len()) >= size {
 		return nil
 	}
-	return &asset{body: buf.Bytes(), etag: etagOf(buf.Bytes())}
+	body := make([]byte, c.out.Len()) // no longer than the content needs
+	copy(body, c.out.Bytes())
+	return &asset{body: body, etag: etagOf(body)}
 }
 
 // acceptsGzip reports whether the Accept-Encoding values accept gzip: a
@@ -83,7 +122,7 @@ func serveFile(rw http.ResponseWriter, r *http.Request, name string, file *asset
 	} else {
 		header.Set("ETag", sent.etag)
 	}
-	http.ServeContent(rw, r, name, time.Time{}, bytes.NewReader(sent.body))
+	http.ServeContent(rw, r, name, time.Time{}, sent.open())
 }
 
 // gzipWriter adds Content-Encoding: gzip to a 200 or 206 answer as its

@@ -140,7 +140,7 @@ func currentBuild() string {
 		pageBuild.exprs, pageBuild.pages, pageBuild.trees = exprs, pages, files
 		digest := programDigest()
 		trees.warnUnhashed(digest, len(files), slices.ContainsFunc(files, func(f treeFile) bool { return f.code != "" }))
-		pageBuild.value = buildIdentity(staticAssets(), exprs, pages, digest, files...)
+		pageBuild.value = buildIdentity(embeddedModules(), exprs, pages, digest, files...)
 	}
 	return pageBuild.value
 }

@@ -21,6 +21,9 @@
 //   on the one shown where none is marked (settle, settlingRadios): a member
 //   the visitor chose before, or a radio button the browser made dirty as
 //   another took its place.
+// In a group of radio buttons a signal writes, true is written on the one the
+// signal has checked when none such is, or, where no signal says, on the
+// visitor's (settlingRadios).
 // In a select a signal writes, true is written on the signal's option, or the
 // one shown, when it is not selected, clean or dirty (holder), as the binding
 // writes it, or, where no option holds the signal's value, on the one a page
@@ -325,6 +328,25 @@ const isCleanRadio = (radio) => {
 };
 
 /**
+ * signalSays returns whether the signal that writes radio has it checked, or
+ * undefined where none writes it or that is not known yet. A one-way binding
+ * keeps the mark at its value, and a block's render ("@N", wire.js liveEntry)
+ * writes it so; the mark of a shard's answer, on a radio button that changed,
+ * is the server's until the new binding runs. One gap, rare: a binding's first
+ * run that differs from the server's mark, and read nothing the browser had
+ * changed (wire.js readsKept), writes the property alone (bind.js
+ * applyAttribute), so the mark is wrong until the value changes. A value the
+ * binding recorded would be the cleaner truth.
+ */
+const signalSays = (radio, changed) => {
+  const binding = hasAttribute(radio, "data-ts-model") ? bindingOf(radio) : undefined;
+  if (binding !== undefined) return binding.shown() === getAttribute(radio, "value");
+  const oneWay = attributeList(radio).find(({ name, value }) => name.startsWith("data-ts-") && /^\S+ b checked /.test(value));
+  if (oneWay === undefined || (changed && !/^\S+ b checked @/.test(oneWay.value))) return undefined;
+  return hasAttribute(radio, "checked");
+};
+
+/**
  * settlingRadios is settling for radio buttons: null when neither olds, the
  * nodes under parent that change or go, nor nodes, the new ones, hold one,
  * else it is called before they change, and the function it returns after.
@@ -339,6 +361,10 @@ const isCleanRadio = (radio) => {
  * apart.
  * A group that showed none though one was marked (a script emptied it) stays
  * so while that mark does.
+ * A group a signal writes, be it one radio button of it, shows the signal's,
+ * asked after: a block's new bindings may have run by then (blockRows.js
+ * reshape), and those of a row that is kept do not run again. The visitor's
+ * stays only where no signal says otherwise.
  */
 export const settlingRadios = (parent, olds, nodes) => {
   const radiosOf = (list) => list.filter((node) => nodeType(node) === elementNode).flatMap(radiosIn);
@@ -349,21 +375,29 @@ export const settlingRadios = (parent, olds, nodes) => {
   while (parentNode(root) !== null) root = parentNode(root);
   const marks = Map.groupBy(coming.filter((radio) => hasAttribute(radio, "checked")), nameOf);
   const sameChoice = (radio) => marks.get(nameOf(radio))?.every((other) => getAttribute(other, "value") === getAttribute(radio, "value")) === true;
-  const own = [];
+  const own = new Set();
   const emptied = new Set();
   for (const group of groupsOf(root, names)) {
     const [shown, marked] = [shownOf(group), markedOf(group)];
     if (shown === undefined && marked !== undefined) emptied.add(marked);
     if (shown === undefined || answered.has(shown) || (shown === marked && sameChoice(shown))) continue;
-    if (!hasAttribute(shown, "checked") || !isCleanRadio(shown)) own.push(shown);
+    if (!hasAttribute(shown, "checked") || !isCleanRadio(shown)) own.add(shown);
   }
+  const changed = new Set([...radiosOf(olds), ...coming]);
   return () => {
-    const kept = new Set(own.filter((radio) => call(root, "contains", radio)));
-    for (const radio of kept) if (!get(radio, "checked")) set(radio, "checked", true);
     for (const group of groupsOf(root, names)) {
+      const pick = group.findLast((radio) => own.has(radio));
+      if (group.some((radio) => signalWrites(radio, "checked"))) {
+        const says = new Map(group.map((radio) => [radio, signalSays(radio, changed.has(radio))]));
+        const right = group.filter((radio) => says.get(radio) === true);
+        if (right.length === 0 && pick !== undefined && says.get(pick) === undefined) right.push(pick);
+        if (right.length > 0 && !right.some((radio) => get(radio, "checked"))) set(right.at(-1), "checked", true);
+        continue;
+      }
+      if (pick !== undefined && !get(pick, "checked")) set(pick, "checked", true);
       const [shown, marked] = [shownOf(group), markedOf(group)];
-      const chosen = shown !== undefined && (kept.has(shown) || (!hasAttribute(shown, "checked") && !answered.has(shown)));
-      if (shown === marked || chosen || emptied.has(marked) || group.some((radio) => signalWrites(radio, "checked"))) continue;
+      const chosen = shown !== undefined && (own.has(shown) || (!hasAttribute(shown, "checked") && !answered.has(shown)));
+      if (shown === marked || chosen || emptied.has(marked)) continue;
       if (marked === undefined) set(shown, "checked", false);
       else if (!isCleanRadio(marked)) {
         set(marked, "checked", true);
