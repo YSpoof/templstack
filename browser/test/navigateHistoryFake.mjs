@@ -241,7 +241,9 @@ export const setup = async (t, path = "/a", { answer = (r) => [200, "text/html",
   const click = (id, fields = {}) => {
     const event = { type: "click", target: doc.getElementById(id), button: 0, defaultPrevented: false, ...fields };
     event.preventDefault = () => (event.defaultPrevented = true);
+    event.stopPropagation = () => (event.cancelBubble = true);
     doc.dispatchEvent(event);
+    if (!event.cancelBubble) window.fire("click", event);
     return event;
   };
   const path_ = () => new URL(window.location.href).pathname + new URL(window.location.href).hash;

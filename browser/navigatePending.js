@@ -13,7 +13,7 @@ import { regionOf } from "./region.js";
 import { navigationMarked } from "./busy.js";
 import { createLeave } from "./leave.js";
 import { whenFlushed, within } from "./reactive.js";
-import { flushPending } from "./handlers.js";
+import { flushPending } from "./waitingWrites.js";
 import { movesWithinPage } from "./navigateRules.js";
 
 /**

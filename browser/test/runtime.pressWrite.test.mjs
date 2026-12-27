@@ -1,5 +1,5 @@
 // The write of a field bound with Lazy or Debounce while a pointer is held on
-// another element (handlers.js ripen): it waits for the first handler or the
+// another element (waitingWrites.js ripen): it waits for the first handler or the
 // press's end, a second at most. That the click is not lost, and the order of
 // a browser's events, is browser/e2e/pressWrite_e2e_test.go's.
 import { test } from "node:test";

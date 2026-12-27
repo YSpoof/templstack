@@ -1,5 +1,5 @@
 // A press that takes the focus from a field: what is typed into it waits for
-// the press's end (handlers.js ripen).
+// the press's end (waitingWrites.js ripen).
 import "./fakeDomExtra.mjs"; // isConnected
 
 /** leaveByPress types text into field and presses target, on doc: the field's change comes with the pointer down. */

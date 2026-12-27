@@ -23,9 +23,10 @@ const sum = (p, picks) => p.Base + picks.get();
  * With beside, each row has a second Effect, which watches beside(p), adds
  * ROW+:VALUE and then gives besideThen(p, { run }). Rows not keyed match by
  * their place. With whole, a row of Base 3 comes with a second list, so that
- * the block renders its whole region again.
+ * the block renders its whole region again. search is the type of
+ * app.search: "p", or "q" for a resource of that name.
  */
-const table = (calls, watched, then, beside, besideThen, keyed, whole) => ({
+const table = (calls, watched, then, beside, besideThen, keyed, whole, search) => ({
   a: [
     // a.0: keyed rows, each with a State shown, an Effect that sets it to
     // Base + picks, and radio buttons bound to it.
@@ -43,7 +44,7 @@ const table = (calls, watched, then, beside, besideThen, keyed, whole) => ({
         o += b.listEnd();
         return whole && rows.get().some((p) => p.Base === 3n) ? o + b.list() + b.listEnd() : o;
       },
-      [`s[${rowType}]`, "si", "p"],
+      [`s[${rowType}]`, "si", search],
     ],
     [watched, [rowType, "si"]],
     [
@@ -52,7 +53,7 @@ const table = (calls, watched, then, beside, besideThen, keyed, whole) => ({
         shown.set(String(v));
         return then(p, picks, { shown, search, v, run });
       },
-      [rowType, "si", "st", "p"],
+      [rowType, "si", "st", search],
     ],
     [(shown) => shown.get(), ["st"]],
     [beside, [rowType]],
@@ -68,8 +69,8 @@ const table = (calls, watched, then, beside, besideThen, keyed, whole) => ({
 
 /**
  * network is a fake fetch that ignores aborts of calls: sent are the
- * requests but the streams', requests the calls among them, streams the
- * reads of streams (fakeStream.mjs).
+ * requests but the streams', requests the calls and resource reads among
+ * them, streams the reads of streams (fakeStream.mjs).
  */
 const network = () => {
   const { fetch: send, requests: sent } = fakeFetch(null, { ignoreAbort: true });
@@ -78,7 +79,7 @@ const network = () => {
   const fetch = (url, init) => {
     if (String(url).includes("/_templstack/stream/")) return read(url, init);
     const answer = send(url, init);
-    if (String(url).includes("/_templstack/call/")) requests.push(sent.at(-1));
+    if (/\/_templstack\/(call|resource)\//.test(String(url))) requests.push(sent.at(-1));
     return answer;
   };
   return { fetch, sent, requests, streams };
@@ -132,9 +133,10 @@ export const panels = async (t, rendered, then, { inRow = false } = {}) => {
  * the browser, so that the rows' Effects are younger than the block's. With
  * sharded, the list is a shard's content, which replace() has the server
  * render anew. requests are the calls of app.search, streams its reads as a
- * stream (fakeStream.mjs).
+ * stream (fakeStream.mjs). With resource, app.search is a resource, and
+ * requests are its reads.
  */
-export const page = async (t, rendered, { watched = sum, then = () => {}, beside = null, besideThen = () => {}, keyed = true, whole = false, sharded = false } = {}) => {
+export const page = async (t, rendered, { watched = sum, then = () => {}, beside = null, besideThen = () => {}, keyed = true, whole = false, sharded = false, resource = false } = {}) => {
   const errors = captureErrors(t);
   const calls = [];
   const rows = [row("a", 2n), row("b", 2n)];
@@ -154,7 +156,7 @@ export const page = async (t, rendered, { watched = sum, then = () => {}, beside
   const parsed = doc.fragments;
   doc.fragments = { get: (html) => (html === "<again>" ? () => [content(), h("hr")] : parsed.get(html)) };
   const { fetch, sent, requests, streams } = network();
-  const owner = start(doc, table(calls, watched, then, beside, besideThen, keyed, whole), { fetch });
+  const owner = start(doc, table(calls, watched, then, beside, besideThen, keyed, whole, resource ? "q" : "p"), { fetch });
   const signals = { rows: owner.signals.get("1"), picks: owner.signals.get("2") };
   if (rendered) {
     signals.rows.set([row("a", 1n), row("b", 1n)]);
@@ -198,9 +200,11 @@ export const page = async (t, rendered, { watched = sum, then = () => {}, beside
  * the server's row has no render to pair with; whole(at), the block has a
  * second list, so that a change of it renders the whole region again; bare,
  * the content stands in an element outside rows, with no list;
- * twice(at), a second row has the same key; tag(at), the row's element.
+ * twice(at), a second row has the same key; tag(at), the row's element;
+ * server, what the server's row holds where it differs from the block's
+ * first render, draw(0).
  */
-export const drawn = async (t, rendered, draw, { then = () => {}, old = false, still = false, unattached = false, whole = () => false, bare = false, twice = () => false, tag = () => "li" } = {}) => {
+export const drawn = async (t, rendered, draw, { then = () => {}, old = false, still = false, unattached = false, whole = () => false, bare = false, twice = () => false, tag = () => "li", server = draw(0) } = {}) => {
   const errors = captureErrors(t);
   const calls = [];
   const [at, n] = [[1, "i", "0"], [2, "i", "0"]];
@@ -274,7 +278,7 @@ export const drawn = async (t, rendered, draw, { then = () => {}, old = false, s
       if (item.note !== undefined) return [comment(`ts! ${refsOf(item)} ${JSON.stringify([[item.note, n], [item.note, "app.search", "0"]])}`)];
       return [h(item.el, attributes(item), ...served(item.holds ?? []))];
     });
-  const rows = [comment(`ts%r ${testToken} `), h(tag(0), { "data-templstack-key": "k" }, ...served(draw(0))), comment(`/ts%r ${testToken}`)];
+  const rows = [comment(`ts%r ${testToken} `), h(tag(0), { "data-templstack-key": "k" }, ...served(server)), comment(`/ts%r ${testToken}`)];
   const list = h("ul", {}, comment(`ts% d.0 ${JSON.stringify([at, n, "app.search"])}`), ...(bare ? [h("section", {}, ...served(draw(0)))] : rows), comment("/ts%"));
   const doc = makeDocument(h("html", {}, h("body", {}, list)));
   parsing(doc);

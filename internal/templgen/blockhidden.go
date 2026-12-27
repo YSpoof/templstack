@@ -1,6 +1,7 @@
 package templgen
 
 import (
+	"fmt"
 	"go/ast"
 	"go/types"
 	"slices"
@@ -13,7 +14,8 @@ import (
 // ui.NotFound or to a component that gives it on (blockBuilder.hidden). The
 // scopes around the call that makes the value or renders it are named, so
 // that each has slots of its own, and nothing else changes: what stops a
-// block for its State (declaresState) does not see this one.
+// block for its State (declaresState) does not see this one, except in a
+// shard (failHidden).
 
 // hidesState reports whether a State or a Ref may run, among nodes or below,
 // in a component value: one that a call written there makes (writtenCalls),
@@ -33,6 +35,17 @@ func (r *rewriter) hidesState(nodes []parser.Node) bool {
 			return stale || f != nil && f.hidden
 		})
 	})
+}
+
+// failHidden stops a block of a shard at at, where it calls the component
+// name, whose body hides a State or a Ref: the server numbers a shard's state
+// in render order at each answer, and a block keeps its own by branch and row,
+// so an answer would give a State the value of another
+// (browser/test/runtime.shardBlockState.test.mjs). Its caller has the form
+// built first: a stop or an error of the component's own counts before this
+// one, that of a package with stale files too, whose State is unknown.
+func (bb *blockBuilder) failHidden(name string, at parser.Position) {
+	bb.fail(at, fmt.Sprintf(stopCallee, name, stopShardState))
 }
 
 // makesState reports whether a State or a Ref may run in the component that

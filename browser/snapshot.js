@@ -10,7 +10,7 @@
 // records stay.
 
 import { get, has } from "./dom.js";
-import { flushPending } from "./handlers.js";
+import { flushPending } from "./waitingWrites.js";
 import { sameValue } from "./reactive.js";
 import { reportOnce, settledOf, stateSignals } from "./urlState.js";
 import { decodeValue, encodeValue, parseValueType } from "./wireValues.js";

@@ -227,3 +227,36 @@ func TestFragmentLinkDuringAMove(t *testing.T) {
 		c.expect("the page", `[document.querySelector("#record").textContent, location.search + location.hash, document.documentElement.hasAttribute("data-templstack-pending")].join(" ")`, "1| #note false")
 	})
 }
+
+// A click on a link with data-templstack-replace that a document listener of
+// the page cancels, registered after the runtime, is not followed; one it
+// leaves alone is, in the entry's place, under both drivers.
+func TestReplacingLinkCancelledOnTheDocument(t *testing.T) {
+	onBothDrivers(t, 0, "/record", func(t *testing.T, c *cdp, srv *filterServer) {
+		c.evaluate(`{
+			const a = document.createElement("a");
+			Object.assign(a, { href: "/filter", id: "replacing", textContent: "to the filter" });
+			a.setAttribute("data-templstack-replace", "");
+			a.setAttribute("data-templstack-preload", "off");
+			document.body.prepend(a);
+			globalThis.e2eCancels = true;
+			globalThis.e2eClicks = 0;
+			globalThis.e2eEntries = history.length;
+			document.addEventListener("click", (e) => { e2eClicks++; if (e2eCancels) e.preventDefault(); });
+		}`)
+		const now = `[e2eClicks, location.pathname, history.length - e2eEntries, document.documentElement.hasAttribute("data-templstack-pending")].join(" ")`
+		c.click("#replacing")
+		time.Sleep(500 * time.Millisecond)
+		c.expect("cancelled", now, "1 /record 0 false")
+		if n := srv.count(); n != 0 {
+			t.Errorf("cancelled: %d pages asked for, want none", n)
+		}
+		c.evaluate(`e2eCancels = false`)
+		c.click("#replacing")
+		c.waitFor(`document.querySelector("#shown") !== null`)
+		c.expect("left alone", now, "2 /filter 0 false")
+		if n := srv.count(); n != 1 {
+			t.Errorf("left alone: %d pages asked for, want 1", n)
+		}
+	})
+}

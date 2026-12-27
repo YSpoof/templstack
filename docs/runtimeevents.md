@@ -139,10 +139,19 @@ follows (`examples/runtime_events`):
   made in a control, text being edited, and the visitor's acts. A waiting write
   is made as the click or the submission is heard, so the page's listener on the
   `document` runs after it. The page's handlers (`on.*`, also `on.Document` and
-  `on.Window`) and the following of links and forms respect what the page stops.
-  So does `Bind`, which listens for `input` and `change` on the field itself:
-  text whose `input` the page stops on the `document` is not written into the
-  signal. The bookkeeping itself misses only what the page stops in a capture
+  `on.Window`) and the following of links and forms respect what the page stops,
+  with one exception, under the Navigation API: a plain link is still followed in
+  place when a `document` listener stops its click from propagating
+  (`stopPropagation()`, or `on.Document` with `on.Stop`). Without the Navigation
+  API the runtime does not hear that click and the browser loads the document:
+  the page's state is lost, and a leave guard asks with the browser's own
+  dialog. A click a `document` listener cancels (`preventDefault()`) is left alone
+  under both. Without the Navigation API the page's `document` listeners, and
+  its `window` listeners added before the runtime's, run before the runtime
+  follows a link: they see the old address and may cancel the click.
+  `Bind` respects a stop too: it listens for `input` and `change` on the field
+  itself, so text whose `input` the page stops on the `document` is not written
+  into the signal. The bookkeeping itself misses only what the page stops in a capture
   listener on the `window`, added before the runtime's, which the runtime adds
   as it first needs them.
 

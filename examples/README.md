@@ -54,7 +54,7 @@ Reading order for a newcomer:
 | [get_forms](get_forms) | a GET form followed in place, `data-templstack-replace` tabs, a `data-templstack-noscroll` pager | `docs/navigation.md` |
 | [handler_options](handler_options) | options of handlers and bindings: `on.Prevent`, `on.Stop`, `on.Once`, `on.Self`, `on.Capture`, `on.Keys`, `on.Debounce`, `on.Throttle`, `on.Outside`, `e.PreventDefault()` in a picker, `Bind` with `Debounce` or `Lazy` | `docs/handleroptions.md`, `docs/templates.md` |
 | [keep](keep) | `Keep()`: an element kept whole through a shard's render again, and a kept `class` | `docs/shardstate.md` |
-| [keep_nav](keep_nav) | `Keep()` across a navigation in place: a panel that stays the same node with its typed text, scroll and frame; a menu that keeps `open` | `docs/navigation.md` |
+| [keep_nav](keep_nav) | `Keep()` across a navigation in place: a panel that stays the same node with its typed text, scroll and frame; a menu that keeps `open` | `docs/keptelements.md` |
 | [language](language) | `cx.RefreshPage`: a language switch kept in a cookie, the page rendered again in place, what the visitor entered into bound controls with an id kept; a row removed on the server keeps the ticks on their own rows | `docs/refresh.md` |
 | [layouts](layouts) | nested layouts, `bare`, `root`, groups, the error page of a directory; a sidebar whose count, open group, typed text and clock survive navigation between pages of the same layouts | `docs/layouts.md`, `docs/routing.md`, `docs/navigation.md` |
 | [leave](leave) | `on.Leave`: a note kept as a draft, without a question, when its page is left in place; `on.BeforeFetch`: a step saved before the next page is fetched | `docs/leaving.md` |

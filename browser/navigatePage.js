@@ -22,7 +22,7 @@ import { holdKept, keepReport, keptAcross, leaveKept } from "./keepPage.js";
 import { focusOutside, pageRegion, refocusKept, swapPage, swapRegion } from "./navigateSwap.js";
 import { createRefresh } from "./navigateRefresh.js";
 import { createWritten } from "./navigateWritten.js";
-import { flushPending } from "./handlers.js";
+import { flushPending } from "./waitingWrites.js";
 import { inPart } from "./press.js";
 import { regionOf } from "./region.js";
 import { noteKeep, restoreKept } from "./regionState.js";

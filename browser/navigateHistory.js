@@ -3,7 +3,7 @@
 // pages of the application and GET forms to them are taken over, the
 // runtime keeps one key per history entry and the scroll position of each.
 
-import { get, listen } from "./dom.js";
+import { get } from "./dom.js";
 import { createPages, remember } from "./navigatePage.js";
 import { submittedForm } from "./getForm.js";
 
@@ -382,16 +382,17 @@ export const installHistory = (document, startPage, patterns, options) => {
     leave(url, link.noscroll ? here() : undefined, link.replace, link.element);
   };
 
-  listen(document, "click", (event) => {
+  // On the window, in the bubble phase, a link's click and a GET form's
+  // submission alike: after the handlers of the element and the document; a
+  // window listener registered after the runtime that cancels the event comes
+  // too late.
+  window.addEventListener("click", (event) => {
     const link = pages.linkAt(event);
     if (link !== null && pages.handles(event, link)) follow(event, link);
   });
 
   // A GET form to a page is followed in place as a link is, with the form
   // carrying the pending mark.
-  // On the window, in the bubble phase: after the handlers of the form and
-  // the document; a window listener registered after the runtime that
-  // cancels the submit comes too late.
   window.addEventListener("submit", (event) => {
     const form = submittedForm(event, document, location, pages.follows);
     if (form !== null) follow(event, form);

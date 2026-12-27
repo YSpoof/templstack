@@ -247,8 +247,8 @@ templ Page() {
 	}
 }
 
-// A State that is hidden stops nothing: a shard's block builds with it, a row
-// without a key too, and a page's loop keeps its view, which names no scope;
+// A State that is hidden stops nothing outside a shard: a row without a key
+// builds with it, and a page's loop keeps its view, which names no scope;
 // a State the generator sees beside it stops the row it stopped before,
 // though the component given to ui.NotFound has a key.
 func TestHiddenStateStopsNothing(t *testing.T) {
@@ -295,7 +295,7 @@ templ Page(xs []string) {
 }
 `
 	for name, c := range map[string]struct{ source, stop string }{
-		"a shard":                      {fmt.Sprintf(shard, "wrap"), ""},
+		"a shard":                      {fmt.Sprintf(shard, "wrap"), fmt.Sprintf(stopCallee, "wrap", stopShardState)},
 		"a State seen in a shard":      {fmt.Sprintf(shard, "counter"), stopShardState},
 		"a row":                        {fmt.Sprintf(loop, ""), ""},
 		"a State seen beside it a row": {fmt.Sprintf(loop, "@counter()"), stopRowState},
@@ -341,4 +341,248 @@ templ Rows() {
 			t.Errorf("view %t, want one that names no scope:\n%s", ok, view.source)
 		}
 	})
+}
+
+// In a shard, whose state the server numbers at each answer, a State or a Ref
+// hidden in the body of a component a block calls stops the block, of the
+// package or of another, given on, held in a local or a struct, or in the
+// body of a value; a component value without one stops nothing, nor does the
+// parameter that takes it; and outside a shard none does.
+func TestHiddenStateInShards(t *testing.T) {
+	const kit = `package kit
+
+import (
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+	"github.com/a-h/templ"
+)
+
+type Slot struct{ Body templ.Component }
+
+templ Counter() {
+	{{ m := State(ctx, 0) }}
+	<i>{ m.Get() }</i>
+}
+
+templ Marked() {
+	{{ r := Ref(ctx) }}
+	<i { r.Attr()... }></i>
+}
+
+templ Plain() {
+	<b>plain</b>
+}
+
+templ Gone(c templ.Component) {
+	@ui.NotFound(c)
+}
+
+templ Show(s Slot) {
+	@s.Body
+}
+
+templ Wrap() {
+	@ui.NotFound(Counter())
+}
+
+templ WrapPlain() {
+	@ui.NotFound(Plain())
+}
+`
+	const page = `package page
+
+import (
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+	"KIT"
+)
+
+var board = ui.NewShard0("page.board", Board)
+
+templ Board() {
+	{{ n := State(ctx, 1) }}
+	if n.Get() > 0 {
+		@%[1]s
+	} else {
+		<p>{ n.Get() }</p>
+	}
+}
+
+templ Page() {
+	{{ n := State(ctx, 1) }}
+	if n.Get() > 0 {
+		@%[2]s
+	}
+	@board.Component()
+	@kit.Plain()
+}
+
+templ body() {
+	%[3]s
+}
+
+templ outer() {
+	@ui.NotFound(body())
+}
+`
+	callee := func(name string) string { return fmt.Sprintf(stopCallee, name, stopShardState) }
+	for name, c := range map[string]struct{ call, body, stop string }{
+		"a State given to ui.NotFound":      {"body()", "@ui.NotFound(kit.Counter())", callee("body")},
+		"a Ref given to ui.NotFound":        {"body()", "@ui.NotFound(kit.Marked())", callee("body")},
+		"a State given on":                  {"body()", "@kit.Gone(kit.Counter())", callee("body")},
+		"a State in a struct":               {"body()", "@kit.Show(kit.Slot{Body: kit.Counter()})", callee("body")},
+		"a State in a local":                {"body()", "{{ v := kit.Counter() }}\n@v", callee("body")},
+		"a State in the body of a value":    {"outer()", "@ui.NotFound(kit.Counter())", callee("outer")},
+		"a State another package hides":     {"kit.Wrap()", "", callee("kit.Wrap")},
+		"one another package hides, called": {"body()", "@kit.Wrap()", callee("body")},
+		"no State given to ui.NotFound":     {"body()", "@ui.NotFound(kit.Plain())", ""},
+		"no State given on":                 {"body()", "@kit.Gone(kit.Plain())", ""},
+		"no State given in the block":       {"kit.Gone(kit.Plain())", "", ""},
+		"no State in a struct in the block": {"kit.Show(kit.Slot{Body: kit.Plain()})", "", ""},
+		"no State in another package":       {"kit.WrapPlain()", "", ""},
+		"a State seen in the block's value": {"kit.Gone(kit.Counter())", "", stopShardState},
+	} {
+		t.Run(name, func(t *testing.T) {
+			// The page's own block, outside a shard, calls the same.
+			for _, shard := range []bool{true, false} {
+				in, out := c.call, "kit.Plain()"
+				if !shard {
+					in, out = out, in
+				}
+				_, src, warnings := generateWarned(t, kit, fmt.Sprintf(page, in, out, c.body))
+				blocks, stop := strings.Count(src, "BlockOpen("), ""
+				if shard {
+					stop = c.stop
+				}
+				if stop == "" && (len(warnings) > 0 || blocks != 2) {
+					t.Errorf("in a shard %t: warnings %v, %d blocks, want none and 2", shard, warnings, blocks)
+				}
+				if stop != "" && (len(warnings) != 1 || !strings.Contains(warnings[0], "its body "+stop+" (at ") || blocks != 1) {
+					t.Errorf("in a shard %t: warnings %v, %d blocks, want one that its body %s, and 1", shard, warnings, blocks, stop)
+				}
+			}
+		})
+	}
+}
+
+// A known limit: a block is known to be in a shard by its template alone
+// (shardComponents), the shard's or that of a helper given one of its
+// arguments. One of a component the shard merely calls builds without a
+// warning, its State seen or hidden, though an answer can give that State
+// another value (browser/test/runtime.shardBlockState.test.mjs).
+func TestHiddenStateUnderShardUnseen(t *testing.T) {
+	const kit = `package kit
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Panel() {
+	{{ n := State(ctx, 1) }}
+	if n.Get() > 0 {
+		@counter()
+	}
+}
+
+templ counter() {
+	{{ m := State(ctx, 0) }}
+	<i>{ m.Get() }</i>
+}
+`
+	const page = `package page
+
+import (
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+	"KIT"
+)
+
+var board = ui.NewShard1("page.board", Board)
+
+templ Board(q Signal[string]) {
+	@%s
+}
+
+templ panel(%s) {
+	{{ n := State(ctx, 1) }}
+	if n.Get() > 0 {
+		@%s()
+	}
+}
+
+templ Other() {
+	{{ q := State(ctx, "") }}
+	@board.Component(q)
+	@kit.Panel()
+}
+
+templ wrap() {
+	@ui.NotFound(counter())
+}
+
+templ counter() {
+	{{ m := State(ctx, 0) }}
+	<i>{ m.Get() }</i>
+}
+`
+	for name, c := range map[string]struct {
+		call, params, held string
+		blocks             int
+		stop               string
+	}{
+		"known limit: a State seen":       {"panel()", "", "counter", 1, ""},
+		"known limit: a State hidden":     {"panel()", "", "wrap", 1, ""},
+		"known limit: of another package": {"kit.Panel()", "", "counter", 1, ""}, // panel's: nothing calls it
+		"a helper given an argument":      {"panel(q)", "s Signal[string]", "counter", 0, stopShardState},
+	} {
+		t.Run(name, func(t *testing.T) {
+			kitGo, src, warnings := generateWarned(t, kit, fmt.Sprintf(page, c.call, c.params, c.held))
+			if n := strings.Count(kitGo, "BlockOpen("); n != 1 {
+				t.Errorf("%d blocks in kit, want 1", n)
+			}
+			if n := strings.Count(src, "BlockOpen("); n != c.blocks {
+				t.Errorf("%d blocks, want %d", n, c.blocks)
+			}
+			if c.stop == "" && len(warnings) > 0 || c.stop != "" && (len(warnings) != 1 || !strings.Contains(warnings[0], c.stop)) {
+				t.Errorf("warnings %v, want %q", warnings, c.stop)
+			}
+		})
+	}
+}
+
+// A shard's block whose component gives on a component of a package whose
+// generated files are stale raises that error, as outside a shard: whether
+// the value holds a State is unknown then, and is no stop.
+func TestHiddenStateOfStalePackage(t *testing.T) {
+	dir, err := os.MkdirTemp("testdata", "stalehidden")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	const source = `package page
+
+import (
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/foreignstale/kit"
+)
+
+var board = ui.NewShard0("page.board", Board)
+
+templ Board() {
+	{{ n := State(ctx, 1) }}
+	if n.Get() > 0 {
+		@wrap()
+	}
+}
+
+templ wrap() {
+	@ui.NotFound(kit.Badge("new"))
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "page.templ"), []byte(source), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := New().Package(dir); err == nil || !strings.Contains(err.Error(), "kit_templ.go is not what its template generates now") {
+		t.Errorf("got %v, want the refusal of the stale kit_templ.go", err)
+	}
 }

@@ -7,12 +7,12 @@
 
 import { text } from "./expr.js";
 import { call, get, getAttribute, has, hasAttribute, htmlNamespace, isMoving, localName, ownerDocument } from "./dom.js";
-import { decodeSignal, liveEntry, own, signalInfo } from "./wire.js";
-import { check, decodeValue, isScalarType } from "./wireValues.js";
-import { isReference, reportSkipped, tableEntry } from "./signalTable.js";
+import { liveEntry, own } from "./wire.js";
+import { check } from "./wireValues.js";
+import { reportSkipped } from "./signalTable.js";
 import { clearLayers, hasLayers, untracked } from "./reactive.js";
-import { clickedAsFound, flushFocused, flushHeld, flushParked, held, isAsFound, listenOwned, pendingWrites, release, ripen, unpark, watchLeaving } from "./handlers.js";
-import { fieldTarget, keyedTarget } from "./keyedModel.js";
+import { clickedAsFound, flushFocused, flushHeld, flushParked, held, isAsFound, listenOwned, pendingWrites, release, ripen, unpark, watchLeaving } from "./waitingWrites.js";
+import { renderedValue, targetOf } from "./modelTarget.js";
 import { parseModelOptions } from "./options.js";
 import { checked, takesTyping, typeOf } from "./entered.js";
 import { watchPress } from "./press.js";
@@ -127,7 +127,7 @@ const shows = (s, write, ctx) => {
 
 /**
  * choosing returns the checkbox or radio button whose click made the writes
- * that waited for it (handlers.js clickedAsFound), or null. The render that
+ * that waited for it (waitingWrites.js clickedAsFound), or null. The render that
  * follows comes before its choice is read, by its binding or a handler of its
  * change: what is checked stays as the click left it until that is over.
  */
@@ -563,37 +563,6 @@ const waits = (el) => {
   const tag = localName(el);
   const type = (getAttribute(el, "type") ?? "text").toLowerCase();
   return tag === "textarea" || (tag === "input" && type !== "checkbox" && type !== "radio");
-};
-
-/** plainTarget decodes the payload [SIGNAL] or [SIGNAL, VALUE]: the signal, its type code when a field can show it, and the radio button's value. */
-const plainTarget = ([entry, radioValue], ctx) => {
-  check(radioValue === undefined || typeof radioValue === "string", "a radio button's value must be a string");
-  const s = decodeSignal(entry, ctx);
-  const { type, typeText } = signalInfo.get(s);
-  // Two-way bindings hold scalars only; a struct or slice has no field to
-  // show it.
-  return { s, root: s, id: "", pick: (value) => value, kind: isScalarType(type) ? type.kind : null, what: `${typeText} signal`, radioValue };
-};
-
-/**
- * targetOf decodes the payload by its form: [SIGNAL, KEY, FIELD] has three
- * members, [SIGNAL, [FIELD]] a list in the second place, where a radio
- * button's value is a string.
- */
-const targetOf = (payload, ctx) => {
-  if (payload.length === 3) return keyedTarget(payload, ctx);
-  if (Array.isArray(payload[1])) return fieldTarget(payload, ctx);
-  return plainTarget(payload, ctx);
-};
-
-/**
- * renderedValue returns the value the render that wrote payload had for
- * target: that of its entry, or the signal's own in a render in the browser.
- */
-const renderedValue = ([entry], { root, pick }, ctx) => {
-  if (entry === root) return pick(untracked(() => root.get()));
-  const [, , value] = isReference(entry) ? tableEntry(ctx, entry[0]) : entry;
-  return pick(decodeValue(signalInfo.get(root).type, value));
 };
 
 /**

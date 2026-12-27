@@ -219,8 +219,9 @@ for (const [driver, setup] of drivers) {
     const page = leaving(s.doc);
     const click = (id) => {
       const target = s.doc.getElementById(id);
-      const event = { type: "click", target, button: 0, defaultPrevented: false, preventDefault: () => (event.defaultPrevented = true) };
+      const event = { type: "click", target, button: 0, defaultPrevented: false, preventDefault: () => (event.defaultPrevented = true), stopPropagation: () => (event.cancelBubble = true) };
       s.doc.dispatchEvent(event);
+      if (!event.cancelBubble) s.window.fire("click", event);
       if (driver === "api" && !event.defaultPrevented) return s.window.go({ url: target.getAttribute("href"), sourceElement: target });
       return event;
     };

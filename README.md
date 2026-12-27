@@ -100,7 +100,7 @@ Experimental. What works, each with its guide and its example
   `docs/reactivity.md`; `url_state`, `snapshots`.
 - State kept in the browser's storage (`LocalStorage`, `SessionStorage`):
   `docs/storedstate.md`; `stored`.
-- Keep across navigation (`Keep()`): `docs/navigation.md`; `keep_nav`.
+- Keep across navigation (`Keep()`): `docs/keptelements.md`; `keep_nav`.
 - Refreshing the page in place (`ui.RefreshPage`, `cx.RefreshPage`), what the
   visitor entered and the open dialogs kept: `docs/refresh.md`; `language`.
 - Structure that follows state: `if`, `for` and `switch` whose header reads
@@ -234,10 +234,10 @@ the generator, the race detector and the whole differential test.
 ## More
 
 - `docs/templates.md`, `bindings.md`, `reactivity.md`, `effects.md`, `handlers.md`, `shards.md`, `shardstate.md`, `server.md`,
-  `serveranswers.md`, `routing.md`, `endpoints.md`, `typedlinks.md`, `trees.md`, `navigation.md`, `dev.md`: templates; fields bound to
+  `serveranswers.md`, `routing.md`, `endpoints.md`, `typedlinks.md`, `trees.md`, `navigation.md`, `keptelements.md`, `dev.md`: templates; fields bound to
   signals and shared field components; derived values, effects, toggles; handlers and events;
   re-rendering parts of a page; procedures; redirects, statuses and failures; URLs; endpoints; typed links; route trees,
-  what each handler serves; links followed in place; `templstack generate` and `templstack dev`.
+  what each handler serves; links followed in place; elements kept across them; `templstack generate` and `templstack dev`.
 - `docs/middleware.md`, `docs/middlewarecode.md`, `docs/middlewareruns.md`,
   `docs/errorpage.md`, `docs/rules.md`, `docs/shardoptions.md`: middleware of
   a directory, and its code served behind it unless marked `publiccode`; the error page of a directory; redirects and headers by path; when a shard asks (debounce,

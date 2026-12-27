@@ -1,8 +1,9 @@
-// listenOwned (browser/handlers.js) with an owner whose registrations can be
+// listenOwned (browser/waitingWrites.js) with an owner whose registrations can be
 // counted.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { eventView, listenOwned } from "../handlers.js";
+import { eventView } from "../handlers.js";
+import { listenOwned } from "../waitingWrites.js";
 import { h } from "./fakeDom.mjs";
 import { fakeTree } from "./fakeShadow.mjs";
 

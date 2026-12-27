@@ -197,6 +197,17 @@ func TestNotFoundEffectScopes(t *testing.T) {
 // a warning, and returns the Go of each.
 func generatePair(t *testing.T, kit, page string) (kitGo, pageGo string) {
 	t.Helper()
+	kitGo, pageGo, warnings := generateWarned(t, kit, page)
+	if len(warnings) > 0 {
+		t.Fatal(warnings)
+	}
+	return kitGo, pageGo
+}
+
+// generateWarned is generatePair for a page that may warn: it returns the
+// page's warnings too.
+func generateWarned(t *testing.T, kit, page string) (kitGo, pageGo string, warnings []string) {
+	t.Helper()
 	root, err := os.MkdirTemp("testdata", "effectscopes")
 	if err != nil {
 		t.Fatal(err)
@@ -204,7 +215,7 @@ func generatePair(t *testing.T, kit, page string) (kitGo, pageGo string) {
 	t.Cleanup(func() { os.RemoveAll(root) })
 	page = strings.Replace(page, `"KIT"`, strconv.Quote("github.com/yspoof/templstack/internal/templgen/"+filepath.ToSlash(root)+"/kit"), 1)
 	g := NewRun()
-	generate := func(name, src string) string {
+	generate := func(name, src string) (string, []string) {
 		dir := filepath.Join(root, name)
 		if err := os.Mkdir(dir, 0o777); err != nil {
 			t.Fatal(err)
@@ -213,13 +224,13 @@ func generatePair(t *testing.T, kit, page string) (kitGo, pageGo string) {
 			t.Fatal(err)
 		}
 		files, warnings := generateIn(t, g, dir)
-		if len(warnings) > 0 {
-			t.Fatal(warnings)
-		}
-		return string(files[name+"_templ.go"])
+		return string(files[name+"_templ.go"]), warnings
 	}
-	kitGo = generate("kit", kit)
-	return kitGo, generate("page", page)
+	if kitGo, warnings = generate("kit", kit); len(warnings) > 0 {
+		t.Fatal(warnings)
+	}
+	pageGo, warnings = generate("page", page)
+	return kitGo, pageGo, warnings
 }
 
 // The Effect of a component of another package names the scopes of the

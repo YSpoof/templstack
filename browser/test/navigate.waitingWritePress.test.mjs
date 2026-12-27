@@ -1,4 +1,4 @@
-// A write that waits for a press (Lazy, Debounce; handlers.js ripen) as the
+// A write that waits for a press (Lazy, Debounce; waitingWrites.js ripen) as the
 // page is left meanwhile: made first, as the focused field's
 // (navigate.waitingWrite.test.mjs, whose page this is). Both drivers.
 import { test } from "node:test";

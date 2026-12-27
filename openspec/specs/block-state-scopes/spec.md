@@ -154,11 +154,15 @@ next. In a loop it SHALL follow the row's key where the row's element carries on
 that the generator can express: the element the row starts with, or the one the
 component starts with that the row calls, or gives to `ui.NotFound` in the call
 itself, whatever that call takes, a struct that holds a component or a function
-included. Otherwise it SHALL follow the row's index, without a warning. Because of
-such a `State` the generator SHALL NOT stop a block, warn, or drop a page's view
-that it built without it; a `State` it sees directly SHALL stop a shard's block
-and an unkeyed row as before. The first render in the browser SHALL adopt the
-server's values in call order.
+included. Otherwise it SHALL follow the row's index, without a warning. Outside
+a shard, because of such a `State` the generator SHALL NOT stop a block, warn, or
+drop a page's view that it built without it; inside a shard it SHALL refuse the
+block (`reactive-structure`, "Rows and state in a body"). A `State` it sees
+directly SHALL stop a shard's block and an unkeyed row as before. A shard's block
+is one of the shard's template or of a helper of it, as that requirement says: a
+block of any other component the shard calls is not checked, is built without a
+warning, and its state can show another value after an answer. The first render
+in the browser SHALL adopt the server's values in call order.
 
 #### Scenario: Children placed twice
 - **WHEN** a component places its children in `<header>` and in `<footer>`, the children declare a `State`, and the first placement closes
@@ -213,8 +217,12 @@ server's values in call order.
 - **THEN** the first render adopts the identities the server wrote, each render equals the server's for the step's values, and each row's state follows its key (`TestSiblingSteps`: `HiddenRows`)
 
 #### Scenario: A hidden State stops nothing
-- **WHEN** a shard's block renders a component that makes a value with a `State`, a row gives one to `ui.NotFound`, and a page's view renders both
-- **THEN** the blocks are built without a warning, and the page keeps its view, which names no scope (`internal/templgen` `TestHiddenStateStopsNothing`: `a shard`, `a row`, `a page`)
+- **WHEN** a row without a key gives `ui.NotFound` a component with a `State`, and a page's view renders a component that makes such a value
+- **THEN** the blocks are built without a warning, and the page keeps its view, which names no scope (`internal/templgen` `TestHiddenStateStopsNothing`: `a row`, `a page`)
+
+#### Scenario: A hidden State in a shard
+- **WHEN** a shard's block calls a component that makes a value with a `State`
+- **THEN** the block stops with `calls wrap, whose body declares state inside a shard` (`TestHiddenStateStopsNothing`: `a shard`)
 
 #### Scenario: A State seen directly still stops
 - **WHEN** a shard's block calls a component with a `State`, or a row without a key calls one beside the component value

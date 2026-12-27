@@ -290,7 +290,11 @@ func (bb *blockBuilder) callComponent(owner *rewriter, h *parser.HTMLTemplate, a
 		bb.fail(at, stopShardState)
 		return "", false, false
 	}
-	return bb.componentRef(owner, h, at), owner.rendersChildren(h.Children), true
+	ref := bb.componentRef(owner, h, at)
+	if bb.c.shard && owner.hidesState(h.Children) {
+		bb.failHidden(name, at)
+	}
+	return ref, owner.rendersChildren(h.Children), true
 }
 
 // writeCall writes the call of the component whose form ref is, with the

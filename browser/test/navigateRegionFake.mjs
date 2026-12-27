@@ -263,7 +263,9 @@ export const setup = async (t, options = {}) => {
   const click = (id) => {
     const event = { type: "click", target: doc.getElementById(id), button: 0, defaultPrevented: false };
     event.preventDefault = () => (event.defaultPrevented = true);
+    event.stopPropagation = () => (event.cancelBubble = true);
     doc.dispatchEvent(event);
+    if (!event.cancelBubble) window.fire("click", event);
   };
   return { window, doc, requests, current, swaps, click, live: live.requests, names: names.requests };
 };

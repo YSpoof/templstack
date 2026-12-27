@@ -187,7 +187,7 @@ const listenAll = (target, types, run, options) => {
  * page on the document that stops an event hides it from nothing here. A
  * document without a window is listened to itself. What a script dispatches on
  * the window itself, which is on no element, is not heard. add adds the
- * listener and returns what removes it (handlers.js watchOwned).
+ * listener and returns what removes it (waitingWrites.js watchOwned).
  */
 export const watch = (document, types, run, options = {}, add = listenAll) => {
   const view = get(document, "defaultView");

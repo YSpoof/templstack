@@ -6,7 +6,7 @@
 // carryView.js's; the refresh itself is navigateRefresh.js's.
 
 import { call, get, getAttribute, localName } from "./dom.js";
-import { pendingWrites } from "./handlers.js";
+import { pendingWrites } from "./waitingWrites.js";
 import { twoWayBindings } from "./model.js";
 import { sameValue, settled, untracked } from "./reactive.js";
 import { signalInfo } from "./wire.js";

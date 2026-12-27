@@ -5,7 +5,8 @@ import { text, toLower, url } from "./expr.js";
 import { setStyle, styleProp } from "./style.js";
 import { attributeList, get, getAttribute, getAttributeNames, hasAttribute, localName, removeAttribute, setAttribute } from "./dom.js";
 import { bind, isIdentity, own, readsKept, reference } from "./wire.js";
-import { handlerTargets, isSettling, listen } from "./handlers.js";
+import { handlerTargets, listen } from "./handlers.js";
+import { isSettling } from "./waitingWrites.js";
 import { bindModel, choosing, isHtml, writeSelect } from "./model.js";
 import { bindTrigger } from "./triggers.js";
 import { bindRef } from "./refs.js";
@@ -143,7 +144,7 @@ const isOfChoice = (el, box) => el === box || ([el, box].every((one) => getAttri
  * presence differs from the value. A select has rules of its own
  * (writeSelect). While a box is chosen (model.js choosing), checked follows
  * the attribute once the click is over; the first run in the render before
- * the click's handlers (handlers.js isSettling) leaves the choice as it is:
+ * the click's handlers (waitingWrites.js isSettling) leaves the choice as it is:
  * no handler took it back yet.
  */
 const applyAttribute = (el, name, value, first) => {

@@ -27,5 +27,5 @@ field is empty; the rest is kept.
   content, and both pages are shown in place (the page list, one head
   digest).
 
-Read `docs/navigation.md` (Kept elements). After editing, regenerate:
+Read `docs/keptelements.md`. After editing, regenerate:
 `go run ./cmd/templstack generate examples/keep_nav`.

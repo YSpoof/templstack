@@ -282,11 +282,11 @@ not kept: it is morphed like any other, and development mode says so once.
   without `moveBefore` moves it by removing and inserting it, which reloads an
   `iframe` inside it.
 - Across navigations in place the same mark keeps an element too, matched
-  by key anywhere in the page: `docs/navigation.md` (Kept elements).
+  by key anywhere in the page: `docs/keptelements.md`.
 
 ### Kept elements and content from user data
 
-[`browser/keep.js`, `browser/keepPage.js`; `docs/navigation.md`, Kept elements]
+[`browser/keep.js`, `browser/keepPage.js`; `docs/keptelements.md`]
 
 A template marks an element kept with `{ Keep()... }` or
 `{ Keep("class")... }`, which writes `data-templstack-keep` with the render's

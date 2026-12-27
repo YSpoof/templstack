@@ -86,6 +86,9 @@ func (bb *blockBuilder) callForeign(name string, fn *types.Func, call *ast.CallE
 	if bb.all == nil {
 		ref = bb.foreignRef(f, name, at)
 	}
+	if bb.c.shard && f.hidden {
+		bb.failHidden(name, at)
+	}
 	return ref, f.children, true
 }
 

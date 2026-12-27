@@ -9,7 +9,8 @@
 import { get, has, ownerDocument } from "./dom.js";
 import { check } from "./wireValues.js";
 import { parseTrigger } from "./options.js";
-import { delayed, eventView, listenOwned, reportFailure, startPath } from "./handlers.js";
+import { delayed, eventView, reportFailure, startPath } from "./handlers.js";
+import { listenOwned } from "./waitingWrites.js";
 import { withRun } from "./optimistic.js";
 import { addLeave } from "./leave.js";
 import { addAnnounced } from "./appEvents.js";

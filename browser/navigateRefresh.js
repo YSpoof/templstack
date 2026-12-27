@@ -6,7 +6,7 @@ import { get } from "./dom.js";
 import { forgetPages } from "./prefetch.js";
 import { flushWrites } from "./urlState.js";
 import { noteView, restoreView } from "./carryView.js";
-import { flushPending } from "./handlers.js";
+import { flushPending } from "./waitingWrites.js";
 import { whenFlushed } from "./reactive.js";
 import { brake } from "./refreshBrake.js";
 import { prepareLimit } from "./navigatePending.js";

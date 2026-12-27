@@ -290,10 +290,23 @@ element the component starts with (the component's `State` is kept by it),
 which may read the component's parameters and the locals it declares from them
 before that element (`{{ id := c.ID }}`), each assigned once.
 
-A block inside a shard may not declare `State` (a shard's request sends its state
-back by order, which rows the browser reorders would break). The first run
-adopts the signals the server's markers declared; state of a row the browser
-made is not sent to the server, kept in a snapshot or carried by
+A block in a shard's own template may not hold a `State` or a `Ref`, neither its
+own nor in a component it calls, nor in one given as a value
+(`@ui.NotFound(counter())` in that component): the server numbers a shard's
+state in render order at each answer, while a block's follows its branches and
+rows, so an answer after a branch closed or a row left would show another value.
+The same holds for a block of a helper: a component of the package that only the
+shard's template and other helpers of it call, each call passing one of the
+shard's arguments on, as it is, at the same parameter. Declare the `State` in
+the shard outside the block and pass the signal in.
+
+A block of any other component the shard calls, one it gives no argument of its
+own or one of another package, is not checked: it builds without a warning, and
+its state can show another value after an answer. Keep `State` and `Ref` out of
+blocks there too, or declare them in the shard and pass the signal in.
+
+The first run adopts the signals the server's markers declared; state of a row
+the browser made is not sent to the server, kept in a snapshot or carried by
 `ui.RefreshPage`.
 
 ## What a body may hold
@@ -374,7 +387,7 @@ app.templ:12:3: warning: reads state but is rendered once on the server; the bro
 | a `Derived` that reads no state, or outside `{{ d := Derived(ctx, expr) }}` | declares a derived value that reads no state: write {{ x := expr }}; declares a derived value |
 | `Query`, `QueryFlag`, `LocalStorage`, `SessionStorage`, `Memory`, `Snapshot` declared inside | declares Query inside a block, which renders again in the browser: declare it at page level |
 | `s.Peek()` outside a function literal (in markup outside every block too: an ERROR at generation) | s.Peek() reads the value without following it, which a {{ }} statement outside every block (a State's seed, a value computed once) and a function literal (a handler, an Effect's function) are for; in markup and inside a block, which the browser renders again from what they read, read it with Get |
-| `State` or `Ref` inside a shard (also in a component the block calls), or in a row without a key | declares state inside a shard; ... in a row whose element has no data-templstack-key or id |
+| `State` or `Ref` in a block of a shard's template or of a helper of it (also in a component the block calls, or in a component value one of them makes: calls X, whose body declares state inside a shard), or in a row without a key | declares state inside a shard; ... in a row whose element has no data-templstack-key or id |
 | a component of another module (another `go.mod`, the framework's packages) | calls X, a component of another module |
 | a component of another package of the module whose package does not generate | calls X, whose package does not generate: ERROR |
 | a component of another package behind middleware the block's package is not behind | calls X, whose expressions are behind the middleware of P, which does not run for every page of this package (views: which is not the code group of the page's view) |
