@@ -133,7 +133,7 @@ test("outside listens on the document in the capture phase for events outside th
   const doc = makeDocument(menu, elsewhere);
   const { signals } = start(doc, table);
   assert.equal(menu.listenerCount("click"), 0);
-  assert.deepEqual(listenerOptions.get(doc).get("click"), [{ capture: true }]);
+  assert.deepEqual(listenerOptions.get(doc).get("click"), [{ capture: true }, { capture: true }], "the drag's bookkeeping, here without a window, and the handler");
   doc.dispatch("click", event({ target: item }));
   doc.dispatch("click", event({ target: menu }));
   assert.equal(signals.get("0").get(), 0n);

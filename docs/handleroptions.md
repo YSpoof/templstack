@@ -101,6 +101,14 @@ field shows the typing at once; only the signal waits. A pending write is
 made before a handler of the same element runs (an Enter handler reads what
 was typed), before any handler while the field has the focus (a ctrl+s
 shortcut on the window) and before the form's `submit` reaches any handler.
+The focused field's write is made at the submission of any form of the page, as
+it is before any handler: also of one the field is not in, which a script
+submits with `requestSubmit()`, and also when the page then prevents the
+submission. That write renders at once: where it makes a block take the
+submitted form out of the page (`if text == "" { <form>…</form> }`), a
+submission the browser makes itself is dropped, of a visitor and of a script
+alike (a GET form the runtime follows in place still navigates); keep a form
+that is being submitted in the page.
 A render that moves the focused field, such as a list put in another order,
 makes no write: the field keeps the focus and its text, and the write waits on.
 A browser without `moveBefore` takes the field out and puts it in again, with

@@ -1,7 +1,7 @@
 // Event handlers: the listener of a handler marker on its element, the
 // element's window or its document, owned by the element's part of the page.
 
-import { call, get, getAttribute, has, hasAttribute, isMoving, listen as addListener, localName, ownerDocument, textNode } from "./dom.js";
+import { call, get, getAttribute, has, hasAttribute, isMoving, listen as addListener, localName, ownerDocument, textNode, watch } from "./dom.js";
 import { check } from "./wireValues.js";
 import { joinLiveEvent } from "./live.js";
 import { keysMatch, parseHandlerOptions } from "./options.js";
@@ -161,23 +161,31 @@ const parked = new WeakMap();
 const inLink = (event) => pathOf(event).some((node) => has(node, "localName") && ["a", "area"].includes(localName(node)) && hasAttribute(node, "href"));
 
 /**
- * park has the write of the field el wait for a press, and reports whether it
- * did not yet. What leaves the page without a handler makes it first, in the
- * capture phase (settleParked), so the page is up to date as it is left: a click on a link, for the leave guard and the address, a form's
- * submission, for its hidden fields, and the end of the document.
+ * watchLeaving has what leaves the page of document without a handler make its
+ * waiting writes first, so the page is up to date as it is left: a click on a
+ * link, for the leave guard and the address, those parked; a form's
+ * submission, for its hidden fields, that of the focused field too, whose
+ * form's own listener (model.js listenWrites) a listener of the page on the
+ * document may keep from the event; and the end of the document, those parked.
  */
+export const watchLeaving = (document) => {
+  if (parked.has(document)) return;
+  parked.set(document, new Set());
+  const flush = () => settleParked(document);
+  watchOwned(document, ["click"], (event) => inLink(event) && flush(), forever);
+  watchOwned(document, ["submit"], (event) => {
+    if (!flushPending(document)) return;
+    keepHandlers(event);
+    settle();
+  }, forever);
+  get(document, "defaultView")?.addEventListener?.("pagehide", flush, { capture: true });
+};
+
+/** park has the write of the field el wait for a press, and reports whether it did not yet. */
 const park = (el) => {
-  const document = ownerDocument(el);
-  if (!parked.has(document)) {
-    parked.set(document, new Set());
-    const flush = () => settleParked(document);
-    listenOwned(document, ["click"], (event) => inLink(event) && flush(), forever, { capture: true });
-    listenOwned(document, ["submit"], flush, forever, { capture: true });
-    const window = get(document, "defaultView");
-    if (window !== null) window.addEventListener("pagehide", flush, { capture: true });
-  }
+  watchLeaving(ownerDocument(el));
   if (isParked(el)) return false;
-  parked.get(document).add(el);
+  parked.get(ownerDocument(el)).add(el);
   return true;
 };
 
@@ -199,13 +207,14 @@ export const flushParked = (document, counts = () => true) => {
   return true;
 };
 
+/** settleParked makes the parked writes of document and what follows from them. */
+const settleParked = (document) => flushParked(document) && settle();
+
 /**
- * settleParked makes the parked writes of document and what follows from them,
- * at once: the page's bindings, blocks and effects, which are no act of the
- * event under way.
+ * settle makes what follows from waiting writes just made, at once: the page's
+ * bindings, blocks and effects, which are no act of the event under way.
  */
-const settleParked = (document) => {
-  if (!flushParked(document)) return;
+const settle = () => {
   settling = true;
   try {
     duringEvent({ type: "" }, flushNow);
@@ -215,7 +224,7 @@ const settleParked = (document) => {
 };
 let settling = false;
 
-/** isSettling reports whether what follows from parked writes is being made, before the handlers of the event run. */
+/** isSettling reports whether what follows from waiting writes is being made, before the handlers of the event run. */
 export const isSettling = () => settling;
 
 /**
@@ -281,7 +290,7 @@ export const ripen = (el) => {
 };
 
 /**
- * handling is the event whose listener runs. asFound is one that made parked
+ * handling is the event whose listener runs. asFound is one that made waiting
  * writes, which render what they feed before its other handlers run: its
  * handlers stay those the page had, so each runs once, also of a part
  * rendered again or gone meanwhile (listenOwned). found counts those events.
@@ -297,7 +306,7 @@ const keepHandlers = (event) => {
   }, 0);
 };
 
-/** isAsFound reports whether event made parked writes and is under way (asFound). */
+/** isAsFound reports whether event made waiting writes and is under way (asFound). */
 export const isAsFound = (event) => event === asFound;
 
 /** clickedAsFound returns what the click asFound was made on, or null. */
@@ -339,6 +348,9 @@ export const listenOwned = (el, types, listener, owner, options = {}) => {
     remove();
   };
 };
+
+/** watchOwned is listenOwned for the bookkeeping of document's events, heard on the window (dom.js watch). */
+const watchOwned = (document, types, listener, owner) => watch(document, types, listener, {}, (target, types, run, options) => listenOwned(target, types, run, owner, options));
 
 /**
  * reportFailure runs fn and reports a throw or a rejected promise, which
@@ -575,14 +587,16 @@ export const listen = (el, kind, field, ref, handler, owner, timers = timersOf(o
   // A click whose pointerdown was inside el (a selection dragged out of a
   // field) is not a click outside.
   let downInside = false;
-  if (options.outside) listenOwned(target, ["pointerdown"], (event) => (downInside = inside(el, event)), owner, { capture: true });
+  let dragged = null; // that click, noted before the page can stop it
+  if (options.outside && type === "click") watchOwned(target, ["pointerdown", "click"], (event) => {
+    dragged = event.type === "click" && downInside ? event : null;
+    downInside = event.type === "pointerdown" && inside(el, event);
+  }, owner);
   const remove = listenOwned(
     target,
     [type],
     (event) => {
-      const startedInside = event.type === "click" && downInside;
-      if (event.type === "click") downInside = false;
-      if (startedInside || !passes(options, el, event)) return;
+      if (event === dragged || !passes(options, el, event)) return;
       if (options.prevent) event.preventDefault();
       if (options.stop) event.stopPropagation();
       if (options.once) remove();

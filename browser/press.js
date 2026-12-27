@@ -12,7 +12,7 @@
 // a key closes the list with nothing chosen. So a press also ends as a key
 // goes down, and as its pointer moves without a button.
 
-import { call, get, has, listen, ownerDocument, precedes } from "./dom.js";
+import { call, get, has, ownerDocument, precedes, watch } from "./dom.js";
 
 /** pressLimit bounds a press, whose end may never be told, in ms. */
 const pressLimit = 10_000;
@@ -103,10 +103,8 @@ const createPress = (event, over) => {
 const watched = new WeakMap(); // document -> { press }, null for none
 
 /**
- * watchPress follows the presses on document, from its first call on. It
- * listens on the window, whose capture phase comes before the document's: a
- * listener of the page on the document that stops an event hides it from
- * nothing here. A document without a window is listened to itself.
+ * watchPress follows the presses on document, from its first call on, also
+ * where a listener of the page on the document stops an event (dom.js watch).
  */
 export const watchPress = (document) => {
   if (watched.has(document)) return;
@@ -114,10 +112,7 @@ export const watchPress = (document) => {
   watched.set(document, state);
   /** held returns the press under way, null for none and for one let go already. */
   const held = () => (state.press?.released === false ? state.press : null);
-  const view = get(document, "defaultView");
-  const target = has(view, "addEventListener") ? view : document;
-  // Not what a script dispatches on the window itself, which is on no element.
-  const on = (types, run) => types.forEach((type) => listen(target, type, (event) => event.target !== view && run(event), { capture: true, passive: true }));
+  const on = (types, run) => watch(document, types, run, { passive: true });
   on(["pointerdown"], (event) => {
     if (event.isPrimary === false) return;
     held()?.end();
@@ -145,7 +140,7 @@ export const watchPress = (document) => {
   });
   on(["input", "change"], (event) => held()?.el === targetOf(event) && held().release());
   // Not in the capture phase, which would hear every element lose the focus.
-  view?.addEventListener?.("blur", () => held()?.release(), { passive: true });
+  get(document, "defaultView")?.addEventListener?.("blur", () => held()?.release(), { passive: true });
 };
 
 /**

@@ -5,7 +5,7 @@
 // And the brake against a page that renders itself again by writing its own
 // render key (loopBrake).
 
-import { listen } from "./dom.js";
+import { watch } from "./dom.js";
 
 const gap = 1000; // ms
 const run = 5;
@@ -88,7 +88,7 @@ export const loopBrake = (document, resume) => {
     reset();
     if (waited) resume();
   };
-  for (const type of acts) listen(document, type, act, { capture: true, passive: true });
+  watch(document, acts, act, { passive: true });
   return {
     reset,
     ended: () => (endedAt = Date.now()),

@@ -175,6 +175,26 @@ export const listen = (target, type, listener, options) => call(target, "addEven
 /** unlisten undoes listen: options with the same capture, or the listener stays. */
 export const unlisten = (target, type, listener, options) => call(target, "removeEventListener", type, listener, options);
 
+const listenAll = (target, types, run, options) => {
+  for (const type of types) listen(target, type, run, options);
+  return () => types.forEach((type) => unlisten(target, type, run, options));
+};
+
+/**
+ * watch adds run, bookkeeping of the runtime's own, for the events of types
+ * on document, and returns the function that removes it. It listens on the
+ * window, whose capture phase comes before the document's: a listener of the
+ * page on the document that stops an event hides it from nothing here. A
+ * document without a window is listened to itself. What a script dispatches on
+ * the window itself, which is on no element, is not heard. add adds the
+ * listener and returns what removes it (handlers.js watchOwned).
+ */
+export const watch = (document, types, run, options = {}, add = listenAll) => {
+  const view = get(document, "defaultView");
+  const target = has(view, "addEventListener") ? view : document;
+  return add(target, types, (event) => event.target !== view && run(event), { ...options, capture: true });
+};
+
 /**
  * parseUrl returns text resolved against base as a URL, or null when it is
  * not one. URL.parse would do, but older browsers lack it.

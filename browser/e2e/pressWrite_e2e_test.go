@@ -424,7 +424,8 @@ func TestDelayedWriteBeforeThePageIsLeftInTheBrowser(t *testing.T) {
 			c, _ := openPressWrite(t, "link", "lazy", head)
 			time.Sleep(500 * time.Millisecond) // the page list
 			press(c)
-			c.checkWrite("click", "text=typed")
+			// Written on the window, before the document hears the click.
+			c.checkWrite("text=typed", "click")
 			if got := c.evaluate(`[sessionStorage.getItem("asked"), location.pathname]`); got != `["confirm","/write/link"]` {
 				t.Errorf("asked and shown: %s, want the guard asked and the page kept", got)
 			}

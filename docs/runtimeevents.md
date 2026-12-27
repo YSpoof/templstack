@@ -126,10 +126,25 @@ follows (`examples/runtime_events`):
     `stopImmediatePropagation()`: the runtime does not hear it. A stopped
     `click` or `pointerup` leaves the press to end by its time limits; a
     stopped `pointerdown` begins no press, so nothing waits for it (a listener
-    on the `document` hides nothing from the runtime);
+    on the `document` hides nothing from the runtime, see below);
   - a shard that updates in a view transition (`docs/transitions.md`) when the
     press begins after its answer arrived and before the browser runs the
     update, usually a frame later.
+
+  The rest of the runtime's own bookkeeping is heard the same way, on the
+  `window` in the capture phase, so a listener of the page on the `document`
+  that stops an event hides nothing from it: a waiting write of a `Lazy` or
+  `Debounce` field before a click on a link or a form's submission leaves the
+  page, a press inside an element with an `Outside` handler, a choice being
+  made in a control, text being edited, and the visitor's acts. A waiting write
+  is made as the click or the submission is heard, so the page's listener on the
+  `document` runs after it. The page's handlers (`on.*`, also `on.Document` and
+  `on.Window`) and the following of links and forms respect what the page stops.
+  So does `Bind`, which listens for `input` and `change` on the field itself:
+  text whose `input` the page stops on the `document` is not written into the
+  signal. The bookkeeping itself misses only what the page stops in a capture
+  listener on the `window`, added before the runtime's, which the runtime adds
+  as it first needs them.
 
 - `templstack:error` when a request of the runtime failed and its `Failed()`
   was set to a non-empty text. `detail: { kind, name, status, reason }`:

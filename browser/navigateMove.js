@@ -13,7 +13,7 @@
 // dropped. The two never become one, nor does either become one with a
 // choice that is still being made (picker.js), whose move waits for its end.
 
-import { get, listen } from "./dom.js";
+import { get, watch } from "./dom.js";
 import { dated, typeOf, unread } from "./entered.js";
 import { isKeyed, isLeft, isMade, noteChoices, putBack } from "./picker.js";
 import { attempt, beforeBindings, sameValue, takeBack, whenFlushed } from "./reactive.js";
@@ -77,8 +77,9 @@ export const createMoves = (document, { shows, decided, navigating, underWay, ca
     schedule();
   };
   // Each input of the control tells its choice anew, or none: a number
-  // field that was emptied. These run before the control's own listeners.
-  const on = (type, run) => listen(document, type, (event) => event.target === choice?.control && run(event), { capture: true, passive: true });
+  // field that was emptied. These run after the
+  // choice is noted (noteChoices), before the control's own listeners.
+  const on = (type, run) => watch(document, [type], (event) => event.target === choice?.control && run(event), { passive: true });
   on("input", () => (choice = null));
   on("change", (event) => isKeyed(event.target) || made(event.isTrusted === true));
   on("focusout", ({ target }) => dated.has(typeOf(target)) && isLeft(target) && made(true));

@@ -12,7 +12,7 @@
 
 import { onWork, workOf } from "./busy.js";
 import { placeOf, shownBy } from "./carryView.js";
-import { call, get, getAttribute, has, listen, localName, parentNode, unlisten } from "./dom.js";
+import { call, get, getAttribute, has, localName, parentNode, watch } from "./dom.js";
 import { edited, lagsBehind, takesTyping, typeOf, unread } from "./entered.js";
 import { trueGuard } from "./guard.js";
 import { keepAttribute, keepsWhole, keyOf } from "./keep.js";
@@ -101,7 +101,7 @@ export const createHold = (document, dev, choosing, retry) => {
   let later = null; // the timer of the retry
   let ended = false; // whether a call or a submission ended before it
   const slow = new Set(); // the pages development mode named a call of
-  const on = (types, run) => types.forEach((type) => listen(document, type, run, { capture: true, passive: true }));
+  const on = (types, run) => watch(document, types, run, { passive: true });
   on(["compositionstart", "compositionupdate"], (event) => (composing = { el: event.target, at: Date.now() }));
   on(["compositionend"], () => (composing = null));
   on(["keydown"], () => (actedAt = Date.now()));
@@ -138,11 +138,11 @@ export const createHold = (document, dev, choosing, retry) => {
     const { promise, resolve } = Promise.withResolvers();
     const done = () => {
       clearTimeout(timer);
-      for (const type of types) unlisten(document, type, done, { capture: true });
+      stop();
       resolve();
     };
     const timer = setTimeout(done, ms);
-    for (const type of types) listen(document, type, done, { capture: true, passive: true });
+    const stop = watch(document, types, done, { passive: true });
     return promise;
   };
 

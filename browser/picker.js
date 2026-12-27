@@ -4,7 +4,7 @@
 // it was until the next one is shown. And whether the choice is made yet
 // (isMade).
 
-import { call, get, getAttribute, has, listen, localName, ownerDocument, set } from "./dom.js";
+import { call, get, getAttribute, has, localName, ownerDocument, set, watch } from "./dom.js";
 import { dated, lagsBehind, typeOf } from "./entered.js";
 import { runWaiting } from "./handlers.js";
 import { bindingOf } from "./model.js";
@@ -77,7 +77,7 @@ const over = (el) => {
 
 /** noteChoices notes the choice of each control of document as the visitor turns to it, before a press or a key changes it. */
 export const noteChoices = (document) => {
-  const on = (types, run) => types.forEach((type) => listen(document, type, (event) => isPicker(event.target) && run(event.target, event), { capture: true, passive: true }));
+  const on = (types, run) => watch(document, types, (event) => isPicker(event.target) && run(event.target, event), { passive: true });
   on(["focusin", "pointerdown", "keydown"], (target) => {
     if (choosing.has(target)) return;
     const back = choice(target);

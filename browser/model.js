@@ -11,7 +11,7 @@ import { decodeSignal, liveEntry, own, signalInfo } from "./wire.js";
 import { check, decodeValue, isScalarType } from "./wireValues.js";
 import { isReference, reportSkipped, tableEntry } from "./signalTable.js";
 import { clearLayers, hasLayers, untracked } from "./reactive.js";
-import { clickedAsFound, flushFocused, flushHeld, flushParked, held, isAsFound, listenOwned, pendingWrites, release, ripen, unpark } from "./handlers.js";
+import { clickedAsFound, flushFocused, flushHeld, flushParked, held, isAsFound, listenOwned, pendingWrites, release, ripen, unpark, watchLeaving } from "./handlers.js";
 import { fieldTarget, keyedTarget } from "./keyedModel.js";
 import { parseModelOptions } from "./options.js";
 import { checked, takesTyping, typeOf } from "./entered.js";
@@ -209,7 +209,8 @@ export const optionValue = (option) => getAttribute(option, "value") ?? get(opti
  * the delay after the last input. A waiting write is made at once by change
  * and blur, but for a press elsewhere (ripen), before a handler of el runs
  * (pendingWrites) and in the capture phase of the submit of the
- * field's form, before any submit handler. The field shows what is typed
+ * field's form, before any submit handler: on the form, whose submit in a
+ * shadow tree the window is not told of, and on the window (watchLeaving). The field shows what is typed
  * meanwhile. A shard or block rendered again disposes its content before
  * the morph keeps the field: the field's new binding to the same target
  * takes the waiting write over, with the rest of its wait, so the write
@@ -224,6 +225,7 @@ const listenWrites = (el, ctx, write, events, options) => {
   }
   watchPress(ownerDocument(el));
   const hold = (event) => {
+    watchLeaving(ownerDocument(el));
     const waiting = held.get(el) ?? { timer: undefined };
     held.set(el, Object.assign(waiting, { make: write, event }));
     return waiting;
