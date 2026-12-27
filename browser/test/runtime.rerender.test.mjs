@@ -4,14 +4,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { settle } from "./taskEnd.mjs";
 import { computed, effect, signal } from "../runtime.js";
-import { captureErrors, start } from "./testStart.mjs";
+import { captureErrors, reactive, releaseEach, start } from "./testStart.mjs";
 import { serverUrl } from "../procedure.js";
 import { comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
-import { releaseEach } from "./testStart.mjs";
 
 releaseEach(); // a request left unanswered ends with its page
 
-const reactive = (ref, payload, text = "") => [comment(`ts$ ${ref} ${JSON.stringify(payload)}`), text, comment("/ts$")];
 const runs = { text: 0, field: 0, derived: 0 };
 const table = {
   a: [

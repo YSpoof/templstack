@@ -75,7 +75,9 @@ Experimental. What works, each with its guide and its example
   `docs/rules.md`; middleware, which also guards its directory's code unless marked `publiccode`
   (the code files load as `exprs-X.js` and `pages-X.js`, named by their
   content): `docs/middleware.md`; `routing`, `layouts`,
-  `params`, `endpoints`, `middleware`, `links`, `rules`, `slash`.
+  `params`, `endpoints`, `middleware`, `links`, `rules`, `slash`. A gate at
+  the root that lets an anonymous visitor reach some pages and nothing
+  else, the code modules included: `docs/middlewarecode.md`; `gate`.
 - Route tree isolation: each `Handler()` serves only its own tree, packages
   attached with `//templstack:attach`, two trees on two listeners behind
   `ui.Hosts` or `ui.PlainHTTP`: `docs/trees.md`, `docs/listeners.md`, `docs/securitymiddleware.md`; `listeners`.
@@ -185,8 +187,9 @@ One small example per feature, each runnable on its own: `examples/README.md`.
 
 ## Checks
 
-`scripts/test.sh` checks formatting, builds, vets and tests the whole module,
-each step under a hard memory and time cap. `scripts/capped.sh` runs a command
+`scripts/test.sh` checks formatting, the syntax of the browser's files and
+their Node tests, then builds, vets and tests the whole module, each step but
+the format check under a hard memory and time cap. `scripts/capped.sh` runs a command
 under `systemd-run --user`, so these scripts need systemd; do not call `go test`
 or `node` directly where they work. Without systemd, run `go test ./...` and
 `node --test browser/test/` uncapped. `scripts/e2e.sh` drives Chrome against the
@@ -200,9 +203,12 @@ the generator, the race detector and the whole differential test.
 - `rx`: the vocabulary of templates, imported with a dot: signals, `If`,
   `Format`, `Event`. `rx/ref`: forms only generated code uses.
   `rx/internal/link`: how `rx` hands `rx/ref` its unexported parts.
+  `rx/debug`: the development signal list (`docs/dev.md`).
 - `on`: one function per element, window and document event (`on.Click`,
   `on.PopState`), written by `internal/templgen/eventgen`, and `on.Window`
   and `on.Document` for handlers on the window and the document.
+- `format`: dates, numbers, money and case, the same text on the server and in
+  the browser (`docs/format.md`).
 - `ui`: what application code uses: page handler, browser files, procedures.
   `ui/uitest`: tests an application through its `http.Handler` as the browser
   and the runtime use it, without a browser. `ui/gen`: what generated code
@@ -229,6 +235,12 @@ the generator, the race detector and the whole differential test.
 - `examples`: one program per feature; `internal/integration`: tests across
   features in one application; `internal/perf`: pages of many rows for the
   benchmarks of the server's rendering (`perf_test.go` says how to run them).
+- `internal/browsercases`: a route tree of pages the browser renders on
+  navigation, for the Chrome tests; `internal/differ`: the differential test
+  of page views, a server navigation against the browser's; `internal/gate`:
+  the pages of the page view gate measurement (`docs/pageviews.md`, "The
+  gates"); `internal/testcompare`: a command that checks that a rewrite of
+  test files kept their checks.
 - `scripts`, `docs`, `openspec`: runners, docs, specs.
 
 ## More

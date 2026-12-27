@@ -14,19 +14,21 @@ import (
 )
 
 // withItemChain serves the item name of kind behind middleware for the rest
-// of the test.
-func withItemChain(t *testing.T, kind, name string, middleware ...func(http.Handler) http.Handler) {
+// of the test, and returns the chain.
+func withItemChain(t *testing.T, kind, name string, middleware ...func(http.Handler) http.Handler) *link.Middleware {
 	t.Helper()
+	m := &link.Middleware{Package: "test " + name, Own: middleware}
 	guards.Lock()
 	defer guards.Unlock()
 	it := item{kind, name}
 	old := guards.items[it]
-	guards.items[it] = &origin{chain: &link.Middleware{Package: "test " + name, Own: middleware}}
+	guards.items[it] = &origin{chain: m}
 	t.Cleanup(func() {
 		guards.Lock()
 		defer guards.Unlock()
 		restoreItem(it, old)
 	})
+	return m
 }
 
 // withEventChains guards the guarded event by sign-in (X-User) and puts

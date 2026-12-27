@@ -15,7 +15,7 @@ import { continued } from "./writer.js";
  * Effect function, and throws when the owner of the run's timers was
  * released meanwhile: the page for a handler's run, the function's life for
  * an Effect's (effectMarker.js lifeOf). The error is the one a procedure call stops its run with
- * (disposed: reportFailure reports nothing), so code after the wait never
+ * (disposed: handlers.js reportFailure reports nothing), so code after the wait never
  * navigates, dispatches, writes or acts on an element for a page that was
  * left. Every browser call that translated code awaits must go through it;
  * browser/test/handler.pagebounds.test.mjs pins them. The code after it is

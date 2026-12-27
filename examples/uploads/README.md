@@ -5,6 +5,8 @@ A form that takes files, with JavaScript and without: a file input with
 it, a rule per file returned as an error next to the input, and an upload
 limit of 32 MiB instead of the default 8. The page lists what arrived: each
 file's name, size and SHA-256, kept in memory; nothing is written to disk.
+The example has no accounts: the list is one for every visitor, the last 20
+files.
 
 Run it from the repository's root and open <http://127.0.0.1:8080>:
 
@@ -41,6 +43,8 @@ curl -i -F Title=Holiday -F Files=@photo.jpg 'http://127.0.0.1:8080/?_form=uploa
   would cut a slow upload.
 - `uploads_test.go`: the answers on the wire: 303, 422 with the field error,
   413 over the limit, 415 for a URL-encoded body, 403 from another site.
+- `uploadsname_test.go`: a file's name over 255 bytes is refused before the
+  form's function runs, and a name is written escaped wherever it shows.
 - `differ_e2e_test.go`: the page looks the same rendered by the server and by
   the browser.
 

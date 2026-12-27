@@ -186,7 +186,7 @@ func (r *rewriter) foreignValue(call *ast.CallExpr) (f *componentForm, stale boo
 // the framework's: a component is not translated, only built.
 func (r *rewriter) sameModule(pkgPath, dir string) bool {
 	root := moduleRoot(filepath.Dir(r.f.templPath))
-	module, _ := importPath(root)
+	module, _ := ImportPath(root)
 	return module != "" && (pkgPath == module || strings.HasPrefix(pkgPath, module+"/")) && dir != "" && moduleRoot(dir) == root
 }
 

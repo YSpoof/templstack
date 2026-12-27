@@ -17,7 +17,7 @@ import (
 // would never change it. name is the attribute name argument, or nil; a
 // bound attribute takes the template's ctx.
 func (r *rewriter) value(call *ast.CallExpr, typeArgs, bound, static string, name, expr ast.Expr) (string, bool) {
-	js, ok := r.translate(expr)
+	js, ok := r.translate(expr, transpile.KeptIfReactive)
 	if !ok {
 		return "", false
 	}

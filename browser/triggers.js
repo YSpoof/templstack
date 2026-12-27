@@ -9,9 +9,8 @@
 import { get, has, ownerDocument } from "./dom.js";
 import { check } from "./wireValues.js";
 import { parseTrigger } from "./options.js";
-import { delayed, eventView, reportFailure, startPath } from "./handlers.js";
+import { delayed, eventView, startRun } from "./handlers.js";
 import { listenOwned } from "./waitingWrites.js";
-import { withRun } from "./optimistic.js";
 import { addLeave } from "./leave.js";
 import { addAnnounced } from "./appEvents.js";
 import { timersOf } from "./device.js";
@@ -150,16 +149,8 @@ export const bindTrigger = (el, field, ref, handler, owner, timers = timersOf(ow
   const trigger = parseTrigger(field);
   // The run follows the arguments (add-optimistic). A trigger without any
   // passes, where a handler gets its event, a view of its element, which
-  // rx.Dispatch dispatches from.
-  // ui.After finds the binding's timers on the run.
-  const start = (...args) =>
-    withRun((run) => {
-      run.timers = timers;
-      // rx.Dispatch in a trigger with values (on.SizeChange) sends from el,
-      // or from its path at the start once an update removed it.
-      run.target = el;
-      run.path = startPath(el);
-      return reportFailure(ref, () => handler(...(args.length > 0 ? args : [eventView(el, {})]), run));
-    });
+  // rx.Dispatch dispatches from; with values (on.SizeChange) rx.Dispatch
+  // sends from el itself (startRun).
+  const start = (...args) => startRun(ref, timers, el, (run) => handler(...(args.length > 0 ? args : [eventView(el, {})]), run));
   triggers[trigger.name](el, trigger, start, owner, ref);
 };

@@ -50,7 +50,7 @@ func formResourceRiders(list []string, declared []string) ([]resourceRead, error
 	if err != nil {
 		return nil, err
 	}
-	return reads, bodyEnd(dec)
+	return reads, bodyEnd(dec, "the body")
 }
 
 // formEnteredKey is the key of the request context that holds, for a

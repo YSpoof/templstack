@@ -21,6 +21,19 @@ test("islandsAside: a Component's content and the browser's empty defer are one;
   assert.equal(islandsAside(browser), '<p><!--ts# app.cards 0.1 defer every=5000 live ["0:0","10"]--><!--/ts#--></p>');
 });
 
+// The markup of a check holds the page's text as it is: text that starts a
+// shard's comment again and again without ever ending one made the lazy scan
+// run to the end from each start, 5 s for 40000 of them, growing with their
+// square. The bound leaves room for a slow machine.
+test("islandsAside is linear in text that starts comments and ends none", () => {
+  const text = "<!--ts# ".repeat(40000);
+  const shard = "<!--ts# T app.cards 0.1 defer []--><!--/ts# T-->";
+  const start = performance.now();
+  assert.equal(islandsAside(text), text);
+  assert.equal(islandsAside(`${shard}<p>${text}</p>`), `<!--ts# app.cards 0.1 defer []--><!--/ts#--><p>${text}</p>`);
+  assert.ok(performance.now() - start < 1000, `took ${performance.now() - start} ms`);
+});
+
 test("islandsAside keeps a shard's time limit: a limit the two renders write differently is a difference", () => {
   const limited = (limit) => `<!--ts# T app.cards 0.1 defer every=5000 ${limit} []--><!--/ts# T-->`;
   assert.equal(islandsAside(limited("limit=300")), '<!--ts# app.cards 0.1 defer every=5000 limit=300 []--><!--/ts#-->');

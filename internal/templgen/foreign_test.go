@@ -31,12 +31,18 @@ func generateIn(t *testing.T, g *Generator, dirs ...string) (map[string][]byte, 
 			t.Fatal(err)
 		}
 	}
+	return files, baseNames(warnings)
+}
+
+// baseNames returns the errors or warnings of list, each "FILE:L:C: MSG"
+// with the file's base name.
+func baseNames(list ErrorList) []string {
 	var out []string
-	for _, w := range warnings {
-		w.File = filepath.Base(w.File)
-		out = append(out, w.Error())
+	for _, e := range list {
+		e.File = filepath.Base(e.File)
+		out = append(out, e.Error())
 	}
-	return files, out
+	return out
 }
 
 // TestForeignComponents generates kit, then page: blocks calling kit's Row,

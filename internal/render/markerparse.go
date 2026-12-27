@@ -2,6 +2,8 @@ package render
 
 import (
 	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -13,11 +15,12 @@ import (
 // the server events it listens to, and the page without what the framework
 // owns. The browser's runtime is the other reader; both follow
 // browser/testdata/shards.json and protocol.json. The cut of a document
-// into text, comments and tags (segments) also serves PlaceTable, which a
-// page render calls: every reader and PlaceTable cut a document alike. The
-// runtime walks the document's nodes, so what it cannot reach is nothing to
-// a reader either: the text of a raw text element (rawText) and the content
-// of a template element, which is no part of the document's tree.
+// into text, comments and tags (segments, htmlcut.go) also serves
+// PlaceTable, which a page render calls: every reader and PlaceTable cut a
+// document alike. The runtime walks the document's nodes, so what it cannot
+// reach is nothing to a reader either: the text of a raw text element
+// (rawText) and the content of a template element, which is no part of the
+// document's tree.
 
 // AssetsPath is where the framework serves its own files and endpoints;
 // package ui exports it as ui.AssetsPath.
@@ -104,21 +107,90 @@ type ShardStart struct {
 	Live     string
 }
 
-// PageToken returns the token the runtime's script element of html (in the
-// runtime directory or at the plain path) announces, or "" when there is
-// none.
-func PageToken(html string) string {
+// RuntimeScripts returns the attributes, by name in lower case, of each of
+// the runtime's own script elements of html, in document order: what a page
+// announces to the runtime stands on them (ownScripts in
+// browser/ownScript.js). They are the script elements, however written,
+// whose src is the URL of the runtime the page runs; one shown as text, in a
+// comment or in a template's content is no element of the document.
+//
+// The page runs the runtime at each URL (runtimeURL) that a script element
+// of type module loads, and each reads the elements of its own URL alone.
+// Of several, as the runtime directory's beside the plain path's, the
+// answer is for the first whose elements agree on a token, which is the one
+// that binds markers, else for the first.
+func RuntimeScripts(html string) []map[string]string {
+	var loaded []string
+	byURL := map[string][]map[string]string{}
 	for seg := range segments(html) {
-		if seg.kind != tagSegment || seg.templates > 0 || !runtimeScript(seg.text) {
+		if seg.kind != tagSegment || seg.templates > 0 || seg.name != "script" {
 			continue
 		}
-		for _, a := range attributes(seg.text) {
-			if strings.EqualFold(a.name, "data-templstack-token") {
-				return strings.Trim(a.value, `"'`)
-			}
+		attrs := tagAttributes(seg.text)
+		src := runtimeURL(attrs["src"])
+		if src == "" {
+			continue
+		}
+		byURL[src] = append(byURL[src], attrs)
+		if strings.EqualFold(strings.TrimSpace(attrs["type"]), "module") && !slices.Contains(loaded, src) {
+			loaded = append(loaded, src)
 		}
 	}
+	for _, src := range loaded {
+		if agreedToken(byURL[src]) != "" {
+			return byURL[src]
+		}
+	}
+	if len(loaded) == 0 {
+		return nil
+	}
+	return byURL[loaded[0]]
+}
+
+// runtimePath is the path of the runtime, in the runtime directory or at the
+// plain path.
+var runtimePath = regexp.MustCompile(`^` + AssetsPath + `(?:runtime-[0-9a-f]{24}/)?runtime\.js$`)
+
+// runtimeURL returns the path of the runtime that src, the src of a script
+// element, names, or "" when it names none. It reads src as a browser's URL
+// parser does, without its query and fragment, against https://localhost/:
+// the page's address and base element are not known here, and ui.Scripts
+// writes a path from the root, which reads alike against any.
+func runtimeURL(src string) string {
+	src = strings.TrimFunc(src, func(r rune) bool { return r <= ' ' })
+	src = strings.NewReplacer("\t", "", "\n", "", "\r", "").Replace(src)
+	if end := strings.IndexAny(src, "?#"); end >= 0 {
+		src = src[:end]
+	}
+	ref, err := url.Parse(strings.ReplaceAll(src, `\`, "/"))
+	if err != nil {
+		return ""
+	}
+	root := &url.URL{Scheme: "https", Host: "localhost", Path: "/"}
+	u := root.ResolveReference(ref)
+	if path := u.EscapedPath(); u.Scheme == root.Scheme && strings.EqualFold(u.Host, root.Host) && runtimePath.MatchString(path) {
+		return path
+	}
 	return ""
+}
+
+// PageToken returns the token the runtime's script elements of html
+// (RuntimeScripts) announce, or "" when there is none, when they disagree or
+// when one of them announces none: the runtime then binds nothing.
+func PageToken(html string) string { return agreedToken(RuntimeScripts(html)) }
+
+// agreedToken returns the one token that every element of scripts announces,
+// or "" (readToken in browser/ownScript.js).
+func agreedToken(scripts []map[string]string) string {
+	token := ""
+	for i, attrs := range scripts {
+		announced := attrs["data-templstack-token"]
+		if announced == "" || i > 0 && announced != token {
+			return ""
+		}
+		token = announced
+	}
+	return token
 }
 
 // ShardStarts returns the start comments of the shards placed in html that
@@ -148,6 +220,21 @@ func ShardStarts(html, token string) []ShardStart {
 		}
 	}
 	return starts
+}
+
+// ReadOutcome reads member o of the answer to a submission in place, the
+// failed submission it gives back, as the runtime does (parseOutcome in
+// browser/signalTable.js): exactly one [NAME, KEY, TEXTS, INPUT]. It returns
+// TEXTS, the texts sent back by field path, and false for any other value.
+func ReadOutcome(member jsontext.Value) (texts map[string][]string, ok bool) {
+	var list, parts []jsontext.Value
+	if json.Unmarshal(member, &list) != nil || len(list) != 1 || !formOutcomesOK(list) {
+		return nil, false
+	}
+	if json.Unmarshal(list[0], &parts) != nil || json.Unmarshal(parts[2], &texts) != nil {
+		return nil, false
+	}
+	return texts, true
 }
 
 // tokenField returns token followed by the space that ends it, "" for no
@@ -280,8 +367,10 @@ func StripFramework(html, token string) string {
 	return b.String()
 }
 
-// runtimeScript reports whether tag opens the runtime's script element: in
-// the runtime directory, as ui.Scripts writes it, or at the plain path.
+// runtimeScript reports whether tag, as written, is the start tag of the
+// runtime's script element that StripFramework takes out: in the runtime
+// directory, as ui.Scripts writes it, or at the plain path. What a page
+// announces is read from RuntimeScripts instead.
 func runtimeScript(tag string) bool {
 	return strings.HasPrefix(tag, RuntimeScriptPrefix) || strings.HasPrefix(tag, PlainRuntimeScriptStart)
 }
@@ -320,306 +409,4 @@ func stripAttributes(tag, token string) string {
 	}
 	b.WriteString(tag[last:])
 	return b.String()
-}
-
-// attribute is an attribute of a start tag: its name, its value as written
-// (quotes included, "" for none) and the span it takes in the tag, the
-// white space before it included.
-type attribute struct {
-	name, value string
-	start, end  int
-}
-
-// attributes returns the attributes of tag, a start tag as written, cut as
-// the HTML parser cuts them.
-func attributes(tag string) []attribute {
-	var out []attribute
-	i := 1
-	for i < len(tag) && !isSpaceByte(tag[i]) && tag[i] != '>' && tag[i] != '/' {
-		i++ // the element's name
-	}
-	for i < len(tag) {
-		start := i
-		for i < len(tag) && (isSpaceByte(tag[i]) || tag[i] == '/') {
-			i++
-		}
-		if i >= len(tag) || tag[i] == '>' {
-			break
-		}
-		nameStart := i
-		i++ // an "=" where a name starts is its first character
-		for i < len(tag) && !isSpaceByte(tag[i]) && tag[i] != '=' && tag[i] != '>' && tag[i] != '/' {
-			i++
-		}
-		a := attribute{name: tag[nameStart:i], start: start}
-		j := i
-		for j < len(tag) && isSpaceByte(tag[j]) {
-			j++
-		}
-		if j < len(tag) && tag[j] == '=' {
-			j++
-			for j < len(tag) && isSpaceByte(tag[j]) {
-				j++
-			}
-			valueStart := j
-			switch {
-			case j < len(tag) && (tag[j] == '"' || tag[j] == '\''):
-				end := strings.IndexByte(tag[j+1:], tag[j])
-				if end < 0 {
-					j = len(tag)
-				} else {
-					j += end + 2
-				}
-			default:
-				for j < len(tag) && !isSpaceByte(tag[j]) && tag[j] != '>' {
-					j++
-				}
-			}
-			a.value = tag[valueStart:j]
-			i = j
-		}
-		a.end = i
-		out = append(out, a)
-	}
-	return out
-}
-
-func isSpaceByte(c byte) bool {
-	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f'
-}
-
-// The kinds of the segments of a document.
-const (
-	textSegment    = iota // text, raw text, anything else, as written
-	commentSegment        // a comment: text holds what is between <!-- and -->
-	tagSegment            // a start tag as written
-	endTagSegment         // an end tag as written
-)
-
-type segment struct {
-	kind int
-	text string
-	raw  string // the segment as written: a comment with its delimiters
-	at   int    // where the segment starts in html
-	// name is a tag's element name, lower-case; templates how many template
-	// elements' contents the segment stands in, a template's own tags
-	// counted outside it.
-	name      string
-	templates int
-}
-
-// rawText are the elements whose content a browser with scripting on, as
-// the runtime's is, parses as text up to their end tag; plaintext holds the
-// rest of the document. A marker, a table or an end tag inside one is text
-// to the runtime, so to every reader here and to PlaceTable.
-var rawText = []string{"script", "style", "textarea", "title", "noscript", "xmp", "noembed", "noframes", "iframe", "plaintext"}
-
-// segments returns html cut into text, comments and tags, in order; joined,
-// they give html back. A template's content is counted by its tags alone, as
-// PlaceTable always counted it: one in foreign content (svg, math), which is
-// no template to the HTML parser, counts as one too.
-func segments(html string) func(yield func(segment) bool) { return segmentsBy(html, rawText) }
-
-// segmentsBy is segments with raw as the raw text elements.
-func segmentsBy(html string, raw []string) func(yield func(segment) bool) {
-	return func(yield func(segment) bool) {
-		templates := 0
-		// plain is a segment of kind whose text is html[i:i+n].
-		plain := func(kind, i, n int) segment {
-			return segment{kind: kind, text: html[i : i+n], raw: html[i : i+n], at: i, templates: templates}
-		}
-		for i := 0; i < len(html); {
-			lt := strings.IndexByte(html[i:], '<')
-			if lt != 0 {
-				end := len(html)
-				if lt > 0 {
-					end = i + lt
-				}
-				if !yield(plain(textSegment, i, end-i)) {
-					return
-				}
-				i = end
-				continue
-			}
-			rest := html[i:]
-			switch {
-			case strings.HasPrefix(rest, "<!--"):
-				data, size, closed := CommentAt(rest)
-				if !closed {
-					yield(plain(textSegment, i, len(rest)))
-					return
-				}
-				if !yield(segment{kind: commentSegment, text: data, raw: rest[:size], at: i, templates: templates}) {
-					return
-				}
-				i += size
-			case len(rest) > 2 && rest[1] == '/' && isLetter(rest[2]):
-				end := tagEnd(rest)
-				name := tagName(rest[2:end])
-				if name == "template" && templates > 0 {
-					templates--
-				}
-				seg := plain(endTagSegment, i, end)
-				seg.name = name
-				if !yield(seg) {
-					return
-				}
-				i += end
-			case len(rest) > 1 && isLetter(rest[1]):
-				end := tagEnd(rest)
-				seg := plain(tagSegment, i, end)
-				seg.name = tagName(rest[1:end])
-				if !yield(seg) {
-					return
-				}
-				i += end
-				name := seg.name
-				if name == "template" {
-					templates++
-				}
-				if !slices.Contains(raw, name) {
-					continue
-				}
-				stop := RawTextEnd(html[i:], name)
-				if stop < 0 || name == "plaintext" {
-					stop = len(html) - i
-				}
-				if stop > 0 && !yield(plain(textSegment, i, stop)) {
-					return
-				}
-				i += stop
-			case len(rest) > 1 && strings.IndexByte("!?/", rest[1]) >= 0:
-				// A doctype or a malformed comment: up to the first ">".
-				end := strings.IndexByte(rest, '>') + 1
-				if end == 0 {
-					end = len(rest)
-				}
-				if !yield(plain(textSegment, i, end)) {
-					return
-				}
-				i += end
-			default:
-				if !yield(plain(textSegment, i, 1)) {
-					return
-				}
-				i++
-			}
-		}
-	}
-}
-
-// CommentAt reads the comment that starts rest, at "<!--", as the HTML
-// parser does: "<!-->" and "<!--->" are empty comments, and a comment ends
-// at the first "-->" or "--!>". It returns the comment's text, its length
-// as written, and false when it is not closed.
-func CommentAt(rest string) (data string, size int, closed bool) {
-	switch {
-	case strings.HasPrefix(rest, "<!-->"):
-		return "", len("<!-->"), true
-	case strings.HasPrefix(rest, "<!--->"):
-		return "", len("<!--->"), true
-	}
-	body := rest[4:]
-	// One pass over the comment: a search for each end through the rest of
-	// the document would be quadratic in a page of many comments.
-	for end := 0; ; end++ {
-		dashes := strings.Index(body[end:], "--")
-		if dashes < 0 {
-			return "", 0, false
-		}
-		end += dashes
-		switch after := body[end+2:]; {
-		case strings.HasPrefix(after, ">"):
-			return body[:end], 4 + end + len("-->"), true
-		case strings.HasPrefix(after, "!>"):
-			return body[:end], 4 + end + len("--!>"), true
-		}
-	}
-}
-
-// RawTextEnd returns the index in s of the end tag of the raw text element
-// name, "</name" before white space, "/" or ">", regardless of ASCII case,
-// or -1. Any other "</name", as in "</stylex>" or at the end of s, is text
-// to the HTML parser, and what follows it still raw text.
-func RawTextEnd(s, name string) int {
-	for from := 0; ; {
-		k := indexASCIIFold(s[from:], "</"+name)
-		if k < 0 {
-			return -1
-		}
-		end := from + k + len("</") + len(name)
-		if end < len(s) && (isSpaceByte(s[end]) || s[end] == '/' || s[end] == '>') {
-			return from + k
-		}
-		from = end
-	}
-}
-
-// indexASCIIFold returns the index of the first sub, lower-case ASCII, in s
-// regardless of ASCII case, or -1.
-func indexASCIIFold(s, sub string) int {
-	for i := 0; i+len(sub) <= len(s); i++ {
-		match := true
-		for j := 0; j < len(sub) && match; j++ {
-			c := s[i+j]
-			if c >= 'A' && c <= 'Z' {
-				c += 'a' - 'A'
-			}
-			match = c == sub[j]
-		}
-		if match {
-			return i
-		}
-	}
-	return -1
-}
-
-func isLetter(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
-
-// tagEnd returns the length of the tag that starts tag, a start or an end
-// tag: up to its ">" outside a quoted attribute value, or all of tag. As to
-// the HTML parser, a quote opens a value only right after the "=" of an
-// attribute's name: elsewhere, as in `a==">` or `="`, it is a character.
-func tagEnd(tag string) int {
-	const (
-		element   = iota // in the element's name
-		between          // before an attribute's name
-		name             // in it
-		afterName        // in white space after it
-		equals           // after its "=", before the value
-		value            // in an unquoted value
-	)
-	at := element
-	for j := 2; j < len(tag); j++ {
-		c := tag[j]
-		space := isSpaceByte(c)
-		switch {
-		case c == '>':
-			return j + 1
-		case at == equals && (c == '"' || c == '\''):
-			k := strings.IndexByte(tag[j+1:], c)
-			if k < 0 {
-				return len(tag)
-			}
-			j += k + 1
-			at = between
-		case at == equals:
-			if !space {
-				at = value
-			}
-		case at == value:
-			if space {
-				at = between
-			}
-		case c == '/' || at == element && space:
-			at = between
-		case at == name && space:
-			at = afterName
-		case c == '=' && (at == name || at == afterName):
-			at = equals
-		case at != element && !space:
-			at = name
-		}
-	}
-	return len(tag)
 }

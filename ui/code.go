@@ -128,8 +128,9 @@ func buildCode(keys []string) treeCode {
 // serveCode answers the request for the code module name: the module of
 // the tree whose handler serves the request, through the whole chain of its
 // group, as the chain hands the request on. What the chain answers instead
-// (a refusal, a redirect, a page) is sent as written: the runtime imports
-// the module, and an import refuses all of them. The module is private, so
+// (a refusal, a redirect, a page) is sent as written, never stored unless
+// the chain says so (serveGuarded): the runtime imports the module, and an
+// import refuses all of them. The module is private, so
 // no shared cache keeps it, and revalidated, so a document load meets the
 // chain again; never immutable. The browser's HTTP cache still stores it:
 // a page of the same origin can read it back without a request (fetch with
@@ -158,13 +159,40 @@ func serveCode(rw http.ResponseWriter, r *http.Request, name string) {
 		notFound(rw, r)
 		return
 	}
-	serveChain(rw, r, module.chain, func(rw http.ResponseWriter, r *http.Request) {
-		cache := "private, no-cache"
-		if set := strings.Join(rw.Header().Values("Cache-Control"), ", "); strings.Contains(strings.ToLower(set), "no-store") {
-			cache = set
-		}
-		serveFile(rw, r, name, module.file, "text/javascript; charset=utf-8", cache)
+	serveGuarded(rw, r, module.chain, func(rw http.ResponseWriter, r *http.Request) {
+		servePrivate(rw, r, name, module.file)
 	})
+}
+
+// serveGuarded serves r, a request for a code module or a guarded view,
+// through the chain m, then serve, the module, once the chain handed the
+// request on. What the chain answers itself (a refusal, a redirect), also
+// when it writes nothing or only flushes, gets Cache-Control: no-store
+// unless the chain set a Cache-Control, as a guard's refusal at an
+// endpoint does (cacheWriter): the address ends in .js, which a shared
+// cache may keep by its name alone, and it would then answer the visitors
+// the chain lets through with one visitor's refusal. The rest of that
+// answer is sent as written.
+func serveGuarded(rw http.ResponseWriter, r *http.Request, m *link.Middleware, serve http.HandlerFunc) {
+	c := &screenedCache{set: []string{"no-store"}}
+	w := &cacheWriter{ResponseWriter: rw, c: c}
+	serveChain(w, r, m, func(rw http.ResponseWriter, r *http.Request) {
+		c.reached.Store(true)
+		serve(rw, r)
+	})
+	w.decide() // a chain that wrote nothing: net/http sends the header next
+}
+
+// servePrivate answers r with file, the code module or guarded view name,
+// once the chain of its group handed the request on (or, in development,
+// a view of no group): private and revalidated, or with the Cache-Control the chain set when that holds
+// no-store (serveCode).
+func servePrivate(rw http.ResponseWriter, r *http.Request, name string, file *asset) {
+	cache := "private, no-cache"
+	if set := strings.Join(rw.Header().Values("Cache-Control"), ", "); strings.Contains(strings.ToLower(set), "no-store") {
+		cache = set
+	}
+	serveFile(rw, r, name, file, "text/javascript; charset=utf-8", cache)
 }
 
 // useCode is the rule of guarded code, for a render for a request that

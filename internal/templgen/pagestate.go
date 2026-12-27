@@ -118,21 +118,17 @@ func signalType(t types.Type) string {
 func (a *readArgs) stateValue(obj types.Object, value string) string {
 	info := a.bb.r.pkg.Info
 	call := ast.Unparen(a.decls[obj].Rhs[0]).(*ast.CallExpr)
+	name, key := rxCall(info, call), ""
 	if h := a.bb.r.stateUse(call); h != nil {
-		switch h.name {
-		case "Query":
-			return "$.readQuery($q, " + h.keyJS + ", " + transpile.Quote(signalType(info.TypeOf(call))) + ", " + value + ")"
-		case "QueryFlag":
-			return "$.readFlag($q, " + h.keyJS + ")"
-		}
-		return value
+		name, key = h.name, h.keyJS
+	} else if name == "Query" || name == "QueryFlag" {
+		key = transpile.Quote(constant.StringVal(info.Types[call.Args[1]].Value))
 	}
-	switch rxCall(info, call) {
+	switch name {
 	case "Query":
-		key := transpile.Quote(constant.StringVal(info.Types[call.Args[1]].Value))
 		return "$.readQuery($q, " + key + ", " + transpile.Quote(signalType(info.TypeOf(call))) + ", " + value + ")"
 	case "QueryFlag":
-		return "$.readFlag($q, " + transpile.Quote(constant.StringVal(info.Types[call.Args[1]].Value)) + ")"
+		return "$.readFlag($q, " + key + ")"
 	}
 	return value
 }

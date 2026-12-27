@@ -73,12 +73,6 @@ func typeRefusal(construct string, typ types.Type) string {
 	return construct + notSupported + hint
 }
 
-// index translates s[i] on a slice. $.index panics with Go's message when
-// i is out of range.
-func (t *translator) index(e *ast.IndexExpr) string {
-	return "$.index(" + t.expr(e.X) + ", " + t.expr(e.Index) + ")"
-}
-
 func (t *translator) compositeLit(e *ast.CompositeLit) string {
 	typ := t.typeOf(e)
 	switch kindOf(typ) {

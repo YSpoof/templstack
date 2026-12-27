@@ -15,7 +15,7 @@
 // | cap 0, -1, 1.5, "200", 2^31                       | none, one console error                |
 // | no option                                         | the 30 s default                       |
 // | start-up under the page's option                  | its code module fails at 250 ms      |
-import { mock, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as $ from "../expr.js";
 import { capLimits, timeLimit } from "../policy.js";
@@ -25,14 +25,13 @@ import { createRefresh } from "../navigateRefresh.js";
 import { prepareLimit } from "../navigatePending.js";
 import { runtimeUrl } from "../ownScript.js";
 import { bindForm, form } from "../form.js";
-import { uploadFetch } from "../upload.js";
 import { uploadFailed } from "../formDirect.js";
 import { createOwner } from "../reactive.js";
 import { resourceCache } from "../resource.js";
 import { captureErrors, reactive, releaseEach, start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument, on, testToken, withToken, withWindow } from "./fakeDom.mjs";
 import { realEvents } from "./frameworkEventsFake.mjs";
-import { flush, shard } from "./liveFake.mjs";
+import { flush, shard, tick } from "./liveFake.mjs";
 import { button, click, page0, posts, resourcePage, text } from "./resourceFake.mjs";
 import { SubmitEvent } from "./formFake.mjs";
 import { timers } from "./limitFake.mjs";
@@ -43,11 +42,6 @@ releaseEach();
 // 250, not 200: the busy mark of a pending request waits 200 ms (busy.js),
 // which the counts of timers would meet.
 const capMs = 250;
-
-const tick = async (ms) => {
-  mock.timers.tick(ms);
-  await flush();
-};
 
 // cap sets the cap for the rest of the test, and lifts it after.
 const cap = (t, ms) => {

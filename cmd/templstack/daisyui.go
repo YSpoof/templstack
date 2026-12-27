@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -19,7 +18,8 @@ import (
 // them and writes them into styles/. It never edits styles/app.css; when
 // the entry does not load the plugin yet, it prints the lines to add.
 func runDaisyui(ctx context.Context, args []string, wd string, stdout, stderr io.Writer) int {
-	if len(args) > 1 || len(args) == 1 && (args[0] == "" || args[0][0] == '-') {
+	dir, ok := optionalArgument(args)
+	if !ok {
 		fmt.Fprint(stderr, usage)
 		return 2
 	}
@@ -31,12 +31,8 @@ func runDaisyui(ctx context.Context, args []string, wd string, stdout, stderr io
 		fmt.Fprintf(stderr, "templstack daisyui: "+format+"\n", a...)
 		return 1
 	}
-	dir := wd
-	if len(args) == 1 {
-		dir = args[0]
-		if !filepath.IsAbs(dir) {
-			dir = filepath.Join(wd, dir)
-		}
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(wd, dir) // wd without an argument
 	}
 	dir, err := filepath.EvalSymlinks(dir)
 	if err != nil {
@@ -47,10 +43,13 @@ func runDaisyui(ctx context.Context, args []string, wd string, stdout, stderr io
 		return fail("%s is not in a route tree: no app.templ in it or above it", c.rel(dir))
 	}
 	entry := filepath.Join(root, styles.Entry)
-	content, err := os.ReadFile(entry)
-	if errors.Is(err, fs.ErrNotExist) {
+	content, err := readRegular(entry) // not a named pipe, which would never end
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
 		return fail("%s not found; create it first (docs/styles.md)", c.rel(entry))
-	} else if err != nil {
+	case errors.Is(err, errIrregular):
+		return fail("%s is not a regular file", c.rel(entry))
+	case err != nil:
 		return fail("%v", err)
 	}
 	// styles/ may be a link, but not one out of the tree: the files are

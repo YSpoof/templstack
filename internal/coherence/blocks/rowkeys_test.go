@@ -3,6 +3,7 @@ package blocks_test
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/yspoof/templstack/internal/coherence/blocks/view"
@@ -29,14 +30,6 @@ func TestPackageRowsCoherence(t *testing.T) {
 		plan = append(plan, found...)
 	}
 	for i, got := range runNode(t, plan) {
-		r := plan[i]
-		switch {
-		case got.Error != "":
-			t.Errorf("block %d failed in the browser: %s", i, got.Error)
-		case normalized(got.HTML) != normalized(r.Body):
-			t.Errorf("block %d:\nserver  %q\nbrowser %q", i, normalized(r.Body), normalized(got.HTML))
-		case !signalsMatch(r.Body, got.Signals):
-			t.Errorf("block %d: the signals of its markers: browser %s, server %s", i, got.Signals, serverSignalsText(r.Body))
-		}
+		sameAsServer(t, fmt.Sprintf("block %d", i), plan[i], got, true)
 	}
 }

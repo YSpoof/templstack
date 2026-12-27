@@ -143,6 +143,9 @@ type fn struct {
 
 func (f *fn) describe() string { return f.kind.String() + " " + f.name }
 
+// qualified names f by its package's import path: example.com/app/posts.Index.
+func (f *fn) qualified() string { return f.dir.ImportPath + "." + f.name }
+
 // tree is the state of one Generate call.
 type tree struct {
 	config Config
@@ -169,7 +172,7 @@ func newTree(config Config, dirs []Dir) (*tree, error) {
 		// Every name is checked, also of a group, a parameter or a directory
 		// without pages, as the generated file writes the path in comments.
 		if d.Rel != "" && slices.ContainsFunc(strings.Split(d.Rel, "/"), func(name string) bool { return !validSegment(segment(name)) }) {
-			return nil, fmt.Errorf("routes: directory %q: file and directory names in a route tree may use letters, digits, '-', '_', '.' and '~'", d.Rel)
+			return nil, fmt.Errorf("routes: directory %q: %s", d.Rel, segmentNames)
 		}
 		if _, dup := byRel[d.Rel]; dup {
 			return nil, fmt.Errorf("routes: directory %q given twice", d.Rel)
@@ -269,12 +272,15 @@ func packageNames(file *ast.File) []*ast.Ident {
 }
 
 // directive is one //templstack: comment: its word and what follows, as
-// words and as written.
+// words and as written. spaced is set when white space stands between the
+// colon and the word, which no mark may have: such a line is no directive
+// for gofmt, which rewrites it as a comment (// templstack: word).
 type directive struct {
-	word string
-	args []string
-	rest string
-	pos  token.Pos
+	word   string
+	args   []string
+	rest   string
+	pos    token.Pos
+	spaced bool
 }
 
 // parseDirective reads c as a //templstack: comment, or reports false.
@@ -286,6 +292,7 @@ func parseDirective(c *ast.Comment) (directive, bool) {
 	dv := directive{pos: c.Slash}
 	if fields := strings.Fields(text); len(fields) > 0 {
 		dv.word, dv.args = fields[0], fields[1:]
+		dv.spaced = strings.TrimLeft(text, " \t") != text
 		dv.rest = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(text), dv.word))
 	}
 	return dv, true
@@ -297,7 +304,7 @@ func parseDirective(c *ast.Comment) (directive, bool) {
 func AsksForLinks(f *ast.File) bool {
 	for _, group := range f.Comments {
 		for _, c := range group.List {
-			if dv, ok := parseDirective(c); ok && dv.word == "links" && len(dv.args) == 0 && dv.pos < f.Package {
+			if dv, ok := parseDirective(c); ok && dv.word == "links" && !dv.spaced && len(dv.args) == 0 && dv.pos < f.Package {
 				return true
 			}
 		}
@@ -318,11 +325,19 @@ func (t *tree) readFile(d *dir, f File) {
 	for _, group := range f.Syntax.Comments {
 		for _, c := range group.List {
 			dv, ok := parseDirective(c)
+			fd := docs[group]
 			if !ok {
+				if msg := nearMark(c.Text, c.Pos() < f.Syntax.Package); msg != "" {
+					t.errorAt(c.Slash, msg)
+				}
+				continue
+			}
+			if dv.spaced {
+				t.errorAt(c.Slash, "//templstack: "+dv.word+" has white space after the colon, so gofmt takes it for a comment and rewrites it as one, "+
+					"which marks nothing: write //templstack:"+dv.word)
 				continue
 			}
 			k, known := kinds[dv.word]
-			fd := docs[group]
 			_, _, wordsMsg := pageWords(dv.args)
 			switch {
 			case dv.word == "param":

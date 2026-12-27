@@ -33,7 +33,7 @@ func FormatValue(value reflect.Value) string {
 	case reflect.String:
 		return ValidUTF8(value.String())
 	case reflect.Float64:
-		return floatText(value.Float(), 64)
+		return floatText(value.Float())
 	}
 	return strconv.FormatInt(value.Int(), 10)
 }
@@ -94,7 +94,7 @@ func invalidPrefix(s string) int {
 // floatText writes f as JavaScript's Number-to-string does: the shortest
 // digits that read back as f, laid out without an exponent while the decimal
 // point stays within 21 digits to the right and 6 zeros to the left.
-func floatText(f float64, bitSize int) string {
+func floatText(f float64) string {
 	switch {
 	case math.IsNaN(f):
 		return "NaN"
@@ -110,7 +110,7 @@ func floatText(f float64, bitSize int) string {
 		sign, f = "-", -f
 	}
 	// 'e' with precision -1 gives the shortest digits as d.ddde±xx.
-	mantissa, exponent, _ := strings.Cut(strconv.FormatFloat(f, 'e', -1, bitSize), "e")
+	mantissa, exponent, _ := strings.Cut(strconv.FormatFloat(f, 'e', -1, 64), "e")
 	digits := strings.Replace(mantissa, ".", "", 1)
 	exp, _ := strconv.Atoi(exponent)
 	point := exp + 1 // number of digits before the decimal point

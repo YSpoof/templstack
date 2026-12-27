@@ -2,9 +2,8 @@
 // another element (waitingWrites.js ripen): it waits for the first handler or the
 // press's end, a second at most. That the click is not lost, and the order of
 // a browser's events, is browser/e2e/pressWrite_e2e_test.go's.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { mock } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { effect, flushNow, signal } from "../reactive.js";
 import { start } from "./testStart.mjs";

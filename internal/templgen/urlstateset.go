@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 	"go/ast"
-	"go/constant"
 	"go/types"
 	"iter"
 	"slices"
@@ -263,11 +262,7 @@ func (s *renderSetter) key(call *ast.CallExpr) (string, bool) {
 	if name := rxCall(s.pkg.Info, call); name != "Query" && name != "QueryFlag" || len(call.Args) < 2 {
 		return "", false
 	}
-	k := s.pkg.Info.Types[call.Args[1]].Value
-	if k == nil || k.Kind() != constant.String {
-		return "", false
-	}
-	return constant.StringVal(k), true
+	return constString(s.pkg.Info, call.Args[1])
 }
 
 // storedKey names the key of the stored state that call declares, by
@@ -285,8 +280,8 @@ func (s *renderSetter) storedKey(call *ast.CallExpr) string {
 	if storageKinds[rxCall(s.pkg.Info, call)] == "" || len(call.Args) < 2 {
 		return ""
 	}
-	if k := s.pkg.Info.Types[call.Args[1]].Value; k != nil && k.Kind() == constant.String {
-		return fmt.Sprintf("the key %q", constant.StringVal(k))
+	if k, ok := constString(s.pkg.Info, call.Args[1]); ok {
+		return fmt.Sprintf("the key %q", k)
 	}
 	return unknown
 }
@@ -432,11 +427,4 @@ func (s *renderSetter) reaches(x ast.Expr, param types.Object, seen map[any]bool
 }
 
 // isNumberSignal reports whether t is a signal of a number.
-func isNumberSignal(t types.Type) bool {
-	named, ok := types.Unalias(t).(*types.Named)
-	if !ok || named.TypeArgs().Len() != 1 {
-		return false
-	}
-	basic, ok := named.TypeArgs().At(0).Underlying().(*types.Basic)
-	return ok && basic.Info()&types.IsNumeric != 0
-}
+func isNumberSignal(t types.Type) bool { return signalInfo(t)&types.IsNumeric != 0 }

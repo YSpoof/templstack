@@ -335,13 +335,25 @@ func (r *rewriter) bindWrites(fn string, args []ast.Expr) []string {
 	return []string{"value"}
 }
 
-// signalValue returns T of a Signal[T], or nil.
+// signalValue returns T of a Signal[T], the one type argument of the named
+// type t, or nil.
 func signalValue(t types.Type) types.Type {
 	named, ok := types.Unalias(t).(*types.Named)
 	if !ok || named.TypeArgs().Len() != 1 {
 		return nil
 	}
 	return named.TypeArgs().At(0)
+}
+
+// signalInfo returns the properties of the basic type that the value of a
+// Signal[T] of type t is, or is based on; 0 for any other.
+func signalInfo(t types.Type) types.BasicInfo {
+	if v := signalValue(t); v != nil {
+		if basic, ok := v.Underlying().(*types.Basic); ok {
+			return basic.Info()
+		}
+	}
+	return 0
 }
 
 // namedField returns the type of the field of struct type owner that the
@@ -395,8 +407,12 @@ func (r *rewriter) formRowName(call *ast.CallExpr, recv types.Type) {
 }
 
 // constString returns the value of e when it is a constant string.
-func (r *rewriter) constString(e ast.Expr) (string, bool) {
-	v := r.pkg.Info.Types[e].Value
+func (r *rewriter) constString(e ast.Expr) (string, bool) { return constString(r.pkg.Info, e) }
+
+// constString returns the value of e, by info, when it is a constant
+// string.
+func constString(info *types.Info, e ast.Expr) (string, bool) {
+	v := info.Types[e].Value
 	if v == nil || v.Kind() != constant.String {
 		return "", false
 	}
@@ -409,16 +425,7 @@ func typeName(t types.Type) string {
 }
 
 // formInput returns the input type T of ui.Form[T].
-func formInput(t types.Type) types.Type {
-	if ptr, ok := types.Unalias(t).(*types.Pointer); ok {
-		t = ptr.Elem()
-	}
-	named, ok := types.Unalias(t).(*types.Named)
-	if !ok || named.TypeArgs().Len() != 1 {
-		return nil
-	}
-	return named.TypeArgs().At(0)
-}
+func formInput(t types.Type) types.Type { return signalValue(elemOf(t)) }
 
 // fieldPaths lists the leaf field paths of struct type t, prefixed, as the
 // server's field rule names them. A row field (a slice of structs) is no

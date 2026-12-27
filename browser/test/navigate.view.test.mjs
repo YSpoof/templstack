@@ -10,21 +10,10 @@ import assert from "node:assert/strict";
 import { regionOf } from "../region.js";
 import { h } from "./fakeDom.mjs";
 import { log, pageRequest, settle, setup, text, viewFile, viewRegion } from "./navigateViewFake.mjs";
+import { withClipboard } from "./navigateRegionFake.mjs";
 
 const items = (s) => s.doc.getElementById("viewList").childNodes.filter((n) => n.nodeType === 1).map((n) => n.textContent);
 const press = (s, id) => s.doc.getElementById(id).dispatch("click");
-
-// withClipboard makes navigator.clipboard.writeText wait for the test.
-const withClipboard = (t) => {
-  const original = Object.getOwnPropertyDescriptor(globalThis, "navigator");
-  const clipboard = Promise.withResolvers();
-  Object.defineProperty(globalThis, "navigator", { value: { clipboard: { writeText: () => clipboard.promise } }, configurable: true, writable: true });
-  t.after(() => {
-    if (original) Object.defineProperty(globalThis, "navigator", original);
-    else delete globalThis.navigator;
-  });
-  return clipboard;
-};
 
 test("a view navigation sends one page data request with the reads, the frame, the visitor and the head on screen", async (t) => {
   const s = await setup(t);

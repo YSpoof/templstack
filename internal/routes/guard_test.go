@@ -30,7 +30,8 @@ func TestUnderBySegments(t *testing.T) {
 // TestCodeGuardBySegments: the middleware that guards a package's code is
 // that of the innermost directory at or above it, by path segments, that is
 // not marked publiccode: administrator beside the guarded admin has none,
-// and a package outside the tree does not belong to it.
+// a package below a directory of the tree that the tree was not given has
+// that directory's, and a package outside the tree does not belong to it.
 func TestCodeGuardBySegments(t *testing.T) {
 	const guard = "\n\nimport \"net/http\"\n\n//templstack:middleware\nfunc Guard(next http.Handler) http.Handler { return next }\n"
 	page := func(pkg string) string {
@@ -54,7 +55,14 @@ func TestCodeGuardBySegments(t *testing.T) {
 		{app + "/admin", app + "/admin", app + "/admin", true},
 		{app + "/admin/users", app + "/admin/users", app + "/admin", true},
 		{app + "/administrator", app + "/administrator", "", true},
-		{app + "/admin/Users", "", "", false},
+		// A package below a directory of the tree that the tree was not
+		// given (a directory its walk skips, a file of another system) is
+		// served by the nearest directory above it, as at run time.
+		{app + "/admin/Users", app + "/admin", app + "/admin", true},
+		{app + "/admin/_parts", app + "/admin", app + "/admin", true},
+		{app + "/admin/users/testdata/kit", app + "/admin/users", app + "/admin", true},
+		{app + "/administrator/_parts", app + "/administrator", "", true},
+		{app + "/_parts", app, "", true},
 		{"example.com/application", "", "", false},
 		{"example.com/other", "", "", false},
 	} {

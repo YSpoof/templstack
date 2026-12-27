@@ -32,14 +32,14 @@ var refsPage = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><titl
 	`<script src="/e2e/recorder.js"></script>` +
 	`<script type="module" src="` + ui.AssetsPath + `runtime.js" data-templstack-token="` + pageToken + `" data-templstack-build="refs1"></script></head><body>` +
 	`<input id="field" value="hello"` + refMarker("0") + `>` +
-	`<button id="edit"` + optionsMarkerOf(refsKey, "0", "e", "click", `[0]`) + `>edit</button>` +
-	`<button id="open"` + optionsMarkerOf(refsKey, "1", "e", "click", `[1]`) + `>open</button>` +
-	`<dialog id="dialog"` + refMarker("1") + `><button id="close"` + optionsMarkerOf(refsKey, "2", "e", "click", `[1]`) + `>close</button></dialog>` +
+	`<button id="edit"` + markerOf(refsKey, "0", "e", "click", `[0]`) + `>edit</button>` +
+	`<button id="open"` + markerOf(refsKey, "1", "e", "click", `[1]`) + `>open</button>` +
+	`<dialog id="dialog"` + refMarker("1") + `><button id="close"` + markerOf(refsKey, "2", "e", "click", `[1]`) + `>close</button></dialog>` +
 	// A paragraph named by a ref has no showModal: nothing happens.
 	`<p` + refMarker("2") + `>text</p>` +
-	`<button id="wrong"` + optionsMarkerOf(refsKey, "1", "e", "click", `[2]`) + `>wrong</button>` +
+	`<button id="wrong"` + markerOf(refsKey, "1", "e", "click", `[2]`) + `>wrong</button>` +
 	// ElementByID("nowhere"): nothing happens, the focus stays.
-	`<button id="missing"` + optionsMarkerOf(refsKey, "3", "e", "click", `[]`) + `>missing</button>` +
+	`<button id="missing"` + markerOf(refsKey, "3", "e", "click", `[]`) + `>missing</button>` +
 	`<script type="module" src="/e2e/refs.js"></script></body></html>`
 
 // TestRefsInTheBrowser focuses and selects a field through a ref and opens
@@ -49,15 +49,9 @@ var refsPage = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><titl
 func TestRefsInTheBrowser(t *testing.T) {
 	gen.RegisterScript(refsKey, refsExpressions)
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	mux.Handle(ui.AssetsPath, ui.Assets())
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/refs.js", script(refsDriver))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/refs.js", jsScript(refsDriver))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write([]byte(refsPage))

@@ -60,12 +60,9 @@ func workerPage(driver string) templ.Component {
 	)
 }
 
-func e2eScript(body string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-		w.Write([]byte(body))
-	}
-}
+// bumps numbers the tables /e2e/bump registers, across the runs of one
+// process (-count): a key registered again with its source is no change.
+var bumps atomic.Int64
 
 // TestServiceWorkerInTheBrowser: the built-in worker installs and
 // precaches; a page boots from its cache while the server refuses the
@@ -73,10 +70,6 @@ func e2eScript(body string) http.HandlerFunc {
 // page reloads through the old worker and gets the new build's exprs.js;
 // the new worker replaces the cache; without the wrapper the worker removes
 // itself and the caches.
-// bumps numbers the tables /e2e/bump registers, across the runs of one
-// process (-count): a key registered again with its source is no change.
-var bumps atomic.Int64
-
 func TestServiceWorkerInTheBrowser(t *testing.T) {
 	var refuse, off atomic.Bool
 	var refused atomic.Int64
@@ -86,8 +79,8 @@ func TestServiceWorkerInTheBrowser(t *testing.T) {
 	wrapped := ui.ServiceWorker(app, ui.Worker{PublicFiles: []string{"/e2e/icon.svg"}})
 
 	mux := http.NewServeMux()
-	mux.Handle("/e2e/recorder.js", e2eScript(recorder))
-	mux.Handle("/e2e/serviceworker.js", e2eScript(serviceWorkerDriver))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/serviceworker.js", jsScript(serviceWorkerDriver))
 	mux.HandleFunc("/e2e/icon.svg", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/svg+xml")
 		fmt.Fprint(w, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>`)
@@ -141,8 +134,8 @@ func TestServiceWorkerUnderNoncePolicy(t *testing.T) {
 			app := http.NewServeMux()
 			app.Handle(ui.AssetsPath, ui.Assets())
 			app.Handle("GET /{$}", ui.Page(func(*http.Request) templ.Component { return workerPage("/e2e/serviceworkerCsp.js") }))
-			app.Handle("/e2e/recorder.js", e2eScript(recorder))
-			app.Handle("/e2e/serviceworkerCsp.js", e2eScript(serviceWorkerCspDriver))
+			app.Handle("/e2e/recorder.js", jsScript(recorder))
+			app.Handle("/e2e/serviceworkerCsp.js", jsScript(serviceWorkerCspDriver))
 			wrapped := ui.ServiceWorker(app, ui.Worker{})
 			mux := http.NewServeMux()
 			mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -178,8 +171,8 @@ self.addEventListener("install", (event) => event.waitUntil(caches.open("own-" +
 	app := http.NewServeMux()
 	app.Handle(ui.AssetsPath, ui.Assets())
 	app.Handle("GET /{$}", ui.Page(func(*http.Request) templ.Component { return workerPage("/e2e/serviceworkerCsp.js") }))
-	app.Handle("/e2e/recorder.js", e2eScript(recorder))
-	app.Handle("/e2e/serviceworkerCsp.js", e2eScript(serviceWorkerCspDriver))
+	app.Handle("/e2e/recorder.js", jsScript(recorder))
+	app.Handle("/e2e/serviceworkerCsp.js", jsScript(serviceWorkerCspDriver))
 	mux := http.NewServeMux()
 	mux.Handle("/", ui.ServiceWorker(app, ui.Worker{Source: own, PublicFiles: []string{"/e2e/recorder.js"}}))
 	seen := realTimeResult(t, mux, "/")
@@ -205,8 +198,8 @@ func TestServiceWorkerLeavesNetworkPages(t *testing.T) {
 	app := http.NewServeMux()
 	app.Handle(ui.AssetsPath, ui.Assets())
 	app.Handle("GET /{$}", ui.Page(func(*http.Request) templ.Component { return workerPage("/e2e/serviceworkerClear.js") }))
-	app.Handle("/e2e/recorder.js", e2eScript(recorder))
-	app.Handle("/e2e/serviceworkerClear.js", e2eScript(serviceWorkerClearDriver))
+	app.Handle("/e2e/recorder.js", jsScript(recorder))
+	app.Handle("/e2e/serviceworkerClear.js", jsScript(serviceWorkerClearDriver))
 	// The mux redirects /cleanup to /cleanup/: both slash forms are left.
 	// The page runs once: the wrapper answers its navigation preloads.
 	var runs atomic.Int64
@@ -238,8 +231,8 @@ func TestServiceWorkerRemovedInDevelopment(t *testing.T) {
 	app := http.NewServeMux()
 	app.Handle(ui.AssetsPath, ui.Assets())
 	app.Handle("GET /{$}", ui.Page(func(*http.Request) templ.Component { return workerPage("/e2e/serviceworkerDev.js") }))
-	app.Handle("/e2e/recorder.js", e2eScript(recorder))
-	app.Handle("/e2e/serviceworkerDev.js", e2eScript(serviceWorkerDevDriver))
+	app.Handle("/e2e/recorder.js", jsScript(recorder))
+	app.Handle("/e2e/serviceworkerDev.js", jsScript(serviceWorkerDevDriver))
 	app.HandleFunc("/e2e/dev", func(w http.ResponseWriter, r *http.Request) { dev.Store(true) })
 	wrapped := ui.ServiceWorker(app, ui.Worker{})
 	mux := http.NewServeMux()

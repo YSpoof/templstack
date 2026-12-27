@@ -252,7 +252,7 @@ A challenge token or a one-time code is a field to mark with `ui.Sensitive`
 ## Where a form posts
 
 The action is the page's own path and query with `_form=NAME` set (an existing
-`_form` replaced): `/search?q=go` posts to `/search?q=go&_form=hello.search`.
+`_form`, `_key` and `_long` removed): `/search?q=go` posts to `/search?q=go&_form=hello.search`.
 Page URLs of a route tree answer `POST` when `_form` names a form; without
 `_form` they answer 405.
 
@@ -278,7 +278,12 @@ that names no page it answers 404; a layout's form that must work there, a
 dialog shown on every page say, is declared with `ui.Action` (below), and a
 control that needs no form, a sign-out say, may be a procedure
 (`docs/server.md`), which posts to its own endpoint. A page address longer than
-4096 bytes, `_form` left out, is answered 414 before the form's function runs.
+4096 bytes, `_form`, `_key` and `_long` left out and each backslash, space, `#`
+and non-ASCII byte of its query counted as the three of `%XX`, is answered 414
+before the form's function runs. On such a page the action is `?_long=1&_form=NAME` (and
+`&_key=KEY`), which is answered 414 too, so no form repeats the address. `_long`
+is a reserved query name, as `_form` and `_key` are: a submission whose address
+has it gets the 414, whatever its length.
 In a shard rendered again the action is `?_form=NAME`, in its own answer and in
 a procedure's or form's answer it rides in alike: a shard's render is the same
 bytes whichever answer carries it, so a ridden render's digest gets the shard's
@@ -312,6 +317,25 @@ middleware that reads it (`r.FormValue`, `r.ParseMultipartForm`); a
 multipart body a middleware parsed is decoded from its parse, and the files
 that parse stored are removed with the answer
 (`TestFormWrongBodyTypeAfterTheChain`).
+
+Who may read a URL-encoded body before the form does:
+
+- A middleware of the route tree, from `r.Body` as it got it, all or part
+  (`r.FormValue`, `r.ParseForm`, the bytes): the form decodes the whole body, as
+  sent. One that puts a reader of its own in the body's place reads that to the
+  end, and the form still gets the body as sent, or not at all: of one partly
+  read, the form decodes what is left, so fields may be missing with no 400 and
+  nothing logged. One whose reader gives other bytes (it decompresses) leaves it
+  unread (`TestFormBodyReadByMiddleware`).
+- A handler before the page, a wrapper around the route handler or around a page
+  mounted by hand, must not read it. A body it read to the end is answered 400
+  before the function, with an error logged that says so (`ui.OnError` hears it,
+  `docs/serveranswers.md`), but for one of unknown length (chunked) read without
+  a parse, which is taken for an empty submission. One it read in part is not
+  noticed: the form decodes what is left (`TestFormBodyReadBeforeThePage`).
+
+A multipart body such a wrapper parsed (`r.FormValue`, `r.ParseMultipartForm`) is
+decoded from its parse, as a middleware's is (`TestUploadBodyReadBeforeThePage`).
 
 ### One address on every page: `ui.Action`
 
@@ -347,7 +371,7 @@ form.
 - `path` is a local path in its canonical spelling, of printable ASCII
   without a space, a backslash, a fragment, `{` or `}`, no `.` or `..`
   segment, at most 4096 bytes, not below `/_templstack/`, whose query sets
-  none of `_form`, `_key` and `_upload`. Another one, or `ui.Action` given
+  none of `_form`, `_key`, `_upload` and `_long`. Another one, or `ui.Action` given
   twice, panics, naming the form. Its path is the page's address exactly as
   the tree spells it, with its final slash in a tree whose addresses end in
   one: another spelling answers 404 (the tree redirects the post to its
@@ -367,11 +391,23 @@ form.
 | runtime (`X-Templstack-Request: 1`) | 204 with `X-Templstack-Redirect`, or with `X-Templstack-Stay` after `cx.Stay` | 422, `{"errors":{"Email":"is taken","":"..."}}`, with member `o` when asked (`X-Templstack-Values`) | the same statuses |
 
 Without `cx.Redirect`, the destination is the page's own URL without `_form`,
-its query kept as written but for what the destination rule refuses (a
+`_key` and `_long`, its query kept as written but for what the destination rule refuses (a
 backslash, a space, a non-ASCII byte, `#`), percent-encoded, as the redirect
 rules escape a query: `/search?q=a\b` goes back to `/search?q=a%5Cb`. It is
 worked out before the function runs; a page URL longer than 4096 bytes without
-`_form` is answered 414, not logged, and the function does not run.
+them is answered 414, not logged, and the function does not run. A 400 in the
+same way is the answer to a page URL that names another origin, which only a page
+served without a mux, or behind a handler that rewrites the path, gets: a path
+that starts with two slashes or is an absolute `http` or `https` URL, or a
+request line in absolute form without a path (`POST http://host?_form=NAME`)
+(`TestFormPageURLOfAnotherOrigin`, `TestFormAbsoluteFormWithoutAPath`).
+
+A page whose path does not start with `/` (empty behind
+`http.StripPrefix("/edit", page)`, or `12:30` behind `"/items/"`) has no address
+to go back to: the function runs, and a success that names no destination is a
+logged 500. On such a mount call `cx.Redirect`; `cx.Stay` is enough for a
+submission in place only, and one without JavaScript still gets the 500
+(`TestFormPageWithoutAPath`).
 
 Every answer is `Cache-Control: no-store`. A redirect the page renders for the
 422 (`ui.Redirect`) is the answer instead. The page rendered for a failure of

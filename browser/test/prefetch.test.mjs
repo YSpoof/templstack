@@ -6,11 +6,10 @@ import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { clock } from "./taskEnd.mjs";
 import { readFileSync } from "node:fs";
-import { prefetchConcurrent, prefetchDelay, preloadOf, triggersOf, visibleDelay, visiblePerPage } from "../prefetch.js";
+import { forgetPages, prefetchConcurrent, prefetchDelay, preloadOf, triggersOf, visibleDelay, visiblePerPage } from "../prefetch.js";
 import { comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
 import { start } from "./testStart.mjs";
 import { pageHeader, paths, settle, setup } from "./navigateHistoryFake.mjs";
-import { forgetPages } from "../navigate.js";
 import { fakeObservers, focusVisible } from "./prefetchFake.mjs";
 
 const table = JSON.parse(readFileSync(new URL("../testdata/preload.json", import.meta.url), "utf8"));

@@ -522,7 +522,7 @@ func TestTreeSpecViews(t *testing.T) {
 }
 
 // A tree whose addresses end in a slash (//templstack:slash) says so in
-// TreeSpec.Slash, so pages.js names none of its views; any other tree
+// TreeSpec.Slash, which pages.js passes on to the browser; any other tree
 // writes no such line.
 func TestTreeSpecSlash(t *testing.T) {
 	if src := generate(t, "testdata/golden/slash"); !regexp.MustCompile(`\n\tSlash: +true,\n}\)`).Match(src) {

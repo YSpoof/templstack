@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
-	"net/url"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -87,11 +86,7 @@ func formAction(ctx context.Context, name, key string) string {
 	if action := render.FormFixedAction(name); action != "" {
 		return render.FixedFormAction(action, name, key)
 	}
-	var r *url.URL
-	if rc := render.From(ctx); rc != nil && rc.Request != nil && !rc.ShardRender {
-		r = rc.Request.URL
-	}
-	return render.FormAction(r, name, key)
+	return render.From(ctx).FormAction(name, key)
 }
 
 // FormError returns the message of field ("" for the form-level error) of

@@ -157,10 +157,8 @@ const run = async (translated, c, form, row) => {
       if (typeof result !== "function") throw new Error("result is not a function");
       if (result() instanceof Promise) throw new Error("returned function gave a promise");
     }
-    out =
-      c.result === "value"
-        ? { kind: "value", value: encode(result), text: typeof result === "object" ? undefined : $.text(result) }
-        : { kind: "none" };
+    if (c.result === "value") out = { kind: "value", value: encode(result), text: typeof result === "object" ? undefined : $.text(result) };
+    else out = { kind: "none" };
   } catch (e) {
     out = failure(e);
   }

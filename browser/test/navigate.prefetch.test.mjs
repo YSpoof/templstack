@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
 import { setTimeout as sleep } from "node:timers/promises";
-import { forgetPages } from "../navigate.js";
+import { forgetPages } from "../prefetch.js";
 import { hover, listed, origin, paths, setup } from "./navigateHistoryFake.mjs";
 
 // Finding 6.

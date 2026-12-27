@@ -3,7 +3,6 @@ package pages_test
 import (
 	"bytes"
 	"cmp"
-	"context"
 	_ "embed"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -13,7 +12,6 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -21,10 +19,10 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/a-h/templ"
 
+	"github.com/yspoof/templstack/internal/coherence/nodetest"
 	"github.com/yspoof/templstack/internal/coherence/pages/view"
 	"github.com/yspoof/templstack/internal/coherence/payload"
 	"github.com/yspoof/templstack/internal/render"
@@ -494,19 +492,12 @@ func TestTemplVersion(t *testing.T) {
 // runNode runs the driver for pages and returns one result per page.
 func runNode(t *testing.T, pages []page, views, reads map[string]string, exprs string) []result {
 	t.Helper()
-	urls := map[string]string{}
-	for name, file := range map[string]string{"expr": "expr.js", "render": "blockRender.js", "island": "blockIsland.js", "wire": "wire.js", "wireValues": "wireValues.js", "reactive": "reactive.js", "resource": "resource.js", "head": "viewHead.js",
-		"forms": "formRender.js", "table": "signalTable.js", "dom": "test/fakeDom.mjs"} {
-		abs, _ := filepath.Abs(filepath.Join("../../../browser", file))
-		urls[name] = (&url.URL{Scheme: "file", Path: abs}).String()
-	}
 	planJSON, err := json.Marshal(pages)
 	if err != nil {
 		t.Fatal(err)
 	}
-	urlsJSON, _ := json.Marshal(urls)
 	var b strings.Builder
-	b.WriteString("const urls = " + string(urlsJSON) + ";\nconst $ = await import(urls.expr);\nconst exprs = " + exprs + ";\nconst views = {\n")
+	b.WriteString("const exprs = " + exprs + ";\nconst views = {\n")
 	for _, file := range slices.Sorted(maps.Keys(views)) {
 		quoted, _ := json.Marshal(file)
 		b.WriteString(string(quoted) + ": " + views[file] + ",\n")
@@ -517,21 +508,9 @@ func runNode(t *testing.T, pages []page, views, reads map[string]string, exprs s
 		b.WriteString(string(quoted) + ": " + reads[file] + ",\n")
 	}
 	b.WriteString("};\nconst plan = " + string(planJSON) + ";\n" + driver)
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Fatalf("node is not installed; the coherence suite needs it and never skips: %v", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, node, "--input-type=module", "-")
-	cmd.Stdin = strings.NewReader(b.String())
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("node failed: %v\n%s", err, stderr.String())
-	}
+	lines, stderr := nodetest.Run(t, b.String())
 	var results []result
-	for line := range strings.Lines(stdout.String()) {
+	for _, line := range lines {
 		var r result
 		if err := json.Unmarshal([]byte(line), &r, jsontext.AllowInvalidUTF8(true)); err != nil {
 			t.Fatalf("decoding %.200q: %v", line, err)
@@ -539,7 +518,7 @@ func runNode(t *testing.T, pages []page, views, reads map[string]string, exprs s
 		results = append(results, r)
 	}
 	if len(results) != len(pages) {
-		t.Fatalf("%d results for %d pages:\n%s", len(results), len(pages), stderr.String())
+		t.Fatalf("%d results for %d pages:\n%s", len(results), len(pages), stderr)
 	}
 	return results
 }

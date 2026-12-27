@@ -9,6 +9,11 @@ var paths = []string{
 	// and dots (optional.templ).
 	"/optional", "/optional/en", "/optional/a%3Cb%3E%26%22'%3F%23%25%2B%20", "/optional/caf%C3%A9%F0%9F%98%80",
 	"/optional/javascript:alert(1)", "/optional/...",
+	// The names an object has before any key is set, as a parameter and as
+	// a key and a value of the query; a first line feed, U+2028 and
+	// a carriage return in a parameter (a NUL in one is not found: 404).
+	"/params/__proto__/1/constructor/toString", "/optional/__proto__", "/optional/constructor",
+	"/query?__proto__=1&q=__proto__&constructor=2&n=3", "/optional/%0Alead", "/optional/a%E2%80%A8b%0D%0A",
 	"/reads", "/readsbranch", "/readsrow", "/readshandler", "/readseffect", "/readsdependent", "/readsstate", "/others",
 	"/statements", "/formats", "/head", "/headtitle",
 	"/children", "/refs", "/spreads", "/streams",

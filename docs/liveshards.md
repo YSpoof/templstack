@@ -163,7 +163,7 @@ one JSON array per line:
 | `["resource", "queue.rows", 9]` | a live resource and its new generation; the open and names frames then end with the live resources kept, `[..., "k3J9…", ["queue.rows"]]`, when the body listed `resources` |
 | `["attach", 3, "{Pos:i}"]`, `["value", 3, {"Pos":"1"}]`, `["end", 3]`, `["fail", 3]` | the frames of a restarting stream the page attached as id 3: its type once, then each value without it, then its end (`docs/streams.md`) |
 | `["ping"]` | every 15 s, whatever other frames were written |
-| `["reconnect"]` | at the maximum age, 10 min plus up to a tenth, or when the session the connection's request carried was ended or started anew; the server closes |
+| `["reconnect"]` | at the maximum age, 10 min plus up to a tenth, or when the session the connection's request carried was ended or started anew, also while its body was arriving or its checks ran (then right after the open frame); the server closes |
 | `["shutdown"]` | when `http.Server.Shutdown` starts; the server closes |
 
 Every frame is an array whose first element is its kind. A shard's frames
@@ -361,6 +361,11 @@ ui.InvalidateFor(payment, event.AccountID)
   started or ended one; such an answer, unless it is a connection's own, also ends
   every other connection of this process that carried the old session with
   `["reconnect"]`, so the other tabs of the browser connect again at once.
+  A connection still sending its body or at its checks counts as one that
+  carried the old session: it gets `["reconnect"]` right after its open
+  frame, or, when its checks kept none of the names it listed, an answer
+  that ends without a frame, which the page takes for a loss and connects
+  again.
   Gaps that stay, each closed by the connection's maximum age, 11 minutes
   at most:
   - other tabs connected to another replica keep their connection until

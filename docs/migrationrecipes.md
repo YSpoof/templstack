@@ -220,7 +220,8 @@ no list of rows rendered one by one (`docs/structure.md`, "Rows rendered one by 
 
 A package-level variable read in a template is refused: it may change after start. Three forms, by shape:
 
-- a scalar or text: a `const`, which every expression may read;
+- a scalar or text: a `const`, which every expression may read, but for one that depends on the build target, as
+  `runtime.GOOS` does (`docs/expressions.md`): a resource returns that;
 - a table by name (icon name to string, status to label): a function with a `switch` that returns one constant per
   case; its body is public; each expression that reaches it carries a copy: one per `.templ` file that renders it;
 - a list of structs (benefits, links, licences): a resource without arguments (`ui.NewResource0("site.benefits",
@@ -306,7 +307,7 @@ Nothing to change for the forms below; they render in the browser.
 - Supported too: `Ref`, `.Attr()`, `Derived` (it must read state), `Keep`, generic components (they pass
   type-parameter values on, never write them as text), initializers, `for range n`, `for cond`, three-clause `for`.
 
-### 3.11 The document: `bare` pages, `ui.Head`, `ui.Styles()` (`doctype`, `head`: 2 / 0)
+### 3.11 The document: `bare` pages, `ui.Head`, `ui.Styles()` (`doctype`, `headBlock`, `headChild`, `uiHead`)
 
 Pages never write the document. A page whose tree has no root layout, or a page marked `bare`, is wrapped in the
 framework's default document (`ui.Document`): `<!DOCTYPE html><html lang="en-US">`, charset, viewport, `ui.Styles()`

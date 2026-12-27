@@ -99,16 +99,10 @@ func TestNavigationLimitLoadsDocumentInTheBrowser(t *testing.T) {
 			held := &navLimitHeld{}
 			finish := make(chan struct{})
 			mux := http.NewServeMux()
-			script := func(body string) http.HandlerFunc {
-				return func(w http.ResponseWriter, r *http.Request) {
-					w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-					w.Write([]byte(body))
-				}
-			}
 			mux.Handle(ui.AssetsPath, ui.Assets())
-			mux.Handle(ui.AssetsPath+"pages.js", script(`export default ["/a", "/b"];`))
-			mux.Handle("/e2e/navLimitRecorder.js", script(navLimitRecorder))
-			mux.Handle("/e2e/hide.js", script(hideNavigationAPI))
+			mux.Handle(ui.AssetsPath+"pages.js", jsScript(`export default ["/a", "/b"];`))
+			mux.Handle("/e2e/navLimitRecorder.js", jsScript(navLimitRecorder))
+			mux.Handle("/e2e/hide.js", jsScript(hideNavigationAPI))
 			for _, path := range []string{"/a", "/b"} {
 				mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
 					if path == "/b" {

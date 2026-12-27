@@ -24,13 +24,10 @@ func runDev(ctx context.Context, args []string, wd string, stdout, stderr io.Wri
 	if i := slices.Index(args, "--"); i >= 0 {
 		args, appArgs = args[:i], args[i+1:]
 	}
-	if len(args) > 1 || len(args) == 1 && (args[0] == "" || args[0][0] == '-') {
+	pkg, ok := optionalArgument(args) // "" is dev.Options' default, "."
+	if !ok {
 		fmt.Fprint(stderr, usage)
 		return 2
-	}
-	pkg := "."
-	if len(args) == 1 {
-		pkg = args[0]
 	}
 	err := dev.Run(ctx, dev.Options{
 		Dir:       wd,
@@ -51,8 +48,9 @@ func runDev(ctx context.Context, args []string, wd string, stdout, stderr io.Wri
 // devGenerate returns the generation of the development loop: the same as
 // templstack generate in wd. Its problems are printed as they are found, as
 // templstack generate prints them (plain), and the loop keeps the running
-// application. A package's render keys note is printed on the first
-// generation and then only when its render keys change (command.notes).
+// application. A package's notes, of its render keys and of its password
+// inputs, are printed on the first generation and then only when they change
+// (command.notes).
 func devGenerate(wd string, stderr io.Writer) func(context.Context) error {
 	notes := map[string]string{}
 	return func(ctx context.Context) error {

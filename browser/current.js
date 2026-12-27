@@ -1,10 +1,11 @@
 // The runtime's marks on the application's elements (add-pending-state):
 // data-templstack-pending on the link being followed and on the html element
-// during a navigation in place (navigatePage.js), and aria-current="page" on
+// during a navigation in place (navigatePending.js), and aria-current="page" on
 // links to the page on screen (this module).
 
-import { call, get, getAttribute, hasAttribute, localName, nodeType, ownerDocument, parseUrl, removeAttribute, setAttribute } from "./dom.js";
+import { call, get, getAttribute, hasAttribute, nodeType, ownerDocument, parseUrl, removeAttribute, setAttribute } from "./dom.js";
 import { decoded, formless } from "./navigateRules.js";
+import { isLink, linkSelector } from "./prefetch.js";
 import { stateSignals } from "./urlState.js";
 import { readQuery, valueText } from "./urlQuery.js";
 
@@ -161,12 +162,6 @@ export const modeOf = (el) => {
 };
 
 /**
- * isLink reports whether el is an a or area element with href, in HTML or
- * in SVG.
- */
-const isLink = (el) => (localName(el) === "a" || localName(el) === "area") && hasAttribute(el, "href");
-
-/**
  * shownAt holds, per document, the address of the page being shown in
  * place while its body is bound: the address bar may still show the URL
  * before a redirect then (navigateApi.js fixes it once the navigation is
@@ -229,7 +224,7 @@ const pageOf = (document) => {
 export const markLinks = (root) => {
   const pass = {};
   const scope = (nodeType(root) === 9 && get(root, "body")) || root;
-  for (const el of call(scope, "querySelectorAll", "a[href], area[href]")) markCurrent(el, pass);
+  for (const el of call(scope, "querySelectorAll", linkSelector)) markCurrent(el, pass);
 };
 
 /**

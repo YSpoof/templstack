@@ -78,7 +78,8 @@ const (
 )
 
 // NewStream0 creates the stream name from fn. Names are unique among
-// procedures and streams; declare streams as package-level variables.
+// procedures, streams and resources; declare streams as package-level
+// variables.
 //
 // fn sends each value with send, which returns an error when the client
 // went away, a limit was reached, the stream's time is over or the server

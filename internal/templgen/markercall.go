@@ -5,6 +5,9 @@ import (
 	"go/types"
 	"slices"
 	"strings"
+
+	"github.com/yspoof/templstack/internal/gosrc"
+	"github.com/yspoof/templstack/internal/render"
 )
 
 // The generated form of one marker call (rewrite.go): the call of package
@@ -152,12 +155,22 @@ func (r *rewriter) call(typeArgs string, m marker, call *ast.CallExpr) (string, 
 			r.errorAt(args[options].Pos(), "a select writes its signal on each choice; Lazy and Debounce apply to text and number fields")
 			return "", false
 		}
+		if m.form != "BindGroupRef" && !call.Ellipsis.IsValid() {
+			if why := bindOptionsRefusal(r.pkg.Info, args[options:], slices.Equal(owns, []string{"checked"})); why != "" {
+				id, _, _ := callee(nil, nil, call.Fun)
+				r.errorAt(call.Pos(), "rx."+id.Name+": "+why)
+				return "", false
+			}
+		}
 		if !r.ctx(call) {
 			return "", false
 		}
 		texts := []string{"ctx"}
 		for _, a := range args {
 			texts = append(texts, r.text(a))
+		}
+		if call.Ellipsis.IsValid() {
+			texts[len(texts)-1] += "..."
 		}
 		if details && form == m.form {
 			return r.form("OpenRef", "", r.form(form, typeArgs, texts...)), true
@@ -181,12 +194,99 @@ func (r *rewriter) call(typeArgs string, m marker, call *ast.CallExpr) (string, 
 	return "", false
 }
 
-// boolSignal reports whether e is a signal of a boolean type.
-func (r *rewriter) boolSignal(e ast.Expr) bool {
-	n, ok := types.Unalias(r.pkg.Info.TypeOf(e)).(*types.Named)
-	if !ok || n.TypeArgs().Len() != 1 {
+// bindOptionsRefusal returns why the server refuses at render, in its words
+// (rx/ref checkbox and model), the options written in a binding's call
+// whatever else they hold, or "": any for a bool, more than one, and one
+// whose text the generator reads (bindOptionText) and the server refuses.
+func bindOptionsRefusal(info *types.Info, options []ast.Expr, isBool bool) string {
+	switch {
+	case len(options) == 0:
+	case isBool:
+		return "a checkbox or details element writes its signal at once; Lazy and Debounce apply to text and number fields"
+	case len(options) > 1:
+		return "a binding takes one option, Lazy or Debounce"
+	default:
+		if text, ok := bindOptionText(info, options[0]); ok {
+			if err := render.ValidModelOptions(text); err != nil {
+				return err.Error()
+			}
+		}
+	}
+	return ""
+}
+
+// argsWritten returns an error for each call in the Go of the templates of
+// list, checked in pkg, whose arguments the generator reads by their place
+// and which do not stand in the call: Go lets one call that returns several
+// values supply them all, f(g()). It refuses a call where such a reader
+// runs, and no other:
+//   - a marker anywhere in a template's file, whose Go functions the rewrite
+//     reads too;
+//   - a function of rx that declares URL state, a snapshot or a storage
+//     signal (pageSignals) there too: its key would pass by the rules of a
+//     key (queries);
+//   - a State or a LiveState (isStateCall) in a template's body, which the
+//     builders of blocks and views read.
+//
+// Nothing reads the calls of a Go file so.
+func argsWritten(pkg *gosrc.Package, list []*file) ErrorList {
+	var errs ErrorList
+	for _, f := range list {
+		af, _, err := f.syntax(pkg)
+		if err != nil {
+			errs = append(errs, *err)
+			continue
+		}
+		var inspect func(n ast.Node, inTemplate bool)
+		inspect = func(n ast.Node, inTemplate bool) {
+			ast.Inspect(n, func(n ast.Node) bool {
+				switch n := n.(type) {
+				case *ast.FuncLit:
+					if !inTemplate && templFunc(n) {
+						inspect(n.Body, true)
+						return false
+					}
+				case *ast.CallExpr:
+					if name := readByPlace(pkg.Info, n, inTemplate); name != "" && spreadsResults(pkg.Info, n) {
+						errs = append(errs, f.errorAt(pkg.Fset.Position(n.Pos()), name+" takes its arguments written in the call, where templstack generate reads them: "+
+							"not from one call that returns them all, as "+types.ExprString(n.Args[0])))
+					}
+				}
+				return true
+			})
+		}
+		inspect(af, false)
+	}
+	return errs
+}
+
+// readByPlace returns the name of the function call calls, as written in a
+// template's file, when the generator reads its arguments by their place
+// (argsWritten), else "".
+func readByPlace(info *types.Info, call *ast.CallExpr, inTemplate bool) string {
+	id, _, _ := callee(nil, nil, call.Fun)
+	fn := funcOf(info, call)
+	_, isMarker := markerOf(info, id)
+	switch {
+	case isMarker && isOnFunc(fn):
+		return "on." + id.Name
+	case isMarker, isRxFunc(fn) && (slices.Contains(pageSignals, fn.Name()) || inTemplate && isStateCall(fn.Name())):
+		return id.Name
+	}
+	return ""
+}
+
+// spreadsResults reports whether call passes the results of one call as its
+// arguments, f(g()): it has then one argument for several parameters.
+func spreadsResults(info *types.Info, call *ast.CallExpr) bool {
+	if len(call.Args) != 1 {
 		return false
 	}
-	b, ok := n.TypeArgs().At(0).Underlying().(*types.Basic)
-	return ok && b.Info()&types.IsBoolean != 0
+	_, ok := info.TypeOf(call.Args[0]).(*types.Tuple)
+	return ok
+}
+
+// boolSignal reports whether e is a signal of a boolean type.
+func (r *rewriter) boolSignal(e ast.Expr) bool {
+	return signalInfo(r.pkg.Info.TypeOf(e))&types.IsBoolean != 0
 }

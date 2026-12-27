@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -27,11 +26,10 @@ func TestExplainAllCSRFalseValue(t *testing.T) {
 	writeFiles(t, dir, map[string]string{
 		"app.templ": "package csrvalue\n\n//templstack:page csr=false\ntempl Home() {\n\t@banner\n}\n\ntempl Banner() {\n\t<p>b</p>\n}\n\nvar banner = Banner()\n",
 	})
-	var stdout, stderr bytes.Buffer
-	status := run(context.Background(), []string{"generate", "-explain=all"}, dir, &stdout, &stderr)
+	status, stdout, stderr := runOut(t, dir, "generate", "-explain=all")
 	want := "app.templ:5:3: csr=false page: banner is a component value the generator cannot check: call the component by name, or remove csr=false\n"
-	if status != 1 || !strings.HasPrefix(stderr.String(), want) || stdout.Len() != 0 {
-		t.Errorf("exit status %d, stdout:\n%s\nstderr:\n%s", status, stdout.String(), stderr.String())
+	if status != 1 || !strings.HasPrefix(stderr, want) || stdout != "" {
+		t.Errorf("exit status %d, stdout:\n%s\nstderr:\n%s", status, stdout, stderr)
 	}
 	if files := generated(t, dir); len(files) > 0 {
 		t.Errorf("%d files written, in %s", len(files), filepath.Base(dir))

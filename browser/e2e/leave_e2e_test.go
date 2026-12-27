@@ -92,16 +92,10 @@ func leaveServer() *http.ServeMux {
 	leaveSaved = nil
 	leaveMu.Unlock()
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	mux.Handle(ui.AssetsPath, anyBuild(ui.Assets()))
-	mux.Handle(ui.AssetsPath+"pages.js", script(`export default ["/leave/{}/one","/leave/{}/two"];`))
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/leave.js", script(leaveDriver))
+	mux.Handle(ui.AssetsPath+"pages.js", jsScript(`export default ["/leave/{}/one","/leave/{}/two"];`))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/leave.js", jsScript(leaveDriver))
 	mux.HandleFunc("/e2e/saved", func(w http.ResponseWriter, r *http.Request) {
 		leaveMu.Lock()
 		defer leaveMu.Unlock()
@@ -154,11 +148,7 @@ func TestLeaveHookInTheBrowser(t *testing.T) {
 				"savedAtEnd":  []any{mode + " first!", mode + " second!", mode + " slow!"},
 				"errors":      []any{},
 			}
-			for key, value := range want {
-				if !reflect.DeepEqual(seen[key], value) {
-					t.Errorf("%s: saw %#v, want %#v", key, seen[key], value)
-				}
-			}
+			compareSeen(t, seen, want)
 			for key, value := range seen {
 				if _, ok := want[key]; !ok {
 					t.Errorf("unexpected %s: %#v (took %v)", key, value, seen["ms"])

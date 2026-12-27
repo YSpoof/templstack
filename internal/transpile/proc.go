@@ -22,9 +22,9 @@ func isShard(t types.Type) bool { return isNamed(t, uiPath, shardTypes...) }
 // browser: a procedure, a shard, a form or a resource.
 func hasState(t types.Type) bool { return isProc(t) || isShard(t) || isForm(t) || IsResource(t) }
 
-// isProcConstructor reports ui.NewProc0 to ui.NewProc3. A procedure must be
-// registered on the server before any request, so an expression cannot make
-// one.
+// isProcConstructor reports ui.NewProc0 to ui.NewProc3 and ui.NewStream0 to
+// ui.NewStream3. A procedure or stream must be registered on the server
+// before any request, so an expression cannot make one.
 func isProcConstructor(obj types.Object) bool {
 	fn, ok := obj.(*types.Func)
 	return ok && fn.Pkg() != nil && fn.Pkg().Path() == uiPath && (strings.HasPrefix(fn.Name(), "NewProc") || strings.HasPrefix(fn.Name(), "NewStream"))

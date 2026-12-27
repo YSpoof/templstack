@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import * as $ from "../expr.js";
 import { h, on } from "./fakeDom.mjs";
 import { reactive } from "./testStart.mjs";
-import { settle, setup, table, text } from "./navigateRegionFake.mjs";
+import { settle, setup, table, text, withClipboard } from "./navigateRegionFake.mjs";
 
 table.e4 = [
   [(s) => async (e$, run$) => { $.after(run$, 1, 1000, () => { s.set("after"); }); }, "s"], // e4.0: ui.After(time.Second, func() { s.Set("after") })
@@ -29,18 +29,6 @@ const extra = (path) => {
     layout: [h("p", { id: "lText" }, ...reactive("e2.0", [layoutSignal], "")), h("button", { id: "lAfter", ...on("click", "e4.0", [layoutSignal]) }), h("button", { id: "lCopy", ...on("click", "e4.1", [layoutSignal]) })],
     region: [h("p", { id: "rText" }, ...reactive("e2.0", [regionSignal], path)), h("button", { id: "rAfter", ...on("click", "e4.0", [regionSignal]) }), h("button", { id: "rCopy", ...on("click", "e4.1", [regionSignal]) })],
   };
-};
-
-// withClipboard makes navigator.clipboard.writeText wait for the test.
-const withClipboard = (t) => {
-  const original = Object.getOwnPropertyDescriptor(globalThis, "navigator");
-  const clipboard = Promise.withResolvers();
-  Object.defineProperty(globalThis, "navigator", { value: { clipboard: { writeText: () => clipboard.promise } }, configurable: true, writable: true });
-  t.after(() => {
-    if (original) Object.defineProperty(globalThis, "navigator", original);
-    else delete globalThis.navigator;
-  });
-  return clipboard;
 };
 
 // swapped starts the handler of button, shows /b by a region swap, then

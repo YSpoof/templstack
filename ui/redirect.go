@@ -151,8 +151,7 @@ func answerPageRedirect(rw http.ResponseWriter, r *http.Request, to string, stat
 	h := rw.Header()
 	h.Add("Vary", navigateHeader)
 	privateCache(h)
-	safe := r.Method == http.MethodGet || r.Method == http.MethodHead
-	if safe && navigates(r) {
+	if IsNavigation(r) {
 		writeRedirectAnswer(rw, to, build)
 		return
 	}

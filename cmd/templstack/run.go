@@ -44,6 +44,19 @@ func run(ctx context.Context, args []string, wd string, stdout, stderr io.Writer
 	return 2
 }
 
+// optionalArgument returns the one argument templstack dev and templstack
+// daisyui take at most, "" without one; ok is false for more than one, an
+// empty one, or one that starts with -: neither has a flag.
+func optionalArgument(args []string) (arg string, ok bool) {
+	switch {
+	case len(args) == 0:
+		return "", true
+	case len(args) > 1 || args[0] == "" || args[0][0] == '-':
+		return "", false
+	}
+	return args[0], true
+}
+
 func runGenerate(ctx context.Context, args []string, wd string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("generate", flag.ContinueOnError)
 	flags.SetOutput(stderr)
@@ -287,6 +300,11 @@ func (c *command) generate(ctx context.Context, g *graph, links map[string][]byt
 		if !has && !isLinks {
 			continue // only stale generated files; removed in the write phase
 		}
+		if err := c.handWritten(dir, isLinks); err != nil {
+			c.fail(err)
+			failed[dir] = true
+			continue
+		}
 		generate := c.gen.Package
 		switch {
 		case isRoot(dir):
@@ -370,9 +388,22 @@ type command struct {
 	// noStyles leaves the stylesheet files out: withStyles returns the
 	// files unchanged, so the run needs no compiler (current_test.go).
 	noStyles bool
-	// notes are, in templstack dev, the render keys each package's last
-	// note told of, by directory (noteRenderKeys); nil prints every note.
+	// notes are, in templstack dev, what each package's notes last told, by
+	// kind and directory (repeated); nil prints every note.
 	notes map[string]string
+}
+
+// repeated reports whether, in templstack dev, told is what the notes of
+// kind about dir told in the last generation, and records it for the next:
+// a fact, not a request for a change, is not printed again.
+func (c *command) repeated(kind, dir, told string) bool {
+	if c.notes == nil {
+		return false
+	}
+	key := kind + " " + dir
+	last := c.notes[key]
+	c.notes[key] = told
+	return last == told
 }
 
 // packageDirs returns every directory under roots that holds a template, a

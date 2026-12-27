@@ -36,7 +36,7 @@ const preventCount = `<span id="count"><!--ts$ ` + pageToken + ` ` + preventKey 
 
 var preventPage = preventHead +
 	`<form id="form" action="/submitted">` +
-	`<input id="pick" name="pick"` + optionsMarkerOf(preventKey, "0", "e", "keydown/active,keys:enter", `[[0,"b",true],[1,"i","0"]]`) + `></form>` +
+	`<input id="pick" name="pick"` + markerOf(preventKey, "0", "e", "keydown/active,keys:enter", `[[0,"b",true],[1,"i","0"]]`) + `></form>` +
 	preventCount + `</body></html>`
 
 // wheelPage is a tall page with a wheel handler of the window: with the
@@ -46,7 +46,7 @@ func wheelPage(prevent bool) string {
 	if prevent {
 		index, field = "2", "wheel/active"
 	}
-	return preventHead + `<div` + optionsMarkerOf(preventKey, index, "w", field, `[[1,"i","0"]]`) + `></div>` +
+	return preventHead + `<div` + markerOf(preventKey, index, "w", field, `[[1,"i","0"]]`) + `></div>` +
 		preventCount + `<div style="height: 5000px"></div></body></html>`
 }
 

@@ -237,6 +237,31 @@ for (const [driver, open] of Object.entries(drivers)) {
   });
 }
 
+// From a flashed page a back or forward to another fragment of its address
+// replaces the page (fetched, or reloaded for an entry the driver does not
+// know): no move within the page, so the leave guard asks where the browser
+// lets the traversal be cancelled.
+for (const [entry, url] of [["the entry of a fragment", "/b#x"], ["an unknown entry of a fragment", "/b#y"]]) {
+  test(`api: from a flashed page a cancelable forward to ${entry} asks the leave guard; kept, nothing is fetched or loaded`, async (t) => {
+    const { next, answer } = server();
+    const d = await drivers.api(t, answer);
+    await step(() => d.link("to/b"));
+    d.pushState("/b#x"); // the application's entry of a fragment
+    await step(() => d.back(true)); // the browser's own: /b#x stays ahead
+    layout.guard = true; // the layouts of the page shown next
+    t.after(() => (layout.guard = false));
+    next.flash = "flash";
+    await step(() => d.link("to/b")); // the address on screen: fetched again, with the flash
+    const asked = [];
+    d.s.window.confirm = (message) => (asked.push(message), false);
+    const before = pages(d.s).length;
+    const ahead = d.s.window.entries.find((e) => e.url.endsWith(url));
+    const kept = await d.s.window.go({ url, navigationType: "traverse", hashChange: true, ...(ahead === undefined ? {} : { key: ahead.key }) });
+    await settle();
+    assert.deepEqual([kept.prevented, asked, pages(d.s).slice(before), d.s.window.loads, flash(d)], [true, ["Leave the layout?"], [], [], "Saved"]);
+  });
+}
+
 test("views: the flash of the layout is gone after the next navigation, one of URL state alone: the server answers it, as the frames differ", async (t) => {
   t.after(() => (layout.extra = null));
   let flashNext = true;

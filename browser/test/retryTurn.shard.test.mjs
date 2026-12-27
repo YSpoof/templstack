@@ -26,6 +26,7 @@ import { captureErrors, reactive, start } from "./testStart.mjs";
 import { fakeFetch, h, makeDocument, on } from "./fakeDom.mjs";
 import { flush, shard, tick, withClock } from "./liveFake.mjs";
 import { retryWaits } from "./rereadFake.mjs";
+import { offline } from "./fakeNet.mjs";
 
 const probe = {};
 const table = {
@@ -34,8 +35,6 @@ const table = {
     [(list) => () => { list.refresh(); }, "h"], // c.1: Refresh()
   ],
 };
-
-const offline = () => new TypeError("Failed to fetch");
 
 // page binds the shard "search" over q (signal 0) with words, and a button
 // that refreshes it. Requests wait for the test; each is stamped with its

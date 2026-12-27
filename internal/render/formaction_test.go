@@ -19,6 +19,7 @@ type formActionCase struct {
 	Action string `json:"action"`
 	Raw    bool   `json:"raw"`
 	Fixed  bool   `json:"fixed"`
+	Fill   int    `json:"fill"`
 	Why    string `json:"why"`
 }
 
@@ -38,6 +39,9 @@ func TestFormActionTable(t *testing.T) {
 		t.Fatalf("%d cases", len(table.Cases))
 	}
 	for _, c := range table.Cases {
+		fill := strings.Repeat("a", c.Fill)
+		c.Target = strings.ReplaceAll(c.Target, "{fill}", fill)
+		c.Action = strings.ReplaceAll(c.Action, "{fill}", fill)
 		// What the server parses: the request target, which never holds
 		// the fragment.
 		target, _, _ := strings.Cut(c.Target, "#")

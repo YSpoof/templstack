@@ -20,11 +20,19 @@ func (c *Client) Resource(resource any, args ...any) *Answer {
 	if err != nil {
 		c.t.Fatalf("uitest.Resource: %v", err)
 	}
+	return c.readResource("uitest.Resource", path, body, result)
+}
+
+// readResource sends body to path, the request of a resource whose result
+// is of type result, and returns the answer as Resource does; a failure
+// names helper.
+func (c *Client) readResource(helper, path string, body []byte, result reflect.Type) *Answer {
+	c.t.Helper()
 	a := c.send(http.MethodPost, path, link.CallRequest, "", body)
 	a.typ = result
 	item, status, err := link.ReadResourceItem(a.Status, a.Header, []byte(a.Body))
 	if err != nil {
-		c.t.Fatalf("uitest.Resource: %v", err)
+		c.t.Fatalf("%s: %v", helper, err)
 	}
 	if status != 0 {
 		a.Status = status

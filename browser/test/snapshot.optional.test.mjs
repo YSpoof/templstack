@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bound, h, makeDocument, withWindow } from "./fakeDom.mjs";
-import { start } from "./testStart.mjs";
+import { captureErrors, start } from "./testStart.mjs";
 import { restoreSnapshot, storeSnapshot } from "../snapshot.js";
 
 const storage = () => {
@@ -19,10 +19,7 @@ const recordKey = "templstack:snapshot:k1";
 // page binds one snapshot signal per [type, initial(wire), key] of signals,
 // signal "0" first, with items as its session storage.
 const page = (t, signals, items = storage()) => {
-  const errors = [];
-  const original = console.error;
-  console.error = (...args) => errors.push(args);
-  t.after(() => (console.error = original));
+  const errors = captureErrors(t);
   const attributes = signals.map(([type, initial, key], i) => bound("title", `a.${i}`, [[i, type, initial, ["s", key]]]));
   const doc = makeDocument(h("html", {}, h("body", {}, ...attributes.map((a) => h("p", a)))));
   const window = withWindow(doc, href);

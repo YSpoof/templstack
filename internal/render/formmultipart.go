@@ -6,7 +6,6 @@ import (
 	"io"
 	"mime/multipart"
 	"reflect"
-	"unicode/utf8"
 )
 
 // The decoding of a multipart submission (form-uploads): its text values
@@ -63,11 +62,8 @@ func DecodeMultipartForm(form *multipart.Form, t reflect.Type, fields map[string
 		return FormValues{}, err
 	}
 	for name, files := range form.File {
-		if len(name) > FormNameBytes {
-			return FormValues{}, fmt.Errorf("a field name is longer than %d bytes", FormNameBytes)
-		}
-		if !utf8.ValidString(name) {
-			return FormValues{}, errors.New("a field name is not UTF-8")
+		if err := checkName(name); err != nil {
+			return FormValues{}, err
 		}
 		for _, f := range files {
 			if len(f.Filename) > FormFileNameBytes {

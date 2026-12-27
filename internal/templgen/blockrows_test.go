@@ -82,11 +82,7 @@ templ items(xs []string) {
 // row and no space after each: the function marks only those, and the
 // server writes RowsOpen and RowsClose around only those.
 func TestRowLists(t *testing.T) {
-	_, files, warnings := generateSource(t, "rows.templ", rowListsSource)
-	if len(warnings) > 0 {
-		t.Fatal(warnings)
-	}
-	src := string(files["rows_templ.go"])
+	src := generatedGo(t, "rows.templ", rowListsSource)
 	for _, want := range []struct {
 		text string
 		n    int

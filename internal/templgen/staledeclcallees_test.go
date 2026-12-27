@@ -25,7 +25,7 @@ func TestStaleDeclarationsCallees(t *testing.T) {
 	for _, name := range slices.Sorted(maps.Keys(kit)) {
 		golden(t, dir+"/kit/"+name, string(kit[name]))
 	}
-	_, warnings := generateIn(t, g, dir+"/hand")
-	_, warnings = generateIn(t, g, dir)
+	generateIn(t, g, dir+"/hand")
+	_, warnings := generateIn(t, g, dir)
 	golden(t, dir+"/callees.golden", strings.Join(warnings, "\n")+"\n")
 }

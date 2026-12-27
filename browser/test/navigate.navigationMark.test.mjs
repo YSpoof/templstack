@@ -8,16 +8,14 @@ import { setImmediate, setTimeout as sleep } from "node:timers/promises";
 import "./fakeDomExtra.mjs"; // scroll offsets, blur, createComment
 import { comment, Document, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
 import { follow as go, refreshPage } from "../expr.js";
-import { copiesAttribute } from "../navigate.js";
+import { copiesAttribute } from "../navigateSwap.js";
 import { setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { back, link, setup as setupApi } from "./navigateApiFake.mjs";
 import { text } from "./navigateRegionFake.mjs";
 import { open } from "./renderWriteFake.mjs";
 import { releaseEach, start } from "./testStart.mjs";
 import { withTransitions } from "./transitionFake.mjs";
-
-const quiet = console.error;
-console.error = (...args) => String(args[0]).includes("did not find its own script element") || quiet(...args);
+import "./ownScriptQuiet.mjs";
 
 const attribute = "data-templstack-navigation";
 

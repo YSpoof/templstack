@@ -169,10 +169,7 @@ func (f *file) attributes(el *element, attrs []parser.Attribute, conditional boo
 		}
 		el.fixed[lower] = el.fixed[lower] || fixed
 		if strings.HasPrefix(lower, "data-ts-") {
-			f.errs = append(f.errs, Error{
-				File: f.templPath, Line: int(k.NameRange.From.Line) + 1, Column: int(k.NameRange.From.Col) + 1,
-				Msg: "attribute " + k.Name + ": names starting with data-ts- are reserved for the bindings of templstack",
-			})
+			f.errs = append(f.errs, f.templateError(k.NameRange.From, "attribute "+k.Name+": names starting with data-ts- are reserved for the bindings of templstack"))
 		}
 	}
 }

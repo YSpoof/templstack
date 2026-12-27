@@ -20,7 +20,8 @@ import { SubmitEvent } from "./formFake.mjs";
 import { resourceCache } from "../resource.js";
 import { flush } from "./liveFake.mjs";
 import { timers } from "./limitFake.mjs";
-import { cutBody, json, opaqueRedirect, page, tick, worded } from "./formDirectFake.mjs";
+import { cutBody, json, opaqueRedirect, page, worded } from "./formDirectFake.mjs";
+import { tick } from "./liveFake.mjs";
 
 /** fieldError is the field error of a file whose hook word failed. */
 const fieldError = (word) => (word === "begin" ? uploadFailed : worded);

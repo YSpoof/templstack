@@ -6,7 +6,7 @@
 // text, so the server can answer 204 for the same content. The browser
 // never computes a digest: it only gives back what the server sent.
 
-const digestHeader = "X-Templstack-Digest";
+export const digestHeader = "X-Templstack-Digest";
 
 /**
  * digestForm is the form of a digest: 22 characters of unpadded base64url.

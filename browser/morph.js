@@ -125,6 +125,13 @@ const pair = (olds, news, keyed) => {
   if (keyed) for (const old of olds) if (keyOf(old) !== null) byKey.set(keyOf(old), old);
   const positional = (node) => !keyed || keyOf(node) === null;
   let at = 0; // the current place among olds
+  // Where the last look-ahead for a removal ended: the place of the first
+  // old child from at on that is free, taken by position and no blank text,
+  // olds.length for none; -1 before any. It holds while at is not past it:
+  // such a child is taken only at at, or by the look-ahead, which moves at
+  // there. So a list of keyed rows with a space between them is looked over
+  // once, not once per new child that fits none.
+  let wall = -1;
   const skip = () => {
     while (at < olds.length && (used.has(olds[at]) || !positional(olds[at]))) at++;
   };
@@ -148,7 +155,10 @@ const pair = (olds, news, keyed) => {
     }
     at++;
     skip();
-    for (let next = at; next < olds.length; next++) {
+    // Before the wall only blank text is free, which fits no element and no
+    // comment: they go on from the wall.
+    let next = wall >= at && nodeType(node) !== textNode ? wall : at;
+    for (; next < olds.length; next++) {
       const candidate = olds[next];
       if (used.has(candidate) || !positional(candidate)) continue;
       if (sameKind(candidate, node)) {
@@ -157,6 +167,7 @@ const pair = (olds, news, keyed) => {
       }
       if (!blank(candidate)) break;
     }
+    wall = next;
     return null;
   });
 };

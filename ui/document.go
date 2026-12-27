@@ -107,13 +107,9 @@ func Document(children templ.Component) templ.Component {
 		if _, err := io.WriteString(w, open+`<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`); err != nil {
 			return err
 		}
-		stylesheet.Lock()
-		styled := stylesheet.name != ""
-		stylesheet.Unlock()
-		if styled {
-			if err := writeStyles(w); err != nil {
-				return err
-			}
+		// A program without a stylesheet gets no link.
+		if err := writeStyles(w); err != nil && !errors.Is(err, errNoStylesheet) {
+			return err
 		}
 		if err := writeScripts(ctx, w); err != nil {
 			return err

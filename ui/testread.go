@@ -264,16 +264,24 @@ func readFlash(status int, h http.Header, plain bool) (kind, text string) {
 
 // readFormErrors returns the field errors of the 422 answer to a
 // submission in place, an empty map for none, and nil for any other
-// answer.
+// answer. Beside them the answer may hold member o, what was sent, which
+// the runtime asks for (valuesHeader); a malformed one is an error, as to
+// the runtime.
 func readFormErrors(status int, h http.Header, body []byte) (map[string]string, error) {
 	if !answerIs(status, h, http.StatusUnprocessableEntity, "application/json") {
 		return nil, nil
 	}
 	var answer struct {
-		Errors map[string]string `json:"errors"`
+		Errors  map[string]string `json:"errors"`
+		Outcome jsontext.Value    `json:"o"`
 	}
 	if err := json.Unmarshal(body, &answer, json.RejectUnknownMembers(true)); err != nil {
 		return nil, fmt.Errorf("the errors do not decode: %w", err)
+	}
+	if answer.Outcome != nil {
+		if _, ok := render.ReadOutcome(answer.Outcome); !ok {
+			return nil, fmt.Errorf("the values sent back, %.80s, are malformed", answer.Outcome)
+		}
 	}
 	if answer.Errors == nil {
 		answer.Errors = map[string]string{}

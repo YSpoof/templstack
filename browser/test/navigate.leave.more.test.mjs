@@ -12,9 +12,7 @@ import { busyAttribute } from "../busy.js";
 import { origin } from "./navigateHistoryFake.mjs";
 import { link, setup as setupApi } from "./navigateApiFake.mjs";
 import { answer, drivers, leaveMarker, leaving, settle } from "./leaveFake.mjs";
-
-const quiet = console.error;
-console.error = (...args) => String(args[0]).includes("did not find its own script element") || quiet(...args);
+import "./ownScriptQuiet.mjs";
 
 // marks reads the html element's pending and busy marks.
 const marks = (doc) => ["data-templstack-pending", busyAttribute].filter((name) => doc.documentElement.hasAttribute(name));

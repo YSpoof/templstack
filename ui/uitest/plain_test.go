@@ -39,9 +39,7 @@ func plainApp() http.Handler {
 // HTTPS client sends, without Sec-Fetch-Site, without TLS, on
 // http://lanHost.
 func plainWant(kind string) string {
-	want := regexp.MustCompile("Sec-Fetch-Site: [a-z-]+\n").ReplaceAllString(httpsGolden[kind], "")
-	want = strings.ReplaceAll(want, "host=localhost tls=true", "host="+lanHost+" tls=false")
-	return strings.ReplaceAll(want, "https://localhost", "http://"+lanHost)
+	return regexp.MustCompile("Sec-Fetch-Site: [a-z-]+\n").ReplaceAllString(localWant(kind, lanHost), "")
 }
 
 // Requirement "What a plain client's requests carry": per kind, no TLS,

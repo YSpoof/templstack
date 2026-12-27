@@ -17,13 +17,13 @@
 // | polled, no answer                          | timeout, the next poll after the backoff |
 // | resends of a network failure               | counted inside the one limit             |
 // | 50 requests                                | no abort listener left                   |
-import { mock, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { timeLimit } from "../policy.js";
 import { captureErrors, reactive, start } from "./testStart.mjs";
 import { fakeFetch, h, makeDocument, testToken, withWindow } from "./fakeDom.mjs";
 import { realEvents } from "./frameworkEventsFake.mjs";
-import { flush, shard } from "./liveFake.mjs";
+import { flush, shard, tick } from "./liveFake.mjs";
 import { abortListeners, hangingBody, timers } from "./limitFake.mjs";
 
 const table = {
@@ -48,11 +48,6 @@ const page = (t, words, { fetch, requests } = fakeFetch(null), payload = []) => 
 };
 
 const timedOut = { kind: "shard", name: "stats", status: 0, reason: "timeout" };
-
-const tick = async (ms) => {
-  mock.timers.tick(ms);
-  await flush();
-};
 
 test("a deferred shard without an answer fails with timeout at 30 s, once, and is not sent again", async (t) => {
   const clockOf = timers(t);

@@ -5,7 +5,6 @@ import (
 	"go/ast"
 	"go/types"
 	"maps"
-	"strings"
 )
 
 // Live state (rx.LiveState) is state something on the page keeps current
@@ -135,16 +134,7 @@ func (r *rewriter) liveParams(live map[types.Object]bool) {
 // inRegion reports whether fd is marked as a page or an error page, which
 // render inside the page region.
 func inRegion(fd *ast.FuncDecl) bool {
-	if fd.Doc == nil {
-		return false
-	}
-	for _, c := range fd.Doc.List {
-		word, _, _ := strings.Cut(strings.TrimPrefix(c.Text, "//templstack:"), " ")
-		if strings.HasPrefix(c.Text, "//templstack:") && (word == "page" || word == "error") {
-			return true
-		}
-	}
-	return false
+	return hasDirective(fd.Doc, "templstack:page") || hasDirective(fd.Doc, "templstack:error")
 }
 
 // shardPlacement reports whether call places a shard: Component, Defer or

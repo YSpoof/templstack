@@ -204,3 +204,29 @@ func report(nav request, frame cpu, all []measured) string {
 	fmt.Fprintf(&b, "frame check estimate: navigation in place of %s (layouts around a heading), %d ns/op, %d allocs, added to the data answer\n", framePath, frame.ns, frame.allocs)
 	return b.String()
 }
+
+// TestByteGate holds the one gate of the README that bytes decide, on every
+// run: on /rows/500 the page data answer is at least twice as small in gzip
+// as the answer of the navigation in place, and the answer of a navigation
+// the browser renders is smaller than it. The bytes are the same on every
+// machine; the gates of time are read from TestGateReport.
+func TestByteGate(t *testing.T) {
+	h := Handler()
+	for _, s := range subjects {
+		if s.name != "rows500" {
+			continue
+		}
+		q := requestsOf(t, h, s)
+		navigation := sizeOf(answerOf(t, h, q.navigation))
+		data := sizeOf(answerOf(t, h, q.data))
+		view := sizeOf(viewAnswerOf(t, h, q.view))
+		if data.gz == 0 || 2*data.gz > navigation.gz {
+			t.Errorf("%s: the data answer is %d bytes in gzip, the navigation answer %d: want at most half", s.path, data.gz, navigation.gz)
+		}
+		if view.gz == 0 || view.gz >= navigation.gz {
+			t.Errorf("%s: the view answer is %d bytes in gzip, the navigation answer %d: want fewer", s.path, view.gz, navigation.gz)
+		}
+		return
+	}
+	t.Fatal("no subject rows500")
+}

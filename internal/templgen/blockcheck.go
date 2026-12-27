@@ -13,11 +13,12 @@ import (
 
 // Blocks: an if, a for or a switch whose header reads state is rendered
 // again in the browser whenever that state changes, unless the line before
-// it is //templstack:static. Its header and body must hold only what the
-// construct table below allows: elements, text, { expr }, attributes,
-// nested if, for and switch, {{ }} declarations and statements, calls of
-// components of the module that follow the same rules, and the framework's
-// markers.
+// it is //templstack:static, which keeps a block that would render the
+// marked one on the server too (blockstatic.go). Its header and body must
+// hold only what the construct table below allows: elements, text,
+// { expr }, attributes, nested if, for and switch, {{ }} declarations and
+// statements, calls of components of the module that follow the same rules,
+// and the framework's markers.
 // If anything in it does not, the block is rendered once on the server, and
 // the generator warns with the construct and its position.
 //
@@ -33,7 +34,7 @@ const blockStops = "; the browser cannot render it again because its body %s (at
 // by position.
 const (
 	staticDirective = "templstack:static"
-	staticUseless   = "templstack:static stands before a block that reads no state; remove it"
+	staticUseless   = "templstack:static stands before a block that reads no state: the mark only keeps this markup out of the blocks that render this component"
 	staticAlone     = "templstack:static stands before no if, for or switch; remove it"
 	rowsUnkeyed     = "this loop's rows have no data-templstack-key or id: when the list changes, rows are matched by position, so typed text and focus may move to another item"
 )
@@ -81,6 +82,7 @@ const (
 	stopRawText        = "calls a component inside <%s>"
 	stopForeignNS      = "is inside <%s>, whose markup the browser cannot render again there"
 	stopFloatComponent = "calls %s, which multiplies floating-point values: a block does not change the Go of a component"
+	stopStatic         = "holds a block marked //templstack:static, which only the server renders: the whole block stays on the server; move the marked block out of this one, or, to keep its markup out of public code (a page's view renders a marked block too), mark the page //templstack:server REASON or place the markup through a shard"
 	stopNoFunction     = "calls %s, whose function the generator cannot find in templ's code"
 )
 
@@ -194,6 +196,7 @@ var blockConstructs = []blockConstruct{
 	{name: "{ children... } of a block or a page", stop: stopChildrenExpr},
 	{name: "<script>", stop: stopScript},
 	{name: "<style>", stop: stopRaw},
+	{name: "<template> with shadowrootmode, also in the constant HTML of templ.Raw, or with a spread whose names are unknown there", stop: stopShadowRoot},
 	{name: "class={ ... } under another case", stop: stopClass},
 	{name: "a class item other than a string, a []string, templ.KV(string, bool) or templ.Classes of those", stop: stopClassItem},
 	{name: "style={ ... }", stop: stopStyle},
@@ -201,7 +204,7 @@ var blockConstructs = []blockConstruct{
 	{name: "a spread of templ.Attributes, Join", stop: stopSpread},
 	{name: "an attribute in the event, srcdoc, srcset or animation context", stop: stopContext},
 	{name: "a {{ }} statement the translator rejects", stop: "its message"},
-	{name: "a for loop the translator rejects: a range over a map, a string, a channel or a function", stop: "its message"},
+	{name: "a for loop the translator rejects: a range over a map, a string, a channel or a function; a range that assigns variables declared before the loop, for i, x = range xs", stop: "its message"},
 	{name: "an initializer of an if or a switch the translator rejects", stop: "its message"},
 	{name: "type switch", stop: stopTypeSwitch},
 	{name: "fallthrough", stop: stopFallthrough},
@@ -216,6 +219,7 @@ var blockConstructs = []blockConstruct{
 	{name: "a block inside <svg> or <math> (not in a foreignObject)", stop: stopForeignNS},
 	{name: "a component whose float product would need a conversion in its Go", stop: stopFloatComponent},
 	{name: "a capture that is not state holding a struct with an exported field the block does not read", stop: stopUnread},
+	{name: "a block marked //templstack:static, in it or in a component it calls", stop: stopStatic},
 	{name: "an expression the translator rejects", stop: "its message"},
 }
 
@@ -257,7 +261,7 @@ func (p *implicitPass) structure(n parser.Node, headers []parser.Expression, opt
 	}
 	switch {
 	case optOut != nil:
-		if reads == nil {
+		if reads == nil && p.inBlock == 0 { // in a block the mark stops it (stopStatic)
 			p.warnAt(optOut.Range.From, staticUseless)
 		}
 		p.static++
@@ -312,23 +316,6 @@ func (p *implicitPass) headerReads(e parser.Expression) bool {
 	return found
 }
 
-// staticDirectiveOf returns n when it is the comment //templstack:static.
-func staticDirectiveOf(n parser.Node) *parser.GoComment {
-	if c, ok := n.(*parser.GoComment); ok && !c.Multiline && strings.TrimRight(c.Contents, " \t\r") == staticDirective {
-		return c
-	}
-	return nil
-}
-
-// isStructure reports whether n is an if, a for or a switch.
-func isStructure(n parser.Node) bool {
-	switch n.(type) {
-	case *parser.IfExpression, *parser.ForExpression, *parser.SwitchExpression:
-		return true
-	}
-	return false
-}
-
 func (p *implicitPass) warnAt(at parser.Position, msg string) {
 	p.warns = append(p.warns, Error{File: p.f.templPath, Line: int(at.Line) + 1, Column: int(at.Col) + 1, Msg: msg})
 }
@@ -336,8 +323,14 @@ func (p *implicitPass) warnAt(at parser.Position, msg string) {
 // blocks builds the file's blocks: every outermost candidate whose body
 // builds. It returns the edits that write BlockOpen and BlockClose around
 // their statements, and warns for each candidate that does not build, whose
-// nested candidates are tried in turn.
+// nested candidates are tried in turn. A misspelled opt-out is an error
+// (staticMarks).
 func (r *rewriter) blocks() []edit {
+	for _, n := range r.f.t.Nodes {
+		if h, ok := n.(*parser.HTMLTemplate); ok {
+			r.staticMarks(h.Children)
+		}
+	}
 	var edits []edit
 	if len(r.f.candidates) == 0 {
 		return nil

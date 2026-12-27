@@ -115,6 +115,17 @@ func generateSource(t *testing.T, name, src string) (string, map[string][]byte, 
 	return dir, files, warnings
 }
 
+// generatedGo is generateSource for a source that must generate without a
+// warning: it returns the Go of the file name.
+func generatedGo(t *testing.T, name, src string) string {
+	t.Helper()
+	_, files, warnings := generateSource(t, name, src)
+	if len(warnings) > 0 {
+		t.Fatal(warnings)
+	}
+	return string(files[strings.TrimSuffix(name, ".templ")+"_templ.go"])
+}
+
 // blockStatements matches the statements the rewrite writes around a block
 // and around its lists of rows.
 var blockStatements = regexp.MustCompile(`(?m)^\s*if templ_7745c5c3_Err = templstackref\.(Block|Rows)(Open|Close)\(.*\n.*\n.*\}\n`)

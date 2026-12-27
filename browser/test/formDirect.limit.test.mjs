@@ -14,7 +14,8 @@ import { capLimits, timeLimit } from "../policy.js";
 import { directLimits, uploadFailed } from "../formDirect.js";
 import { flush } from "./liveFake.mjs";
 import { abortListeners, timers } from "./limitFake.mjs";
-import { page, tick, worded } from "./formDirectFake.mjs";
+import { page, worded } from "./formDirectFake.mjs";
+import { tick } from "./liveFake.mjs";
 
 
 /** fieldError is the field error of a file whose hook word failed. */

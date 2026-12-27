@@ -14,7 +14,7 @@
 // The value " 250" fails today: ownScript.js readTimeCap reads it with Number,
 // which trims it, so it caps at 250 instead of capping nothing with one
 // console error.
-import { mock, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as $ from "../expr.js";
 import { capLimits } from "../policy.js";
@@ -27,7 +27,7 @@ import { resourceCache } from "../resource.js";
 import { captureErrors, releaseEach, start } from "./testStart.mjs";
 import { fakeFetch, h, makeDocument, on, testToken, withToken, withWindow } from "./fakeDom.mjs";
 import { realEvents } from "./frameworkEventsFake.mjs";
-import { flush, shard } from "./liveFake.mjs";
+import { flush, shard, tick } from "./liveFake.mjs";
 import { button, click, page0, posts, resourcePage, text } from "./resourceFake.mjs";
 import { SubmitEvent } from "./formFake.mjs";
 import { timers } from "./limitFake.mjs";
@@ -36,11 +36,6 @@ releaseEach();
 
 const capMs = 250;
 const defaultLimit = 30_000;
-
-const tick = async (ms) => {
-  mock.timers.tick(ms);
-  await flush();
-};
 
 const timedOut = (kind, name) => ({ kind, name, status: 0, reason: "timeout" });
 

@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { settle } from "./taskEnd.mjs";
-import { start } from "./testStart.mjs";
+import { captureErrors, start } from "./testStart.mjs";
 import { parseCaptureType } from "../wireValues.js";
 import { bound, comment, fakeFetch, h, makeDocument, on } from "./fakeDom.mjs";
 import { withTimers } from "./liveFake.mjs";
@@ -15,14 +15,6 @@ const text = (ref, payload) => [comment(`ts$ ${ref} ${JSON.stringify(payload)}`)
 
 const flush = async () => {
   for (let i = 0; i < 6; i++) await settle();
-};
-
-const quiet = (t) => {
-  const errors = [];
-  const original = console.error;
-  console.error = (...args) => errors.push(args);
-  t.after(() => (console.error = original));
-  return errors;
 };
 
 // grabbed holds the shard objects the handlers of c.2 saw when bound.
@@ -49,7 +41,7 @@ const isShard = (name) => (r) => String(r.url).endsWith(`/_templstack/shard/${na
 // spinner hidden while it is not pending, and a text of its failure.
 // ignoreAbort lets a superseded request still be answered.
 const searchPage = (t, { answer = () => null, twice = false, ignoreAbort = false } = {}) => {
-  quiet(t);
+  captureErrors(t);
   grabbed = [];
   const { fetch, requests } = fakeFetch(answer, { ignoreAbort });
   const doc = makeDocument(

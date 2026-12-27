@@ -76,7 +76,7 @@ func (t *translator) detailCall(c *ast.CallExpr, obj types.Object) (string, bool
 		t.rejectType(c.Pos(), "rx.DetailOf of type ", typ)
 		return "", true
 	}
-	return "$.detailOf(" + t.eventReceiver(c.Args[0]) + ", " + t.valueAs(c.Args[1], typ) + ", " + strconv.Quote(descriptor(typ)) + ")", true
+	return "$.detailOf(" + t.eventReceiver(c.Args[0]) + ", " + t.valueAs(c.Args[1], typ) + ", " + strconv.Quote(Descriptor(typ)) + ")", true
 }
 
 // isHandler reports whether lit, the root literal, is an event handler: no

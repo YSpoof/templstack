@@ -245,12 +245,19 @@ func (g *Generator) Package(dir string) (files map[string][]byte, warnings Error
 	}
 	root := moduleRoot(dir)
 	sources, declarations := g.sources(root), g.moduleSources(root)
+	if errs = misspelledMarks(pkg, list); len(errs) > 0 {
+		return nil, nil, errs.sorted() // what the marks decide would be wrong
+	}
 	quiet := quietFuncs(pkg)
 	for _, f := range list {
 		f.sources, f.declarations, f.gen, f.collect = sources, declarations, g, g.collectAll
 		f.quiet = quiet
 	}
 	errs = append(errs, nameClashes(pkg, sources, root)...)
+	if written := argsWritten(pkg, list); len(written) > 0 {
+		// The passes below read a marker's arguments by their place.
+		return nil, warnings.sorted(), append(errs, written...).sorted()
+	}
 
 	// Plain templ expressions that read state become markers; the files
 	// that changed are generated and checked again.
@@ -280,7 +287,7 @@ func (g *Generator) Package(dir string) (files map[string][]byte, warnings Error
 		}
 	}
 
-	importPath, err := importPath(dir)
+	importPath, err := ImportPath(dir)
 	if err != nil {
 		return nil, warnings, err
 	}
@@ -333,7 +340,7 @@ func (g *Generator) Package(dir string) (files map[string][]byte, warnings Error
 	if forms := g.formsRegistration(pkg.Types.Name(), g.keepForms(rs, dir)); forms != nil {
 		// The generator owns the name where it writes the file: a
 		// hand-written file there is refused, not overwritten.
-		if path := filepath.Join(dir, FormsFile); gosrc.Regular(path) == nil && !hasPrefix(path, Header) {
+		if path := filepath.Join(dir, FormsFile); gosrc.Regular(path) == nil && included(path) {
 			return nil, warnings, ErrorList{{File: path, Line: 1, Column: 1, Msg: "the generator writes " + FormsFile + " here, the fingerprints of the package's forms: rename this file"}}
 		}
 		if files[FormsFile], err = format.Source(forms); err != nil {
@@ -520,5 +527,5 @@ func Stale(path string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return bytes.HasPrefix(content, []byte(Header)), nil
+	return startsWithHeader(content, Header), nil
 }

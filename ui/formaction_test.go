@@ -121,9 +121,10 @@ func TestActionRefused(t *testing.T) {
 		{"/a%7Bb", "{ or }"},
 		{"/?q={x}", "{ or }"},
 		{"/_templstack/x", "/_templstack/"},
-		{"/?_form=x", "_form, _key or _upload"},
-		{"/?a=1&_key=1", "_form, _key or _upload"},
-		{"/?%5Fupload", "_form, _key or _upload"},
+		{"/?_form=x", "_form, _key, _upload or _long"},
+		{"/?a=1&_key=1", "_form, _key, _upload or _long"},
+		{"/?%5Fupload", "_form, _key, _upload or _long"},
+		{"/x?_long=1", "_form, _key, _upload or _long"},
 		{"/?a=%zz", "does not parse"},
 		{"/" + strings.Repeat("a", render.MaxDestination), "starts with one /"},
 	} {

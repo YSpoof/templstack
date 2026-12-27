@@ -211,15 +211,9 @@ func optionMorphPage() string {
 func TestOptionsKeepTheChoiceInTheBrowser(t *testing.T) {
 	gen.RegisterScript(optionMorphKey, optionMorphExpressions)
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	mux.Handle(ui.AssetsPath, ui.Assets())
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/optionMorph.js", script(optionMorphDriver))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/optionMorph.js", jsScript(optionMorphDriver))
 	mux.HandleFunc("POST "+ui.AssetsPath+"shard/e2eOption.lists", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Args [1][3]any `json:"args"`

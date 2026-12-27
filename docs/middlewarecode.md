@@ -18,7 +18,8 @@ A program without route trees has no modules: all its code is in `exprs.js`,
 public, whatever chains it builds by hand. The handler serves a module only
 through the directory's whole chain, from the
 root's middleware to its own: a visitor the middleware refuses gets its answer
-(a redirect, a 403, a page), as written, never the code. `exprs.js` keeps the
+(a redirect, a 403, a page), as written, with `Cache-Control: no-store` unless
+the middleware set one, never the code. `exprs.js` keeps the
 code of the packages with no middleware above them, those outside the tree
 included. The module is sent with `Cache-Control: private, no-cache` and an
 ETag, never listed by the framework's service worker, and the build value

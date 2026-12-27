@@ -208,28 +208,21 @@ func wireName(plain bool, name string) string {
 func Cookie(ctx context.Context, name string) string {
 	rec := record(ctx, "ui.Cookie")
 	checkCookieName("ui.Cookie", name)
-	value, _ := readCookie(rec, wireName(rec.PlainCookies(), name))
+	wire := wireName(rec.PlainCookies(), name)
+	raw, _ := rec.Incoming(wire)
+	if c := rec.Lookup(wire); c != nil { // set in this request
+		if c.MaxAge < 0 {
+			return ""
+		}
+		raw = c.Value
+	}
+	value, _ := decodeCookie(raw)
 	return value
 }
 
-// readCookie returns the decoded value of the cookie wire set in this
-// request or else carried by it, and whether there is one.
-func readCookie(rec *render.Request, wire string) (string, bool) {
-	if c := rec.Lookup(wire); c != nil {
-		if c.MaxAge < 0 {
-			return "", false
-		}
-		return decodeCookie(c.Value)
-	}
-	raw, ok := rec.Incoming(wire)
-	if !ok {
-		return "", false
-	}
-	return decodeCookie(raw)
-}
-
-// decodeCookie decodes a value encodeCookie wrote. Anything else, a value
-// another encoding gives too or one that is not UTF-8, reads as none.
+// decodeCookie decodes a value SetCookie wrote (url.QueryEscape). Anything
+// else, a value another encoding gives too or one that is not UTF-8, reads
+// as none.
 func decodeCookie(raw string) (string, bool) {
 	value, err := url.QueryUnescape(raw)
 	if err != nil || !utf8.ValidString(value) || url.QueryEscape(value) != raw {

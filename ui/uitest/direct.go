@@ -43,8 +43,7 @@ type stored struct {
 // bubble does not reach. Give it several times for a field of several
 // files.
 func Direct(field, filename string, content []byte) SubmitOption {
-	f := stored{field: field, file: &upload{field: field, filename: filename, contentType: typeOf(filename), content: content}}
-	return SubmitOption{func(s *submission) { s.stored = append(s.stored, f) }}
+	return storedOption(stored{field: field, file: &upload{field: field, filename: filename, contentType: typeOf(filename), content: content}})
 }
 
 // Stored puts in the submission the stored token of the stored file field
@@ -120,7 +119,6 @@ type begunUpload struct {
 	URLs     []string          `json:"urls"`
 	Header   map[string]string `json:"header"`
 	Collect  string            `json:"collect"`
-	Signs    bool              `json:"signs"`
 }
 
 // uploadDirect uploads the file of f through the hooks of the form at
@@ -157,8 +155,7 @@ func (c *Client) uploadDirect(target string, f stored, token *string) *Answer {
 		body["tags"] = tags
 	}
 	var completed struct {
-		Stored  string `json:"stored"`
-		Expires int64  `json:"expires"`
+		Stored string `json:"stored"`
 	}
 	if a := c.hook(target, "complete", body, &completed); a != nil {
 		return a
@@ -173,7 +170,7 @@ func (c *Client) uploadDirect(target string, f stored, token *string) *Answer {
 func (c *Client) hook(target, word string, body any, out any) *Answer {
 	c.t.Helper()
 	payload, _ := json.Marshal(body) // strings, numbers and slices: cannot fail
-	a := c.send(http.MethodPost, target+"&_upload="+word, link.CallRequest, "application/json", payload)
+	a := c.sendHook(target, word, payload)
 	switch {
 	case a.Status == http.StatusUnprocessableEntity && word != "sign":
 		return a

@@ -5,14 +5,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
-import { paths, setup } from "./navigateHistoryFake.mjs";
+import { paths, press, setup } from "./navigateHistoryFake.mjs";
 import * as views from "./navigateViewFake.mjs";
-
-/**
- * press sends the pointerdown of a primary press on the element id: a
- * mouse's unless fields say otherwise.
- */
-const press = (doc, id, fields = {}) => doc.dispatchEvent({ type: "pointerdown", target: doc.getElementById(id), button: 0, pointerType: "mouse", ...fields });
 
 test("a press before the page list has loaded fetches nothing; once it has, a press fetches ahead", async (t) => {
   const list = Promise.withResolvers();

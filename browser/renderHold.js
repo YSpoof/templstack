@@ -12,10 +12,10 @@
 
 import { onWork, workOf } from "./busy.js";
 import { placeOf, shownBy } from "./carryView.js";
-import { call, get, getAttribute, has, localName, parentNode, watch } from "./dom.js";
+import { call, get, has, watch } from "./dom.js";
 import { edited, lagsBehind, takesTyping, typeOf, unread } from "./entered.js";
 import { trueGuard } from "./guard.js";
-import { keepAttribute, keepsWhole, keyOf } from "./keep.js";
+import { keepAttribute, keyOf, wholeAround } from "./keep.js";
 import { bindingOf, isHeld } from "./model.js";
 import { inPart, pressEnds, watchPress } from "./press.js";
 import { onUpdate, sameValue, settled, untracked, within } from "./reactive.js";
@@ -45,12 +45,6 @@ const enterless = new Set(["hidden", "button", "submit", "reset", "image"]);
 /** fieldsIn returns the fields of part (inPart) of document, in document order. */
 const fieldsIn = (document, part) => [...call(get(document, "body"), "querySelectorAll", "input, select, textarea")].filter((el) => inPart(part, el));
 
-/** keptAround returns the whole kept element that holds el, or null. */
-const keptAround = (el) => {
-  for (let node = el; node !== null; node = parentNode(node)) if (keepsWhole(node)) return node;
-  return null;
-};
-
 /** changed reports whether the bound field el holds another value than the server gave it, or a write its signal has not got yet. */
 const changed = (el, { kind, root, pick, radioValue }) => {
   const value = pick(untracked(() => settled(root)));
@@ -60,11 +54,13 @@ const changed = (el, { kind, root, pick, radioValue }) => {
 };
 
 /**
- * createHold returns what may hold back the render of the page of document,
- * for its part part (inPart: a region's { start, end }, null for the body).
- * writing holds the fields that wrote the key, null for a move no field
- * wrote. choosing() is the control a choice is being made in, whose move
- * waits for its end (navigateMove.js), or null. dev is development mode.
+ * createHold returns what may hold back the render of the page of document.
+ * choosing() is the control a choice is being made in, whose move waits for
+ * its end (navigateMove.js), or null; dev is development mode; retry is
+ * what watch has called. Of what it returns, part is the part of the page
+ * the render replaces (inPart: a region's { start, end }, null for the
+ * body), and writing holds the fields that wrote the key, null for a move
+ * no field wrote.
  *
  * - wait(part) is a promise of the end of what is under way there, null for
  *   nothing: a procedure call or a submission, which the render would abort;
@@ -229,7 +225,7 @@ export const createHold = (document, dev, choosing, retry) => {
   /** focusLoss is the focus of a field that takes text and cannot be found again. */
   const focusLoss = (part) => {
     const el = get(document, "activeElement");
-    if (el === null || !inPart(part, el) || keptAround(el) !== null) return null;
+    if (el === null || !inPart(part, el) || wholeAround(el) !== null) return null;
     return (isEditable(el) || takesTyping(el)) && placeOf(document, el) === null ? { what: "the focus of a field that cannot be told from another (give it an id)", el } : null;
   };
 
@@ -251,7 +247,7 @@ export const createHold = (document, dev, choosing, retry) => {
   const loss = (part, writing) => {
     const move = writing === null;
     const covered = (el, { root }) => !isUnmade(el, root) && (!move || !isHeld(el) || !isBound("s", root) || keepsEntered(el, root, part, null));
-    return lossIn(part, (el) => keptAround(el) !== null, covered, (el) => shownBy(document, el, writing ?? noFields) !== null, () => (move ? snapshotIn(part, null) : null)) ?? focusLoss(part);
+    return lossIn(part, (el) => wholeAround(el) !== null, covered, (el) => shownBy(document, el, writing ?? noFields) !== null, () => (move ? snapshotIn(part, null) : null)) ?? focusLoss(part);
   };
 
   const comingLoss = (part, { next: coming, token, view = null }, keep, writing) => {
@@ -264,7 +260,7 @@ export const createHold = (document, dev, choosing, retry) => {
     };
     const marks = [...call(coming, "querySelectorAll", `[${keepAttribute}]`)];
     const stays = (el) => {
-      const around = keptAround(el);
+      const around = wholeAround(el);
       return around !== null && marks.some((mark) => keyOf(mark) === keyOf(around));
     };
     const covered = (el, { root }) => (outlives(root) && !isUnmade(el, root)) || keepsEntered(el, root, part, same) || (part !== null && !inScope(signalInfo.get(root).id, "0")) || isKept(root);

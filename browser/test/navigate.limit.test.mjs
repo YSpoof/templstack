@@ -7,7 +7,7 @@ import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
 import { prepareLimit } from "../navigatePending.js";
-import { pendingAttribute } from "../navigatePage.js";
+import { pendingAttribute } from "../navigateSwap.js";
 import { installCode } from "../code.js";
 import { clock, taskEnd } from "./taskEnd.mjs";
 import { comment, h, on, testBuild } from "./fakeDom.mjs";

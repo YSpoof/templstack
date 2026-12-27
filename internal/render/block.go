@@ -2,12 +2,12 @@ package render
 
 // Blocks: an if, a for or a switch of a template that the browser renders
 // again (rx/ref.BlockOpen). While a block's body renders, the identities of
-// the State calls it makes are recorded, so that the browser can give the
-// signals it creates when it renders the body itself the identities the
-// server's markers declared.
+// the State and Ref calls it makes are recorded, so that the browser can
+// give the signals and references it creates when it renders the body itself
+// the identities the server's markers declared.
 
 // openBlock is the record of one open block: the identities of its State
-// calls, and whether the frame digest leaves its body out (live.go).
+// and Ref calls, and whether the frame digest leaves its body out (live.go).
 type openBlock struct {
 	ids []any
 	cut bool

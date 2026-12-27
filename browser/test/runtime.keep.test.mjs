@@ -34,6 +34,22 @@ test("nothing inside a kept element is bound; development reports it once", asyn
   assert.match(String(errors[0][0]), /data-templstack-keep are not bound/);
 });
 
+// A block, the rows of a keyed loop and the page region are markers too: a
+// whole kept element that holds one alone is as static, and says so.
+for (const [what, ...nodes] of [
+  ["a block", comment('ts% a.0 [[0,"i","1"]]'), "1", comment("/ts%")],
+  ["rows", comment("ts%r "), h("p", { "data-templstack-key": "x" }, "x"), comment("/ts%r")],
+  ["the page region", comment("ts& page"), h("p", {}, "page"), comment("/ts&")],
+]) {
+  test(`development reports a kept element that holds ${what} alone`, (t) => {
+    const errors = captureErrors(t);
+    const doc = makeDocument(h("div", { id: "w", "data-templstack-keep": "" }, ...nodes));
+    start(doc, table, { dev: true });
+    assert.equal(errors.length, 1);
+    assert.match(String(errors[0][0]), /data-templstack-keep are not bound/);
+  });
+}
+
 // A mark without the page's token (user HTML that writes the attribute
 // itself) is ignored: the element is bound as any other, and development
 // says to write Keep().

@@ -67,6 +67,41 @@ test("the server's action under a path prefix the address has is the server's", 
   assert.deepEqual(["own", "script"].map((id) => action(s.doc.getElementById(id))), ["/app/a?tab=z&_form=app.out", "/x?_form=app.out"]);
 });
 
+// An address over the limit of formAction.js gets the short action from the
+// runtime, but the server may have measured another address: its action, with
+// the address's query, is still the server's, not a script's.
+test("the server's action is the server's where only the browser's address is over the limit", async (t) => {
+  const written = (id, action) => h("form", { id, method: "post", action, "data-ts-form": '["app.out"]' });
+  const long = (n) => `q=${"a".repeat(n)}`;
+  const seen = (s) => ["own", "script"].map((id) => action(s.doc.getElementById(id)));
+  await t.test("under a path prefix the server does not see", async (t) => {
+    // 4096 bytes without the prefix, 4100 with it.
+    const extra = () => ({ layout: [written("own", `/p?${long(4091)}&_form=app.out`), written("script", `/x?${long(4091)}&_form=app.out`)] });
+    const s = await setup(t, { at: `/app/p?${long(4091)}`, first: "/a", patterns: ["/app/{}"], extra });
+    await $.go("/app/p?tab=z");
+    await settle();
+    assert.deepEqual(seen(s), ["/app/p?tab=z&_form=app.out", `/x?${long(4091)}&_form=app.out`]);
+  });
+  await t.test("after a script's replaceState before the page was bound", async (t) => {
+    const s = await setup(t, {
+      at: "/a?utm=1",
+      first: "/a",
+      before: (window) => window.history.replaceState(null, "", `/a?${long(4092)}`),
+      extra: () => ({ layout: [written("own", "/a?utm=1&_form=app.out"), written("script", "/other?utm=1&_form=app.out")] }),
+    });
+    s.click("to/b");
+    await settle();
+    assert.deepEqual(seen(s), ["/b?_form=app.out", "/other?utm=1&_form=app.out"]);
+  });
+  await t.test("the short action of a page over the limit", async (t) => {
+    const extra = () => ({ layout: [written("own", "?_long=1&_form=app.out"), written("script", "?_long=1&_form=other")] });
+    const s = await setup(t, { at: `/a?${long(4092)}`, first: "/a", extra });
+    s.click("to/b");
+    await settle();
+    assert.deepEqual(seen(s), ["/b?_form=app.out", "?_long=1&_form=other"]);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Kept elements
 

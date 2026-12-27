@@ -72,17 +72,11 @@ func TestURLStateFlagInTheBrowser(t *testing.T) {
 			var mu sync.Mutex
 			fetched := 0
 			mux := http.NewServeMux()
-			script := func(body string) http.HandlerFunc {
-				return func(w http.ResponseWriter, r *http.Request) {
-					w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-					w.Write([]byte(body))
-				}
-			}
 			mux.Handle(ui.AssetsPath, ui.Assets())
-			mux.Handle(ui.AssetsPath+"pages.js", script(`export default ["/flag"];`))
-			mux.Handle("/e2e/recorder.js", script(recorder))
-			mux.Handle("/e2e/flag.js", script(urlStateFlagDriver))
-			mux.Handle("/e2e/hide.js", script(hideNavigationAPI))
+			mux.Handle(ui.AssetsPath+"pages.js", jsScript(`export default ["/flag"];`))
+			mux.Handle("/e2e/recorder.js", jsScript(recorder))
+			mux.Handle("/e2e/flag.js", jsScript(urlStateFlagDriver))
+			mux.Handle("/e2e/hide.js", jsScript(hideNavigationAPI))
 			mux.HandleFunc("/flag", func(w http.ResponseWriter, r *http.Request) {
 				mu.Lock()
 				fetched++

@@ -16,8 +16,8 @@ import assert from "node:assert/strict";
 import { captureErrors, reactive, start } from "./testStart.mjs";
 import { fakeFetch, h, makeDocument, on, testToken } from "./fakeDom.mjs";
 import { cards, consoleOf, flush, livePage, opened, shard, tick, withClock } from "./liveFake.mjs";
+import { isCall, isShard, offline } from "./fakeNet.mjs";
 
-const offline = () => new TypeError("Failed to fetch");
 const html = [200, "text/html", "<p>new</p>"];
 const stamp = (requests) => requests.map((r) => r.at);
 
@@ -85,8 +85,6 @@ const table = {
     [(s) => ((probe.list = s), ""), "h"], // a.2
   ],
 };
-const isShard = (r) => new URL(r.url).pathname.startsWith("/_templstack/shard/");
-const isCall = (r) => new URL(r.url).pathname.startsWith("/_templstack/call/");
 const add = ["todos.add", "overlap", ["todos.list"]];
 
 // ridePage binds the shard "todos.list" over q (signal 0), a button that

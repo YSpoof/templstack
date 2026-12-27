@@ -2,6 +2,8 @@ package templgen
 
 import (
 	"fmt"
+	"go/parser"
+	"go/token"
 	"io/fs"
 	"maps"
 	"path/filepath"
@@ -72,7 +74,7 @@ func (r *rewriter) guardStop(f *componentForm, name string, page bool) string {
 		why := r.f.gen.guardOf(dir, r.pkgPath, page, false)
 		switch {
 		case why.tree != "":
-			pkg, _ := importPath(dir)
+			pkg, _ := ImportPath(dir)
 			return fmt.Sprintf(stopTreeUnread, name, pkg, why.tree)
 		case why.guard != "":
 			return fmt.Sprintf(stopGuarded, name, why.guard)
@@ -89,14 +91,15 @@ func (r *rewriter) guardStop(f *componentForm, name string, page bool) string {
 // it holds itself, served through its group's whole chain, which runs the
 // guard when the guard's directory is at or above its group's.
 func (g *Generator) guardOf(dir, caller string, page, markup bool) guardWhy {
-	callee, err := importPath(dir)
+	callee, err := ImportPath(dir)
 	if err != nil {
 		return guardWhy{guard: "a package the generator cannot place: " + err.Error()}
 	}
+	above := routeRoots(dir)
 	for _, root := range g.treesOf(dir) {
 		t := g.tree(root)
 		switch {
-		case t.err != nil && root != routeRoot(dir) && !g.attachedBy(root, callee):
+		case t.err != nil && !slices.Contains(above, root) && !g.attachedBy(root, callee):
 			continue // provably outside the tree: not below it, not attached
 		case t.err != nil:
 			return guardWhy{tree: root}
@@ -118,16 +121,16 @@ func (g *Generator) guardOf(dir, caller string, page, markup bool) guardWhy {
 	return guardWhy{}
 }
 
-// treesOf returns the roots of the route trees the package in dir may
-// belong to: the tree of its directory, and every tree of its module with
-// a file that attaches packages.
+// treesOf returns the roots of the route trees whose middleware may guard
+// the package in dir: every one at or above its directory, and every tree
+// of its module with a file that attaches packages. The nearest root is not
+// enough: a tree in a directory that the walk of the tree above leaves out
+// (_tool) is behind the middleware above it at run time, where package ui
+// takes the chain of the nearest registered package above (chainFor).
 func (g *Generator) treesOf(dir string) []string {
-	roots := slices.Collect(maps.Keys(g.attachesOf(dir)))
-	if root := routeRoot(dir); root != "" && !slices.Contains(roots, root) {
-		roots = append(roots, root)
-	}
+	roots := slices.AppendSeq(routeRoots(dir), maps.Keys(g.attachesOf(dir)))
 	slices.Sort(roots)
-	return roots
+	return slices.Compact(roots)
 }
 
 // attachesOf returns the trees of the module of dir that attach packages,
@@ -158,16 +161,25 @@ func (g *Generator) tree(root string) *treeGuards {
 	return t
 }
 
-// routeRoot returns the root of the route tree of the directory dir: the
-// nearest directory at or above it that holds RootFile, within its
-// module; "" for none.
+// routeRoot returns the root of the route tree of the directory dir, the
+// nearest of routeRoots; "" for none.
 func routeRoot(dir string) string {
+	if roots := routeRoots(dir); len(roots) > 0 {
+		return roots[0]
+	}
+	return ""
+}
+
+// routeRoots returns the directories at or above dir that hold RootFile,
+// within its module, the nearest first.
+func routeRoots(dir string) []string {
+	var roots []string
 	for d := dir; ; d = filepath.Dir(d) {
 		if exists(filepath.Join(d, RootFile)) {
-			return d
+			roots = append(roots, d)
 		}
 		if IsModuleRoot(d) || filepath.Dir(d) == d {
-			return ""
+			return roots
 		}
 	}
 }
@@ -202,17 +214,30 @@ func attachRoots(root string) map[string][]string {
 
 // attachPaths returns the import paths that the //templstack:attach
 // directives of content, a Go file or a template, name, and whether it has
-// one: line comments above its package clause, as the routes package reads
-// them; the bytes elsewhere (in a string, after the clause) are none.
+// one: comments above its package clause, as the routes package reads them;
+// the bytes elsewhere (in a longer comment, in a string, after the clause)
+// are none. A misspelled one counts (markWords), as the tree it stands in
+// does not generate and may guard what it names. Content whose start does not parse is read line by
+// line to its end, which may find more and never less.
 func attachPaths(content []byte) (paths []string, ok bool) {
+	add := func(text string) {
+		if words := markWords(text); len(words) > 0 && words[0] == "attach" {
+			paths, ok = append(paths, words[1:]...), true
+		}
+	}
+	// A template starts as a Go file does: comments, then its clause.
+	if f, err := parser.ParseFile(token.NewFileSet(), "", content, parser.PackageClauseOnly|parser.ParseComments); err == nil {
+		for _, g := range f.Comments {
+			for _, c := range g.List {
+				if c.Slash < f.Package {
+					add(c.Text)
+				}
+			}
+		}
+		return paths, ok
+	}
 	for line := range strings.Lines(string(content)) {
-		text := strings.TrimSpace(line)
-		if strings.HasPrefix(text, "package ") {
-			break
-		}
-		if rest, found := strings.CutPrefix(text, "//templstack:attach"); found && (rest == "" || rest[0] == ' ' || rest[0] == '\t') {
-			paths, ok = append(paths, strings.Fields(rest)...), true
-		}
+		add(strings.TrimSpace(line))
 	}
 	return paths, ok
 }

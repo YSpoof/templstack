@@ -443,7 +443,7 @@ func (p *implicitPass) mark(at parser.Position, form, value string) parser.Attri
 
 // templError reports msg at at, a position in the template.
 func (p *implicitPass) templError(at parser.Position, msg string) {
-	p.errs = append(p.errs, Error{File: p.f.templPath, Line: int(at.Line) + 1, Column: int(at.Col) + 1, Msg: msg})
+	p.errs = append(p.errs, p.f.templateError(at, msg))
 }
 
 // removeSelected is the error for selected written on an option of a bound

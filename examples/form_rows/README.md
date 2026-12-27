@@ -43,9 +43,11 @@ Run it from the repository's root and open <http://127.0.0.1:8080>:
 scripts/capped.sh go run ./examples/form_rows
 ```
 
-Its tests: `form_rows_test.go` (the server, without a browser) and
-`form_rows_e2e_test.go` (headless Chrome, with JavaScript and without), run
-with `scripts/e2e.sh -run TestFormRowsInTheBrowser`.
+Its tests: `form_rows_test.go` (the server, without a browser), run with
+`PKGS=./examples/form_rows/... scripts/test.sh`, and `form_rows_e2e_test.go`
+(headless Chrome, with JavaScript and without, through the client of
+`cdp_e2e_test.go`), run with
+`PKGS=./examples/form_rows scripts/e2e.sh -run TestFormRows`.
 
 See `docs/formrows.md`, "Rows". After editing, regenerate:
 `go run ./cmd/templstack generate examples/form_rows`.

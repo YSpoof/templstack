@@ -107,6 +107,16 @@ export class FakeEventSource {
 }
 
 /**
+ * isShard and isCall tell a recorded request of a shard and of a procedure
+ * call.
+ */
+export const isShard = (r) => new URL(r.url).pathname.startsWith("/_templstack/shard/");
+export const isCall = (r) => new URL(r.url).pathname.startsWith("/_templstack/call/");
+
+/** offline is how fetch rejects a request that got no answer. */
+export const offline = () => new TypeError("Failed to fetch");
+
+/**
  * testBuild is the build test pages announce (data-templstack-build) and their
  * responses name (X-Templstack-Page). asPage wraps a fakeFetch answer so that its
  * responses carry that header, unless the answer names it (null leaves it

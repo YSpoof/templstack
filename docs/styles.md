@@ -87,10 +87,12 @@ templstack: downloading tailwindcss v4.3.5 (tailwindcss-linux-x64) into /home/yo
 The download is checked against the SHA-256 compiled into `templstack` before it
 is made executable and renamed into place; a mismatch leaves nothing behind and
 names both sums. The cached compiler is hashed again before every build, also
-in a long-running `templstack dev`. The cache directories are created `0700`; a
-version directory, or its `templstack` parent, that other users can write is
-refused with a message: make it `0700`, or name an installed compiler. Parallel runs wait for each other through a lock file in that
-directory. On Linux the musl build is taken when `/lib/ld-musl-x86_64.so.1` or
+in a long-running `templstack dev`. The cache directories are created `0700`. A
+version directory, judged where a symbolic link leads, the directory it lies
+in, or the one the link stands in, that other users can write or that belongs
+to another user than you or root is refused with a message: make it `0700` or
+remove it, or name an installed compiler. Parallel runs wait for each other
+through a lock file in that directory. On Linux the musl build is taken when `/lib/ld-musl-x86_64.so.1` or
 `/lib/ld-musl-aarch64.so.1` exists (Alpine, postmarketOS). Supported: Linux and
 macOS on x64 and arm64, Windows on x64.
 
@@ -177,8 +179,11 @@ templstack daisyui [directory]
 
 It downloads `daisyui.mjs` and `daisyui-theme.mjs` of the pinned release,
 verifies both before writing either, and writes them into `styles/`. A file with
-other content is replaced (an update). It refuses outside a route tree and
-without `styles/app.css`. A route tree has `app.templ` at its root: create it
+other content is replaced (an update) and keeps its mode; a symbolic link, a
+named pipe or a device at the name is replaced by a new file, whose mode is what
+your umask leaves of `0666`. It refuses outside a route tree and
+without `styles/app.css`, or where that is no regular file, before it downloads
+anything. A route tree has `app.templ` at its root: create it
 first, or the command stops with `<directory> is not in a route tree: no
 app.templ in it or above it`. It never edits the entry; when the entry does not load
 `"./daisyui.mjs"` yet it prints the lines to add:

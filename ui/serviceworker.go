@@ -155,7 +155,7 @@ func serviceWorker(next http.Handler, w Worker, t *link.Tree, name string) http.
 		// Answered empty here, the page runs once. A script of the site
 		// that sends the header gets 204 instead of the page it asked for;
 		// another site's needs a preflight.
-		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && r.Header.Values(preloadHeader) != nil && listed[networkPath(r.URL.Path)] {
+		if isGetOrHead(r) && r.Header.Values(preloadHeader) != nil && listed[networkPath(r.URL.Path)] {
 			rw.Header().Set("Cache-Control", "no-store")
 			rw.Header().Add("Vary", preloadHeader)
 			rw.WriteHeader(http.StatusNoContent)

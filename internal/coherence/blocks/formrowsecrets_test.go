@@ -1,6 +1,7 @@
 package blocks_test
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -44,12 +45,7 @@ func TestFormRowSecretsCoherence(t *testing.T) {
 		plan = append(plan, found...)
 	}
 	for i, got := range runNode(t, plan) {
-		switch r := plan[i]; {
-		case got.Error != "":
-			t.Errorf("block %d failed in the browser: %s", i, got.Error)
-		case normalized(got.HTML) != normalized(r.Body):
-			t.Errorf("block %d:\nserver  %q\nbrowser %q", i, normalized(r.Body), normalized(got.HTML))
-		}
+		sameAsServer(t, fmt.Sprintf("block %d", i), plan[i], got, false)
 	}
 	_ = view.TeamPasswords // registers Pin as a password input
 }

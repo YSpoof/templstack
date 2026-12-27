@@ -40,10 +40,10 @@ import { changedAt, flushWrites, writtenBy } from "./urlState.js";
  * names the entry's page to the driver, announce, reload,
  * loadDocument(url), which replaces the document, the driver's go, and dev;
  * renewed() gives the entry the record of the page a move showed in it
- * (snapshot.js). It returns written(fresh), underWay() and moving(), whether
- * a render, or a move, is, cancel(), drop(navigated) and left(),
- * told as a navigation replaces the page: a move written on it, after the
- * navigation began, is not the next page's.
+ * (snapshot.js). It returns written(fresh), moving(), whether a move is
+ * under way, cancel(), drop(navigated) and left(), told as a navigation
+ * replaces the page: a move written on it, after the navigation began, is
+ * not the next page's.
  */
 export const createWritten = (document, { busy, navigating, active, decided, begin, end, mayLeave, prepare, prepareLeaving, depart, address, rendered, behind, samePage, move: writeAddress, place, partOf, keepOf, show, shown, renewed, announce, reload, loadDocument, go, dev }) => {
   const hold = createHold(document, dev, () => moves.choosing(), (ended) => retry(ended));
@@ -312,5 +312,5 @@ export const createWritten = (document, { busy, navigating, active, decided, beg
     dev,
   });
 
-  return { written, underWay: () => current !== null, moving: () => current?.move != null, cancel, drop, left: () => moves.drop(true) };
+  return { written, moving: () => current?.move != null, cancel, drop, left: () => moves.drop(true) };
 };

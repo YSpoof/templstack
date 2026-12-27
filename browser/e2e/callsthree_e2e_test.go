@@ -39,37 +39,37 @@ const callsThreeExpressions = `[` +
 // callsThreeText writes a reactive text of the table that shows text at
 // first.
 func callsThreeText(index, payload, text string) string {
-	return `<!--ts$ ` + pageToken + ` ` + callsThreeKey + `.` + index + ` ` + payload + `-->` + text + `<!--/ts$ ` + pageToken + `-->`
+	return textMarkerOf(callsThreeKey, index, payload, text)
 }
 
 var callsThreePage = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Calls three</title>` +
 	`<script src="/e2e/recorder.js"></script><link rel="stylesheet" href="/e2e/callsthree.css">` +
 	`<script type="module" src="` + ui.AssetsPath + `runtime.js" data-templstack-token="` + pageToken + `" data-templstack-build="callsthree1"></script></head><body>` +
-	`<ul id="rows" data-key="list"` + optionsMarkerOf(callsThreeKey, "1", "e", "click", `[[0,"t",""]]`) + `>` +
+	`<ul id="rows" data-key="list"` + markerOf(callsThreeKey, "1", "e", "click", `[[0,"t",""]]`) + `>` +
 	`<li data-key="7"><button id="play7">play <b id="deep7">7</b></button></li><li id="bare"><button id="playBare">bare</button></li></ul>` +
 	`<span id="picked">` + callsThreeText("0", `[[0,"t",""]]`, "") + `</span>` +
-	`<div id="pad"` + optionsMarkerOf(callsThreeKey, "2", "e", "pointerdown", `[[1,"t",""]]`) + optionsMarkerOf(callsThreeKey, "3", "e", "keydown", `[[1,"t",""]]`) + ` tabindex="0">pad</div>` +
+	`<div id="pad"` + markerOf(callsThreeKey, "2", "e", "pointerdown", `[[1,"t",""]]`) + markerOf(callsThreeKey, "3", "e", "keydown", `[[1,"t",""]]`) + ` tabindex="0">pad</div>` +
 	`<span id="pointer">` + callsThreeText("0", `[[1,"t",""]]`, "") + `</span>` +
-	`<button id="opener"` + refMarker("2") + optionsMarkerOf(callsThreeKey, "4", "e", "click", `[3,2]`) + `>menu</button>` +
-	`<button id="lost"` + optionsMarkerOf(callsThreeKey, "4", "e", "click", `[3,4]`) + `>no anchor</button>` +
+	`<button id="opener"` + refMarker("2") + markerOf(callsThreeKey, "4", "e", "click", `[3,2]`) + `>menu</button>` +
+	`<button id="lost"` + markerOf(callsThreeKey, "4", "e", "click", `[3,4]`) + `>no anchor</button>` +
 	`<menu id="menu" popover` + refMarker("3") + `><li>one</li></menu>` +
-	`<button id="centre"` + optionsMarkerOf(callsThreeKey, "5", "e", "click", `[5]`) + `>centre</button>` +
-	`<button id="smooth"` + optionsMarkerOf(callsThreeKey, "6", "e", "click", `[5]`) + `>smooth</button>` +
+	`<button id="centre"` + markerOf(callsThreeKey, "5", "e", "click", `[5]`) + `>centre</button>` +
+	`<button id="smooth"` + markerOf(callsThreeKey, "6", "e", "click", `[5]`) + `>smooth</button>` +
 	`<div id="panel"` + refMarker("5") + `><p>0</p><p>1</p><p>2</p><p>3</p><p>4</p><p>5</p><p id="six">6</p><p>7</p><p>8</p><p>9</p></div>` +
-	`<div id="dot" style="position:fixed;left:40px;top:8px;"` + optionsMarkerOf(callsThreeKey, "0", "y", "left", `[[6,"t","40px"]]`) +
-	optionsMarkerOf(callsThreeKey, "7", "y", "top", `[[7,"t","8px"]]`) + `>dot</div>` +
-	`<button id="move"` + optionsMarkerOf(callsThreeKey, "8", "e", "click", `[[6,"t","40px"]]`) + `>move</button>` +
-	`<p id="stored" style="display:grid;width:10px;"` + optionsMarkerOf(callsThreeKey, "0", "y", "width", `[[9,"t","10px",["l","e2eWidth"]]]`) + `>stored</p>` +
-	`<p id="margins" style="margin:4px;margin-left:8px;"` + optionsMarkerOf(callsThreeKey, "0", "y", "margin-left", `[[10,"t","8px"]]`) + `>margins</p>` +
-	`<button id="unset"` + optionsMarkerOf(callsThreeKey, "9", "e", "click", `[[10,"t","8px"]]`) + `>unset</button>` +
+	`<div id="dot" style="position:fixed;left:40px;top:8px;"` + markerOf(callsThreeKey, "0", "y", "left", `[[6,"t","40px"]]`) +
+	markerOf(callsThreeKey, "7", "y", "top", `[[7,"t","8px"]]`) + `>dot</div>` +
+	`<button id="move"` + markerOf(callsThreeKey, "8", "e", "click", `[[6,"t","40px"]]`) + `>move</button>` +
+	`<p id="stored" style="display:grid;width:10px;"` + markerOf(callsThreeKey, "0", "y", "width", `[[9,"t","10px",["l","e2eWidth"]]]`) + `>stored</p>` +
+	`<p id="margins" style="margin:4px;margin-left:8px;"` + markerOf(callsThreeKey, "0", "y", "margin-left", `[[10,"t","8px"]]`) + `>margins</p>` +
+	`<button id="unset"` + markerOf(callsThreeKey, "9", "e", "click", `[[10,"t","8px"]]`) + `>unset</button>` +
 	`<div><p id="bar" style="width:10px;">bar</p></div>` +
-	`<div><p id="styledBar" style="width:10px;"` + optionsMarkerOf(callsThreeKey, "0", "y", "width", `[[8,"t","10px"]]`) + `>bar</p></div>` +
+	`<div><p id="styledBar" style="width:10px;"` + markerOf(callsThreeKey, "0", "y", "width", `[[8,"t","10px"]]`) + `>bar</p></div>` +
 	`<p id="firstNew" style="color: rgb(255, 0, 0)">new</p><div id="freshShard"></div>` +
-	`<button id="openFocus"` + optionsMarkerOf(callsThreeKey, "10", "e", "click", `[7,2]`) + `>menu with focus</button>` +
-	`<menu id="focusMenu" popover` + refMarker("7") + optionsMarkerOf(callsThreeKey, "11", "e", "beforetoggle", `[[11,"t",""]]`) + `><li id="plain">plain</li><button id="item1" hidden>one</button><button id="item2">two</button><button id="item3">three</button></menu>` +
+	`<button id="openFocus"` + markerOf(callsThreeKey, "10", "e", "click", `[7,2]`) + `>menu with focus</button>` +
+	`<menu id="focusMenu" popover` + refMarker("7") + markerOf(callsThreeKey, "11", "e", "beforetoggle", `[[11,"t",""]]`) + `><li id="plain">plain</li><button id="item1" hidden>one</button><button id="item2">two</button><button id="item3">three</button></menu>` +
 	`<span id="beforeState">` + callsThreeText("0", `[[11,"t",""]]`, "") + `</span>` +
-	`<div id="lazy"` + optionsMarkerOf(callsThreeKey, "0", "y", "width", `[[12,"t",""]]`) + `>lazy</div>` +
-	`<button id="fill"` + optionsMarkerOf(callsThreeKey, "12", "e", "click", `[[12,"t",""]]`) + `>fill</button>` +
+	`<div id="lazy"` + markerOf(callsThreeKey, "0", "y", "width", `[[12,"t",""]]`) + `>lazy</div>` +
+	`<button id="fill"` + markerOf(callsThreeKey, "12", "e", "click", `[[12,"t",""]]`) + `>fill</button>` +
 	`<div id="tall"></div>` +
 	`<script type="module" src="/e2e/callsthree.js"></script></body></html>`
 
@@ -98,15 +98,9 @@ document.addEventListener("securitypolicyviolation", (e) => (globalThis.e2eViola
 // runtime, all under strictStyles.
 func callsThreeServer() *http.ServeMux {
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	mux.Handle(ui.AssetsPath, ui.Assets())
-	mux.Handle("/e2e/recorder.js", script(recorder+violationLog))
-	mux.Handle("/e2e/callsthree.js", script(callsThreeDriver))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder+violationLog))
+	mux.Handle("/e2e/callsthree.js", jsScript(callsThreeDriver))
 	mux.HandleFunc("/e2e/callsthree.css", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
 		w.Write([]byte(callsThreeStyles))

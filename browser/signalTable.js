@@ -10,7 +10,9 @@
 // resources among them, each [NAME, GEN]; v, in development only, the
 // page's view: blockPage.js; d the descriptors of the forms a render in
 // the browser writes, each [NAME, MULTIPART, LIMIT, FIELDS, SENSITIVE,
-// SHARDS, RESOURCES]: formRender.js; o the failed submission a 422 page
+// SHARDS, RESOURCES]: formRender.js; u the application's words for a file
+// of a direct form that could not be uploaded, each [FORM, FIELD, TEXT]:
+// form.js; o the failed submission a 422 page
 // shows, [[NAME, KEY, TEXTS, INPUT]]: form.js; k, on a render that has a
 // render key, each State of the page region, [ID, TYPE, SITE, KEYS]:
 // regionState.js), and
@@ -324,6 +326,19 @@ export const parseTable = (text) => {
 };
 
 /**
+ * tableComment returns the comment of the signal table of a render under
+ * nodes, the last one ts= TOKEN of the render's token, or null: none
+ * without a token.
+ */
+const tableComment = (nodes, token) => (token === null ? null : lastTable(nodes, `ts= ${token} `));
+
+/**
+ * readTable parses the table in node, the comment tableComment found for
+ * token, as parseTable does its text.
+ */
+const readTable = (node, token) => parseTable(node.data.slice(token.length + 5));
+
+/**
  * codeNames returns the code modules that the signal table of a render
  * under nodes names (member m), found as takeTable finds it, without taking
  * it out; none without a token or a table, and none for a malformed table,
@@ -331,10 +346,10 @@ export const parseTable = (text) => {
  * for it: the server writes the member so whenever it names a module.
  */
 export const codeNames = (nodes, token) => {
-  const node = token === null ? null : lastTable(nodes, `ts= ${token} `);
+  const node = tableComment(nodes, token);
   if (node === null || !node.data.includes('"m":[')) return [];
   try {
-    return parseTable(node.data.slice(token.length + 5)).code;
+    return readTable(node, token).code;
   } catch {
     return [];
   }
@@ -346,9 +361,9 @@ export const codeNames = (nodes, token) => {
  * taking it out; null without them.
  */
 export const tableStates = (nodes, token) => {
-  const node = token === null ? null : lastTable(nodes, `ts= ${token} `);
+  const node = tableComment(nodes, token);
   try {
-    return node === null ? null : parseTable(node.data.slice(token.length + 5)).keep;
+    return node === null ? null : readTable(node, token).keep;
   } catch {
     return null; // takeTable reports it
   }
@@ -360,9 +375,9 @@ export const tableStates = (nodes, token) => {
  * without taking it out; none without a table.
  */
 export const tableSnapshots = (nodes, token) => {
-  const node = token === null ? null : lastTable(nodes, `ts= ${token} `);
+  const node = tableComment(nodes, token);
   try {
-    const entries = node === null ? [] : [...parseTable(node.data.slice(token.length + 5)).signals.values()];
+    const entries = node === null ? [] : [...readTable(node, token).signals.values()];
     return new Map(entries.filter((entry) => entry[1] !== "=" && entry[3]?.[0] === "s").map(([, type, value, [, key]]) => [key, [type, value]]));
   } catch {
     return new Map(); // takeTable reports it
@@ -375,7 +390,7 @@ export const tableSnapshots = (nodes, token) => {
  * (null for none) and nodes without it.
  */
 export const dropTable = (nodes, token) => {
-  const node = token === null ? null : lastTable(nodes, `ts= ${token} `);
+  const node = tableComment(nodes, token);
   if (node === null) return [null, nodes];
   const parent = parentNode(node);
   if (parent !== null) removeChild(parent, node);
@@ -397,7 +412,7 @@ export const takeTable = (nodes, token, page = false) => {
   const [node, rest] = dropTable(nodes, token);
   if (node === null) return [state, rest];
   try {
-    Object.assign(state, parseTable(node.data.slice(token.length + 5)), { problem: null });
+    Object.assign(state, readTable(node, token), { problem: null });
     for (const [name, d] of state.descriptors) descriptors.set(name, d);
     if (!page) keepUploads(state);
   } catch (error) {

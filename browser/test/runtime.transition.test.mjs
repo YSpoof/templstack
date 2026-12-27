@@ -4,10 +4,9 @@
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { clock, settle } from "./taskEnd.mjs";
-import { start } from "./testStart.mjs";
+import { releaseEach, start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
 import { withTransitions } from "./transitionFake.mjs";
-import { releaseEach } from "./testStart.mjs";
 
 releaseEach(); // a request left unanswered ends with its page
 

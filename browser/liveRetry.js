@@ -1,4 +1,4 @@
-// The waits and checks of the live connection (live.js) that hold no
+// The waits and checks of the live connection (liveConnection.js) that hold no
 // state: how long to wait before a new attempt, which answers refuse a page
 // for good, and the form of a connection's id. A restarting stream waits by
 // the same backoff (streamRestart.js), and stops at the statuses a polled
@@ -63,7 +63,7 @@ export const finalStatus = (status) => status >= 400 && status < 500 && status !
  * after the connection opened again or the browser is online again: one
  * that got none (network), or a status that is not final (finalStatus). A
  * final one (status 403, a stale page's 412) waits for a frame of it, or
- * for a connection remade for another session (live.js open).
+ * for a connection remade for another session (liveConnection.js open).
  */
 export const askAgain = (text) => {
   if (text === "network") return true;

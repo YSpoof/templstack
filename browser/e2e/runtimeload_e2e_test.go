@@ -16,6 +16,7 @@ import (
 
 	"github.com/a-h/templ"
 
+	"github.com/yspoof/templstack/browser/e2e/uncaught"
 	"github.com/yspoof/templstack/ui"
 )
 
@@ -39,6 +40,9 @@ func TestRuntimeLoadRecovery(t *testing.T) {
 		{"style.js always", "style.js", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			// The module the server resets, and the runtime that needs it.
+			uncaught.Expect(t, "failed to load", "/"+tc.module)
+			uncaught.Expect(t, "failed to load", "/runtime.js")
 			var documents atomic.Int32
 			failed := make(chan struct{})
 			markFailed := sync.OnceFunc(func() { close(failed) })

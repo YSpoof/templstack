@@ -3,6 +3,7 @@ package blocks_test
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -35,12 +36,7 @@ func TestURLPagerCoherence(t *testing.T) {
 	}
 	results := runNode(t, plan)
 	for i, r := range plan {
-		switch got := results[i]; {
-		case got.Error != "":
-			t.Errorf("block %s failed in the browser: %s", r.Ref, got.Error)
-		case normalized(got.HTML) != normalized(r.Body):
-			t.Errorf("block %s:\nserver  %q\nbrowser %q", r.Ref, normalized(r.Body), normalized(got.HTML))
-		}
+		sameAsServer(t, fmt.Sprintf("block %s", r.Ref), r, results[i], false)
 	}
 	t.Logf("%d blocks compared", len(plan))
 }

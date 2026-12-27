@@ -297,34 +297,41 @@ func TestAmountsFor(t *testing.T) {
 	}
 }
 
+// quoted joins format for each key from from to to, its # the key.
+func quoted(from, to int, format string) string {
+	var parts []string
+	for k := from; k <= to; k++ {
+		parts = append(parts, strings.ReplaceAll(format, "#", strconv.Itoa(k)))
+	}
+	return strings.Join(parts, ",")
+}
+
+// forgedRows sends the rows shard a request built by hand, as a visitor
+// can: keys and amounts are the JSON texts of its keys and of the amounts
+// in its signal table.
+func forgedRows(t *testing.T, keys, amounts string) *uitest.Answer {
+	t.Helper()
+	body := `{"instance":"2","args":[[1,"[i]",[` + keys + `]]],"signals":{"2:0":["[{Key:i,Quantity:t,Price:t}]",[` + amounts + `]]}}`
+	r := httptest.NewRequest(http.MethodPost, "/_templstack/shard/formrows.rows", strings.NewReader(body))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Sec-Fetch-Site", "same-origin")
+	r.Header.Set("Origin", "https://localhost")
+	r.Header.Set("X-Templstack-Request", "1")
+	return uitest.New(t, Handler()).Do(r)
+}
+
 // TestRowsBounded: the rows shard's keys and amounts come from the
 // visitor; a forged request with more than maxRows of either is refused
 // before any work, and one at the bound renders its rows, the total
 // reading only the amounts of those rows.
 func TestRowsBounded(t *testing.T) {
-	quoted := func(from, to int, format string) string {
-		var parts []string
-		for k := from; k <= to; k++ {
-			parts = append(parts, strings.ReplaceAll(format, "#", strconv.Itoa(k)))
-		}
-		return strings.Join(parts, ",")
-	}
-	forge := func(keys, amounts string) *uitest.Answer {
-		body := `{"instance":"2","args":[[1,"[i]",[` + keys + `]]],"signals":{"2:0":["[{Key:i,Quantity:t,Price:t}]",[` + amounts + `]]}}`
-		r := httptest.NewRequest(http.MethodPost, "/_templstack/shard/formrows.rows", strings.NewReader(body))
-		r.Header.Set("Content-Type", "application/json")
-		r.Header.Set("Sec-Fetch-Site", "same-origin")
-		r.Header.Set("Origin", "https://localhost")
-		r.Header.Set("X-Templstack-Request", "1")
-		return uitest.New(t, Handler()).Do(r)
-	}
 	const amount = `{"Key":"#","Quantity":"1","Price":"1"}`
 	for what, a := range map[string]*uitest.Answer{
-		"keys":    forge(quoted(1, 100*maxRows, `"#"`), quoted(1, 1, amount)),
-		"amounts": forge(quoted(1, 1, `"#"`), quoted(1, 100*maxRows, amount)),
+		"keys":    forgedRows(t, quoted(1, 100*maxRows, `"#"`), quoted(1, 1, amount)),
+		"amounts": forgedRows(t, quoted(1, 1, `"#"`), quoted(1, 100*maxRows, amount)),
 		// A text over the application's bound is refused before any use.
-		"a long quantity": forge(quoted(1, 1, `"#"`), `{"Key":"1","Quantity":"`+strings.Repeat("9", maxText+1)+`","Price":"1"}`),
-		"a long price":    forge(quoted(1, 1, `"#"`), `{"Key":"1","Quantity":"1","Price":"`+strings.Repeat("9", maxText+1)+`"}`),
+		"a long quantity": forgedRows(t, quoted(1, 1, `"#"`), `{"Key":"1","Quantity":"`+strings.Repeat("9", maxText+1)+`","Price":"1"}`),
+		"a long price":    forgedRows(t, quoted(1, 1, `"#"`), `{"Key":"1","Quantity":"1","Price":"`+strings.Repeat("9", maxText+1)+`"}`),
 	} {
 		// The framework's own 400 names what it refused; the shard's is bare.
 		if a.Status != http.StatusBadRequest || strings.Contains(a.Body, "bad request:") {
@@ -333,7 +340,7 @@ func TestRowsBounded(t *testing.T) {
 	}
 	// Keys 1 to 50, amounts of keys 26 to 75, their prices texts of the
 	// longest size, which reads as 1: the rows 26 to 50 count.
-	a := forge(quoted(1, maxRows, `"#"`), quoted(26, 25+maxRows, strings.Replace(amount, `"Price":"1"`, `"Price":"`+strings.Repeat("0", maxText-1)+`1"`, 1)))
+	a := forgedRows(t, quoted(1, maxRows, `"#"`), quoted(26, 25+maxRows, strings.Replace(amount, `"Price":"1"`, `"Price":"`+strings.Repeat("0", maxText-1)+`1"`, 1)))
 	if page := a.Clean(); a.Status != http.StatusOK || strings.Count(page, `.Key"`) != maxRows || !strings.Contains(page, `<output class="total">25.00</output>`) {
 		t.Errorf("at the bound: %d, %d rows:\n%.300s", a.Status, strings.Count(page, `.Key"`), page)
 	}
@@ -411,18 +418,7 @@ func TestAgainInPlace(t *testing.T) {
 // in the answer's signal table, which holds them once.
 func TestRowsLinear(t *testing.T) {
 	size := func(n int) string {
-		var keys, amounts []string
-		for k := 1; k <= n; k++ {
-			keys = append(keys, `"`+strconv.Itoa(k)+`"`)
-			amounts = append(amounts, `{"Key":"`+strconv.Itoa(k)+`","Quantity":"2","Price":"1.5"}`)
-		}
-		body := `{"instance":"2","args":[[1,"[i]",[` + strings.Join(keys, ",") + `]]],"signals":{"2:0":["[{Key:i,Quantity:t,Price:t}]",[` + strings.Join(amounts, ",") + `]]}}`
-		r := httptest.NewRequest(http.MethodPost, "/_templstack/shard/formrows.rows", strings.NewReader(body))
-		r.Header.Set("Content-Type", "application/json")
-		r.Header.Set("Sec-Fetch-Site", "same-origin")
-		r.Header.Set("Origin", "https://localhost")
-		r.Header.Set("X-Templstack-Request", "1")
-		a := uitest.New(t, Handler()).Do(r)
+		a := forgedRows(t, quoted(1, n, `"#"`), quoted(1, n, `{"Key":"#","Quantity":"2","Price":"1.5"}`))
 		if a.Status != http.StatusOK {
 			t.Fatalf("%d rows: status %d", n, a.Status)
 		}

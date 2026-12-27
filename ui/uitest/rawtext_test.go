@@ -96,3 +96,41 @@ func TestRawTextTokenIsNotThePagesToken(t *testing.T) {
 		t.Errorf("Clean kept the page's own markers:\n%s", clean)
 	}
 }
+
+// The runtime binds nothing on a page whose own script elements announce two
+// tokens, or of which one announces none (browser/ownScript.js readToken:
+// "conflicting tokens; markers are ignored"): Shard finds no placement there.
+func TestConflictingTokensBindNothing(t *testing.T) {
+	ctx := render.With(context.Background(), &render.Context{})
+	start, end := render.ShardComments(ctx, "fixture.results", "1", nil, `["go","10"]`)
+	script := render.PlainRuntimeScriptStart + render.TokenAttribute(ctx) + "></script>"
+	for name, other := range map[string]string{
+		"another token": render.PlainRuntimeScriptStart + ` data-templstack-token="AAAAAAAAAAAAAAAAAAAAAAAAAA"></script>`,
+		"no token":      render.PlainRuntimeScriptStart + "></script>",
+	} {
+		t.Run(name, func(t *testing.T) {
+			page := "<html><head>" + script + other + "</head><body>" + start + "<ul></ul>" + end + "</body></html>"
+			a := &Answer{Status: http.StatusOK, Header: http.Header{}, Body: page}
+			got := failing(t, func(ft testing.TB) { a.with(ft).Shard(fixture.Results, 1) })
+			if !strings.Contains(got, "the answer holds 0") {
+				t.Errorf("Shard found a placement on a page whose script elements disagree on the token (failure %q)", got)
+			}
+			if !strings.Contains(got, "announce different tokens") || strings.Contains(got, "@ui.Scripts()") {
+				t.Errorf("the failure does not name the conflict: %q", got)
+			}
+		})
+	}
+}
+
+// In foreign content (svg, math) the HTML parser reads title, style, script
+// and textarea as ordinary elements, so a comment inside <svg><title> is a
+// comment node, which the runtime binds: the client finds it too.
+func TestSVGTitleIsMarkup(t *testing.T) {
+	a := rawTextPage(func(ctx context.Context) string {
+		start, end := render.ShardComments(ctx, "fixture.results", "1", nil, `["go","10"]`)
+		return "<svg><title>" + start + "x" + end + "</title></svg>"
+	})
+	if got := failing(t, func(ft testing.TB) { a.with(ft).Shard(fixture.Results, 1) }); got != "" {
+		t.Errorf("Shard found no placement in an svg title, whose content a browser parses as markup: %s", got)
+	}
+}

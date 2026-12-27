@@ -128,6 +128,19 @@ func TestFromRefusesOrigins(t *testing.T) {
 	}
 	sub := NewPlain(t, s, "app.localhost:3000")
 	mustFail(t, func(ft testing.TB) { sub.With(ft).From("http://x.app.localhost:3000") }, "uitest.From", "public suffixes")
+	// Two names under one name under .localhost are of one site to a
+	// browser that counts localhost as a suffix: no cross-site either.
+	sibling := NewPlain(t, s, "a.app.localhost:3000")
+	mustFail(t, func(ft testing.TB) { sibling.With(ft).From("http://b.app.localhost:3000") }, "uitest.From", "public suffixes")
+	mustFail(t, func(ft testing.TB) { sibling.With(ft).From("http://x.y.app.localhost:3000") }, "uitest.From", "public suffixes")
+	// Another scheme is another site, whatever the labels.
+	if got := failing(t, func(ft testing.TB) {
+		if site := sibling.With(ft).From("https://b.app.localhost").site; site != "cross-site" {
+			ft.Fatalf("Sec-Fetch-Site %q", site)
+		}
+	}); got != "" {
+		t.Errorf("a sibling of another scheme: %s, want cross-site", got)
+	}
 	if n := s.count(); n != 0 {
 		t.Errorf("%d requests reached the handler", n)
 	}

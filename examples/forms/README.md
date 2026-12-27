@@ -80,6 +80,11 @@ so the flash of a redirect reaches the instance the destination lands on:
   and header, and what the framework refuses before the function runs;
   `forms_e2e_test.go` drives the page in headless Chrome
   (`scripts/e2e.sh -run TestFormsInTheBrowser`).
+- `join_e2e_test.go`: `/join` rendered by the browser from its view, its
+  form included: errors in place, then the redirect with its flash;
+  `newsletter_e2e_test.go`: the choice that must be made, failed in place
+  and as a document, and gone after a navigation away and back. Their
+  drivers, and those of `forms_e2e_test.go`, are in `testdata/`.
 
 Read `docs/forms.md`. After editing, regenerate:
 `go run ./cmd/templstack generate examples/forms`.

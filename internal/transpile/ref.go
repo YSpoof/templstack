@@ -33,9 +33,9 @@ func isRef(t types.Type) bool { return isNamed(t, rxPath, "ElementRef") }
 
 // refCall translates r.Method(args) on an rx.ElementRef captured from
 // outside the expression, or on rx.ElementByID(id), or returns false for
-// any other call. The arguments, ScrollToChild's index, are translated as
-// any; those of ScrollIntoView by scrollArgs. Like navigation it acts on the page, so only a handler or an effect
-// function may do it, the expressions whose root is a function literal.
+// any other call. The arguments are translated by refArgs. Like navigation
+// it acts on the page, so only a handler or an effect function may do it,
+// the expressions whose root is a function literal.
 func (t *translator) refCall(c *ast.CallExpr, sel *ast.SelectorExpr) (string, bool) {
 	method := t.method(sel, isRef)
 	if method == "" {

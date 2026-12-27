@@ -3,15 +3,12 @@
 // suspension of every document load the runtime starts and its end.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { h } from "./fakeDom.mjs";
+import { bound, h } from "./fakeDom.mjs";
 import { follow } from "../expr.js";
 import { start } from "./testStart.mjs";
 import { origin, paths, settle, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { link, setup as setupApi } from "./navigateApiFake.mjs";
-
-// The pages of the fakes announce no token of their own: the runtime says so.
-const quiet = console.error;
-console.error = (...args) => String(args[0]).includes("did not find its own script element") || quiet(...args);
+import "./ownScriptQuiet.mjs";
 
 // guarded adds two guards to the page on screen, binds them and makes them
 // true, and answers window.confirm with the answers in turn, recording the
@@ -34,6 +31,10 @@ const guarded = async (window, doc, answers = []) => {
   };
   return { owner, first, second, asked, unloadGuarded: () => window.listens("beforeunload") };
 };
+
+// urlState declares, on the page on screen, page as URL state (an int, 1
+// at first): guarded binds it with the guards.
+const urlState = (doc) => doc.body.appendChild(h("p", bound("title", "a.0", [[2, "i", "1", ["q", "page", "1"]]])));
 
 // Scenarios "Refused", "Accepted" and "Two guards", History driver.
 test("history: a link asks first; refused, nothing changes; accepted, the page is shown", async (t) => {
@@ -92,6 +93,16 @@ for (const [driver, setup] of [["history", (t, path) => setupHistory(t, path)], 
     const g = await guarded(s.window, s.doc, [true]);
     await follow("/form", {});
     assert.deepEqual([g.asked, s.window.loads, g.unloadGuarded()], [["A"], [["assign", `${origin}/form`]], false]);
+  });
+
+  // A page with URL state: the fragment dropped is no change of URL state,
+  // the document loads all the same.
+  test(`${driver}: go from a fragment to the same URL without it asks on a page with URL state too`, async (t) => {
+    const s = await setup(t, "/form#x");
+    urlState(s.doc);
+    const g = await guarded(s.window, s.doc, [false]);
+    assert.equal(await follow("/form", {}), false);
+    assert.deepEqual([g.asked, s.window.loads, g.unloadGuarded()], [["A"], [], true]);
   });
 
   test(`${driver}: go to a fragment, or between fragments, of the page on screen is not asked`, async (t) => {
@@ -204,6 +215,16 @@ test("api: a back to an entry that loads a document asks when cancelable, and it
   assert.deepEqual([g.asked, s.window.loads.map(([how]) => how), g.unloadGuarded()], [["A", "A"], ["reload"], false]);
 });
 
+// An entry the driver does not know loads as a document, also one whose
+// address differs from the page on screen's in URL state alone.
+test("api: a back to an unknown entry of the page's URL state loads a document: asked when cancelable", async (t) => {
+  const s = await setupApi(t);
+  urlState(s.doc);
+  const g = await guarded(s.window, s.doc, [false]);
+  const kept = await s.window.go({ url: "/a?page=2", navigationType: "traverse", cancelable: true });
+  assert.deepEqual([kept.prevented, g.asked, s.window.loads], [true, ["A"], []]);
+});
+
 // Review finding 5: once the visitor accepted, the old page's guards are
 // not asked again while the destination loads, by a second click or a go.
 for (const [driver, setup, go] of [
@@ -222,6 +243,61 @@ for (const [driver, setup, go] of [
     assert.deepEqual([g.asked, s.requests.length > 0], [["A"], true]);
   });
 }
+
+// A go the visitor accepted whose navigation never began (a navigate
+// listener of the page, registered before the runtime's, cancelled it) left
+// no page: the next navigation asks again.
+test("api: after a go whose navigation the page cancelled, the next navigation is asked", async (t) => {
+  const s = await setupApi(t);
+  const g = await guarded(s.window, s.doc, [true, false]);
+  const go = s.window.go;
+  s.window.go = (fields, controller) => go({ ...fields, defaultPrevented: true }, controller);
+  await follow("/b", {});
+  s.window.go = go;
+  assert.deepEqual([g.asked, s.requests.length, s.path()], [["A"], 0, "/a"], "nothing began");
+  const kept = await s.window.go({ url: "/b", sourceElement: link(s.doc, "toB") });
+  assert.deepEqual([g.asked, kept.prevented, s.path()], [["A", "A"], true, "/a"]);
+});
+
+// The same for a back to an entry that loads a document: accepted, then
+// cancelled by a navigate listener registered after the runtime's, its
+// handler never runs.
+test("api: after an accepted back to an unknown entry that the page cancelled, the next navigation is asked", async (t) => {
+  const s = await setupApi(t);
+  const g = await guarded(s.window, s.doc, [true, false]);
+  const controller = new AbortController();
+  let cancels = true;
+  s.window.navigation.addEventListener("navigate", (event) => {
+    if (!cancels) return;
+    event.preventDefault();
+    controller.abort(new DOMException("Navigation was aborted", "AbortError")); // as the browser ends a cancelled navigation
+  });
+  const cancelled = await s.window.go({ url: "/z", navigationType: "traverse", cancelable: true }, controller);
+  cancels = false;
+  await settle();
+  assert.deepEqual([cancelled.prevented, g.asked, s.window.loads], [true, ["A"], []], "nothing began");
+  const kept = await s.window.go({ url: "/b", sourceElement: link(s.doc, "toB") });
+  assert.deepEqual([g.asked, kept.prevented, s.path()], [["A", "A"], true, "/a"]);
+});
+
+// A "back trap": the listener that cancels the back writes the history in
+// the same task, a navigation of its own that leaves no page.
+test("api: after an accepted back that the page cancelled and answered with replaceState, the next navigation is asked", async (t) => {
+  const s = await setupApi(t);
+  const g = await guarded(s.window, s.doc, [true, false]);
+  const controller = new AbortController();
+  s.window.navigation.addEventListener("navigate", (event) => {
+    if (event.navigationType !== "traverse") return;
+    event.preventDefault();
+    controller.abort(new DOMException("Navigation was aborted", "AbortError")); // as the browser ends a cancelled navigation
+    s.window.history.replaceState(null, "", "/a");
+  });
+  const cancelled = await s.window.go({ url: "/z", navigationType: "traverse", cancelable: true }, controller);
+  await settle();
+  assert.deepEqual([cancelled.prevented, g.asked, s.window.loads], [true, ["A"], []], "nothing began");
+  const kept = await s.window.go({ url: "/b", sourceElement: link(s.doc, "toB") });
+  assert.deepEqual([g.asked, kept.prevented, s.path()], [["A", "A"], true, "/a"]);
+});
 
 // Review finding 6: a refused navigation keeps the waiting prefetches.
 test("api: a click the visitor refused keeps the waiting prefetches", async (t) => {

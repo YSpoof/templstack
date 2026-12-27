@@ -3,7 +3,6 @@ package ui
 import (
 	"crypto/rand"
 	"fmt"
-	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -49,11 +48,7 @@ func refuseDevHost(rw http.ResponseWriter, r *http.Request) bool {
 	if !render.Dev {
 		return false
 	}
-	host := r.Host
-	if h, _, err := net.SplitHostPort(host); err == nil {
-		host = h
-	}
-	host = strings.ToLower(strings.TrimSuffix(strings.TrimPrefix(host, "["), "]"))
+	host := hostName(r.Host)
 	if _, err := netip.ParseAddr(host); err == nil || host == "localhost" || strings.HasSuffix(host, ".localhost") || slices.Contains(devHosts, host) {
 		return false
 	}

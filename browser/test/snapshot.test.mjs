@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { leaveByPress } from "./fakePress.mjs";
 import { readFileSync } from "node:fs";
 import { bound, h, makeDocument, withWindow } from "./fakeDom.mjs";
-import { start } from "./testStart.mjs";
+import { captureErrors, start } from "./testStart.mjs";
 import { start as startRuntime } from "../runtime.js";
 import { adoptVisitor, applyRecord, dropSnapshot, restoreSnapshot, snapshotBytes, snapshotEntries, storeSnapshot } from "../snapshot.js";
 import { stateSignals } from "../urlState.js";
@@ -56,10 +56,7 @@ const snap = (id, type, value, key) => bound("title", `a.${id}`, [[id, type, val
 // page builds a document at href with the given marker attributes, bound,
 // with storage as its session storage (a function: a getter that throws).
 const page = (t, attributes, storage = fakeStorage()) => {
-  const errors = [];
-  const original = console.error;
-  console.error = (...args) => errors.push(args);
-  t.after(() => (console.error = original));
+  const errors = captureErrors(t);
   const doc = makeDocument(h("html", {}, h("body", {}, ...attributes.map((a) => h("p", a)))));
   const window = withWindow(doc, "https://site.test/edit?id=3");
   Object.defineProperty(window, "sessionStorage", { get: typeof storage === "function" ? storage : () => storage, configurable: true });
@@ -218,6 +215,41 @@ test("a storage that refuses writes keeps the values in memory", (t) => {
   restoreSnapshot(s.doc, "k1", s.url, "b1", "v1");
   assert.equal(s.owner.signals.get("0").get(), "kept");
   assert.equal(s.errors.filter((e) => String(e[0]).includes("in memory")).length, 1);
+});
+
+// A record is dropped through the index alone (adopt): one the storage took
+// while it refused the index that names it would stay for the next visitor
+// of the tab. The index is written first.
+test("a storage that refuses the index holds no record the index does not name", (t) => {
+  const s = page(t, [snap(0, "t", "", "draft")]);
+  const setItem = s.storage.setItem;
+  s.storage.setItem = (key, value) => {
+    if (key === "templstack:snapshots") throw new DOMException("full", "QuotaExceededError");
+    setItem(key, value);
+  };
+  s.owner.signals.get("0").set("of the first visitor");
+  storeSnapshot(s.doc, "k1", s.url, "b1", "va");
+  assert.deepEqual([...s.storage.items.keys()].filter((key) => key.startsWith("templstack:snapshot:")), []);
+  s.owner.signals.get("0").set("");
+  restoreSnapshot(s.doc, "k1", s.url, "b1", "va");
+  assert.equal(s.owner.signals.get("0").get(), "of the first visitor", "the values went to memory");
+});
+
+// A storage left for memory holds nothing of the entry: its older record
+// would stay while the window adopts in memory alone, for the next visitor
+// of the tab too, and a document load would restore it over newer values.
+test("a storage that refuses an entry's new record does not keep its old one", (t) => {
+  const s = page(t, [snap(0, "t", "", "draft")]);
+  s.owner.signals.get("0").set("old");
+  storeSnapshot(s.doc, "k1", s.url, "b1", "va");
+  assert.notEqual(s.storage.getItem("templstack:snapshot:k1"), null);
+  s.storage.full(0);
+  s.owner.signals.get("0").set("new");
+  storeSnapshot(s.doc, "k1", s.url, "b1", "va");
+  assert.equal(s.storage.getItem("templstack:snapshot:k1"), null);
+  s.owner.signals.get("0").set("");
+  restoreSnapshot(s.doc, "k1", s.url, "b1", "va");
+  assert.equal(s.owner.signals.get("0").get(), "new", "the values went to memory");
 });
 
 // Finding 7 of the review: after a document load the restore waits for the

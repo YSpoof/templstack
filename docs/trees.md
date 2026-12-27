@@ -27,10 +27,13 @@ to the tree and is served behind that directory's middleware
 generated handler imports it, so its declarations exist before the first
 request, and calls `gen.Attach` from `init`.
 
-Errors at generation, at the directive (`testdata/errors/attach`): no path; not
+Errors at generation, at the directive (`testdata/errors/attach`): no path; a
+near spelling (`// templstack:attach`: `docs/reference.md`, "Directives"); not
 above the package clause; in a file with a build constraint, or whose name has
 a system or architecture (`attach_linux.go`), since the attachment would
-depend on where generation ran; a path that is no package of the module
+depend on where generation ran, or in any other Go file the generator does not
+read (`import "C"` with cgo off, a symbolic link): no file beside it makes up
+for it, unlike a middleware's (`docs/middleware.md`); a path that is no package of the module
 (`no package of the module M has this import path`), a package `main`, one
 below an `internal` directory that does not hold the root, one that imports
 the root (naming the import chain); one at or above the root (`the attachment

@@ -12,12 +12,11 @@ import assert from "node:assert/strict";
 import { captureErrors, start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument, on, testToken } from "./fakeDom.mjs";
 import { settle } from "./taskEnd.mjs";
+import { isCall, isShard } from "./fakeNet.mjs";
 
 const table = { e: [[(save) => async () => { await save.call(); }, "p"]] };
 const q = [0, "t", "a"];
 const save = ["todos.save", "overlap", ["search"]];
-const isShard = (r) => new URL(r.url).pathname.startsWith("/_templstack/shard/");
-const isCall = (r) => new URL(r.url).pathname.startsWith("/_templstack/call/");
 
 /** page binds the button and the shard "search" over q; requests wait for the test. */
 const page = (t) => {

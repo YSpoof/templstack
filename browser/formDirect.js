@@ -5,6 +5,7 @@
 // a stored token per file. The limits are pinned in
 // browser/testdata/direct.json.
 
+import { answerOf } from "./formExchange.js";
 import { keepaliveTake } from "./procedure.js";
 import { cappedLimit, limitTimer, noTimeLimit, timeLimit } from "./policy.js";
 
@@ -129,14 +130,15 @@ const wait = (ms, signal) => {
  * HookLimit, policy.js wordLimit), texts the application's words for a
  * file not uploaded by field, which the page's table carried
  * (signalTable.js uploadTexts) and begin's answer replaces, ctx.fetch sends the hook requests and
- * ctx.loadFetch the parts, answerOf reads a hook's non-200 answer
- * (form.js), state keeps the stored tokens of the page's form (reused
- * after a failed submission), onProgress(sent, total) follows the bytes.
+ * ctx.loadFetch the parts, a hook's non-200 answer is read as a
+ * submission's (formExchange.js answerOf), state keeps the stored tokens of
+ * the page's form (reused after a failed submission), onProgress(sent,
+ * total) follows the bytes.
  * Aborting controller stops everything, and the uploads begun and not
  * completed are aborted at the server, as when the page is hidden. Any
  * other failure rejects, its short reason for failed().
  */
-export const uploadDirect = async ({ entries, fields, url, hookLimit = timeLimit, texts, ctx, answerOf, state, controller, onProgress }) => {
+export const uploadDirect = async ({ entries, fields, url, hookLimit = timeLimit, texts, ctx, state, controller, onProgress }) => {
   state.stored ??= new WeakMap(); // File -> Map(field -> { stored, expires })
   const run = new AbortController(); // stops every request and wait
   const { signal } = run;

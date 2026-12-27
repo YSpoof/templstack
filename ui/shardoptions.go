@@ -6,8 +6,6 @@ import (
 	"slices"
 	"strconv"
 	"time"
-
-	"github.com/a-h/templ"
 )
 
 // The limits of the options, those of browser/testdata/shards.json, which
@@ -65,13 +63,13 @@ func Every(d time.Duration) ShardOption {
 	return shardWord{word: "every", ms: d.Milliseconds()}
 }
 
-// optionWords returns the marker words of the options of shard name, in the
-// order debounce, every, limit, whether it is live, whose word placedWords
-// adds, its Audience function, and the TimeLimit's milliseconds
-// (limitMillis). It records a live shard's Reconnect
-// bound, and panics on a kind given twice or an option not made by
-// Debounce, Every, Live or TimeLimit.
-func optionWords(name string, options []ShardOption) (words []string, live bool, audience func(context.Context) string, limit int64) {
+// shardOptions returns a shard with what the options of shard name say:
+// its marker words, in the order debounce, every, limit, the TimeLimit's
+// milliseconds (limitMillis), whether it is polled (Every) and whether it
+// is live, whose word placedWords adds, with its Audience function. It
+// records a live shard's Reconnect bound, and panics on a kind given twice
+// or an option not made by Debounce, Every, Live or TimeLimit.
+func shardOptions(name string, options []ShardOption) *shard {
 	byWord := map[string]shardWord{}
 	var limits []LimitOption
 	for _, o := range options {
@@ -87,18 +85,21 @@ func optionWords(name string, options []ShardOption) (words []string, live bool,
 			panic(fmt.Sprintf("ui: shard %q: an option not made by ui.Debounce, ui.Every, ui.Live or ui.TimeLimit", name))
 		}
 	}
+	sh := &shard{limit: limitMillis("shard", name, limits)}
 	for _, word := range []string{"debounce", "every"} {
 		if o, ok := byWord[word]; ok {
-			words = append(words, word+"="+strconv.FormatInt(o.ms, 10))
+			sh.words = append(sh.words, word+"="+strconv.FormatInt(o.ms, 10))
 		}
 	}
-	limit = limitMillis("shard", name, limits)
-	words = append(words, limitWord(limit)...)
-	o, live := byWord[liveWord]
-	if o.ms > 0 {
-		reconnectBounds.Store(name, o.ms) // Reconnect's bound, written in the open frame
+	sh.words = append(sh.words, limitWord(sh.limit)...)
+	_, sh.polled = byWord["every"]
+	var live shardWord
+	live, sh.live = byWord[liveWord]
+	sh.audience = live.audience
+	if live.ms > 0 {
+		reconnectBounds.Store(name, live.ms) // Reconnect's bound, written in the open frame
 	}
-	return words, live, o.audience, limit
+	return sh
 }
 
 // placedWords returns the option words of shard name, none for a shard that
@@ -119,28 +120,4 @@ func placedWords(ctx context.Context, name string) ([]string, error) {
 	default:
 		return sh.words, nil
 	}
-}
-
-// Lazy places the shard as Defer does, but the browser loads it when its
-// fallback comes near the viewport: give the fallback an element with the
-// height the content will have. Without an element in the fallback, or in a
-// browser without IntersectionObserver, it loads when the page is bound.
-// Inside a shard's render again, Lazy renders like Component.
-func (s Shard0) Lazy(fallback templ.Component) templ.Component {
-	return placeShardAs(s.name, nil, s.fn, &deferral{"lazy", fallback})
-}
-
-// Lazy places the shard, loaded when seen. See Shard0.Lazy.
-func (s Shard1[A]) Lazy(a A, fallback templ.Component) templ.Component {
-	return placeShardAs(s.name, []any{a}, func() templ.Component { return s.fn(a) }, &deferral{"lazy", fallback})
-}
-
-// Lazy places the shard, loaded when seen. See Shard0.Lazy.
-func (s Shard2[A, B]) Lazy(a A, b B, fallback templ.Component) templ.Component {
-	return placeShardAs(s.name, []any{a, b}, func() templ.Component { return s.fn(a, b) }, &deferral{"lazy", fallback})
-}
-
-// Lazy places the shard, loaded when seen. See Shard0.Lazy.
-func (s Shard3[A, B, C]) Lazy(a A, b B, c C, fallback templ.Component) templ.Component {
-	return placeShardAs(s.name, []any{a, b, c}, func() templ.Component { return s.fn(a, b, c) }, &deferral{"lazy", fallback})
 }

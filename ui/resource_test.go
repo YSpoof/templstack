@@ -118,18 +118,7 @@ type resourceKey struct{}
 // the test, and returns the chain.
 func withResourceChain(t *testing.T, name string, middleware ...func(http.Handler) http.Handler) *link.Middleware {
 	t.Helper()
-	m := &link.Middleware{Package: "test " + name, Own: middleware}
-	guards.Lock()
-	defer guards.Unlock()
-	it := item{resourceEndpoint.key, name}
-	old := guards.items[it]
-	guards.items[it] = &origin{chain: m}
-	t.Cleanup(func() {
-		guards.Lock()
-		defer guards.Unlock()
-		restoreItem(it, old)
-	})
-	return m
+	return withItemChain(t, resourceEndpoint.key, name, middleware...)
 }
 
 // Scenarios of "Declaring a resource": every mistake panics at

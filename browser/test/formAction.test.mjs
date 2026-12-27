@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { formAction } from "../formAction.js";
-import { fixedAction, isFixedAction, isMarker } from "../formMarker.js";
+import { fixedAction, isFixedAction, isMarker, withForm } from "../formMarker.js";
 import { bindForm } from "../form.js";
 import { timeLimit } from "../policy.js";
 import { createOwner } from "../reactive.js";
@@ -16,7 +16,11 @@ import { comment, h, makeDocument, withWindow } from "./fakeDom.mjs";
 import { FakeFormData, SubmitEvent } from "./formFake.mjs";
 import { timers } from "./limitFake.mjs";
 
-const { cases } = JSON.parse(readFileSync(new URL("../testdata/formaction.json", import.meta.url), "utf8"));
+const table = JSON.parse(readFileSync(new URL("../testdata/formaction.json", import.meta.url), "utf8"));
+const cases = table.cases.map((c) => {
+  const filled = (s) => s.replaceAll("{fill}", "a".repeat(c.fill ?? 0));
+  return { ...c, target: filled(c.target), action: filled(c.action) };
+});
 
 /** split returns the location parts of a request target, as the server cuts it. */
 const split = (target) => {
@@ -45,15 +49,25 @@ test("an empty search is no query", () => {
 });
 
 // A long address is the visitor's (a link someone wrote): the server writes
-// its action, and so must the browser. Spreading the bytes of a pair's key
-// or of the path as arguments overflows the stack from some hundred
-// thousand on (65536 in one engine), which stopped the render.
+// a short action for it, and so must the browser. Spreading the bytes of a
+// pair's key or of the path as arguments overflows the stack from some
+// hundred thousand on (65536 in one engine), which stopped the render.
 test("a long path or query pair gives the action, as on the server", () => {
   const long = "a".repeat(600000);
-  assert.equal(formAction({ pathname: "/p", search: `?${long}` }, "f", ""), `/p?${long}&_form=f`);
-  assert.equal(formAction({ pathname: "/p", search: `?${long}=1&_form=x` }, "f", ""), `/p?${long}=1&_form=f`);
-  assert.equal(formAction({ pathname: `/${long}`, search: "" }, "f", ""), `/${long}?_form=f`);
+  assert.equal(formAction({ pathname: "/p", search: `?${long}` }, "f", ""), "?_long=1&_form=f");
+  assert.equal(formAction({ pathname: "/p", search: `?${long}=1&_form=x` }, "f", ""), "?_long=1&_form=f");
+  assert.equal(formAction({ pathname: "/p", search: `?x=1&_form=${long}` }, "f", ""), "/p?x=1&_form=f");
+  assert.equal(formAction({ pathname: `/${long}`, search: "" }, "f", ""), "?_long=1&_form=f");
   assert.equal(formAction({ pathname: `/_templstack/${long}`, search: "" }, "f", ""), "?_form=f");
+});
+
+// _long makes the server answer 414: a submission in place never takes it
+// from the page's address, where a link can write it.
+test("a submission in place goes to the document's URL without _long", () => {
+  const at = (search) => new URL(`http://example.test/p${search}#top`);
+  assert.equal(withForm(at("?_long=1&x=1&%5Flong=2"), "f", ""), "http://example.test/p?x=1&_form=f");
+  const long = `q=${"a".repeat(5000)}`;
+  assert.equal(withForm(at(`?${long}`), "f", "k"), `http://example.test/p?${long}&_form=f&_key=k`);
 });
 
 // A form declared with ui.Action posts to its action on every page: the

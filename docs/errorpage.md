@@ -141,9 +141,8 @@ page fail without a log line: the next one up is tried, the status unchanged.
 So a guard in a layout is safe: an error page under the guarded layout fails
 the same way, and the one above it renders. Each error page under the guard is
 tried first, a cost bounded by the tree's depth; `examples/statuses` puts its error
-page in the root, above the guarded `staff`, so it renders at once. HTTP
-asks for a `WWW-Authenticate` header with 401; browsers accept the status
-without it, and a handler around the program's can add it.
+page in the root, above the guarded `staff`, so it renders at once. A 401's
+`WWW-Authenticate` header: `docs/serveranswers.md`, "Failing with a status".
 
 An error page shown by a navigation in place runs no script of its body
 (`docs/navigation.md`), and its layouts stay. A recovery (reset the service

@@ -42,6 +42,11 @@ type Context struct {
 	// tokenOnce.
 	token     string
 	tokenOnce sync.Once
+	// actionBase is what the actions of the page's forms start with, read
+	// from the request's address on first use under actionOnce
+	// (Context.FormAction, form.go).
+	actionBase string
+	actionOnce sync.Once
 	// page is the scope of the identities outside shards and the page
 	// region; region the page region's, nil until the region is entered
 	// (EnterRegion).
@@ -90,8 +95,8 @@ type Context struct {
 	// table is the signal table of a page or shard render (table.go), nil
 	// in every other render.
 	table *table
-	// blocks are the State identities of each open block, innermost last
-	// (block.go).
+	// blocks are the State and Ref identities of each open block, innermost
+	// last (block.go).
 	blocks []openBlock
 	// resources holds the resources the render read (resourceresult.go).
 	resources resourceMemo

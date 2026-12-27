@@ -2,7 +2,7 @@
 // place (navigatePage.js): the head region, the html element's attributes
 // and the body, or the page region alone (region.js).
 
-import { attributeList, call, commentNode, firstChild, get, insertBefore, nextSibling, nodeType, parentNode, precedes, removeChild, getAttribute, hasAttribute, removeAttribute, set, setAttribute } from "./dom.js";
+import { attributeList, call, commentNode, elementNode, firstChild, get, insertBefore, localName, nextSibling, nodeType, parentNode, precedes, removeChild, getAttribute, hasAttribute, removeAttribute, set, setAttribute } from "./dom.js";
 import { restoreFocus, selectionOf } from "./shardRequest.js";
 import { carryKept, keptAcross } from "./keepPage.js";
 import { busyAttribute } from "./busy.js";
@@ -13,7 +13,7 @@ import { pageTable } from "./signalTable.js";
 /**
  * pendingAttribute marks the link being followed in place at once, and the
  * html element once a navigation in place has lasted pendingDelay ms
- * (navigatePage.js), so a fast one does not flash.
+ * (navigatePending.js), so a fast one does not flash.
  */
 export const pendingAttribute = "data-templstack-pending";
 
@@ -168,6 +168,35 @@ export const pageRegion = (doc, token) => {
     if (node === ends[0]) return { start: starts[0], end: ends[0] };
   }
   return null;
+};
+
+const shadowTemplate = "template[shadowrootmode]";
+
+/**
+ * declaresShadow reports whether one of nodes declares a shadow root
+ * (<template shadowrootmode>), itself or below it. Only a document's own
+ * parser attaches one: DOMParser, which parses a fetched page, and the
+ * template a view's render is parsed in (shardRequest.js) leave the
+ * template as one, its content never shown.
+ */
+export const declaresShadow = (nodes) =>
+  nodes.some((node) => nodeType(node) === elementNode && ((localName(node) === "template" && hasAttribute(node, "shadowrootmode")) || call(node, "querySelector", shadowTemplate) !== null));
+
+/**
+ * placeable returns region, the region swap of the parsed page (null for a
+ * body swap), unless what the navigation would place of it declares a
+ * shadow root (declaresShadow), in its body or in the page region when that
+ * alone is placed: then it throws, and the page loads as a document. One in
+ * layouts that stay on screen was attached when their document loaded. only
+ * exempts a page whose load shows the browser's render and no other (an
+ * ssr=false page): nothing differs from it, and a load would render it the
+ * same way.
+ */
+export const placeable = ({ next, url }, region, only = false) => {
+  const nodes = [];
+  for (let node = region?.coming.start ?? get(next, "body"); node !== null; node = region === null || node === region.coming.end ? null : nextSibling(node)) nodes.push(node);
+  if (!only && declaresShadow(nodes)) throw new Error(`${url} declares a shadow root, which only a document load attaches`);
+  return region;
 };
 
 /**

@@ -6,7 +6,7 @@
 
 import { call, get, has, nodeType, ownerDocument, parentNode, precedes } from "./dom.js";
 import { whenFlushed } from "./reactive.js";
-import { decodeValue, parseValueType, storedNumbers } from "./wireValues.js";
+import { check, decodeValue, parseValueType, storedNumbers } from "./wireValues.js";
 
 /**
  * appEventLimits are the limits of the events a server sends (cx.Emit,
@@ -37,22 +37,17 @@ export const isAppEvent = (name) =>
 const utf8 = new TextEncoder();
 export const detailFits = (detail) => typeof detail === "string" && utf8.encode(detail).length <= appEventLimits.detailBytes;
 
-const fail = (message) => {
-  throw new Error(message);
-};
-
 /**
  * parseEmitted reads the value of X-Templstack-Emit: [{ name, detail }, ...].
  * It throws on anything but at most 8 pairs of a name the rule accepts and
  * a text of at most 256 bytes, in a value of at most 4096 characters.
  */
 export const parseEmitted = (text) => {
-  if (text.length > appEventLimits.headerBytes) fail(`${text.length} characters, over the limit of ${appEventLimits.headerBytes}`);
+  check(text.length <= appEventLimits.headerBytes, `${text.length} characters, over the limit of ${appEventLimits.headerBytes}`);
   const list = JSON.parse(text);
-  if (!Array.isArray(list) || list.length > appEventLimits.events) fail(`an array of at most ${appEventLimits.events} events expected`);
+  check(Array.isArray(list) && list.length <= appEventLimits.events, `an array of at most ${appEventLimits.events} events expected`);
   return list.map((pair) => {
-    const ok = Array.isArray(pair) && pair.length === 2 && isAppEvent(pair[0]) && detailFits(pair[1]);
-    if (!ok) fail("a pair of an application event name and a detail of at most 256 bytes expected");
+    check(Array.isArray(pair) && pair.length === 2 && isAppEvent(pair[0]) && detailFits(pair[1]), "a pair of an application event name and a detail of at most 256 bytes expected");
     return { name: pair[0], detail: pair[1] };
   });
 };
@@ -191,7 +186,7 @@ export const flashOf = (response) => {
     const text = decoded.slice(at + 1);
     const kindOk = at > 0 && kind.length <= flashLimits.kindBytes && flashKind.test(kind);
     const size = utf8.encode(text).length;
-    if (!kindOk || size === 0 || size > flashLimits.textBytes) fail("a kind of a-z, 0-9 and - and a text of 1 to 1024 bytes expected");
+    check(kindOk && size > 0 && size <= flashLimits.textBytes, "a kind of a-z, 0-9 and - and a text of 1 to 1024 bytes expected");
     return { kind, text };
   } catch (error) {
     console.error("templstack: the flash of an answer was refused", error);
@@ -288,8 +283,8 @@ export const readUnits = 65536;
  */
 const jsonOnly = (_, v) => {
   const n = v instanceof Number ? Number(v) : v;
-  const ok = typeof n === "number" ? Number.isFinite(n) : !["undefined", "function", "symbol"].includes(typeof n);
-  return ok ? v : fail("a value without a JSON form");
+  check(typeof n === "number" ? Number.isFinite(n) : !["undefined", "function", "symbol"].includes(typeof n), "a value without a JSON form");
+  return v;
 };
 
 /**
@@ -340,7 +335,7 @@ export const dispatchedBytes = 65536;
 const plainData = (name, v) => {
   if (typeof v === "bigint") {
     const n = Number(v);
-    if (!Number.isSafeInteger(n)) fail(`rx.Dispatch of ${name}: the int ${v} is beyond 2^53-1, which a JavaScript number cannot hold; send it as a string`);
+    check(Number.isSafeInteger(n), () => `rx.Dispatch of ${name}: the int ${v} is beyond 2^53-1, which a JavaScript number cannot hold; send it as a string`);
     return n;
   }
   if (Array.isArray(v)) return v.map((element) => plainData(name, element));
@@ -360,12 +355,12 @@ const plainData = (name, v) => {
  * throws, so the handler fails there.
  */
 export const dispatch = (event, name, value = "") => {
-  if (!isAppEvent(name)) fail(`rx.Dispatch: ${JSON.stringify(name)} is not an application event name`);
+  check(isAppEvent(name), () => `rx.Dispatch: ${JSON.stringify(name)} is not an application event name`);
   const detail = plainData(name, value);
   const text = typeof detail === "string" ? detail : JSON.stringify(detail);
-  if (utf8.encode(text).length > dispatchedBytes) fail(`rx.Dispatch of ${name}: a detail over ${dispatchedBytes} bytes`);
+  check(utf8.encode(text).length <= dispatchedBytes, `rx.Dispatch of ${name}: a detail over ${dispatchedBytes} bytes`);
   const target = event?.target ?? null;
-  if (target === null) fail(`rx.Dispatch of ${name}: the handler has no element`);
+  check(target !== null, `rx.Dispatch of ${name}: the handler has no element`);
   const from = [target, ...(event.path ?? [])].find(connected) ?? target;
   call(from, "dispatchEvent", new CustomEvent(name, { bubbles: true, detail }));
 };

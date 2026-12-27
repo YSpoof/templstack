@@ -3,6 +3,7 @@ package blocks_test
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,15 +19,19 @@ import (
 
 // hostileKeys are row keys from data: what ends an attribute or a string,
 // the separator and the prefixes of the browser's slots (blockSlots.js
-// blockState), an empty key, a key twice.
+// blockState), an empty key, a key twice, the names of
+// Object.prototype.
 var hostileKeys = [][]string{
 	nil, {"a"}, {`"`, `'`, `\`, "</li>", "a\x00b0", "a", "r", "", " ", "0", "b0", "#0", "a#0", hostile.Hostile}, {"a", "a"},
+	// The names an object has before any key is set.
+	{"__proto__", "constructor", "toString", "hasOwnProperty", "valueOf"},
 }
 
 // TestHostileCoherence renders the hostile cases (view/hostile): constant
 // text, comments, names, attribute values and Go constants that would end a
 // JavaScript string, a template literal, a comment or a script element;
-// locals named as JavaScript's reserved words; every spelling of a URL
+// locals named as JavaScript's reserved words; locals, attributes, classes
+// and fields named as Object.prototype's members; every spelling of a URL
 // attribute; row keys from data. The table of the cases is JavaScript the
 // browser parses (the driver evaluates it), and each block's markup is the
 // server's, byte for byte.
@@ -36,6 +41,7 @@ func TestHostileCoherence(t *testing.T) {
 		cases["Constants"] = append(cases["Constants"], hostile.Constants(s))
 		cases["Contexts"] = append(cases["Contexts"], hostile.Contexts(s, ints[i%len(ints)]))
 		cases["Names"] = append(cases["Names"], hostile.Names(s))
+		cases["Protos"] = append(cases["Protos"], hostile.Protos(s))
 	}
 	for _, keys := range hostileKeys {
 		cases["Keys"] = append(cases["Keys"], hostile.Keys(keys))
@@ -59,14 +65,7 @@ func TestHostileCoherence(t *testing.T) {
 	failures := 0
 	for i, got := range runNode(t, plan) {
 		r := plan[i]
-		switch {
-		case got.Error != "":
-			t.Errorf("%s: block %s failed in the browser: %s", r.Case, r.Ref, got.Error)
-		case normalized(got.HTML) != normalized(r.Body):
-			t.Errorf("%s: block %s:\nserver  %q\nbrowser %q", r.Case, r.Ref, normalized(r.Body), normalized(got.HTML))
-		case !signalsMatch(r.Body, got.Signals):
-			t.Errorf("%s: block %s: the signals of its markers: browser %s, server %s", r.Case, r.Ref, got.Signals, serverSignalsText(r.Body))
-		default:
+		if sameAsServer(t, fmt.Sprintf("%s: block %s", r.Case, r.Ref), r, got, true) {
 			continue
 		}
 		if failures++; failures > 20 {

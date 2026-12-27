@@ -74,6 +74,8 @@ func (t *translator) fileCall(c *ast.CallExpr) (string, bool) {
 	case !isConst:
 		t.fail(c.Pos(), fmt.Sprintf("%s: the file's name is not a constant: return the URL from the resource (%s.URL(name) in the resource's function), or write the constant name",
 			types.ExprString(c), set.Name()))
+	default:
+		t.sameEverywhere(c.Args[0])
 	}
 	return "$.file(" + quote(FileID(set, name)) + ")", true
 }

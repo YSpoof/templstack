@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { captureErrors, start } from "./testStart.mjs";
 import { h, makeDocument, on, withWindow } from "./fakeDom.mjs";
 import { streamFetch } from "./fakeStream.mjs";
-import { connId, flush, openFrame, tick, withClock } from "./liveFake.mjs";
+import { connId, flush, line, openFrame, tick, withClock } from "./liveFake.mjs";
 
 // The translated form of
 // `feed.Each(q.Get(), func(r string) { rows.Set(rows.Get() + "|" + r) }); done.Set(true)`.
@@ -56,7 +56,6 @@ const page = (t, entries = [["feed", "latest", "restart"]], { visible = true } =
 };
 
 const attached = (request, headers = { "X-Templstack-Attach": "attached" }) => request.respond(200, "text/plain", headers);
-const line = (frame) => `${JSON.stringify(frame)}\n`;
 const attachOf = (request) => request.init.headers["X-Templstack-Attach"] ?? null;
 
 // opens answers the page's last live request with an open frame that keeps

@@ -31,21 +31,21 @@ const abilitiesExpressions = `[` +
 
 // abilityText writes a reactive text of the table that shows text at first.
 func abilityText(index, payload, text string) string {
-	return `<!--ts$ ` + pageToken + ` ` + abilitiesKey + `.` + index + ` ` + payload + `-->` + text + `<!--/ts$ ` + pageToken + `-->`
+	return textMarkerOf(abilitiesKey, index, payload, text)
 }
 
 var abilitiesPage = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Abilities</title>` +
 	`<script src="/e2e/recorder.js"></script>` +
 	`<script type="module" src="` + ui.AssetsPath + `runtime.js" data-templstack-token="` + pageToken + `" data-templstack-build="abilities1"></script></head><body>` +
-	`<div id="tip" popover` + optionsMarkerOf(abilitiesKey, "1", "e", "toggle", `[[0,"i","0"],[1,"i","0"]]`) + `>tip</div>` +
+	`<div id="tip" popover` + markerOf(abilitiesKey, "1", "e", "toggle", `[[0,"i","0"],[1,"i","0"]]`) + `>tip</div>` +
 	`<span id="opens">` + abilityText("0", `[[0,"i","0"]]`, "0") + `</span>` +
 	`<span id="closes">` + abilityText("0", `[[1,"i","0"]]`, "0") + `</span>` +
-	`<button id="copy"` + optionsMarkerOf(abilitiesKey, "2", "e", "click", `[[2,"i","0"],[3,"i","0"]]`) + `>copy</button>` +
+	`<button id="copy"` + markerOf(abilitiesKey, "2", "e", "click", `[[2,"i","0"],[3,"i","0"]]`) + `>copy</button>` +
 	`<span id="copied">` + abilityText("0", `[[2,"i","0"]]`, "0") + `</span>` +
 	`<span id="copyFailed">` + abilityText("0", `[[3,"i","0"]]`, "0") + `</span>` +
-	`<button id="check"` + optionsMarkerOf(abilitiesKey, "3", "e", "click", `[[4,"b",false]]`) + `>check</button>` +
+	`<button id="check"` + markerOf(abilitiesKey, "3", "e", "click", `[[4,"b",false]]`) + `>check</button>` +
 	`<span id="shown">` + abilityText("4", `[[4,"b",false]]`, "false") + `</span>` +
-	`<ul id="items"` + optionsMarkerOf(abilitiesKey, "5", "e", "click", `[[5,"i","0"]]`) + `><li id="plain">plain</li></ul>` +
+	`<ul id="items"` + markerOf(abilitiesKey, "5", "e", "click", `[[5,"i","0"]]`) + `><li id="plain">plain</li></ul>` +
 	`<span id="matched">` + abilityText("0", `[[5,"i","0"]]`, "0") + `</span>` +
 	`<script type="module" src="/e2e/abilities.js"></script></body></html>`
 
@@ -64,15 +64,9 @@ var abilitiesPage = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 func TestAbilitiesInTheBrowser(t *testing.T) {
 	gen.RegisterScript(abilitiesKey, abilitiesExpressions)
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	mux.Handle(ui.AssetsPath, ui.Assets())
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/abilities.js", script(abilitiesDriver))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/abilities.js", jsScript(abilitiesDriver))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write([]byte(abilitiesPage))

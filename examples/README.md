@@ -9,7 +9,17 @@ scripts/capped.sh go run ./examples/counter    # or go run ./examples/counter wi
 scripts/capped.sh go run ./examples/counter -addr 127.0.0.1:9000
 ```
 
-Every example listens on `127.0.0.1:8080` by default; `-addr` changes it. For
+Every example listens on `127.0.0.1:8080` by default; `-addr` changes it.
+Their `main.go` serves `Handler()`, to stay as small as the feature: no
+`ui.Hosts` around it, but for `listeners` and `live`. That is a simplification
+of the examples, not the way to serve an application: without the wrapper a
+page of another site can reach a running example, its sign-in and its
+procedures included, under a name that resolves to the listener's address
+(DNS rebinding), on a loopback address too, and for an application with a
+route tree the framework only warns, once
+(`ui: Handler() serves plain HTTP ... without ui.Hosts`). Wrap the handler of
+an application with `ui.Hosts(h, "host:port")`
+(`docs/securitymiddleware.md`, "Route trees and listeners"). For
 reloading while you edit, run `go run ../../cmd/templstack dev` in the
 example's directory (`docs/dev.md`). What only an application of several
 features can show is tested in `internal/integration`, which is no example.
@@ -124,7 +134,8 @@ Copy the shape of `counter` (reactive), `procedures` (a server call),
   regenerate; `main` takes `-addr` with the default `127.0.0.1:8080` and serves
   `Handler()`, wrapped only when the feature is the wrapper: `ui.Rules`
   (`rules`), the tree's `ServiceWorker` (`service_worker`, `own_worker`) or
-  `ui.Hosts` and `ui.PlainHTTP` (`listeners`).
+  `ui.Hosts` and `ui.PlainHTTP` (`listeners`), and `ui.Hosts` around a tool
+  whose procedure stops the server (`live`).
 - `app.templ` holds the root of the route tree. As small as the feature
   allows: one page when one page is enough, in the framework's default
   document, its title set with `ui.Head` (a page never writes the document);
@@ -144,19 +155,30 @@ Copy the shape of `counter` (reactive), `procedures` (a server call),
   application's author writes one: the starting state the page renders, the
   answer of a procedure or a shard, the status of each kind of path. A request
   built by hand and sent through `Client.Do` stands where a test checks the
-  wire or a refusal on purpose. Only public packages: no `internal/` imports.
-- A browser test only when the feature shows only in a browser and without
-  input (a deferred load, a mark the runtime sets): `NAME_e2e_test.go` with
-  `//go:build e2e`, which loads the page in headless Chrome with `--dump-dom`
-  and checks the settled document, about one second per example. No test
-  script runs in the page, so no JavaScript is written by hand. The Chrome
-  profile goes below the example's `testdata/`, with a `.gitignore` of
-  `chrome*/`. Find Chrome as `deferred_e2e_test.go` does (`CHROME`, then the
-  usual names). One exception: `money_e2e_test.go` injects a script that types
-  into the page, because what it shows, the browser recomputing the total
-  after each edit, needs input.
-- Nothing is shared between examples: copy a ten-line helper rather than
-  import it. Names of procedures and shards start with the example's name:
+  wire or a refusal on purpose. Public packages, with one exception: a test
+  that reads the framework's own wire (the signal table, the tokens, the
+  runtime's script element, development mode) takes `internal/render` or
+  `internal/render/rendertest` for it.
+- `differ_e2e_test.go` (`//go:build e2e`): the tree's pages whose view
+  navigates, handed to `internal/differ`, which compares each as the server
+  and as the browser render it. Every route tree has one.
+- A browser test of its own only when the feature shows only in a browser:
+  `NAME_e2e_test.go` with `//go:build e2e`, in the smallest of three shapes
+  that shows it. Without input (a deferred load, a mark the runtime sets):
+  headless Chrome with `--dump-dom`, as `deferred_e2e_test.go`, which checks
+  the settled document, about one second; its Chrome profile goes below the
+  example's `testdata/`, with a `.gitignore` of `chrome*/`; a short script
+  that types may be joined to the page (`money_e2e_test.go`). With more
+  input: a driver, a script the test's server adds to the page, which posts
+  what it saw (`testdata/e2eDriver.js`, as `components_e2e_test.go`). Requests
+  counted, several windows, a real mouse or keyboard: a client of the
+  DevTools Protocol over `--remote-debugging-pipe`, as
+  `form_rows/cdp_e2e_test.go`. The last two keep the profile in the example's
+  `.templstack/`, which git ignores. Find Chrome as `deferred_e2e_test.go`
+  does (`CHROME`, then the usual names).
+- Nothing is shared between examples: copy a helper rather than import it,
+  the Chrome helpers of the browser tests included. Names of procedures and
+  shards start with the example's name:
   `procedures.greet`, `deferred.report`; string identifiers in camelCase.
 - Tests run with the rest: `scripts/test.sh` (`PKGS=./examples/NAME/...` for
   one example) and `scripts/e2e.sh`.

@@ -28,8 +28,8 @@ func withLiveBodyTimeout(t *testing.T, d time.Duration) {
 // place is given back within the body's deadline and a margin.
 func wantReleased(t *testing.T, before int, start time.Time) {
 	t.Helper()
-	waitFor(t, 5*time.Second, "counted", func() bool { return countedConns() >= before+1 })
-	waitFor(t, 5*time.Second, "released", func() bool { return countedConns() == before })
+	waitFor(t, 5*time.Second, "counted", func() bool { return liveConns() >= before+1 })
+	waitFor(t, 5*time.Second, "released", func() bool { return liveConns() == before })
 	if elapsed := time.Since(start); elapsed > liveBodyTimeout+time.Second {
 		t.Errorf("released after %v", elapsed)
 	}
@@ -40,7 +40,7 @@ func wantReleased(t *testing.T, before int, start time.Time) {
 func TestLiveStalledBodyHTTP1(t *testing.T) {
 	withLiveBodyTimeout(t, 300*time.Millisecond)
 	server := deadlineServer(t, false, 0)
-	before := countedConns()
+	before := liveConns()
 	conn, err := net.Dial("tcp", server.Listener.Addr().String())
 	if err != nil {
 		t.Fatal(err)
@@ -62,7 +62,7 @@ func TestLiveStalledBodyHTTP1(t *testing.T) {
 func TestLiveStalledBodyHTTP2(t *testing.T) {
 	withLiveBodyTimeout(t, 300*time.Millisecond)
 	server := deadlineServer(t, true, 0)
-	before := countedConns()
+	before := liveConns()
 	pr, pw := io.Pipe()
 	defer pw.Close()
 	body := liveBody("uiLiveTest.public")

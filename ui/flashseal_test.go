@@ -53,7 +53,7 @@ func notShown(t *testing.T, name, value string) {
 		t.Errorf("%s: %q %q", name, rw.Body, setCookies(rw))
 	}
 	var runs int
-	rw = prefetchWith(countedFlashPage(&runs), http.MethodGet, "flash="+value, true)
+	rw = navigateWith(countedFlashPage(&runs), http.MethodGet, "flash="+value, "", true)
 	if rw.Code != http.StatusOK || runs != 1 || !strings.Contains(rw.Body.String(), "<p>:</p>") {
 		t.Errorf("%s, prefetch: %d runs %d %q", name, rw.Code, runs, rw.Body)
 	}

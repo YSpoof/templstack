@@ -35,8 +35,8 @@ const detailExpressions = `[` +
 var detailPage = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Details</title>` +
 	`<script src="/e2e/recorder.js"></script>` +
 	`<script type="module" src="` + ui.AssetsPath + `runtime.js" data-templstack-token="` + pageToken + `" data-templstack-build="detail1"></script></head><body>` +
-	`<p id="seen"` + optionsMarkerOf(detailKey, "1", "w", "app:state", pairingCell) + `><!--ts$ ` + pageToken + ` ` + detailKey + `.0 ` + pairingCell + `-->none||false|<!--/ts$ ` + pageToken + `--></p>` +
-	`<button id="send"` + optionsMarkerOf(detailKey, "2", "e", "click", `[]`) + `>send</button>` +
+	`<p id="seen"` + markerOf(detailKey, "1", "w", "app:state", pairingCell) + `><!--ts$ ` + pageToken + ` ` + detailKey + `.0 ` + pairingCell + `-->none||false|<!--/ts$ ` + pageToken + `--></p>` +
+	`<button id="send"` + markerOf(detailKey, "2", "e", "click", `[]`) + `>send</button>` +
 	`<script type="module" src="/e2e/detail.js"></script></body></html>`
 
 // TestStructuredDetailsInTheBrowser: an object that the page's own script
@@ -47,8 +47,8 @@ func TestStructuredDetailsInTheBrowser(t *testing.T) {
 	gen.RegisterScript(detailKey, detailExpressions)
 	mux := http.NewServeMux()
 	mux.Handle(ui.AssetsPath, ui.Assets())
-	mux.Handle("/e2e/recorder.js", e2eScript(recorder))
-	mux.Handle("/e2e/detail.js", e2eScript(detailDriver))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/detail.js", jsScript(detailDriver))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write([]byte(detailPage))

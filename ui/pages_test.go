@@ -23,15 +23,10 @@ func resetPages(t *testing.T) {
 	t.Cleanup(clear)
 }
 
+// getPages asks the framework's files for pages.js with header pairs.
 func getPages(t *testing.T, method string, header ...string) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequest(method, AssetsPath+"pages.js", nil)
-	for i := 0; i+1 < len(header); i += 2 {
-		req.Header.Set(header[i], header[i+1])
-	}
-	rec := httptest.NewRecorder()
-	Assets().ServeHTTP(rec, req)
-	return rec
+	return encodingGet(method, AssetsPath+"pages.js", header...)
 }
 
 func TestPagesNothingRegistered(t *testing.T) {

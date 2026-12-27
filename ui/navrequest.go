@@ -56,7 +56,7 @@ func IsViewNavigation(r *http.Request) bool { return IsDataRequest(r) && viewNav
 // tree's Handler(); any client can send the header: it proves nothing
 // about where the request came from and never decides access.
 func IsNavigation(r *http.Request) bool {
-	return (r.Method == http.MethodGet || r.Method == http.MethodHead) && navigates(r)
+	return isGetOrHead(r) && navigates(r)
 }
 
 // IsPrefetch reports whether r is a request sent ahead of a navigation, that

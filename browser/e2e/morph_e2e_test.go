@@ -9,7 +9,6 @@ import (
 	"html"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -127,17 +126,11 @@ func filterShard() http.HandlerFunc {
 
 func morphServer() http.Handler {
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	mux.Handle(ui.AssetsPath, ui.Assets())
 	mux.Handle("POST "+ui.AssetsPath+"shard/e2eMorph.filter", filterShard())
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/morph.js", script(morphDriver))
-	mux.Handle("/e2e/ran.js", script(`(globalThis.e2eRan ??= []).push("src")`))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/morph.js", jsScript(morphDriver))
+	mux.Handle("/e2e/ran.js", jsScript(`(globalThis.e2eRan ??= []).push("src")`))
 	mux.HandleFunc("/{page}", func(w http.ResponseWriter, r *http.Request) {
 		var page string
 		switch r.PathValue("page") {
@@ -190,11 +183,7 @@ func TestMorphInTheBrowser(t *testing.T) {
 
 				"consoleErrors": []any{},
 			}
-			for key, value := range want {
-				if !reflect.DeepEqual(seen[key], value) {
-					t.Errorf("%s: saw %#v, want %#v", key, seen[key], value)
-				}
-			}
+			compareSeen(t, seen, want)
 			for key, value := range seen {
 				if _, ok := want[key]; !ok {
 					t.Errorf("unexpected %s: %#v", key, value)

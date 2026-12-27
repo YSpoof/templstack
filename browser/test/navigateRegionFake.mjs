@@ -28,9 +28,7 @@ import { streamFetch } from "./fakeStream.mjs";
 import { withOverflow } from "./fakeOverflow.mjs";
 import { reactive } from "./testStart.mjs";
 import "./fakeDomExtra.mjs";
-
-const quiet = console.error;
-console.error = (...args) => String(args[0]).includes("did not find its own script element") || quiet(...args);
+import "./ownScriptQuiet.mjs";
 
 /**
  * carried runs bind around what the visitor entered, for a refresh of the
@@ -145,7 +143,7 @@ export const page = (text) => {
   const token = tokenOf();
   const other = path.startsWith("/c");
   const parts = layout.parts?.(path) ?? null;
-  const frame = (parts !== null ? JSON.stringify(parts) : other ? "frame2" : "frame1") + (flashed ? "flash" : "");
+  const frame = (parts === null ? `frame${other ? 2 : 1}` : JSON.stringify(parts)) + (flashed ? "flash" : "");
   const dev = parts === null && !layout.dev ? {} : { "data-templstack-dev": "test" };
   if (parts !== null) dev["data-templstack-frameparts"] = JSON.stringify(parts);
   if (how !== null) dev["data-templstack-flashed"] = "";
@@ -272,3 +270,21 @@ export const setup = async (t, options = {}) => {
 
 export const text = (doc, id) => doc.getElementById(id).textContent;
 
+/** shardArgs returns the arguments of each shard request of s since from. */
+export const shardArgs = (s, from) =>
+  s.requests
+    .slice(from)
+    .filter((r) => String(r.url).includes("/_templstack/shard/"))
+    .map((r) => JSON.stringify(typeof r.init.body === "string" ? JSON.parse(r.init.body).args : r.init.body));
+
+/** withClipboard makes navigator.clipboard.writeText wait for the test t. */
+export const withClipboard = (t) => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const clipboard = Promise.withResolvers();
+  Object.defineProperty(globalThis, "navigator", { value: { clipboard: { writeText: () => clipboard.promise } }, configurable: true, writable: true });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, "navigator", original);
+    else delete globalThis.navigator;
+  });
+  return clipboard;
+};

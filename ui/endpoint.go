@@ -1,10 +1,16 @@
 package ui
 
 import (
+	"encoding/json/jsontext"
 	"errors"
+	"fmt"
 	"log/slog"
 	"mime"
 	"net/http"
+	"reflect"
+	"slices"
+	"strconv"
+	"strings"
 )
 
 // The checks that the requests of the browser runtime share: procedure
@@ -59,9 +65,14 @@ var (
 // debug level: the answer itself says little, and a refused request behind a
 // proxy is otherwise hard to explain.
 func refuse(rw http.ResponseWriter, r *http.Request, e endpoint, name, reason string) {
+	e.logRefused(r, name, reason)
+	http.Error(rw, "403 forbidden: "+reason, http.StatusForbidden)
+}
+
+// logRefused logs at debug level why the request r, of name, was refused.
+func (e endpoint) logRefused(r *http.Request, name, reason string) {
 	slog.DebugContext(r.Context(), e.refused, e.key, name, "reason", reason,
 		"host", r.Host, "origin", r.Header.Get("Origin"))
-	http.Error(rw, "403 forbidden: "+reason, http.StatusForbidden)
 }
 
 // refuseCrossSite answers 403 to a request with an unsafe method from
@@ -81,8 +92,7 @@ func refuseCrossSite(rw http.ResponseWriter, r *http.Request, protection *http.C
 	} else if trusted || !crossSite(r) || r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions {
 		return false
 	}
-	slog.DebugContext(r.Context(), e.refused, e.key, name, "reason", reason,
-		"host", r.Host, "origin", r.Header.Get("Origin"))
+	e.logRefused(r, name, reason)
 	crossSiteAnswer(rw)
 	return true
 }
@@ -181,11 +191,65 @@ func readError(err error) error {
 }
 
 // refuseBody answers a request whose body did not decode, for the reason
-// err: 413 when it was too large, 400 otherwise.
+// err: 413 when it was too large, 400 otherwise, with why (refusalText).
 func refuseBody(rw http.ResponseWriter, err error) {
 	if readError(err) != nil {
 		http.Error(rw, "413 request body too large", http.StatusRequestEntityTooLarge)
 		return
 	}
-	http.Error(rw, "400 bad request: "+err.Error(), http.StatusBadRequest)
+	http.Error(rw, "400 bad request: "+refusalText(err), http.StatusBadRequest)
+}
+
+// errUnread is why a body that could not be read is refused.
+var errUnread = errors.New("the body could not be read")
+
+// ownErrors are the types of the errors this program makes of a body:
+// errors.New and fmt.Errorf, around one error or several.
+var ownErrors = []reflect.Type{
+	reflect.TypeOf(errUnread),
+	reflect.TypeOf(fmt.Errorf("%w", errUnread)),
+	reflect.TypeOf(fmt.Errorf("%w%w", errUnread, errUnread)),
+}
+
+// echoed reports whether a 400 may carry the text of err, why a body did
+// not decode: an error made here of what the body holds, around nothing
+// but such errors and the JSON decoder's syntax error. Any other is not
+// about the body's text: what its reader failed with (a deadline, a
+// connection lost, a middleware's reader), whose text names the server's
+// address and the peer's, or an error of a package this one does not know.
+func echoed(err error) bool {
+	if _, syntax := err.(*jsontext.SyntacticError); syntax {
+		return true
+	}
+	if !slices.Contains(ownErrors, reflect.TypeOf(err)) {
+		return false
+	}
+	switch e := err.(type) {
+	case interface{ Unwrap() error }:
+		return echoed(e.Unwrap())
+	case interface{ Unwrap() []error }:
+		return !slices.ContainsFunc(e.Unwrap(), func(inner error) bool { return !echoed(inner) })
+	}
+	return true
+}
+
+// refusalText returns the text of err, why a body did not decode, for its
+// 400: err's own when it may be told (echoed), which quotes at most 40
+// characters of the body (docs/security.md), else errUnread's. A syntax
+// error of the JSON itself is told by its cause and its offset: jsontext
+// tells it with a member's whole name (one given twice) and up to 100
+// bytes of the path to it, names of the body.
+func refusalText(err error) string {
+	if !echoed(err) {
+		return errUnread.Error()
+	}
+	text := err.Error()
+	if syntax, ok := errors.AsType[*jsontext.SyntacticError](err); ok {
+		cause := "invalid JSON"
+		if syntax.Err != nil {
+			cause = syntax.Err.Error()
+		}
+		text = strings.Replace(text, syntax.Error(), cause+" at offset "+strconv.FormatInt(syntax.ByteOffset, 10), 1)
+	}
+	return text
 }

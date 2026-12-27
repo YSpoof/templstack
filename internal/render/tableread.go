@@ -75,7 +75,8 @@ func lastTable(html, token string) (parsedTable, bool) {
 }
 
 // parsedTable is a table parseTable read: the signal entries by identity
-// key, and the resource entries in order.
+// key, the resource entries in order, and the generation of each live
+// resource by name.
 type parsedTable struct {
 	signals   map[string]jsontext.Value
 	resources []resourceResult
@@ -93,7 +94,8 @@ type resourceResult struct {
 var codeModuleName = regexp.MustCompile(`^code-[0-9a-f]{24}\.js$`)
 
 // parseTable reads a table's JSON by the checks of the browser's
-// parseTable: an object of the members s, f, m, r, l, v, d, o and k only, arrays; each
+// parseTable: an object of the members s, f, m, r, l, v, d, u, o and k only,
+// arrays; each
 // signal entry [id, TYPE, value] or with a binding, each derived entry
 // [id, "=", REF, PAYLOAD], each identity once; each form entry
 // [NAME, ERRORS] or [NAME, KEY, ERRORS] with a name, a key and string

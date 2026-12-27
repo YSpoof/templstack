@@ -111,6 +111,29 @@ func TestLinkedGeneratedFileReplaced(t *testing.T) {
 	}
 }
 
+// The mode a rewritten file keeps is that of a regular file standing at
+// the name itself, not of what a link there leads to: a link to a device
+// that everyone can write gives a generated file with the mode of a new one.
+func TestLinkedGeneratedFileModeNotKept(t *testing.T) {
+	if info, err := os.Stat(os.DevNull); err != nil || info.Mode().Perm() != 0o666 {
+		t.Skip("no device of mode 0666 to link to")
+	}
+	dir := copyOf(t, "testdata/routetree")
+	generateOK(t, dir)
+	created := modeOf(t, filepath.Join(dir, "posts/post_templ.go"))
+	handler := filepath.Join(dir, "routes_templstack.go")
+	if err := os.Remove(handler); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(os.DevNull, handler); err != nil {
+		t.Skipf("no link here: %v", err)
+	}
+	generateOK(t, dir)
+	if info, err := os.Lstat(handler); err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != created {
+		t.Errorf("the route handler: %v, %v; want a regular file of mode %v", info.Mode(), err, created)
+	}
+}
+
 // A run interrupted between two files of the write phase writes no
 // more files; the files written are whole, and no temporary file is left.
 func TestInterruptedDuringWritePhase(t *testing.T) {

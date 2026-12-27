@@ -96,11 +96,24 @@ on.Keys filters keyboard events (keydown, keyup, keypress), not click
 
 `Bind` takes one option: `Bind(q, Debounce(300*time.Millisecond))` writes the
 signal once the visitor stopped typing for 300 ms, and at once on `change`;
-`Bind(q, Lazy)` writes it only as the field is left or on Enter (`change`). The
-field shows the typing at once; only the signal waits. A pending write is
-made before a handler of the same element runs (an Enter handler reads what
-was typed), before any handler while the field has the focus (a ctrl+s
-shortcut on the window) and before the form's `submit` reaches any handler.
+`Bind(q, Lazy)` writes it only as the field is left or on Enter (`change`). In
+markup the browser renders (a block, a page's view), write the option in the
+call, as these two are, with a constant duration: one from a variable or a
+function of your own stops it (`docs/structurebodies.md`).
+
+`templstack generate` refuses at the call, in the server's words, what the
+server refuses at every render: more than one option (`rx.Bind: a binding takes
+one option, Lazy or Debounce`), any option on a bool signal or a field known to
+be a bool, a `Debounce` of a constant outside 1ms to 1h or not in whole
+milliseconds, and `BindOption{}`; the same for `BindField` and `BindAt`.
+Outside markup the browser renders, a single variable or function result, a
+duration that is no constant and a slice (`Bind(q, opts...)`) are accepted, and
+the server checks their value at render.
+
+The field shows the typing at once; only the signal waits. A pending write is
+made before a handler of the same element runs (an Enter handler reads what was
+typed), before any handler while the field has the focus (a ctrl+s shortcut on
+the window) and before the form's `submit` reaches any handler.
 The focused field's write is made at the submission of any form of the page, as
 it is before any handler: also of one the field is not in, which a script
 submits with `requestSubmit()`, and also when the page then prevents the
@@ -216,10 +229,9 @@ must not be prevented.
 
 (`examples/handler_options`, `internal/templgen/testdata/golden/preventdefault`.)
 The browser handles the event once the handler first waits, so the call
-stands in the handler's own body, also inside its `if` and `for` blocks,
-before the first procedure `Call` or stream `Each` in source order, also
-when the wait is in another branch, and not in a loop that holds one; a nested function literal may run later, and is refused
-(`docs/expressionhandlers.md`, Events). The generator sees the call and registers
+stands in the handler's own body before its first wait, and never in a nested
+function literal, which may run later: the rule and what is refused are in
+`docs/expressionhandlers.md`, Events. The generator sees the call and registers
 the listener not passive (the marker's option `active`, which a template
 never writes), so it works for `wheel` and `touchmove` on the window too. It
 refuses the options that would keep the call from acting on the event

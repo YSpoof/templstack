@@ -30,9 +30,9 @@ var rangePage = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><tit
 	`<script src="/e2e/recorder.js"></script>` +
 	`<script type="module" src="` + ui.AssetsPath + `runtime.js" data-templstack-token="` + pageToken + `" data-templstack-build="range1"></script></head><body>` +
 	`<input id="range" type="range" min="0" max="100" step="10"` + model(`[[0,"t","40"]]`) + `>` +
-	`<button id="empty"` + optionsMarkerOf(rangeKey, "0", "e", "click", `[[0,"t","40"]]`) + `></button>` +
-	`<button id="past"` + optionsMarkerOf(rangeKey, "1", "e", "click", `[[0,"t","40"]]`) + `></button>` +
-	`<button id="offStep"` + optionsMarkerOf(rangeKey, "2", "e", "click", `[[0,"t","40"]]`) + `></button>` +
+	`<button id="empty"` + markerOf(rangeKey, "0", "e", "click", `[[0,"t","40"]]`) + `></button>` +
+	`<button id="past"` + markerOf(rangeKey, "1", "e", "click", `[[0,"t","40"]]`) + `></button>` +
+	`<button id="offStep"` + markerOf(rangeKey, "2", "e", "click", `[[0,"t","40"]]`) + `></button>` +
 	`<span id="shown"><!--ts$ ` + pageToken + ` ` + rangeKey + `.3 [[0,"t","40"]]-->40<!--/ts$ ` + pageToken + `--></span>` +
 	`<script type="module" src="/e2e/range.js"></script></body></html>`
 

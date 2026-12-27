@@ -3,6 +3,7 @@ package blocks_test
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -42,14 +43,7 @@ func TestZeroHandleBlocksCoherence(t *testing.T) {
 	}
 	results := runNode(t, plan)
 	for i, r := range plan {
-		switch got := results[i]; {
-		case got.Error != "":
-			t.Errorf("block %s failed in the browser: %s", r.Ref, got.Error)
-		case normalized(got.HTML) != normalized(r.Body):
-			t.Errorf("block %s:\nserver  %q\nbrowser %q", r.Ref, normalized(r.Body), normalized(got.HTML))
-		case !signalsMatch(r.Body, got.Signals):
-			t.Errorf("block %s: the signals of its markers: browser %s, server %s", r.Ref, got.Signals, serverSignalsText(r.Body))
-		}
+		sameAsServer(t, fmt.Sprintf("block %s", r.Ref), r, results[i], true)
 	}
 	t.Logf("%d blocks compared", len(plan))
 }

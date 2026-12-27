@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
 import * as $ from "../expr.js";
 import { timersOf } from "../device.js";
-import { start } from "./testStart.mjs";
+import { captureErrors, start } from "./testStart.mjs";
 import { comment, h, makeDocument } from "./fakeDom.mjs";
 import "./fakeDomExtra.mjs";
 
@@ -142,12 +142,7 @@ test("two bindings of one owner keep their timers apart", (t) => {
 
 test("a function of after that fails is reported, and nothing is thrown", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const errors = [];
-  const original = console.error;
-  console.error = (...args) => errors.push(args);
-  t.after(() => {
-    console.error = original;
-  });
+  const errors = captureErrors(t);
   $.after(runOf(timersOf(owner())), 1, 100, () => {
     throw new $.Panic("runtime error: index out of range [5] with length 3");
   });

@@ -51,35 +51,6 @@ func (g *Generator) Provide(dir string, files map[string][]byte) error {
 	return g.loader.Provide(dir, gosrc.Overlay{Files: files})
 }
 
-// included reports whether a Go file on disk takes part in type checks,
-// besides the build constraints, which the loader applies: not a route
-// handler with the generator's header in a directory that is no longer a
-// root, and not a generated file whose template is gone. A file named like
-// a generated file without the header is hand-written Go and is included.
-// Generated files of a package being generated are replaced by the new
-// ones through the overlay, under the same name.
-func included(path string) bool {
-	name := filepath.Base(path)
-	switch {
-	case name == routes.FileName:
-		return exists(filepath.Join(filepath.Dir(path), RootFile)) || !hasPrefix(path, routes.Header)
-	case name == routes.LinksFileName:
-		return !hasPrefix(path, routes.Header) || isLinksPackage(filepath.Dir(path))
-	case name == FormsFile:
-		return !hasPrefix(path, Header) // the run gives every package its new one
-	case IsOutput(name):
-		stale, _ := Stale(path)
-		return !stale
-	}
-	return true
-}
-
-// hasPrefix reports whether the file at path starts with prefix.
-func hasPrefix(path, prefix string) bool {
-	content, err := gosrc.ReadRegular(path)
-	return err == nil && strings.HasPrefix(string(content), prefix)
-}
-
 // RootPackage is Package for the root directory of a route tree. Its Go may
 // refer to Handler, which the route handler declares, so it is type-checked
 // with a handler generated in memory, which is returned among the files.
@@ -278,7 +249,7 @@ func valueReceivers(root string, pkg *gosrc.Package, out *routes.Output) ErrorLi
 	if err != nil {
 		return nil
 	}
-	rootPath, _ := importPath(abs)
+	rootPath, _ := ImportPath(abs)
 	byPath := map[string]*types.Package{rootPath: pkg.Types}
 	var walk func(p *types.Package)
 	walk = func(p *types.Package) {
@@ -389,7 +360,7 @@ func routesSource(root string) (*routes.Output, error) {
 	if err != nil {
 		return nil, err
 	}
-	module, err := importPath(root)
+	module, err := ImportPath(root)
 	if err != nil {
 		return nil, err
 	}
@@ -442,11 +413,8 @@ func routesSource(root string) (*routes.Output, error) {
 // dir's module by its import path. A path outside the module or in a
 // nested module is no package of it, and without a module none is.
 func moduleDirs(dir string) func(importPath string) (pkg string, ok bool) {
-	root := dir
-	for !IsModuleRoot(root) && filepath.Dir(root) != root {
-		root = filepath.Dir(root)
-	}
-	module, err := importPath(root) // fails without a module
+	root := moduleRoot(dir)
+	module, err := ImportPath(root) // fails without a module
 	if err != nil {
 		return func(string) (string, bool) { return "", false }
 	}
@@ -508,18 +476,23 @@ func modulePackages(dirOf func(string) (string, bool)) func(importPath string) (
 // routeFiles parses the Go of one directory as internal/routes reads it:
 // the Go of each template, named after the template, and the other Go
 // files the build includes, except the generated ones; a file named like a
-// generated file is hand-written when it has no template and no header.
+// generated file is hand-written when it has no template and no header. A
+// Go file it does not read is an error when it marks a guard (lostMarks).
 func routeFiles(fset *token.FileSet, dir string, errs *ErrorList) ([]routes.File, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
 	}
-	var files []routes.File
+	var (
+		files  []routes.File
+		unread []string // the Go files another build may compile
+	)
 	for _, entry := range entries {
 		name := entry.Name()
 		path := filepath.Join(dir, name)
+		link := entry.Type()&fs.ModeSymlink != 0 // links are not read, as in Package
 		switch {
-		case entry.IsDir(), entry.Type()&fs.ModeSymlink != 0: // links are not read, as in Package
+		case entry.IsDir(), link && !strings.HasSuffix(name, ".go"):
 		case strings.HasSuffix(name, TemplateExt) && isHidden(name):
 			// The Go tool ignores the generated file, so whatever the
 			// template declares is missing from the build.
@@ -538,9 +511,12 @@ func routeFiles(fset *token.FileSet, dir string, errs *ErrorList) ([]routes.File
 			}
 			f.mapPositions(fset.File(syntax.Pos()), syntax)
 			files = append(files, routes.File{Name: name, Syntax: syntax})
-		case !isGoFile(dir, name) || name == routes.FileName || name == routes.LinksFileName && hasPrefix(path, routes.Header) ||
-			name == FormsFile && hasPrefix(path, Header):
-		case IsOutput(name) && (exists(strings.TrimSuffix(path, OutputSuffix)+TemplateExt) || !included(path)):
+		case !included(path) || (name == routes.FileName || name == routes.LinksFileName) && hasHeader(path, routes.Header):
+		case IsOutput(name) && exists(strings.TrimSuffix(path, OutputSuffix)+TemplateExt):
+		case link || !isGoFile(dir, name):
+			if compiledElsewhere(dir, name) {
+				unread = append(unread, name)
+			}
 		default:
 			syntax, err := parser.ParseFile(fset, path, nil, parser.ParseComments|parser.SkipObjectResolution)
 			if err != nil {
@@ -548,6 +524,13 @@ func routeFiles(fset *token.FileSet, dir string, errs *ErrorList) ([]routes.File
 			}
 			files = append(files, routes.File{Name: name, Syntax: syntax})
 		}
+	}
+	for _, name := range unread {
+		lost, err := lostMarks(dir, name, files)
+		if err != nil {
+			return nil, err
+		}
+		*errs = append(*errs, lost...)
 	}
 	return files, nil
 }

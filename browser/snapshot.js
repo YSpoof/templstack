@@ -133,8 +133,8 @@ const remove = (storage, entryKey) => {
 
 /**
  * adopt keeps the records only when they are visitor's: otherwise, or for a
- * page whose tag is unknown (null), every record goes. Without records it
- * writes nothing.
+ * page whose tag cannot be read (null), every record goes; for the unknown
+ * visitor ("?") they stay. Without records it writes nothing.
  */
 const adopt = (storage, visitor) => {
   if (visitor === unknownVisitor) return;
@@ -154,7 +154,8 @@ export const adoptVisitor = (document, visitor) => adopt(storageOf(get(document,
 /**
  * write stores text for entryKey as the newest record, keeps
  * snapshotEntries, and on a full storage drops the oldest records one by
- * one and tries again; it throws when even alone the record does not fit.
+ * one and tries again; it throws when even alone the record does not fit,
+ * and the storage then holds no record.
  */
 const write = (storage, entryKey, text, visitor) => {
   adopt(storage, visitor);
@@ -163,12 +164,20 @@ const write = (storage, entryKey, text, visitor) => {
   for (;;) {
     try {
       storage.setItem(visitorKey, visitor);
-      storage.setItem(recordPrefix + entryKey, text);
+      // The index first: a record it does not name would never be dropped
+      // (adopt, remove), also not for another visitor.
       writeIndex(storage, [...index, entryKey]);
+      storage.setItem(recordPrefix + entryKey, text);
       return;
     } catch (error) {
-      if (index.length === 0) throw error;
-      storage.removeItem(recordPrefix + index.shift());
+      if (index.length > 0) {
+        storage.removeItem(recordPrefix + index.shift());
+        continue;
+      }
+      // Left for memory, where the window adopts from now on: the entry's
+      // older record does not stay behind.
+      storage.removeItem(recordPrefix + entryKey);
+      throw error;
     }
   }
 };

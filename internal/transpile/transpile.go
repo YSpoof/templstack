@@ -37,9 +37,9 @@ type JS struct {
 	// the browser: s for a signal, i for int, f for float64, t for string,
 	// b for bool, p for a procedure, r for an element reference, h for a
 	// shard, F for a form, q for a resource, c for a struct or slice, o
-	// for an optional string (captureCode). Under BrowserLocals, also n for a value that does not
-	// travel (an integer of another type than int, or a struct or slice
-	// holding one) and x for a function value.
+	// for an optional value (captureCode). Under BrowserLocals, also n for
+	// a value that does not travel (an integer of another type than int,
+	// or a struct or slice holding one) and x for a function value.
 	Codes string
 	// FloatProducts are the multiplications of floating-point values in
 	// the expression that are not constant, inner ones before outer ones.
@@ -56,6 +56,7 @@ type JS struct {
 	//	type   = "i" | "f" | "t" | "b"           int, float64, string, bool
 	//	       | "[" type "]"                     slice
 	//	       | "{" [ field { "," field } ] "}"  struct, in field order
+	//	       | "?" type                         optional bool, int, float64 or string
 	//	       | "s" type                         signal holding type
 	//	       | "p"                              procedure
 	//	       | "r"                              element reference
@@ -64,22 +65,22 @@ type JS struct {
 	//	       | "q"                              resource
 	//	field  = name ":" type
 	//
-	// For example "[i]", "{Name:t,Tags:[t]}" and "s[{X:f,Y:f}]". Under
+	// For example "[i]", "{Name:t,Tags:[t]}", "?t" and "s[{X:f,Y:f}]". Under
 	// BrowserLocals a capture of code n or x has the type "n" or "x", which
 	// is no part of the wire format.
 	Types []string
 	// Reactive reports whether the value can change in the browser: the
 	// expression reads a signal, a derived value, a resource's Get, or a
-	// procedure's Pending or Failed. A caller renders a value that is not reactive once,
-	// without a binding.
+	// procedure's Pending or Failed. A caller renders a value that is not
+	// reactive once, without a binding.
 	Reactive bool
 	// PreventsDefault reports whether the handler calls the PreventDefault
 	// of its event: its listener must not be passive.
 	PreventsDefault bool
 	// LateWrites are the Set calls on signals captured from outside the
 	// root literal that run after it first waited for a procedure call, a
-	// stream or ui.CopyText (prevent.go). The generator warns when such a
-	// signal is a row's state.
+	// stream, ui.CopyText or a resource read (prevent.go). The generator
+	// warns when such a signal is a row's state.
 	LateWrites []LateWrite
 	// Out, from Statements only, are the template locals the statements
 	// declare at their top level or assign, in the order of the array
@@ -163,6 +164,9 @@ func newTranslator(fset *token.FileSet, info *types.Info, files []*ast.File, roo
 // finish returns the translation of the root, whose body is body, or every
 // error found.
 func (t *translator) finish(body string) (JS, error) {
+	if t.reactive {
+		t.errs = append(t.errs, t.ofTarget...)
+	}
 	if len(t.errs) > 0 {
 		return JS{}, errors.Join(t.errs...)
 	}
@@ -175,7 +179,7 @@ func (t *translator) finish(body string) (JS, error) {
 	codes := make([]byte, len(t.captures))
 	descriptors := make([]string, len(t.captures))
 	for i, v := range t.captures {
-		codes[i], descriptors[i] = captureCode(v.Type()), descriptor(v.Type())
+		codes[i], descriptors[i] = captureCode(v.Type()), Descriptor(v.Type())
 		switch {
 		case !t.browserLocals:
 		case isFunc(v.Type()):
@@ -218,6 +222,11 @@ var ValueHandler Option = func(t *translator) { t.valueHandler = true }
 // wire format carries neither.
 var BrowserLocals Option = func(t *translator) { t.browserLocals = true }
 
+// KeptIfReactive tells the translator that the caller keeps the JavaScript
+// of a Reactive expression only: any other is rendered once, by the server,
+// and may read a constant of the build target (targetconst.go).
+var KeptIfReactive Option = func(t *translator) { t.keptIfReactive = true }
+
 // Hoisted tells the translator that each call of calls stands for its
 // variable, which the caller declared before the expression: a page signal
 // written where it is used, which a page's view declares as
@@ -242,11 +251,11 @@ type translator struct {
 	errs          []error
 	literals      int // function literals around the node being translated
 	root          ast.Expr
-	async         bool // the root literal calls a procedure or ui.CopyText or reads a resource
+	async         bool // the root literal waits (prevent.go waits)
 	products      []*ast.BinaryExpr
 	reactive      bool                         // the expression reads state the browser can change
 	event         string                       // the handler's event parameter, for rx.Dispatch
-	run           bool                         // the root literal sets an optimistic value or calls ui.After: it takes the run
+	run           bool                         // the root literal takes the run: an optimistic value, a timer, ui.CopyText, a resource fetch, a dispatch outside a handler
 	prevents      bool                         // the root literal calls the PreventDefault of its event
 	lateWrites    []LateWrite                  // Set calls after the root literal waited
 	valueHandler  bool                         // the root literal is the handler of on.Flash or on.Failure (ValueHandler)
@@ -275,6 +284,7 @@ type translator struct {
 	writes     map[*types.Var]token.Pos // the first write of each owned local
 	out        []*types.Var
 	sharedState
+	targetState
 }
 
 func (t *translator) reject(pos token.Pos, construct string) {

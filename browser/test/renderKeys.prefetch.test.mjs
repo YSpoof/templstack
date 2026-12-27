@@ -4,10 +4,9 @@
 // alone is no navigation in place and is not fetched ahead. Both drivers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setTimeout as sleep } from "node:timers/promises";
 import { bound, h } from "./fakeDom.mjs";
 import { start } from "./testStart.mjs";
-import { origin, settle, setup as setupHistory } from "./navigateHistoryFake.mjs";
+import { hover, origin, settle, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { page as apiPage, setup as setupApi } from "./navigateApiFake.mjs";
 
 const answer = (r) => [200, "text/html", new URL(r.url).pathname + new URL(r.url).search];
@@ -42,10 +41,6 @@ const api = async (t) => {
   return { ...s, click, address: () => s.window.location.href };
 };
 
-const hover = async (doc, id) => {
-  doc.dispatchEvent({ type: "pointerover", target: doc.getElementById(id) });
-  await sleep(150);
-};
 const paths = (s) => s.requests.map((r) => new URL(r.url).pathname + new URL(r.url).search);
 
 for (const [driver, setup] of [["history", history], ["api", api]]) {

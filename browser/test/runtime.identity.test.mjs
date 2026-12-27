@@ -1,9 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { settle } from "./taskEnd.mjs";
-import { captureErrors, start } from "./testStart.mjs";
+import { captureErrors, releaseEach, start } from "./testStart.mjs";
 import { comment, fakeFetch, makeDocument } from "./fakeDom.mjs";
-import { releaseEach } from "./testStart.mjs";
 
 releaseEach(); // a request left unanswered ends with its page
 

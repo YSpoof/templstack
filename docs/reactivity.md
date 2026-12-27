@@ -44,6 +44,10 @@ the form `file.templ:line:column: message`; warnings follow `warning: `
 {{ qty := State(ctx, 4) }}
 ```
 
+Write both arguments in the call: in a template's body `State(seeded(ctx))`, one
+call that returns them, is an error of generation. For a marker it is one
+anywhere in a `.templ` file; a `.go` file is not checked (`docs/templates.md`).
+
 A signal belongs to one render. Its initial value is what the server renders;
 the browser starts from the same value. A signal created by another render
 (kept in a package variable or a cached component, say) cannot be used: the
@@ -66,9 +70,13 @@ the markers' expressions are in, `r` holds the results of the resources the
 render's browser reads. A `Set` later in the render
 shows in the text rendered after it; the browser starts from the first value
 (`docs/expressions.md`, "Telling a later component while rendering").
-The browser takes the comment out of the page as it binds it. Raw HTML of
-your own that hides a `</body>` where only a parser quirk reads it (a bogus
-comment such as `<!x </body>>`, CDATA in SVG, a script's escaped comment)
+The browser takes the comment out of the page as it binds it. A well-formed
+inline `<svg>` or `<math>`, at most 512 elements deep, is read as a browser reads
+it (a self-closed `<title/>` hides nothing after it).
+Raw HTML of your own whose `</body>` only a parser quirk hides or shows
+(a script's escaped comment, `<!--<script></script></body>` in a script; on a
+navigation in place also an `<svg>` left unclosed in a form before a self-closed
+`<title/>`, `<form><svg></form><title/>`)
 makes the page lose its table: it then binds nothing and the console says
 so; escaped text cannot do this. Output rendered
 through `ui.NewContext` (tests, static files) has no table: each marker carries
@@ -142,7 +150,8 @@ A record holds the
 build: a deploy, and every rebuild of the program, drops all snapshots. Records
 are bounded: 65 536 characters each, 50 per tab, the oldest dropped first;
 without session storage, or once it refuses a write (reported once), they
-live in memory for the document's life; a page without snapshots never writes
+live in memory for the document's life, and the storage keeps no older record
+of the entry refused; a page without snapshots never writes
 to the storage. Records
 belong to the visitor of the page that stored them: after a sign-out or a
 sign-in nothing comes back (`docs/security.md`, which also covers sessions

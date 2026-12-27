@@ -16,7 +16,7 @@ export const awkward = "a\"b<c>&'é ";
 export const personType = "{Name:t,Age:i,Score:f,Admin:b}";
 export const person = (Name, Age = 0n, Score = 0, Admin = false) => Object.freeze({ Name, Age, Score, Admin });
 export const intRowsType = "[{Key:i,Note:t,Cost:t,Qty:i,Price:f,Done:b}]";
-export const strRowsType = "[{Key:t,Note:t,Cost:t,Qty:i,Price:f,Done:b}]";
+const strRowsType = "[{Key:t,Note:t,Cost:t,Qty:i,Price:f,Done:b}]";
 export const row = (Key, fields = {}) => Object.freeze({ Key, Note: "", Cost: "", Qty: 0n, Price: 0, Done: false, ...fields });
 export const rows = (...list) => Object.freeze(list);
 

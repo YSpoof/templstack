@@ -13,15 +13,16 @@ import (
 
 // The route trees of the program. Each generated handler registers its
 // tree (gen.Tree) and the packages it attaches (gen.Attach), and serves only
-// what belongs to its tree (treeserve.go). A procedure, stream, shard, form
-// or expression table belongs to a tree only when it was created during
+// what belongs to its tree (treeserve.go). A procedure, stream, resource,
+// shard, form, server event or expression table belongs to a tree only
+// when it was created during
 // package initialization: then the nearest root or attachment above a
 // package of its creating code, by path segments, gives the tree. Anything
 // else belongs to no tree, the same on every run.
 
 // scriptKind is the kind of an expression table among the items, beside
-// procEndpoint.key, streamEndpoint.key, shardEndpoint.key and
-// formEndpoint.key.
+// procEndpoint.key, streamEndpoint.key, resourceEndpoint.key,
+// shardEndpoint.key, formEndpoint.key and eventKey.
 const scriptKind = "script"
 
 // treeSet is a registry of route trees. The program uses one, trees; the
@@ -296,8 +297,9 @@ func (s *treeSet) scripts(t *link.Tree) []string {
 	return keys
 }
 
-// unattached returns the names of the procedures, streams, shards and
-// forms of no tree, sorted: the expression tables are left out.
+// unattached returns the names of the procedures, streams, resources,
+// shards, forms and server events of no tree, sorted: the expression
+// tables are left out.
 func (s *treeSet) unattached() []string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

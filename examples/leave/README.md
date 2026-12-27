@@ -45,7 +45,10 @@ leave saves.
   page is fetched, and which offers the kept name.
 - `draft.go`: the procedures that keep the draft and the step and publish
   the note, in memory, and the resources that read them back: the pages read
-  those, so the browser renders them as the server does.
+  those, so the browser renders them as the server does. The example has no
+  accounts: there is one draft, one published note and one kept step for
+  every visitor together, each of 10000 characters at most. An application
+  keeps them per visitor, under the session (`examples/sessions`).
 - `leave_test.go`: the leave handlers' markers, the procedures as the pages
   call them, the note starting from the draft, the steps page offering the
   kept name, and the guard in the translated leave handler.

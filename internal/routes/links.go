@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"go/token"
 	"net/url"
-	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -116,13 +115,8 @@ func (t *tree) checkLinks(routes []*route) *linkSet {
 // function, which would add a route, or a directory parameter.
 func (t *tree) linksPackage(ld *dir) {
 	holds := "directory " + ld.Rel + " holds the typed links (//templstack:links at " + ld.linksWhere + "), so it "
-	for _, f := range t.pages {
-		if f.dir == ld {
-			t.errorAt(f.pos, holds+"cannot hold "+f.describe()+": move it to another directory")
-		}
-	}
-	for _, f := range []*fn{ld.layout, ld.errorPage} {
-		if f != nil {
+	for _, f := range append([]*fn{ld.layout, ld.errorPage}, t.pages...) {
+		if f != nil && f.dir == ld {
 			t.errorAt(f.pos, holds+"cannot hold "+f.describe()+": move it to another directory")
 		}
 	}
@@ -216,26 +210,12 @@ func escapedForm(segments []string) string {
 	return pageForm(segments)
 }
 
-// linkName names the link of f: the directory path in CamelCase, a
-// parameter directory by its parameter's name and a group by nothing, then
-// the function's name with its first letter in upper case.
+// linkName names the link of f: the segments of its directory's URL in
+// CamelCase, so a parameter directory by its parameter's name and a group
+// by nothing, then the function's name with its first letter in upper case.
 func (t *tree) linkName(f *fn) string {
-	var b strings.Builder
-	if f.dir.Rel != "" {
-		prefix := ""
-		for _, elem := range strings.Split(f.dir.Rel, "/") {
-			prefix = path.Join(prefix, elem)
-			d := t.byRel[prefix]
-			switch {
-			case d != nil && d.group:
-			case d != nil && d.param != nil:
-				b.WriteString(camel(d.param.name))
-			default:
-				b.WriteString(camel(elem))
-			}
-		}
-	}
-	return b.String() + camel(f.name)
+	segments, _ := t.dirURL(f.dir.Rel)
+	return camel(strings.Join(segments, "/")) + camel(f.name)
 }
 
 // camel splits s at characters other than letters and digits and joins

@@ -54,12 +54,26 @@ func (h Hidden) Len() int { return h.secret }
 // viaAdd calls a method with a pointer receiver from its body.
 func viaAdd(o Bill) int { return o.Add(1) }
 
+// Stock holds a sized integer: a value of translated code only, which
+// does not travel.
+type Stock struct{ Units int64 }
+
+// Count is a method of Stock.
+func (s Stock) Count() int { return int(s.Units) }
+
+// StockCard embeds Stock: Count is promoted from it.
+type StockCard struct {
+	Stock
+	Name string
+}
+
 var (
 	billp      *Bill
 	stringer   fmt.Stringer
 	labeler    Labeler
 	pointCard  PointerCard
 	hiddenCard HiddenCard
+	stockCard  StockCard
 	boxed      Box[int]
 )
 
@@ -73,6 +87,7 @@ var Methods = []any{
 	func() string { return labeler.Label() },       // want "calling labeler.Label through an interface"
 	func() int { return pointCard.Total() },        // want "calling pointCard.Total, promoted through the embedded pointer *Bill, is not supported"
 	func() int { return hiddenCard.Get() },         // want "calling hiddenCard.Get, promoted from the unexported embedded field inner, is not supported"
+	func() int { return stockCard.Count() },        // want "capturing stockCard.Stock of type rejected.Stock with the field Stock.Units of type int64 is not supported in a reactive expression; use int and convert at the boundary, as int(id)"
 	func() int { return boxed.Get() },              // want "calling method Box.Get of the generic type Box is not supported"
 	func() int { return hidden.Len() },             // want "receiver of Hidden.Len of type rejected.Hidden with the unexported field secret of rejected.Hidden is not supported"
 	func() int { return bill.Rated() },             // want "in method Bill.Rated: using package variable rate is not supported"
@@ -80,3 +95,6 @@ var Methods = []any{
 	func() int { f := bill.Total; return f() },     // want "using method Bill.Total except to call it"
 	func() int { f := Bill.Total; return f(bill) }, // want "using method Bill.Total except to call it"
 }
+
+// PromotedSized is refused where captures travel only (BrowserLocals).
+var PromotedSized = map[string]any{"promotedSized": stockCard.Count()}

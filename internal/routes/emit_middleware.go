@@ -105,6 +105,15 @@ func (e *emitter) chainVar(d *dir) string {
 	return ""
 }
 
+// chainExpr writes the chain that serves d as an argument: its variable, or
+// nil when no middleware serves d; d is nil for what is above the root.
+func (e *emitter) chainExpr(d *dir) string {
+	if v := e.chainVar(d); v != "" {
+		return v
+	}
+	return "nil"
+}
+
 // behind returns what a handler of d is written between to put it behind
 // d's middleware, or two empty strings when no middleware serves d.
 func (e *emitter) behind(d *dir) (start, end string) {
@@ -118,10 +127,7 @@ func (e *emitter) behind(d *dir) (start, end string) {
 // middleware, so that the route's middleware, none included, comes before
 // an answer of the route handler (gen.RouteAnswer).
 func (e *emitter) routeBehind(d *dir) (start, end string) {
-	if start, end = e.behind(d); start != "" {
-		return start, end
-	}
-	return e.support + ".Behind(nil, ", ")"
+	return e.support + ".Behind(" + e.chainExpr(d) + ", ", ")"
 }
 
 // middlewareKey identifies the middleware that serves d, for comparing two
@@ -166,12 +172,7 @@ func (e *emitter) middleware() {
 // package are served behind it too.
 `)
 	for _, d := range e.t.guarded() {
-		args := []string{"nil", strconv.Quote(d.runtimePath())}
-		if d.parent != nil {
-			if v := e.chainVar(d.parent); v != "" {
-				args[0] = v
-			}
-		}
+		args := []string{e.chainExpr(d.parent), strconv.Quote(d.runtimePath())}
 		chain := "Chain"
 		if d.middleware != nil {
 			args = append(args, e.ref(d.middleware))

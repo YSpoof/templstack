@@ -1,10 +1,7 @@
 package blocks_test
 
 import (
-	"bytes"
-	"context"
 	"encoding/json/v2"
-	"net/http/httptest"
 	"testing"
 
 	"github.com/yspoof/templstack/internal/coherence/blocks/view"
@@ -23,29 +20,15 @@ func TestGenericUploadsCoherence(t *testing.T) {
 	}
 	var plan []region
 	for _, address := range formAddresses {
-		rc := &render.Context{Request: httptest.NewRequest("GET", "http://localhost"+address, nil)}
-		ctx := render.With(context.Background(), rc)
-		var b bytes.Buffer
-		if err := view.GenericUploads(true).Render(ctx, &b); err != nil {
-			t.Fatal(err)
-		}
-		found := regions(t, "GenericUploads", b.String(), rc.Token())
+		found := regionsAt(t, "GenericUploads", view.GenericUploads(true), address, string(d))
 		if len(found) == 0 {
-			t.Fatalf("no block in %s", b.String())
+			t.Fatalf("no block at %s", address)
 		}
-		for _, r := range found {
-			r.Table, r.Location = string(d), address
-			plan = append(plan, r)
-		}
+		plan = append(plan, found...)
 	}
 	results := runNode(t, plan)
 	for i, r := range plan {
-		switch got := results[i]; {
-		case got.Error != "":
-			t.Errorf("%s: the block failed in the browser: %s", r.Location, got.Error)
-		case normalized(got.HTML) != normalized(r.Body):
-			t.Errorf("%s:\nserver  %q\nbrowser %q", r.Location, normalized(r.Body), normalized(got.HTML))
-		}
+		sameAsServer(t, r.Location, r, results[i], false)
 	}
 	t.Logf("%d blocks compared", len(plan))
 }

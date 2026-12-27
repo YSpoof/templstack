@@ -209,7 +209,10 @@ templ Shapes() {
 
 // Grid is a list of table rows written without a <tbody>, empty on the
 // server: the rows the browser adds stand in the <tbody> the page's parser
-// gives them, every time.
+// gives them, every time. Its if is always true, on purpose: it reads cells,
+// so the table stands inside the block, on the server too while it has no
+// row, and the block follows each row added (docs/structure.md; the if over
+// tick on /many has the same shape).
 templ Grid() {
 	{{ cells := State(ctx, []string{}) }}
 	<section class="grid">

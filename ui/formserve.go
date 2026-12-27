@@ -1,11 +1,13 @@
 package ui
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"mime"
 	"net/http"
@@ -102,6 +104,10 @@ func screen(rw http.ResponseWriter, r *http.Request) *http.Request {
 		return nil
 	}
 	ctx := context.WithValue(r.Context(), checkedKey{}, f)
+	if kept, ok := r.Body.(*keptBody); ok {
+		// Found again behind a body the page's middleware wrapped.
+		ctx = context.WithValue(ctx, keptKey{}, kept)
+	}
 	if f.refreshes().resources != nil {
 		// The request its riding reads are built from (resourceride.go).
 		ctx = context.WithValue(ctx, formEnteredKey{}, entered(r))
@@ -188,7 +194,36 @@ func findForm(rw http.ResponseWriter, r *http.Request) (*form, bool) {
 		limit = f.limit
 	}
 	r.Body = http.MaxBytesReader(rw, r.Body, limit)
+	if f.limit == 0 && !multipart {
+		r.Body = &keptBody{ReadCloser: r.Body}
+	}
 	return f, true
+}
+
+// keptBody is the bounded body of a URL-encoded submission on its way to
+// the form: it keeps what is read from it, at most the bound, so that the
+// form decodes the body the visitor sent (decodeBody) also when the page's
+// middleware read it first (r.FormValue, r.ParseForm, the bytes), through
+// a reader of its own too: the request's context holds it (keptKey).
+type keptBody struct {
+	io.ReadCloser
+	read []byte
+}
+
+// keptKey is the key of the request context that holds the keptBody of a
+// submission screen passed.
+type keptKey struct{}
+
+// sent returns the body as the visitor sent it: what was read of it, then
+// the rest.
+func (b *keptBody) sent() io.Reader {
+	return io.MultiReader(bytes.NewReader(b.read), b.ReadCloser)
+}
+
+func (b *keptBody) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	b.read = append(b.read, p[:n]...)
+	return n, err
 }
 
 // formBodyType answers 415 to the submission r to f whose body is not of
@@ -225,6 +260,7 @@ var formEndpoint = endpoint{refused: "ui: form submission refused", key: "form"}
 // the page then renders with status 422.
 func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request) templ.Component) (again *http.Request, done bool) {
 	f, checked := r.Context().Value(checkedKey{}).(*form)
+	query := r.URL.Query()
 	named := false
 	if !checked {
 		// Not a page of a route tree, whose POST formPost checked: a
@@ -232,7 +268,7 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 		// not-found handler), renders as before forms, the latter with
 		// its error page. The checks that read no declaration come before
 		// the page function, which namesPage runs.
-		if r.URL.Query().Get(formQuery) == "" {
+		if query.Get(formQuery) == "" {
 			return r, false
 		}
 		if !checkFormRequest(rw, r) {
@@ -247,7 +283,7 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 		named = true
 	}
 	// checkForm set Cache-Control: no-store for every answer from here.
-	name := r.URL.Query().Get(formQuery)
+	name, key := query.Get(formQuery), query.Get(formKeyQuery)
 	// A middleware that parsed a multipart body itself (r.FormValue,
 	// r.ParseMultipartForm) left files the server does not remove for a
 	// request it passed on: they go with this answer, whatever it is.
@@ -264,7 +300,7 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 	if !named && !namesPage(r, page) {
 		return r, false // the 404 page, as for the path's GET
 	}
-	if _, ok := r.URL.Query()[uploadQuery]; ok {
+	if query.Has(uploadQuery) {
 		serveDirect(rw, r, f, name)
 		return nil, true
 	}
@@ -273,10 +309,22 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 	}
 	// The default destination, the page's own URL, is the visitor's: one no
 	// destination can hold is refused before the body is read or the
-	// function runs, as a redirect rule refuses it, unlogged.
+	// function runs, as a redirect rule refuses it, unlogged: 414 for its
+	// length, 400 for one a browser would take to another origin
+	// (leavesOrigin) and for a request line in absolute form without a
+	// path (POST http://host?_form=NAME), which only a page served without
+	// a mux gets. A page without a path otherwise, as behind
+	// http.StripPrefix, is served: its default destination alone is
+	// refused, after the function (answerFormSuccess). The action of a form
+	// on a page whose URL is that long leaves the URL out and says so
+	// (_long): it is answered 414 here too.
 	back := withoutForm(r.URL)
-	if len(back) > render.MaxDestination {
+	if len(back) > render.MaxDestination || query.Has(render.FormLongQuery) {
 		http.Error(rw, "414 URI Too Long", http.StatusRequestURITooLong)
+		return nil, true
+	}
+	if leavesOrigin(back) || r.URL.Path == "" && r.URL.Host != "" {
+		badRequest(rw)
 		return nil, true
 	}
 	values, cleanup, err := decodeBody(r, f)
@@ -286,6 +334,9 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 			cx := &Cx{ctx: r.Context(), request: r, form: true}
 			http.Error(rw, wordProblem(cx, "", render.FormTooLarge, http.StatusRequestEntityTooLarge), http.StatusRequestEntityTooLarge)
 			return nil, true
+		}
+		if errors.Is(err, errBodyRead) {
+			logFailure(r, Failure{Kind: formEndpoint.key, Name: name, Status: http.StatusBadRequest}, bodyReadMessage, "method", r.Method, "path", r.URL.Path, formEndpoint.key, name)
 		}
 		badRequest(rw)
 		return nil, true
@@ -311,7 +362,7 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 		}
 	}
 	in, _ := r.Context().Value(formEnteredKey{}).(*http.Request)
-	openStored(values, f, tokenScope(name, r.URL.Query().Get(formKeyQuery)))
+	openStored(values, f, tokenScope(name, key))
 	if runtime {
 		flashAsEvent(r)
 	}
@@ -380,7 +431,7 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 	if shown.IsValid() {
 		input = shown
 	}
-	outcome := &render.FormOutcome{Name: name, Key: r.URL.Query().Get(formKeyQuery), Input: render.Shown(input, f.fields), Errors: errs}
+	outcome := &render.FormOutcome{Name: name, Key: key, Input: render.Shown(input, f.fields), Errors: errs}
 	// The controls show what was sent (Field); after an Again, the value
 	// of each field sent, zero included.
 	if !shown.IsValid() {
@@ -482,8 +533,8 @@ func answerFormSuccess(rw http.ResponseWriter, r *http.Request, to string, runti
 	rw.WriteHeader(http.StatusSeeOther)
 }
 
-// withoutForm returns the path and query of u without its _form
-// parameters, the rest kept as written but for what the destination rule
+// withoutForm returns the path and query of u without the framework's
+// parameters (render.WithoutFormQuery), the rest kept as written but for what the destination rule
 // refuses, percent-encoded as escapeQuery does: a browser sends a
 // backslash of the query raw.
 func withoutForm(u *url.URL) string {
@@ -493,6 +544,23 @@ func withoutForm(u *url.URL) string {
 		out += "?" + escapeQuery(strings.Join(kept, "&"))
 	}
 	return out
+}
+
+// leavesOrigin reports whether a browser given to, a page's own path and
+// query, as a destination would leave the page's origin: it starts with
+// two slashes, a backslash counting as one (a handler without a mux does
+// not clean the path), or is an absolute http or https URL, as the
+// destination rule reads one (a handler that rewrote the path), which an
+// origin AllowRedirect admitted would let out. An empty or relative path
+// stays on the origin, one with a colon too: as a default destination the
+// rule refuses it after the function, as any other it refuses.
+func leavesOrigin(to string) bool {
+	slash := func(i int) bool { return len(to) > i && (to[i] == '/' || to[i] == '\\') }
+	if slash(0) {
+		return slash(1)
+	}
+	form, _ := render.RedirectForm(to)
+	return form == render.Absolute
 }
 
 // formStatus is the status of a page render that shows the failed

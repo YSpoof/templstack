@@ -1,7 +1,10 @@
 package ui
 
 import (
+	"bufio"
+	"errors"
 	"fmt"
+	"io"
 	"mime"
 	"net/http"
 
@@ -134,10 +137,15 @@ func multipartBoundary(r *http.Request) (string, bool) {
 // bounded by the form's limit, as its content type, which formBodyType
 // checked, says. A multipart body a middleware parsed already
 // (r.MultipartForm) is decoded from that parse, by the same rules; serveForm
-// removes its files. cleanup removes what the decoding stored.
+// removes its files. A URL-encoded body is decoded as sent (sentBody).
+// cleanup removes what the decoding stored.
 func decodeBody(r *http.Request, f *form) (values render.FormValues, cleanup func(), err error) {
 	if f.limit == 0 {
-		values, err = render.DecodeForm(r.Body, f.typ, f.fields)
+		body, err := sentBody(r)
+		if err != nil {
+			return render.FormValues{}, nil, err
+		}
+		values, err = render.DecodeForm(body, f.typ, f.fields)
 		return values, func() {}, err
 	}
 	if r.MultipartForm != nil {
@@ -147,6 +155,47 @@ func decodeBody(r *http.Request, f *form) (values render.FormValues, cleanup fun
 	boundary, _ := multipartBoundary(r)
 	return render.DecodeMultipart(r.Body, boundary, f.typ, f.fields)
 }
+
+// sentBody returns the URL-encoded body of r to decode, whole, as the
+// visitor sent it: the body as it is (keptBody: what the page's middleware
+// read of it, then the rest); when the middleware left another reader in
+// its place, that reader, which may bound the body or give other bytes on
+// purpose (one that decompresses), unless it reads empty: then it was read
+// to its end, and the body is what the framework kept, the bytes the
+// visitor sent, which the form's rules decode or refuse. One that reads
+// empty while the request declares a length or r.PostForm holds pairs was
+// read by a handler before the page, which the framework did not see:
+// errBodyRead. A parse may leave r.PostForm empty (no valid pair), so the
+// length tells; a body of unknown length (chunked) read without a parse
+// cannot be told from an empty one, and is one. It is never decoded from
+// r.PostForm: net/http drops a malformed pair there, which the form refuses.
+func sentBody(r *http.Request) (io.Reader, error) {
+	kept, unwrapped := r.Body.(*keptBody)
+	body := bufio.NewReader(r.Body)
+	if unwrapped {
+		body = bufio.NewReader(kept.sent())
+	}
+	_, err := body.Peek(1)
+	if behind, ok := r.Context().Value(keptKey{}).(*keptBody); ok && !unwrapped && err == io.EOF {
+		body = bufio.NewReader(behind.sent())
+		_, err = body.Peek(1)
+	}
+	switch {
+	case err == io.EOF && (r.ContentLength > 0 || len(r.PostForm) > 0):
+		return nil, errBodyRead
+	case err != nil && err != io.EOF:
+		return nil, err // the reader's own, as the body's bound
+	}
+	return body, nil
+}
+
+// errBodyRead is sentBody's error for a URL-encoded body a handler before
+// the page read (r.FormValue, r.ParseForm, the bytes): serveForm answers 400 and logs
+// bodyReadMessage, the application's mistake.
+var errBodyRead = errors.New("the body was read before the page")
+
+const bodyReadMessage = "ui: a handler before the page read the form's body, so the submission is refused: the page must get the body unread: " +
+	"serve the page through the route tree, whose middleware may read the body, or do not read it (r.FormValue, r.ParseForm) before the page"
 
 // removeParsed returns next, a middleware with what it wraps, followed by
 // the removal of the temporary files of a multipart body parsed on the

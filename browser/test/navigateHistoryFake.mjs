@@ -263,6 +263,11 @@ export const hover = async (doc, id) => {
   doc.dispatchEvent({ type: "pointerover", target: doc.getElementById(id) });
   await sleep(150);
 };
+/**
+ * press sends the pointerdown of a primary press on the element id: a
+ * mouse's unless fields say otherwise.
+ */
+export const press = (doc, id, fields = {}) => doc.dispatchEvent({ type: "pointerdown", target: doc.getElementById(id), button: 0, pointerType: "mouse", ...fields });
 export const paths = (requests) => requests.map((r) => new URL(r.url).pathname);
 export const listed = ["/a", "/b", "/c", "/docs/b"];
 

@@ -26,7 +26,8 @@ const Entry = "styles/app.css"
 // accepted only when its SHA-256 equals a pinned one or
 // TEMPLSTACK_TAILWIND_SHA256. Otherwise it is the pinned release for the
 // platform in the user cache, downloaded and verified first when it is not
-// there; a line on stderr announces the download.
+// there; a line on stderr announces the download. The path has the links
+// of the cache directory resolved (ensureFile).
 func Tailwind(ctx context.Context, stderr io.Writer) (string, error) {
 	if name := os.Getenv("TEMPLSTACK_TAILWIND"); name != "" {
 		return installed(name)
@@ -41,8 +42,7 @@ func Tailwind(ctx context.Context, stderr io.Writer) (string, error) {
 		return "", fmt.Errorf("tailwindcss: %w; set TEMPLSTACK_TAILWIND to an installed tailwindcss", err)
 	}
 	dir := filepath.Join(cache, "templstack", "tailwindcss-"+r.Version)
-	path := filepath.Join(dir, asset)
-	err = ensureFile(ctx, path, r.url(asset), r.Sums[asset], maxCompiler, func() {
+	path, err := ensureFile(ctx, filepath.Join(dir, asset), r.url(asset), r.Sums[asset], maxCompiler, func() {
 		fmt.Fprintf(stderr, "templstack: downloading tailwindcss %s (%s) into %s\n", r.Version, asset, dir)
 	})
 	if err != nil {

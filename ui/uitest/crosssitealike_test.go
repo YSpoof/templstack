@@ -13,12 +13,9 @@ import (
 	"github.com/yspoof/templstack/ui/uitest/internal/slashed"
 )
 
-// wholeAnswer returns the status, every header but Date and the body of
-// rw, as one text to compare.
+// wholeAnswer is answerText of what rw recorded.
 func wholeAnswer(rw *httptest.ResponseRecorder) string {
-	h := rw.Header().Clone()
-	h.Del("Date")
-	return fmt.Sprintf("%d %v %q", rw.Code, h, rw.Body)
+	return answerText(&Answer{Status: rw.Code, Header: rw.Header(), Body: rw.Body.String()})
 }
 
 // unsafeMethods are the methods of the tables below: every unsafe method a

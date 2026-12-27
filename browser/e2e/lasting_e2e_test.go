@@ -52,7 +52,7 @@ var lastingPage = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><t
 	`<script src="/e2e/recorder.js"></script>` +
 	`<script type="module" src="` + ui.AssetsPath + `runtime.js" data-templstack-token="` + pageToken + `" data-templstack-build="lasting1"></script></head>` +
 	`<body>` +
-	`<p id="feed"` + optionsMarkerOf(lastingKey, "0", "t", "visible/once", `[[0,"t",""],`+lastingEntry+`]`) + `>` +
+	`<p id="feed"` + markerOf(lastingKey, "0", "t", "visible/once", `[[0,"t",""],`+lastingEntry+`]`) + `>` +
 	`<span id="rows"><!--ts$ ` + pageToken + ` ` + lastingKey + `.1 [[0,"t",""]]--><!--/ts$ ` + pageToken + `--></span>` +
 	`<span id="failed"><!--ts$ ` + pageToken + ` ` + lastingKey + `.2 [` + lastingEntry + `]--><!--/ts$ ` + pageToken + `--></span></p>` +
 	`<script type="module" src="/e2e/lasting.js"></script></body></html>`

@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import { reactive, start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument, on, testToken } from "./fakeDom.mjs";
 import { settle } from "./taskEnd.mjs";
+import { isCall, isShard } from "./fakeNet.mjs";
 
 const table = {
   e: [
@@ -75,8 +76,6 @@ test("a layer over a debounced change undone inside the debounce ends when it is
   assert.equal(p.requests.length, 2, "nothing sent");
 });
 
-const isShard = (r) => new URL(r.url).pathname.startsWith("/_templstack/shard/");
-const isCall = (r) => new URL(r.url).pathname.startsWith("/_templstack/call/");
 const save = ["todos.save", "overlap", ["search"]];
 
 /**

@@ -3,7 +3,7 @@
 // writes the signal's state into its attributes, so after a submission
 // they hold what was sent. After a 422 in place the runtime empties the
 // control instead of giving it its defaults back; its signal follows, and
-// the next render writes the empty state (form.js restoreSensitive).
+// the next render writes the empty state (formSensitive.js restoreSensitive).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";

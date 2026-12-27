@@ -20,8 +20,9 @@ var (
 	// SignalOf reports whether c is a signal, and its identity and value.
 	SignalOf = func(c any) (id ID, value any, ok bool) { return ID{}, nil, false }
 	// BindingOf returns the binding member of signal c's entries (URL
-	// state: ["q", KEY, INITIAL]; a snapshot: ["s", KEY]; a storage signal:
-	// ["l", KEY] or ["t", KEY]), or nil.
+	// state: ["q", KEY, INITIAL], then its words flag, shared and render; a
+	// snapshot: ["s", KEY], then shared for a handle's; a storage signal:
+	// ["l", KEY], ["t", KEY] or ["m", KEY]), or nil.
 	BindingOf = func(c any) []any { return nil }
 	// ProcOf reports whether c is a procedure, and its name.
 	ProcOf = func(c any) (name string, ok bool) { return "", false }
@@ -196,13 +197,7 @@ func (w writer) entry(c any) (any, error) {
 		return entry, err
 	}
 	if id, value, ok := SignalOf(c); ok {
-		full := func() (any, error) {
-			entry, err := w.signal("signal", id, value)
-			if binding := BindingOf(c); err == nil && binding != nil {
-				entry = append(entry.([]any), binding)
-			}
-			return entry, err
-		}
+		full := func() (any, error) { return w.bound(c, id, value) }
 		if t := w.rc.recording(); t != nil {
 			return t.recordSignal(id, full, w.rc.opaque == 0)
 		}
@@ -269,6 +264,17 @@ func (w writer) signal(kind string, id ID, value any) (any, error) {
 	return []any{id.Wire(), d, encoded}, nil
 }
 
+// bound returns the entry of the signal c, of identity id, holding value:
+// [id, TYPE, value], and its binding (BindingOf) as a fourth member when it
+// has one.
+func (w writer) bound(c any, id ID, value any) (any, error) {
+	entry, err := w.signal("signal", id, value)
+	if binding := BindingOf(c); err == nil && binding != nil {
+		entry = append(entry.([]any), binding)
+	}
+	return entry, err
+}
+
 // ScalarEntry returns the payload entry of a scalar and its type code.
 // Numbers become strings: JSON numbers lose 64-bit integers and have no NaN.
 func ScalarEntry(v reflect.Value) (entry any, code string, ok bool) {
@@ -294,5 +300,5 @@ func FloatEntry(f float64) string {
 	if f == 0 && math.Signbit(f) {
 		return "-0" // the text form writes 0, which loses the sign
 	}
-	return floatText(f, 64)
+	return floatText(f)
 }

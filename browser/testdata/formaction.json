@@ -1,5 +1,5 @@
 {
- "about": "The action of a form, as the server's FormAction (internal/render/form.go) writes it and the browser's formAction (browser/formAction.js) builds it: target is the request target the browser sends for its address (location.pathname and location.search), a fragment after # included, which neither side sends; raw marks a target no browser sends, which the server can still get; fixed marks a target that is the action a form declares (ui.Action), from which both sides write its action on every page. Read by internal/render/formaction_test.go and browser/test/formAction.test.mjs.",
+ "about": "The action of a form, as the server's FormAction (internal/render/form.go) writes it and the browser's formAction (browser/formAction.js) builds it: target is the request target the browser sends for its address (location.pathname and location.search), a fragment after # included, which neither side sends; raw marks a target no browser sends, which the server can still get; fixed marks a target that is the action a form declares (ui.Action), from which both sides write its action on every page; fill is the number of letters a that each {fill} of target and action stands for. Read by internal/render/formaction_test.go and browser/test/formAction.test.mjs.",
  "cases": [
   {"target": "/posts", "name": "contact", "key": "", "action": "/posts?_form=contact"},
   {"target": "/", "name": "contact", "key": "", "action": "/?_form=contact"},
@@ -42,6 +42,27 @@
   {"target": "/a/b?x=1&y", "name": "f", "key": "7 8", "action": "/a/b?x=1&y&_form=f&_key=7+8", "fixed": true},
   {"target": "/caf%C3%A9/", "name": "f", "key": "", "action": "/caf%C3%A9/?_form=f", "fixed": true},
   {"target": "/p?", "name": "f", "key": "", "action": "/p?_form=f", "fixed": true, "raw": true, "why": "an empty query declared"},
-  {"target": "/q?a='b\"c", "name": "f", "key": "", "action": "/q?a='b\"c&_form=f", "fixed": true, "raw": true, "why": "quotes declared in the query stay as written; the attribute escapes them (formrender.json)"}
+  {"target": "/q?a='b\"c", "name": "f", "key": "", "action": "/q?a='b\"c&_form=f", "fixed": true, "raw": true, "why": "quotes declared in the query stay as written; the attribute escapes them (formrender.json)"},
+  {"target": "/p?q={fill}", "name": "f", "key": "", "action": "/p?q={fill}&_form=f", "fill": 4090, "why": "an address of 4095 bytes"},
+  {"target": "/p?q={fill}", "name": "f", "key": "", "action": "/p?q={fill}&_form=f", "fill": 4091, "why": "4096 bytes, the limit; the form's own pairs are not counted"},
+  {"target": "/p?q={fill}", "name": "f", "key": "", "action": "?_long=1&_form=f", "fill": 4092, "why": "4097 bytes: a submission to it is answered 414, and so is one to this action, by its _long"},
+  {"target": "/p?q={fill}", "name": "f", "key": "k 1", "action": "/p?q={fill}&_form=f&_key=k+1", "fill": 4091},
+  {"target": "/p?q={fill}", "name": "f", "key": "k 1", "action": "?_long=1&_form=f&_key=k+1", "fill": 4092},
+  {"target": "/{fill}", "name": "f", "key": "", "action": "/{fill}?_form=f", "fill": 4095, "fixed": true, "why": "a path alone at the limit, which a declared action never passes"},
+  {"target": "/{fill}", "name": "f", "key": "", "action": "?_long=1&_form=f", "fill": 4096, "why": "a path alone over the limit"},
+  {"target": "/|{fill}", "name": "f", "key": "", "action": "/%7C{fill}?_form=f", "fill": 4092, "why": "the path counts as escaped again"},
+  {"target": "/|{fill}", "name": "f", "key": "", "action": "?_long=1&_form=f", "fill": 4093},
+  {"target": "/p?_form=old&q={fill}&_key=9", "name": "f", "key": "", "action": "/p?q={fill}&_form=f", "fill": 4091, "why": "an existing _form and _key do not count"},
+  {"target": "/p?_form={fill}&x=1&_key={fill}", "name": "f", "key": "2", "action": "/p?x=1&_form=f&_key=2", "fill": 5000},
+  {"target": "/p?q=\\{fill}", "name": "f", "key": "", "action": "/p?q=\\{fill}&_form=f", "fill": 4088, "why": "a backslash, which a browser sends raw in a query, counts as %5C"},
+  {"target": "/p?q=\\{fill}", "name": "f", "key": "", "action": "?_long=1&_form=f", "fill": 4089},
+  {"target": "/p?q=é{fill}", "name": "f", "key": "", "action": "/p?q=é{fill}&_form=f", "fill": 4085, "raw": true, "why": "each byte of its UTF-8 counts as %XX"},
+  {"target": "/p?q=é{fill}", "name": "f", "key": "", "action": "?_long=1&_form=f", "fill": 4086, "raw": true},
+  {"target": "/p?&&&q={fill}&&&", "name": "f", "key": "", "action": "/p?q={fill}&_form=f", "fill": 4091, "why": "empty pairs do not count"},
+  {"target": "/p?&&&q={fill}&&&", "name": "f", "key": "", "action": "?_long=1&_form=f", "fill": 4092},
+  {"target": "/p?%5Fform=x&q={fill}", "name": "f", "key": "", "action": "/p?q={fill}&_form=f", "fill": 4091, "why": "a reserved name written escaped goes, and does not count"},
+  {"target": "/p?%5Fform=x&q={fill}", "name": "f", "key": "", "action": "?_long=1&_form=f", "fill": 4092},
+  {"target": "/p?_formx=1&_keys=2&_longer=3", "name": "f", "key": "", "action": "/p?_formx=1&_keys=2&_longer=3&_form=f", "why": "a name that only starts as a reserved one stays"},
+  {"target": "/p?_long=1&x=1&%5Flong&_long=", "name": "f", "key": "", "action": "/p?x=1&_form=f", "why": "_long is the framework's, as _form and _key are"}
  ]
 }

@@ -481,5 +481,5 @@ func TestLiveServeSlowChainCounts(t *testing.T) {
 	}
 	cancel()
 	// The slow connection ends before the count is put back.
-	waitFor(t, 5*time.Second, "the slow connection ended", func() bool { return countedConns() == liveMaxConns-1 })
+	waitFor(t, 5*time.Second, "the slow connection ended", func() bool { return liveConns() == liveMaxConns-1 })
 }

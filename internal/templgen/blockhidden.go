@@ -72,15 +72,17 @@ func (r *rewriter) foreignState(call *ast.CallExpr) bool {
 
 // hiddenKey returns the JavaScript of the key of a row of body for a State
 // that may run hidden in it: the row's (rowKey), or that of the component the
-// row gives to ui.NotFound; "" when it has none, or one that reads a variable
-// declared later, among rest, or that the generator cannot express, which
-// stops no block for a State it only may hold.
-func (bb *blockBuilder) hiddenKey(body, rest []parser.Node) string {
+// row gives to ui.NotFound; "" when it has none, or one that the generator
+// cannot express, which stops no block for a State it only may hold. No key
+// it tries reads a variable declared after the row's first State (keyReads):
+// a row that declares one has stopped the loop that found it no key
+// (forStatement).
+func (bb *blockBuilder) hiddenKey(body []parser.Node) string {
 	key := bb.rowKey(body)
 	if key == nil {
 		key = bb.valueKey(body)
 	}
-	if key == nil || bb.stop != nil || bb.keyReads(body, rest) {
+	if key == nil || bb.stop != nil {
 		return ""
 	}
 	cycle := bb.cycle

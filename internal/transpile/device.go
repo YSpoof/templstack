@@ -138,6 +138,9 @@ func (t *translator) millis(d ast.Expr, what, example string, least, most time.D
 		t.fail(d.Pos(), what+" has to be a constant, such as "+example)
 		return "", false
 	}
+	if !t.sameEverywhere(d) {
+		return "", false
+	}
 	ns, _ := constant.Int64Val(constant.ToInt(v))
 	if delay := time.Duration(ns); delay%time.Millisecond != 0 || delay < least || delay > most {
 		t.fail(d.Pos(), what+" is a whole number of milliseconds from "+bounds+", not "+delay.String())

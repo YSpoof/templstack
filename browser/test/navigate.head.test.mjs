@@ -4,8 +4,7 @@
 // that changes there was copied, not taken from a region.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { swapPage } from "../navigate.js";
-import { headMarker } from "../navigatePage.js";
+import { headMarker, swapPage } from "../navigateSwap.js";
 import { comment, h, makeDocument, serialize } from "./fakeDom.mjs";
 
 const shown = "AAAAAAAAAAAAAAAAAAAAAAAAAA";

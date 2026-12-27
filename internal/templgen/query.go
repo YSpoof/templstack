@@ -91,11 +91,10 @@ func (r *rewriter) handleChecks(h *storedHandle, call *ast.CallExpr, inShard boo
 // SessionStorage, Memory) by the storage key rule when it is a constant; any other
 // key is checked at render (refine-storage-signals).
 func (r *rewriter) storageKey(key ast.Expr, name string) {
-	tv := r.pkg.Info.Types[key]
-	if tv.Value == nil || tv.Value.Kind() != constant.String {
+	k, ok := r.constString(key)
+	if !ok {
 		return
 	}
-	k := constant.StringVal(tv.Value)
 	if msg := storageKeyError("the key "+strconv.Quote(k)+" of "+name, k); msg != "" {
 		r.errorAt(key.Pos(), msg)
 	}

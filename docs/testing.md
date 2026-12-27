@@ -86,13 +86,19 @@ limit.
 | 204 with the destination (`Redirect()`): `Navigate`, `Submit` with `InPlace()`, `Call`, `ViewNavigate` | a navigation in place | `Navigate` |
 
 A relative `Location` is resolved against the request's URL, its fragment is
-dropped and the path and query go as written. `FollowFrom(from, a)` is the
+dropped, the path goes as written and the query percent-encoded where a browser
+encodes it (a space, the quotes, `<`, `>`, a byte outside ASCII). It is read as
+a browser reads it: white space around it and tabs and line breaks inside it
+dropped, a backslash before the query a slash, a run of slashes where the host
+starts two. So `/\host` and `///host` name another host, as `//host` does, and
+fail the test as the open redirects they are. `FollowFrom(from, a)` is the
 runtime's redirect as `NavigateFrom(from, …)` sends it, with the head digest of
 the page `from` on screen. It fails the test for a document redirect, which
 loads a new document and leaves no page on screen: use `Follow`.
 
 `Follow` fails the test for a nil answer, one that is no redirect, an address
-of another origin, a destination the runtime refuses (relative, or `//`), and
+of another origin or whose host is empty (`///`), a destination the runtime
+refuses (relative, `//`, a backslash, a byte outside printable ASCII), and
 a 307 or 308 of a request that was not a `GET`, which a browser repeats with
 its body: send that with `Do`.
 
@@ -109,7 +115,13 @@ written by hand at `/_templstack/runtime.js`), the `modulepreload` links of
 `ui.Scripts()`, whose URLs change with every framework version, and the
 stylesheet's link element. Nothing else changes, so a test can compare exact
 markup, also after a framework upgrade. A marker without the token, such as one in visitor data, stays, as
-the browser ignores it. A test that checks a framework attribute reads `Body`.
+the browser ignores it. The token is the one the page's runtime script elements
+announce: every `<script>`, however written, whose `src` is the URL of a runtime
+that a `type="module"` element of the page loads, so a planted one counts too.
+When they disagree, or one announces none, the page has no token, as the browser
+binds nothing: `Shard` finds no placement, and `Clean()` drops every marker. A test that checks a framework attribute reads `Body`,
+and so does one that checks that a value does not leak: the signal table, which
+holds the values the page's expressions capture, is gone from `Clean()`.
 
 ## Comparing two answers
 
@@ -238,6 +250,14 @@ and `Sec-Fetch-Site`: see Forged requests):
 | `Call`, `Stream`, `Refresh` | `POST`, `Sec-Fetch-Site: same-origin`, `Origin: https://localhost`, `X-Templstack-Request: 1`, a JSON body |
 | `Submit` | `POST`, `Sec-Fetch-Site: same-origin`, `Origin: https://localhost`, the form's body |
 | `Submit` with `InPlace()` | the same and `X-Templstack-Request: 1` |
+| `Submit` with `InPlaceValues()` | the same and `X-Templstack-Values: 1` |
+
+`Submit` with `InPlaceValues()` is `InPlace()` from a page that renders forms
+in the browser: it also sends `X-Templstack-Values: 1`, and `SentBack()`
+returns the texts the 422 gives back, so a test can assert that a secret is
+not among them (it fails the test for an answer that carries none). Name in
+`InPlaceValues("Pin")` a password input that only the browser knows, such as
+one in raw HTML.
 
 A browser's runtime also sends `X-Templstack-Page`, the build of its page.
 The helpers but `ViewNavigate` never do: in one process the build is always
@@ -271,8 +291,10 @@ func TestMembers(t *testing.T) {
 }
 ```
 
-`c.With(t)` returns a client that reports to the subtest's `t`, shares the
-handler and the cookies of `c` and starts with a copy of its `Header`. Its
+`c.With(t)` returns a client that is `c` but for the `t` it reports to, the
+subtest's: it shares the handler, the origin and the cookies of `c`, stays the
+page of `From` and past the guards of `PastGuards`, and starts with copies of
+its `Header` and of the lists of `Showing` and `ShowingResources`. Its
 answers report to that `t` too, so a parallel subtest never fails its parent
 from its own goroutine. The clients share one cookie jar, safe for
 concurrent use; set `c.Header` before parallel subtests start, and change
@@ -360,9 +382,11 @@ refusal seen this way comes from the endpoint's origin check alone: the
 forged request carries the visitor's cookies, `SameSite` ones included,
 which a browser would leave out, and the runtime's `X-Templstack-Request`,
 which a browser sends to another origin only after a CORS preflight. A host
-under `.localhost` that is a subdomain of the client's, or the reverse,
-fails the test: whether it is the same site depends on the browser's list
-of public suffixes.
+under `.localhost` that shares its last two labels with the client's (a
+subdomain, the reverse, or a sibling: `a.app.localhost` and `b.app.localhost`)
+fails the test when the scheme is the same: whether it is the same site depends
+on the browser's list of public suffixes. Another scheme is `cross-site`,
+whatever the names.
 
 ## Procedures, streams, shards, resources, forms and time limits
 

@@ -227,7 +227,14 @@ The destination loads as a document when the network fails, the response is not
 HTML, its body holds a `noscript` (parsed with scripting off, as navigation
 parses, its content would be markup that a load reads as text; a `noscript` in
 the head is removed from the text first; `templstack generate` warns at a
-`noscript` outside `head`), or it answers with an HTTP redirect (never followed: the target might be
+`noscript` outside `head`), its body, or its page region when that alone is
+replaced, declares a shadow root (`<template shadowrootmode>`), which only a
+document's own parser attaches (a page its view renders is checked the same way
+and then goes through the server; only computed HTML of `templ.Raw` can bring one there, as a
+`<template shadowrootmode>` in the markup or in constant HTML keeps a page from having a view,
+`docs/structurebodies.md`; an `ssr=false` page is exempt, since the
+browser renders its load too, and no shadow root is attached there), or it
+answers with an HTTP redirect (never followed: the target might be
 an endpoint that must run once; a page's own redirect is the 204 answer
 described under Redirects, which is followed). An HTML response with an error status, such as the
 error page, is shown in place. That holds for any status of a rendered page:

@@ -64,8 +64,17 @@ for a name, `examples/form_rows` bounds its rows and amounts [`ui/cookie.go`,
   made").
 - The destination after success without `cx.Redirect` is the page's own URL,
   which the visitor wrote: its query is escaped as a redirect rule escapes
-  one, and a URL that no destination can hold (over 4096 bytes) is a 414
-  before the function runs, not logged.
+  one. A URL over 4096 bytes, which no destination can hold, is a 414, and
+  one that names another origin (a path that starts with two slashes or is an
+  absolute `http` or `https` URL, a request line in absolute form without a
+  path) a 400, both before the function runs, not logged.
+- A URL-encoded body is never decoded from `r.PostForm`, where net/http drops a
+  malformed pair. Your job: a wrapper before the page must not read the body,
+  and a middleware that puts a reader of its own in the body's place reads that
+  to the end or not at all. A body only partly read there is decoded from what
+  is left, with no 400 and nothing logged for the fields that are missing; one a
+  wrapper read to the end is a logged 400, but for a chunked one read without a
+  parse, which counts as empty (`docs/forms.md`, "Where a form posts").
 - The function runs for anyone who can load the page: it validates and checks
   that the visitor may do what it asks. A guard written in a layout
   (`ui.Redirect`, `ui.Fail`) does not cover it; the middleware of the form's
@@ -119,8 +128,8 @@ for a name, `examples/form_rows` bounds its rows and amounts [`ui/cookie.go`,
   twice keeps its own key.
 - Every answer is `Cache-Control: no-store`; a 5xx drops the function's
   cookies, a 422 keeps them.
-- Uploads: a file's name is the visitor's, never a path, and megabytes long
-  unless the function checks its length; its type; what a request keeps in
+- Uploads: a file's name is the visitor's, never a path, at most 255 bytes (a
+  longer one is a 400 before the function); its type; what a request keeps in
   memory and on disk: `docs/formuploads.md`, "Uploads and security".
 - Direct uploads (`ui.Direct`, `docs/directuploads.md`): the runtime makes
   its first cross-origin requests, PUTs of the files' parts, only to URLs a
@@ -130,13 +139,13 @@ for a name, `examples/form_rows` bounds its rows and amounts [`ui/cookie.go`,
   information or a fragment, and the runtime an answer reached by a
   redirect. The hooks need `X-Templstack-Request: 1` and JSON, as a
   procedure, behind the form's checks and the page's middleware; 1 MiB per
-  request. The file's name, type and size are the visitor's claim: check
-  the real size in `Complete`. The application's reference is sealed (HMAC
-  under a key derived from `ui.Secret`, bound to the form, its instance,
-  the field and the kind of token, 24 hours), so the function receives only
-  references a `Complete` accepted. A stored token is a bearer value for 24
-  hours: whoever holds it can submit it to this form, repeatedly. Record
-  the visitor at `Begin`; in the function accept only their references,
-  each attached once. Put a form with `Direct` behind authentication or a
-  rate limit: anyone who can load the page can create uploads at the
-  store. The bucket's CORS must expose the collected header.
+  request. The application's reference is sealed (HMAC under a key derived
+  from `ui.Secret`, bound to the form, its instance, the field and the kind
+  of token, 24 hours), so the function receives only references a
+  `Complete` accepted. A stored token is a bearer value for 24 hours:
+  whoever holds it can submit it to this form, repeatedly. Record the
+  visitor at `Begin`; in the function accept only their references, each
+  attached once. Put a form with `Direct` behind authentication or a rate
+  limit: anyone who can load the page can create uploads at the store. What
+  else stays yours (the real size, name and type, the bucket's CORS):
+  `docs/directuploads.md`, "What the application does itself".

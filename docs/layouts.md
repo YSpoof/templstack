@@ -376,6 +376,7 @@ layout is replaced. When they run:
 | Navigation | Region's guards | Layouts' guards and leave work |
 | --- | --- | --- |
 | link, GET form, `ui.Go`, `ui.Replace` | first, before the fetch | once the answer shows a body swap, or before a fallback to a document load (an HTTP redirect, another head, another build, a network failure) |
+| `ui.Go`, `ui.Replace` to an address that loads as a document (no page of the tree, the address on screen without its fragment) | first, before the load | asked with the region's, before the load; no leave work, as the document goes away |
 | back, forward (Navigation API) | first, when the browser makes the event cancelable | asked first too: the browser cannot wait for the answer to decide; leave work once a body swap is known |
 | back, forward (History driver) | never asked, as before | never asked; leave work once a body swap is known |
 | redirect of a procedure, a shard or a form | never asked | never asked; leave work once a body swap is known |
@@ -401,7 +402,7 @@ sitemap or plain text from a `//templstack:handler GET` in the tree, or an
 Compared with every navigation replacing the body: layout signals keep their
 values within a frame; a layout's `on.Mount`, `on.Leave` and `ConfirmLeave`
 run only when the layout is replaced; a layout's guard may ask after the
-answer arrived rather than before the fetch; the page's signals and shards
+answer of a navigation in place arrived rather than before the fetch; the page's signals and shards
 are `"0:N"` and `0.N` in the rendered HTML (`docs/shards.md`); a support
 package of its own provides `PageRegion` (`docs/routing.md`).
 

@@ -65,11 +65,7 @@ func (c *command) explainAll(w io.Writer, asJSON bool) {
 		for _, p := range tree.Pages {
 			page := explainedPage{c.rel(tree.Root), p.Pattern, p.Component, pageVerdict(p, verdicts), p.Reason, c.pageStops(p, verdicts), c.renderKeys(p.Component)}
 			r.count(p, page.Verdict)
-			classes := map[string]bool{}
-			for _, s := range page.Stops {
-				classes[s.Class] = true
-			}
-			for class := range classes {
+			for _, class := range stopClasses(page.Stops) {
 				pages[class]++
 			}
 			if asJSON {

@@ -6,18 +6,7 @@ import assert from "node:assert/strict";
 import { h } from "./fakeDom.mjs";
 import { origin, settle, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { setup as setupApi } from "./navigateApiFake.mjs";
-
-// FormData stands for the browser's: the name and value attributes of the
-// form's inputs, then the submitter's.
-class FormData {
-  constructor(form, submitter) {
-    this.entries = form.querySelectorAll("input[name]").map((input) => [input.getAttribute("name"), input.getAttribute("value") ?? ""]);
-    if (submitter?.hasAttribute("name")) this.entries.push([submitter.getAttribute("name"), submitter.getAttribute("value") ?? ""]);
-  }
-  [Symbol.iterator]() {
-    return this.entries[Symbol.iterator]();
-  }
-}
+import { FormData } from "./formDataFake.mjs";
 
 // searchForm adds <form ATTRS><input name=q value="a b"><button
 // SUBMITTER></form> to the page on screen and returns submit(), which

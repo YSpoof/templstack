@@ -15,8 +15,48 @@ its own is behind the chain of the nearest registered package above it by
 import path, decided at run time: one the generator did not see (its only file
 is for another system or behind a build tag, its directory is one the walk
 skips, a nested module) is behind its directory's guard all the same
-[`ui/middlewareunseen_test.go`]. It sees a path only in its canonical spelling:
-any other is redirected before the first middleware (`docs/routing.md`,
+[`ui/middlewareunseen_test.go`]; the generator copies none of its markup into
+the code of a page outside the guard.
+
+Only that nearest chain runs: the chains of two route trees are never joined. A
+tree can stand inside another's directory where the outer tree's walk does not
+go (`admin/_tool`, a nested module). Once a directory of the inner tree has
+middleware, the procedures, streams, shards, resources, forms and code modules
+of the packages at or below it run the inner tree's chain and never `admin`'s.
+Those of an inner package without one take `admin`'s, and only in a program that
+holds the outer tree's handler too, which registers it. The inner tree's pages
+and endpoints never run `admin`'s [`ui/middleware.go`: `chainFor`]. Your job:
+repeat the guard at the root of the inner tree, with a marked function that
+calls `admin`'s (`docs/middleware.md`).
+The generator is stricter, but only about what it copies: it counts the
+middleware of every route tree rooted at or above a package's directory within
+its module, so a block or a view that one of them does not guard never holds the
+markup of the package's components; it stays on the server, also while one of
+those trees does not generate. That keeps markup out of public code and guards
+no request [`internal/templgen/guards.go`, `internal/templgen/toolguard_test.go`].
+
+In a route tree, a `middleware` or `attach` mark in a Go file the generating
+build leaves out (a build tag, another system or architecture, cgo off) or in a
+symbolic link is an error of generation, wherever it stands in the file, and so
+is a `server` mark above its package clause, unless a file of the directory that
+is read has one there too: the build that compiles the file would serve the
+directory unguarded, or its pages' code to everyone. A middleware is accepted
+only when a file of the same directory that the generator reads marks a function
+of the same name with the same words (`guard_prod.go`, `guard_dev.go`); an
+attach mark never is
+[`internal/templgen/excludedguard_test.go`]. Your job: what each function
+of the pair does. One that only calls `next` is accepted, and guards nothing in
+the builds that compile it.
+
+These misspellings of the mark are errors of generation, in such a file too:
+`//templstack: middleware`, and, with at most one word after it, the mark with
+white space after the slashes or before the colon, or in a block comment
+[`internal/routes/middleware_test.go`: `TestMiddlewareMarkWithSpace`].
+Any other (no colon, as `//templstack middleware`; another letter case, as
+`// Templstack:middleware`; `// templstack:middleware` with more words after it)
+is a comment: the directory is served unguarded, and nothing says so. Your job:
+check that the guard is there (`docs/middleware.md`, "Is the guard there?"). The
+middleware sees a path only in its canonical spelling: any other is redirected before the first middleware (`docs/routing.md`,
 Requests). It does not cover that redirect, the browser files, `OPTIONS *`, or the mux's 405 on a page URL. Where the framework cannot
 tell, it fails closed:
 

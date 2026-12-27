@@ -17,7 +17,8 @@ import { comment, h, makeDocument, withWindow } from "./fakeDom.mjs";
 import { start, releaseEach } from "./testStart.mjs";
 import { timers } from "./limitFake.mjs";
 import { flush } from "./liveFake.mjs";
-import { json, page, tick, worded } from "./formDirectFake.mjs";
+import { json, page, worded } from "./formDirectFake.mjs";
+import { tick } from "./liveFake.mjs";
 
 /** carry takes a table whose member u holds words, as the server writes it. */
 const carry = (words) => {

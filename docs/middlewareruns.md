@@ -1,11 +1,9 @@
 # How often a middleware runs
 
-For someone who has read `docs/middleware.md`. A middleware runs once each
-time a request passes a chain it is in, and one HTTP request may pass several
-chains: this page counts the runs of a root middleware per kind of request,
-makes a side effect run once with `ui.OncePerRequest`, and says which requests
-reach a root middleware and how to tell the runtime's page requests apart.
-
+For someone who has read `docs/middleware.md`. This page counts the runs of a
+root middleware per kind of request, makes a side effect run once with
+`ui.OncePerRequest`, and says what follows from the requests that reach a root
+middleware and how to tell the runtime's page requests apart.
 
 A middleware runs once each time a request passes a chain it is in, and one
 HTTP request may pass several chains: its own (the page's, the endpoint's,
@@ -98,18 +96,17 @@ a run derived from the page's URL kept this way reaches the resources, which
 must answer as their endpoints do. A refresh at a live connection's checks
 goes out with the connection's answer, as on every other path.
 
-Which requests reach a root middleware at all: every same-origin request,
-any method, at every address of the tree (a page, an endpoint, a path that
-names no page), and every `GET`, `HEAD` or `OPTIONS` from anywhere; a
-cross-site request with another method reaches none, but at an endpoint
-that admits it: an `open` one, or a protected one for a trusted origin
-(`docs/securityanswers.md`, What stays yours). Two rules follow:
+Which requests reach a root middleware at all is the framework's rule
+(`docs/securityanswers.md`, What stays yours); what the middleware does with
+them is the application's. Two rules follow:
 
 - A middleware with a side effect (refreshing tokens, rotating a session,
   writing an audit line) must itself be safe for any request that reaches
-  it. A cross-site `POST` never does, but a cross-site `GET` of any
-  address and a same-origin `PUT` to a page do, so do not spend a token for
-  a request you will refuse.
+  it. A cross-site `POST` does only at an endpoint that admits it: an `open`
+  one, or a protected one for an origin `ui.TrustOrigin` names (without
+  `Sec-Fetch-Site`, that origin's `POST` does at every address). A cross-site
+  `GET` of any address and a same-origin `PUT` to a page do too, so do not
+  spend a token for a request you will refuse.
 - A middleware that adds a header to "everything that is not X" also adds it
   where you did not think of: a `Clear-Site-Data` for "not a data request,
   not a navigation" lands on the 405 of a `PUT` to a page, which runs the

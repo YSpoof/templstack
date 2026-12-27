@@ -32,11 +32,7 @@ func TestGenericBindAtOtherPackage(t *testing.T) {
 	generateIn(t, g, dir+"/kit")
 	_, _, err := g.Package(dir + "/bad")
 	list, _ := err.(ErrorList)
-	var got []string
-	for _, e := range list {
-		e.File = filepath.Base(e.File)
-		got = append(got, e.Error())
-	}
+	got := baseNames(list)
 	want := []string{
 		`bad.templ:18:3: kit.Cell(lines, "x", "Note"): Line: the Key field has type int, so the key must have type int, not string`,
 		`bad.templ:19:22: kit.Cell(lines, 1, "Nope"): Line has no field "Nope"`,

@@ -9,9 +9,7 @@ import { captureErrors, start } from "./testStart.mjs";
 import { leaveLimit } from "../leave.js";
 import { origin } from "./navigateHistoryFake.mjs";
 import { answer, drivers, leaveMarker, leaving, settle, table } from "./leaveFake.mjs";
-
-const quiet = console.error;
-console.error = (...args) => String(args[0]).includes("did not find its own script element") || quiet(...args);
+import "./ownScriptQuiet.mjs";
 
 for (const [driver, setup, clickB, back] of drivers) {
   // Scenarios "Link to another page" and "Fast handler".

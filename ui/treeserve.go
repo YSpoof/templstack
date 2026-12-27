@@ -16,9 +16,10 @@ import (
 )
 
 // What a route tree's handler serves: it marks each request with its tree
-// (inTree), and every lookup of a procedure, stream, shard, form or
-// expression table checks the mark (servedHere), right after the name is
-// found, with the answer of a name that does not exist.
+// (inTree), and every lookup of a procedure, stream, resource, shard, form,
+// server event or expression table checks the mark (servedHere,
+// scriptServedHere), right after the name is found, with the answer of a
+// name that does not exist.
 
 // treeKey is the key of the request context that holds the tree whose
 // handler serves the request.
@@ -110,14 +111,20 @@ func plainUnguarded(r *http.Request) bool {
 // names the local machine itself: localhost, a name below .localhost, or a
 // loopback address literal, which no other site can point at.
 func localHost(host string) bool {
-	if h, _, err := net.SplitHostPort(host); err == nil {
-		host = h
-	}
-	host = strings.TrimSuffix(strings.TrimPrefix(strings.ToLower(host), "["), "]")
+	host = hostName(host)
 	if addr, err := netip.ParseAddr(host); err == nil {
 		return addr.Unmap().IsLoopback()
 	}
 	return host == "localhost" || strings.HasSuffix(host, ".localhost")
+}
+
+// hostName returns the host of the Host header host, with or without a
+// port: in lower case, an address literal without its brackets.
+func hostName(host string) string {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	return strings.TrimSuffix(strings.TrimPrefix(strings.ToLower(host), "["), "]")
 }
 
 // remoteHost returns the address of r's remote end without its port.
@@ -129,7 +136,8 @@ func remoteHost(r *http.Request) string {
 }
 
 // servedHere reports whether the handler serving the request of ctx serves
-// the procedure, stream, shard, form or server event name of kind: the one
+// the procedure, stream, resource, shard, form or server event name of
+// kind: the one
 // of the tree it belongs to; without a tree, only in a program without
 // trees.
 func servedHere(ctx context.Context, kind, name string) bool {

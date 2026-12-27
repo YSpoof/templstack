@@ -1,15 +1,15 @@
 // Event handlers: the listener of a handler marker on its element, the
 // element's window or its document, owned by the element's part of the page.
 
-import { call, get, getAttribute, has, isMoving, localName, ownerDocument, textNode } from "./dom.js";
+import { call, get, getAttribute, has, isMoving, localName, ownerDocument, pathOf, startOf, textNode } from "./dom.js";
 import { check } from "./wireValues.js";
 import { joinLiveEvent } from "./live.js";
 import { keysMatch, parseHandlerOptions } from "./options.js";
 import { withRun } from "./optimistic.js";
 import { timersOf } from "./device.js";
 import { isNotYet, stoppedWaiting } from "./reactive.js";
-import { asRun, byField, choiceOf, duringEvent, fieldOf } from "./writer.js";
-import { flushPending, listenOwned, pathOf, pendingWrites, settleParked, watchOwned } from "./waitingWrites.js";
+import { asRun, byField, choiceOf, duringEvent, fieldOf, isEditable } from "./writer.js";
+import { flushPending, listenOwned, pendingWrites, settleParked, watchOwned } from "./waitingWrites.js";
 
 /**
  * eventView is what a handler with a ui.Event parameter receives: a snapshot
@@ -177,6 +177,20 @@ export const startPath = (node, event = {}) => {
 };
 
 /**
+ * startRun runs fn(run) as a run of ref that no event started, an Effect's
+ * or a trigger's, and returns what reportFailure does: ui.After finds timers
+ * on the run, and rx.Dispatch sends from target, or from its path at the
+ * start once an update removed it.
+ */
+export const startRun = (ref, timers, target, fn) =>
+  withRun((run) => {
+    run.timers = timers;
+    run.target = target;
+    run.path = startPath(target);
+    return reportFailure(ref, () => fn(run));
+  });
+
+/**
  * inside reports whether event comes from el or from inside it, also from
  * inside a shadow root, whose host stands as the target (composedPath).
  */
@@ -213,7 +227,7 @@ const matched = (target, el, selector) => {
  * isContentEditable cannot pass for editable content.
  */
 const typing = (event) => {
-  const node = pathOf(event)[0] ?? event.target ?? null;
+  const node = startOf(event) ?? null;
   if (node === null || !has(node, "localName")) return false;
   switch (localName(node)) {
     case "textarea":
@@ -222,7 +236,7 @@ const typing = (event) => {
     case "input":
       return has(node, "type") && !textless.has(get(node, "type"));
   }
-  return has(node, "isContentEditable") && get(node, "isContentEditable") === true;
+  return isEditable(node);
 };
 
 /**
@@ -373,7 +387,7 @@ export const listen = (el, kind, field, ref, handler, owner, timers = timersOf(o
       // event until its first await, after which the event is handled.
       if (options.active) view.preventDefault = () => event.preventDefault();
       // A moved field, without the focus here, tells no second change later.
-      if (isMoving()) pendingWrites.get(pathOf(event)[0] ?? event.target)?.();
+      if (isMoving()) pendingWrites.get(startOf(event))?.();
       run(view);
     },
     owner,

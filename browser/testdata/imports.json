@@ -110,6 +110,7 @@
       "expr.js",
       "format.js",
       "bind.js",
+      "model.js",
       "refs.js",
       "reactive.js",
       "wire.js",
@@ -201,6 +202,7 @@
     "static": [
       "dom.js",
       "navigateRules.js",
+      "prefetch.js",
       "urlState.js",
       "urlQuery.js"
     ],
@@ -245,7 +247,6 @@
     "static": [
       "dom.js",
       "handlers.js",
-      "optimistic.js",
       "reactive.js",
       "wire.js",
       "wireValues.js",
@@ -291,10 +292,8 @@
       "upload.js",
       "region.js",
       "formMarker.js",
-      "model.js",
-      "entered.js",
-      "morphChoice.js",
       "formPasswords.js",
+      "formSensitive.js",
       "formExchange.js"
     ],
     "dynamic": []
@@ -305,6 +304,7 @@
   },
   "formDirect.js": {
     "static": [
+      "formExchange.js",
       "procedure.js",
       "policy.js"
     ],
@@ -326,7 +326,8 @@
       "reactive.js",
       "dom.js",
       "form.js",
-      "formExchange.js"
+      "formExchange.js",
+      "formMarker.js"
     ],
     "dynamic": []
   },
@@ -353,8 +354,18 @@
       "signalTable.js",
       "reactive.js",
       "expr.js",
-      "wireValues.js",
-      "form.js"
+      "wireValues.js"
+    ],
+    "dynamic": []
+  },
+  "formSensitive.js": {
+    "static": [
+      "dom.js",
+      "entered.js",
+      "formMarker.js",
+      "formPasswords.js",
+      "model.js",
+      "morphChoice.js"
     ],
     "dynamic": []
   },
@@ -531,7 +542,6 @@
       "navigateHistory.js",
       "navigateRules.js",
       "navigatePage.js",
-      "navigateRules.js",
       "prefetch.js"
     ],
     "dynamic": []
@@ -541,7 +551,7 @@
       "dom.js",
       "formMarker.js",
       "navigatePage.js",
-      "getForm.js"
+      "navigateStart.js"
     ],
     "dynamic": []
   },
@@ -632,9 +642,7 @@
       "navigateLinks.js",
       "navigatePending.js",
       "navigateRules.js",
-      "navigateSwap.js",
-      "navigateFetch.js",
-      "navigatePending.js"
+      "navigateSwap.js"
     ],
     "dynamic": [
       "frameParts.js",
@@ -679,6 +687,13 @@
     ],
     "dynamic": []
   },
+  "navigateStart.js": {
+    "static": [
+      "dom.js",
+      "getForm.js"
+    ],
+    "dynamic": []
+  },
   "navigateSwap.js": {
     "static": [
       "dom.js",
@@ -702,7 +717,8 @@
       "navigateFetch.js",
       "blockNavigate.js",
       "resource.js",
-      "block.js"
+      "block.js",
+      "navigateSwap.js"
     ],
     "dynamic": [
       "navigateCheck.js"
@@ -1115,7 +1131,6 @@
       "options.js",
       "handlers.js",
       "waitingWrites.js",
-      "optimistic.js",
       "leave.js",
       "appEvents.js",
       "device.js"
@@ -1155,6 +1170,7 @@
   "viewHead.js": {
     "static": [
       "dom.js",
+      "expr.js",
       "navigateSwap.js"
     ],
     "dynamic": []

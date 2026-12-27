@@ -3,19 +3,17 @@
 package e2e_test
 
 import (
-	"context"
 	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"os/exec"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/a-h/templ"
 
+	"github.com/yspoof/templstack/internal/chrometest"
 	"github.com/yspoof/templstack/internal/render"
 	"github.com/yspoof/templstack/ui"
 )
@@ -73,20 +71,5 @@ func TestPlainHTTPInTheBrowser(t *testing.T) {
 // and returns the document after its load, redirects followed.
 func dumpDOM(t *testing.T, url, rules string) string {
 	t.Helper()
-	profile, err := os.MkdirTemp("../testdata", "tmp")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(profile)
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, chrome(t),
-		"--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions", "--mute-audio",
-		"--disable-dev-shm-usage", "--no-sandbox", "--user-data-dir="+profile,
-		"--host-resolver-rules="+rules, "--disable-features=HttpsUpgrades",
-		"--dump-dom", url).Output()
-	if err != nil {
-		t.Fatalf("chrome: %v", err)
-	}
-	return string(out)
+	return string(chrometest.Dump(t, 60*time.Second, "--host-resolver-rules="+rules, "--disable-features=HttpsUpgrades", url))
 }

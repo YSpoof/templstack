@@ -24,7 +24,7 @@ func TestMain(m *testing.M) {
 	fake.Main()
 	if args := os.Getenv(ensureEnv); args != "" {
 		f := strings.Split(args, "\t")
-		if err := ensureFile(context.Background(), f[1], f[0], f[2], 1<<20, func() {}); err != nil {
+		if _, err := ensureFile(context.Background(), f[1], f[0], f[2], 1<<20, func() {}); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}

@@ -26,21 +26,18 @@ func Sources(resolve func(*types.Package) (*types.Info, []*ast.File, error)) Opt
 
 // foreignPackage is what Sources gave for a package.
 type foreignPackage struct {
+	syntax
 	decls map[string]funcDecl // its functions and methods by declKey; nil when it is not translated
 	err   error
 }
 
-// foreignDecl returns the declaration of fn, a function or method of
-// another package, from that package's own check, or one holding the error
-// that keeps the package from type-checking.
-func (t *translator) foreignDecl(fn *types.Func) (funcDecl, bool) {
-	pkg := fn.Pkg()
-	if t.sources == nil || pkg == nil {
-		return funcDecl{}, false
+// foreignPackage returns what Sources gives for pkg, asked once.
+func (t *translator) foreignPackage(pkg *types.Package) *foreignPackage {
+	if p, ok := t.foreign[pkg.Path()]; ok {
+		return p
 	}
-	p, ok := t.foreign[pkg.Path()]
-	if !ok {
-		p = &foreignPackage{}
+	p := &foreignPackage{}
+	if t.sources != nil {
 		info, files, err := t.sources(pkg)
 		switch {
 		case err != nil:
@@ -49,16 +46,28 @@ func (t *translator) foreignDecl(fn *types.Func) (funcDecl, bool) {
 			}
 			p.err = err
 		case info != nil:
+			p.syntax = syntax{info, files}
 			p.decls = map[string]funcDecl{}
 			for obj, d := range declsOf(info, files) {
 				p.decls[declKey(obj)] = d
 			}
 		}
-		if t.foreign == nil {
-			t.foreign = map[string]*foreignPackage{}
-		}
-		t.foreign[pkg.Path()] = p
 	}
+	if t.foreign == nil {
+		t.foreign = map[string]*foreignPackage{}
+	}
+	t.foreign[pkg.Path()] = p
+	return p
+}
+
+// foreignDecl returns the declaration of fn, a function or method of
+// another package, from that package's own check, or one holding the error
+// that keeps the package from type-checking.
+func (t *translator) foreignDecl(fn *types.Func) (funcDecl, bool) {
+	if fn.Pkg() == nil {
+		return funcDecl{}, false
+	}
+	p := t.foreignPackage(fn.Pkg())
 	if p.err != nil {
 		return funcDecl{fn: fn, err: p.err}, true
 	}

@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -81,10 +82,44 @@ func TestAddRefreshesTheList(t *testing.T) {
 	}
 }
 
+// TestAddBoundsThePosts: anyone who can load the page can call addPost, as
+// often as they like, so the store keeps maxPosts posts at most, the newest,
+// and a post's id is never given twice.
+func TestAddBoundsThePosts(t *testing.T) {
+	reset()
+	t.Cleanup(reset)
+	c := uitest.New(t, Handler())
+	for i := range maxPosts + 5 {
+		if got := uitest.Value[string](c.Call(addPost, "Post "+strconv.Itoa(i))); got != "" {
+			t.Fatalf("add %d: %q", i, got)
+		}
+	}
+	if n := uitest.Value[int](c.Resource(countPosts)); n != maxPosts {
+		t.Errorf("after %d adds: %d posts, want %d", maxPosts+5, n, maxPosts)
+	}
+	seen := map[string]bool{}
+	for page := 1; ; page++ {
+		rows := uitest.Value[[]PostRow](c.Resource(listPosts, "", page))
+		if len(rows) == 0 {
+			break
+		}
+		if page == 1 && rows[0].Title != "Post "+strconv.Itoa(maxPosts+4) {
+			t.Errorf("the first row: %q, want the newest post", rows[0].Title)
+		}
+		for _, r := range rows {
+			if seen[r.ID] {
+				t.Errorf("the id %s is given twice", r.ID)
+			}
+			seen[r.ID] = true
+		}
+	}
+}
+
 // reset puts the store and the flaky search back as the program starts.
 func reset() {
 	store.Lock()
 	store.posts = seed()
+	store.next = len(store.posts) + 1
 	store.Unlock()
 	flaky.Store(0)
 }

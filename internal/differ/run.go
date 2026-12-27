@@ -17,6 +17,10 @@ type snap struct {
 	// Kept are the keys of the elements with data-templstack-keep that
 	// stayed the same nodes since the measured navigation began.
 	Kept []string `json:"kept"`
+	// Head is the page's part of the document's head: the elements between
+	// the head region's comments (viewHead.js), serialized in order; "" for
+	// a document without a head region.
+	Head string `json:"head"`
 }
 
 // navigation is what templstack:navigate reported (driver follow).
@@ -38,6 +42,9 @@ type outcome struct {
 	acted   string // what the interaction did, "" for none
 	after   *snap  // the region once the interaction settled
 	errors  []string
+	// thrown are the uncaught errors and the rejections nothing handled of
+	// the run's document, which are among errors too.
+	thrown []string
 	// requests are the page requests of the measured navigation, as the
 	// child recorded them.
 	requests string
@@ -135,6 +142,9 @@ func runPage(c *cdp, mode, start, target, view string) (o outcome) {
 	}
 	if err := c.try(`differErrors`, &o.errors); err != nil && o.failure == "" {
 		o.failure = fmt.Sprintf("errors: %v", err)
+	}
+	if err := c.try(`differThrown`, &o.thrown); err != nil && o.failure == "" {
+		o.failure = fmt.Sprintf("thrown: %v", err)
 	}
 	return o
 }

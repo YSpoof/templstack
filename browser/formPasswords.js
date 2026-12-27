@@ -5,7 +5,7 @@
 // name in its place. The state of the form holds them (form.js formState),
 // so they last while the page does, whatever renders the form again.
 
-import { get, getAttribute, has, localName } from "./dom.js";
+import { formOf, get, getAttribute, localName } from "./dom.js";
 import { isErrorKey, rowless } from "./formMarker.js";
 
 /** noted are the elements that were password inputs when noted, one without a name among them. */
@@ -25,7 +25,7 @@ const isPassword = (control) => localName(control) === "input" && (getAttribute(
 export const notePassword = (control) => {
   if (!isPassword(control)) return;
   noted.add(control);
-  const names = passwords.get(has(control, "form") ? get(control, "form") : null);
+  const names = passwords.get(formOf(control));
   const path = getAttribute(control, "name");
   if (names !== undefined && path !== null && path !== "" && isErrorKey(path) && !names.has(rowless(path))) names.set(rowless(path), path);
 };

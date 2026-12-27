@@ -222,9 +222,11 @@ func newModules() map[string]*asset {
 
 // Assets returns the handler for everything the framework serves below
 // AssetsPath: the browser runtime, the JavaScript of every reactive
-// expression compiled into the program, the endpoint that procedure calls
-// arrive at, the one that renders shards again and the live connection of
-// pages that show live shards (Live); in development mode
+// expression compiled into the program, the endpoints that procedure
+// calls, streams and resource requests arrive at, the one that renders
+// shards again and the live connection of pages that show live shards
+// (Live), with the requests that change its names and detach its streams;
+// in development mode
 // (TEMPLSTACK_DEV=1) also the event stream that reloads the page when the
 // application restarts; at serviceWorker.js, unless ServiceWorker answers
 // it first, a worker that removes itself and the site's caches from a
@@ -373,9 +375,10 @@ func Assets() http.Handler {
 // runtime directory (contentName).
 var generatedFile = regexp.MustCompile(`^(?:exprs|pages)-[0-9a-f]{24}\.js$`)
 
-// contentName returns the name of file, exprs.js or pages.js with stem
-// "exprs" or "pages", by its content: stem-, the first 12 bytes in
-// hexadecimal of its SHA-256 (its ETag), .js.
+// contentName returns the name of file by its content, with stem "exprs"
+// or "pages" for exprs.js or pages.js, "view" for the module of a view of
+// no code group: stem-, the first 12 bytes in hexadecimal of its SHA-256
+// (its ETag), .js.
 func contentName(stem string, file *asset) string {
 	return stem + "-" + strings.Trim(file.etag, `"`)[:24] + ".js"
 }

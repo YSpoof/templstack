@@ -229,7 +229,7 @@ func TestAttachRefused(t *testing.T) {
 		attach   string
 	}{
 		{"unknown connection", "AAAAAAAAAAAAAAAAAAAAAA.1", withSession(plantedToken), http.StatusConflict, attachStale},
-		{"another session", id + ".1", withSession(strings.Repeat("B", 43)), http.StatusConflict, attachStale},
+		{"another session", id + ".1", withSession(otherToken), http.StatusConflict, attachStale},
 		{"no session", id + ".1", nil, http.StatusConflict, attachStale},
 		{"no id", id, withSession(plantedToken), http.StatusBadRequest, ""},
 		{"id 0", id + ".0", withSession(plantedToken), http.StatusBadRequest, ""},

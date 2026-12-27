@@ -18,10 +18,7 @@ const read = (n) => ({ a: Array.from({ length: n }, () => table.a[0]) });
 // page builds a document at href whose elements carry the given attributes
 // and binds it. It records console errors and the writes of the address.
 const page = (t, href, attributes, options = {}) => {
-  const errors = [];
-  const original = console.error;
-  console.error = (...args) => errors.push(args);
-  t.after(() => (console.error = original));
+  const errors = captureErrors(t);
   const doc = makeDocument(h("html", {}, h("body", {}, ...attributes.map((a) => h("p", a)))));
   const window = withWindow(doc, href);
   window.history = { state: null, replaceState: (state, _, url) => (window.location = new URL(url)) };

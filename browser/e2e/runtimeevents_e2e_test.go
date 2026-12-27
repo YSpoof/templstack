@@ -84,15 +84,9 @@ func TestRuntimeEventsInTheBrowser(t *testing.T) {
 	fail := newGate()
 	runtimeEventsFailGate.Store(fail)
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	mux.Handle(ui.AssetsPath, ui.Assets())
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/runtimeEvents.js", script(runtimeEventsDriver))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/runtimeEvents.js", jsScript(runtimeEventsDriver))
 	mux.HandleFunc("POST /e2e/releaseFail", fail.release)
 	mux.Handle("GET /{$}", ui.Page(func(r *http.Request) templ.Component { return runtimeEventsPage() }))
 	seen := realTimeResult(t, mux, "/")

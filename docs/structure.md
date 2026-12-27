@@ -84,11 +84,28 @@ if count.Get() > 3 {
 }
 ```
 
-The comment, alone on the line before the structure, keeps it rendered once
-on the server: no comments, no warning, nothing inside it is a block. Use it
-for a value meant to stay as it was when the page loaded, or for a long list
-you want rendered on the server only. Before a structure that reads no state
-it warns `templstack:static stands before a block that reads no state; remove it`,
+The comment, alone on the line before the structure, makes it no block:
+rendered once, with no comments and no warning. The mark holds across comments
+and blank lines that follow it. Inside a block, also through a component, a
+component value or children the block renders, it keeps the whole outer block on
+the server, with a warning, on a universal page an error (class `static`): move
+the marked structure out of the outer one to have that follow its state. An
+unmarked block inside the stopped one that reads state becomes a block of its
+own, and its code is public. A page's view (`docs/pageviews.md`)
+renders a marked structure outside its blocks in place, so its markup is in the
+view's code. Use it for a value meant to stay as it was when the page loaded, or
+for a long list that needs no second render. A reason may follow on the same line
+(`//templstack:static the plan's prices`). A misspelt mark before a
+structure is an error of generation, with a reason or without: white space after the colon or
+the slashes or before the colon (`//templstack: static`, `// templstack:static`),
+punctuation other than `-` or `_` right after the word (`//templstack:static: reason`),
+or a block comment; as written it marks nothing, and the block's code would be
+public. Three slips pass without a word, and the block's code is public: the
+mark without its colon (`//templstack static`), in another letter case
+(`//Templstack:static`), or with `-`, `_`, a letter or a digit right after the
+word (`//templstack:static-reason`, `//templstack:staticx`). Each is a
+comment, so check the spelling. Before a structure that reads no state
+it warns `templstack:static stands before a block that reads no state: the mark only keeps this markup out of the blocks that render this component`,
 and before no structure `templstack:static stands before no if, for or switch; remove it`.
 
 ## The universal rule
@@ -135,8 +152,8 @@ templ Account() {
 `//templstack:server` on the page, or above its package clause for every
 page of the package, keeps the page on the server: the runtime binds its
 markers, a navigation to it goes through the server, no view is
-registered. On a block, `//templstack:static` keeps the block on the server
-(above, "Opt-out"). A mark on a component does not make a page that calls
+registered. On a block, `//templstack:static` keeps it and the blocks around
+it on the server; a page's view still renders it (above, "Opt-out"). A mark on a component does not make a page that calls
 it pass.
 
 A mark must not outlive its reason. `templstack generate` warns when a

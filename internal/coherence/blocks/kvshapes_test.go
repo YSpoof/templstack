@@ -3,6 +3,7 @@ package blocks_test
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -44,14 +45,7 @@ func TestKVShapesCoherence(t *testing.T) {
 	}
 	for i, got := range runNode(t, plan) {
 		r := plan[i]
-		switch {
-		case got.Error != "":
-			t.Errorf("%s: block %d failed in the browser: %s", r.Case, i, got.Error)
-		case normalized(got.HTML) != normalized(r.Body):
-			t.Errorf("%s: block %d:\nserver  %q\nbrowser %q", r.Case, i, normalized(r.Body), normalized(got.HTML))
-		case !signalsMatch(r.Body, got.Signals):
-			t.Errorf("%s: block %d: the signals of its markers: browser %s, server %s", r.Case, i, got.Signals, serverSignalsText(r.Body))
-		}
+		sameAsServer(t, fmt.Sprintf("%s: block %d", r.Case, i), r, got, true)
 		if plain := plan[i-i%len(shapes)]; r.Body != plain.Body {
 			t.Errorf("%s: block %d:\nserver %q\nPlain  %q", r.Case, i, r.Body, plain.Body)
 		}

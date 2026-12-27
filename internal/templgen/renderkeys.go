@@ -2,7 +2,6 @@ package templgen
 
 import (
 	"go/ast"
-	"go/constant"
 	"go/token"
 	"go/types"
 	"slices"
@@ -189,7 +188,7 @@ func (p *implicitPass) traceKeys(fd *ast.FuncDecl) {
 		if !ok {
 			return true
 		}
-		key, handle, ok := p.queryKey(call)
+		key, handle, ok := p.r.queryKey(call)
 		at, written := p.f.sourcePosition(p.tf.Position(call.Pos()))
 		if !ok || !written {
 			return true
@@ -204,18 +203,12 @@ func (p *implicitPass) traceKeys(fd *ast.FuncDecl) {
 // queryKey returns the constant key of URL state that call declares: a
 // Query or QueryFlag call, or the Use of a handle of one (storedhandle.go),
 // with the handle.
-func (p *implicitPass) queryKey(call *ast.CallExpr) (key, handle string, ok bool) {
-	if name := rxCall(p.info, call); (name == "Query" || name == "QueryFlag") && len(call.Args) > 1 {
-		k := p.info.Types[call.Args[1]].Value
-		if k == nil || k.Kind() != constant.String {
-			return "", "", false
-		}
-		return constant.StringVal(k), "", true
+func (r *rewriter) queryKey(call *ast.CallExpr) (key, handle string, ok bool) {
+	if name := rxCall(r.pkg.Info, call); (name == "Query" || name == "QueryFlag") && len(call.Args) > 1 {
+		key, ok = r.constString(call.Args[1])
+		return key, "", ok
 	}
-	if p.r == nil {
-		return "", "", false
-	}
-	h := p.r.stateUse(call)
+	h := r.stateUse(call)
 	if h == nil || h.stop != "" || h.err != "" || h.name == "Snapshot" {
 		return "", "", false
 	}

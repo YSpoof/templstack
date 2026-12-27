@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { bound, h } from "./fakeDom.mjs";
 import { start } from "./testStart.mjs";
 import { follow } from "../expr.js";
-import { pendingAttribute } from "../navigatePage.js";
+import { pendingAttribute } from "../navigateSwap.js";
 import { origin, pageHeader, settle, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { page as apiPage, setup as setupApi } from "./navigateApiFake.mjs";
 

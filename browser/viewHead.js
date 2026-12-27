@@ -14,16 +14,16 @@
 // browser/testdata/headmerge.json pins headKey and mergeHead for both sides.
 
 import { elementNode, get, getAttribute, hasAttribute, insertBefore, localName, nextSibling, nodeType, removeChild } from "./dom.js";
+import { trimSpace } from "./expr.js";
 import { headMarker, headMarkers } from "./navigateSwap.js";
 
 /**
- * goSpace is a character Go's unicode.IsSpace accepts: the server trims
- * and splits keys with strings.TrimSpace and strings.Fields, whose white
+ * innerSpace is a run of the characters Go's unicode.IsSpace accepts: the
+ * server trims and splits keys with strings.TrimSpace (expr.js trimSpace,
+ * linear in the spaces inside the text) and strings.Fields, whose white
  * space is not String.prototype.trim's (U+0085 is, U+FEFF is not).
  */
-const goSpace = "[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]";
-const outerSpace = new RegExp(`^${goSpace}+|${goSpace}+$`, "g");
-const innerSpace = new RegExp(`${goSpace}+`);
+const innerSpace = /[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/;
 
 /** asciiLower lowers A to Z alone, as the server's asciiLower does. */
 const asciiLower = (s) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
@@ -39,10 +39,10 @@ export const headKey = (el) => {
   const name = localName(el);
   if (name === "meta") {
     const attribute = ["name", "property", "itemprop"].find((a) => hasAttribute(el, a));
-    return attribute === undefined ? "meta" : `meta ${asciiLower(getAttribute(el, attribute)).replace(outerSpace, "")}`;
+    return attribute === undefined ? "meta" : `meta ${trimSpace(asciiLower(getAttribute(el, attribute)))}`;
   }
   if (name === "link") {
-    const rel = asciiLower(getAttribute(el, "rel") ?? "").replace(outerSpace, "");
+    const rel = trimSpace(asciiLower(getAttribute(el, "rel") ?? ""));
     return `link ${rel === "" ? "" : rel.split(innerSpace).join(" ")}`;
   }
   return name;

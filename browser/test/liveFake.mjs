@@ -82,6 +82,9 @@ export const livePage = (nodes, { dev = false, visible = true, wrap = (f) => f, 
   return { doc, view, owner, fetch, live: live.requests, names: names.requests, requests: net.requests, state: () => doc.documentElement.getAttribute("data-templstack-live") };
 };
 
+/** line is frame as a line of the live connection's answer. */
+export const line = (frame) => `${JSON.stringify(frame)}\n`;
+
 /**
  * connId is the id the fake server gives every connection.
  */
@@ -98,7 +101,7 @@ export const openFrame = (kept, bound = 30_000, events = [], id = connId) => ["o
  */
 export const opened = async (request, kept, events = []) => {
   request.respond(200);
-  request.send(`${JSON.stringify(openFrame(kept, 30_000, events))}\n`);
+  request.send(line(openFrame(kept, 30_000, events)));
   await flush();
 };
 

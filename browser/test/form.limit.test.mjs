@@ -19,7 +19,7 @@
 // | files: the body sent, no answer                 | Failed() "timeout" 30 s later          |
 // | a timeout                                       | a second submit is sent                |
 // | 50 submissions                                  | no abort listener left on the page's   |
-import { mock, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { timeLimit } from "../policy.js";
 import { bindForm, form } from "../form.js";
@@ -29,7 +29,7 @@ import { createOwner } from "../reactive.js";
 import { h, makeDocument, withWindow } from "./fakeDom.mjs";
 import { SubmitEvent, json } from "./formFake.mjs";
 import { resourceCache } from "../resource.js";
-import { flush } from "./liveFake.mjs";
+import { flush, tick } from "./liveFake.mjs";
 import { abortListeners, timers } from "./limitFake.mjs";
 
 // The platform's FormData gives a URL-encoded form's entries in the fake
@@ -75,11 +75,6 @@ const page = (t, marker = '["add"]', through = null) => {
 };
 
 const timedOut = (name = "add") => ({ kind: "form", name, status: 0, reason: "timeout" });
-
-const tick = async (ms) => {
-  mock.timers.tick(ms);
-  await flush();
-};
 
 test("a submission without an answer fails with timeout at 30 s; a second submit is sent", async (t) => {
   const clockOf = timers(t);

@@ -157,6 +157,26 @@ func TestReadFormErrors(t *testing.T) {
 	if _, err := readFormErrors(422, h, []byte(`{"errors":1}`)); err == nil {
 		t.Error("malformed errors passed")
 	}
+	// Member o, what was sent, as the runtime reads it (parseOutcome in
+	// browser/signalTable.js): exactly one outcome.
+	for member, ok := range map[string]bool{
+		`"o":[["f","",{"Name":["ann"]},null]]`:    true,
+		`"o":[["f","7",{},{"Name":"ann"}]]`:       true,
+		`"o":[]`:                                  false,
+		`"o":null`:                                false,
+		`"o":{}`:                                  false,
+		`"o":[["f","",{"Name":"ann"},null]]`:      false,
+		`"o":[["f","",{"Name":[1]},null]]`:        false,
+		`"o":[["","",{},null]]`:                   false,
+		`"o":[["f","",{}]]`:                       false,
+		`"o":[["f","",{},null],["f","",{},null]]`: false,
+		`"o":[["f","",{},null]],"x":1`:            false,
+	} {
+		got, err := readFormErrors(422, h, []byte(`{"errors":{"Name":"is taken"},`+member+`}`))
+		if (err == nil) != ok || ok && got["Name"] != "is taken" {
+			t.Errorf("%s: %v %v", member, got, err)
+		}
+	}
 }
 
 // TestReadResult: the result a call wrote reads back as its type; another

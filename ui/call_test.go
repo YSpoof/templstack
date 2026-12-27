@@ -22,9 +22,16 @@ func postCall(name, body string, edit func(r *http.Request)) *httptest.ResponseR
 
 // postCallTo is postCall to a given call endpoint.
 func postCallTo(handler http.Handler, name, body string, edit func(r *http.Request)) *httptest.ResponseRecorder {
-	r := httptest.NewRequest(http.MethodPost, callPath+name, strings.NewReader(body))
+	return postRuntime(handler, callPath+name, body, edit)
+}
+
+// postRuntime sends body to path through handler with the headers the
+// browser runtime sends with a call, a shard, resource or stream request;
+// edit changes the request before it is served.
+func postRuntime(handler http.Handler, path, body string, edit func(r *http.Request)) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	r.Header.Set("Content-Type", "application/json")
-	r.Header.Set("X-Templstack-Request", "1")
+	r.Header.Set(requestHeader, "1")
 	r.Header.Set("Sec-Fetch-Site", "same-origin")
 	if edit != nil {
 		edit(r)

@@ -1,7 +1,6 @@
 package templgen
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -16,12 +15,7 @@ func scopeErrors(t *testing.T, g *Generator, dir string) []string {
 	if err != nil && !ok {
 		t.Fatalf("%s: %v", dir, err)
 	}
-	var got []string
-	for _, e := range list {
-		e.File = filepath.Base(e.File)
-		got = append(got, e.Error())
-	}
-	return got
+	return baseNames(list)
 }
 
 // TestRegistryClashLimits pins what the check of clashing names does not

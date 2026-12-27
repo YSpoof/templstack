@@ -172,3 +172,32 @@ templ RowsInChildren(keys []string) {
 		}
 	}
 }
+
+// Protos uses the names an object has before any key is set
+// (Object.prototype's) wherever a name of the template becomes a key or a
+// name of the browser's code: locals, attribute names of a spread and of
+// Attr, a class of templ.KV (a struct's field of such a name is not
+// exported, which stops the block); and writes s where the parser reads the
+// first line feed its own way (pre, textarea) and in an optgroup of a
+// select.
+templ Protos(s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		{{ __proto__ := s + "1" }}
+		{{ constructor := s + "2" }}
+		{{ toString := s + "3" }}
+		{{ hasOwnProperty := len(s) }}
+		{{ valueOf := s + "4" }}
+		<p title={ __proto__ + constructor } data-n={ hasOwnProperty }>{ toString }{ valueOf }</p>
+		<p { templ.Attributes{"__proto__": s, "constructor": s, "toString": true, "valueOf": templ.KV(s, true)}... } { Attr("__proto__", s)... }></p>
+		<p class={ "a", templ.KV("__proto__", true), templ.KV("constructor", len(s) > 0), templ.KV("toString", false) }>c</p>
+		<pre>{ s }</pre>
+		<textarea>{ s }</textarea>
+		<select title={ s }>
+			<optgroup label={ s }>
+				<option value={ s } selected?={ len(s) > 1 }>{ s }</option>
+			</optgroup>
+			<option disabled?={ len(s) == 0 }>b</option>
+		</select>
+	}
+}

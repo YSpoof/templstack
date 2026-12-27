@@ -16,10 +16,7 @@ import { hover, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { link, setup as setupApi } from "./navigateApiFake.mjs";
 import { scrolling } from "./fakeDomExtra.mjs"; // also a control's form
 import { FakeFormData, SubmitEvent, response } from "./formFake.mjs";
-
-// The fake pages announce no token of their own: the runtime says so.
-const quiet = console.error;
-console.error = (...args) => String(args[0]).includes("did not find its own script element") || quiet(...args);
+import "./ownScriptQuiet.mjs";
 
 const settle = async () => {
   for (let i = 0; i < 8; i++) await setImmediate();

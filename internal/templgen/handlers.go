@@ -227,7 +227,4 @@ func (r *rewriter) preventsDefault(handler ast.Expr) *ast.CallExpr {
 }
 
 // isRxEvent reports whether t is rx.Event.
-func isRxEvent(t types.Type) bool {
-	named, ok := types.Unalias(t).(*types.Named)
-	return ok && named.Obj().Pkg() != nil && named.Obj().Pkg().Path() == rxPath && named.Obj().Name() == "Event"
-}
+func isRxEvent(t types.Type) bool { return isRxNamed(t, "Event") }

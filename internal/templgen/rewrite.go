@@ -274,8 +274,12 @@ func (r *rewriter) usedAsValue(n *ast.Ident) {
 }
 
 // marker reports whether id names a marker of package rx.
-func (r *rewriter) marker(id *ast.Ident) (marker, bool) {
-	fn, ok := r.pkg.Info.Uses[id].(*types.Func)
+func (r *rewriter) marker(id *ast.Ident) (marker, bool) { return markerOf(r.pkg.Info, id) }
+
+// markerOf reports whether id, which may be nil, names a marker of package
+// rx or on.
+func markerOf(info *types.Info, id *ast.Ident) (marker, bool) {
+	fn, ok := info.Uses[id].(*types.Func)
 	if ok && isOnFunc(fn) {
 		switch fn.Name() {
 		case "Window":
@@ -305,9 +309,10 @@ const onPath = "github.com/yspoof/templstack/on"
 // isOnFunc reports whether fn is a function of package on.
 func isOnFunc(fn *types.Func) bool { return isFuncOf(fn, onPath) }
 
-// isFuncOf reports whether fn is a function of the package path.
+// isFuncOf reports whether fn, which may be nil, is a function of the
+// package path.
 func isFuncOf(fn *types.Func, path string) bool {
-	return fn.Pkg() != nil && fn.Pkg().Path() == path && fn.Signature().Recv() == nil
+	return fn != nil && fn.Pkg() != nil && fn.Pkg().Path() == path && fn.Signature().Recv() == nil
 }
 
 // callee returns the function identifier of a call's function fun, as

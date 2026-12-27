@@ -1,13 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { settle } from "./taskEnd.mjs";
-import { captureErrors, start } from "./testStart.mjs";
+import { captureErrors, reactive, start } from "./testStart.mjs";
 import { serverUrl } from "../procedure.js";
 import { comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
 
 const json = (value) => [200, "application/json", JSON.stringify(value)];
 const attribute = (kind, name, ref, payload) => ({ [`data-ts-${ref}`]: `${kind} ${name} ${JSON.stringify(payload)}` });
-const reactive = (ref, payload, text) => [comment(`ts$ ${ref} ${JSON.stringify(payload)}`), text, comment("/ts$")];
 
 const runs = { pending: 0 };
 const table = {

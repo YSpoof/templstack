@@ -140,16 +140,7 @@ var (
 // postStream sends body to the stream name as the runtime does; edit
 // changes the request first.
 func postStream(name, body string, edit func(r *http.Request)) *httptest.ResponseRecorder {
-	r := httptest.NewRequest(http.MethodPost, streamPath+name, strings.NewReader(body))
-	r.Header.Set("Content-Type", "application/json")
-	r.Header.Set("X-Templstack-Request", "1")
-	r.Header.Set("Sec-Fetch-Site", "same-origin")
-	if edit != nil {
-		edit(r)
-	}
-	rw := httptest.NewRecorder()
-	newStreamHandler().ServeHTTP(rw, r)
-	return rw
+	return postRuntime(newStreamHandler(), streamPath+name, body, edit)
 }
 
 func frames(rw *httptest.ResponseRecorder) []string {

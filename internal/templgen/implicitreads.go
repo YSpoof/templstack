@@ -5,7 +5,6 @@ import (
 	"go/token"
 	"go/types"
 	"slices"
-	"strings"
 
 	"github.com/a-h/templ/parser/v2"
 
@@ -140,18 +139,7 @@ func (p *implicitPass) formArg(e parser.Expression, offset int, arg ast.Expr) {
 		return
 	}
 	r := formReads[p.formRead(read)]
-	p.warn(p.argAt(e, offset), types.ExprString(read)+" is read once here: a component given "+r.given+" does not show a later "+r.later+" of a form submitted in place; pass the form (templ Field[T any](f ui.Form[T], ...)) and read it in the component"+clause)
-}
-
-// argAt returns an expression that stands at offset in the value of e, for
-// a warning there.
-func (p *implicitPass) argAt(e parser.Expression, offset int) parser.Expression {
-	line, col := e.Range.From.Line, e.Range.From.Col+uint32(offset)
-	if before := e.Value[:offset]; strings.Contains(before, "\n") {
-		line += uint32(strings.Count(before, "\n"))
-		col = uint32(len(before) - strings.LastIndex(before, "\n") - 1)
-	}
-	return parser.Expression{Range: parser.Range{From: parser.Position{Line: line, Col: col}}}
+	p.warnAt(shifted(e.Range.From, e.Value, offset), types.ExprString(read)+" is read once here: a component given "+r.given+" does not show a later "+r.later+" of a form submitted in place; pass the form (templ Field[T any](f ui.Form[T], ...)) and read it in the component"+clause)
 }
 
 // formRead returns the name of the state read of a form that call is, or "".

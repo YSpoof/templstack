@@ -26,7 +26,7 @@ func compilerFile(t *testing.T, name, content string) string {
 func TestTailwindInstalled(t *testing.T) {
 	pinned := compilerFile(t, "tailwindcss", "pinned build")
 	other := compilerFile(t, "tailwindcss", "other build")
-	setRelease(t, &TailwindRelease, Release{Version: "v4.0.0", BaseURL: "http://127.0.0.1:1/", Sums: map[string]string{"tailwindcss-linux-x64": sumOf([]byte("pinned build"))}})
+	setRelease(t, &TailwindRelease, Release{Version: "v4.0.0", BaseURL: closedURL, Sums: map[string]string{"tailwindcss-linux-x64": sumOf([]byte("pinned build"))}})
 	var stderr bytes.Buffer
 
 	t.Setenv("TEMPLSTACK_TAILWIND_SHA256", "")
@@ -84,7 +84,10 @@ func TestTailwindDownload(t *testing.T) {
 	body := []byte("the compiler")
 	srv := newServer(t, map[string][]byte{"/v4.0.0/" + asset: body}, nil)
 	setRelease(t, &TailwindRelease, Release{Version: "v4.0.0", BaseURL: srv.URL + "/", Sums: map[string]string{asset: sumOf(body)}})
-	cache := t.TempDir()
+	cache, err := filepath.EvalSymlinks(t.TempDir()) // the path returned is resolved
+	if err != nil {
+		t.Fatal(err)
+	}
 	old := CacheDir
 	CacheDir = func() (string, error) { return cache, nil }
 	t.Cleanup(func() { CacheDir = old })

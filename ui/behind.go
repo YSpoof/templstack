@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"bufio"
 	"context"
+	"net"
 	"net/http"
 	"slices"
 	"sync/atomic"
@@ -39,26 +41,20 @@ func behind(m *link.Middleware, h http.Handler) http.Handler {
 		h = endpointCache(h)
 	}
 	h = answering(h)
-	if m == nil {
-		return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-			if r = screenRoute(rw, sentMethod(r), screens, !route, open); r != nil {
-				if c, ok := r.Context().Value(screenedCacheKey{}).(*screenedCache); ok {
-					rw = &cacheWriter{ResponseWriter: rw, c: c}
-				}
-				h.ServeHTTP(rw, r)
-			}
-		})
-	}
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if r = screenRoute(rw, sentMethod(r), screens, !route, open); r == nil {
 			return
 		}
-		if formElsewhere(r, m) {
+		if m != nil && formElsewhere(r, m) {
 			http.NotFound(rw, r)
 			return
 		}
 		if c, ok := r.Context().Value(screenedCacheKey{}).(*screenedCache); ok {
 			rw = &cacheWriter{ResponseWriter: rw, c: c}
+		}
+		if m == nil {
+			h.ServeHTTP(rw, r)
+			return
 		}
 		// The body of a page's request, a path's that names no page, or one
 		// the route handler answers itself, bounded for the chain as a form
@@ -72,7 +68,7 @@ func behind(m *link.Middleware, h http.Handler) http.Handler {
 		defer report()
 		t := &target{serve: h.ServeHTTP, chain: m, route: true}
 		switch {
-		case (r.Method == http.MethodGet || r.Method == http.MethodHead || data && viewNavigationShaped(r)) && navigates(r):
+		case (isGetOrHead(r) || data && viewNavigationShaped(r)) && navigates(r):
 			// A view navigation (viewnav.go), checked by screen, is a
 			// page's; whether the address names a page is not asked, so a
 			// guard's redirect answers a page as it answers no page.
@@ -140,7 +136,9 @@ func endpointCache(h http.Handler) http.Handler {
 // answer the chain writes without reaching the endpoint, a guard's
 // refusal, gets the Cache-Control screen set unless it has one, as at a
 // path that names no page, where screen's stays; the endpoint's own answer
-// carries exactly what the chain and the endpoint set.
+// carries exactly what the chain and the endpoint set. A code module and a
+// guarded view are served through it too, with no-store for the chain's
+// own answer (serveGuarded).
 type cacheWriter struct {
 	http.ResponseWriter
 	c       *screenedCache
@@ -157,6 +155,25 @@ func (w *cacheWriter) WriteHeader(status int) {
 func (w *cacheWriter) Write(b []byte) (int, error) {
 	w.decide()
 	return w.ResponseWriter.Write(b)
+}
+
+// FlushError decides as a write does, since a flush sends the header when
+// it is not written yet, and flushes the writer underneath;
+// http.ResponseController calls it.
+func (w *cacheWriter) FlushError() error {
+	w.decide()
+	return http.NewResponseController(w.ResponseWriter).Flush()
+}
+
+// Flush is FlushError for a chain that asserts http.Flusher, which the
+// writer underneath is (cookieWriter).
+func (w *cacheWriter) Flush() { _ = w.FlushError() }
+
+// Hijack hands the connection over through the writer underneath, for a
+// chain that asserts http.Hijacker, which the writer underneath is: the
+// answer is then the chain's own bytes, with no header of ours.
+func (w *cacheWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	return http.NewResponseController(w.ResponseWriter).Hijack()
 }
 
 // Unwrap returns the writer underneath, for http.ResponseController.

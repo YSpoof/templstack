@@ -6,13 +6,12 @@ import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { settle } from "./taskEnd.mjs";
 import * as $ from "../expr.js";
-import { captureErrors, start } from "./testStart.mjs";
+import { captureErrors, reactive, start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument, on } from "./fakeDom.mjs";
 import { FakeIntersectionObserver } from "./fakeObservers.mjs";
 
 const shard = (name, instance, payload, ...content) => [comment(`ts# ${name} ${instance} ${JSON.stringify(payload)}`), ...content, comment("/ts#")];
 const shardWith = (words, name, instance, payload, ...content) => [comment(`ts# ${[name, instance, ...words].join(" ")} ${JSON.stringify(payload)}`), ...content, comment("/ts#")];
-const reactive = (ref, payload, text) => [comment(`ts$ ${ref} ${JSON.stringify(payload)}`), text, comment("/ts$")];
 const isShardRequest = (r) => new URL(r.url).pathname.startsWith("/_templstack/shard/");
 const shardRequests = (requests) => requests.filter(isShardRequest);
 

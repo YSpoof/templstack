@@ -4,7 +4,6 @@ package e2e_test
 
 import (
 	_ "embed"
-	"html"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -30,17 +29,12 @@ const optionsExpressions = `[` +
 // optionMarker writes data-ts-KEY.INDEX="TOKEN KIND FIELD PAYLOAD" for the
 // options page.
 func optionMarker(index, kind, field, payload string) string {
-	return optionsMarkerOf(optionsKey, index, kind, field, payload)
-}
-
-// optionsMarkerOf writes data-ts-KEY.INDEX="TOKEN KIND FIELD PAYLOAD".
-func optionsMarkerOf(key, index, kind, field, payload string) string {
-	return ` data-ts-` + key + `.` + index + `="` + pageToken + ` ` + kind + ` ` + field + ` ` + html.EscapeString(payload) + `"`
+	return markerOf(optionsKey, index, kind, field, payload)
 }
 
 // optionText writes a reactive text that shows text at first.
 func optionText(index, payload, text string) string {
-	return `<!--ts$ ` + pageToken + ` ` + optionsKey + `.` + index + ` ` + payload + `-->` + text + `<!--/ts$ ` + pageToken + `-->`
+	return textMarkerOf(optionsKey, index, payload, text)
 }
 
 var optionsPage = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Options</title>` +
@@ -66,15 +60,9 @@ var optionsPage = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><t
 func TestOptionsInTheBrowser(t *testing.T) {
 	gen.RegisterScript(optionsKey, optionsExpressions)
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	mux.Handle(ui.AssetsPath, ui.Assets())
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/options.js", script(optionsDriver))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/options.js", jsScript(optionsDriver))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write([]byte(optionsPage))

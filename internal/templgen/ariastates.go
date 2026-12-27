@@ -28,7 +28,7 @@ func isAria(name string) bool { return strings.HasPrefix(strings.ToLower(name), 
 
 // warn adds a warning at the template position at.
 func (f *file) warn(at parser.Position, msg string) {
-	f.warns = append(f.warns, Error{File: f.templPath, Line: int(at.Line) + 1, Column: int(at.Col) + 1, Msg: msg})
+	f.warns = append(f.warns, f.templateError(at, msg))
 }
 
 // ariaState reports an aria-* attribute written name?={ ... }: templ writes

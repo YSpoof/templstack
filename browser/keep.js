@@ -10,7 +10,7 @@
 // the runtime binds nothing on or inside it. add-keep-navigation applies the
 // same rule across a navigation in place (keepPage.js).
 
-import { attributeList, commentNode, elementNode, firstChild, get, getAttribute, getAttributeNS, localName, nextSibling, nodeType, ownerDocument, removeAttributeNS, setAttributeNS } from "./dom.js";
+import { attributeList, commentNode, elementNode, firstChild, get, getAttribute, getAttributeNS, localName, nextSibling, nodeType, ownerDocument, parentNode, removeAttributeNS, setAttributeNS } from "./dom.js";
 
 export const keepAttribute = "data-templstack-keep";
 const keyAttribute = "data-templstack-key";
@@ -97,6 +97,15 @@ export const keptNames = (el, ignored = () => {}) => {
 export const keepsWhole = (node) => isKept(node) && marks.get(node).names === "";
 
 /**
+ * wholeAround returns the whole kept element that is el or holds it, below
+ * stop (null: up to the root), or null.
+ */
+export const wholeAround = (el, stop = null) => {
+  for (let node = el; node !== null && node !== stop; node = parentNode(node)) if (keepsWhole(node)) return node;
+  return null;
+};
+
+/**
  * sameName reports two elements of the same local name and namespace.
  */
 export const sameName = (a, b) => localName(a) === localName(b) && get(a, "namespaceURI") === get(b, "namespaceURI");
@@ -180,10 +189,12 @@ export const keepElements = (olds, news, kept, keyed, options = {}) => {
 
 /**
  * hasMarker reports whether a binding marker stands on or inside node: an
- * attribute data-ts-*, or a comment marker ts$, ts!, ts#.
+ * attribute data-ts-*, or a comment marker the walk binds (runtime.js
+ * commentKinds): ts$, ts!, ts#, a block's ts%, its rows' ts%r, the page
+ * region's ts&.
  */
 const hasMarker = (node) => {
-  if (nodeType(node) === commentNode) return /^ts[$!#] /.test(node.data);
+  if (nodeType(node) === commentNode) return /^ts(?:[$!#&]|%r?) /.test(node.data);
   if (nodeType(node) !== elementNode) return false;
   if (attributeList(node).some((a) => a.name.startsWith("data-ts-"))) return true;
   for (let child = firstChild(node); child !== null; child = nextSibling(child)) if (hasMarker(child)) return true;

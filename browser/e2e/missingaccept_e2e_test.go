@@ -135,16 +135,10 @@ func (l *missingAcceptLog) of(path string) []missingAcceptSeen {
 // names no page: a route tree's list holds a path that a rest or parameter
 // pattern covers, and the error page answers the one that no page serves.
 func missingAcceptMux(l *missingAcceptLog) *http.ServeMux {
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	inner := http.NewServeMux()
 	inner.Handle(ui.AssetsPath, ui.Assets())
-	inner.Handle("/e2e/recorder.js", script(recorder))
-	inner.Handle("/e2e/missingAccept.js", script(missingAcceptDriver))
+	inner.Handle("/e2e/recorder.js", jsScript(recorder))
+	inner.Handle("/e2e/missingAccept.js", jsScript(missingAcceptDriver))
 	inner.Handle("/{$}", ui.Page(missingAcceptHome))
 	inner.Handle("/", gen.RouteNotFound(missingAcceptErrorPages))
 	mux := http.NewServeMux()

@@ -1,12 +1,8 @@
 package routes_test
 
 import (
-	"go/parser"
-	"go/token"
 	"strings"
 	"testing"
-
-	"github.com/yspoof/templstack/internal/routes"
 )
 
 // TestMiddlewareScenarios ties each scenario of the routing spec's
@@ -47,29 +43,6 @@ func TestMiddlewareScenarios(t *testing.T) {
 	}
 }
 
-// generateSources generates the handler of a tree given as source files by
-// directory, below the module example.com/app.
-func generateSources(t *testing.T, rootPkg string, tree map[string]map[string]string) ([]byte, error) {
-	t.Helper()
-	fset := token.NewFileSet()
-	var dirs []routes.Dir
-	for rel, files := range tree {
-		d := routes.Dir{Rel: rel, ImportPath: strings.TrimSuffix("example.com/app/"+rel, "/"), Package: rootPkg, Root: rel == ""}
-		if rel != "" {
-			d.Package = rel[strings.LastIndex(rel, "/")+1:]
-		}
-		for name, src := range files {
-			file, err := parser.ParseFile(fset, rel+"/"+name, src, parser.ParseComments)
-			if err != nil {
-				t.Fatal(err)
-			}
-			d.Files = append(d.Files, routes.File{Name: name, Syntax: file})
-		}
-		dirs = append(dirs, d)
-	}
-	return routes.Generate(routes.Config{Fset: fset}, dirs)
-}
-
 const (
 	logMiddleware = "\n\nimport \"net/http\"\n\n//templstack:middleware\nfunc logRequests(next http.Handler) http.Handler { return next }\n"
 	homePage      = "\n\nimport \"github.com/a-h/templ\"\n\n//templstack:page\nfunc Home() templ.Component { return nil }\n"
@@ -78,12 +51,13 @@ const (
 // TestMiddlewareMain: a root package named main registers its chain as
 // main, the name its functions carry at run time.
 func TestMiddlewareMain(t *testing.T) {
-	src, err := generateSources(t, "main", map[string]map[string]string{
+	out, err := generateTreeOutput(t, map[string]map[string]string{
 		"": {"app.go": "package main" + logMiddleware, "home.go": "package main" + homePage},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	src := out.Source
 	if want := `templstackM = templstackui.ChainErrorPages(templstackui.Chain(nil, "main", logRequests), nil)`; !strings.Contains(string(src), want) {
 		t.Errorf("no %s in the handler:\n%s", want, src)
 	}
@@ -93,13 +67,14 @@ func TestMiddlewareMain(t *testing.T) {
 // page, the unknown path is served as without middleware, and the handler
 // declares no templstackMissing.
 func TestMiddlewareInGroupOnly(t *testing.T) {
-	src, err := generateSources(t, "app", map[string]map[string]string{
+	out, err := generateTreeOutput(t, map[string]map[string]string{
 		"":      {"app.go": "package app" + homePage},
 		"staff": {"staff.go": "//templstack:group\npackage staff" + strings.Replace(logMiddleware, "logRequests", "StaffOnly", 1), "dashboard.go": "package staff" + strings.Replace(homePage, "Home", "Dashboard", 1)},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	src := out.Source
 	for _, want := range []string{
 		`templstackPage(templstackMux, "GET /dashboard", true, templstackui.Behind(templstackM_staff, templstackui.Route(`,
 		`templstackui.RouteNotFound(templstackNotFound).ServeHTTP(w, r)`,
@@ -111,4 +86,70 @@ func TestMiddlewareInGroupOnly(t *testing.T) {
 	if strings.Contains(string(src), "templstackMissing") {
 		t.Errorf("a templstackMissing with nothing to choose:\n%s", src)
 	}
+}
+
+// TestMiddlewareMarkWithSpace: a middleware mark written with white space
+// after the slashes or around the colon is a comment, so the directory would
+// be served behind no middleware and nothing would say so: it is an error.
+// So is one below a blank line, above a variable, in a block comment, or
+// with one word that is not publiccode. White space after //templstack: is
+// an error for every mark: gofmt takes such a line for a comment and
+// rewrites it as one. Prose that starts with the same words is no mark.
+func TestMiddlewareMarkWithSpace(t *testing.T) {
+	const page = "package admin\n\nimport \"github.com/a-h/templ\"\n\n//templstack:page\nfunc Index() templ.Component { return nil }\n"
+	guard := func(comment string) string {
+		return "package admin\n\nimport \"net/http\"\n\n// RequireAdmin guards admin.\n//\n" + comment + "\nfunc RequireAdmin(next http.Handler) http.Handler { return next }\n"
+	}
+	const (
+		near = "1: this comment reads as a middleware mark, but a mark is a line comment that starts //templstack:middleware, with no white space after the slashes " +
+			"or the colon, and nothing after it but the word publiccode: as written it marks nothing, and the directory would be served without the middleware"
+		colon = "source.go:7:1: //templstack: middleware has white space after the colon, so gofmt takes it for a comment and rewrites it as one, which marks nothing: write //templstack:middleware"
+	)
+	const head = "package admin\n\nimport \"net/http\"\n\n"
+	for file, want := range map[string]string{
+		guard("// templstack:middleware"):              "source.go:7:" + near,
+		guard("//\ttemplstack:middleware"):             "source.go:7:" + near,
+		guard("//  templstack:middleware publiccode"):  "source.go:7:" + near,
+		guard("// templstack: middleware"):             "source.go:7:" + near,
+		guard("// templstack : middleware publiccode"): "source.go:7:" + near,
+		guard("//templstack: middleware"):              colon,
+		guard("//templstack:\tmiddleware publiccode"):  colon,
+		// Not in a doc comment: a blank line below, above a variable.
+		guard("// templstack:middleware\n"): "source.go:7:" + near,
+		head + "// templstack:middleware\nvar RequireAdmin = func(next http.Handler) http.Handler { return next }\n": "source.go:5:" + near,
+		// A block comment, and one word that is not publiccode.
+		guard("/* templstack:middleware */"):        "source.go:7:" + near,
+		guard("// templstack:middleware publicode"): "source.go:7:" + near,
+		guard("/*\n   templstack: middleware\n*/"):  "source.go:7:" + near,
+		// Prose stays a comment.
+		guard("// templstack:middleware runs before every page"):           "",
+		guard("// templstack:middleware publiccode keeps the code public"): "",
+		guard("// templstack:error is heard on the document"):              "",
+		guard("// The mark is templstack:middleware, see below."):          "",
+		guard("/* templstack:middleware is the mark of a guard */"):        "",
+	} {
+		_, err := generateTreeOutput(t, map[string]map[string]string{
+			"":      {"app.go": "package app" + homePage},
+			"admin": {"guard.go": file, "index.go": page},
+		})
+		switch {
+		case want != "" && !only(err, want):
+			t.Errorf("%q: error %v, want %s", file, err, want)
+		case want == "" && err != nil:
+			t.Errorf("%q: error %v, want none", file, err)
+		}
+	}
+	// Every mark: an attachment above the package clause.
+	_, err := generateTreeOutput(t, map[string]map[string]string{
+		"": {"app.go": "//templstack: attach example.com/lib/share\npackage app" + homePage},
+	})
+	const want = "source.go:1:1: //templstack: attach has white space after the colon, so gofmt takes it for a comment and rewrites it as one, which marks nothing: write //templstack:attach"
+	if !only(err, want) {
+		t.Errorf("attach: error %v, want %s", err, want)
+	}
+}
+
+// only reports whether err is one error, which ends in want.
+func only(err error, want string) bool {
+	return err != nil && strings.HasSuffix(err.Error(), want) && !strings.Contains(err.Error(), "\n")
 }

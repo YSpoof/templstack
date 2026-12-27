@@ -122,7 +122,7 @@ func answerPage(rw http.ResponseWriter, r *http.Request, page func(r *http.Reque
 		}
 		// One decision with a path that names no page (answerStatus),
 		// which also names what it read in Vary.
-		page := answersPage(rw.Header(), r)
+		shown := answersPage(rw.Header(), r)
 		// A render that ended with its context done failed because of it:
 		// answered as a resource's read is (answerContextDone), with no
 		// error page, which nobody would read.
@@ -130,7 +130,7 @@ func answerPage(rw http.ResponseWriter, r *http.Request, page func(r *http.Reque
 			answerContextDone(rw, ctxErr)
 			return
 		}
-		if !page {
+		if !shown {
 			plainFailure(rw, status)
 			return
 		}
@@ -200,7 +200,7 @@ func writePage(rw http.ResponseWriter, r *http.Request, out rendered, build stri
 		return
 	}
 	rw.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+	if isGetOrHead(r) {
 		rw.Header().Set(pageHeader, build)
 		// Scripts varies by it.
 		rw.Header().Add("Vary", navigateHeader)
@@ -452,12 +452,7 @@ func writeScripts(ctx context.Context, w io.Writer) error {
 	if render.Dev {
 		dev = ` data-templstack-dev="` + templ.EscapeString(buildID) + `"`
 	}
-	// Under a content security policy with nonces the element needs the
-	// render's nonce, which templ.WithNonce puts in the context.
-	nonce := ""
-	if n := templ.GetNonce(ctx); n != "" {
-		nonce = ` nonce="` + templ.EscapeString(n) + `"`
-	}
+	nonce := nonceAttribute(ctx)
 	exprs, pages, named := generatedNames(ctx)
 	names := ""
 	if named {
@@ -529,7 +524,7 @@ func generatedLinks(exprs, pages, nonce string) string {
 // out (headDigest). The answer to a navigation in place leaves it out with
 // the preload links: its runtime started.
 func recoverScript(ctx context.Context, nonce string) string {
-	if rc := render.From(ctx); rc != nil && rc.Request != nil && rc.Request.Method != http.MethodGet && rc.Request.Method != http.MethodHead {
+	if rc := render.From(ctx); rc != nil && rc.Request != nil && !isGetOrHead(rc.Request) {
 		return ""
 	}
 	return `<script src="` + AssetsPath + runtimeDir() + `/recover.js" defer` + nonce + `></script>`

@@ -5,7 +5,6 @@ import (
 
 	"github.com/yspoof/templstack/internal/render"
 	"github.com/yspoof/templstack/rx"
-	"github.com/yspoof/templstack/rx/internal/link"
 )
 
 // SeedKeys is the generated form around a call of rx.State or rx.LiveState
@@ -19,10 +18,8 @@ import (
 // without this form starts again from its seed on every such navigation
 // (docs/urlstate.md, "The page's State across a render key").
 func SeedKeys[T any](s rx.Signal[T], site string, keys ...string) rx.Signal[T] {
-	if rc, ok := link.Owner(s); ok {
-		if id, _, ok := render.SignalOf(s); ok {
-			rc.SeedKeys(id, site, keys)
-		}
+	if id, _, ok := render.SignalOf(s); ok {
+		render.OwnerOf(s).SeedKeys(id, site, keys)
 	}
 	return s
 }

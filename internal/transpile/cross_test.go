@@ -65,6 +65,8 @@ func TestCrossSources(t *testing.T) {
 		// constant: the constants are folded to literals.
 		"crossStruct":         "(s) => { " + tagJS + " return masks$Tag(({Name: s, Kind: 1n})); }",
 		"crossCapturedStruct": "(item) => { " + tagJS + " return masks$Tag(item); }",
+		"crossConstant":       "(n) => $.mul(n, 20n)",
+		"crossEnum":           "() => 2n",
 		"crossHandler":        "",
 	} {
 		js, err := transpile.Expr(loaded.pkg.Fset, loaded.pkg.Info, loaded.pkg.Files, findCase(t, loaded.pkg, key), loaded.sources)

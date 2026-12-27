@@ -12,8 +12,12 @@ import (
 )
 
 // constant emits the value go/types computed for e. Both sides then see
-// only Go's result, whatever operators produced it.
+// only Go's result, whatever operators produced it. A value that depends on
+// the build target is refused (targetconst.go).
 func (t *translator) constant(e ast.Expr, tv types.TypeAndValue) string {
+	if !t.sameEverywhere(e) {
+		return ""
+	}
 	v := tv.Value
 	switch kindOf(tv.Type) {
 	case boolKind:

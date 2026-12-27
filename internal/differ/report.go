@@ -192,7 +192,8 @@ func moduleRoot() (string, error) {
 // braces included, kept.
 var fileName = strings.NewReplacer("%", "%25", "_", "%5F", "/", "_")
 
-// dump writes each run's regions, raw and in the check's markup, to
+// dump writes each run's regions, raw and in the check's markup, with the
+// kept nodes and the head region's elements, to
 // dir/TREE/PAGE.MODE.txt (TREE and PAGE as fileName writes them; a
 // directory per tree, so that no tree's and page's names make another's),
 // for reading a difference.
@@ -217,7 +218,7 @@ func dump(t *testing.T, dir, tree string, rows []row) {
 				if s.snap.Markup != nil {
 					markup = *s.snap.Markup
 				}
-				fmt.Fprintf(&out, "== %s %q at %s\n-- raw\n%s\n-- markup\n%s\n-- kept nodes\n%v\n", s.name, s.snap.Title, s.snap.Path, s.snap.Raw, markup, s.snap.Kept)
+				fmt.Fprintf(&out, "== %s %q at %s\n-- raw\n%s\n-- markup\n%s\n-- kept nodes\n%v\n-- head region\n%s\n", s.name, s.snap.Title, s.snap.Path, s.snap.Raw, markup, s.snap.Kept, s.snap.Head)
 			}
 			os.WriteFile(filepath.Join(dir, fileName.Replace(r.page)+"."+mode+".txt"), []byte(out.String()), 0o644)
 		}

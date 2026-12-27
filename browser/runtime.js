@@ -5,8 +5,10 @@
 // with them. No eval, no inline script: a strict Content-Security-Policy
 // works. The work is split by concern: reactive.js (signals, computeds,
 // effects, owners), wire.js (decoding, encoding), procedure.js (requests,
-// procedures), bind.js (bindings on elements), effectMarker.js (effects);
-// this module walks the document.
+// procedures), bind.js (bindings on elements), and one module per comment
+// marker (textMarker.js, effectMarker.js, block.js, blockRows.js,
+// region.js); this module walks the document, binds the shards and boots
+// the page.
 
 import { follow, navigateWith, reloadPage } from "./expr.js";
 import { documentNavigation } from "./navigateDocument.js";
@@ -36,7 +38,7 @@ import { importCode, installCode, loadCode, refusedCode } from "./code.js";
 import { capLimits } from "./policy.js";
 import { between, rerender } from "./rerender.js";
 import { bindBlock, blockStart, checkView, markup, pageComments } from "./block.js";
-import { bindRegion, keepShard, regionMarker, regionOf, startRegion } from "./region.js";
+import { bindRegion, keepShard, regionEnd, regionMarker, regionOf, startRegion } from "./region.js";
 import { fillResources, resourceCache } from "./resource.js";
 import { bindTableKeys } from "./urlState.js";
 import { bindRows } from "./blockRows.js";
@@ -298,8 +300,7 @@ const bindShard = (start, spec, ctx) => {
 const keepRegion = (start, ctx) => {
   const check = ctx.viewCheck;
   if (check === undefined || check.start !== null) return;
-  let end = nextSibling(start);
-  while (end !== null && !isEnd(end, `/${regionMarker}`, ctx)) end = nextSibling(end);
+  const end = regionEnd(start, ctx.token);
   if (end !== null) Object.assign(check, { start, server: markup(between(start, end), pageComments) });
 };
 

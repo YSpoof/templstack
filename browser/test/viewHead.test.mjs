@@ -22,6 +22,17 @@ test("headKey is the server's key of each element, read from its attributes as t
   }
 });
 
+// A regular expression anchored at the end took 3 s for 40000 inner spaces
+// and grows with their square; the scan takes under a millisecond. The
+// bound leaves room for a slow machine.
+test("headKey is linear in the spaces inside a name or a rel", () => {
+  const inner = " ".repeat(60000);
+  const start = performance.now();
+  assert.equal(headKey(h("meta", { name: ` a${inner}b\u0085` })), `meta a${inner}b`);
+  assert.equal(headKey(h("link", { rel: `\tA${inner}b ` })), "link a b");
+  assert.ok(performance.now() - start < 1000, `took ${performance.now() - start} ms`);
+});
+
 test("mergeHead merges every case as the server does, also from the two parts of a frame document", () => {
   assert.ok(merge.length >= 15);
   for (const { name, literal, before, page, after, merged } of merge) {

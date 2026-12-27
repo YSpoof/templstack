@@ -8,7 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import * as $ from "../expr.js";
-import { h } from "./fakeDom.mjs";
+import { Template, h } from "./fakeDom.mjs";
 import { regionOf } from "../region.js";
 import { refreshResources } from "../resourceRides.js";
 import { settle, setup, text, viewRegion } from "./navigateViewFake.mjs";
@@ -233,4 +233,25 @@ test("a chain's redirect of the page data request, naming the build as a page's 
   s.click("to/a");
   await settle();
   assert.deepEqual([s.methods(), s.renders, text(s.doc, "viewHeading")], [["POST /a", "POST /b", "POST /a"], ["browser", "browser"], "a"]);
+});
+
+// A declared shadow root (<template shadowrootmode>) in what a view rendered,
+// through raw markup the generator does not see, say: the template the
+// runtime parses the render in attaches none, as DOMParser attaches none for
+// a server navigation. The view fails, and the server's page, which declares
+// it too, loads as a document.
+test("a view whose render declares a shadow root: the server navigation, which loads the document, once", async (t) => {
+  const warn = console.warn;
+  console.warn = () => {};
+  t.after(() => (console.warn = warn));
+  const host = () => {
+    const template = new Template({ fragments: new Map() });
+    template.setAttribute("shadowrootmode", "open");
+    return h("div", { id: "host" }, template);
+  };
+  const module = viewOf(() => () => '<div id="host"><template shadowrootmode="open"><p>in the shadow tree</p></template></div>');
+  const s = await setup(t, { module, extra: (path) => ({ region: path === "/a" ? [host()] : [] }) });
+  s.click("to/a");
+  await settle();
+  assert.deepEqual([s.methods(), s.renders, s.window.loads.map(([how, url]) => [how, new URL(url).pathname])], [["POST /a", "GET /a"], [], [["assign", "/a"]]]);
 });

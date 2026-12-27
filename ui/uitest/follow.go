@@ -1,9 +1,13 @@
 package uitest
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
+
+	"github.com/yspoof/templstack/internal/render"
 )
 
 // Follow sends the one request a browser, or the runtime, sends next for
@@ -14,7 +18,11 @@ import (
 //   - A document redirect (a 301, 302 or 303 with Location, from Get or a
 //     document Submit) is loaded as a document with GET, as c.Get does; so
 //     is a 307 or 308 of a GET. A relative Location is resolved against the
-//     request's URL, the fragment is dropped, the rest is sent as written.
+//     request's URL, the fragment is dropped, the rest is sent as written,
+//     the query percent-encoded where a browser encodes it (a space, the
+//     quotes, < and >, a character outside ASCII).
+//     The Location is read as a browser reads it: a backslash before the
+//     query is a slash, so /\host names another host, as //host does.
 //   - The runtime's redirect answer (204 with the destination, which
 //     Answer.Redirect reads: from Navigate, Submit with InPlace, Call,
 //     ViewNavigate and the like) is a navigation in place to its address,
@@ -22,8 +30,10 @@ import (
 //
 // It fails the test for a nil answer, one that is no redirect, a Location
 // or destination of another origin (the client reaches only its own), a
+// Location whose host is empty (///, //?x), which a browser does not load, a
 // destination the runtime refuses (not a path that starts with one /, or an
-// absolute URL), and a 307 or 308 of a request that was not a GET: the
+// absolute URL, in printable ASCII without a backslash), and a 307 or 308
+// of a request that was not a GET: the
 // browser repeats that request with its body, which the client does not
 // keep: send it with Do.
 func (c *Client) Follow(a *Answer) *Answer {
@@ -76,12 +86,19 @@ func (c *Client) hop(helper string, a *Answer) (to string, inPlace bool) {
 		c.t.Fatalf("%s: the %d answer to a %s request: the browser repeats the request with its method and body, which the client does not keep: send it with Do", helper, status, a.method)
 	}
 	destination := a.Redirect()
-	ref, err := url.Parse(destination)
+	if form, _ := render.RedirectForm(destination); inPlace && form == render.Refused {
+		c.t.Fatalf("%s: the runtime refuses the destination %q: it navigates to a path that starts with one / or an absolute http(s) URL, in printable ASCII without a backslash", helper, destination)
+	}
+	reference := destination
+	if !inPlace {
+		reference = browserReference(destination, c.origin.Scheme)
+	}
+	ref, err := url.Parse(reference)
 	if err != nil {
 		c.t.Fatalf("%s: %q is no address: %v", helper, destination, err)
 	}
-	if inPlace && (strings.HasPrefix(destination, "//") || !strings.HasPrefix(destination, "/") && !ref.IsAbs()) {
-		c.t.Fatalf("%s: the runtime refuses the destination %q: it navigates to a path that starts with one / or an absolute http(s) URL", helper, destination)
+	if strings.HasPrefix(reference[len(schemeForm.FindString(reference)):], "//") && ref.Hostname() == "" {
+		c.t.Fatalf("%s: the Location %q names no host: a browser loads nothing", helper, destination)
 	}
 	base, _ := url.Parse(a.target)
 	if base == nil {
@@ -94,11 +111,55 @@ func (c *Client) hop(helper string, a *Answer) (to string, inPlace bool) {
 	if next.IsAbs() && !c.ownOrigin(next) {
 		c.t.Fatalf("%s: %q is of another origin than %s: a browser loads it as a document of another site, and the client reaches only its own origin", helper, destination, c.origin.String())
 	}
-	to = (&url.URL{Path: next.Path, RawPath: next.RawPath, RawQuery: next.RawQuery, ForceQuery: next.ForceQuery}).RequestURI()
+	to = (&url.URL{Path: next.Path, RawPath: next.RawPath, RawQuery: browserQuery(next.RawQuery), ForceQuery: next.ForceQuery}).RequestURI()
 	if !isPath(to) {
 		c.t.Fatalf("%s: %q is no address a browser sends as a request: %q", helper, destination, to)
 	}
 	return to, inPlace
+}
+
+// schemeForm matches the scheme of an http(s) address, in any case.
+var schemeForm = regexp.MustCompile(`^(?i:https?):`)
+
+// browserReference returns location, the Location of a document redirect,
+// as a browser's URL parser reads a reference against an http(s) address
+// before it resolves it: without the white space and control characters
+// around it and the tabs and line breaks inside it, each backslash before
+// the query a slash, and a run of slashes where the host starts two. So
+// /\host, \\host and ///host name another host, as //host does. The scheme
+// own, that of the address it is resolved against, without // after it
+// starts no absolute address: what follows it is the reference.
+func browserReference(location, own string) string {
+	location = strings.TrimFunc(location, func(r rune) bool { return r <= ' ' })
+	location = strings.NewReplacer("\t", "", "\n", "", "\r", "").Replace(location)
+	end := strings.IndexAny(location, "?#")
+	if end < 0 {
+		end = len(location)
+	}
+	location = strings.ReplaceAll(location[:end], `\`, "/") + location[end:]
+	scheme := schemeForm.FindString(location)
+	switch rest := location[len(scheme):]; {
+	case strings.HasPrefix(rest, "//"):
+		return scheme + "//" + strings.TrimLeft(rest, "/")
+	case strings.EqualFold(scheme, own+":"):
+		return rest
+	}
+	return location
+}
+
+// browserQuery returns query as a browser's URL parser writes the query of
+// an http(s) address: a space, the quotes, < and > and every byte outside
+// ASCII percent-encoded, a % as written.
+func browserQuery(query string) string {
+	var b strings.Builder
+	for i := range len(query) {
+		if c := query[i]; c <= ' ' || c >= 0x7f || strings.IndexByte(`"'<>`, c) >= 0 {
+			fmt.Fprintf(&b, "%%%02X", c)
+		} else {
+			b.WriteByte(c)
+		}
+	}
+	return b.String()
 }
 
 // ownOrigin reports whether u is of the client's origin, a default port

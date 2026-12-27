@@ -6,7 +6,7 @@
 // call or submission, whose answer carries their render.
 
 import { isShardName } from "./policy.js";
-import { validDigest } from "./shardDigest.js";
+import { digestHeader, validDigest } from "./shardDigest.js";
 
 /**
  * maxRiders is how many instances one call or submission carries at most
@@ -215,7 +215,7 @@ export const envelopeOf = (body, members) => {
  * for entry: 200 with the content, or the 204 of an unchanged digest.
  */
 export const inlineResponse = (entry) => {
-  const headers = new Headers({ "X-Templstack-Digest": entry.digest });
+  const headers = new Headers({ [digestHeader]: entry.digest });
   if (entry.poll !== undefined) headers.set("X-Templstack-Poll", String(entry.poll));
   if (entry.html === undefined) return new Response(null, { status: 204, headers });
   headers.set("Content-Type", "text/html; charset=utf-8");
@@ -230,7 +230,7 @@ const refreshHeader = "X-Templstack-Refresh";
 
 /**
  * refreshNames returns the shard names a procedure's answer carries, or the
- * names of another header (the resources': resource.js), none when it has
+ * names of another header (the resources': resourceRides.js), none when it has
  * no header. Each is trimmed: a second header field, added by a proxy or
  * the application, is joined with ", ".
  */

@@ -163,11 +163,7 @@ func TestHiddenStateSlots(t *testing.T) {
 func TestHiddenKeyProducts(t *testing.T) {
 	block := "if n.Get() >= 0 {\nfor _, x := range xs {\n@ui.NotFound(rowOf(x, slot{Body: half(b * b)}))\n}\n}\n}\n\ntempl half(v float64) {\n<b>{ v }</b>\n}\n"
 	source := strings.Replace(fmt.Sprintf(slotsSource, "{{ b := 0.5 }}\n"+block+strings.TrimSuffix(strings.TrimSpace(hiddenParts), "}")), "\t{{ b := 0.5 }}", "\t{{ b := float64(len(xs)) }}", 1)
-	_, files, warnings := generateSource(t, "slots.templ", source)
-	if len(warnings) > 0 {
-		t.Fatal(warnings)
-	}
-	src := string(files["slots_templ.go"])
+	src := generatedGo(t, "slots.templ", source)
 	if strings.Count(src, "half(float64(b * b))") != 1 {
 		t.Errorf("the product is not wrapped once in\n%s", src)
 	}

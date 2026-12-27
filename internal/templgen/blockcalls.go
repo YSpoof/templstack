@@ -237,13 +237,19 @@ func calledName(n *parser.TemplElementExpression) string {
 
 // callee returns the reference of the form of the component of the module
 // that call calls, written name at at, and whether the form takes
-// children; false when the call stops the builder.
+// children; false when the call stops the builder. A callee that is no
+// declared function, of the package or of another, is a value the builder
+// cannot see into: a function variable, a conversion to a component type.
 func (bb *blockBuilder) callee(call *ast.CallExpr, name string, at parser.Position) (string, bool, bool) {
 	fun, _, _ := genericFun(call.Fun)
 	info := bb.r.pkg.Info
 	switch f := fun.(type) {
 	case *ast.SelectorExpr:
-		fn, _ := info.Uses[f.Sel].(*types.Func)
+		fn, ok := info.Uses[f.Sel].(*types.Func)
+		if !ok {
+			bb.fail(at, stopComponent)
+			return "", false, false
+		}
 		if isFuncOf(fn, templPath) && fn.Name() == "GetChildren" {
 			bb.fail(at, stopGetChildren)
 			return "", false, false

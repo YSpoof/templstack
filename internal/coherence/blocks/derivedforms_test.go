@@ -39,13 +39,8 @@ func TestDerivedFormsCoherence(t *testing.T) {
 	}
 	results := runNode(t, plan)
 	for i, r := range plan {
-		c, got := cases[i], results[i]
-		switch {
-		case got.Error != "":
-			t.Errorf("%s: the block failed in the browser: %s", c.name, got.Error)
-		case normalized(got.HTML) != normalized(r.Body):
-			t.Errorf("%s:\nserver  %q\nbrowser %q", c.name, normalized(r.Body), normalized(got.HTML))
-		}
+		c := cases[i]
+		sameAsServer(t, c.name, r, results[i], false)
 		for _, want := range c.want {
 			if !strings.Contains(normalized(r.Body), want) {
 				t.Errorf("%s: no %q in %q", c.name, want, normalized(r.Body))

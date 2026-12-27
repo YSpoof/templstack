@@ -223,12 +223,7 @@ func (r *rewriter) templateDecl(h *parser.HTMLTemplate) *ast.FuncDecl {
 // declNamed returns the function, not a method, that the file's Go
 // declares as name, or nil.
 func (r *rewriter) declNamed(name string) *ast.FuncDecl {
-	for _, d := range r.ast.Decls {
-		if f, ok := d.(*ast.FuncDecl); ok && f.Recv == nil && f.Name.Name == name {
-			return f
-		}
-	}
-	return nil
+	return findFunc([]*ast.File{r.ast}, name)
 }
 
 // serverMark reports whether //templstack:server keeps the page of fd on
@@ -246,10 +241,19 @@ func (r *rewriter) serverMark(fd *ast.FuncDecl) (reason string, ok bool) {
 // clause of a file of the package, or nil, and the words after it.
 func (r *rewriter) packageMark() (reason string, mark *ast.Comment) {
 	for _, f := range r.pkg.Files {
-		for _, g := range f.Comments {
-			if reason, c := directive(g, serverDirective); c != nil && g.Pos() < f.Package {
-				return reason, c
-			}
+		if reason, c := fileServerMark(f); c != nil {
+			return reason, c
+		}
+	}
+	return "", nil
+}
+
+// fileServerMark returns the first //templstack:server above the package
+// clause of f, or nil, and the words after it.
+func fileServerMark(f *ast.File) (reason string, mark *ast.Comment) {
+	for _, g := range f.Comments {
+		if reason, c := directive(g, serverDirective); c != nil && g.Pos() < f.Package {
+			return reason, c
 		}
 	}
 	return "", nil
@@ -269,10 +273,24 @@ func directive(g *ast.CommentGroup, name string) (words string, c *ast.Comment) 
 		return "", nil
 	}
 	for _, c := range g.List {
-		text, ok := strings.CutPrefix(c.Text, "//"+name)
-		if ok && (text == "" || text[0] == ' ' || text[0] == '\t') {
-			return strings.TrimSpace(text), c
+		if rest, ok := directiveRest(c.Text, name); ok {
+			return strings.TrimSpace(rest), c
 		}
 	}
 	return "", nil
+}
+
+// directiveRest returns what follows //name in text, a line comment, and
+// whether text is that directive, as the route tree reads one
+// (internal/routes parseDirective), so that the two never disagree on a
+// page or on a mark that keeps one on the server: name is templstack:WORD,
+// and the directive //templstack:WORD, alone or with words after it. White
+// space after the colon makes it none, which misspelledMark reports.
+func directiveRest(text, name string) (rest string, ok bool) {
+	space, word, _ := strings.Cut(name, ":")
+	text, ok = strings.CutPrefix(text, "//"+space+":")
+	if fields := strings.Fields(text); !ok || len(fields) == 0 || fields[0] != word || strings.TrimLeft(text, " \t") != text {
+		return "", false
+	}
+	return strings.TrimPrefix(strings.TrimSpace(text), word), true
 }

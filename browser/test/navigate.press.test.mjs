@@ -4,18 +4,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
-import { forgetPages } from "../navigate.js";
+import { forgetPages } from "../prefetch.js";
 import { h } from "./fakeDom.mjs";
-import { hover, listed, paths, setup } from "./navigateHistoryFake.mjs";
+import { hover, listed, paths, press, setup } from "./navigateHistoryFake.mjs";
 import * as views from "./navigateViewFake.mjs";
 
 const prefetching = (r) => r.init.headers["X-Templstack-Prefetch"] === "1";
-
-/**
- * press sends the pointerdown of a primary press on the element id: a
- * mouse's unless fields say otherwise.
- */
-const press = (doc, id, fields = {}) => doc.dispatchEvent({ type: "pointerdown", target: doc.getElementById(id), button: 0, pointerType: "mouse", ...fields });
 
 test("a press fetches the page once, as a prefetch, and the click uses it", async (t) => {
   const { doc, click, requests, navigated } = await setup(t);

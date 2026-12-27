@@ -119,8 +119,9 @@ func (c comparison) defects() []string {
 // development check's markup, then the structure (block references, marker
 // references, kinds and targets), each with attributes in name order
 // (sortedAttributes), then the state identities and the elements kept as
-// the same nodes, and the title with the address shown. Each result is ""
-// when equal, else the first difference.
+// the same nodes, and the title with the address shown, then the elements of
+// the head region, attributes in name order. Each result is "" when equal,
+// else the first difference.
 func compareSnaps(a, b *snap) (markup, ids, title string) {
 	switch {
 	case a == nil && b == nil:
@@ -148,6 +149,11 @@ func compareSnaps(a, b *snap) (markup, ids, title string) {
 	}
 	if a.Title != b.Title || a.Path != b.Path {
 		title = fmt.Sprintf("server %q at %s, browser %q at %s", a.Title, a.Path, b.Title, b.Path)
+	}
+	if title == "" {
+		if d := firstDifference(sortedAttributes(a.Head), sortedAttributes(b.Head)); d != "" {
+			title = "head region " + d
+		}
 	}
 	return markup, ids, title
 }
@@ -177,6 +183,11 @@ func compare(a, b outcome, csr bool) comparison {
 	}
 	c.render = strings.Join(why, "; ")
 	c.markup, c.ids, c.title = compareSnaps(a.before, b.before)
+	if a.before == nil && b.before == nil {
+		// After an interaction two runs may both have left the region; the
+		// navigation that is measured shows one.
+		c.markup = "no page region in either run: nothing was compared"
+	}
 	switch {
 	case a.acted != b.acted:
 		c.after = fmt.Sprintf("the interaction differs: server %q, browser %q", a.acted, b.acted)

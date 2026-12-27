@@ -5,7 +5,6 @@
 // ui/formdirectnames_test.go).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answerOf } from "../formExchange.js";
 import { uploadDirect } from "../formDirect.js";
 
 const worded = "não pôde ser enviado";
@@ -28,7 +27,6 @@ for (const [name, sent] of [
       fields: ["Cover", "Files"],
       url: "http://localhost/post?_form=post",
       ctx: { fetch, loadFetch: fetch, view: null },
-      answerOf,
       state: {},
       controller: new AbortController(),
       onProgress: () => {},

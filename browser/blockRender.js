@@ -8,6 +8,7 @@
 import { formMethods, text } from "./expr.js";
 import { url } from "./format.js";
 import { attributeText, mayBind, safeStyleValue } from "./bind.js";
+import { collapsed } from "./model.js";
 import { decodeRef, refIdentity } from "./refs.js";
 import { computed, isNotYet, untracked } from "./reactive.js";
 import { lookup, registryKey } from "./wire.js";
@@ -87,7 +88,7 @@ const attribute = (name, templURL, v) => {
  * name wins, and each name that is on is written once, at its first place,
  * joined by one space. The attribute is written also when empty.
  */
-export const cls = (items) => {
+const cls = (items) => {
   const on = new Map(items);
   const names = new Set(items.map(([name]) => name).filter((name) => on.get(name)));
   return ` class="${esc([...names].join(" "))}"`;
@@ -155,12 +156,14 @@ export const renderContext = (ctx, slots, flat = false) => {
    * given when the page gives them back, and while a bound select's options
    * are written, open, multiple and disabled for a form's multiple one, with
    * matched once one of them was marked and blocks, the blocks under way
-   * around the select.
+   * around the select; shown, whether the page shows an outcome of the
+   * field's form.
    */
-  let choice = { value: "", known: false, values: [], given: false, open: false, matched: false, multiple: false, disabled: false, last: false, blocks: 0 };
-  const bound = (value, known, values = [], given = false) => {
-    choice = { value, known, values, given, open: false, matched: false, multiple: false, disabled: false, last: false, blocks: 0 };
+  let choice;
+  const bound = (value, known, values = [], given = false, shown = false) => {
+    choice = { value, known, values, given, shown, open: false, matched: false, multiple: false, disabled: false, last: false, blocks: 0 };
   };
+  bound("", false);
   /**
    * chosen reports whether the option of value v is one the open bound
    * select marks: the first that holds its value, each that holds one of
@@ -299,9 +302,9 @@ export const renderContext = (ctx, slots, flat = false) => {
     optionSelected: (v) => (chosen(v) ? " selected" : ""),
     /**
      * optionText writes OptionTextRef: selected alone, for an option whose
-     * value is its text v, stripped and collapsed as HTML does.
+     * value is its text v, stripped and collapsed as HTML does (model.js).
      */
-    optionText: (v) => (chosen(text(v).split(/[\t\n\f\r ]+/).filter((part) => part !== "").join(" ")) ? " selected" : ""),
+    optionText: (v) => (chosen(collapsed(text(v))) ? " selected" : ""),
     /**
      * optionInitial writes OptionInitialRef: selected, the author's on an
      * option of a form's select, when on and no earlier option holds the
@@ -345,8 +348,8 @@ export const renderContext = (ctx, slots, flat = false) => {
     formBound(form, path) {
       const outcome = untracked(() => form.outcome());
       const sent = outcome?.texts[path] ?? [];
-      bound(sent[0] ?? "", sent.length > 0, sent, Boolean(outcome) && !(formDescriptor(form.name)?.[4] ?? []).includes(rowless(path)));
-      choice.shown = Boolean(outcome);
+      const shown = Boolean(outcome);
+      bound(sent[0] ?? "", sent.length > 0, sent, shown && !(formDescriptor(form.name)?.[4] ?? []).includes(rowless(path)), shown);
     },
     /**
      * effect writes EffectRef's comment. The entry's path names the scopes

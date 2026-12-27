@@ -90,8 +90,12 @@ func serveLive(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 		http.Error(rw, "503 service unavailable: too many live connections", http.StatusServiceUnavailable)
 		return
 	}
-	var conn *liveConn
-	defer func() { hub.release(conn) }()
+	// Begun before the body is read, with the session the request's cookie
+	// carried as it arrived: an answer that ends that session while the
+	// body arrives, which a client can hold back, or while the checks run,
+	// ends this connection too (begin).
+	conn := hub.begin(requestSession(r))
+	defer hub.release(conn)
 	body, ok := readLiveRequest(rw, r, false)
 	if !ok {
 		return
@@ -110,7 +114,7 @@ func serveLive(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 	// the session the answer leaves the browser with.
 	kept := keptNames(r, rw.Header(), body)
 	kept.listed, kept.w, kept.session = len(body.shards)+len(body.resources)+len(body.events), w, answerSession(r)
-	conn = hub.register(kept)
+	hub.open(conn, kept)
 	// Registered before the first write, so a shutdown that begins right
 	// after it still ends the connection.
 	shutdown := shutdownOf(r)
@@ -165,13 +169,27 @@ func answerSession(r *http.Request) string {
 }
 
 // serveFrames writes the frames of the connection c and returns the cause
-// of its end.
+// of its end. One that kept nothing of the names it listed gets its open
+// frame alone, or no frame when its session ended meanwhile.
 func serveFrames(ctx context.Context, w *liveWriter, c *liveConn, shutdown <-chan struct{}) string {
 	events := slices.Sorted(maps.Keys(c.events))
+	refused := c.listed > 0 && len(c.names) == 0 && len(events) == 0
+	if refused && hub.ending(c) {
+		// Its session ended before its checks did, which may be why they
+		// kept nothing: an open frame without a name refuses the page for
+		// good, and the page reads no frame after it. An answer that ends
+		// without a frame is a loss to the page (browser/liveConnection.js,
+		// read), which connects again, with the session it has now. Its
+		// header is written here: the one net/http writes for a handler
+		// that returned without writing goes past the writer that sends
+		// the request's cookies (cookieWriter), those of the checks.
+		w.header()
+		return "reconnect"
+	}
 	if !w.write(keptFrame(liveFrameOpen, c.names, events, c.id, c.withResources)) {
 		return "lost"
 	}
-	if c.listed > 0 && len(c.names) == 0 && len(events) == 0 {
+	if refused {
 		return "refused" // the page closes it; nothing would come
 	}
 	age := time.NewTimer(liveMaxAge + rand.N(liveMaxAge/10+1))
@@ -248,6 +266,14 @@ func (w *liveWriter) close() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.closed = true
+}
+
+// header writes the header of an answer that carries no frame, 200, with
+// the request's cookies.
+func (w *liveWriter) header() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.rw.WriteHeader(http.StatusOK)
 }
 
 // write writes and flushes frame and reports whether the client still
@@ -347,13 +373,7 @@ func readLiveBody(r io.Reader, update bool) (body liveRequestBody, err error) {
 	if _, err := dec.ReadToken(); err != nil { // the closing brace
 		return body, err
 	}
-	if _, err := dec.ReadToken(); err != io.EOF {
-		if readError(err) != nil {
-			return body, err
-		}
-		return body, errors.New("data after the object")
-	}
-	return body, nil
+	return body, bodyEnd(dec, "the object")
 }
 
 // readLiveID reads a connection's id or an update's token, which only an
@@ -386,7 +406,7 @@ func readLiveGens(dec *jsontext.Decoder, count func() error, what string) (map[s
 		if err != nil {
 			return nil, err
 		}
-		if !pageCounterForm.Match(raw) || (len(raw) == 16 && string(raw) > strconv.FormatUint(liveGenMax, 10)) {
+		if !exactNumber(raw) {
 			return nil, fmt.Errorf("generation %.40s of %.40q is not a whole number from 0 to 2^53-1", raw, name)
 		}
 		sent[name], _ = strconv.ParseUint(string(raw), 10, 64)

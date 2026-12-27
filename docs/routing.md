@@ -94,8 +94,8 @@ A parameter is a `string`, an `int` (canonical decimal form only: `/posts/042`,
 `/posts/+42` and `/posts/-0` match no page, `/posts/-3` gives `-3`), or a
 named type whose pointer has `UnmarshalText`. A value that does not parse
 names no page: the error page, status 404. So does a `string` or rest parameter
-whose decoded value is `.` or `..`, or holds a slash, a backslash or a NUL byte
-(`/files/a%2Fb`). A typed parameter never gets `.` or `..` either; its
+whose decoded value is `.` or `..`, holds a slash, a backslash or a NUL byte
+(`/files/a%2Fb`), or is not valid UTF-8 (`/docs/%FF`). A typed parameter never gets `.` or `..` either; its
 `UnmarshalText` decides the rest, as an `int` does. Other integer types, such
 as `int64`, are refused, unless as a named type with `UnmarshalText`; an
 application whose ids are `int64` takes an `int` and converts at the boundary

@@ -40,18 +40,8 @@ type exchange struct {
 func serve(t *testing.T, h http.Handler, cases []exchange) {
 	t.Helper()
 	for _, c := range cases {
-		r := httptest.NewRequest(c.method, "/", nil)
-		r.URL.Path = c.path // set directly, so paths like //about stay as written
-		if strings.Contains(c.path, "%") {
-			// Escapes are read as a server reads the request line.
-			u, err := url.ParseRequestURI(c.path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			r.URL = u
-		}
 		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, r)
+		h.ServeHTTP(rec, servesRequest(t, c.method, c.path))
 		if rec.Code != c.status || c.body != "" && rec.Body.String() != c.body {
 			t.Errorf("%s %s: %d %q, want %d %q", c.method, c.path, rec.Code, rec.Body.String(), c.status, c.body)
 		}

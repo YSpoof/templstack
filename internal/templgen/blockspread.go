@@ -124,6 +124,7 @@ func (bb *blockBuilder) attributesLiteral(lit *ast.CompositeLit) string {
 			bb.failGo(kv.Key.Pos(), fmt.Sprintf(stopSpreadKey, types.ExprString(kv.Key)))
 			return "undefined"
 		}
+		bb.everyTarget(kv.Key)
 		context := templContext("", key)
 		if context != "default" && context != "url" {
 			bb.failGo(kv.Key.Pos(), fmt.Sprintf(stopSpreadContext, key, context, contextRewrites[context]))

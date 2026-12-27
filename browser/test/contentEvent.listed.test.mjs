@@ -11,7 +11,7 @@ import { runtimeUrl } from "../ownScript.js";
 import { boot as bootWith } from "../runtime.js";
 import { announceContent } from "../appEvents.js";
 import { start } from "./testStart.mjs";
-import { comment, fakeFetch, h, makeDocument, testToken, withToken } from "./fakeDom.mjs";
+import { fakeFetch, h, makeDocument, testToken, withToken } from "./fakeDom.mjs";
 import { shard } from "./liveFake.mjs";
 import { setup as regionSetup } from "./navigateRegionFake.mjs";
 

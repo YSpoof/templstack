@@ -227,8 +227,8 @@ func formWithheld(name string) bool {
 	return f != nil && forms.withheld[f.typ]
 }
 
-// startForms ends the registration of password inputs (registerPasswords):
-// Assets calls it.
+// startForms ends the registrations of the generated code (registerPasswords,
+// withholdValues): Assets calls it.
 func startForms() {
 	forms.Lock()
 	defer forms.Unlock()
@@ -390,8 +390,9 @@ func (f Form[T]) Field(path string, options ...FieldOption) templ.Attributes {
 	panic(unrewritten(f.name, "Field", "ref.FormField(ctx, f, path, kind, own, hints...)"))
 }
 
-// FieldOption is an option of Form.Field: DescribedBy.
-type FieldOption struct{ describedBy []string }
+// FieldOption is an option of Form.Field: DescribedBy. It holds nothing:
+// templstack generate reads the option where the template writes it.
+type FieldOption struct{}
 
 // DescribedBy names the elements that describe a field, such as a hint
 // shown always, by their ids: Field writes them first in aria-describedby,
@@ -405,7 +406,7 @@ type FieldOption struct{ describedBy []string }
 // refuses a constant one that is not, the render panics for another.
 // Write it inside the call of Field, where templstack generate reads it; a
 // hidden input takes none.
-func DescribedBy(ids ...string) FieldOption { return FieldOption{describedBy: ids} }
+func DescribedBy(ids ...string) FieldOption { return FieldOption{} }
 
 // ErrorFor returns the attributes of the element that shows the error of
 // the field path, written { f.ErrorFor("Name")... } on it: the id that

@@ -23,6 +23,7 @@ import { navigateHeaders } from "./navigateFetch.js";
 import { renderView } from "./blockNavigate.js";
 import { resourceName } from "./resource.js";
 import { markup, pageComments } from "./block.js";
+import { declaresShadow } from "./navigateSwap.js";
 
 /** viewName matches a view module's name; its group is the module's key. */
 const viewName = /^view-([0-9a-f]{24})\.js$/;
@@ -161,7 +162,9 @@ const readsOf = ({ reads, types, params: kinds, handles }, params, query) => {
 /**
  * createViews returns the view navigation of document: list is the page
  * list, views the pages.js export views (pattern -> view module name),
- * slash whether the tree's addresses end in a slash (pages.js slash),
+ * slash whether the tree's addresses end in a slash (pages.js slash), csr
+ * the patterns of the ssr=false pages (pages.js csr), which only the
+ * browser renders for a load: only(url) tells one,
  * build the program's, shown() the frame digest, visitor tag and head
  * digest of the page on screen ({ frame, visitor, head }), pageStamp and readAnswer
  * navigateFetch.js's, regionSwap(parsed, stamp) navigatePage.js's,
@@ -209,7 +212,7 @@ const readsOf = ({ reads, types, params: kinds, handles }, params, query) => {
  * throws an error marked viewFailed, on which navigatePage.js prepares the
  * same navigation by the server.
  */
-export const createViews = (document, { list, views, slash = false, build, shown, pageStamp, readAnswer, regionSwap, importView, dev = false }) => {
+export const createViews = (document, { list, views, slash = false, csr = [], build, shown, pageStamp, readAnswer, regionSwap, importView, dev = false }) => {
   const failed = new Set();
   // Each page pattern, with the page list where it alone is a page: a path
   // that list matches is one the pattern decides (navigateRules.js).
@@ -275,7 +278,7 @@ export const createViews = (document, { list, views, slash = false, build, shown
 
   /**
    * viewOf returns [pattern, name] of the view a navigation to url may be
-   * rendered by, the one decision fetch and covers share; null when it goes
+   * rendered by, the one decision fetch and ahead share; null when it goes
    * through the server: the page on screen has no region, the route of url
    * has no view or its view failed, or the browser cannot tell the address
    * the server answers for url (addressOf).
@@ -415,6 +418,11 @@ export const createViews = (document, { list, views, slash = false, build, shown
     let view;
     try {
       const rendered = renderView(document, parsed, key, payload, page.stamp, listed, url);
+      if (!csr.includes(pattern) && declaresShadow(rendered.nodes)) {
+        // The server's page declares it too, and loads as a document (navigateSwap.js placeable).
+        rendered.prepared.owner.dispose();
+        throw new Error("its render declares a shadow root, which only a document load attaches");
+      }
       view = { ...rendered, pattern, copy: dev ? markup(rendered.nodes, pageComments) : null };
     } catch (error) {
       // A read its reads did not list is the generator's defect: said once.
@@ -454,7 +462,10 @@ export const createViews = (document, { list, views, slash = false, build, shown
     await loading.get(found[1]);
   };
 
-  const navigation = { fetch: fetchView, ahead, fresh, address, render, check, route, loadModule };
+  /** only reports whether a load of url shows the browser's render and no other: a page of pages.js csr, failed or not. */
+  const only = (url) => csr.includes(named.find(([, , alone]) => matchesPage(url.pathname, alone))?.[0]);
+
+  const navigation = { fetch: fetchView, ahead, fresh, address, render, check, route, loadModule, only };
   createdOf(document).resolve(navigation);
   return navigation;
 };

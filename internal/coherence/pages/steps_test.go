@@ -1,19 +1,14 @@
 package pages_test
 
 import (
-	"bytes"
-	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"net/url"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
+	"github.com/yspoof/templstack/internal/coherence/nodetest"
 	"github.com/yspoof/templstack/internal/coherence/pages/view"
 	"github.com/yspoof/templstack/internal/render"
 )
@@ -206,30 +201,10 @@ func runDriver(t *testing.T, file string, plan any, exprs string) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	urls := map[string]string{}
-	for name, file := range map[string]string{"expr": "expr.js", "render": "blockRender.js", "wire": "wire.js", "wireValues": "wireValues.js", "reactive": "reactive.js",
-		"form": "form.js", "forms": "formRender.js", "table": "signalTable.js", "dom": "test/fakeDom.mjs", "resource": "resource.js"} {
-		abs, _ := filepath.Abs(filepath.Join("../../../browser", file))
-		urls[name] = (&url.URL{Scheme: "file", Path: abs}).String()
-	}
 	planJSON, err := json.Marshal(plan)
 	if err != nil {
 		t.Fatal(err)
 	}
-	urlsJSON, _ := json.Marshal(urls)
-	program := "const urls = " + string(urlsJSON) + ";\nconst $ = await import(urls.expr);\nconst table = " + exprs + ";\nconst plan = " + string(planJSON) + ";\n" + string(driver)
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Fatalf("node is not installed; the coherence suite needs it and never skips: %v", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, node, "--input-type=module", "-")
-	cmd.Stdin = strings.NewReader(program)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("node failed: %v\n%s", err, stderr.String())
-	}
-	return slices.Collect(strings.Lines(stdout.String()))
+	lines, _ := nodetest.Run(t, "const table = "+exprs+";\nconst plan = "+string(planJSON)+";\n"+string(driver))
+	return lines
 }

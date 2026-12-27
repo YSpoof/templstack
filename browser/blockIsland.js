@@ -16,7 +16,7 @@ import { own, signalInfo } from "./wire.js";
 import { encodeArgument, encodeValue, parseValueType } from "./wireValues.js";
 import { readShardMarker } from "./shardMarker.js";
 import { isShardName } from "./policy.js";
-import { bindSignal, isStateKey, put, sameValue, sharedOf } from "./urlState.js";
+import { bindSignal, isStateKey, put, sameSettled, sharedOf } from "./urlState.js";
 import { readFlag, readQuery } from "./urlQuery.js";
 import { bindStorage, isStorageKey, storageKinds, storedOf } from "./storageState.js";
 
@@ -148,11 +148,11 @@ export const viewSlots = (ctx, url = null) => {
       const shared = (storage ? storedOf : sharedOf).get(s);
       if (shared === undefined) continue; // its own: the key's first, or refused and reported
       // The view rendered s's own value: URL state's is the address's, which
-      // the page's signal takes; a snapshot's bindings write the page's on
-      // their first run (wire.js readsKept).
-      if (binding[0] === "q") put(shared, untracked(() => s.value()));
-      else if (storage) storedState(s);
-      else if (!sameValue(s, shared)) ctx.redeclaration?.kept.add(s);
+      // the page's signal took as s joined it (urlState.js bindSignal); a
+      // snapshot's bindings write the page's on their first run (wire.js
+      // readsKept).
+      if (storage) storedState(s);
+      else if (!sameSettled(s, shared)) ctx.redeclaration?.kept.add(s);
       put(s, untracked(() => shared.value()));
       own(ctx, () => {
         const v = shared.value();
@@ -212,7 +212,10 @@ export const islandsAside = (html, bodies = true) => {
   let at = 0;
   let depth = 0;
   let skipping = 0; // the depth of the shard whose body goes, 0 for none
-  for (const m of html.matchAll(shardComment)) {
+  // No comment ends after the last "-->": text that starts one there again
+  // and again would have the lazy scan run to the end from each start.
+  const ended = html.slice(0, html.lastIndexOf("-->") + 3);
+  for (const m of ended.matchAll(shardComment)) {
     if (skipping === 0) out += html.slice(at, m.index);
     at = m.index + m[0].length;
     if (m[1] === "") {

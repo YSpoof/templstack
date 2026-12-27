@@ -7,11 +7,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { h, on } from "./fakeDom.mjs";
-import { cards, flush, livePage, opened, shard, tick, withTimers } from "./liveFake.mjs";
+import { cards, flush, line, livePage, opened, shard, tick, withTimers } from "./liveFake.mjs";
 
 // a.0 renders tool.dialog again, from the button outside it.
 const table = { a: [[(s) => () => { s.refresh(); }, "h"]] };
-const line = (frame) => `${JSON.stringify(frame)}\n`;
 const log = () => shard("tool.log", "1.1", ["live=3"], [], h("p", {}, "log"));
 const withLog = "<i>with</i>";
 const without = "<i>without</i>";

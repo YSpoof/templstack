@@ -44,7 +44,7 @@ func ServiceWorker(next http.Handler, w %[1]s.Worker) http.Handler {
 func init() {
 `)
 	for _, a := range e.t.attaches {
-		fmt.Fprintf(b, "\t%s.Attach(templstackTree, %s, %s)\n", e.support, e.attachedChain(a), strconv.Quote(a.path))
+		fmt.Fprintf(b, "\t%s.Attach(templstackTree, %s, %s)\n", e.support, e.chainExpr(a.dir), strconv.Quote(a.path))
 	}
 	b.WriteString("}\n\n")
 }
@@ -86,7 +86,7 @@ func (o *Output) Pages() []Page {
 		}
 		out = append(out, Page{
 			Pattern:   muxPath(r.path(r.tail != nil)),
-			Component: r.page.dir.ImportPath + "." + r.page.name,
+			Component: r.page.qualified(),
 			Mode:      r.page.mode,
 			Server:    r.page.server || r.page.dir.server,
 			Reason:    reason,
@@ -110,9 +110,9 @@ type Chain struct {
 // Chains returns the tree's pages and error pages, each with its layouts.
 func (o *Output) Chains() []Chain {
 	chain := func(f *fn, layouts []*fn) Chain {
-		c := Chain{Component: f.dir.ImportPath + "." + f.name}
+		c := Chain{Component: f.qualified()}
 		for _, l := range layouts {
-			c.Layouts = append(c.Layouts, l.dir.ImportPath+"."+l.name)
+			c.Layouts = append(c.Layouts, l.qualified())
 		}
 		return c
 	}
@@ -142,7 +142,7 @@ func (e *emitter) views(routes []*route) string {
 			continue
 		}
 		for _, withTail := range r.variants() {
-			lines = append(lines, "\t\t"+strconv.Quote(muxPath(r.path(withTail)))+": "+strconv.Quote(r.page.dir.ImportPath+"."+r.page.name)+",\n")
+			lines = append(lines, "\t\t"+strconv.Quote(muxPath(r.path(withTail)))+": "+strconv.Quote(r.page.qualified())+",\n")
 		}
 	}
 	slices.Sort(lines)
@@ -153,7 +153,8 @@ func (e *emitter) views(routes []*route) string {
 }
 
 // slashLine returns the line of TreeSpec.Slash for a tree in slash mode,
-// whose views the browser never renders, and "" for any other.
+// which pages.js passes on, so that the browser navigates to the form of an
+// address that the server answers, and "" for any other.
 func (e *emitter) slashLine() string {
 	if !e.t.slashMode() {
 		return ""

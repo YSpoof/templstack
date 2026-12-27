@@ -46,7 +46,8 @@ func (actionSetting) formOption() {}
 // no escaped letter, digit or -._~, no repeated slash, no . or ..
 // segment, nothing a browser escapes), of printable ASCII without a
 // space, a backslash, a fragment, { or }, at most 4096 bytes, not below
-// /_templstack/, whose query sets none of _form, _key and _upload; another
+// /_templstack/, whose query sets none of _form, _key, _upload and _long;
+// another
 // path, or Action given twice, panics, naming the form. Its path is the
 // page's address exactly as the tree spells it, with its final slash in a
 // tree whose addresses end in one (//templstack:slash): another spelling
@@ -105,8 +106,8 @@ func actionRefused(p string) string {
 		return "has a . or .. segment"
 	case strings.HasPrefix(u.Path+"/", render.AssetsPath):
 		return "lies below /_templstack/, the framework's files"
-	case query.Has(formQuery) || query.Has(formKeyQuery) || query.Has(uploadQuery):
-		return "sets _form, _key or _upload in its query, which the framework writes"
+	case query.Has(formQuery) || query.Has(formKeyQuery) || query.Has(uploadQuery) || query.Has(render.FormLongQuery):
+		return "sets _form, _key, _upload or _long in its query, which the framework writes"
 	}
 	return ""
 }

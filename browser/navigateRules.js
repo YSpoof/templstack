@@ -220,9 +220,8 @@ export const shouldHandle = (event, link, location, patterns) => {
  * on which trigger): its preload is not off, it is followed in place, and
  * it does not lead to the URL on screen, whose click must get a fresh page.
  * createPages also leaves out a link that changes only URL state
- * (add-url-state), for which nothing is fetched, and does not fetch on a
- * press one whose route a view may render (navigateView.js covers), whose
- * click sends the view's request.
+ * (add-url-state), for which nothing is fetched; a page its view renders is
+ * fetched ahead as its click asks for it (navigateView.js ahead).
  */
 export const prefetches = (link, location, patterns) =>
   link.preload !== "off" &&

@@ -2,6 +2,8 @@ package uitest
 
 import (
 	"bytes"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"maps"
 	"mime"
 	"mime/multipart"
@@ -11,12 +13,14 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"unicode"
 
+	"github.com/yspoof/templstack/internal/render"
 	"github.com/yspoof/templstack/ui/internal/link"
 )
 
-// SubmitOption is an option of Client.Submit: InPlace, File, FileType,
-// Direct, Stored, StoredExpired or StoredAsText.
+// SubmitOption is an option of Client.Submit: InPlace, InPlaceValues, File,
+// FileType, Direct, Stored, StoredExpired or StoredAsText.
 type SubmitOption struct {
 	apply func(*submission)
 }
@@ -24,8 +28,11 @@ type SubmitOption struct {
 // submission is what the options of one Submit say.
 type submission struct {
 	inPlace bool
-	files   []upload
-	stored  []stored // direct.go
+	// values says that InPlaceValues was given, passwords the paths it names.
+	values    bool
+	passwords []string
+	files     []upload
+	stored    []stored // direct.go
 }
 
 // upload is a file of a submission.
@@ -36,9 +43,31 @@ type upload struct {
 
 // InPlace submits the form as the runtime does, with JavaScript: a success
 // answers with the runtime's 204 redirect or a stay, a failure with 422 and
-// the field errors, which Answer.FormErrors reads.
+// the field errors, which Answer.FormErrors reads. The errors are all a
+// browser gets on a page where the application's code renders no form; one
+// that renders forms or their values in the browser gets the texts sent
+// too: InPlaceValues.
 func InPlace() SubmitOption {
 	return SubmitOption{func(s *submission) { s.inPlace = true }}
+}
+
+// InPlaceValues is InPlace from a page where the application's code renders
+// a form or its values in the browser, as f.Field and f.Values in a
+// reactive block do: the runtime then asks for what was sent too
+// (X-Templstack-Values), and the 422 of a refused submission gives it back
+// beside the errors, which Answer.SentBack reads. The server leaves out the
+// fields it knows as secrets: those of ui.Sensitive, the password inputs of
+// the templates, files and stored files. passwords are the field paths of
+// the password inputs it does not know, of raw HTML or of a name computed
+// at run time (Items.0.Pin for a row's, once for every row), which the
+// runtime names in the request and the answer leaves out as well. Name only
+// inputs the page shows as type="password": the browser names no other, so
+// a field named here and shown as text would be withheld in the test alone.
+func InPlaceValues(passwords ...string) SubmitOption {
+	return SubmitOption{func(s *submission) {
+		s.inPlace, s.values = true, true
+		s.passwords = append(s.passwords, passwords...)
+	}}
 }
 
 // File adds the file filename holding content to the file field field, its
@@ -66,7 +95,7 @@ func FileType(field, filename, contentType string, content []byte) SubmitOption 
 
 // Submit posts values to the URL the form declared as form posts to from
 // page, a path with an optional query, as a browser without JavaScript does,
-// or with InPlace as the runtime does. Field names are those of the form,
+// or with InPlace or InPlaceValues as the runtime does. Field names are those of the form,
 // rows included (Items.0.Description); values may hold what the form's
 // input cannot, such as "abc" for an int. A form with a file field is sent
 // as multipart/form-data, a file field without File as the empty part a
@@ -84,7 +113,7 @@ func (c *Client) Submit(page string, form any, values url.Values, options ...Sub
 	var s submission
 	for _, o := range options {
 		if o.apply == nil {
-			c.t.Fatalf("uitest.Submit: an option not made by InPlace, File, FileType, Direct, Stored, StoredExpired or StoredAsText")
+			c.t.Fatalf("uitest.Submit: an option not made by InPlace, InPlaceValues, File, FileType, Direct, Stored, StoredExpired or StoredAsText")
 		}
 		o.apply(&s)
 	}
@@ -94,6 +123,11 @@ func (c *Client) Submit(page string, form any, values url.Values, options ...Sub
 			c.t.Fatalf("uitest.Submit: %q is no file field of form %s", f.field, name)
 		}
 	}
+	for _, path := range s.passwords {
+		if path == "" || strings.ContainsFunc(path, unicode.IsSpace) {
+			c.t.Fatalf("uitest.InPlaceValues: %q is no field path", path)
+		}
+	}
 	// The placements of Showing and the sets of ShowingResources, checked
 	// before any request.
 	var pairs url.Values
@@ -101,7 +135,6 @@ func (c *Client) Submit(page string, form any, values url.Values, options ...Sub
 		if !s.inPlace {
 			c.t.Fatalf("uitest.Submit: Showing and ShowingResources need InPlace: a document submission carries no shard or resource")
 		}
-		var err error
 		if pairs, err = link.FormRiders(name, c.riders("uitest.Submit"), c.reads()); err != nil {
 			c.t.Fatalf("uitest.Submit: %v", err)
 		}
@@ -121,7 +154,11 @@ func (c *Client) Submit(page string, form any, values url.Values, options ...Sub
 	if len(fileFields) > 0 {
 		contentType, body = multipartBody(values, fileFields, s.files)
 	}
-	a := c.send(http.MethodPost, target, kind, contentType, body)
+	r := c.request(http.MethodPost, target, kind, contentType, body)
+	if s.values {
+		r.Header.Set("X-Templstack-Values", strings.Join(append([]string{"1"}, s.passwords...), " "))
+	}
+	a := c.serve(r)
 	a.sent = c.readKeys("uitest.Submit")
 	return a
 }
@@ -203,6 +240,34 @@ func (a *Answer) FormErrors() map[string]string {
 		a.t.Fatalf("uitest.FormErrors: %v", err)
 	}
 	return errs
+}
+
+// SentBack returns the texts that the 422 answer to a submission in place
+// gives back to the browser beside the errors, by field path
+// (Items.1.Description), for a submission with InPlaceValues: what the
+// visitor sent or, after ui.Again, the texts of the input the function gave.
+// A test that a secret does not come back asserts that its path is not among
+// them, and that Body holds no text of it: Body also carries the input as
+// values. It fails the test for an answer that gives no values back, as one
+// to InPlace alone, one without JavaScript or a success: a secret missing
+// there proves nothing.
+func (a *Answer) SentBack() url.Values {
+	a.t.Helper()
+	errs, err := link.ReadFormErrors(a.Status, a.Header, []byte(a.Body))
+	if err != nil {
+		a.t.Fatalf("uitest.SentBack: %v", err)
+	}
+	var answer struct {
+		Outcome jsontext.Value `json:"o"`
+	}
+	if errs != nil {
+		_ = json.Unmarshal([]byte(a.Body), &answer) // ReadFormErrors read it
+	}
+	texts, ok := render.ReadOutcome(answer.Outcome)
+	if !ok {
+		a.t.Fatalf("uitest.SentBack: the answer, of status %d, gives no values back: only a refused submission with InPlaceValues gets them", a.Status)
+	}
+	return texts
 }
 
 // Stayed reports whether the answer is a success that stays on the page, as

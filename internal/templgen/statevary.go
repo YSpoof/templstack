@@ -414,21 +414,18 @@ func (r *rewriter) varies(stmt ast.Stmt) bool {
 // b.vary(1) and b.vary(-1) when it holds what varyEdits marks on the
 // server (holdsVarying).
 func (bb *blockBuilder) varyAround(n parser.CompositeNode, write func()) {
-	vary := holdsVarying(n.ChildNodes())
-	if vary {
-		bb.line("b.vary(1);")
-	}
-	write()
-	if vary {
-		bb.line("b.vary(-1);")
-	}
+	bb.varied(holdsVarying(n.ChildNodes()), write)
 }
 
 // varyComponent writes, with write, the render of x, what an @ element
 // renders, between b.vary(1) and b.vary(-1) when it varies
 // (componentVaries), as varyEdits wraps it on the server.
 func (bb *blockBuilder) varyComponent(x ast.Expr, write func()) {
-	vary := bb.r.componentVaries(x)
+	bb.varied(bb.r.componentVaries(x), write)
+}
+
+// varied writes with write, between b.vary(1) and b.vary(-1) when vary.
+func (bb *blockBuilder) varied(vary bool, write func()) {
 	if vary {
 		bb.line("b.vary(1);")
 	}

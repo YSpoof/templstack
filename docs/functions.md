@@ -47,7 +47,9 @@ A called function:
   slices, and named types of these, such as `type Cents int`; a parameter
   may also be a function of such values, given a function value
   (`docs/values.md`, "Function values");
-- reads only its parameters, its locals and the package's constants: a
+- reads only its parameters, its locals and constants, none that depends on
+  the build target, as `runtime.GOOS` does (`docs/expressions.md`, "Constants
+  are folded with Go's rules"; pass it as an argument from a variable): a
   variable of any package is rejected, so no signal, procedure, shard, form
   or element reference reaches the body, and it cannot navigate (`ui.Go`,
   `ui.Replace`, `ui.Back`), `Dispatch` or act on an element (`ElementByID`). Same arguments, same result: the
@@ -183,7 +185,9 @@ A method promoted from an embedded field, `card.Label()` for
 `type Card struct{ Money }`, is called on that field: `Money$Label(card_Money)`,
 with `card.Money` captured as a field path. A struct with an embedded field is
 no value type, so `card` itself never reaches the browser; it must be a variable
-of the template or a field path of one.
+of the template or a field path of one. The embedded field travels, so its type
+must be one that does (`docs/values.md`): one with an `int64` field is refused,
+naming the field; make it an `int`.
 
 Rejected, with their tests in `internal/transpile/testdata/rejected/methods.go`:
 
@@ -193,6 +197,7 @@ calling billp.Total through a pointer is not supported in a reactive expression;
 calling stringer.String through an interface, whose method is chosen at run time, is not supported in a reactive expression; call it on a value of its concrete type
 calling card.Total, promoted through the embedded pointer *Bill, is not supported in a reactive expression
 calling card.Get, promoted from the unexported embedded field inner, is not supported in a reactive expression
+capturing stockCard.Stock of type app.Stock with the field Stock.Units of type int64 is not supported in a reactive expression; use int and convert at the boundary, as int(id)
 calling method Box.Get of the generic type Box is not supported in a reactive expression
 receiver of Hidden.Len of type app.Hidden with the unexported field secret of app.Hidden is not supported in a reactive expression
 in method Bill.Rated: using package variable rate is not supported in a reactive expression

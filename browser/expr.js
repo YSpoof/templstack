@@ -15,13 +15,13 @@ export const query = (b, key, typeText, initial, render = false, shared = false)
 export const queryFlag = (b, key, render = false, shared = false) => b.queryFlag(key, render, shared);
 import { documentLoadPending } from "./documentLoad.js";
 import { untracked } from "./reactive.js";
+import { seedKeys } from "./wire.js";
 
 /**
  * peek is s.Peek() translated: what s.get() reads, an optimistic layer
  * included, without subscribing the effect, computed or block that runs it.
  */
 export const peek = (s) => untracked(() => s.get());
-import { seedKeys } from "./wire.js";
 
 /**
  * seed marks s, the signal of a State a page view declares, with the keys

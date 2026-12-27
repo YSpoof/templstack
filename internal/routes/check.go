@@ -454,7 +454,7 @@ func (t *tree) route(page *fn) *route {
 			continue
 		}
 		if !validSegment(s) {
-			t.errorAt(page.pos, "the URL of "+page.describe()+" would hold the segment "+s+": file and directory names in a route tree may use letters, digits, '-', '_', '.' and '~'")
+			t.errorAt(page.pos, "the URL of "+page.describe()+" would hold the segment "+s+": "+segmentNames)
 			return nil
 		}
 	}
@@ -462,7 +462,7 @@ func (t *tree) route(page *fn) *route {
 	// file's segment and for what follows the last dot: the links file
 	// writes it in a comment, where a line break would end the comment.
 	if !validSegment(segment(page.file)) {
-		t.errorAt(page.pos, "file "+strconv.Quote(page.file)+" of "+page.describe()+": file and directory names in a route tree may use letters, digits, '-', '_', '.' and '~'")
+		t.errorAt(page.pos, "file "+strconv.Quote(page.file)+" of "+page.describe()+": "+segmentNames)
 		return nil
 	}
 	for i := range r.params {
@@ -479,6 +479,9 @@ func validSegment(s string) bool {
 		return !unicode.IsLetter(c) && !unicode.IsDigit(c) && !strings.ContainsRune("-.~", c)
 	}) < 0
 }
+
+// segmentNames says what validSegment takes, for messages.
+const segmentNames = "file and directory names in a route tree may use letters, digits, '-', '_', '.' and '~'"
 
 func takes(f *fn, name string) bool {
 	return slices.ContainsFunc(f.params, func(p param) bool { return p.name == name })

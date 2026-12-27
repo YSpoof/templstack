@@ -28,7 +28,7 @@ import (
 //	});
 //
 // The handle is the shard's name, or its name and words as the server's
-// placedWords writes them (debounce, every, live), read from the shard's
+// placedWords writes them (debounce, every, limit, live), read from the shard's
 // declaration in its package, the page's or another of the module: var x
 // = ui.NewShardN("name", F, options). Component's content is the server's alone: the view writes no
 // fallback for it and the runtime loads it as Defer's. Inside a block,
@@ -91,6 +91,7 @@ func (bb *blockBuilder) islandCall(n *parser.TemplElementExpression, call *ast.C
 		return true
 	}
 	bb.allow("island")
+	bb.shardTarget(handleOf(bb.r.pkg.Info, handle), handle.Pos())
 	args := call.Args
 	var fallback ast.Expr
 	if kind != "component" {

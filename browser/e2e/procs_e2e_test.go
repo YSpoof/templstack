@@ -5,7 +5,6 @@ package e2e_test
 import (
 	_ "embed"
 	"encoding/json/v2"
-	"html"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -106,12 +105,12 @@ var (
 
 // procsMarker writes data-ts-KEY.INDEX="TOKEN KIND NAME PAYLOAD".
 func procsMarker(index, kind, name, payload string) string {
-	return ` data-ts-` + procsKey + `.` + index + `="` + html.EscapeString(pageToken+" "+kind+" "+name+" "+payload) + `"`
+	return markerOf(procsKey, index, kind, name, payload)
 }
 
 // procsText writes a reactive text of the table.
 func procsText(index, payload, text string) string {
-	return `<!--ts$ ` + pageToken + ` ` + procsKey + `.` + index + ` ` + payload + `-->` + text + `<!--/ts$ ` + pageToken + `-->`
+	return textMarkerOf(procsKey, index, payload, text)
 }
 
 // procsHead is the head both pages share: the same build and head digest,
@@ -150,15 +149,9 @@ var procsLimit = procsHead("Limit") +
 
 func procsServer() http.Handler {
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	mux.Handle(ui.AssetsPath, anyBuild(ui.Assets()))
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/procs.js", script(procsDriver))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/procs.js", jsScript(procsDriver))
 	mux.HandleFunc("/e2e/payRuns", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(strconv.FormatInt(payRuns.Load(), 10)))
 	})
@@ -168,7 +161,7 @@ func procsServer() http.Handler {
 	mux.HandleFunc("/e2e/limitCancelled", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(strconv.FormatBool(limitCancelled.Load())))
 	})
-	mux.Handle(ui.AssetsPath+"pages.js", script(`export default ["/","/welcome"];`))
+	mux.Handle(ui.AssetsPath+"pages.js", jsScript(`export default ["/","/welcome"];`))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		pages := map[string]string{"/": procsPage, "/welcome": procsWelcome, "/limit": procsLimit}
 		page, ok := pages[r.URL.Path]

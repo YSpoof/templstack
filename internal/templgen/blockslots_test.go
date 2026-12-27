@@ -157,17 +157,22 @@ type rendered struct {
 // warning, and renders it with the browser's code.
 func renderSlots(t *testing.T, block string) [2]rendered {
 	t.Helper()
-	_, files, warnings := generateSource(t, "slots.templ", fmt.Sprintf(slotsSource, block))
-	if len(warnings) > 0 {
-		t.Fatal(warnings)
-	}
-	src := string(files["slots_templ.go"])
+	src := generatedGo(t, "slots.templ", fmt.Sprintf(slotsSource, block))
 	key := regexp.MustCompile(`RegisterScript\("([0-9a-f]{8})"`).FindStringSubmatch(src)
 	open := regexp.MustCompile(`BlockOpen\(ctx, \w+, "[0-9a-f]{8}\.(\d+)"([^)]*)\)`).FindStringSubmatch(src)
 	if key == nil || open == nil {
 		t.Fatalf("no block in\n%s", src)
 	}
 	names, _ := json.Marshal(strings.FieldsFunc(open[2], func(r rune) bool { return r == ',' || r == ' ' }))
+	return runSlots(t, tableSource(t, src), strconv.Quote(key[1]), string(names), open[1])
+}
+
+// runSlots runs slotsProgram with the browser's code: table is the JavaScript
+// of the block's table, keys what stands for its key in the context's list of
+// tables, names the JSON of the names of the block's captures, and block its
+// number in the table.
+func runSlots(t *testing.T, table, keys, names, block string) [2]rendered {
+	t.Helper()
 	module := func(name string) string {
 		abs, err := filepath.Abs(filepath.Join("../../browser", name))
 		if err != nil {
@@ -178,11 +183,11 @@ func renderSlots(t *testing.T, block string) [2]rendered {
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "node", "--input-type=module", "-")
-	cmd.Stdin = strings.NewReader(fmt.Sprintf(slotsProgram, module("expr.js"), module("blockRender.js"), tableSource(t, src), strconv.Quote(key[1]), names, open[1]))
+	cmd.Stdin = strings.NewReader(fmt.Sprintf(slotsProgram, module("expr.js"), module("blockRender.js"), table, keys, names, block))
 	out, err := cmd.CombinedOutput()
 	var renders [2]rendered
 	if err != nil || json.Unmarshal(out, &renders) != nil {
-		t.Fatalf("%v: %s\nof %s", err, out, tableSource(t, src))
+		t.Fatalf("%v: %s\nof %s", err, out, table)
 	}
 	return renders
 }
@@ -311,11 +316,7 @@ templ note(n Signal[int]) {
 	if len(warnings) != 1 || !strings.Contains(warnings[0].Msg, stopShardState) || strings.Contains(string(files["slots_templ.go"]), "BlockOpen(") {
 		t.Errorf("State in a shard: warnings %v, want one that it %s, and no block", warnings, stopShardState)
 	}
-	_, files, warnings = generateSource(t, "slots.templ", fmt.Sprintf(source, "note"))
-	if len(warnings) > 0 {
-		t.Fatal(warnings)
-	}
-	js := tableSource(t, string(files["slots_templ.go"]))
+	js := tableSource(t, generatedGo(t, "slots.templ", fmt.Sprintf(source, "note")))
 	if got, want := entered(t, js), "i0b0 c1 i0b1 c2"; got != want || strings.Contains(js, "b.enter(") {
 		t.Errorf("the scopes of a shard's block are %q, want %q, for the Effect alone, in\n%s", got, want, js)
 	}

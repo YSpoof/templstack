@@ -131,8 +131,9 @@ var (
 	Protect func(h http.Handler) http.Handler
 	// RouteRedirect answers a redirect of a route handler's path step.
 	RouteRedirect func(w http.ResponseWriter, r *http.Request, to string, status int)
-	// RouteAnswer marks a request with the answer the not-found handler
-	// gives it instead of its 404 page.
+	// RouteAnswer marks a request with the answer the route handler gives
+	// it once the chain of its route handed it on: its 405, or its
+	// redirect to the other form of a page's address.
 	RouteAnswer func(r *http.Request, h http.Handler) *http.Request
 	// Chain builds and registers the middleware chain of a directory.
 	Chain func(parent *Middleware, pkg string, own ...func(http.Handler) http.Handler) *Middleware

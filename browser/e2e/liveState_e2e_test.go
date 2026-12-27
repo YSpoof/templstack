@@ -322,19 +322,13 @@ func liveStatePage() string {
 
 func liveStateServer() http.Handler {
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	document := func(w http.ResponseWriter, body string) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write([]byte(body))
 	}
 	mux.Handle(ui.AssetsPath, ui.Assets())
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/liveState.js", script(liveStateDriver))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/liveState.js", jsScript(liveStateDriver))
 	mux.HandleFunc("POST "+ui.AssetsPath+"shard/e2eLive.state", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Args [1][3]any `json:"args"`

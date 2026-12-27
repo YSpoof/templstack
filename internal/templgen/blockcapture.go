@@ -101,6 +101,7 @@ func (bb *blockBuilder) captureOf(key captureKey, text, typ string, goType types
 	if bb.page {
 		what := bb.handleStop(key, text, goType)
 		if what == "" {
+			bb.heldTarget(key, goType, pos)
 			text, what = bb.heldShard(key, text, goType)
 		}
 		if what != "" {

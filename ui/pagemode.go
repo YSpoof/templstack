@@ -68,7 +68,7 @@ func noRuntime(ctx context.Context) bool { return pageMode(ctx) == link.CSROff }
 // else the page is rendered whole, as the server fails it today). Never
 // an empty region without a view to fill it.
 func emptyRegion(r *http.Request, mode link.PageMode) bool {
-	if mode != link.SSROff || navigates(r) || r.Method != http.MethodGet && r.Method != http.MethodHead {
+	if mode != link.SSROff || navigates(r) || !isGetOrHead(r) {
 		return false
 	}
 	return navigable(viewOf(routeView(r))) && viewFormsPlaced(r)

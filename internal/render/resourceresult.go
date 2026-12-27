@@ -88,7 +88,9 @@ func resourceKey(name string, args jsontext.Value) string { return name + "\n" +
 // EncodeArgs returns args encoded as a JSON array of encoded values, the
 // memo key's arguments and the ARGS of a table entry: what the browser sends
 // for the same values. It returns Descriptor's error for a value outside the
-// vocabulary, and ErrNotUTF8 for text that is not UTF-8.
+// vocabulary, and ErrNotUTF8 for text that is not UTF-8 (validText). Every
+// key of the render's memo and of the endpoint is one of these, so two keys
+// are equal only for arguments that are equal as the wire carries them.
 func EncodeArgs(args []any) (jsontext.Value, error) {
 	out := jsontext.Value{'['}
 	for i, a := range args {
@@ -117,11 +119,18 @@ func EncodeArgs(args []any) (jsontext.Value, error) {
 var ErrNotUTF8 = errors.New("an argument holds text that is not UTF-8")
 
 // validText reports whether every string in v, whose type Descriptor
-// accepted, is UTF-8.
+// accepted, is UTF-8: v itself, a string of a named type too; what an
+// optional value points to; a slice's elements; and a struct's fields that
+// travel. A field that never travels (leftOut: a file, a stored file) is no
+// part of the arguments, so its text, a file's name as the visitor sent it,
+// is not read. No other kind holds text: Descriptor refuses an interface, a
+// map, an array, a slice of bytes and a pointer to anything but a scalar.
 func validText(v reflect.Value) bool {
 	switch v.Kind() {
 	case reflect.String:
 		return utf8.ValidString(v.String())
+	case reflect.Pointer:
+		return v.IsNil() || validText(v.Elem())
 	case reflect.Slice:
 		for i := range v.Len() {
 			if !validText(v.Index(i)) {
@@ -129,8 +138,9 @@ func validText(v reflect.Value) bool {
 			}
 		}
 	case reflect.Struct:
+		t := v.Type()
 		for i := range v.NumField() {
-			if !validText(v.Field(i)) {
+			if !leftOut(t.Field(i).Type) && !validText(v.Field(i)) {
 				return false
 			}
 		}

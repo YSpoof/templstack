@@ -5,7 +5,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
-import { comment, h } from "./fakeDom.mjs";
+import { h } from "./fakeDom.mjs";
+import { effectComment } from "./handoverFake.mjs";
 import { settle, setup, table } from "./navigateRegionFake.mjs";
 
 const saved = [];
@@ -13,9 +14,6 @@ table.e5 = [
   [(s) => s.get(), "s"], // e5.0
   [() => (v) => saved.push(v), ""], // e5.1
 ];
-
-const effectComment = (compute, apply, computeCaptures, applyCaptures) =>
-  comment(`ts! ${compute} ${apply} ${JSON.stringify([computeCaptures, applyCaptures])}`);
 
 // extra puts into the region a field bound to "0:2" with a debounce and an
 // effect that saves it.

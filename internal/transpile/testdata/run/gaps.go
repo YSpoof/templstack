@@ -38,3 +38,20 @@ func RangeOperandOnce(n int) int {
 	}
 	return count*1000 + m
 }
+
+// blankInits declares one variable beside a blank in the initializer of a
+// loop and of an if: `let [, j] = …`, one declaration, which a loop's
+// header takes.
+func blankInits(n int) int {
+	s := 0
+	for _, j := n, 0; j < 3; j++ {
+		s += j
+	}
+	if _, k := s, n; k > 0 {
+		s += k
+	}
+	return s
+}
+
+// BlankInit calls a function whose initializers declare beside a blank.
+func BlankInit(n int) int { return blankInits(n) }

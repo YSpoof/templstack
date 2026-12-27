@@ -141,15 +141,9 @@ var tableAuditPlacements = []string{
 func tableAuditServer() *httptest.Server {
 	gen.RegisterScript(tableAuditKey, tableAuditExpressions)
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	mux.Handle(ui.AssetsPath, ui.Assets())
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/tableAudit.js", script(tableAuditDriver))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/tableAudit.js", jsScript(tableAuditDriver))
 	mux.Handle("GET /{$}", ui.Page(func(*http.Request) templ.Component { return tableAuditHostile() }))
 	mux.Handle("GET /placed/{n}", ui.Page(func(r *http.Request) templ.Component {
 		n, _ := strconv.Atoi(r.PathValue("n"))

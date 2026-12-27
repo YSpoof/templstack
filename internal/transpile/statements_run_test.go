@@ -69,61 +69,17 @@ func ints(values ...int) [][]any {
 }
 
 // TestStatementsRun runs each program of testdata/run in Go and, translated,
-// in Node, in three forms: the body as one {{ }} (programs without
-// handlers), and each statement as its own {{ }}, if or for node with the
-// post statement of a three-clause loop in its header: both must give Go's
-// result for every row. For Handlers, whose handlers keep a loop variable
-// its body changes, a third form writes the post statement at the end of
-// the body instead, which must differ for some row: there it changes the
-// variable of the iteration that ends, which that iteration's handlers keep.
+// in Node (runPrograms), in three forms: the body as one {{ }} (programs
+// without handlers), and each statement as its own {{ }}, if or for node
+// with the post statement of a three-clause loop in its header: both must
+// give Go's result for every row. For Handlers, whose handlers keep a loop
+// variable its body changes, a third form writes the post statement at the
+// end of the body instead, which must differ for some row: there it changes
+// the variable of the iteration that ends, which that iteration's handlers
+// keep.
 func TestStatementsRun(t *testing.T) {
-	pkg := load(t, runPackage)
-	var cases []jsCase
-	want := map[string]string{}
-	differs := map[string]bool{}
-	for _, p := range programs {
-		fd := funcDecl(t, pkg, p.name)
-		forms := map[string]string{"split": emitProgram(t, pkg, fd, true, false)}
-		switch p.name {
-		case "Handlers":
-			forms["bodyPost"] = emitProgram(t, pkg, fd, true, true)
-		case "RangeHandlers":
-		default:
-			forms["whole"] = emitProgram(t, pkg, fd, false, false)
-		}
-		for i, row := range p.rows {
-			got := goOutcome(p.fn, row)
-			args := make([]string, len(row))
-			for j, a := range row {
-				args[j] = jsLiteral(t, a)
-			}
-			for form, source := range forms {
-				key := fmt.Sprintf("%s/%d/%s", p.name, i, form)
-				cases = append(cases, jsCase{Key: key, Source: source, Args: "[" + strings.Join(args, ", ") + "]"})
-				if form == "bodyPost" {
-					differs[key] = true
-				}
-				want[key] = got
-			}
-		}
-	}
-	results := runJS(t, cases)
-	differ := 0
-	for _, c := range cases {
-		got, ok := results[c.Key]
-		switch {
-		case !ok:
-			t.Errorf("%s: no result from Node", c.Key)
-		case differs[c.Key]:
-			if got != want[c.Key] {
-				differ++
-			}
-		case got != want[c.Key]:
-			t.Errorf("%s: Node %s, Go %s\n%s", c.Key, got, want[c.Key], c.Source)
-		}
-	}
-	if differ == 0 {
-		t.Error("a post statement at the end of the body gave Go's result for every row of Handlers")
+	if runPrograms(t, programs) == 0 {
+		t.Error("no row ran in the bodyPost form: is Handlers still in programs?")
 	}
 }
 

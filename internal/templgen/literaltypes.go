@@ -270,7 +270,7 @@ func (s *templateScope) reads(call *ast.CallExpr) bool {
 	if b, ok := info.Uses[identOf(call.Fun)].(*types.Builtin); ok {
 		return b.Name() == "len"
 	}
-	return isFuncCall(info, call, templPath+"/runtime", "RenderAttributes") || rxCall(info, call) == "Join"
+	return isFuncCall(info, call, templRuntimePath, "RenderAttributes") || rxCall(info, call) == "Join"
 }
 
 // constant returns the value of x, a constant, and whether templ writes it

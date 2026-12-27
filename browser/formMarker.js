@@ -6,7 +6,7 @@
 // and the answers are the server's (browser/testdata/forms.json).
 
 import { call, get, getAttribute, has, hasAttribute, localName, setAttribute, shadowRoot } from "./dom.js";
-import { formAction, formQuery } from "./formAction.js";
+import { formAction, formQuery, longAction, wholeAction } from "./formAction.js";
 import { isDeclared, isShardNames, isTimeLimit } from "./policy.js";
 import { isName } from "./signalTable.js";
 
@@ -46,13 +46,15 @@ export const rowless = (path) => (isErrorKey(path) ? path.split(".").filter((s) 
 
 /**
  * withForm returns the document's URL without its hash, with _form set to
- * name and _key to key, or without _key for the form itself (key "").
+ * name and _key to key, or without _key for the form itself (key ""), and
+ * without a _long, which the server answers with 414 (formAction.js).
  */
 export const withForm = (location, name, key) => {
   const url = new URL(location.href);
   url.hash = "";
   url.searchParams.set("_form", name);
   url.searchParams.delete("_key");
+  url.searchParams.delete("_long");
   if (key !== "") url.searchParams.set("_key", key);
   return url.href;
 };
@@ -175,10 +177,12 @@ const writtenFor = new WeakMap();
 
 /**
  * writtenAt reports whether value is the action the server writes for the
- * instance key of the form name at the address url, or in a shard. A server
- * that strips a prefix from the path (http.StripPrefix) writes the rest.
+ * instance key of the form name at the address url, in a shard or on a page
+ * with an address over the limit. A server that strips a prefix from the
+ * path (http.StripPrefix) writes the rest, with its query also where the
+ * address shown is too long for one.
  */
-const writtenAt = (value, url, name, key) => value === `?${formQuery(name, key)}` || (value.startsWith("/") && formAction(url, name, key).endsWith(value));
+const writtenAt = (value, url, name, key) => value === `?${formQuery(name, key)}` || value === longAction(name, key) || (value.startsWith("/") && wholeAction(url, name, key).endsWith(value));
 
 /**
  * servedAt reports whether value, the action of a form met for the first
@@ -190,7 +194,7 @@ const servedAt = (value, url, name, key) => {
   if (writtenAt(value, url, name, key)) return true;
   const path = value.split("?", 1)[0];
   const own = formQuery(name, key);
-  return path.startsWith("/") && formAction(url, name, key).split("?", 1)[0].endsWith(path) && (value === `${path}?${own}` || value.endsWith(`&${own}`));
+  return path.startsWith("/") && wholeAction(url, name, key).split("?", 1)[0].endsWith(path) && (value === `${path}?${own}` || value.endsWith(`&${own}`));
 };
 
 /**

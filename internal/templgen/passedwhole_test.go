@@ -19,11 +19,7 @@ func TestPassedWholeToUnreadableCallees(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got []string
-	for _, w := range warnings {
-		w.File = filepath.Base(w.File)
-		got = append(got, w.Error())
-	}
+	got := baseNames(warnings)
 	want := []string{
 		"page.templ:16:7: the resource control is followed by the browser, so its whole result is written into the page: field Control.Body is read nowhere in this file; return a view type that holds only what the page shows",
 	}
@@ -45,11 +41,7 @@ func TestPassedWholeToAnotherModule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got []string
-	for _, w := range warnings {
-		w.File = filepath.Base(w.File)
-		got = append(got, w.Error())
-	}
+	got := baseNames(warnings)
 	want := []string{
 		"page.templ:26:7: the resource local is followed by the browser, so its whole result is written into the page: field Local.Body is read nowhere in this file; return a view type that holds only what the page shows",
 	}

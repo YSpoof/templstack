@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/yspoof/templstack/internal/chrometest"
 )
 
 // headedInput sends the X server of DISPLAY the input its lines name, as a
@@ -63,7 +65,7 @@ for arg; do
 	[ "$arg" = --headless=new ] || set -- "$@" "$arg"
 done
 DISPLAY=%s exec '%s' --ozone-platform=x11 --window-position=0,0 --window-size=900,760 --password-store=basic "$@"
-`, display, chrome(t))
+`, display, chrometest.Path(t))
 	if err := os.WriteFile(wrapper, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}

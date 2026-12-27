@@ -1,8 +1,6 @@
 package main
 
 import (
-	"bytes"
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
@@ -55,9 +53,7 @@ func daisyServer(t *testing.T, bad string) *atomic.Int32 {
 
 func runDaisy(t *testing.T, wd string, args ...string) (status int, stdout, stderr string) {
 	t.Helper()
-	var out, errOut bytes.Buffer
-	status = run(context.Background(), append([]string{"daisyui"}, args...), wd, &out, &errOut)
-	return status, out.String(), errOut.String()
+	return runOut(t, wd, append([]string{"daisyui"}, args...)...)
 }
 
 const pluginBlock = "add to styles/app.css:\n@plugin \"./daisyui.mjs\" {\n  themes: light --default, dark --prefersdark;\n}\n"

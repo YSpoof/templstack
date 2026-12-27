@@ -211,7 +211,7 @@ func (t *translator) conversion(c *ast.CallExpr) string {
 		return "[]"
 	}
 	if b, ok := ast.Unparen(arg).(*ast.BinaryExpr); ok && b.Op == token.MUL && kindOf(to) == floatKind {
-		// A conversion keeps Go from fusing the product (funcs.go).
+		// A conversion keeps Go from fusing the product (binary).
 		if t.wrapped == nil {
 			t.wrapped = map[*ast.BinaryExpr]bool{}
 		}

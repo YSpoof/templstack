@@ -19,8 +19,9 @@ type Placement struct {
 // nested ones included, of the shard declared as shard among the markers
 // that carry the token of the answer's render. It fails the test, naming
 // the shard, n and the count found, when there is no such placement. A
-// page that announces no token, without ui.Scripts, has none: the browser
-// binds none of its markers either.
+// page that announces no token, without ui.Scripts, or whose runtime script
+// elements announce different ones, has none: the browser binds none of its
+// markers either.
 func (a *Answer) Shard(shard any, n int) Placement {
 	a.t.Helper()
 	name := shardName(a.t, "uitest.Shard", shard)
@@ -33,7 +34,11 @@ func (a *Answer) Shard(shard any, n int) Placement {
 	}
 	if n < 1 || n > len(found) {
 		hint := ""
-		if token == "" {
+		switch {
+		case token != "":
+		case len(render.RuntimeScripts(a.Body)) > 1:
+			hint = "; the page's runtime script elements announce different tokens, or one of them none, so the browser binds none of its markers"
+		default:
 			hint = "; the answer announces no token, so the browser binds none of its markers: render @ui.Scripts() in the page's head"
 		}
 		a.t.Fatalf("uitest.Shard: shard %s has no placement %d: the answer holds %d%s", name, n, len(found), hint)

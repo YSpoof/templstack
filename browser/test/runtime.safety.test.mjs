@@ -1,13 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
-import { captureErrors, start } from "./testStart.mjs";
+import { captureErrors, reactive, start } from "./testStart.mjs";
 import { safeClassName, safeStyleProperty, safeStyleValue } from "../bind.js";
 import { encodeValue, parseValueType } from "../wireValues.js";
-import { comment, fakeFetch, h, makeDocument, svg } from "./fakeDom.mjs";
+import { fakeFetch, h, makeDocument, svg } from "./fakeDom.mjs";
 
 const marker = (kind, name, ref, payload) => ({ [`data-ts-${ref}`]: `${kind} ${name} ${JSON.stringify(payload)}` });
-const reactive = (ref, payload, text = "") => [comment(`ts$ ${ref} ${JSON.stringify(payload)}`), text, comment("/ts$")];
 const table = { a: [[(s) => s.get(), "s"]] };
 
 // ---------------------------------------------------------------------------
@@ -214,7 +213,7 @@ test("a short reference to a derived value not declared before skips the binding
     [[0, "="], n, n], // its identity is declared later, and is a signal
     [[1, "=", "d.0", [n]], n, [0, "="]], // a signal, not a derived value
   ];
-  for (const payload of cases) start(makeDocument(reactive("d.3", payload)), derived);
+  for (const payload of cases) start(makeDocument(reactive("d.3", payload, "")), derived);
   assert.equal(errors.length, cases.length);
   for (const [message, error] of errors) {
     assert.equal(message, "templstack: binding d.3 skipped");

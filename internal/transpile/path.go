@@ -29,9 +29,9 @@ import (
 // r.Items[0].Name, whose index the browser checks.
 //
 // A struct that can be captured whole and is also used as a value, passed
-// on, compared or copied, is captured whole, once
-// (usedWhole), with every field read from it in the browser. A struct that
-// cannot be is rejected at that use, and its paths still are captured.
+// on, compared or copied, is captured whole, once (usedWhole), with every
+// field read from it in the browser. A struct that cannot be is rejected at
+// that use, and its paths still are captured.
 
 // fieldPath is one field path: the variable it starts from, its fields as
 // ".Inner.Form", the field it selects and its text, as "o.Inner.Form".
@@ -49,8 +49,9 @@ type pathKey struct {
 
 // path reports whether e is a field path: exported fields selected by value
 // from a variable declared outside the expression that is not captured
-// whole (t.whole). ok with a nil path means the path goes through a
-// pointer, which path rejects.
+// whole (t.whole). ok with a nil path means path rejected it: it goes
+// through a pointer, reads a field that never travels (leftOutRead) or
+// starts from a variable of another package (otherPackageRoot).
 func (t *translator) path(e ast.Expr) (p *fieldPath, ok bool) {
 	sel, ok := ast.Unparen(e).(*ast.SelectorExpr)
 	if !ok {

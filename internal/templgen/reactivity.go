@@ -9,6 +9,7 @@ import (
 
 	"github.com/a-h/templ/parser/v2"
 	"github.com/yspoof/templstack/internal/render"
+	"github.com/yspoof/templstack/internal/transpile"
 )
 
 // The generated forms of Derived, Effect, Class and Style. Each translates
@@ -20,7 +21,7 @@ import (
 // page carries as a constant, with a warning.
 func (r *rewriter) derived(call *ast.CallExpr, typeArgs string) (string, bool) {
 	value := call.Args[1]
-	js, ok := r.translate(value)
+	js, ok := r.translate(value, transpile.KeptIfReactive)
 	if !ok {
 		return "", false
 	}
@@ -163,7 +164,7 @@ func (r *rewriter) toggle(k toggleKind, given map[string]bool, name, value ast.E
 		r.errorAt(value.Pos(), "this value has type "+types.TypeString(t, nil)+"; "+k.what+" takes a "+types.Typ[k.value].Name())
 		return "", false
 	}
-	js, ok := r.translate(value)
+	js, ok := r.translate(value, transpile.KeptIfReactive)
 	if !ok {
 		return "", false
 	}
@@ -289,12 +290,11 @@ func (r *rewriter) literalNames(el *element, e ast.Expr, managed []toggleKind) b
 		if !ok {
 			return false
 		}
-		v := r.pkg.Info.Types[kv.Key].Value
-		if v == nil || v.Kind() != constant.String {
+		name, named := r.constString(kv.Key)
+		if !named {
 			all = false
 			continue
 		}
-		name := constant.StringVal(v)
 		for _, k := range managed {
 			if strings.EqualFold(name, k.attr) {
 				r.errorAt(kv.Key.Pos(), "<"+el.name+"> has "+k.what+", which renders the whole "+k.attr+" attribute, and this spread writes "+strconv.Quote(name)+" too; put its content in the static part of "+k.what)

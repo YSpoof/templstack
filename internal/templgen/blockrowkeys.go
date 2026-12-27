@@ -104,10 +104,10 @@ func rowKeyAttr(row *parser.Element) parser.Attribute {
 }
 
 // keyText returns the JavaScript of the text of the key attribute a of a
-// row.
+// row, as the browser reads it from the element (keep.js keyOf).
 func (bb *blockBuilder) keyText(a parser.Attribute) string {
 	if c, ok := a.(*parser.ConstantAttribute); ok {
-		return transpile.Quote(c.Value)
+		return transpile.Quote(attrValue(c.Value))
 	}
 	e := a.(*parser.ExpressionAttribute).Expression
 	expr := bb.expr(e)

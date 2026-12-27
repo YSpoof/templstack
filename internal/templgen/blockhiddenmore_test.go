@@ -360,11 +360,7 @@ templ show(c templ.Component) {
 // quietTable returns the table of quietSource with block, which must build.
 func quietTable(t *testing.T, block string) string {
 	t.Helper()
-	_, files, warnings := generateSource(t, "quiet.templ", fmt.Sprintf(quietSource, block))
-	if len(warnings) > 0 {
-		t.Fatal(warnings)
-	}
-	src := string(files["quiet_templ.go"])
+	src := generatedGo(t, "quiet.templ", fmt.Sprintf(quietSource, block))
 	if !strings.Contains(src, "BlockOpen(") {
 		t.Fatalf("no block in\n%s", src)
 	}

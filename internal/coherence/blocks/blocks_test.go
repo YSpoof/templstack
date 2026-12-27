@@ -6,24 +6,22 @@ import (
 	_ "embed"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"math"
-	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/a-h/templ"
 
 	"github.com/yspoof/templstack/internal/coherence/blocks/view"
 	"github.com/yspoof/templstack/internal/coherence/blocks/view/kit"
+	"github.com/yspoof/templstack/internal/coherence/nodetest"
 	"github.com/yspoof/templstack/internal/coherence/payload"
 	"github.com/yspoof/templstack/internal/render"
 	"github.com/yspoof/templstack/internal/templgen"
@@ -42,7 +40,13 @@ var (
 		// a style's value may not hold, one character of it per text: a
 		// function, a second declaration, an escape, a comment's star and
 		// slash, a priority, a list, a quote.
-		"HTTPS://Example.com/a?b=c", "MailTo:a@b.c", "a/b:c", "url(x)", "red;blue", `a\62 c`, "a*b", "a/b", "1px !important", "a,b", "a'b"}
+		"HTTPS://Example.com/a?b=c", "MailTo:a@b.c", "a/b:c", "url(x)", "red;blue", `a\62 c`, "a*b", "a/b", "1px !important", "a,b", "a'b",
+		// What a parser or a table would read as something else: the names
+		// an object has before any key is set, character references as data,
+		// a first line feed (which a parser drops in a textarea or a pre), a
+		// carriage return (which it reads as a line feed), the ends of a
+		// comment and of a CDATA section.
+		"__proto__", "constructor", "&amp; &lt; &#39; &notin;", "\nlead", "a\rb\r\n", "--> --!> ]]>"}
 	ints   = []int{0, 1, -1, 42, math.MaxInt64, math.MinInt64}
 	floats = []float64{0, math.Copysign(0, -1), 1.5, 0.1 + 0.2, 123456, 1234567, 1e21, 1e-7, 1e-5, 0.0001, 5e-324, math.MaxFloat64, math.NaN(), math.Inf(1), math.Inf(-1)}
 	lists  = [][]string{nil, {"a"}, {"a", "b", "c"}, {"x&y", `"q"`, "<b>"}}
@@ -195,15 +199,7 @@ func TestBlocksCoherence(t *testing.T) {
 	results := runNode(t, plan)
 	failures := 0
 	for i, r := range plan {
-		got := results[i]
-		switch {
-		case got.Error != "":
-			t.Errorf("%s: block %s failed in the browser: %s", r.Case, r.Ref, got.Error)
-		case normalized(got.HTML) != normalized(r.Body):
-			t.Errorf("%s: block %s:\nserver  %q\nbrowser %q", r.Case, r.Ref, normalized(r.Body), normalized(got.HTML))
-		case !signalsMatch(r.Body, got.Signals):
-			t.Errorf("%s: block %s: the signals of its markers: browser %s, server %s", r.Case, r.Ref, got.Signals, serverSignalsText(r.Body))
-		default:
+		if sameAsServer(t, fmt.Sprintf("%s: block %s", r.Case, r.Ref), r, results[i], true) {
 			continue
 		}
 		if failures++; failures > 20 {
@@ -304,40 +300,39 @@ func runNodeTable(t *testing.T, plan []region, table string) []result {
 	return results
 }
 
+// sameAsServer reports whether got, the browser's result for the server's
+// block r, is the server's: no failure, the same markup, and, when signals
+// is set, markers that name the same signals. It reports a difference as
+// what's.
+func sameAsServer(t *testing.T, what string, r region, got result, signals bool) bool {
+	t.Helper()
+	switch {
+	case got.Error != "":
+		t.Errorf("%s: the block failed in the browser: %s", what, got.Error)
+	case normalized(got.HTML) != normalized(r.Body):
+		t.Errorf("%s:\nserver  %q\nbrowser %q", what, normalized(r.Body), normalized(got.HTML))
+	case signals && !signalsMatch(r.Body, got.Signals):
+		t.Errorf("%s: the signals of its markers: browser %s, server %s", what, got.Signals, serverSignalsText(r.Body))
+	default:
+		return true
+	}
+	return false
+}
+
 // runDriver runs program, a driver, after the constants it starts with:
 // urls, $, table, the expression tables, and plan; it returns the lines
 // the program printed.
 func runDriver(t *testing.T, program string, plan any, table string) []string {
 	t.Helper()
-	urls := map[string]string{}
-	for name, file := range map[string]string{"expr": "expr.js", "render": "blockRender.js", "wire": "wire.js", "wireValues": "wireValues.js", "reactive": "reactive.js",
-		"forms": "formRender.js", "table": "signalTable.js", "dom": "test/fakeDom.mjs", "resource": "resource.js"} {
-		abs, _ := filepath.Abs(filepath.Join("../../../browser", file))
-		urls[name] = (&url.URL{Scheme: "file", Path: abs}).String()
-	}
 	planJSON, err := json.Marshal(plan)
 	if err != nil {
 		t.Fatal(err)
 	}
-	urlsJSON, _ := json.Marshal(urls)
-	program = "const urls = " + string(urlsJSON) + ";\nconst $ = await import(urls.expr);\nconst table = " + table + ";\nconst plan = " + string(planJSON) + ";\n" + program
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Fatalf("node is not installed; the coherence suite needs it and never skips: %v", err)
+	lines, stderr := nodetest.Run(t, "const table = "+table+";\nconst plan = "+string(planJSON)+";\n"+program)
+	if stderr != "" {
+		t.Logf("node wrote to stderr:\n%s", stderr)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, node, "--input-type=module", "-")
-	cmd.Stdin = strings.NewReader(program)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("node failed: %v\n%s", err, stderr.String())
-	}
-	if stderr.Len() > 0 {
-		t.Logf("node wrote to stderr:\n%s", stderr.String())
-	}
-	return slices.Collect(strings.Lines(stdout.String()))
+	return lines
 }
 
 // A block whose capture holds fields it does not show stops: the page holds

@@ -170,7 +170,7 @@ func decodeCall(body io.Reader, params []reflect.Type, d declared) (args []refle
 		return nil, nil, nil, errNotArray
 	}
 	if err == nil {
-		err = bodyEnd(dec)
+		err = bodyEnd(dec, "the body")
 	}
 	if err != nil {
 		return nil, nil, nil, err
@@ -178,10 +178,12 @@ func decodeCall(body io.Reader, params []reflect.Type, d declared) (args []refle
 	return args, riders, reads, nil
 }
 
-// bodyEnd checks that nothing follows the value of a body that dec read.
-func bodyEnd(dec *jsontext.Decoder) error {
+// bodyEnd checks that nothing follows the value, called what, of a body
+// that dec read: the error says the body was too large (readError), else
+// "data after" what.
+func bodyEnd(dec *jsontext.Decoder, what string) error {
 	if _, err := dec.ReadToken(); err != io.EOF {
-		return cmp.Or(readError(err), errors.New("data after the body"))
+		return cmp.Or(readError(err), errors.New("data after "+what))
 	}
 	return nil
 }

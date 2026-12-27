@@ -201,11 +201,4 @@ func (p *implicitPass) fieldWrites(name string, call *ast.CallExpr, t types.Type
 
 // isText reports whether t is a signal of a text or a number, which a
 // field bound to it changes as the visitor types.
-func isText(t types.Type) bool {
-	named, ok := types.Unalias(t).(*types.Named)
-	if !ok || named.TypeArgs().Len() != 1 {
-		return false
-	}
-	basic, ok := named.TypeArgs().At(0).Underlying().(*types.Basic)
-	return ok && basic.Info()&(types.IsString|types.IsNumeric) != 0
-}
+func isText(t types.Type) bool { return signalInfo(t)&(types.IsString|types.IsNumeric) != 0 }

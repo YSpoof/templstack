@@ -102,7 +102,7 @@ func encodeValues() []any {
 		values = append(values, n)
 	}
 	values = append(values, floats, ints, encodeStrings, outer{
-		I: -42, In: inner{"in", -0.0, true}, L: []inner{{"a", 1e-9, false}, {"\xff<>", math.Inf(1), true}},
+		I: -42, In: inner{"in", math.Copysign(0, -1), true}, L: []inner{{"a", 1e-9, false}, {"\xff<>", math.Inf(1), true}},
 		M: [][]string{{"x", "\u2028"}, nil, {}}, Ñame: "n\"ame", Ls: levels{math.MaxInt}, Empty: []inner{},
 	}, []outer{{}, {I: 1}})
 	return values

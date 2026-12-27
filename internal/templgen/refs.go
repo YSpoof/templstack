@@ -2,7 +2,6 @@ package templgen
 
 import (
 	"go/ast"
-	"go/constant"
 	"go/token"
 	"go/types"
 	"slices"
@@ -125,8 +124,8 @@ func (r *rewriter) elementsByID() {
 			switch {
 			case byID && sel.Sel.Name == "Attr":
 				id := "..."
-				if v := r.pkg.Info.Types[ast.Unparen(sel.X).(*ast.CallExpr).Args[0]].Value; v != nil && v.Kind() == constant.String {
-					id = constant.StringVal(v)
+				if v, ok := r.constString(ast.Unparen(sel.X).(*ast.CallExpr).Args[0]); ok {
+					id = v
 				}
 				r.errorAt(n.Pos(), transpile.ElementByIDAttr(id))
 				return false

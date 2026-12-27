@@ -174,9 +174,11 @@ func (t *translator) definedVar(e ast.Expr) *types.Var {
 // are assigned left to right, as Go does; JavaScript's destructuring does
 // the same. A := declares its new variables first, which no value can
 // read: each Go variable has its own JavaScript name. Each target is a
-// plain variable or _.
+// plain variable or _, which a := that declares every other target leaves
+// as a hole of its one declaration.
 func (t *translator) assignSeveral(s *ast.AssignStmt) string {
 	var fresh, targets, values []string
+	blanks := 0
 	for i, lhs := range s.Lhs {
 		id, ok := ast.Unparen(lhs).(*ast.Ident)
 		v := t.definedVar(lhs)
@@ -184,7 +186,7 @@ func (t *translator) assignSeveral(s *ast.AssignStmt) string {
 		case !ok:
 			t.fail(lhs.Pos(), "assigning to "+types.ExprString(lhs)+" among several values"+notSupported+"; assign it in its own statement")
 		case id.Name == "_":
-			targets = append(targets, "")
+			targets, blanks = append(targets, ""), blanks+1
 		case s.Tok == token.DEFINE && t.info.Defs[id] != nil:
 			name := t.declare(id)
 			fresh, targets = append(fresh, name), append(targets, name)
@@ -197,7 +199,8 @@ func (t *translator) assignSeveral(s *ast.AssignStmt) string {
 		values = append(values, t.valueAs(s.Rhs[i], t.typeOf(lhs)))
 	}
 	js := "[" + strings.Join(targets, ", ") + "] = [" + strings.Join(values, ", ") + "]"
-	if len(fresh) == len(targets) {
+	if len(fresh) > 0 && len(fresh)+blanks == len(targets) {
+		// One declaration, which the header of a loop takes too.
 		return "let " + js
 	}
 	if len(fresh) > 0 {
@@ -365,14 +368,11 @@ func (t *translator) switchStmt(s *ast.SwitchStmt) string {
 		head = append(head, t.stmt(s.Init))
 	}
 	var tag string
-	if s.Tag != nil {
-		// Go keywords cannot be Go names, so this name meets no user name.
-		tag = t.fresh("switch$")
-		head = append(head, "let "+tag+" = "+t.expr(s.Tag)+";")
-	}
 	var tagType types.Type // nil for a tagless switch
 	if s.Tag != nil {
-		tagType = t.typeOf(s.Tag)
+		// Go keywords cannot be Go names, so this name meets no user name.
+		tag, tagType = t.fresh("switch$"), t.typeOf(s.Tag)
+		head = append(head, "let "+tag+" = "+t.expr(s.Tag)+";")
 	}
 	var cases []string
 	for _, c := range s.Body.List {

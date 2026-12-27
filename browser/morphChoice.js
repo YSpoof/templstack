@@ -35,7 +35,7 @@
 // visitor's in later answers.
 
 import { bindingOf, choosing, isHtml, noteRendered, optionValue, renderedFor } from "./model.js";
-import { attributeList, call, commentNode, elementNode, get, getAttribute, has, hasAttribute, listen, localName, nodeType, parentNode, removeAttribute, removeChild, set, setAttribute } from "./dom.js";
+import { attributeList, call, commentNode, elementNode, formOf, get, getAttribute, hasAttribute, listen, localName, nodeType, parentNode, removeAttribute, removeChild, set, setAttribute } from "./dom.js";
 
 /**
  * selectAround returns the HTML select that parent is or stands in, or null.
@@ -98,15 +98,15 @@ const isClean = (option) => {
 
 /**
  * answered holds the options and radio buttons that show though they are dirty
- * because the answer had them shown, or a form gave them back (form.js
- * restoreSensitive), not the visitor: they give way to a later answer as a
- * clean one does. It holds them per field, an option's select or the radio
- * button itself. give adds el until event says that the visitor chose in
- * field: input on a select, click on a radio button, also one that shows
- * already. Both come before change, and capture before the field's own
- * handlers: one may render before change fires. One listener per field, which
- * reaches none of its options: a select nobody touches may be given ever-new
- * ones.
+ * because the answer had them shown, or a form gave them back
+ * (formSensitive.js restoreSensitive), not the visitor: they give way to a
+ * later answer as a clean one does. It holds them per field, an option's
+ * select or the radio button itself. give adds el until event says that the
+ * visitor chose in field: input on a select, click on a radio button, also one
+ * that shows already. Both come before change, and capture before the field's
+ * own handlers: one may render before change fires. One listener per field,
+ * which reaches none of its options: a select nobody touches may be given
+ * ever-new ones.
  */
 const answered = new WeakMap();
 export const give = (el, field, event) => {
@@ -332,7 +332,6 @@ const radiosIn = (node) => {
 };
 
 const nameOf = (radio) => getAttribute(radio, "name");
-const formOf = (radio) => (has(radio, "form") ? get(radio, "form") : null);
 
 /**
  * groupsOf returns the groups of the radio buttons under root whose name is

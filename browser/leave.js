@@ -65,7 +65,7 @@ const within = (runs) => {
  * gets a before that ends once that is over. A handler's failure is its own
  * (reported by its run): it ends its part of the wait like a success.
  * Only the handlers whose owner counts (counts(owner)) start: those of the
- * page region while one is on screen (navigatePage.js). rest() starts the
+ * page region while one is on screen (navigatePending.js). rest() starts the
  * others, once, when the navigation replaces the layouts too, and returns
  * what waits for them as all does, or null when none started.
  */

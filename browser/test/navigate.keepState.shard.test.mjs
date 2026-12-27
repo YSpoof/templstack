@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { comment, h } from "./fakeDom.mjs";
-import { settle } from "./navigateRegionFake.mjs";
+import { settle, shardArgs } from "./navigateRegionFake.mjs";
 import { api, history, region } from "./keepStatePages.mjs";
 
 /**
@@ -19,13 +19,6 @@ const extra = (path) => {
   return { ...own, region: [...own.region, ...shard("0.1", "0:1"), ...shard("0.2", "0:3")] };
 };
 
-/** asked returns the arguments of each shard request since from. */
-const asked = (s, from) =>
-  s.requests
-    .slice(from)
-    .filter((r) => String(r.url).includes("/_templstack/shard/"))
-    .map((r) => JSON.stringify(typeof r.init.body === "string" ? JSON.parse(r.init.body).args : r.init.body));
-
 for (const [name, open] of [
   ["History", (t) => history(t, extra)],
   ["Navigation API", (t) => api(t, extra)],
@@ -37,14 +30,14 @@ for (const [name, open] of [
     let from = s.requests.length;
     s.go("p2");
     await settle();
-    assert.deepEqual(asked(s, from), [JSON.stringify([["0:1", "i", "1"]])], "one request, for the kept counter");
+    assert.deepEqual(shardArgs(s, from), [JSON.stringify([["0:1", "i", "1"]])], "one request, for the kept counter");
     from = s.requests.length;
     s.go("qe");
     await settle();
-    assert.equal(asked(s, from).length, 1, "the draft started again: its shard asks nothing; the counter's asks");
+    assert.equal(shardArgs(s, from).length, 1, "the draft started again: its shard asks nothing; the counter's asks");
     from = s.requests.length;
     s.go("other");
     await settle();
-    assert.deepEqual(asked(s, from), [], "another page: nothing kept, nothing asked");
+    assert.deepEqual(shardArgs(s, from), [], "another page: nothing kept, nothing asked");
   });
 }

@@ -122,18 +122,17 @@ func newClient(t testing.TB, caller string, h http.Handler, origin url.URL) *Cli
 }
 
 // With returns a client that reports to t, for a subtest or a parallel
-// test: it shares the handler, the origin, the page of From and the
-// cookies of c and starts
-// with a copy of its Header, which only reads c's, so subtests may call
-// With at once. Its answers report to t too, so a subtest never fails its
-// parent from its own goroutine.
+// test: it is c but for t. It shares the handler, the origin, the page of
+// From, the stand-in of PastGuards and the cookies of c, and starts with
+// copies of its Header and of its lists of Showing and ShowingResources,
+// which only read c's, so subtests may call With at once. Its answers
+// report to t too, so a subtest never fails its parent from its own
+// goroutine.
 func (c *Client) With(t testing.TB) *Client {
 	t.Helper()
-	header := c.Header.Clone()
-	if header == nil {
-		header = http.Header{}
-	}
-	return &Client{Header: header, t: t, h: c.h, jar: c.jar, origin: c.origin, from: c.from, site: c.site, stand: c.stand, use: c.use}
+	with := c.copied()
+	with.t = t
+	return with
 }
 
 // copied returns a copy of c whose Header and lists of Showing and

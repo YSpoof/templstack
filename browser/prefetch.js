@@ -19,6 +19,13 @@ const cacheLifetime = 30_000; // ms
 export const withoutHash = (url) => url.href.replace(/#.*$/, "");
 
 /**
+ * linkSelector matches the links: a and area elements with href, also a
+ * elements inside SVG. isLink reports whether el is one.
+ */
+export const linkSelector = "a[href], area[href]";
+export const isLink = (el) => (localName(el) === "a" || localName(el) === "area") && hasAttribute(el, "href");
+
+/**
  * targetOf returns the node a link lookup for event starts from: the first
  * link in its composed path, which lists the real target's ancestors in the
  * flat tree (through open shadow roots, and from slotted content through
@@ -30,7 +37,7 @@ export const targetOf = (event) => {
   // nodeType read plainly: the window, a document and a shadow root are
   // passed over without a lookup; a name that clobbers it (a form's field,
   // the window's named element) can only pass over a node that is no link.
-  return path.find((node) => node.nodeType === elementNode && call(node, "matches", "a[href], area[href]")) ?? path[0] ?? event.target;
+  return path.find((node) => node.nodeType === elementNode && call(node, "matches", linkSelector)) ?? path[0] ?? event.target;
 };
 
 // fragmentNode is the nodeType of a shadow root (a DocumentFragment).
@@ -162,8 +169,7 @@ const watchedIn = (document) => {
  * shard's new content.
  */
 export const observeLink = (el, owner) => {
-  if (localName(el) !== "a" && localName(el) !== "area") return;
-  if (!hasAttribute(el, "href") || preloadOf(el) !== "visible") return;
+  if (!isLink(el) || preloadOf(el) !== "visible") return;
   // An element always has an owner document; only a document has none.
   const state = watchedIn(ownerDocument(el));
   state.links.add(el);

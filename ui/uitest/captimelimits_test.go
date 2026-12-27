@@ -15,8 +15,7 @@ const capAttribute = "data-templstack-timecap"
 // tokenless returns the body of the page at path with the token of its
 // render, which differs per render, replaced.
 func tokenless(c *Client, path string) string {
-	a := c.Get(path)
-	return strings.ReplaceAll(a.Body, link.ReadToken(a.Header, a.Body), "TOKEN")
+	return withoutPageToken(c.Get(path).Body)
 }
 
 // CapTimeLimits makes every page the process serves carry the cap, in whole

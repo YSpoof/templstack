@@ -5,7 +5,7 @@ import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { settle } from "./taskEnd.mjs";
-import { reactive, start } from "./testStart.mjs";
+import { captureErrors, reactive, start } from "./testStart.mjs";
 import { optionLimits } from "../shardMarker.js";
 import { pollLimits } from "../shardTiming.js";
 import { fakeFetch, h, makeDocument, on } from "./fakeDom.mjs";
@@ -172,9 +172,7 @@ test("no poll while the document is hidden; one when it shows", async (t) => {
 // Scenario "Failures".
 test("failures double the wait up to 8 times the interval; a success resets it", async (t) => {
   withTimers(t);
-  const original = console.error;
-  console.error = () => {};
-  t.after(() => (console.error = original));
+  captureErrors(t); // silent
   let fail = true;
   const { requests } = page([shard("stats", "1", ["every=5000"], [])], () => (fail ? [500, "text/plain", ""] : [200, "text/html", "<p>new</p>"]));
   const times = [];
@@ -201,9 +199,7 @@ test("failures double the wait up to 8 times the interval; a success resets it",
 // 408, 429 and 5xx back off.
 test("a poll answered with a 4xx stops polling until a change; 408, 429 and 500 back off", async (t) => {
   withTimers(t);
-  const original = console.error;
-  console.error = () => {};
-  t.after(() => (console.error = original));
+  captureErrors(t); // silent
   for (const status of [400, 401, 403, 404, 413]) {
     let answer = [status, "text/plain", ""];
     const { owner, requests } = page([shard("stats", "1", ["every=5000"], [[0, "i", "0"]])], () => answer);
@@ -230,9 +226,7 @@ test("a poll answered with a 4xx stops polling until a change; 408, 429 and 500 
 // another build; the poll stops.
 test("a poll of a kept stale page stops after its 412", async (t) => {
   withTimers(t);
-  const original = console.error;
-  console.error = () => {};
-  t.after(() => (console.error = original));
+  captureErrors(t); // silent
   const { fetch, requests } = fakeFetch(() => [412, "text/plain", "", "", { "X-Templstack-Page": "b2" }]);
   const doc = makeDocument(shard("stats", "1", ["every=5000"], []));
   start(doc, table, { fetch });
@@ -395,10 +389,7 @@ test("a lazy shard ignores refreshes and changes until it is seen", async (t) =>
 // Scenario "Out of range": the reader refuses it, no timer starts.
 test("an option word out of range skips the shard", async (t) => {
   withTimers(t);
-  const errors = [];
-  const original = console.error;
-  console.error = (...args) => errors.push(args);
-  t.after(() => (console.error = original));
+  const errors = captureErrors(t);
   const { requests } = page([shard("stats", "1", ["every=10"], [])]);
   await tick(60_000);
   assert.equal(requests.length, 0);
@@ -471,9 +462,7 @@ test("X-Templstack-Poll: 0 stops polling until a refresh, which takes its answer
 // Scenario "Stopped shard fails a refresh": zero stays zero after a failure.
 test("a stopped shard whose refresh fails schedules no poll", async (t) => {
   withTimers(t);
-  const original = console.error;
-  console.error = () => {};
-  t.after(() => (console.error = original));
+  captureErrors(t); // silent
   let n = 0;
   const { owner, requests } = page([shard("jobs", "1", ["every=10000"], [[0, "i", "0"]])], () => (n++ === 0 ? [200, "text/html", "<p>new</p>", "", { "X-Templstack-Poll": "0" }] : [500, "text/plain", ""]));
   await tick(10_000);
@@ -486,9 +475,7 @@ test("a stopped shard whose refresh fails schedules no poll", async (t) => {
 // The backoff of a failure uses the current interval.
 test("failures double the current interval", async (t) => {
   withTimers(t);
-  const original = console.error;
-  console.error = () => {};
-  t.after(() => (console.error = original));
+  captureErrors(t); // silent
   let n = 0;
   const { requests } = page([shard("jobs", "1", ["every=10000"], [])], () => (n++ === 0 ? [200, "text/html", "<p>new</p>", "", { "X-Templstack-Poll": "1000" }] : [500, "text/plain", ""]));
   assert.deepEqual(await pollTimes(requests, 18_000), [10_000, 11_000, 13_000, 17_000]);
@@ -506,10 +493,7 @@ test("the poll header of a shard without Every starts no poll", async (t) => {
 // Scenario "Live without a generation": the marker is malformed.
 test("live without a generation skips the shard", async (t) => {
   withTimers(t);
-  const errors = [];
-  const original = console.error;
-  console.error = (...args) => errors.push(args);
-  t.after(() => (console.error = original));
+  const errors = captureErrors(t);
   const { requests } = page([shard("cards", "1", ["every=5000", "live"], [])]);
   await tick(60_000);
   assert.equal(requests.length, 0);

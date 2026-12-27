@@ -14,7 +14,8 @@
 #         bears the name too)
 #
 # GATE_LOGS is the directory of the logs (default .templstack/gate). The caps
-# of capped.sh apply (CAP_CPU, CAP_TIMEOUT: here 3600 s for each command).
+# of capped.sh apply (CAP_CPU, CAP_TIMEOUT: here 3600 s for each command but
+# the builds of test.sh and e2e.sh, which keep their 600 s).
 set -eu
 cd "$(dirname "$0")/.."
 logs=${GATE_LOGS:-.templstack/gate}

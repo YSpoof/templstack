@@ -30,6 +30,14 @@ reason and checks the plan before again, Save shows "Saved" for a second,
 and Remove gives the focus back to its button, which does nothing once the
 row is gone.
 
+Nothing here checks the visitor, as in a tool on one's own machine: the
+sign-in has no password, and anyone who can load the pages can send to
+either account, change the team and stop the tool. `main.go` listens on a
+loopback address behind `ui.Hosts`, so no page of another site reaches it. A
+tool others can reach puts its procedures behind a middleware that checks
+the visitor (`examples/gate`; `docs/liveshards.md`, "Shutdown and quitting a
+local tool").
+
     go run ./examples/live
 
 Open http://127.0.0.1:8080 in two windows, start a job, then stop the tool.

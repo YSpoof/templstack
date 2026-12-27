@@ -169,7 +169,7 @@ func TestLiveNamesRefused(t *testing.T) {
 		status     int
 	}{
 		{"unknown connection", namesBody("AAAAAAAAAAAAAAAAAAAAAA", nil, "uiNamesTest:new"), withSession(plantedToken), http.StatusConflict},
-		{"another session", good, withSession(strings.Repeat("B", 43)), http.StatusConflict},
+		{"another session", good, withSession(otherToken), http.StatusConflict},
 		{"no session", good, nil, http.StatusConflict},
 		{"short id", namesBody(id[1:], nil, "uiNamesTest:new"), withSession(plantedToken), http.StatusBadRequest},
 		{"no id", namesBody("", nil, "uiNamesTest:new"), withSession(plantedToken), http.StatusBadRequest},

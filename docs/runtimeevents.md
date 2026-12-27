@@ -224,8 +224,7 @@ follows (`examples/runtime_events`):
   as for shards, but for the attributes `Keep` names. With no listed element
   left in the page there is no event: a shard whose answer rendered no
   element (text only, or nothing) and a navigation that swapped nothing
-  (`swap` `none`) fire none; a script that must act on every shard answer
-  or every navigation listens to `templstack:shard` or `templstack:navigate`.
+  (`swap` `none`) fire none.
 
 `templstack:shard` and `templstack:error` are dispatched after the runtime's
 bookkeeping: `Failed()` is set, `Pending()` is false and the request's policy

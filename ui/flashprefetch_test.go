@@ -12,23 +12,6 @@ import (
 	"github.com/a-h/templ"
 )
 
-// prefetchWith gets /items from h as the runtime's prefetch does when
-// prefetch is set, else as its navigation does, with the cookie header
-// cookie.
-func prefetchWith(h http.Handler, method, cookie string, prefetch bool) *httptest.ResponseRecorder {
-	r := localRequest(method, "/items")
-	r.Header.Set(navigateHeader, "1")
-	if prefetch {
-		r.Header.Set(prefetchHeader, "1")
-	}
-	if cookie != "" {
-		r.Header.Set("Cookie", cookie)
-	}
-	rw := httptest.NewRecorder()
-	h.ServeHTTP(rw, r)
-	return rw
-}
-
 // countedFlashPage renders what Flashed returns and counts the runs of its
 // page function in runs.
 func countedFlashPage(runs *int) http.Handler {
@@ -55,13 +38,13 @@ func TestFlashPrefetchDeclined(t *testing.T) {
 	page := countedFlashPage(&runs)
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
 		runs = 0
-		rw := prefetchWith(public(page), method, "theme=dark; "+sealed("flash", "success%3ASaved"), true)
+		rw := navigateWith(public(page), method, "theme=dark; "+sealed("flash", "success%3ASaved"), "", true)
 		if rw.Code != http.StatusNoContent || rw.Body.Len() != 0 || len(setCookies(rw)) != 0 || runs != 0 ||
 			!slices.Equal(rw.Header().Values("Cache-Control"), []string{"no-store"}) || rw.Header().Get(pageHeader) != "" {
 			t.Errorf("%s: %d runs %d, %q %v", method, rw.Code, runs, rw.Body, rw.Header())
 		}
 	}
-	rw := prefetchWith(page, http.MethodGet, sealed("flash", "success%3ASaved"), false)
+	rw := navigateWith(page, http.MethodGet, sealed("flash", "success%3ASaved"), "", false)
 	if rw.Code != 200 || !strings.Contains(rw.Body.String(), "<p>success:Saved</p>") ||
 		flashOf(rw) != "flash=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax" || rw.Header().Get("Cache-Control") != "private, no-store" {
 		t.Errorf("click: %d %q %q %v", rw.Code, rw.Body, setCookies(rw), rw.Header())
@@ -70,14 +53,14 @@ func TestFlashPrefetchDeclined(t *testing.T) {
 	// program on the host may plant: rendered, and the render deletes it.
 	for _, cookie := range []string{"flash=%zz", "theme=dark; flash="} {
 		runs = 0
-		rw := prefetchWith(page, http.MethodGet, cookie, true)
+		rw := navigateWith(page, http.MethodGet, cookie, "", true)
 		if rw.Code != 200 || runs != 1 || !strings.Contains(rw.Body.String(), "<p>:</p>") ||
 			flashOf(rw) != "flash=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax" || rw.Header().Get(pageHeader) == "" {
 			t.Errorf("%q: %d runs %d %q %v", cookie, rw.Code, runs, rw.Body, rw.Header())
 		}
 	}
 	runs = 0
-	rw = prefetchWith(page, http.MethodGet, "theme=dark", true)
+	rw = navigateWith(page, http.MethodGet, "theme=dark", "", true)
 	if rw.Code != 200 || runs != 1 || !strings.Contains(rw.Body.String(), "<p>:</p>") || len(setCookies(rw)) != 0 ||
 		rw.Header().Get(pageHeader) == "" || rw.Header().Get("Cache-Control") != "private, no-cache" {
 		t.Errorf("without a flash: %d runs %d %q %v", rw.Code, runs, rw.Body, rw.Header())
@@ -110,11 +93,11 @@ func TestFlashPrefetchDeclinedAfterAMiddlewareRead(t *testing.T) {
 		w, r = install(w, r)
 		chain.ServeHTTP(w, r)
 	})
-	rw := prefetchWith(h, http.MethodGet, sealed("flash", "success%3ASaved"), true)
+	rw := navigateWith(h, http.MethodGet, sealed("flash", "success%3ASaved"), "", true)
 	if rw.Code != http.StatusNoContent || flashOf(rw) != "" || runs != 0 {
 		t.Errorf("prefetch: %d runs %d %q", rw.Code, runs, setCookies(rw))
 	}
-	rw = prefetchWith(h, http.MethodGet, sealed("flash", "success%3ASaved"), false)
+	rw = navigateWith(h, http.MethodGet, sealed("flash", "success%3ASaved"), "", false)
 	if rw.Code != 200 || runs != 1 || !strings.Contains(rw.Body.String(), "<p>success:Saved</p>") ||
 		flashOf(rw) != "flash=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax" {
 		t.Errorf("click: %d runs %d %q %q", rw.Code, runs, rw.Body, setCookies(rw))

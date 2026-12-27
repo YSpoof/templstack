@@ -76,8 +76,7 @@ func (r *rewriter) reason(v *signalVar) (use *keyUse, partial bool) {
 	use = v.read
 	for _, n := range v.blocks {
 		if pb := r.pageBlocks[n]; use == nil && pb != nil && pb.stop != nil {
-			at := r.f.candidates[n].at
-			use = &keyUse{text: "a read in a block that stops, which the server alone renders", at: Error{File: r.f.templPath, Line: int(at.Line) + 1, Column: int(at.Col) + 1}}
+			use = &keyUse{text: "a read in a block that stops, which the server alone renders", at: r.f.templateError(r.f.candidates[n].at, "")}
 		}
 	}
 	for _, to := range v.passes {

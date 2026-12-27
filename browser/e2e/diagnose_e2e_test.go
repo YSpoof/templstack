@@ -232,6 +232,11 @@ func pathOf(address string) string {
 func (c *cdp) watchNetwork() {
 	c.t.Helper()
 	c.network = &networkLog{byID: map[string]*netRequest{}}
+	c.pipe.Event = func(method string, params jsontext.Value) {
+		if strings.HasPrefix(method, "Network.") {
+			c.network.note(method, params)
+		}
+	}
 	c.call("Network.enable", map[string]any{})
 }
 

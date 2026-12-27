@@ -13,7 +13,7 @@
 
 import { call, get, hasAttribute, insertBefore, moveBefore, ownerDocument, parentNode, precedes, removeChild, set } from "./dom.js";
 import { addressForms } from "./formMarker.js";
-import { copyKept, isKept, keepAttribute, keepsWhole, keptNames, keyOf, noKeyText, sameName, unverifiedText, verifyKeep } from "./keep.js";
+import { copyKept, isKept, keepAttribute, keepsWhole, keptNames, keyOf, noKeyText, sameName, unverifiedText, verifyKeep, wholeAround } from "./keep.js";
 
 /**
  * keepReport returns the report of one navigation: in development mode it
@@ -26,15 +26,6 @@ export const keepReport = (dev) => {
     said.add(reason);
     console.error(`templstack: ${message}`);
   };
-};
-
-/**
- * insideWhole reports whether el is a whole kept element or inside one,
- * below body.
- */
-const insideWhole = (el, body) => {
-  for (let node = el; node !== null && node !== body; node = parentNode(node)) if (keepsWhole(node)) return true;
-  return false;
 };
 
 /**
@@ -64,7 +55,7 @@ const scan = (find, body, report, verified) => {
   }
   const marked = new Map();
   for (const el of find(`[${keepAttribute}]`)) {
-    if (insideWhole(parentNode(el), body) || !verified(el)) continue;
+    if (wholeAround(parentNode(el), body) !== null || !verified(el)) continue;
     const key = keyOf(el) ?? "";
     if (key === "") report("noKey", `${noKeyText} across the navigation`);
     else if (repeated.has(key)) report("repeated", `the key ${key} of an element with data-templstack-keep repeats in the page; nothing is kept for it across the navigation`);
@@ -211,7 +202,7 @@ export const carryKept = (pairs, report) => {
 export const leaveKept = (document, region = null) => {
   const active = get(document, "activeElement");
   const body = get(document, "body");
-  if (active === null || active === body || !insideWhole(active, body)) return;
+  if (active === null || active === body || wholeAround(active, body) === null) return;
   if (region === null || (precedes(region.start, active) && precedes(active, region.end))) call(active, "blur");
 };
 

@@ -3,16 +3,12 @@
 package slashtree
 
 import (
-	"bytes"
-	"context"
 	_ "embed"
 	"encoding/json/v2"
 	"html"
 	"maps"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"os/exec"
 	"reflect"
 	"regexp"
 	"slices"
@@ -20,6 +16,9 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/yspoof/templstack/browser/e2e/uncaught"
+	"github.com/yspoof/templstack/internal/chrometest"
 )
 
 //go:embed slashE2e.js
@@ -29,10 +28,10 @@ var slashDriver string
 // other tests of browser/e2e run in a program with a route tree.
 
 // recorder is a classic script in the head of every page: it records
-// console errors and gives the driver e2eReady, which resolves true once
+// console errors and what nothing caught (package uncaught) and gives the driver e2eReady, which resolves true once
 // the runtime is ready (the attribute, else its templstack:ready event), or
 // false after 20 seconds (as in browser/e2e/navigate_e2e_test.go).
-const recorder = `globalThis.e2eErrors = [];
+const recorder = uncaught.Script + `globalThis.e2eErrors = [];
 const original = console.error;
 console.error = (...args) => { globalThis.e2eErrors.push(args.map(String).join(" ")); original(...args); };
 globalThis.e2eReady = () => {
@@ -48,18 +47,6 @@ globalThis.e2eReady = () => {
 const virtualTimeBudget = "--virtual-time-budget=40000"
 
 var result = regexp.MustCompile(`(?s)<pre id="e2e">(.*?)</pre>`)
-
-// chrome returns the browser to run; CHROME names it when it is not in PATH.
-func chrome(t *testing.T) string {
-	t.Helper()
-	for _, name := range []string{os.Getenv("CHROME"), "google-chrome-stable", "google-chrome", "chromium", "chromium-browser"} {
-		if path, err := exec.LookPath(name); name != "" && err == nil {
-			return path
-		}
-	}
-	t.Fatal("the end-to-end test needs Google Chrome or Chromium; set CHROME to its path")
-	return ""
-}
 
 // TestTrailingSlashInTheBrowser drives a route tree with //templstack:slash
 // in headless Chrome: a typed link ends in a slash and is followed in
@@ -158,10 +145,11 @@ func slashServer() http.Handler {
 
 // slashRun loads url in headless Chrome and returns what the page's script
 // wrote. A load that wrote no result is a failure, never repeated (see
-// driverResult in browser/e2e/repeat_e2e_test.go).
+// driverResult in browser/e2e/repeat_e2e_test.go); so is an uncaught error.
 func slashRun(t *testing.T, url string) map[string]any {
 	t.Helper()
 	dom := slashDump(t, url)
+	uncaught.CheckDump(t, dom)
 	found := result.FindSubmatch(dom)
 	if found == nil {
 		t.Fatalf("the driver wrote no result; the page was:\n%s", dom)
@@ -180,25 +168,7 @@ func slashDump(t *testing.T, url string) []byte {
 	// Each load counts the note's submissions from zero: the count is the
 	// package's, and an earlier run or a repeated load would add to it.
 	sent.Store(0)
-	// The profile stays inside the repository; nothing is written elsewhere.
-	profile, err := os.MkdirTemp("../../testdata", "tmp")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(profile)
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
-	command := exec.CommandContext(ctx, chrome(t),
-		"--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions", "--mute-audio",
-		"--disable-dev-shm-usage", "--no-sandbox", "--user-data-dir="+profile, "--window-size=800,600",
-		virtualTimeBudget, "--dump-dom", url)
-	var stderr bytes.Buffer
-	command.Stderr = &stderr
-	dom, err := command.Output()
-	if err != nil {
-		t.Fatalf("chrome: %v\n%s", err, stderr.String())
-	}
-	return dom
+	return chrometest.Dump(t, 90*time.Second, "--window-size=800,600", virtualTimeBudget, url)
 }
 
 // compareSlash reports every key of want that seen does not hold as wanted,

@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -62,13 +63,7 @@ func TestFormMultiplesCoherence(t *testing.T) {
 			if len(found) != 1 {
 				t.Fatalf("%d blocks in FormMultiples", len(found))
 			}
-			got := runNode(t, found)[0]
-			switch {
-			case got.Error != "":
-				t.Errorf("%s editable %v: the block failed in the browser: %s", c.name, editable, got.Error)
-			case normalized(got.HTML) != normalized(found[0].Body):
-				t.Errorf("%s editable %v:\nserver  %q\nbrowser %q", c.name, editable, normalized(found[0].Body), normalized(got.HTML))
-			}
+			sameAsServer(t, fmt.Sprintf("%s editable %v", c.name, editable), found[0], runNode(t, found)[0], false)
 			want := c.want
 			if !editable { // the third select is disabled as the second
 				want = append([]string{}, c.want...)
@@ -110,13 +105,7 @@ func TestFormSecretsCoherence(t *testing.T) {
 			t.Fatalf("%d blocks in FormSecrets", len(found))
 		}
 		found[0].Table = pageForms(t, view.FormSecrets(), o)
-		got := runNode(t, found)[0]
-		switch {
-		case got.Error != "":
-			t.Errorf("%q: the block failed in the browser: %s", body, got.Error)
-		case normalized(got.HTML) != normalized(found[0].Body):
-			t.Errorf("%q:\nserver  %q\nbrowser %q", body, normalized(found[0].Body), normalized(got.HTML))
-		}
+		sameAsServer(t, strconv.Quote(body), found[0], runNode(t, found)[0], false)
 		if marked := selectsMarked(found[0].Body); !reflect.DeepEqual(marked, []string{`["a"]`}) {
 			t.Errorf("%q: the select marks %q, want a", body, marked)
 		}

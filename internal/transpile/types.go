@@ -8,9 +8,9 @@ import (
 )
 
 // Signals, derived values, If, Event, Format and the slice helpers come from
-// package rx, procedures from package ui.
-// They are recognized by the package of the object a name resolves to, so a
-// dot import or an import under another name changes nothing.
+// package rx; procedures, streams, shards, forms and resources from package
+// ui. They are recognized by the package of the object a name resolves to,
+// so a dot import or an import under another name changes nothing.
 const (
 	rxPath     = "github.com/yspoof/templstack/rx"
 	renderPath = "github.com/yspoof/templstack/internal/render"
@@ -404,10 +404,11 @@ var captureCodes = map[kind]byte{
 	optionalKind: 'o',
 }
 
-// descriptor writes the full type of a capture in the grammar documented on
-// JS.Types. A value that does not travel (holdsSized) has none, as any
-// other type outside the vocabulary: the byte 0.
-func descriptor(t types.Type) string {
+// Descriptor writes the full type of t, as JS.Types writes those of
+// captures, in the grammar documented there. A value that does not travel
+// (holdsSized) has none, as any other type outside the vocabulary: the
+// byte 0.
+func Descriptor(t types.Type) string {
 	if code := handleCode(t); code != 0 {
 		return string(code)
 	}
@@ -415,22 +416,18 @@ func descriptor(t types.Type) string {
 	case k.value() && holdsSized(t):
 		return "\x00"
 	case k == signalKind:
-		return "s" + descriptor(types.Unalias(t).(*types.Named).TypeArgs().At(0))
+		return "s" + Descriptor(types.Unalias(t).(*types.Named).TypeArgs().At(0))
 	case k == sliceKind:
-		return "[" + descriptor(elem(t)) + "]"
+		return "[" + Descriptor(elem(t)) + "]"
 	case k == structKind:
 		var parts []string
 		for _, f := range fields(t) {
-			parts = append(parts, f.Name()+":"+descriptor(f.Type()))
+			parts = append(parts, f.Name()+":"+Descriptor(f.Type()))
 		}
 		return "{" + strings.Join(parts, ",") + "}"
 	case k == optionalKind:
-		return "?" + descriptor(pointee(t))
+		return "?" + Descriptor(pointee(t))
 	default:
 		return string(captureCodes[k])
 	}
 }
-
-// Descriptor returns the type descriptor of t, as JS.Types writes those of
-// captures.
-func Descriptor(t types.Type) string { return descriptor(t) }

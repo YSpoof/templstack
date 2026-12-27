@@ -110,7 +110,7 @@ func TestSelectShowsTheLastSelected(t *testing.T) {
 	c := b.open(t, "", "")
 	defer c.close(t)
 
-	c.b.call(t, c.session, "Page.navigate", map[string]any{"url": srv.URL + "/selects"})
+	c.b.Call(t, c.session, "Page.navigate", map[string]any{"url": srv.URL + "/selects"})
 	waitTrue(t, c, `location.pathname === "/selects" && document.readyState === "complete"`)
 	var shown []string
 	if err := c.evaluate(t, selectsShown, &shown); err != nil {

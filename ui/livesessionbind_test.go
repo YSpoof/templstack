@@ -52,6 +52,10 @@ func liveByID(id string) *liveConn {
 	return hub.byID[id]
 }
 
+// otherToken is a session token other than plantedToken: 32 bytes in strict
+// base64url, as a token is; another text carries no session at all.
+var otherToken = strings.Repeat("B", 42) + "A"
+
 // withSession adds the session cookie of token, in the secure form.
 func withSession(token string) func(r *http.Request) {
 	return func(r *http.Request) { r.AddCookie(&http.Cookie{Name: wireName(false, sessionCookie), Value: token}) }
@@ -111,7 +115,7 @@ func TestLiveConnectionSession(t *testing.T) {
 func TestLiveSessionEndedReconnects(t *testing.T) {
 	setDev(t, false)
 	server := liveServer(t)
-	other := strings.Repeat("B", 43)
+	other := otherToken
 	for _, proc := range []string{"uiLiveTest.end", "uiLiveTest.start"} {
 		a1, _ := openRaw(t, server, liveBody("uiLiveTest.public"), withSession(plantedToken))
 		a2, _ := openRaw(t, server, liveBody("uiLiveTest.public"), withSession(plantedToken))

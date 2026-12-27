@@ -78,9 +78,9 @@ func (t *tree) emit(routes []*route) *Output {
 	// reserved character (validSegment). An encoded
 	// slash or dot stays data inside its segment, as the mux reads it, so
 	// /files/a%2F..%2Fb and /files/%2E%2E are not redirected. A string or rest
-	// parameter whose decoded value is . or .., or holds a slash, a
-	// backslash or a NUL byte, names no page, so no value stands for a
-	// directory or a path; a typed parameter's UnmarshalText decides. A
+	// parameter whose decoded value is . or .., holds a slash, a backslash
+	// or a NUL byte, or is not valid UTF-8, names no page, so no value stands
+	// for a directory or a path; a typed parameter's UnmarshalText decides. A
 	// malformed escape never gets here: net/http answers it with 400. The
 	// target is built from the canonical path and the raw query alone: a
 	// path-absolute reference, never a copy of the request URL, which a

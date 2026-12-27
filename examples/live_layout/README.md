@@ -33,7 +33,8 @@ navigation replaces the body and the stream starts again.
   its frame leave out the live shard's content and the live state's value.
 - `plain/`: the same bar under `State`, for contrast.
 - `live_layout_test.go`: the frame digests of the two layouts' pages;
-  `live_layout_e2e_test.go` plays it in Chrome under both drivers.
+  `live_layout_e2e_test.go` plays it in Chrome under both drivers;
+  `views_test.go`: `/plain` names its view's module in development only.
 
 After editing, regenerate:
 `go run ./cmd/templstack generate examples/live_layout`.

@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/a-h/templ/parser/v2"
 )
 
 // The errors of a generation (templgen.go): a problem at a place in a
@@ -79,6 +81,11 @@ func (f *file) errorAt(p token.Position, msg string) Error {
 		return Error{File: f.templPath, Line: int(src.Line) + 1, Column: int(src.Col) + 1, Msg: msg}
 	}
 	return Error{File: f.templPath, Msg: fmt.Sprintf("%s (at %s:%d:%d of the generated Go)", msg, f.goName, p.Line, p.Column)}
+}
+
+// templateError returns the error msg at at, a position in the template.
+func (f *file) templateError(at parser.Position, msg string) Error {
+	return Error{File: f.templPath, Line: int(at.Line) + 1, Column: int(at.Col) + 1, Msg: msg}
 }
 
 // sourcePosition returns the template position of p, if the source map has

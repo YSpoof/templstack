@@ -3,6 +3,7 @@ package templgen
 import (
 	"fmt"
 	"go/ast"
+	"go/token"
 	"go/types"
 	"strconv"
 
@@ -32,10 +33,33 @@ import (
 //
 // i2 counts the iterations: a row's key when it has none of its own.
 
+// stopRangeAssigns is the message of a range loop that assigns variables
+// declared before it: the loop's header declares its own in JavaScript
+// (loopHeader), so the ones before it would keep their values.
+const stopRangeAssigns = "its range assigns variables declared before the loop, with =: declare the loop's own, with :="
+
+// assignsBefore reports whether the range loop r assigns a variable declared
+// before it, for i, x = range, other than the blank one.
+func assignsBefore(r *ast.RangeStmt) bool {
+	if r.Tok != token.ASSIGN {
+		return false
+	}
+	for _, v := range []ast.Expr{r.Key, r.Value} {
+		if v != nil && !isIdent(v, "_") {
+			return true
+		}
+	}
+	return false
+}
+
 func (bb *blockBuilder) forStatement(n *parser.ForExpression, stmt ast.Stmt, next parser.Node) {
 	r, _ := stmt.(*ast.RangeStmt)
 	operand, slice := "", false
 	if r != nil {
+		if assignsBefore(r) {
+			bb.fail(n.Expression.Range.From, fmt.Sprintf(stopFor, stopRangeAssigns))
+			return
+		}
 		if operand, slice = bb.rangeOperand(r, n.Expression.Range.From); bb.stop != nil {
 			return
 		}
@@ -93,7 +117,7 @@ func (bb *blockBuilder) forStatement(n *parser.ForExpression, stmt ast.Stmt, nex
 	case key != nil && (rows || bb.state || bb.effects || bb.hidden):
 		k = key()
 	case bb.hidden && !rows:
-		k = bb.hiddenKey(n.Children, rest)
+		k = bb.hiddenKey(n.Children)
 	}
 	if k == "" { // a loop with no state of its own, or none it can key: by index
 		k = "String(" + i + ")"

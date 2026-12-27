@@ -2,7 +2,6 @@ package ui
 
 import (
 	"bytes"
-	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -43,10 +42,16 @@ var (
 	instanceForm = render.InstanceForm
 	// counterForm is a signal's place inside its scope.
 	counterForm = regexp.MustCompile(`^(0|[1-9][0-9]{0,8})$`)
-	// pageCounterForm is the identity of a signal outside every shard: a
-	// JSON number the browser holds exactly (at most 2^53 - 1).
+	// pageCounterForm is a whole number of at most 16 digits (exactNumber).
 	pageCounterForm = regexp.MustCompile(`^(0|[1-9][0-9]{0,15})$`)
 )
+
+// exactNumber reports whether raw is a JSON number the browser holds
+// exactly, a whole number from 0 to 2^53 - 1: the identity of a signal
+// outside every shard, and a generation of the live connection.
+func exactNumber(raw []byte) bool {
+	return pageCounterForm.Match(raw) && (len(raw) < 16 || string(raw) <= "9007199254740991")
+}
 
 // signalID is a signal identity: n outside shards (instance ""), the text
 // "INSTANCE:n" inside shard INSTANCE.
@@ -77,8 +82,8 @@ func parseScopedID(s string) (signalID, bool) {
 func parseSignalID(raw jsontext.Value) (signalID, error) {
 	switch raw.Kind() {
 	case '0':
-		if !pageCounterForm.Match(raw) || (len(raw) == 16 && string(raw) > "9007199254740991") {
-			return signalID{}, fmt.Errorf("identity %s is not an integer from 0 to 2^53-1", raw)
+		if !exactNumber(raw) {
+			return signalID{}, fmt.Errorf("identity %.40s is not an integer from 0 to 2^53-1", raw)
 		}
 		n, err := strconv.Atoi(string(raw))
 		return signalID{n: n}, err
@@ -153,8 +158,8 @@ func (sh *shard) decodeRequest(body io.Reader) (shardInput, error) {
 	if _, err := dec.ReadToken(); err != nil { // the closing brace
 		return shardInput{}, err
 	}
-	if _, err := dec.ReadToken(); err != io.EOF {
-		return shardInput{}, cmp.Or(readError(err), errors.New("data after the object"))
+	if err := bodyEnd(dec, "the object"); err != nil {
+		return shardInput{}, err
 	}
 	if len(members) != 3 {
 		return shardInput{}, errors.New(`the body needs "instance", "args" and "signals"`)
@@ -377,7 +382,7 @@ func answerShard(rw http.ResponseWriter, r *http.Request, name string, sh *shard
 	refuseFlash(r, "a shard rendered again")
 	a, err := renderShardAnswer(r, name, sh, in, r.Header.Get(digestHeader))
 	if errors.Is(err, errBadSent) {
-		http.Error(rw, "400 bad request: "+err.Error(), http.StatusBadRequest)
+		http.Error(rw, "400 bad request: "+refusalText(err), http.StatusBadRequest)
 		return
 	}
 	if errors.Is(err, render.ErrShardNesting) {

@@ -242,7 +242,7 @@ var (
 	MakeSignal = func(t reflect.Type, rc *Context, id ID, value reflect.Value) reflect.Value {
 		panic("render: MakeSignal is set by package rx")
 	}
-	// OwnerOf returns the render that created the signal or derived value c,
-	// and nil for any other value.
+	// OwnerOf returns the render that created the signal, derived value or
+	// element reference c, and nil for any other value.
 	OwnerOf = func(c any) *Context { return nil }
 )

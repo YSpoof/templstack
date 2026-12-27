@@ -1,6 +1,7 @@
 package uitest
 
 import (
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -35,8 +36,9 @@ import (
 //
 // An origin a browser never sends (with a path, a default port, upper
 // case) fails the test, and so does a host under .localhost of which the
-// client's is a subdomain, or the reverse: whether it is the same site
-// depends on the browser's list of public suffixes.
+// client's is a subdomain, the reverse, or a sibling under one name:
+// whether it is the same site depends on the browser's list of public
+// suffixes.
 func (c *Client) From(origin string) *Client {
 	c.t.Helper()
 	site := "cross-site"
@@ -59,8 +61,9 @@ func (c *Client) From(origin string) *Client {
 // client's origin, and fails the test when it depends on the browser's
 // list of public suffixes: the client's hosts that send it (localhost, a
 // name under .localhost, a loopback address) are in no such list, so a
-// host is its own site, but a name under .localhost of which the other is
-// a subdomain may be counted as the same site.
+// host is its own site, but two names under one name under .localhost, a
+// subdomain of the other or its sibling, may be counted as the same site.
+// Another scheme is another site, whatever the names.
 func (c *Client) siteOf(u *url.URL) string {
 	c.t.Helper()
 	own, other := c.origin.Hostname(), u.Hostname()
@@ -69,10 +72,20 @@ func (c *Client) siteOf(u *url.URL) string {
 		return "same-origin"
 	case u.Scheme == c.origin.Scheme && other == own:
 		return "same-site"
-	case !c.plain() && (strings.HasSuffix(own, "."+other) && strings.Contains(other, ".") || strings.HasSuffix(other, "."+own) && strings.Contains(own, ".")):
+	case u.Scheme == c.origin.Scheme && !c.plain() && net.ParseIP(own) == nil && lastTwo(own) != "" && lastTwo(own) == lastTwo(other):
 		c.t.Fatalf("uitest.From: whether %s is of the site of %s depends on the browser's list of public suffixes: give another host", other, own)
 	}
 	return "cross-site"
+}
+
+// lastTwo returns the last two labels of the host name host, "" for a name
+// of one label.
+func lastTwo(host string) string {
+	labels := strings.Split(host, ".")
+	if len(labels) < 2 {
+		return ""
+	}
+	return strings.Join(labels[len(labels)-2:], ".")
 }
 
 // requestHeaders returns the headers a browser adds to a request of kind

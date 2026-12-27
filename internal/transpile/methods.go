@@ -108,7 +108,8 @@ func (t *translator) receiver(c *ast.CallExpr) (string, bool) {
 // promoted method. A struct with an embedded field is no value
 // (blockingField), so x is a variable declared outside the expression or a
 // field path of one, and the field is captured as a path of its own, as
-// x.Money; expr rejects any other x.
+// x.Money, under the rule of every capture (carries); expr rejects any
+// other x.
 func (t *translator) promoted(x ast.Expr, embedded []*types.Var) string {
 	var p *fieldPath
 	switch e := ast.Unparen(x).(type) {
@@ -133,6 +134,12 @@ func (t *translator) promoted(x ast.Expr, embedded []*types.Var) string {
 		p.key.fields += "." + f.Name()
 		p.name += "." + f.Name()
 		p.field = f
+	}
+	if typ := p.field.Type(); !t.carries(typ) {
+		// As a field path read as a value (pathRead): the wire has no
+		// form for it.
+		t.rejectType(x.Pos(), "capturing "+p.name+" of type ", typ)
+		return ""
 	}
 	return t.capturePath(x.Pos(), p)
 }

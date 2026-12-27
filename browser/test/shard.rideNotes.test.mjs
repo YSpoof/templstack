@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import { start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument, on } from "./fakeDom.mjs";
 import { clock, settle } from "./taskEnd.mjs";
+import { isCall, isShard } from "./fakeNet.mjs";
 
 const table = {
   e: [
@@ -23,8 +24,6 @@ const table = {
 
 const q = [0, "t", "a"];
 const save = ["todos.save", "overlap", ["search"]];
-const isShard = (r) => new URL(r.url).pathname.startsWith("/_templstack/shard/");
-const isCall = (r) => new URL(r.url).pathname.startsWith("/_templstack/call/");
 
 const settled = async () => {
   for (let i = 0; i < 4; i++) await settle();

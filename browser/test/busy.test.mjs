@@ -10,9 +10,9 @@ import { busyAttribute, busyDelay, countRequest, navigationMarked } from "../bus
 import { setMark } from "../current.js";
 import { swapPage } from "../navigatePage.js";
 import { captureErrors, start } from "./testStart.mjs";
-import { comment, fakeFetch, h, makeDocument, on, withWindow } from "./fakeDom.mjs";
+import { fakeFetch, h, makeDocument, on, withWindow } from "./fakeDom.mjs";
 import { streamFetch } from "./fakeStream.mjs";
-import { openFrame } from "./liveFake.mjs";
+import { openFrame, shard } from "./liveFake.mjs";
 import { EmptyFormData, SubmitEvent } from "./formFake.mjs";
 
 // withTimers fakes setTimeout, and a random source of 0: a poll comes
@@ -31,8 +31,6 @@ const tick = async (ms) => {
   mock.timers.tick(ms);
   await flush();
 };
-
-const shard = (name, instance, words, payload, ...content) => [comment(`ts# ${[name, instance, ...words].join(" ")} ${JSON.stringify(payload)}`), ...content, comment("/ts#")];
 
 const table = {
   c: [

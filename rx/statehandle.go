@@ -2,7 +2,6 @@ package rx
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/yspoof/templstack/internal/render"
 )
@@ -60,9 +59,7 @@ func NewSnapshotState[T any](key string, initial T) SnapshotHandle[T] {
 // newHandle checks key for the constructor ctor and returns the handle of
 // the direct call fn.
 func newHandle[T any](ctor, fn, key string, initial T) *stateHandle[T] {
-	if !render.ValidStateKey(key) {
-		panic(fmt.Sprintf("%s: key %q is not an ASCII letter followed by ASCII letters, digits, -, _ and ., at most 32 bytes", ctor, key))
-	}
+	checkStateKey(ctor, key)
 	return &stateHandle[T]{fn: fn, key: key, initial: initial}
 }
 

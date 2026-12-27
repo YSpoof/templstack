@@ -34,6 +34,10 @@ revalidated.
   the plain address answers `no-cache`, the relative addresses resolve in
   the hashed directory, an address is a valid entry of `PublicFiles`.
 - `files_e2e_test.go`: in Chrome the module ran and the image loaded.
+- `filesbox_e2e_test.go`: in Chrome, an SVG or XML file of a set runs no
+  script (`Content-Security-Policy: script-src 'none'`) in an object, an
+  embed, an iframe or opened directly, and still works as an image, a
+  background and a `<use>` reference.
 - `navigation_e2e_test.go`: with navigations the browser renders turned
   on, Home's image and link carry the same addresses after one as after the
   document load, and the image answers 200.

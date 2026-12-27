@@ -250,16 +250,6 @@ func (o *FormOutcome) Sensitive(path string) bool {
 	return ok && f.sensitive
 }
 
-// FieldSent returns the first of the texts the page shows for the field
-// path (FieldTexts); ok is false when the page shows none.
-func (o *FormOutcome) FieldSent(path string) (text string, ok bool) {
-	texts := o.FieldTexts(path)
-	if len(texts) == 0 {
-		return "", false
-	}
-	return texts[0], true
-}
-
 // FieldChecked reports whether a checkbox or radio of the field path whose
 // own value is own is checked: its name was sent with own; after ui.Again,
 // own decodes, by the field's rule, to the field's value, other than the
@@ -330,27 +320,83 @@ type FormCapture struct {
 	Errors    map[string]string
 }
 
+// FormLongQuery is the query parameter of a form's action on a page whose
+// address is too long for a submission: package ui answers 414 to one that
+// carries it, as to one to the address itself.
+const FormLongQuery = "_long"
+
 // FormAction returns the action of the instance key of the form name on the
 // page of the URL r: r's path and query with _form set to name and, for a
-// key, _key to key, an existing _form and _key removed. For no URL, a URL
-// below AssetsPath (a shard rendered again) or a path that would name
+// key, _key to key, an existing _form, _key and _long removed. For no URL, a
+// URL below AssetsPath (a shard rendered again) or a path that would name
 // another host, it is "?_form=NAME" (and "&_key=KEY"): the runtime posts to
-// the document's URL.
+// the document's URL. For an address a submission to is answered 414
+// (addressBytes over MaxDestination), it is "?_long=1&_form=NAME" (and
+// "&_key=KEY"), which is answered alike: a page never repeats a long
+// address per form.
 func FormAction(r *url.URL, name, key string) string {
-	set := "_form=" + url.QueryEscape(name)
+	return actionBase(r) + formPairs(name, key)
+}
+
+// FormAction is FormAction on the page rc renders, whose address it reads
+// once, however many forms the page has: the address is the visitor's, as
+// long as the HTTP server admits. In a shard rendered again and outside HTTP
+// it is the action for no URL.
+func (rc *Context) FormAction(name, key string) string {
+	if rc == nil || rc.Request == nil || rc.ShardRender {
+		return FormAction(nil, name, key)
+	}
+	rc.actionOnce.Do(func() { rc.actionBase = actionBase(rc.Request.URL) })
+	return rc.actionBase + formPairs(name, key)
+}
+
+// formPairs returns the pairs that name the instance key of the form name,
+// with which an action ends.
+func formPairs(name, key string) string {
+	pairs := "_form=" + url.QueryEscape(name)
 	if key != "" {
-		set += "&_key=" + url.QueryEscape(key)
+		pairs += "&_key=" + url.QueryEscape(key)
+	}
+	return pairs
+}
+
+// actionBase returns what the actions of the forms on the page of the URL r
+// start with (FormAction), up to the pairs that name one.
+func actionBase(r *url.URL) string {
+	if r == nil || strings.HasPrefix(r.Path, AssetsPath) {
+		return "?"
 	}
 	// A path that starts with // or /\ would name another host: a mux
 	// cleans it, a handler without one may not.
-	path := ""
-	if r != nil {
-		path = r.EscapedPath()
+	path := r.EscapedPath()
+	if strings.HasPrefix(path, "//") || strings.HasPrefix(path, `/\`) {
+		return "?"
 	}
-	if r == nil || strings.HasPrefix(r.Path, AssetsPath) || strings.HasPrefix(path, "//") || strings.HasPrefix(path, `/\`) {
-		return "?" + set
+	query := strings.Join(WithoutFormQuery(r.RawQuery), "&")
+	switch {
+	case addressBytes(path, query) > MaxDestination:
+		return "?" + FormLongQuery + "=1&"
+	case query == "":
+		return path + "?"
 	}
-	return path + "?" + strings.Join(append(WithoutFormQuery(r.RawQuery), set), "&")
+	return path + "?" + query + "&"
+}
+
+// addressBytes returns the length of the address a submission is measured
+// by for its 414 (withoutForm in ui/formserve.go): the escaped path and, for
+// one, ? and the query without the framework's pairs, where each byte the
+// destination rule refuses counts as %XX (escapeQuery in ui/rules.go).
+func addressBytes(path, query string) int {
+	n := len(path)
+	if query != "" {
+		n += len("?") + len(query)
+	}
+	for _, c := range []byte(query) {
+		if c <= ' ' || c >= 0x7f || c == '\\' || c == '#' {
+			n += len("%XX") - 1
+		}
+	}
+	return n
 }
 
 // FixedFormAction returns the action of the instance key of the form name
@@ -371,19 +417,17 @@ func FixedFormAction(action, name, key string) string {
 // ASCII without # and at most MaxDestination bytes, so no forged one makes
 // the runtime post to another origin (isFixedAction in browser/formMarker.js).
 func ValidFixedAction(action string) bool {
-	if len(action) == 0 || len(action) > MaxDestination || action[0] != '/' || strings.HasPrefix(action, "//") {
-		return false
-	}
-	return !strings.ContainsFunc(action, func(c rune) bool { return c <= ' ' || c > '~' || c == '\\' || c == '#' })
+	return len(action) <= MaxDestination && strings.HasPrefix(action, "/") && !strings.HasPrefix(action, "//") &&
+		printable(action) && !strings.Contains(action, "#")
 }
 
-// WithoutFormQuery returns the pairs of the raw query without its _form
-// and _key parameters and its empty pairs, as written.
+// WithoutFormQuery returns the pairs of the raw query without its _form,
+// _key and _long parameters and its empty pairs, as written.
 func WithoutFormQuery(raw string) []string {
 	var kept []string
 	for pair := range strings.SplitSeq(raw, "&") {
 		key, _, _ := strings.Cut(pair, "=")
-		if k, err := url.QueryUnescape(key); pair == "" || err == nil && (k == "_form" || k == "_key") {
+		if k, err := url.QueryUnescape(key); pair == "" || err == nil && (k == "_form" || k == "_key" || k == FormLongQuery) {
 			continue
 		}
 		kept = append(kept, pair)

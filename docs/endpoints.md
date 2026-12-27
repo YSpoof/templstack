@@ -10,9 +10,12 @@ every method at `/api/stats`. Path parameters are further parameters and replace
 file's segment, as for pages: `api/users/user.go`, `func User(w
 http.ResponseWriter, r *http.Request, id int)` marked `//templstack:handler GET
 POST`, is `/api/users/{id}`; `api/files.go` takes `path []string`. A value that
-does not parse (an int that is not one, a segment that is empty, `.` or `..`,
-malformed, or holds a `/`, `\` or NUL once decoded) never reaches the handler:
-it gets the answer of a path that names nothing in the same directory, written
+does not parse never reaches the handler: an `int` that is not one in its
+canonical form; a `string`, a `*string` or a segment of a `[]string` that is
+empty, `.` or `..`, malformed, or once decoded holds a `/`, `\` or NUL or is not
+valid UTF-8; for a typed parameter, only `.`, `..` and what its `UnmarshalText`
+refuses, which gets any other decoded value as it is, a `/`, a NUL or invalid
+UTF-8 included, and must refuse what the handler cannot take. Such a request gets the answer of a path that names nothing in the same directory, written
 behind the middleware that already ran, so a guarded handler's pattern and a
 name nothing declares answer alike (`TestBadHandlerValueAnswersAsUnknown`). As for a
 page, a handler in `index.go` answers its directory's URL: `albums/index.go`

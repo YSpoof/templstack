@@ -484,56 +484,6 @@ func (im *importer) importsOf(files []*ast.File, dir string) (map[string]*types.
 	return imports, deps, nil
 }
 
-// moduleDir returns the directory of the package path when it belongs to
-// the module that holds srcDir.
-func moduleDir(path, srcDir string) (string, bool) {
-	if srcDir == "" {
-		return "", false
-	}
-	root, module := moduleOf(srcDir)
-	switch {
-	case module == "":
-		return "", false
-	case path == module:
-		return root, true
-	case strings.HasPrefix(path, module+"/"):
-		dir := filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(path, module+"/")))
-		if info, err := os.Stat(dir); err == nil && info.IsDir() {
-			return dir, true
-		}
-	}
-	return "", false
-}
-
-// moduleOf returns the directory of the nearest go.mod at or above dir and
-// its module path, or "" for both.
-func moduleOf(dir string) (root, module string) {
-	for d := dir; ; d = filepath.Dir(d) {
-		if data, err := ReadRegular(filepath.Join(d, "go.mod")); err == nil {
-			return d, modulePath(data)
-		}
-		if filepath.Dir(d) == d {
-			return "", ""
-		}
-	}
-}
-
-// modulePath returns the path on the module line of a go.mod, which may be
-// quoted, or "".
-func modulePath(gomod []byte) string {
-	for line := range strings.Lines(string(gomod)) {
-		f := strings.Fields(line)
-		if len(f) < 2 || f[0] != "module" {
-			continue
-		}
-		if path, err := strconv.Unquote(f[1]); err == nil {
-			return path
-		}
-		return f[1]
-	}
-	return ""
-}
-
 // importerFunc adapts a function to types.ImporterFrom.
 type importerFunc func(path, dir string) (*types.Package, error)
 

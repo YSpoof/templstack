@@ -3,7 +3,6 @@ package templgen
 import (
 	"fmt"
 	"go/ast"
-	"go/constant"
 	"go/token"
 	"go/types"
 	"slices"
@@ -177,8 +176,8 @@ func (k *keyScan) scan(body *ast.FuncLit) scanned {
 			}
 			name := rxCall(k.info, n)
 			if kind := stateKinds[name]; kind != "" && len(n.Args) > 1 && k.info.Uses[identOf(n.Args[0])] == ctx {
-				if v := k.info.Types[n.Args[1]].Value; v != nil && v.Kind() == constant.String {
-					out.keys = append(out.keys, keyDecl{key: kind + " " + constant.StringVal(v), fn: name, lowered: name, pos: n.Pos(), maybe: maybe, late: late})
+				if key, ok := constString(k.info, n.Args[1]); ok {
+					out.keys = append(out.keys, keyDecl{key: kind + " " + key, fn: name, lowered: name, pos: n.Pos(), maybe: maybe, late: late})
 				}
 			} else if h := k.r.stateUse(n); h != nil && h.stop == "" && h.err == "" && len(n.Args) == 1 && k.info.Uses[identOf(n.Args[0])] == ctx {
 				out.keys = append(out.keys, keyDecl{key: stateKinds[h.name] + " " + h.key, fn: h.written, lowered: h.name, handle: h.handle, pos: n.Pos(), maybe: maybe, late: late})

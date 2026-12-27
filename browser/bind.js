@@ -65,13 +65,15 @@ const isSrcsetAttribute = (name) => srcsetAttributes.has(localAttributeName(name
  */
 const isDocumentAttribute = (name) => localAttributeName(name) === "srcdoc";
 /**
- * isUrlAttribute reports whether name holds one URL: one of urlAttributes,
- * or a name containing src, uri or url, after localAttributeName.
+ * holdsUrl reports whether the local name holds one URL: one of
+ * urlAttributes, or a name containing src, uri or url; no list of URLs.
  */
-export const isUrlAttribute = (name) => {
-  const local = localAttributeName(name);
-  return !srcsetAttributes.has(local) && (urlAttributes.has(local) || /src|uri|url/.test(local));
-};
+const holdsUrl = (local) => !srcsetAttributes.has(local) && (urlAttributes.has(local) || /src|uri|url/.test(local));
+/**
+ * isUrlAttribute reports whether name holds one URL (holdsUrl), after
+ * localAttributeName.
+ */
+export const isUrlAttribute = (name) => holdsUrl(localAttributeName(name));
 
 /**
  * safeUrl reports whether url is relative or has a safe scheme. It reads the
@@ -105,7 +107,7 @@ export const attributeText = (name, value) => {
  */
 const templUrlAttribute = (name) => {
   const local = localOf(name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase()));
-  return local !== "ping" && !forbiddenAttributes.has(local) && !srcsetAttributes.has(local) && (urlAttributes.has(local) || /src|uri|url/.test(local));
+  return local !== "ping" && !forbiddenAttributes.has(local) && holdsUrl(local);
 };
 
 /**
@@ -262,16 +264,18 @@ const bindValue = (el, name, spec, ctx, apply) => {
 
 /**
  * A binding on an element is announced by an attribute named data-ts-REF,
- * whose value is "KIND NAME PAYLOAD" (decision 6 of use-templ): kind b a
- * reactive attribute, c a class toggle, y a style toggle, e an event
- * handler, w and d an event handler on the window or the document of the
- * element (add-window-events), t a trigger (add-triggers), g a leave guard (guard.js). The kinds are the server's too
- * (browser/testdata/markers.json). The HTML parser lowercases attribute names, which is harmless
- * here: a reference holds only lower-case hexadecimal digits, a dot and
- * decimal digits. NAME keeps its case (viewBox), because it travels in the
- * value. data-ts-model, data-ts-form and data-ts-field (form.js),
- * data-ts-ref (add-refs) and data-ts-debug (debug.js) are the markers
- * without a reference.
+ * whose value is "TOKEN KIND NAME PAYLOAD" (decision 6 of use-templ; TOKEN
+ * is the page's, markerBody): kind b a reactive attribute, c a class toggle,
+ * y a style toggle, e an event handler, w and d an event handler on the
+ * window or the document of the element (add-window-events), t a trigger
+ * (add-triggers), g a leave guard (guard.js). The kinds are the server's too
+ * (browser/testdata/markers.json). The HTML parser lowercases attribute
+ * names, which is harmless here: a reference holds only lower-case
+ * hexadecimal digits, a dot and decimal digits. NAME keeps its case
+ * (viewBox), because it travels in the value. data-ts-model (model.js),
+ * data-ts-form (form.js), data-ts-field (formField.js), data-ts-ref
+ * (refs.js) and data-ts-debug (debug.js) are the markers without a
+ * reference.
  */
 const markerPrefix = "data-ts-";
 const markerValue = /^([a-z]) (\S+) ([^]*)$/;

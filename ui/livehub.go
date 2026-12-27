@@ -42,7 +42,7 @@ type liveHub struct {
 	names     map[string]*liveName
 	conns     int                               // open connections, counted before their checks
 	byID      map[string]*liveConn              // registered connections by id
-	bySession map[string]map[*liveConn]struct{} // registered connections by the session they carried, none for ""
+	bySession map[string]map[*liveConn]struct{} // connections, registered or at their checks (begin), by their session, none for ""
 	events    map[string]*liveListeners         // the listeners of each server event that has any
 	now       func() time.Time
 	afterFunc func(d time.Duration, f func())
@@ -286,6 +286,13 @@ func (c *liveConn) end(cause string) {
 	c.wakeUp()
 }
 
+// ending reports whether c is to end when its goroutine wakes (end).
+func (h *liveHub) ending(c *liveConn) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return c.kick != ""
+}
+
 // emit queues the frame of the server event name with detail for its
 // listeners: of audience, or every one for "". The frame is encoded once;
 // nothing waits for a connection. A connection whose queue is full ends as
@@ -362,8 +369,9 @@ func (h *liveHub) acquire() bool {
 	return true
 }
 
-// release ends a connection acquire counted, and its registration: an
-// audience left without listeners nor a generation of its own is deleted.
+// release ends a connection acquire counted, nil for one counted alone,
+// and its registration: an audience left without listeners nor a
+// generation of its own is deleted.
 func (h *liveHub) release(c *liveConn) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -378,12 +386,7 @@ func (h *liveHub) release(c *liveConn) {
 	for name, audience := range c.events {
 		h.dropEvent(c, name, audience)
 	}
-	if set := h.bySession[c.session]; set != nil {
-		delete(set, c)
-		if len(set) == 0 {
-			delete(h.bySession, c.session)
-		}
-	}
+	h.unbindSession(c)
 	for _, name := range c.names {
 		h.dropName(c, name, c.audiences[name])
 	}
@@ -470,25 +473,62 @@ type liveKept struct {
 	withResources bool
 }
 
-// register makes a connection that kept k, under a new random id; the
-// shards whose generation for their audience moved since the page saw it
-// are marked at once, so they follow the open frame.
-func (h *liveHub) register(k liveKept) *liveConn {
-	kept, audiences := k.names, k.audiences
-	c := &liveConn{session: k.session, listed: k.listed, w: k.w, names: slices.Sorted(maps.Keys(kept)), audiences: audiences, events: k.events,
-		streams: map[uint32]context.CancelFunc{}, pending: map[string]bool{}, wake: make(chan struct{}, 1), withResources: k.withResources}
+// begin makes the connection of a request that carried the session id
+// session, "" for none, as it arrived, before its body is read and before
+// its checks: it has no id, no names and no writer yet, and only
+// sessionEnded reaches it. An answer that ends or replaces that session
+// while the body arrives or the checks run ends it as any other connection
+// of the session, so open registers it ended and it is told to connect
+// again right after its open frame: the checks passed with a session that
+// is over.
+func (h *liveHub) begin(session string) *liveConn {
+	c := &liveConn{session: session, streams: map[uint32]context.CancelFunc{}, pending: map[string]bool{}, wake: make(chan struct{}, 1)}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.bindSession(c)
+	return c
+}
+
+// bindSession lists c under the session it carries, none for "". The
+// caller holds mu.
+func (h *liveHub) bindSession(c *liveConn) {
+	if c.session == "" {
+		return
+	}
+	if h.bySession[c.session] == nil {
+		h.bySession[c.session] = map[*liveConn]struct{}{}
+	}
+	h.bySession[c.session][c] = struct{}{}
+}
+
+// unbindSession ends c's listing under its session. The caller holds mu.
+func (h *liveHub) unbindSession(c *liveConn) {
+	if set := h.bySession[c.session]; set != nil {
+		delete(set, c)
+		if len(set) == 0 {
+			delete(h.bySession, c.session)
+		}
+	}
+}
+
+// open registers c, which begin made before the checks, with what it kept,
+// k, under a new random id and the session of k, the one its answer leaves
+// the browser with; the shards whose generation for their audience moved
+// since the page saw it are marked at once, so they follow the open frame.
+func (h *liveHub) open(c *liveConn, k liveKept) {
+	kept, audiences := k.names, k.audiences
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if c.session != k.session {
+		h.unbindSession(c)
+		c.session = k.session
+		h.bindSession(c)
+	}
+	c.listed, c.w, c.names, c.audiences, c.events, c.withResources = k.listed, k.w, slices.Sorted(maps.Keys(kept)), audiences, k.events, k.withResources
 	for c.id == "" || h.byID[c.id] != nil {
 		c.id = newConnID()
 	}
 	h.byID[c.id] = c
-	if c.session != "" {
-		if h.bySession[c.session] == nil {
-			h.bySession[c.session] = map[*liveConn]struct{}{}
-		}
-		h.bySession[c.session][c] = struct{}{}
-	}
 	for name, audience := range c.events {
 		h.addEvent(c, name, audience)
 	}
@@ -496,58 +536,6 @@ func (h *liveHub) register(k liveKept) *liveConn {
 		h.addName(c, name, audiences[name])
 		if h.names[name].generationFor(audiences[name]) != seen {
 			c.mark(name)
-		}
-	}
-	return c
-}
-
-// attach takes the id of a stream, which stop stops, on the connection
-// connID for a request of the session id session, and returns the
-// connection; or the refusal, attachStale for a connection unknown, ended
-// or of another session, attachFull for one that holds liveMaxStreams
-// streams or the id.
-func (h *liveHub) attach(connID, session string, id uint32, stop context.CancelFunc) (*liveConn, string) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	c := h.byID[connID]
-	switch {
-	case c == nil || c.session != session || c.kick != "" || c.w == nil:
-		return nil, attachStale
-	case len(c.streams) >= liveMaxStreams || c.streams[id] != nil:
-		return nil, attachFull
-	}
-	c.streams[id] = stop
-	return c, ""
-}
-
-// holdsStreams reports whether c holds an attached stream.
-func (h *liveHub) holdsStreams(c *liveConn) bool {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return len(c.streams) > 0
-}
-
-// endStream frees the id of an attached stream of c that ended, and stops
-// it.
-func (h *liveHub) endStream(c *liveConn, id uint32) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if stop := c.streams[id]; stop != nil {
-		stop()
-		delete(c.streams, id)
-	}
-}
-
-// detach stops the attached streams ids of the connection connID, those it
-// holds; each frees its id when it ends.
-func (h *liveHub) detach(connID string, ids []uint32) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if c := h.byID[connID]; c != nil {
-		for _, id := range ids {
-			if stop := c.streams[id]; stop != nil {
-				stop()
-			}
 		}
 	}
 }

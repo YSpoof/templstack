@@ -56,7 +56,15 @@ it calls and in the functions of the package it calls; a struct counts as
 read whole only when a handler or effect of the block hands it to a call.
 Range a view type that holds only what the block shows. A body that reads the
 server (the request, the session, a call the translator cannot run) is never a
-block either, and `//templstack:static` keeps any block on the server. Every
+block either. `//templstack:static` keeps a block, and any block that would
+render it, on the server; it does not keep markup out of a page's view, which is
+public: for that use `//templstack:server` or a package behind middleware.
+Misspelt before an `if`, `for` or `switch` (white space after the slashes or
+around the colon, a block comment, punctuation other than `-` or `_` right after
+the word, as in `//templstack:static: reason`) it is an error of generation, not a
+public block. Without its colon (`//templstack static`), in another letter case
+(`//Templstack:static`) or with `-`, `_`, a letter or a digit right after the word
+(`//templstack:static-reason`) it is a comment: nothing says so, and the block's code is public. Every
 value a block writes is escaped as templ escapes it, URL attributes go through
 `templ.URL`, and a body with `<script>` or `<style>` in any case, an
 event-handler attribute, `srcdoc`, `srcset`, `style={ ... }`, a `class={ ... }`
@@ -109,9 +117,14 @@ details]:
   [`internal/render/values.go`].
 
 A failure answers with a status and little detail: 403, 413, 415, 400 (with a
-note on what did not decode, quoting at most 40 characters of what the client
-sent), and 500 when the function panics. The stack of a failed page, procedure
-or shard is logged as function and file:line, without argument values; the
+note on what did not decode, quoting at most 40 characters of a text the client
+sent), and 500 when the function panics. Of arguments that are malformed JSON, a
+procedure's or a resource's, the note says only `the body is not a JSON array`.
+In the rest of a resource request, in a shard or live connection request, and in
+the object a procedure with `ui.Refreshes` gets, it gives malformed JSON as its
+cause and offset; it quotes a well-formed shard instance or signal identity
+whole, at most 67 characters. The stack of a failed page, procedure or shard is
+logged as function and file:line, without argument values; the
 panic's own message is logged as it is, so put no secrets into panic messages
 [`ui/call_test.go`: `TestCallPanic`, `TestCallLogHoldsNoArguments`].
 
@@ -290,8 +303,10 @@ into `templstack` before it is used or written; a file that fails is removed.
 An installed compiler named by `TEMPLSTACK_TAILWIND` must match a pinned sum
 or the one in `TEMPLSTACK_TAILWIND_SHA256`. The compiler is hashed before
 every build; its cache directories are created `0700`, and refused when other
-users can write them. It is hashed, then run by path: a process of your own
-user could swap it in between. The built stylesheet is served
+users can write them or when they belong to another user than you or root,
+judged where a symbolic link leads and where the link stands. It is hashed,
+then run, by the path the link led to: a process of your own user could swap
+it in between. The built stylesheet is served
 from your own origin with `X-Content-Type-Options: nosniff`, so `style-src
 'self'` covers it; a `rx.Style` with no reactive pair and daisyUI's `radial-progress`
 and `countdown` write `style` attributes, which need `style-src-attr 'unsafe-inline'`.
@@ -365,7 +380,7 @@ for that value. Use them only for text you wrote or sanitized yourself.
   accounts, and no rate limiting: a procedure, or a sign-in, can be called as
   fast as the visitor likes.
 - No security headers: the framework sets only `X-Templstack-Page`,
-  `-Token`, `-Redirect`, `-Stay`, `-Flash`, `-Refresh`, `-Refresh-Page`, `-Emit`, `-Poll`, `-Digest`, `-Live` and `-Attach` (same prefix),
+  `-Token`, `-Redirect`, `-Stay`, `-Flash`, `-Refresh`, `-Refresh-Page`, `-Resources`, `-Emit`, `-Poll`, `-Digest`, `-Live`, `-View` and `-Attach` (same prefix),
   and `Vary` (page answers, redirects), `Retry-After` (the 503 of a server full of live connections),
   `Cache-Control`, `ETag`, `Content-Type`, `Accept-Ranges`, `Content-Encoding: gzip`, `Vary: Accept-Encoding` (serving the browser
   files), `Service-Worker-Allowed: /` (the service worker), `Location` (the clean-path redirect and redirects), `Allow`

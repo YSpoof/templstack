@@ -94,9 +94,9 @@ func (c *command) explainComponents(w io.Writer) {
 	}
 }
 
-// The verdicts of a page (design-pages-islands.md 5.5): its mode, and for
-// one rendered by the server only, or whose view navigates through the
-// server, why.
+// The verdicts of a page (docs/reference.md, "templstack generate
+// -explain"): its mode, and for one rendered by the server only, or whose
+// view navigates through the server, why.
 const (
 	verdictCSR       = "SSR+CSR"
 	verdictThrough   = "SSR+CSR; CSR navigation through the server: "
@@ -117,9 +117,9 @@ func navigable(verdict string) bool { return verdict == verdictCSR || verdict ==
 // pageVerdict returns the verdict of the page p: "SSR+CSR" for a page whose
 // view navigates in the browser, its reads known before rendering;
 // "SSR+CSR; CSR navigation through the server: " and why, for a page whose
-// view serves the
-// development check while its navigations go through the server; "CSR,
-// ssr=false: ..." for a page the browser renders on its first load too;
+// view serves the development check while its navigations go through the
+// server; "CSR, ssr=false: ..." for a page the browser renders on its first
+// load too;
 // "SSR, csr=false: no runtime"; or "SSR: " and what keeps the server
 // rendering it alone. A page without a verdict is no template: the page
 // check judges every page template of a package generated.

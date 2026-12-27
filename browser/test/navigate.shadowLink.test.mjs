@@ -12,10 +12,7 @@ import { Element, h, svg } from "./fakeDom.mjs";
 import { setup } from "./navigateApiFake.mjs";
 import { paths, settle, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { start } from "./testStart.mjs";
-
-// The pages of the fake announce no token of their own: the runtime says so.
-const quiet = console.error;
-console.error = (...args) => String(args[0]).includes("did not find its own script element") || quiet(...args);
+import "./ownScriptQuiet.mjs";
 
 // As in a browser: a node's root is the top of its tree, a shadow root for a
 // node inside one, whose host is not its parent.

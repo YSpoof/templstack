@@ -17,6 +17,7 @@ import { setup as setupApi } from "./navigateApiFake.mjs";
 import { settle, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { layout, page as pageOf, table as regionTable } from "./navigateRegionFake.mjs";
 import { start } from "./testStart.mjs";
+import { FormData } from "./formDataFake.mjs";
 
 // The fake DOM does not propagate and keeps no phases: they are noted as the
 // listeners are added.
@@ -114,16 +115,6 @@ for (const [name, marker] of [
     travel(button, "click");
     assert.equal(p.signal("1"), 1n, "one the page leaves alone runs it");
   });
-}
-
-// FormData stands for the browser's: the name and value of the form's inputs.
-class FormData {
-  constructor(form) {
-    this.entries = form.querySelectorAll("input[name]").map((input) => [input.getAttribute("name"), input.getAttribute("value")]);
-  }
-  [Symbol.iterator]() {
-    return this.entries[Symbol.iterator]();
-  }
 }
 
 const drivers = {

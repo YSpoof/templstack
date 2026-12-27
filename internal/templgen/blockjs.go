@@ -52,8 +52,8 @@ type blockBuilder struct {
 	// index are told to (blockloops.go forStatement); without state they name
 	// no slot (enter). hidden tells that a State may run unseen, in a
 	// component value (hidesState), which names slots as state does and stops
-	// nothing. A page's view and its components leave both false: a view's
-	// render has no use for them.
+	// nothing. A page's view and its components leave effects and hidden
+	// false: a view's render has no use for them.
 	state, effects, hidden bool
 	scopes                 int
 	// loops counts the for loops around the node being written, inner the
@@ -358,7 +358,9 @@ func (bb *blockBuilder) translate(expr ast.Expr) (transpile.JS, bool) {
 // nodes writes a list of nodes as templ's writeNodes does: all drops every
 // white space node (the children of an element or a component), else only
 // the leading and trailing ones (a body of if, for or switch); after is the
-// node templ writes after the list.
+// node templ writes after the list. A structure marked //templstack:static
+// stops a block, which would render it again with its own markup; a page's
+// view, whose code is the page's markup, renders it in place.
 func (bb *blockBuilder) nodes(list []parser.Node, after parser.Node, all bool) {
 	if all {
 		list = stripAll(list)
@@ -369,6 +371,9 @@ func (bb *blockBuilder) nodes(list []parser.Node, after parser.Node, all bool) {
 		next := after
 		if i+1 < len(list) {
 			next = list[i+1]
+		}
+		if mark := staticMarkOf(list, i); mark != nil && isStructure(n) && !bb.page {
+			bb.fail(mark.Range.From, stopStatic)
 		}
 		bb.node(n, next)
 		if spaceBetween(n, next) {
@@ -500,6 +505,9 @@ func (bb *blockBuilder) element(n *parser.Element) {
 		return
 	case strings.EqualFold(n.Name, "style"):
 		bb.fail(n.Range.From, fmt.Sprintf(stopRaw, "style"))
+		return
+	case strings.EqualFold(n.Name, "template") && bb.mayDeclareShadowRoot(n.Attributes):
+		bb.fail(n.Range.From, stopShadowRoot)
 		return
 	}
 	bb.allow("element")

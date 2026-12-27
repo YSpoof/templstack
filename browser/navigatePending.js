@@ -213,8 +213,8 @@ export const createPending = (document, { dev, prefetch, stopRefresh, preparePag
   // until the navigation ends, a second click or a go is not asked again.
   let leaving = false;
   // Whether the layouts' guards ask once the answer shows a body swap: the
-  // navigation's question was asked (mayGo), not skipped, and it is no
-  // back or forward.
+  // navigation's question was asked (mayGo), not skipped, and no redirect,
+  // back or forward took its place since.
   let askLayouts = false;
   let pendingTimer = null;
   // The limits' timers of the preparations under way (bounded): a page
@@ -266,6 +266,7 @@ export const createPending = (document, { dev, prefetch, stopRefresh, preparePag
    */
   const begin = (link, url, { traversal = false, written = false, move = false } = {}) => {
     if (!traversal && !written && !move) typed();
+    if (traversal) askLayouts = false; // asked up front (mayGo), or never: not for the navigation it replaces
     stopRefresh(url, move);
     cancelHover(); // nothing waiting is fetched ahead
     if (url !== null) claim(new URL(url)); // its take finds it after the leave handlers' calls
@@ -316,21 +317,39 @@ export const createPending = (document, { dev, prefetch, stopRefresh, preparePag
 
   /**
    * mayGo reports whether a navigation to url may go ahead: a redirect
-   * (redirect true) and a move within the page are never asked; anything
-   * else asks the visitor when a leave guard is true. how is "inPlace" for
-   * a navigation in place, which asks the guards of the page region on
-   * screen (insideRegion), the layouts' later if they are replaced
-   * (leaveLayouts); "traverse" for a back or forward the browser lets the
-   * runtime cancel, and "document" for a document load, which ask every
-   * guard at once: the browser cannot wait for the answer before it
-   * decides a traversal. By default a page of the list is shown in place.
+   * (redirect true) is never asked; anything else asks the visitor when a
+   * leave guard is true. how is "inPlace" for a navigation in place, which
+   * asks the guards of the page region on screen (insideRegion), the
+   * layouts' later if they are replaced (leaveLayouts), and nothing for a
+   * change of URL state alone, which the driver then makes; "document" for
+   * a document load, and "traverse" for a back or forward the driver shows
+   * or loads, where the browser lets the runtime cancel it: both ask every
+   * guard at once (the browser cannot wait for the answer before it decides
+   * a traversal), whatever the address (the address on screen without its
+   * fragment, an entry the driver does not know). A move within the page
+   * (a fragment) is not asked, but for "traverse": the driver takes a
+   * traversal only where it replaces the page, as from a page that showed
+   * a flash. By default a page of the list is shown in place.
    * Once the visitor let the page go (leaving), a second navigation of the
    * same leave asks nothing, the layouts' guard included.
    */
   const mayGo = (url, redirect = false, how = traverses(url) ? "inPlace" : "document") => {
-    if (redirect || movesWithinPage(url, new URL(location.href)) || stateOnly(url) || leaving) return true;
-    askLayouts = how === "inPlace";
-    return (leaving = leaveAllowed(document, how === "inPlace" ? insideRegion() : undefined));
+    const stays = (how !== "traverse" && movesWithinPage(url, new URL(location.href))) || (how === "inPlace" && stateOnly(url));
+    if (redirect) askLayouts = false; // never asked, also where it takes the place of a navigation that was
+    if (redirect || stays || leaving) return true;
+    leaving = leaveAllowed(document, how === "inPlace" ? insideRegion() : undefined);
+    askLayouts = leaving && how === "inPlace"; // a visitor who stayed leaves nothing to ask
+    return leaving;
+  };
+
+  /**
+   * unbegun forgets what mayGo was answered for a navigation that never
+   * began (a navigate listener of the page cancelled a go's, or a back's to
+   * an entry that loads a document): no page is being left, so the next
+   * navigation asks again. Nothing while one is under way.
+   */
+  const unbegun = () => {
+    if (leave === null) leaving = askLayouts = false;
   };
 
   /**
@@ -339,8 +358,7 @@ export const createPending = (document, { dev, prefetch, stopRefresh, preparePag
    */
   const mayLeave = () => {
     if (leaving) return true;
-    askLayouts = true;
-    return (leaving = leaveAllowed(document, insideRegion()));
+    return (askLayouts = leaving = leaveAllowed(document, insideRegion()));
   };
 
   /**
@@ -356,5 +374,5 @@ export const createPending = (document, { dev, prefetch, stopRefresh, preparePag
     return true;
   };
 
-  return { prepare, depart, begin, end, typedFirst, typing: () => typing, busy: () => leave !== null, mayGo, mayLeave, reload };
+  return { prepare, depart, begin, end, typedFirst, typing: () => typing, busy: () => leave !== null, mayGo, unbegun, mayLeave, reload };
 };

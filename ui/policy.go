@@ -8,7 +8,7 @@ import (
 
 // CallPolicy says what the browser does when a procedure is called while a
 // call of it is still under way on the page. It is given where the
-// procedure is declared, as the last argument of NewProc0 to NewProc3:
+// procedure is declared, among the options of NewProc0 to NewProc3:
 //
 //	var pay = ui.NewProc1("shop.pay", payFn, ui.Drop)
 //
@@ -43,9 +43,9 @@ const (
 // pins them for both sides.
 var policyNames = map[CallPolicy]string{Drop: "drop", Latest: "latest", Queue: "queue"}
 
-// onePolicy returns the policy of the procedure name from the optional last
-// argument of its constructor, and panics on more than one or an unknown
-// value.
+// onePolicy returns the policy of the procedure or stream name from the
+// policies among the options of its constructor, and panics on more than
+// one or an unknown value.
 func onePolicy(name string, policy []CallPolicy) CallPolicy {
 	switch {
 	case len(policy) == 0:

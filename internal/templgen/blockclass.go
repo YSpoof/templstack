@@ -54,7 +54,7 @@ func (bb *blockBuilder) classPairs(item ast.Expr, pairs *[]string) bool {
 	if call, ok := ast.Unparen(item).(*ast.CallExpr); ok {
 		switch templCall(info, call) {
 		case "KV":
-			if !isClassKV(t) {
+			if !isClassKV(t) || len(call.Args) != 2 { // templ.KV(pair()) has one
 				break
 			}
 			name, _ := bb.js(call.Args[0], true)

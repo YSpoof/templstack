@@ -25,12 +25,10 @@ if [ -z "${GO_ONLY:-}" ]; then
 	# One capped run for all files: a scope per file took longer than the check.
 	printf '%s\0' browser/*.js browser/e2e/*.js browser/e2e/*/*.js browser/test/*.mjs |
 		scripts/capped.sh xargs -0 -n 1 -P 2 node --check
-	# Browser unit tests, when there are any. They need no browser. Node takes
-	# its number of files at once from the CPU quota (two cores: one file), and
-	# most files wait more than they compute, so the number is given.
-	if ls browser/test/*.test.mjs >/dev/null 2>&1; then
-		scripts/capped.sh nice -n 5 node --test --test-concurrency=4 browser/test/
-	fi
+	# Browser unit tests. They need no browser. Node takes its number of files
+	# at once from the CPU quota (two cores: one file), and most files wait
+	# more than they compute, so the number is given.
+	scripts/capped.sh nice -n 5 node --test --test-concurrency=4 browser/test/
 fi
 
 # Compiling may need more memory than running, so it gets its own cap.

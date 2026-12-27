@@ -3,7 +3,6 @@ package templgen
 import (
 	"fmt"
 	"go/ast"
-	"go/constant"
 	"go/token"
 	"go/types"
 	"path/filepath"
@@ -90,11 +89,11 @@ func nameClashes(pkg *gosrc.Package, sources func(*types.Package) (*types.Info, 
 				continue
 			}
 			reg, kind := registry(fn)
-			name := info.Types[call.Args[0]].Value
-			if reg == "" || name == nil || name.Kind() != constant.String {
+			name, ok := constString(info, call.Args[0])
+			if reg == "" || !ok {
 				continue
 			}
-			key, at := [2]string{reg, constant.StringVal(name)}, pkg.Fset.Position(call.Args[0].Pos())
+			key, at := [2]string{reg, name}, pkg.Fset.Position(call.Args[0].Pos())
 			first, clash := seen[key]
 			if !clash {
 				seen[key] = namedAt{kind, at}

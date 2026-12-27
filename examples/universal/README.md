@@ -35,15 +35,23 @@ first; Save writes them, and the heading follows.
 - `items/item.templ`: the detail page, `/items/{id}`: a route parameter, a
   `Ref` focused by a button, `Derived` values, an editor bound field by field
   to a struct state (`BindField`) with a leave guard (`ConfirmLeave`), Save
-  calling `store.Save`, and the stock, a deferred island (`stock.Defer`).
+  calling `store.Save`, and the stock, a deferred island (`stock.Defer`),
+  the shard of `items/data.go`.
 - `kit/card.templ`: the card, a component of another package of the tree.
-- `store/store.go`: the products, their resources and the procedures, which
-  declare with `ui.Refreshes` the resources their answers carry.
+- `store/store.go`: the products, in memory and bounded (anyone can call
+  `store.Add`, so a full store drops its oldest product), their resources
+  and the procedures, which declare with `ui.Refreshes` the resources their
+  answers carry.
 - `universal_e2e_test.go` (build tag `e2e`, run by `scripts/e2e.sh`): in
   headless Chrome, each navigation rendered by the browser with one request
   and one shard request for the island, the title, the ref's focus, the
   derived preview, the guard clean and dirty, the pager, and the calls whose
-  answers carry the list.
+  answers carry the list. Its Chrome client is `cdp_e2e_test.go`.
+- `leaveguard_e2e_test.go`: the detail page's leave guard, rendered by the
+  browser: it holds a reload and asks before a navigation while the editor
+  is dirty, and goes with its page.
+- `store/store_test.go`: a draft that is too long saves nothing; the store
+  keeps `MaxProducts` products at most.
 - `differ_e2e_test.go`: both pages look the same whether the server or the
   browser renders a navigation to them (`TEMPLSTACK_DIFF=1`).
 

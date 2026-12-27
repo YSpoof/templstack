@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"reflect"
-	"slices"
 	"sync"
 
 	"github.com/a-h/templ"
@@ -133,10 +132,10 @@ var shards struct {
 // marker words of its options.
 func registerShard(name string, fn any, options []ShardOption) {
 	v := namedFunc("shard", name, fn)
-	words, live, audience, limit := optionWords(name, options)
-	params := make([]shardParam, v.Type().NumIn())
-	for i := range params {
-		params[i] = shardParamOf(name, i+1, v.Type().In(i))
+	sh := shardOptions(name, options)
+	sh.fn, sh.params = v, make([]shardParam, v.Type().NumIn())
+	for i := range sh.params {
+		sh.params[i] = shardParamOf(name, i+1, v.Type().In(i))
 	}
 	shards.Lock()
 	defer shards.Unlock()
@@ -148,8 +147,7 @@ func registerShard(name string, fn any, options []ShardOption) {
 	if shards.byName == nil {
 		shards.byName = map[string]*shard{}
 	}
-	polled := slices.ContainsFunc(options, func(o ShardOption) bool { w, _ := o.(shardWord); return w.word == "every" })
-	shards.byName[name] = &shard{fn: v, params: params, words: words, limit: limit, live: live, polled: polled, audience: audience}
+	shards.byName[name] = sh
 	attribute(shardEndpoint.key, name)
 }
 
@@ -198,7 +196,7 @@ func placeShard(name string, args []any, content func() templ.Component) templ.C
 func placeShardAs(name string, args []any, content func() templ.Component, later *deferral) templ.Component {
 	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
 		if name == "" {
-			return errors.New("ui: a zero ui.Shard was placed: an options field or a variable left unset; assign it with ui.Shard0 to ui.Shard3 first")
+			return errors.New("ui: a zero ui.Shard was placed: an options field or a variable left unset; assign it with ui.NewShard0 to ui.NewShard3 first")
 		}
 		if render.PlainText(ctx) {
 			// The browser would show the shard's comments as text, and

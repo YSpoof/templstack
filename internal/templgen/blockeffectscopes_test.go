@@ -1,18 +1,13 @@
 package templgen
 
 import (
-	"context"
-	"encoding/json"
 	"fmt"
-	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 )
 
 // effectScopesSource is a template whose block calls a component in each
@@ -95,11 +90,7 @@ func entered(t *testing.T, js string) string {
 // otherwise the same.
 func TestEffectScopes(t *testing.T) {
 	table := func(body string) string {
-		_, files, warnings := generateSource(t, "scopes.templ", fmt.Sprintf(effectScopesSource, body))
-		if len(warnings) > 0 {
-			t.Fatal(warnings)
-		}
-		return tableSource(t, string(files["scopes_templ.go"]))
+		return tableSource(t, generatedGo(t, "scopes.templ", fmt.Sprintf(effectScopesSource, body)))
 	}
 	with := table("@Effect(n.Get(), func(v int) { n.Set(v) })")
 	if !regexp.MustCompile(`b\.effect\(.*, true\);\n`).MatchString(with) {
@@ -165,11 +156,7 @@ templ gone(c templ.Component) {
 // with block name, and fails when the generator warns.
 func notFoundScopes(t *testing.T, block string) string {
 	t.Helper()
-	_, files, warnings := generateSource(t, "gone.templ", fmt.Sprintf(notFoundSource, block))
-	if len(warnings) > 0 {
-		t.Fatal(warnings)
-	}
-	return entered(t, tableSource(t, string(files["gone_templ.go"])))
+	return entered(t, tableSource(t, generatedGo(t, "gone.templ", fmt.Sprintf(notFoundSource, block))))
 }
 
 // Two components given to ui.NotFound are two call sites for their Effects,
@@ -352,11 +339,7 @@ templ rows(xs []string) {
 		"given an effect":  {"", "\n@rows(xs) {\n" + effect + "\n}\n", `b.enter("r" + String(i1), true);`},
 		"given to nothing": {"", "\n@rows(xs)\n", `b.enter("r" + String(i1), true);`},
 	} {
-		_, files, warnings := generateSource(t, "rows.templ", fmt.Sprintf(page, c.key, c.body))
-		if len(warnings) > 0 {
-			t.Fatal(warnings)
-		}
-		if js := tableSource(t, string(files["rows_templ.go"])); !strings.Contains(js, c.row) {
+		if js := tableSource(t, generatedGo(t, "rows.templ", fmt.Sprintf(page, c.key, c.body))); !strings.Contains(js, c.row) {
 			t.Errorf("%s: no %s in\n%s", name, c.row, js)
 		}
 	}
@@ -424,25 +407,9 @@ func renderPair(t *testing.T, kit, page string) [2]rendered {
 	if open == nil {
 		t.Fatalf("no block of n alone in\n%s", pageGo)
 	}
-	module := func(name string) string {
-		abs, err := filepath.Abs(filepath.Join("../../browser", name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return strconv.Quote((&url.URL{Scheme: "file", Path: abs}).String())
-	}
 	// slotsProgram names one table: kit's stands beside it, by its own key.
 	keys := key(kitGo) + ", " + tableSource(t, kitGo) + "], [" + key(pageGo)
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "node", "--input-type=module", "-")
-	cmd.Stdin = strings.NewReader(fmt.Sprintf(slotsProgram, module("expr.js"), module("blockRender.js"), tableSource(t, pageGo), keys, `["n"]`, open[1]))
-	out, err := cmd.CombinedOutput()
-	var renders [2]rendered
-	if err != nil || json.Unmarshal(out, &renders) != nil {
-		t.Fatalf("%v: %s\nof %s", err, out, tableSource(t, pageGo))
-	}
-	return renders
+	return runSlots(t, tableSource(t, pageGo), keys, `["n"]`, open[1])
 }
 
 // An Effect changes no slot of a State beside it in the children a caller

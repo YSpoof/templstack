@@ -1,0 +1,18 @@
+package blockstops
+
+import . "github.com/yspoof/templstack/rx"
+
+// A block marked //templstack:static stops the block around it, which would
+// render it in the browser too; the block beside it is built.
+templ staticInside() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		//templstack:static the price list is not public
+		if n.Get() > 1 {
+			<p>marked</p>
+		}
+		if n.Get() > 2 {
+			<p>beside</p>
+		}
+	}
+}

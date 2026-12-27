@@ -102,7 +102,7 @@ middleware and the resource's own chain both tell that request by
 | an `if`, `for` or `switch` header, or anywhere in its body | runs the function | the block renders again; carried |
 | `Derived(ctx, expr)`, `@Effect`'s value | runs the function | the derived value or effect runs again; carried |
 | `{{ x := res.Get(ctx, a) }}` outside a block | runs the function | not followed: read once per render (the server's, or the view's on a navigation, where it is listed and carried); an argument that reads `Query` state makes its key a render key, whose change by a link renders the page again (`docs/urlstate.md`, "Render keys"), and one that reads other state warns `… takes s.Get(), which is state, outside every block: …` |
-| a structure after `//templstack:static` | runs the function | nothing |
+| a structure after `//templstack:static` | runs the function | nothing; on a navigation a view renders, its whole result reaches the browser |
 | a component's argument outside a block, `@List(res.Get(ctx))` | runs the function | not followed, and the warning `… is read once here: a component given the value does not show a later refresh or argument change; read the resource in the component, or keep the first value with {{ v := … }}` |
 | a handler, an `Effect`'s function | does not run | waits for the server when the page holds no value |
 | Go code during a render | runs the function | - |
@@ -123,6 +123,7 @@ A failure ends the render at any depth, as `ui.Fail` or `ui.Redirect`:
 | `cx.Redirect(to)` | 303, as `@ui.Redirect(to)` |
 | `cx.Fail(404)` | 404 with the nearest error page, not logged; without one, `404 page not found`, as a path that names no page |
 | returns an error, panics, `cx.Fail(200)` | 500 with the error page, logged with the resource's name |
+| does not run: an argument holds text that is not valid UTF-8 (a query value such as `%FF` passed on), in a string, behind an optional value, in a slice's element or in a struct's field, but for a file field, which never travels | 400, as its endpoint answers; a warning in the log names the resource |
 | a resource of a guarded package, on a page whose request did not run that middleware | 500, logged: read it on a page behind that middleware |
 
 The first argument is the component's `ctx`; another context is refused.
@@ -135,9 +136,9 @@ arguments: `{ stats.Get(ctx) }` follows `cx.Refresh(stats)` too.
 
 In the browser, a read whose set has no value yet keeps what the binding
 shows and asks for it; the binding updates when the answer lands. The request
-leaves once the task that changed the arguments is over (a 0 ms timer, after
-every listener of the event, so about a millisecond later; up to a second in
-a hidden tab); a set no binding reads by then is not asked for. Several
+leaves as a shard's does, once the task that changed the arguments is over
+(`docs/shards.md`, "When it renders again"); a set no binding reads by then is
+not asked for. Several
 reads of one set send it once, and the sets a name misses in one task go
 in one request, 32 at most: twenty rows reading `price.Get(ctx, row.ID)` ask
 once. Different names never share a request, since their middleware may
@@ -205,7 +206,8 @@ only for the sets shown then.
 
 A carried result costs its bytes in the page, as a block's captures do.
 For a long list read once, `{{ }}` or `//templstack:static` costs nothing
-extra.
+extra in a page the server renders; on a navigation a view renders, its whole
+result reaches the browser.
 
 ## Pending, Failed, Refresh
 
@@ -355,10 +357,13 @@ A POST to a page's URL with `X-Templstack-Data: 1`, the page data request
 (`docs/pageviews.md`), off until `ui.ServerNavigation(false)` turns it on, is a
 batch of endpoint calls: a route tree's page with a view answers the results
 of the reads its body names. It passes the checks
-of a resource request (403 cross-site, cross-origin or without
-`X-Templstack-Request: 1`, 412 another build, 415 not JSON, 413 over 1 MiB,
-400 for an empty body, more than 32 reads, a read twice, bad arguments or a
-resource the page may not read), then the page's middleware, then each
+of a resource request that read no body (403 cross-site, cross-origin or
+without `X-Templstack-Request: 1`, 412 another build, 415 not JSON), then
+the page's middleware, which may read the body, bounded at 1 MiB; behind it
+the body is read (413 over 1 MiB, 400 for an empty body, more than 32
+reads, a read twice, bad arguments or a resource the page may not read), so
+a visitor the page's guard refuses learns nothing of what the page reads;
+then each
 resource's own middleware, run against the request its endpoint would get,
 built from the request as it reached the page's middleware (values a wrapper
 around `Handler()` put into its context, and a deadline it set, are there;

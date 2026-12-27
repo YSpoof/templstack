@@ -29,13 +29,19 @@ func Script(src string) templ.Component {
 		if !sitePath(src) {
 			return fmt.Errorf("ui.Script(%q): the address must be a path of the site, such as what ui.Files(...).URL gives", src)
 		}
-		nonce := ""
-		if n := templ.GetNonce(ctx); n != "" {
-			nonce = ` nonce="` + templ.EscapeString(n) + `"`
-		}
-		_, err := io.WriteString(w, `<script type="module" src="`+templ.EscapeString(src)+`"`+nonce+`></script>`)
+		_, err := io.WriteString(w, `<script type="module" src="`+templ.EscapeString(src)+`"`+nonceAttribute(ctx)+`></script>`)
 		return err
 	})
+}
+
+// nonceAttribute returns ` nonce="N"` for the nonce of ctx (templ.WithNonce),
+// which an element needs under a content security policy with nonces, or
+// "" without one.
+func nonceAttribute(ctx context.Context) string {
+	if n := templ.GetNonce(ctx); n != "" {
+		return ` nonce="` + templ.EscapeString(n) + `"`
+	}
+	return ""
 }
 
 // sitePath reports whether src is a path of the site: one slash first, not

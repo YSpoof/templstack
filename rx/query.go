@@ -87,6 +87,14 @@ func shared(binding []any, by any) []any {
 	return append(binding, "shared")
 }
 
+// checkStateKey panics, for fn, a declaration or a handle's constructor, at
+// a key outside the rule of render.ValidStateKey.
+func checkStateKey(fn, key string) {
+	if !render.ValidStateKey(key) {
+		panic(fmt.Sprintf("%s: key %q is not an ASCII letter followed by ASCII letters, digits, -, _ and ., at most 32 bytes", fn, key))
+	}
+}
+
 // sharedWith names, for fn, the constructor of the handle a key is shared
 // through.
 var sharedWith = map[string]string{"Query": "NewQueryState(KEY, INITIAL)", "QueryFlag": "NewQueryFlagState(KEY)", "Snapshot": "NewSnapshotState(KEY, INITIAL)"}
@@ -99,9 +107,7 @@ var sharedWith = map[string]string{"Query": "NewQueryState(KEY, INITIAL)", "Quer
 // it: another handle asks for one handle, a direct call for one
 // declaration or one handle.
 func pageState[T any](ctx context.Context, fn, what, kind, key string, initial T, by any) Signal[T] {
-	if !render.ValidStateKey(key) {
-		panic(fmt.Sprintf("%s: key %q is not an ASCII letter followed by ASCII letters, digits, -, _ and ., at most 32 bytes", fn, key))
-	}
+	checkStateKey(fn, key)
 	s := State(ctx, initial)
 	rc := s.state.rc
 	if s.state.id.InShard() || rc.ShardRender {

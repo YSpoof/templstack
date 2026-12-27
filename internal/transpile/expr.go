@@ -36,7 +36,8 @@ func (t *translator) expr(e ast.Expr) string {
 	case *ast.IndexExpr:
 		switch kindOf(t.typeOf(e.X)) {
 		case sliceKind:
-			return t.index(e)
+			// $.index panics with Go's message when the index is out of range.
+			return "$.index(" + t.expr(e.X) + ", " + t.expr(e.Index) + ")"
 		case stringKind:
 			t.fail(e.Pos(), "indexing a string"+notSupported+
 				": Go reads a byte, which may be part of a character; range over its runes, or use strings.HasPrefix or strings.Index")
@@ -275,13 +276,10 @@ func operator(op token.Token, k kind, x, y string) (string, bool) {
 		if k == boolKind {
 			return infix(op.String()), true
 		}
-	case token.EQL:
+	case token.EQL, token.NEQ:
 		if k.scalar() || k == optionalKind {
-			return infix("==="), true
-		}
-	case token.NEQ:
-		if k.scalar() || k == optionalKind {
-			return infix("!=="), true
+			// === and !==: no conversion of either operand.
+			return infix(op.String() + "="), true
 		}
 	case token.LSS, token.LEQ, token.GTR, token.GEQ:
 		switch k {

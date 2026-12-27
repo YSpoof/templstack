@@ -8,10 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"os/exec"
 	"reflect"
-	"syscall"
 	"testing"
 	"time"
 
@@ -39,11 +36,11 @@ Object.defineProperty(Document.prototype, "visibilityState", { configurable: tru
 `
 
 func triggerMarker(index, field, payload string) string {
-	return optionsMarkerOf(triggersKey, index, "t", field, payload)
+	return markerOf(triggersKey, index, "t", field, payload)
 }
 
 func triggerText(index, payload, text string) string {
-	return `<!--ts$ ` + pageToken + ` ` + triggersKey + `.` + index + ` ` + payload + `-->` + text + `<!--/ts$ ` + pageToken + `-->`
+	return textMarkerOf(triggersKey, index, payload, text)
 }
 
 var triggersPage = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Triggers</title>` +
@@ -63,16 +60,10 @@ var triggersPage = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><
 func TestTriggersInTheBrowser(t *testing.T) {
 	gen.RegisterScript(triggersKey, triggersExpressions)
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	mux.Handle(ui.AssetsPath, ui.Assets())
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/hidden.js", script(hiddenScript))
-	mux.Handle("/e2e/triggers.js", script(triggersDriver))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/hidden.js", jsScript(hiddenScript))
+	mux.Handle("/e2e/triggers.js", jsScript(triggersDriver))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write([]byte(triggersPage))
@@ -91,8 +82,8 @@ func TestTriggersInTheBrowser(t *testing.T) {
 
 // realTimeResult serves mux, opens path in headless Chrome running in real
 // time, so the page renders frames, and returns what its driver posts to
-// /e2e/result, as JSON. Chrome is stopped when the result came or after 30
-// seconds.
+// /e2e/result, as JSON, 30 seconds at most. An uncaught error the test does
+// not expect fails it (loadPage).
 func realTimeResult(t *testing.T, mux *http.ServeMux, path string, flags ...string) map[string]any {
 	t.Helper()
 	results := make(chan []byte, 1)
@@ -107,24 +98,8 @@ func realTimeResult(t *testing.T, mux *http.ServeMux, path string, flags ...stri
 	defer srv.Close()
 	defer srv.CloseClientConnections()
 
-	profile, err := os.MkdirTemp("../testdata", "tmp")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(profile)
-	args := append([]string{"--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions", "--mute-audio",
-		"--disable-dev-shm-usage", "--no-sandbox", "--window-size=800,600",
-		"--user-data-dir=" + profile}, flags...)
-	command := exec.Command(chrome(t), append(args, srv.URL+path)...)
-	// Its own process group, so stopping it stops its helper processes too.
-	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if err := command.Start(); err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
-		command.Wait()
-	}()
+	_, stop := loadPage(t, srv.URL+path, time.Minute, append(flags, "--window-size=800,600")...)
+	defer stop()
 	select {
 	case body := <-results:
 		var seen map[string]any

@@ -328,3 +328,11 @@ func TestLiveFrames(t *testing.T) {
 		}
 	}
 }
+
+// register makes a connection that kept k, as serveLive does: begun before
+// its checks, opened after them.
+func (h *liveHub) register(k liveKept) *liveConn {
+	c := h.begin(k.session)
+	h.open(c, k)
+	return c
+}

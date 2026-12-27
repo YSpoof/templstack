@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { copiesAttribute, createCache, followsInPlace, fragmentId, isPageList, matchesPage, prefetches, shouldHandle, swapPage } from "../navigate.js";
-import { canonicalPath } from "../navigateRules.js";
+import { copiesAttribute, swapPage } from "../navigateSwap.js";
+import { createCache } from "../prefetch.js";
+import { canonicalPath, followsInPlace, fragmentId, isPageList, matchesPage, prefetches, shouldHandle } from "../navigateRules.js";
 import { readHead, runtimeUrl } from "../ownScript.js";
 import { h, makeDocument } from "./fakeDom.mjs";
 import { setImmediate } from "node:timers/promises";

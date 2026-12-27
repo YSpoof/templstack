@@ -213,11 +213,8 @@ func constantOr(info *types.Info, x ast.Expr, other string) string {
 // structLit returns the literal of a struct that x is, or whose address it
 // takes, or nil.
 func structLit(info *types.Info, x ast.Expr) *ast.CompositeLit {
-	if u, ok := ast.Unparen(x).(*ast.UnaryExpr); ok && u.Op == token.AND {
-		x = u.X
-	}
-	lit, ok := ast.Unparen(x).(*ast.CompositeLit)
-	if !ok {
+	lit := compositeLit(x)
+	if lit == nil {
 		return nil
 	}
 	if _, ok := info.TypeOf(lit).Underlying().(*types.Struct); !ok {

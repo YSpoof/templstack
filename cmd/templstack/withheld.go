@@ -13,7 +13,7 @@ import (
 // its input type, and at one whose input type the generated code cannot name
 // (templgen.Generator.WithheldValues). The exit status stays. With c.notes
 // (templstack dev) it prints only when they differ from those of the last
-// generation, as noteRenderKeys does.
+// generation (repeated).
 func (c *command) noteWithheld(dir string) {
 	var lines strings.Builder
 	for _, n := range c.gen.WithheldValues() {
@@ -21,12 +21,7 @@ func (c *command) noteWithheld(dir string) {
 			fmt.Fprintf(&lines, "%s:%d:%d: note: %s\n", c.rel(n.File), n.Line, n.Column, n.Msg)
 		}
 	}
-	if c.notes != nil {
-		key := "withheld " + dir // beside the render keys, by dir
-		seen := c.notes[key]
-		if c.notes[key] = lines.String(); seen == lines.String() {
-			return
-		}
+	if !c.repeated("withheld", dir, lines.String()) {
+		fmt.Fprint(c.stderr, lines.String())
 	}
-	fmt.Fprint(c.stderr, lines.String())
 }

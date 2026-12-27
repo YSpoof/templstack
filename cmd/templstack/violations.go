@@ -114,8 +114,13 @@ func pageClasses(v templgen.Violation) []string {
 	if v.Go {
 		return []string{classGoPage}
 	}
+	return stopClasses(v.Stops)
+}
+
+// stopClasses returns the distinct classes of stops, in their order.
+func stopClasses(stops []templgen.Stop) []string {
 	var classes []string
-	for _, s := range v.Stops {
+	for _, s := range stops {
 		if !slices.Contains(classes, s.Class) {
 			classes = append(classes, s.Class)
 		}

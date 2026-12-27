@@ -418,14 +418,24 @@ export const lookup = (ref, table) => {
 const decodeCaptures = (payload, types, ctx, scope = payloadScope()) => {
   check(Array.isArray(payload) && payload.length === types.length, () => `payload must be an array of ${types.length}`);
   return payload.map((value, i) => {
-    if (value === null && Object.hasOwn(zeroHandles, types[i].kind)) return zeroHandles[types[i].kind];
-    if (types[i].kind === "signal") return decodeReactive(value, ctx, scope, types[i].value);
-    if (types[i].kind === "procedure") return procedure(value, ctx);
-    if (types[i].kind === "ref") return decodeRef(isIdentity(value) ? value : null, ctx);
-    if (types[i].kind === "shard") return shard(value, ctx);
-    if (types[i].kind === "form") return form(value, ctx);
-    if (types[i].kind === "resource") return resource(value, ctx);
-    return decodeValue(types[i], value);
+    const type = types[i];
+    if (value === null && Object.hasOwn(zeroHandles, type.kind)) return zeroHandles[type.kind];
+    switch (type.kind) {
+      case "signal":
+        return decodeReactive(value, ctx, scope, type.value);
+      case "procedure":
+        return procedure(value, ctx);
+      case "ref":
+        return decodeRef(isIdentity(value) ? value : null, ctx);
+      case "shard":
+        return shard(value, ctx);
+      case "form":
+        return form(value, ctx);
+      case "resource":
+        return resource(value, ctx);
+      default:
+        return decodeValue(type, value);
+    }
   });
 };
 

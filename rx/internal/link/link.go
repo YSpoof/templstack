@@ -4,12 +4,7 @@
 // it sets when it is initialized. Nothing else may use them.
 package link
 
-import "github.com/yspoof/templstack/internal/render"
-
 var (
-	// Owner reports the render that created c, when c is a signal or a
-	// derived value.
-	Owner func(c any) (rc *render.Context, ok bool)
 	// SetDerived gives the derived value c, made by rx.Derived, the
 	// reference of its translated expression and that expression's
 	// captures.

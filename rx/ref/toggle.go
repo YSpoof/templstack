@@ -160,10 +160,11 @@ func refusedStyle(name, ref string) {
 	slog.Warn("rx.Style: value left out; a style value may hold only letters, digits, space and . % # + _ -, at most 200 bytes", "property", name, "ref", ref)
 }
 
-// marker is the attribute data-ts-REF="KIND NAME PAYLOAD" of one binding:
-// an attribute (b), a handler on the element (e), on the window (w) or on
-// the document (d), a class toggle (c) or a style property (y). The kinds
-// are the shared table's, browser/testdata/markers.json.
+// marker is the attribute data-ts-REF="KIND NAME PAYLOAD" of one binding
+// written at once: an attribute (b), a class toggle (c) or a style property
+// (y). A handler (e, w, d) and a trigger (t) are written by deferredMarker,
+// a leave guard (g) by ConfirmLeaveRef. The kinds are the shared table's,
+// browser/testdata/markers.json.
 func marker(ctx context.Context, kind, name, ref string, captures []any) templ.KeyValue[string, any] {
 	return templ.KeyValue[string, any]{Key: "data-ts-" + ref, Value: render.Marker(ctx, kind+" "+name+" "+mustPayload(ctx, ref, captures))}
 }

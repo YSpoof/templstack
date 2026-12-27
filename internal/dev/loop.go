@@ -142,8 +142,9 @@ func (l *loop) ignored(path string) bool {
 // ignoreFunc returns the filter for changed files, by their slash-separated
 // path relative to the watched directory: only .templ files, Go files that
 // are not tests, stylesheets (.css) and their plugins (.mjs), scripts (.js:
-// a service worker the application embeds), and go.mod count, outside skipped directories, unless they are generated: templ's
-// _templ.go or a name ending in one of generated.
+// a service worker the application embeds), and go.mod count, outside
+// skipped directories, unless they are generated: templ's _templ.go or a
+// name ending in one of generated.
 func ignoreFunc(generated []string) func(rel string) bool {
 	return func(rel string) bool {
 		elems := strings.Split(rel, "/")

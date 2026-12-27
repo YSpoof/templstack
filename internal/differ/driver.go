@@ -2,14 +2,27 @@ package differ
 
 // catchScript runs in every new document before the page's own scripts: it
 // records uncaught errors, rejections and console.error calls in
-// differErrors, and counts the fetches in flight in differFetches and
+// differErrors, the first two also in differThrown (what the page threw: a
+// failed load of an image or a script has no message and is not among
+// them), and counts the fetches in flight in differFetches and
 // notes when the latest one ended in differFetched (performance.now()), so
 // the driver knows when the page has settled.
 const catchScript = `globalThis.differErrors = [];
+globalThis.differThrown = [];
 globalThis.differFetches = 0;
 globalThis.differFetched = 0;
-addEventListener("error", (e) => differErrors.push(String(e.message || e.target?.src || e.target?.localName)), true);
-addEventListener("unhandledrejection", (e) => differErrors.push(String(e.reason)));
+addEventListener(
+  "error",
+  (e) => {
+    differErrors.push(String(e.message || e.target?.src || e.target?.localName));
+    if (e.message) differThrown.push(String(e.error?.stack ?? e.message));
+  },
+  true,
+);
+addEventListener("unhandledrejection", (e) => {
+  differErrors.push(String(e.reason));
+  differThrown.push("unhandled rejection: " + String(e.reason?.stack ?? e.reason));
+});
 {
   const report = console.error.bind(console);
   console.error = (...args) => {
@@ -63,7 +76,10 @@ addEventListener("unhandledrejection", (e) => differErrors.push(String(e.reason)
 //     attribute) with every island's body, loaded, and its start comment as
 //     both renders write it (blockIsland.js islandsAside), and kept the keys (id or data-templstack-key) of the
 //     document's elements with data-templstack-keep that markKept saw, the
-//     same nodes, in document order; or null when the page shows no region.
+//     same nodes, in document order, and head the elements of the head
+//     region (between <!--ts^ TOKEN--> and <!--/ts^ TOKEN-->, viewHead.js),
+//     serialized in order, "" without one; or null when the page shows no
+//     region.
 //   - differ.interact() acts once on the region: a click on the first element
 //     with a click handler (a data-ts-REF marker "TOKEN e click ..."), else
 //     a value typed into the first bound input (data-ts-model, or an input or
@@ -175,6 +191,14 @@ const driverScript = `globalThis.differ = (() => {
 
   const runtimeSrc = () => document.querySelector('script[type="module"][src$="/runtime.js"]')?.src ?? null;
 
+  const headOf = () => {
+    const nodes = [...document.head.childNodes];
+    const start = nodes.findIndex((n) => n.nodeType === Node.COMMENT_NODE && /^ts\^ \S+$/.test(n.data));
+    const end = start < 0 ? -1 : nodes.findIndex((n) => n.nodeType === Node.COMMENT_NODE && n.data === "/" + nodes[start].data);
+    if (end < 0) return "";
+    return nodes.slice(start, end).flatMap((n) => (n.nodeType === Node.ELEMENT_NODE ? [n.outerHTML] : [])).join("");
+  };
+
   const snapshot = async () => {
     const region = regionOf();
     if (region === null) return null;
@@ -189,7 +213,7 @@ const driverScript = `globalThis.differ = (() => {
       // its start comment is written as both renders write it.
       markup = block.markup(region.nodes, block.pageComments).replace(shardComment, (m, end) => (end ? "<!--/ts#-->" : island.islandsAside(m)));
     }
-    return { raw: box.innerHTML, markup, title: document.title, path: location.pathname + location.search, kept: keptOnes().filter((el) => seenKept.has(el)).map(keyOf) };
+    return { raw: box.innerHTML, markup, title: document.title, path: location.pathname + location.search, head: headOf(), kept: keptOnes().filter((el) => seenKept.has(el)).map(keyOf) };
   };
 
   const marked = (el, kinds) => [...el.attributes].some((a) => a.name.startsWith("data-ts-") && kinds.test(a.value));

@@ -1,5 +1,5 @@
 // A live connection's names changed in place (live-names-in-place): when
-// the live names of a page change while its connection is open (live.js),
+// the live names of a page change while its connection is open (liveConnection.js),
 // a region swapped under kept layouts, the page sends the whole new set
 // with a random token, POST /_templstack/live/names, and the connection
 // writes ["names", [KEPT...], [EVENTS...], BOUND, TOKEN] (and

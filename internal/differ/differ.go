@@ -4,7 +4,8 @@
 // server navigation (ui.ServerNavigation(true), the default) equals the
 // region after a navigation the browser renders from the page's view
 // (ui.ServerNavigation(false)), in headless Chrome, and stays equal after
-// one interaction.
+// one interaction; so are the title, the address and the head region's
+// elements, and neither run's page throws.
 //
 // Each example tree is a main package of its own, with its own route tree,
 // so each holds a small differ_e2e_test.go that lists its navigable pages
@@ -173,7 +174,7 @@ func runRow(c *cdp, sc *scout, tree Tree, page Page) row {
 }
 
 // beyond returns what differs between runs a and b of a page outside what
-// its entry k excuses: a run that failed, and the comparison of the runs
+// its entry k excuses: a run that failed or threw, and the comparison of the runs
 // with what k reads replaced, without the render for an entry that excuses
 // it.
 func beyond(k known, a, b outcome, csr bool) []string {
@@ -184,15 +185,21 @@ func beyond(k known, a, b outcome, csr bool) []string {
 	return rest.defects()
 }
 
-// defects returns what makes the row a difference: a run that failed, or
+// defects returns what makes the row a difference: a run that failed or
+// whose page threw (an uncaught error, a rejection nothing handled), or
 // what the comparison found.
 func (r row) defects() []string {
 	var out []string
-	if r.a.failure != "" {
-		out = append(out, "server run failed: "+r.a.failure)
-	}
-	if r.b.failure != "" {
-		out = append(out, "browser run failed: "+r.b.failure)
+	for _, run := range []struct {
+		name string
+		o    outcome
+	}{{"server", r.a}, {"browser", r.b}} {
+		if run.o.failure != "" {
+			out = append(out, run.name+" run failed: "+run.o.failure)
+		}
+		if len(run.o.thrown) > 0 {
+			out = append(out, run.name+" run threw: "+shortErrors(run.o.thrown))
+		}
 	}
 	return append(out, r.cmp.defects()...)
 }

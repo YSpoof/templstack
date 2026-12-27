@@ -50,6 +50,19 @@ chosen file is refused with `needs JavaScript to upload`.
 
 ## What the application does itself
 
+Of the duties below this example does these in its code: CORS (the fake
+store's), the real size, attaching once, nothing on an abort after complete
+and a bound on `Size` in `Begin`. It leaves out the owner, authentication or a
+rate limit, and the sweep, as a demonstration without accounts, and an
+application must not (it has no CSP and one replica): it records no owner at
+`Begin`, so `save` attaches any stored reference, whoever began it; it has no
+authentication and no rate limit; and it sweeps nothing: an asset begun, not
+aborted, and never saved, and every object of the fake store, stays in memory
+until the program ends. The cover's check of
+`FileInfo.Type` reads what the browser declares, as `Size` and `Name` are:
+it saves an upload, it does not prove an image. The list of saved posts is
+one for every visitor.
+
 - **The bucket's CORS**: allow the page's origin and `PUT`, the headers
   `Parts.Header` names, and expose the collected header (`ETag`). Without
   it the browser cannot read the tag: the field shows

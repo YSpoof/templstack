@@ -8,6 +8,17 @@
 const assetsPath = "/_templstack/";
 const hex = "0123456789ABCDEF";
 const encoder = new TextEncoder();
+/**
+ * The bytes of the longest address a form posts to: MaxDestination in
+ * internal/render/redirect.go (formaction.json holds the cases at it).
+ */
+const maxAddress = 4096;
+/**
+ * The pair of the action on a page with a longer address: the server answers
+ * 414 to a submission that carries it (FormLongQuery in
+ * internal/render/form.go), as to one to the address itself.
+ */
+const longPair = "_long=1";
 
 /** isAlnum reports whether byte c is an ASCII letter or digit. */
 const isAlnum = (c) => (c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x7a);
@@ -85,13 +96,13 @@ export const queryEscape = (s) =>
     .join("");
 
 /**
- * isFormPair reports whether pair, of a raw query, sets _form or _key: its
- * key unescapes to one of them. A pair whose key does not unescape is kept.
+ * isFormPair reports whether pair, of a raw query, sets _form, _key or
+ * _long: its key unescapes to one of them. A pair whose key does not unescape is kept.
  */
 const isFormPair = (pair) => {
   const at = pair.indexOf("=");
   const key = unescape([...encoder.encode(at < 0 ? pair : pair.slice(0, at))], true);
-  return key !== null && (is(key, "_form") || is(key, "_key"));
+  return key !== null && (is(key, "_form") || is(key, "_key") || is(key, "_long"));
 };
 
 /**
@@ -101,20 +112,60 @@ const isFormPair = (pair) => {
 export const formQuery = (name, key) => `_form=${queryEscape(name)}${key === "" ? "" : `&_key=${queryEscape(key)}`}`;
 
 /**
+ * addressBytes returns the length of the address a submission is measured
+ * by for its 414, as the server's addressBytes: path (ASCII, escaped) and,
+ * for one, ? and query, where a space, a control character, a backslash, a #
+ * and each byte that is not ASCII count as %XX.
+ */
+const addressBytes = (path, query) => {
+  const refused = (c) => c <= 0x20 || c >= 0x7f || c === 0x5c || c === 0x23;
+  const count = (n, c) => n + (refused(c) ? 3 : 1);
+  return encoder.encode(query).reduce(count, path.length + (query === "" ? 0 : 1));
+};
+
+/**
+ * partsOf returns the escaped path and the query without _form, _key, _long
+ * and empty pairs of the page at location, or null for a path no action holds:
+ * one that would name another host (// or /\) or lies below the framework's
+ * files.
+ */
+const partsOf = (location) => {
+  const [path, decoded] = escapedPath(location.pathname);
+  if (startsWith(decoded, assetsPath) || path.startsWith("//") || path.startsWith("/\\")) return null;
+  const pairs = location.search.replace(/^\?/, "").split("&");
+  return [path, pairs.filter((pair) => pair !== "" && !isFormPair(pair)).join("&")];
+};
+
+/** written returns the action of the parts of a page (partsOf) that ends with set. */
+const written = (parts, set) => {
+  if (parts === null) return `?${set}`;
+  const [path, query] = parts;
+  return `${path}?${query === "" ? "" : `${query}&`}${set}`;
+};
+
+/** longAction returns the action on a page with an address over maxAddress. */
+export const longAction = (name, key) => `?${longPair}&${formQuery(name, key)}`;
+
+/**
+ * wholeAction is formAction for an address of any length: what a server
+ * writes that measured less of the address than the browser shows (a path
+ * prefix stripped before it).
+ */
+export const wholeAction = (location, name, key) => written(partsOf(location), formQuery(name, key));
+
+/**
  * formAction returns the action of the instance key ("" for the form
  * itself) of the form name on the page at location, an object with the
  * pathname and search of the address (window.location, a URL; in a view
  * navigation the destination's): the path as the server holds it, the
- * query's pairs without _form, _key and empty pairs, then _form=NAME and
- * &_key=KEY escaped. A path that would name another host (// or /\) or
- * that lies below the framework's files gets "?_form=NAME" alone, as the
- * server writes it there.
+ * query's pairs without _form, _key, _long and empty pairs, then _form=NAME
+ * and &_key=KEY escaped. A path that would name another host (// or /\) or
+ * that lies below the framework's files gets "?_form=NAME" (and "&_key=KEY")
+ * alone, an address longer than maxAddress "?_long=1&_form=NAME" (longAction),
+ * as the server writes it there.
  */
 export const formAction = (location, name, key) => {
-  const set = formQuery(name, key);
-  const [path, decoded] = escapedPath(location.pathname);
-  if (startsWith(decoded, assetsPath) || path.startsWith("//") || path.startsWith("/\\")) return `?${set}`;
-  const pairs = location.search.replace(/^\?/, "").split("&");
-  const kept = pairs.filter((pair) => pair !== "" && !isFormPair(pair));
-  return `${path}?${[...kept, set].join("&")}`;
+  const parts = partsOf(location);
+  if (parts !== null && addressBytes(...parts) > maxAddress) return longAction(name, key);
+  return written(parts, formQuery(name, key));
 };

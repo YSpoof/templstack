@@ -80,3 +80,20 @@ export const withTransitions = (doc, { objects = true, hold = false, throws = fa
   Object.setPrototypeOf(doc, Animating.prototype);
   return calls;
 };
+
+/**
+ * optIn makes the page on screen of s (a driver fake's setup) and every page
+ * parsed later carry data-templstack-transition on html, with value: the
+ * swap copies html's attributes from the destination.
+ */
+export const optIn = (s, value = "") => {
+  s.doc.documentElement.setAttribute("data-templstack-transition", value);
+  const parse = globalThis.DOMParser;
+  globalThis.DOMParser = class {
+    parseFromString(text) {
+      const doc = new parse().parseFromString(text);
+      doc.documentElement.setAttribute("data-templstack-transition", value);
+      return doc;
+    }
+  };
+};

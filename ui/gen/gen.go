@@ -259,7 +259,9 @@ func RootPackage(name, path string) { link.RootPackage(name, path) }
 // route's pattern without the method (/posts/{id}): its qualified name, the
 // key of its view (RegisterView); Modes the page mode of each route that
 // has one, by the same pattern (PageMode); Slash is set for a tree whose
-// page addresses end in a slash.
+// page addresses end in a slash; ErrorPages lists the error pages of the
+// root directory, nil for none, which ui.ErrorPage renders for a request
+// that ran no chain.
 type TreeSpec = link.TreeSpec
 
 // RouteTree is a route tree that Tree registered.
@@ -273,7 +275,8 @@ type Worker = ui.Worker
 // every tree, that this binary names functions by their packages' import
 // paths, as RootPackage does, and panics otherwise. The tree's handler
 // serves its page list as pages.js, and only the procedures, streams,
-// shards, forms and expression tables that belong to the tree: those
+// resources, shards, forms, server events and expression tables that belong
+// to the tree: those
 // created during package initialization by code of the root package, of a
 // package below it, or of a package the tree attaches (Attach), the nearest
 // root or attachment deciding. A root registered twice, inside or above a

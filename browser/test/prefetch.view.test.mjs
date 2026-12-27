@@ -9,7 +9,7 @@
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
-import { forgetPages } from "../navigate.js";
+import { forgetPages } from "../prefetch.js";
 import { h } from "./fakeDom.mjs";
 import { hover } from "./navigateHistoryFake.mjs";
 import { layout } from "./navigateRegionFake.mjs";

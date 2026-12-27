@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { comment, h } from "./fakeDom.mjs";
-import { settle } from "./navigateRegionFake.mjs";
+import { settle, shardArgs } from "./navigateRegionFake.mjs";
 import { setup as setupView } from "./navigateViewFake.mjs";
 import { api, history, region } from "./keepStatePages.mjs";
 import * as $ from "../expr.js";
@@ -23,13 +23,6 @@ const extra = (path) => {
   return { ...own, region: [...own.region, ...shard("0.1", "0:1"), ...shard("0.2", "0:2")] };
 };
 
-/** asked returns the arguments of each shard request since from. */
-const asked = (s, from) =>
-  s.requests
-    .slice(from)
-    .filter((r) => String(r.url).includes("/_templstack/shard/"))
-    .map((r) => JSON.stringify(typeof r.init.body === "string" ? JSON.parse(r.init.body).args : r.init.body));
-
 for (const [name, open] of [
   ["History", (t) => history(t, extra)],
   ["Navigation API", (t) => api(t, extra)],
@@ -40,7 +33,7 @@ for (const [name, open] of [
       const from = s.requests.length;
       s.go(id);
       await settle();
-      return asked(s, from);
+      return shardArgs(s, from);
     };
     const click = async (id) => {
       s.doc.getElementById(id).dispatch("click");
@@ -86,7 +79,7 @@ test("a view's island loads once, with the values it shows, whether its argument
     const from = s.requests.length;
     await act();
     await settle();
-    return asked(s, from);
+    return shardArgs(s, from);
   };
   assert.deepEqual(await go(() => follow("/a?page=1")), [JSON.stringify([["0:1", "i", "0"]])]);
   assert.deepEqual(await go(() => s.click("p2")), [JSON.stringify([["0:1", "i", "0"]])], "nothing kept that differs: the load alone");

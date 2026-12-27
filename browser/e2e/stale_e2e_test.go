@@ -70,15 +70,9 @@ func TestStalePageReloadsOnce(t *testing.T) {
 	// A repeated run (-count) counts its own calls.
 	stalePings.Store(0)
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	mux.Handle(ui.AssetsPath, ui.Assets())
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/stale.js", script(staleDriver))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/stale.js", jsScript(staleDriver))
 	mux.HandleFunc("/e2e/pings", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, stalePings.Load()) })
 	mux.Handle("GET /{$}", ui.Page(func(r *http.Request) templ.Component { return stalePage() }))
 	seen := realTimeResult(t, mux, "/")

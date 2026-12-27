@@ -4,22 +4,17 @@
 // that waiter only: the import goes on and serves later waiters and a
 // navigation's (unlimited) one. A rejected import stays failed for the
 // document; a settled import leaves no timer.
-import { mock, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { codeLimit, installCode, loadCode, loadPageCode } from "../code.js";
 import { captureErrors, reactive, start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument, testToken, withToken, withWindow } from "./fakeDom.mjs";
 import { realEvents } from "./frameworkEventsFake.mjs";
-import { flush, shard } from "./liveFake.mjs";
+import { flush, shard, tick } from "./liveFake.mjs";
 import { abortListeners, timers } from "./limitFake.mjs";
 import { busyAttribute, busyDelay } from "../busy.js";
 
 const moduleA = `code-${"a".repeat(24)}.js`;
-
-const tick = async (ms) => {
-  mock.timers.tick(ms);
-  await flush();
-};
 
 test("the limit of an import is 30 s", () => {
   assert.equal(codeLimit, 30_000);

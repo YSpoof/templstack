@@ -141,9 +141,8 @@ func copyOf(t *testing.T, src string) string {
 // error.
 func runIn(t *testing.T, dir string, args ...string) (int, string) {
 	t.Helper()
-	var stdout, stderr bytes.Buffer
-	status := run(context.Background(), args, dir, &stdout, &stderr)
-	return status, stderr.String()
+	status, _, stderr := runOut(t, dir, args...)
+	return status, stderr
 }
 
 // runOut is runIn that returns the standard output too.

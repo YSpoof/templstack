@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 import assert from "node:assert/strict";
-import { pendingAttribute } from "../navigatePage.js";
+import { pendingAttribute } from "../navigateSwap.js";
 import { settle, setup, viewRegion } from "./navigateViewFake.mjs";
 
 /** plain is a view that renders one paragraph and reads nothing. */

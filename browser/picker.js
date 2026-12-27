@@ -4,7 +4,7 @@
 // it was until the next one is shown. And whether the choice is made yet
 // (isMade).
 
-import { call, get, getAttribute, has, localName, ownerDocument, set, watch } from "./dom.js";
+import { call, formOf, get, getAttribute, has, localName, ownerDocument, set, watch } from "./dom.js";
 import { dated, lagsBehind, typeOf } from "./entered.js";
 import { runWaiting } from "./handlers.js";
 import { bindingOf } from "./model.js";
@@ -37,8 +37,8 @@ export const isMade = (el, event) => (event.type !== "input" && !isKeyed(el)) ||
 
 /** group returns the radio buttons of el's group. */
 const group = (el) => {
-  const form = has(el, "form") ? get(el, "form") : null;
-  const same = (other) => typeOf(other) === "radio" && getAttribute(other, "name") === getAttribute(el, "name") && (has(other, "form") ? get(other, "form") : null) === form;
+  const form = formOf(el);
+  const same = (other) => typeOf(other) === "radio" && getAttribute(other, "name") === getAttribute(el, "name") && formOf(other) === form;
   return [...call(ownerDocument(el), "querySelectorAll", "input")].filter(same);
 };
 

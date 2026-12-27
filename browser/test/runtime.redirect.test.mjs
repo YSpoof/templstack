@@ -7,12 +7,11 @@ import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import { settle } from "./taskEnd.mjs";
 import * as $ from "../expr.js";
-import { captureErrors, start } from "./testStart.mjs";
+import { captureErrors, reactive, start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
 import { setup as setupHistory } from "./navigateHistoryFake.mjs";
 
 const attribute = (kind, name, ref, payload) => ({ [`data-ts-${ref}`]: `${kind} ${name} ${JSON.stringify(payload)}` });
-const reactive = (ref, payload, text) => [comment(`ts$ ${ref} ${JSON.stringify(payload)}`), text, comment("/ts$")];
 const redirect = (to) => [204, "", "", "", { "X-Templstack-Redirect": to }];
 
 // recording installs a navigation whose go calls are recorded and end when

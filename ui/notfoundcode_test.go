@@ -155,22 +155,25 @@ func modulePairs(t *testing.T) []alikePair {
 	return pairs
 }
 
-// A guard that refuses a code module with a bare http.NotFound answers as
-// an unknown name but for Cache-Control: no-store, which the framework's
-// 404 sets and http.NotFound does not; ErrorPage(404) is the answer that
-// tells nothing (docs/securityanswers.md).
-func TestCodeRefusedWithHTTPNotFoundLacksNoStore(t *testing.T) {
+// A guard that refuses a code module or a view with a bare http.NotFound
+// answers as an unknown name too, Cache-Control: no-store included, which
+// http.NotFound does not set: the answer a chain writes itself at a
+// module's address is never stored (serveGuarded).
+func TestModuleRefusedWithHTTPNotFoundAnswersAsUnknown(t *testing.T) {
 	captureCallLog(t)
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
-		a := alikeCodeAnswers(t, method, nil)
-		s1, b1, h1 := alikeAnswer(a.unknown)
-		s2, b2, h2 := alikeAnswer(a.plain)
-		if h1.Get("Cache-Control") != "no-store" || h2.Get("Cache-Control") != "" {
-			t.Errorf("%s: Cache-Control %q and %q", method, h1.Get("Cache-Control"), h2.Get("Cache-Control"))
-		}
-		h1.Del("Cache-Control")
-		if s1 != s2 || b1 != b2 || !maps.EqualFunc(h1, h2, slices.Equal) {
-			t.Errorf("%s:\n%d %q %v\n%d %q %v", method, s1, b1, h1, s2, b2, h2)
+		for what, a := range map[string]moduleAnswers{
+			"code module": alikeCodeAnswers(t, method, nil),
+			"view module": alikeViewAnswers(t, method, false, nil),
+		} {
+			s1, b1, h1 := alikeAnswer(a.unknown)
+			s2, b2, h2 := alikeAnswer(a.plain)
+			if h2.Get("Cache-Control") != "no-store" {
+				t.Errorf("%s %s: Cache-Control %q of the guard's own 404", method, what, h2.Get("Cache-Control"))
+			}
+			if s1 != s2 || b1 != b2 || !maps.EqualFunc(h1, h2, slices.Equal) {
+				t.Errorf("%s %s:\n%d %q %v\n%d %q %v", method, what, s1, b1, h1, s2, b2, h2)
+			}
 		}
 	}
 }

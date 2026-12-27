@@ -8,27 +8,11 @@ import { h, testToken } from "./fakeDom.mjs";
 import { verifyKeep } from "../keep.js";
 import { setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { back, link, setup as setupApi } from "./navigateApiFake.mjs";
-import { withTransitions } from "./transitionFake.mjs";
-
-const quiet = console.error;
-console.error = (...args) => String(args[0]).includes("did not find its own script element") || quiet(...args);
+import { optIn, withTransitions } from "./transitionFake.mjs";
+import "./ownScriptQuiet.mjs";
 
 const settle = async () => {
   for (let i = 0; i < 8; i++) await setImmediate();
-};
-
-// optIn makes the page on screen and every page parsed later carry the
-// attribute on html (the swap copies html's attributes from the destination).
-const optIn = (s, value = "") => {
-  s.doc.documentElement.setAttribute("data-templstack-transition", value);
-  const parse = globalThis.DOMParser;
-  globalThis.DOMParser = class {
-    parseFromString(text) {
-      const doc = new parse().parseFromString(text);
-      doc.documentElement.setAttribute("data-templstack-transition", value);
-      return doc;
-    }
-  };
 };
 
 // Each driver: follow(s, id) follows the link to id's page; back(s) goes back.

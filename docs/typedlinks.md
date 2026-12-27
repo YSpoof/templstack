@@ -55,7 +55,8 @@ names and the same values; otherwise the function panics, naming itself and
 the parameter, and its doc comment says when:
 
 - a `string` or rest value that is empty, `.` or `..`, or holds `/`, `\` or a
-  NUL byte;
+  NUL byte (one that is not valid UTF-8 is not checked: its link is built and
+  answers 404, `docs/routing.md`);
 - a typed value whose `MarshalText` fails or returns an empty text, `.`, `..`
   or `/`, or a text that the type's `UnmarshalText` refuses (a typed text may
   hold `/` or `\`: it is escaped and arrives unchanged);

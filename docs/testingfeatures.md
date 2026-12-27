@@ -173,6 +173,7 @@ func TestResults(t *testing.T) {
 `answer.Shard(shard, n)` finds the nth placement of a shard, from 1 in
 document order, nested ones included, in a page or in a shard's answer; with
 no such placement the test fails, naming the shard, `n` and the count found.
+A page without one agreed token has none (`docs/testing.md`, "Clean bodies").
 A signal argument the page placed as `[0]` takes its type and value from the
 answer's signal table; one the table lacks fails `Refresh`, naming the shard
 and the identity. `c.Refresh(placement)` renders it again with the placed arguments, or with

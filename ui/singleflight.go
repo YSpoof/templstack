@@ -6,7 +6,6 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -135,10 +134,7 @@ func formRiders(list []string, declared []string) ([]rider, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := dec.ReadToken(); err != io.EOF {
-		return nil, errors.New("data after the array of shards")
-	}
-	return riders, nil
+	return riders, bodyEnd(dec, "the array of shards")
 }
 
 // inlineEntry is one shard answer carried in a mutation's answer: with HTML

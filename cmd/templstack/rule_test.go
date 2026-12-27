@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -86,12 +85,12 @@ func TestUniversalRuleReadable(t *testing.T) {
 // exit status stays 1.
 func TestUniversalRuleExplains(t *testing.T) {
 	dir := universalCopy(t)
-	var stdout, stderr bytes.Buffer
-	if status := run(context.Background(), []string{"generate", "-explain"}, dir, &stdout, &stderr); status != 1 {
+	status, stdout, _ := runOut(t, dir, "generate", "-explain")
+	if status != 1 {
 		t.Errorf("exit status %d, want 1", status)
 	}
-	if !strings.Contains(stdout.String(), "universal rule: ") {
-		t.Errorf("no explanation:\n%s", stdout.String())
+	if !strings.Contains(stdout, "universal rule: ") {
+		t.Errorf("no explanation:\n%s", stdout)
 	}
 }
 

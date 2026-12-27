@@ -56,6 +56,10 @@ const MaxNote = 200
 // PerPage is how many products a page of the list shows.
 const PerPage = 3
 
+// MaxProducts bounds the store: anyone who can load the page can call Add,
+// so a full store drops its oldest product.
+const MaxProducts = 100
+
 // data is the store, newest first; Reset puts it back as the program
 // starts.
 var data struct {
@@ -117,10 +121,11 @@ var Detail = ui.NewResource1("universal.detail", func(cx *ui.Cx, id int) (Shown,
 	return Shown{}, nil
 })
 
-// Add adds a product at the top of the list and refreshes the list, which
-// it declares with ui.Refreshes: the call's answer carries the page the
-// browser shows, so it asks nothing more. It returns the new product's
-// name, or "" for a name that is empty or longer than 40 bytes.
+// Add adds a product at the top of the list, dropping the oldest of a full
+// store, and refreshes the list, which it declares with ui.Refreshes: the
+// call's answer carries the page the browser shows, so it asks nothing more.
+// It returns the new product's name, or "" for a name that is empty or
+// longer than 40 bytes.
 var Add = ui.NewProc1("universal.add", func(cx *ui.Cx, name string) string {
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > 40 {
@@ -129,7 +134,7 @@ var Add = ui.NewProc1("universal.add", func(cx *ui.Cx, name string) string {
 	data.Lock()
 	p := Product{ID: data.next, Name: name, Price: 100 * data.next, Added: 1766000000000, Stars: data.next % 6}
 	data.next++
-	data.products = slices.Insert(data.products, 0, p)
+	data.products = slices.Insert(data.products, 0, p)[:min(len(data.products)+1, MaxProducts)]
 	data.Unlock()
 	cx.Refresh(Products)
 	return name

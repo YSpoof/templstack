@@ -7,13 +7,12 @@ import assert from "node:assert/strict";
 import { settle } from "./taskEnd.mjs";
 import * as $ from "../expr.js";
 import { staleFetch } from "../stale.js";
-import { captureErrors, reactive, start } from "./testStart.mjs";
+import { captureErrors, reactive, releaseEach, start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument, on } from "./fakeDom.mjs";
 import { streamFetch } from "./fakeStream.mjs";
 import { shard, withTimers } from "./liveFake.mjs";
 import { noAnswer } from "./rereadFake.mjs";
 import { withTransitions } from "./transitionFake.mjs";
-import { releaseEach } from "./testStart.mjs";
 
 releaseEach(); // a request left unanswered ends with its page
 

@@ -102,7 +102,11 @@ Rules to know:
 - Running it on a subdirectory of a route tree regenerates the whole enclosing
   tree, because the handler depends on all of it.
 - Build constraints (`//go:build`) apply: a file the build leaves out takes no
-  part. A file named like a generated one (`helper_templ.go`) with no template
+  part, but a middleware or attach mark in it is an error of its route tree, and
+  so is a server mark above its package clause. Accepted: a middleware whose name
+  a file that is read marks with the same words (`guard_dev.go` beside
+  `guard_prod.go`), and a server mark that such a file has above its package
+  clause too (`docs/middleware.md`). A file named like a generated one (`helper_templ.go`) with no template
   and without templ's header is hand-written Go, kept and used.
 - Ctrl-C stops a run between packages, before anything is written: it prints
   `templstack: interrupted; nothing written` and exits with 1. Files are written

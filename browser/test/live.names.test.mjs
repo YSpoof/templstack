@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { liveStreams } from "../live.js";
 import { takeNames } from "../liveNames.js";
 import { staleFetch } from "../stale.js";
-import { cards, connId, flush, livePage, nextWait, opened, setVisibility, shard, tick, withTimers } from "./liveFake.mjs";
+import { cards, connId, flush, line, livePage, nextWait, opened, setVisibility, shard, tick, withTimers } from "./liveFake.mjs";
 
 // ae.0 counts the events it hears in its signal.
 const table = { ae: [[(n) => () => { n.set(n.get() + 1n); }, "s"]] };
@@ -20,7 +20,6 @@ const table = { ae: [[(n) => () => { n.set(n.get() + 1n); }, "s"]] };
 // name in signal 0.
 const listener = (name) => h("div", { "data-ts-ae.0": `w ${name}/server ${JSON.stringify([[0, "i", "0"]])}` });
 const live = (name, gen) => shard(name, "1", [`live=${gen}`], []);
-const line = (frame) => `${JSON.stringify(frame)}\n`;
 const foreign = "foreign_-update9876543";
 
 /**

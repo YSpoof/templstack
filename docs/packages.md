@@ -14,7 +14,7 @@ and after them one for each code module the page uses
 (`docs/middlewarecode.md`, Code behind middleware), so the browser asks for all of
 them while it reads the page. The
 list is read from the modules' import statements. There is one link per module of the
-runtime's static graph, about 70 today; each costs every document load about
+runtime's static graph, about 100 today; each costs every document load about
 91 B, 35 B more with a 26-character nonce, far less when the application
 compresses its pages; the answer to a navigation in place leaves them out, and
 preload links do not count in the head digest. With a
@@ -232,7 +232,7 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | `New(t, h) *Client` | a client of the handler `h`: one visitor, requests served in process as HTTPS to `localhost`, redirects not followed |
 | `NewPlain(t, h, host) *Client` | a client as `New`, but a browser on the plain HTTP page `http://host`: no TLS, no `Sec-Fetch-*`, a jar that keeps no `Secure` or prefixed cookie; on a local host (`localhost`, a loopback address) it sends `Sec-Fetch-*` and keeps them, as a browser does there |
 | `Client.Header` | headers sent with every request, under the helper's own |
-| `Client.With(t) *Client` | the same handler and cookies, a copy of `Header`, reporting to `t`: for subtests |
+| `Client.With(t) *Client` | `c` but for `t`, to which it reports: the same handler and cookies, copies of `Header` and of what is showing: for subtests |
 | `Client.Showing(placements...) *Client` | the same visitor, whose next calls and submissions in place carry the placements' requests, as for shards declared with `ui.Refreshes` (`docs/singleflight.md`) |
 | `Client.Get(path) *Answer` | a page loaded as a document |
 | `Client.Navigate(path) *Answer` | a page fetched by the runtime's navigation in place |

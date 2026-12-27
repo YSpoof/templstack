@@ -378,16 +378,10 @@ func shardsServer() *http.ServeMux {
 	slow := newGate()
 	shardsSlowGate.Store(slow)
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	mux.Handle(ui.AssetsPath, ui.Assets())
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/shards.js", script(shardsDriver))
-	mux.Handle("/e2e/visibility.js", script(visibility))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/shards.js", jsScript(shardsDriver))
+	mux.Handle("/e2e/visibility.js", jsScript(visibility))
 	mux.HandleFunc("POST /e2e/releaseSlow", slow.release)
 	for path, page := range shardsPages {
 		mux.Handle("GET "+path, ui.Page(func(r *http.Request) templ.Component { return page() }))
@@ -472,11 +466,7 @@ func TestShardsInTheBrowser(t *testing.T) {
 			if path == "/defer" && shardsSlowGate.Load().missed.Load() {
 				t.Errorf("the driver did not release the slow shard within %v", gateLimit)
 			}
-			for key, value := range want {
-				if !reflect.DeepEqual(seen[key], value) {
-					t.Errorf("%s: saw %#v, want %#v", key, seen[key], value)
-				}
-			}
+			compareSeen(t, seen, want)
 			for key, value := range seen {
 				if _, ok := want[key]; !ok {
 					t.Errorf("unexpected %s: %#v", key, value)

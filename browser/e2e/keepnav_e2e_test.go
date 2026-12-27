@@ -9,7 +9,6 @@ import (
 	"html"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -106,16 +105,10 @@ func silentWav(seconds int) []byte {
 
 func keepnavServer() http.Handler {
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	mux.Handle(ui.AssetsPath, ui.Assets())
-	mux.Handle(ui.AssetsPath+"pages.js", script(`export default ["/keep/{}/one","/keep/{}/two"];`))
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/keepnav.js", script(keepnavDriver))
+	mux.Handle(ui.AssetsPath+"pages.js", jsScript(`export default ["/keep/{}/one","/keep/{}/two"];`))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/keepnav.js", jsScript(keepnavDriver))
 	// A beat of real time for the driver's waits on the audio element.
 	mux.HandleFunc("/e2e/beat", func(w http.ResponseWriter, r *http.Request) {
 		time.Sleep(25 * time.Millisecond)
@@ -191,11 +184,7 @@ func TestKeepAcrossNavigationInTheBrowser(t *testing.T) {
 				// development mode says so, once.
 				"consoleErrors": []any{"error: templstack: bindings inside an element with data-templstack-keep are not bound; it is kept as it is"},
 			}
-			for key, value := range want {
-				if !reflect.DeepEqual(seen[key], value) {
-					t.Errorf("%s: saw %#v, want %#v", key, seen[key], value)
-				}
-			}
+			compareSeen(t, seen, want)
 			for key, value := range seen {
 				if _, ok := want[key]; !ok {
 					t.Errorf("unexpected %s: %#v", key, value)

@@ -247,13 +247,7 @@ func (t *table) writeHeld() {
 	before := len(t.signals)
 	for _, c := range t.held {
 		if id, value, ok := SignalOf(c); ok {
-			_, _ = t.recordSignal(id, func() (any, error) {
-				entry, err := writer{}.signal("signal", id, value)
-				if binding := BindingOf(c); err == nil && binding != nil {
-					entry = append(entry.([]any), binding)
-				}
-				return entry, err
-			}, false)
+			_, _ = t.recordSignal(id, func() (any, error) { return writer{}.bound(c, id, value) }, false)
 		}
 	}
 	t.heldOnly += len(t.signals) - before

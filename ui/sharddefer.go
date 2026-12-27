@@ -66,3 +66,27 @@ func (s Shard2[A, B]) Defer(a A, b B, fallback templ.Component) templ.Component 
 func (s Shard3[A, B, C]) Defer(a A, b B, c C, fallback templ.Component) templ.Component {
 	return placeShardAs(s.name, []any{a, b, c}, func() templ.Component { return s.fn(a, b, c) }, &deferral{"defer", fallback})
 }
+
+// Lazy places the shard as Defer does, but the browser loads it when its
+// fallback comes near the viewport: give the fallback an element with the
+// height the content will have. Without an element in the fallback, or in a
+// browser without IntersectionObserver, it loads when the page is bound.
+// Inside a shard's render again, Lazy renders like Component.
+func (s Shard0) Lazy(fallback templ.Component) templ.Component {
+	return placeShardAs(s.name, nil, s.fn, &deferral{"lazy", fallback})
+}
+
+// Lazy places the shard, loaded when seen. See Shard0.Lazy.
+func (s Shard1[A]) Lazy(a A, fallback templ.Component) templ.Component {
+	return placeShardAs(s.name, []any{a}, func() templ.Component { return s.fn(a) }, &deferral{"lazy", fallback})
+}
+
+// Lazy places the shard, loaded when seen. See Shard0.Lazy.
+func (s Shard2[A, B]) Lazy(a A, b B, fallback templ.Component) templ.Component {
+	return placeShardAs(s.name, []any{a, b}, func() templ.Component { return s.fn(a, b) }, &deferral{"lazy", fallback})
+}
+
+// Lazy places the shard, loaded when seen. See Shard0.Lazy.
+func (s Shard3[A, B, C]) Lazy(a A, b B, c C, fallback templ.Component) templ.Component {
+	return placeShardAs(s.name, []any{a, b, c}, func() templ.Component { return s.fn(a, b, c) }, &deferral{"lazy", fallback})
+}

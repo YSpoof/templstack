@@ -790,6 +790,17 @@ of package `rx`, at most one of them. On a `<select>` and on a `<details>`
 the generator SHALL refuse them. `ref.BindRef` SHALL take the same options
 and fail the render for an invalid duration or two options.
 
+Generation SHALL fail at the call of `Bind`, `BindAt` or `BindField`, as
+`rx.NAME: ` and the server's words, for options written there that the server
+refuses at every render: more than one (`a binding takes one option, Lazy or
+Debounce`); any on a signal or a field known to be a bool (`a checkbox or
+details element writes its signal at once; Lazy and Debounce apply to text and
+number fields`); and a single `Debounce` of a constant below 1ms, above an hour
+or of no whole number of milliseconds, or `BindOption{}` (`binding options
+"..." are not lazy or debounce:MS`). A single variable or function result, and
+a slice `opts...`, which the generated code passes on, SHALL be accepted: the
+server judges them.
+
 #### Scenario: Debounced search field
 - **WHEN** a template writes `<input type="search" { Bind(q, Debounce(300*time.Millisecond))... }/>`
 - **THEN** generation succeeds and the marker reads `[SIGNAL] debounce:300`
@@ -801,6 +812,14 @@ and fail the render for an invalid duration or two options.
 #### Scenario: Options on a details
 - **WHEN** a template writes `<details { Bind(more, Lazy)... }>`
 - **THEN** generation fails, saying a details element writes its signal on each toggle
+
+#### Scenario: Options the server would refuse
+- **WHEN** a template writes `Bind(s, Lazy, Lazy)`, `BindField(f, field, Lazy, own)`, `BindAt(rows, 1, "Done", Lazy)`, `Bind(on, own)` with `on` a bool, `Bind(s, Debounce(2*time.Hour))` or `Bind(s, BindOption{})`
+- **THEN** generation fails at the call with the server's words (`internal/templgen` `TestBindingOptionsRefused`)
+
+#### Scenario: Options left to the server
+- **WHEN** a template writes `Bind(s, own)`, `Bind(s, pick())`, `Bind(s, Debounce(wait))`, `Bind(s, all...)` or `BindField(f, field, own)`
+- **THEN** generation succeeds, the slice passed on as `all...` (`TestBindingOptionsRefused`)
 
 ### Requirement: Triggers
 Package `on` SHALL have seven triggers spread like handlers:
@@ -1775,8 +1794,8 @@ renders nothing again there` for the two others. In a page not marked
 - **THEN** the three warnings are made, each ending with its clause (`TestReadOnceSharedComponents`)
 
 #### Scenario: A hand-written file named as the routes file
-- **WHEN** a hand-written `routes_templstack.go` has a function that calls an unexported component that a `csr=false` page places
-- **THEN** the three warnings are made, each ending with its clause (`TestReadOnceHandWrittenRouteFile`)
+- **WHEN** a package that is no root of a route tree holds a hand-written `routes_templstack.go`, without the generator's header, with a function that calls an unexported component that a `csr=false` page places
+- **THEN** the generator reads the file as any Go file: the three warnings are made, each ending with its clause (`TestReadOnceHandWrittenRouteFile`)
 
 #### Scenario: The route handler
 - **WHEN** a route tree has an unexported `csr=false` page, which the generated route handler calls, placing an unexported component that gives `form.Error("Name")` to another
@@ -1838,3 +1857,49 @@ What the generator writes SHALL be the same with and without the reuse.
 #### Scenario: Loads at the same time
 - **WHEN** several loads that need the same dependencies run at once
 - **THEN** each dependency is checked once
+
+### Requirement: A marker's arguments are written in its call
+A marker of package `rx` or `on` (also inside `on.Window`) and a declaration
+with `Query`, `QueryFlag`, `Snapshot`, `LocalStorage`, `SessionStorage` or
+`Memory`, anywhere in a `.templ` file, its Go functions included, and a
+`State` or `LiveState` in a template's body, at any depth, SHALL have its
+arguments written in the call: the generator reads them by their place. One
+fed there by the results of one call, as `Derived(pair(ctx))` or
+`State(pair(ctx))`, SHALL be an error of generation at its place: `NAME takes
+its arguments written in the call, where templstack generate reads them: not
+from one call that returns them all, as EXPR`. The generator SHALL NOT fail on
+it. The calls of a `.go` file, a `State` or `LiveState` in a Go function of a
+`.templ` file, and `If` SHALL be no error.
+
+#### Scenario: A marker fed by one call
+- **WHEN** a template, a page or not, writes `Derived`, `Attr`, `Attrs`, `Effect`, `Class`, `Style`, `ConfirmLeave`, `Keep`, `Bind`, `BindGroup`, `BindAt`, `BindField`, `on.Click`, `on.Interval`, `on.Visible`, `on.Window(on.KeyDown(...))`, `Query`, `QueryFlag`, `Snapshot`, `LocalStorage`, `SessionStorage` or `Memory` with the results of one call, also inside a block
+- **THEN** generation fails with `NAME takes its arguments written in the call` (`internal/templgen` `TestArgumentsFromOneCall`)
+
+#### Scenario: State fed by one call
+- **WHEN** a template writes `State(pair(ctx))` or `LiveState(pair(ctx))`, in its body or inside a block
+- **THEN** generation fails at the call (`internal/templgen` `TestArgumentsFromOneCall`, `TestBlockResultsAsArguments`, `TestSeedOfQueryFromOneCall`)
+
+#### Scenario: If fed by one call
+- **WHEN** a block writes `If(chosen())`
+- **THEN** generation succeeds (`TestArgumentsFromOneCall`: `If`)
+
+#### Scenario: Outside a template's body
+- **WHEN** a Go function of a `.templ` file, or of a `.go` file, holds `State`, `LiveState` or a marker or declaration fed by one call
+- **THEN** generation fails only for a marker or a declaration of URL state, a snapshot or a storage signal in the `.templ` file (`internal/templgen` `TestArgumentsFromOneCall`)
+
+### Requirement: What the generator does with a mark it reads
+The generator SHALL take a line comment as `//templstack:page` or
+`//templstack:server` when the word stands directly after the colon and ends at
+white space: a template so marked is a page, and a page marked
+`//templstack:server`, with or without a reason, has no view in the generated
+code, which is public. A longer word SHALL be no mark. A comment that misspells
+a mark is judged by the rule of its spelling (capability `routing`, "A mark
+that would mark nothing is an error").
+
+#### Scenario: A page mark
+- **WHEN** a template is marked `//templstack:page`, also with a space or a tab and `root` after it, or `//templstack:pagex`
+- **THEN** the first ones are pages, whose read of live state is not warned of, and the last is not (`internal/templgen` `TestPageDirectiveSpelling`)
+
+#### Scenario: A server mark
+- **WHEN** a page is marked `//templstack:server`, also with a tab and a reason, or has the mark above its package clause, or is marked `//templstack:serverx`
+- **THEN** only the last gets a view in the generated code (`internal/templgen` `TestServerDirectiveSpelling`)

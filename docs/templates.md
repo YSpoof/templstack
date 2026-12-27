@@ -75,6 +75,13 @@ the prefix instead: `import
 `github.com/yspoof/templstack/rx/ref`; Go helpers that need a referenced form import it
 (`ref.BindRef(ctx, s)`).
 
+Write the arguments of a marker of `rx` or `on`, and of `State`, `LiveState`,
+`Query`, `QueryFlag`, `Snapshot` and the storage signals, in the call, where
+`templstack generate` reads them: one call that returns them all
+(`Derived(pair(ctx))`, `State(seeded(ctx))`, `Query(args(ctx))`) is refused:
+`State` and `LiveState` in a template's body, the others anywhere in a `.templ`
+file, its Go functions included. A `.go` file is not checked (`docs/reference.md`, "What stops").
+
 ## Shared field components
 
 A component that renders every field of a form, with its error, and the

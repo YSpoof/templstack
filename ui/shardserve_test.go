@@ -18,16 +18,7 @@ import (
 // postShardTo sends body to the shard name through handler, with the
 // headers the browser runtime sends; edit changes the request first.
 func postShardTo(handler http.Handler, name, body string, edit func(r *http.Request)) *httptest.ResponseRecorder {
-	r := httptest.NewRequest(http.MethodPost, shardPath+name, strings.NewReader(body))
-	r.Header.Set("Content-Type", "application/json")
-	r.Header.Set("X-Templstack-Request", "1")
-	r.Header.Set("Sec-Fetch-Site", "same-origin")
-	if edit != nil {
-		edit(r)
-	}
-	rw := httptest.NewRecorder()
-	handler.ServeHTTP(rw, r)
-	return rw
+	return postRuntime(handler, shardPath+name, body, edit)
 }
 
 // postShard is postShardTo through a handler with a protection of its own.

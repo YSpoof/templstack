@@ -5,11 +5,16 @@ package routes
 // an attached package, that of the directory that attaches it; and that of
 // the innermost directory at or above that one whose middleware guards
 // browser code, as package ui groups code (not marked publiccode), "" for
-// none. ok is false for a package that does not belong to the tree.
+// none. A package below a directory of the tree that the tree was not
+// given (a directory its walk skips, files of another system or behind a
+// build tag, a nested module) is served by the nearest directory above it
+// by path segments, as package ui finds its chain at run time (chainFor),
+// so its code is never taken for unguarded below a guard. ok is false for
+// a package that does not belong to the tree.
 func (o *Output) CodeGuard(importPath string) (served, guard string, ok bool) {
 	var d *dir
 	for _, x := range o.tree.dirs {
-		if x.ImportPath == importPath {
+		if Under(importPath, x.ImportPath) && (d == nil || len(x.ImportPath) > len(d.ImportPath)) {
 			d = x
 		}
 	}

@@ -1,0 +1,17 @@
+package public
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	kit "github.com/yspoof/templstack/internal/routes/testdata/fromtempl/skipguard/admin/_kit"
+)
+
+// Note is outside admin: its block that calls kit.Plain stays on the
+// server, or the markup of a package below admin's middleware would be
+// public.
+templ Note() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@kit.Plain("note")
+	}
+}

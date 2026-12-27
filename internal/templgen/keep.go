@@ -31,7 +31,7 @@ func (r *rewriter) keep(call *ast.CallExpr) (string, bool) {
 			r.errorAt(name.Pos(), "Keep cannot keep the attribute "+strconv.Quote(v)+": it keeps class, hidden, open, aria-* but aria-current, and data-* but the framework's (data-ts..., data-templstack...)")
 			return "", false
 		}
-		args = append(args, strconv.Quote(v))
+		args = append(args, r.text(name)) // not its value, which may depend on the build target
 	}
 	if !r.ctx(call) {
 		return "", false

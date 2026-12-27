@@ -182,8 +182,35 @@ so a package whose only file is for another system or behind a build tag
 directory whose name starts with `_` or `.`, and one of a nested module get no
 chain of their own. At run time, such a package takes the chain of the nearest
 registered package above it by path segments: `admin/audit` is behind
-`admin`'s, `administrators` beside `admin` is not. The generated code, for
-`golden/middleware`:
+`admin`'s, `administrators` beside `admin` is not. The generator counts it so
+too: a block or a view outside `admin`'s guard that renders a component of
+`admin/_kit` stops, as for any guarded package (`docs/structurebodies.md`), and
+its markup never reaches the public code.
+
+A route tree inside another's directory, which can stand only where the outer
+tree's walk does not go (`admin/_tool`, with an `app.templ` of its own), must
+repeat the guard. At run time only the nearest registered chain runs, and a
+tree's chains start at its own root: once a directory of the inner tree has
+middleware, what the packages at or below it create and their code modules never
+run `admin`'s, and the inner tree's pages and endpoints never do, with middleware
+of their own or without. So mark a function at the inner root that calls the
+outer guard:
+
+```go
+package tool // admin/_tool
+
+//templstack:middleware
+func Guard(next http.Handler) http.Handler { return admin.RequireAdmin(next) }
+```
+
+The generator, which decides only what a block or a view may copy, counts more:
+the middleware of every route tree rooted at or above a component's directory,
+within the module, not only the nearest tree's. A block or a view that one of
+them does not guard stays on the server when it calls the component, and so does
+any that calls it while one of those trees does not generate. That guards the
+markup, not a request.
+
+The generated code, for `golden/middleware`:
 
 ```go
 templstackPage(templstackMux, "GET /admin", templstackui.Behind(templstackM_admin, templstackui.Route(...)))
@@ -219,7 +246,49 @@ First(Second(next))`; `middleware Unguard is marked publiccode below
 middleware logRequests at app.go:8, which guards the code of every package
 below it: ...` (`testdata/errors/publiccode` too); a method, type parameters,
 an unexported name below the root and a detached directive as for the other
-directives.
+directives; and a mark with white space after its colon
+(`//templstack: middleware`), or, with at most one word after it, with white
+space after the slashes or before the colon (`// templstack:middleware`) or in a
+block comment (`docs/reference.md`, "Directives").
+
+A mark in a Go file that the generator does not read is an error too: a file
+its build leaves out (`//go:build production`, a system or an architecture in
+the name as in `guard_plan9.go`, `import "C"` with cgo off) or a symbolic link,
+also where no mark is read, as above a method or with a blank line below it.
+A build that compiles the file would serve the directory without the guard,
+since the handler was written without it: `middleware Guard is in
+guard_prod.go, which the generator does not read (//go:build production): ...`.
+The one exception is a pair: when a file of the same directory that the
+generator reads marks a function of the same name with the same words, as
+`guard_dev.go` beside `guard_prod.go`, the handler calls whichever the build
+compiles:
+
+```go
+// guard_prod.go
+//go:build production
+
+package admin
+
+//templstack:middleware
+func Guard(next http.Handler) http.Handler { return requireAdmin(next) }
+
+// guard_dev.go
+//go:build !production
+
+package admin
+
+//templstack:middleware
+func Guard(next http.Handler) http.Handler { return next }
+```
+
+The same words: `publiccode` in both or in neither, as one handler serves every
+build. The generator does not judge what the function does: a development guard
+that lets everyone through is accepted, so check which file your production
+build compiles. A `//templstack:attach` has no such pair: put it in a file every
+build includes (`docs/trees.md`). A `//templstack:server` above the package
+clause of a file that is not read is an error too, unless a file of the
+directory that is read has one there. Tests (`_test.go`) and files whose name
+starts with `_` or `.` may hold any mark.
 
 At start-up, `gen.Chain` panics when one program registers a package twice with
 other middleware: `ui: package P is registered twice with other middleware: two
@@ -250,6 +319,21 @@ package; an obfuscator told to rewrite only some packages below the root is not
 detected: do not rewrite names. A test binary names a root package `main` by
 its import path; the chain registered as `main` covers it there too, so a test
 of the root package exercises its guards.
+
+### Is the guard there?
+
+A misspelt mark that is no error of generation (above) is a comment, and the
+directory is served without the middleware, with no error, no warning and no
+line in `-explain`: `//templstack middleware` (no colon),
+`// Templstack:middleware` (another letter case), `// templstack:middleware` with
+two words or more after it. Look in the generated `routes_templstack.go`: the
+`templstackui.Chain(...)` (`PublicCodeChain` for `publiccode`) with the directory's
+import path names the function, as `templstackr_admin.RequireAdmin` above; a directory
+without one of its own has a `Chain` that names none, or no `Chain` at all when
+no directory above it has one either. A test that asks for a page of the
+directory as an anonymous visitor keeps it so (`docs/testingguards.md`); of a
+pair of guards the handler names only the function, so run that test with the
+build tags of the binary you deploy (`go test -tags production`).
 
 ### What a guard answers a navigation in place
 
@@ -351,6 +435,7 @@ from programs that served every name, and two trees on two listeners are in
 
 ### How often a middleware runs
 
-The runs of a root middleware per kind of request, `ui.OncePerRequest`, which
-requests reach a root middleware, and `ui.IsNavigation`, `ui.IsDataRequest`,
-`ui.IsViewNavigation` and `ui.IsPrefetch`: `docs/middlewareruns.md`.
+The runs of a root middleware per kind of request, `ui.OncePerRequest`, and
+`ui.IsNavigation`, `ui.IsDataRequest`, `ui.IsViewNavigation` and
+`ui.IsPrefetch`: `docs/middlewareruns.md`. Which requests reach a root
+middleware: `docs/securityanswers.md`, What stays yours.

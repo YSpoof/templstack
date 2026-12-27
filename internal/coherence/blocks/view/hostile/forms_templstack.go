@@ -14,6 +14,7 @@ func init() {
 		"github.com/yspoof/templstack/internal/coherence/blocks/view/hostile.Contexts":       "42ad2204",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view/hostile.Keys":           "77c89259",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view/hostile.Names":          "bc8f9001",
+		"github.com/yspoof/templstack/internal/coherence/blocks/view/hostile.Protos":         "daee838d",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view/hostile.RowsInChildren": "da76a6a7",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view/hostile.Static":         "47694323",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view/hostile.frame":          "d8772e4f",

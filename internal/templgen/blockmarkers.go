@@ -50,9 +50,15 @@ func (bb *blockBuilder) attributes(element string, attrs []parser.Attribute) {
 		switch a := a.(type) {
 		case *parser.AttributeComment:
 		case *parser.BoolConstantAttribute:
+			if !bb.constantName(a.Key, a.Range.From) {
+				return
+			}
 			bb.allow("element")
 			bb.literal(" " + html.EscapeString(a.Key.String()))
 		case *parser.ConstantAttribute:
+			if !bb.constantName(a.Key, a.Range.From) {
+				return
+			}
 			bb.allow("element")
 			value := a.Value
 			if strings.EqualFold(a.Key.String(), "class") {
@@ -64,8 +70,7 @@ func (bb *blockBuilder) attributes(element string, attrs []parser.Attribute) {
 			}
 			bb.literal(" " + html.EscapeString(a.Key.String()) + "=" + quote + value + quote)
 		case *parser.BoolExpressionAttribute:
-			if _, ok := a.Key.(parser.ConstantAttributeKey); !ok {
-				bb.fail(a.Range.From, stopKey)
+			if !bb.constantName(a.Key, a.Range.From) {
 				return
 			}
 			bb.allow("boolAttribute")
@@ -93,6 +98,16 @@ func (bb *blockBuilder) attributes(element string, attrs []parser.Attribute) {
 			bb.fail(bb.c.at, fmt.Sprintf("has an attribute %T", a))
 		}
 	}
+}
+
+// constantName reports whether key, of an attribute at at, is a constant
+// name; a computed one stops the builder.
+func (bb *blockBuilder) constantName(key parser.AttributeKey, at parser.Position) bool {
+	_, ok := key.(parser.ConstantAttributeKey)
+	if !ok {
+		bb.fail(at, stopKey)
+	}
+	return ok
 }
 
 // expressionAttribute writes name={ expr } of element.
@@ -248,6 +263,7 @@ func (bb *blockBuilder) marker(element string, m *nestedMarker, call *ast.CallEx
 		bb.write("b.effect(" + transpile.Quote(m.refs[0]) + ", " + transpile.Quote(m.refs[1]) + ", " + bb.captureList(m.js[0], pos) + ", " + bb.captureList(m.js[1], pos) + scoped + ")")
 	case keepKind:
 		bb.allow("effectKeep")
+		bb.everyTarget(args...)
 		names := make([]string, len(args))
 		for i, a := range args {
 			names[i] = constant.StringVal(bb.r.pkg.Info.Types[a].Value)
@@ -268,6 +284,7 @@ func (bb *blockBuilder) marker(element string, m *nestedMarker, call *ast.CallEx
 // marker's entries used so far.
 func (bb *blockBuilder) attrPart(element string, name, value ast.Expr, m *nestedMarker, k *int, pos token.Pos) {
 	bb.allow("valueMarker")
+	bb.everyTarget(name)
 	n := constant.StringVal(bb.r.pkg.Info.Types[name].Value)
 	// The rewrite refused a name templ writes in another context than the
 	// default and the URL one (attrProblem).
@@ -302,6 +319,7 @@ func (bb *blockBuilder) handlerText(m *nestedMarker, call *ast.CallExpr, at pars
 			bb.fail(at, eventStop(inner.Args[0]))
 			return ""
 		}
+		bb.eventTarget(inner.Args[0])
 		event, options = name, inner.Args[2:]
 	}
 	var texts []string
@@ -332,6 +350,7 @@ func (bb *blockBuilder) triggerText(m *nestedMarker, call *ast.CallExpr, at pars
 	name := triggers[m.m.form]
 	var texts []string
 	if name == "interval" { // on.Interval(d, f) takes no options
+		bb.everyTarget(call.Args[0])
 		ns, _ := constant.Int64Val(constant.ToInt(bb.r.pkg.Info.Types[call.Args[0]].Value))
 		ms, _ := render.IntervalText(time.Duration(ns))
 		texts = append(texts, "every:"+ms)
@@ -354,6 +373,7 @@ func (bb *blockBuilder) optionText(o ast.Expr, at parser.Position) string {
 	switch x := ast.Unparen(o).(type) {
 	case *ast.CallExpr:
 		id, _, _ := callee(nil, nil, x.Fun)
+		bb.everyTarget(x.Args...)
 		args := make([]string, len(x.Args))
 		for i, a := range x.Args {
 			v := info.Types[a].Value
@@ -389,6 +409,7 @@ func (bb *blockBuilder) optionText(o ast.Expr, at parser.Position) string {
 func (bb *blockBuilder) toggles(m *nestedMarker, call *ast.CallExpr) {
 	bb.allow("toggles")
 	args := call.Args
+	bb.everyTarget(args[0])
 	static := constant.StringVal(bb.r.pkg.Info.Types[args[0]].Value)
 	fn, first := "b.classes(", ""
 	if m.m.kind == classKind {
@@ -401,6 +422,7 @@ func (bb *blockBuilder) toggles(m *nestedMarker, call *ast.CallExpr) {
 	k := 0
 	var parts []string
 	for i := 1; i+1 < len(args); i += 2 {
+		bb.everyTarget(args[i])
 		name := transpile.Quote(constant.StringVal(bb.r.pkg.Info.Types[args[i]].Value))
 		js, ok := bb.translate(args[i+1])
 		switch {
@@ -443,28 +465,47 @@ func (bb *blockBuilder) bind(m *nestedMarker, call *ast.CallExpr, at parser.Posi
 		bb.fail(at, fmt.Sprintf(stopMarker, id.Name))
 		return
 	}
-	option := ""
-	if len(options) == 1 {
-		option = bb.bindOption(options[0], at)
-	}
+	option := bb.bindOption(options, at)
 	s, _ := bb.js(args[0], false)
 	bb.write("b.bind(" + transpile.Quote(form) + ", " + s + ", " + radio + ", " + transpile.Quote(option) + ")")
 }
 
-// bindOption returns the text of Lazy or Debounce(d), d a constant.
-func (bb *blockBuilder) bindOption(o ast.Expr, at parser.Position) string {
-	if call, ok := ast.Unparen(o).(*ast.CallExpr); ok && len(call.Args) == 1 {
-		if v := bb.r.pkg.Info.Types[call.Args[0]].Value; v != nil {
-			ns, _ := constant.Int64Val(constant.ToInt(v))
-			return rx.Debounce(time.Duration(ns)).String()
-		}
-	} else if rxCall(bb.r.pkg.Info, o) == "" {
-		if id, ok := ast.Unparen(o).(*ast.SelectorExpr); ok && id.Sel.Name == "Lazy" || isIdent(o, "Lazy") {
-			return rx.Lazy.String()
-		}
+// bindOption returns the text of the option of a binding among options, the
+// arguments after its signal or its field: "" for none. One the generator
+// cannot read (bindOptionText) stops the builder: the server writes the text
+// of whatever value the expression gives at render.
+func (bb *blockBuilder) bindOption(options []ast.Expr, at parser.Position) string {
+	if len(options) == 0 {
+		return ""
+	}
+	if text, ok := bindOptionText(bb.r.pkg.Info, options[0]); ok && len(options) == 1 {
+		bb.everyTarget(options[0])
+		return text
 	}
 	bb.fail(at, fmt.Sprintf(stopMarker, "a binding option the browser cannot write"))
 	return ""
+}
+
+// bindOptionText returns the text of the option o of a binding, that of
+// rx.Lazy, of rx.Debounce(d), d a constant, or of rx.BindOption{}; false for
+// any other expression, whose value only the server knows.
+func bindOptionText(info *types.Info, o ast.Expr) (string, bool) {
+	switch x := ast.Unparen(o).(type) {
+	case *ast.CallExpr:
+		if rxCall(info, x) == "Debounce" && len(x.Args) == 1 {
+			if v := info.Types[x.Args[0]].Value; v != nil {
+				ns, _ := constant.Int64Val(constant.ToInt(v))
+				return rx.Debounce(time.Duration(ns)).String(), true
+			}
+		}
+	case *ast.CompositeLit:
+		return "", isRxNamed(info.TypeOf(x), "BindOption")
+	default:
+		if v, ok := info.Uses[nameIn(o)].(*types.Var); ok && v.Pkg() != nil && v.Pkg().Path() == rxPath && v.Parent() == v.Pkg().Scope() && v.Name() == "Lazy" {
+			return rx.Lazy.String(), true
+		}
+	}
+	return "", false
 }
 
 func isIdent(e ast.Expr, name string) bool {

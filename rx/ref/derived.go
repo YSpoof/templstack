@@ -11,7 +11,7 @@ import (
 // translated expression that computes the value in the browser, and
 // captures are that expression's captures, in its parameter order, a form
 // among them converted as every marker converts it (payloadCaptures). It
-// panics on a capture of another render: the derived entry would carry its
+// panics on a capture foreign refuses: the derived entry would carry its
 // identity, nested where the markers' own check does not look.
 func DerivedRef[T any](ctx context.Context, ref string, value T, captures ...any) rx.Computed[T] {
 	if err := scriptServed(ctx, ref); err != nil {

@@ -7,7 +7,7 @@
 import { documentOf } from "./appEvents.js";
 import { get } from "./dom.js";
 import { addressForms } from "./formMarker.js";
-import { effect, sameValue as sameContent, settled, untracked } from "./reactive.js";
+import { effect, sameValue, settled, untracked } from "./reactive.js";
 import { reportSkipped } from "./signalTable.js";
 import { queryText, queryValueBytes, readFlag, readQuery, valueText, writeFlag, writeQuery } from "./urlQuery.js";
 import { writer } from "./writer.js";
@@ -34,12 +34,15 @@ export const bindingKinds = ["q", "s"];
 /**
  * registries holds, per document, the bindings of the page on screen: per
  * kind one key space, key -> { signal, typeText, flag, render, initial,
- * shared, decls, stop, by }, by the field that wrote URL state last or null
- * (writer.js); per signal its one binding, "KIND KEY"; the
- * pending write's timer; the driver's replaceAddress (setAddressWriter); what
- * takes the moves (setMover);
- * the keys reported once; the address the document had before any write
- * (firstAddress).
+ * initialText, shared, decls, stop, by }, by the field that wrote URL state
+ * last or null (writer.js); per signal its one binding, "KIND KEY"; the
+ * driver's replaceAddress (setAddressWriter); what takes the moves
+ * (setMover); the keys reported once; the address the document had before
+ * any write (firstAddress). Of the write back: the pending write's timer,
+ * when the change it waits for was made (changed) and when the one the last
+ * write wrote was (writtenChange), when the last write was made
+ * (lastWrite), whether writes are held back (paused) and whether a change
+ * was made meanwhile (missed).
  */
 const registries = new WeakMap();
 
@@ -152,7 +155,7 @@ export const bindSignal = (s, binding, ctx) => {
       // entry differs, its bindings write on their first run (wire.js
       // readsKept).
       if (kind === "q") put(entry.signal, untracked(() => s.value()));
-      else if (!sameValue(s, entry.signal)) ctx.redeclaration?.kept.add(entry.signal);
+      else if (!sameSettled(s, entry.signal)) ctx.redeclaration?.kept.add(entry.signal);
     }
     registry.bound.set(s, name);
     entry.decls.add(decl);
@@ -184,7 +187,7 @@ const watchWrites = (registry, key, entry, s) => {
     const { typing, ...by } = writer();
     const moves = typing === null && entry.render && registry.keys.q.get(key) === entry;
     if (moves && registry.mover?.({ key, entry, signals: new Set([entry.signal, s]), next, ...by }) === true) return;
-    if (!sameContent(untracked(() => settled(s)), next)) entry.by = typing;
+    if (!sameValue(untracked(() => settled(s)), next)) entry.by = typing;
     set(next);
   };
 };
@@ -208,9 +211,10 @@ export const settledOf = (e) => untracked(() => settled(e.signal));
 export const writtenBy = (document, key) => stateSignals(document, "q").get(key)?.by ?? null;
 
 /**
- * sameValue reports whether signals a and b, of one type, hold equal values.
+ * sameSettled reports whether signals a and b, of one type, hold equal
+ * settled values.
  */
-export const sameValue = (a, b) => {
+export const sameSettled = (a, b) => {
   const { type } = signalInfo.get(a);
   return sameEncoded(encodeValue(type, untracked(() => settled(a))), encodeValue(type, untracked(() => settled(b))));
 };
@@ -272,7 +276,7 @@ export const bindTableKeys = (ctx, region = false) => {
  * navigation may change without a render: those whose every read the
  * browser follows. A render key names the page as a path parameter does.
  */
-export const stateKeys = (document) => [...(registries.get(document)?.keys.q ?? [])].filter(([, e]) => !e.render).map(([key]) => key);
+export const stateKeys = (document) => [...stateSignals(document, "q")].filter(([, e]) => !e.render).map(([key]) => key);
 
 /**
  * valueAt returns the value of URL state key, bound by entry e, at url: its
@@ -301,7 +305,7 @@ const sameText = ({ typeText }, a, b) => valueText(typeText, a) === valueText(ty
  * (valueAt).
  */
 export const applyUrl = (document, url) => {
-  for (const [key, e] of registries.get(document)?.keys.q ?? []) put(e.signal, valueAt(url, key, e));
+  for (const [key, e] of stateSignals(document, "q")) put(e.signal, valueAt(url, key, e));
 };
 
 /**
@@ -329,7 +333,7 @@ export const noteLive = (document, url, move) => {
 export const restoreLive = (document, live) => {
   for (const { kind, key, value, by, e: was } of live) {
     const e = stateSignals(document, kind).get(key);
-    if (e?.typeText !== was.typeText || (kind === "s" && !sameContent(e.initial, was.initial))) continue;
+    if (e?.typeText !== was.typeText || (kind === "s" && !sameValue(e.initial, was.initial))) continue;
     put(e.signal, value);
     e.by = by;
   }
@@ -469,6 +473,7 @@ export const dropWrites = (document) => {
 
 /**
  * stateSignals returns the bindings of kind ("q" URL state, "s" snapshots)
- * of the page on screen: key -> { signal, typeText, flag, initial }.
+ * of the page on screen, key -> its entry (registries); none for a
+ * document without bindings, for which it makes no registry.
  */
 export const stateSignals = (document, kind) => registries.get(document)?.keys[kind] ?? new Map();

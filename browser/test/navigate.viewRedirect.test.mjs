@@ -11,7 +11,7 @@
 // page its GET navigation gives, which the runtime shows in place.
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { maxRedirects } from "../navigatePage.js";
+import { maxRedirects } from "../navigateFetch.js";
 import { settle, setup, text } from "./navigateViewFake.mjs";
 
 // The runtime reports a navigation it hands to the document or refuses.

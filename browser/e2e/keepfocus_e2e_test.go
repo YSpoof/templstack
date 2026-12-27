@@ -3,109 +3,55 @@
 package e2e_test
 
 import (
-	"bufio"
-	"bytes"
-	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"os"
-	"os/exec"
-	"strings"
-	"sync"
+	"errors"
 	"testing"
 	"time"
 
+	"github.com/yspoof/templstack/browser/e2e/uncaught"
+	"github.com/yspoof/templstack/internal/chrometest"
 	"github.com/yspoof/templstack/ui/gen"
 )
 
-// cdp is a small client of the Chrome DevTools Protocol over
-// --remote-debugging-pipe: JSON messages, each ended by a NUL byte, written
-// to Chrome's file descriptor 3 and read from its descriptor 4. It is here
-// for what --dump-dom cannot do: a Tab key press the browser trusts.
+// cdp is a page of headless Chrome, attached over the DevTools Protocol
+// (internal/chrometest). It is here for what --dump-dom cannot do: a Tab
+// key press the browser trusts.
 type cdp struct {
 	t       *testing.T
-	in      *os.File
-	out     *bufio.Reader
-	next    int
+	pipe    *chrometest.Pipe
 	session string
 	// network holds Chrome's requests once watchNetwork turned them on.
 	network *networkLog
 }
 
-// call sends method with params, in the attached session when there is one,
-// and returns its result; other answers are skipped, and so are events but
-// the Network events watchNetwork asked for. An error answer fails the test.
+// call sends method with params in the page's session and returns its
+// result. An error answer fails the test.
 func (c *cdp) call(method string, params map[string]any) jsontext.Value {
 	c.t.Helper()
-	result, refused := c.ask(method, params)
-	if refused != "" {
-		c.t.Fatalf("%s: %s", method, refused)
-	}
-	return result
+	return c.pipe.Call(c.t, c.session, method, params)
 }
 
 // ask is call that returns the message of an error answer instead of
 // failing the test.
 func (c *cdp) ask(method string, params map[string]any) (result jsontext.Value, refused string) {
 	c.t.Helper()
-	c.next++
-	message := map[string]any{"id": c.next, "method": method, "params": params}
-	if c.session != "" {
-		message["sessionId"] = c.session
-	}
-	data, err := json.Marshal(message)
-	if err != nil {
-		c.t.Fatal(err)
-	}
-	if _, err := c.in.Write(append(data, 0)); err != nil {
+	result, err := c.pipe.Ask(c.session, method, params)
+	var message chrometest.Refused
+	switch {
+	case errors.As(err, &message):
+		return nil, string(message)
+	case err != nil:
 		c.t.Fatalf("%s: %v", method, err)
 	}
-	for {
-		line, err := c.out.ReadBytes(0)
-		if err != nil {
-			c.t.Fatalf("%s: %v", method, err)
-		}
-		var answer struct {
-			ID     int            `json:"id"`
-			Result jsontext.Value `json:"result"`
-			Error  *struct {
-				Message string `json:"message"`
-			} `json:"error"`
-			Method string         `json:"method"`
-			Params jsontext.Value `json:"params"`
-		}
-		if err := json.Unmarshal(bytes.TrimSuffix(line, []byte{0}), &answer); err != nil {
-			c.t.Fatalf("%s: %v", method, err)
-		}
-		if c.network != nil && strings.HasPrefix(answer.Method, "Network.") {
-			c.network.note(answer.Method, answer.Params)
-		}
-		if answer.ID != c.next {
-			continue
-		}
-		if answer.Error != nil {
-			return nil, answer.Error.Message
-		}
-		return answer.Result, ""
-	}
+	return result, ""
 }
 
 // evaluate runs expression in the page, awaiting a promise, and returns its
 // value as text.
 func (c *cdp) evaluate(expression string) string {
 	c.t.Helper()
-	var result struct {
-		Result struct {
-			Value any `json:"value"`
-		} `json:"result"`
-		ExceptionDetails any `json:"exceptionDetails"`
-	}
-	raw := c.call("Runtime.evaluate", map[string]any{"expression": expression, "awaitPromise": true, "returnByValue": true})
-	if err := json.Unmarshal(raw, &result); err != nil || result.ExceptionDetails != nil {
-		c.t.Fatalf("evaluate %s: %v %v", expression, err, result.ExceptionDetails)
-	}
-	text, _ := json.Marshal(result.Result.Value)
-	return string(text)
+	return c.pipe.Evaluate(c.t, c.session, expression)
 }
 
 // openPage loads url in headless Chrome, attached over the DevTools
@@ -160,62 +106,24 @@ func (c *cdp) ready() bool {
 
 // loadPage starts headless Chrome, ended after limit, attached over the
 // DevTools Protocol, and has it load url, without waiting for the runtime.
-func loadPage(t *testing.T, url string, limit time.Duration) (c *cdp, stop func()) {
-	profile, err := os.MkdirTemp("../testdata", "tmp")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.RemoveAll(profile) })
-	toChrome, in, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	out, fromChrome, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), limit)
-	t.Cleanup(cancel)
-	command := exec.CommandContext(ctx, chrome(t),
-		"--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions", "--mute-audio",
-		"--disable-dev-shm-usage", "--no-sandbox", "--user-data-dir="+profile,
-		"--enable-logging=stderr", "--v=0", "--remote-debugging-pipe", "about:blank")
-	command.ExtraFiles = []*os.File{toChrome, fromChrome} // descriptors 3 and 4
-	command.Stderr = chromeLog(t)
-	if err := command.Start(); err != nil {
-		t.Fatal(err)
-	}
-	toChrome.Close()
-	fromChrome.Close()
-	stop = sync.OnceFunc(func() {
-		in.Close() // Chrome exits when its pipe closes
-		command.Wait()
-	})
-	t.Cleanup(stop)
-	c = &cdp{t: t, in: in, out: bufio.NewReader(out)}
-	var targets struct {
-		TargetInfos []struct {
-			TargetID string `json:"targetId"`
-			Type     string `json:"type"`
-		} `json:"targetInfos"`
-	}
-	if err := json.Unmarshal(c.call("Target.getTargets", map[string]any{}), &targets); err != nil {
-		t.Fatal(err)
-	}
-	for _, target := range targets.TargetInfos {
-		if target.Type == "page" {
-			var attached struct {
-				SessionID string `json:"sessionId"`
-			}
-			json.Unmarshal(c.call("Target.attachToTarget", map[string]any{"targetId": target.TargetID, "flatten": true}), &attached)
-			c.session = attached.SessionID
-			break
+// Before stop ends Chrome it fails the test for an uncaught error of any of
+// the page's documents that the test does not expect (uncaught.Expect).
+func loadPage(t *testing.T, url string, limit time.Duration, flags ...string) (c *cdp, stop func()) {
+	pipe, end := chrometest.Start(t, limit, chromeLog(t), append(flags, "--enable-logging=stderr", "--v=0")...)
+	c = &cdp{t: t, pipe: pipe, session: pipe.Page(t)}
+	stopped := false
+	stop = func() {
+		t.Helper()
+		if stopped {
+			return
 		}
+		stopped = true
+		defer end()
+		uncaught.CheckPage(t, c.pipe, c.session)
 	}
-	if c.session == "" {
-		t.Fatal("no page to attach to")
-	}
+	t.Cleanup(stop)
 	c.watchNetwork()
+	uncaught.Record(t, c.pipe, c.session)
 	c.call("Page.navigate", map[string]any{"url": url})
 	return c, stop
 }

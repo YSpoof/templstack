@@ -1,13 +1,14 @@
 // Package rx is the vocabulary of templ files: signals (State, LiveState,
 // Query, QueryFlag, Snapshot, LocalStorage, SessionStorage, Memory), the
-// handles of storage signals a package declares once (StoredHandle), derived
-// values, the markers for reactive text and attributes (Text, Attr, Attrs,
-// Class, Style), the two-way bindings (Bind, BindAt, BindField, BindGroup),
-// Effect, element references (Ref, ElementByID), Keep, ConfirmLeave and
-// Join, the helpers a reactive expression calls (If, Format, Append, With,
-// Without, ParseInt, ParseDecimal, Dispatch) and the Event a handler
-// receives. It is made to be imported with a dot, so that templates read
-// without a prefix:
+// handles of those a package declares once for several templates
+// (QueryHandle, SnapshotHandle, StoredHandle), derived values, the markers
+// for reactive text and attributes (Text, Attr, Attrs, Class, Style), the
+// two-way bindings (Bind, BindAt, BindField, BindGroup, and OptionValue for
+// the options of a bound select), Effect, element references (Ref,
+// ElementByID), Keep, ConfirmLeave and Join, the helpers a reactive
+// expression calls (If, Format, Append, With, Without, ParseInt,
+// ParseDecimal, Dispatch, DetailOf) and the Event a handler receives. It is
+// made to be imported with a dot, so that templates read without a prefix:
 //
 //	import (
 //		"github.com/yspoof/templstack/on"
@@ -32,7 +33,6 @@ import (
 	"reflect"
 
 	"github.com/yspoof/templstack/internal/render"
-	"github.com/yspoof/templstack/rx/internal/link"
 )
 
 func init() {
@@ -53,12 +53,6 @@ func init() {
 	}
 	render.NewEvent = func(value string, checked bool, key string) any {
 		return Event{value: value, checked: checked, key: key}
-	}
-	link.Owner = func(c any) (*render.Context, bool) {
-		if o, ok := c.(owned); ok {
-			return o.owner(), true
-		}
-		return nil, false
 	}
 }
 
@@ -196,8 +190,8 @@ type signalCapture interface {
 	capture() (id render.ID, value any)
 }
 
-// owned is implemented by Signal and Computed: owner is the render that
-// created it.
+// owned is implemented by Signal, Computed and ElementRef: owner is the
+// render that created it (render.OwnerOf), nil for an ElementByID.
 type owned interface {
 	owner() *render.Context
 }

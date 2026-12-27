@@ -127,7 +127,7 @@ func answered(ctx context.Context) bool {
 // answer alike; h, the answer's header, gets refusesPage's Vary.
 func answersPage(h http.Header, r *http.Request) bool {
 	if IsDataRequest(r) {
-		return navigates(r) && r.Header.Values(frameHeader) != nil
+		return viewNavigationShaped(r)
 	}
 	return isGetOrHead(r) && !refusesPage(h, r)
 }

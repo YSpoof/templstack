@@ -1,6 +1,7 @@
 package blocks_test
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -67,12 +68,7 @@ func checkEdges(t *testing.T, e edges, cases []edgeCase) []string {
 	results := runNode(t, plan)
 	for i, r := range plan {
 		c1 := cases[owner[i]]
-		switch got := results[i]; {
-		case got.Error != "":
-			t.Errorf("%q again %v: the block failed in the browser: %s", c1.body, c1.again, got.Error)
-		case normalized(got.HTML) != normalized(r.Body):
-			t.Errorf("%q again %v:\nserver  %q\nbrowser %q", c1.body, c1.again, normalized(r.Body), normalized(got.HTML))
-		}
+		sameAsServer(t, fmt.Sprintf("%q again %v", c1.body, c1.again), r, results[i], false)
 	}
 	for i, page := range pages {
 		c1 := cases[i]

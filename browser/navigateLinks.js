@@ -4,7 +4,7 @@
 // navigateRules.js have it followed in place, and the scroll to a fragment.
 
 import { call, get, getAttribute, has, hasAttribute, parseUrl } from "./dom.js";
-import { closestAcross, preloadOf, targetOf } from "./prefetch.js";
+import { closestAcross, linkSelector, preloadOf, targetOf } from "./prefetch.js";
 import { checkDestination, differsOnlyInFragment, followsInPlace, fragmentId, matchesPage, shouldHandle } from "./navigateRules.js";
 
 export const reloadAttribute = "data-templstack-reload";
@@ -31,8 +31,8 @@ export const createLinks = (document, pages) => {
 
   /**
    * linkOf returns the link an event happened in, as the plain object
-   * followsInPlace takes, or null. Links are a and area elements with href,
-   * also a elements inside SVG. target is where the lookup starts: an
+   * followsInPlace takes, or null (prefetch.js linkSelector tells a link).
+   * target is where the lookup starts: an
    * element, or for an event the link of its composed path (prefetch.js
    * targetOf). The link and the attributes on its ancestors are looked for
    * on the target's own ancestors, from a shadow root on through its host
@@ -41,7 +41,7 @@ export const createLinks = (document, pages) => {
    */
   const linkOf = (target) => {
     if (target === null || typeof target !== "object" || !has(target, "closest")) return null;
-    const element = closestAcross(target, "a[href], area[href]");
+    const element = closestAcross(target, linkSelector);
     if (!element) return null;
     const href = parseUrl(getAttribute(element, "href"), get(document, "baseURI"))?.href ?? "";
     return {
@@ -63,14 +63,16 @@ export const createLinks = (document, pages) => {
 
   // linkAt returns the link event, a click, happened in (linkOf).
   const linkAt = (event) => linkOf(targetOf(event));
+  // isActive reports whether the runtime has its build and the page list.
+  const isActive = () => Array.isArray(pages());
   const follows = (link) => followsInPlace(link, location, pages());
   /**
    * traverses reports whether a back or forward to url is shown in place:
-   * the runtime has its build and the page list (pages() is set only then),
-   * and url is a page of this origin in it. Other entries (those the
+   * the runtime has its build and the page list (isActive), and url is a
+   * page of this origin in it. Other entries (those the
    * application made with pushState, say) stay with the browser.
    */
-  const traverses = (url) => Array.isArray(pages()) && url.origin === location.origin && matchesPage(url.pathname, pages());
+  const traverses = (url) => isActive() && url.origin === location.origin && matchesPage(url.pathname, pages());
   const handles = (event, link) => shouldHandle(event, link, location, pages());
 
   /**
@@ -92,8 +94,6 @@ export const createLinks = (document, pages) => {
     call(element, "scrollIntoView");
     return true;
   };
-
-  const isActive = () => Array.isArray(pages());
 
   return { linkOf, linkAt, follows, handles, traverses, route, isActive, scrollToFragment };
 };

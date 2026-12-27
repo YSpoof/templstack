@@ -1,7 +1,6 @@
 package uitest
 
 import (
-	"net/http"
 	"reflect"
 	"slices"
 
@@ -72,15 +71,5 @@ func (c *Client) ResourceByName(name string, args ...any) *Answer {
 	if err != nil {
 		c.t.Fatalf("uitest.ResourceByName: %v", err)
 	}
-	a := c.send(http.MethodPost, path, link.CallRequest, "", body)
-	a.typ = list[i].result
-	item, status, err := link.ReadResourceItem(a.Status, a.Header, []byte(a.Body))
-	if err != nil {
-		c.t.Fatalf("uitest.ResourceByName: %v", err)
-	}
-	if status != 0 {
-		a.Status = status
-	}
-	a.item = item
-	return a
+	return c.readResource("uitest.ResourceByName", path, body, list[i].result)
 }

@@ -1,7 +1,6 @@
 package templgen
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -14,11 +13,7 @@ import (
 func TestRegistryClash(t *testing.T) {
 	_, _, err := NewRun().Package("testdata/registryclash")
 	list, _ := err.(ErrorList)
-	var got []string
-	for _, e := range list {
-		e.File = filepath.Base(e.File)
-		got = append(got, e.Error())
-	}
+	got := baseNames(list)
 	const dir = "internal/templgen/testdata/registryclash/"
 	want := []string{
 		"data.go:14:30: resource \"room.offer\" has the name of the procedure at " + dir + "data.go:11:25: procedure, stream and resource names are unique in a program, which panics at start otherwise; rename one",

@@ -30,5 +30,12 @@ func (c *Client) DirectHook(page string, form any, hook string, body any) *Answe
 	if err != nil {
 		c.t.Fatalf("uitest.DirectHook: the body: %v", err)
 	}
-	return c.send(http.MethodPost, target+"&_upload="+hook, link.CallRequest, "application/json", payload)
+	return c.sendHook(target, hook, payload)
+}
+
+// sendHook sends the hook word of the form at target with payload, its
+// JSON body, as the runtime does.
+func (c *Client) sendHook(target, word string, payload []byte) *Answer {
+	c.t.Helper()
+	return c.send(http.MethodPost, target+"&_upload="+word, link.CallRequest, "application/json", payload)
 }

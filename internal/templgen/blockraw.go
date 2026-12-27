@@ -32,6 +32,9 @@ func (bb *blockBuilder) raw(call *ast.CallExpr, at parser.Position) {
 		bb.fail(at, stopRawErrors)
 		return
 	}
+	if declaresShadowRoot(bb.r.knownHTML(call.Args[0])) {
+		bb.fail(at, stopShadowRoot)
+	}
 	if bb.stop != nil {
 		return
 	}

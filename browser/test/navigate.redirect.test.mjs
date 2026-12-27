@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import * as $ from "../expr.js";
-import { maxRedirects } from "../navigatePage.js";
+import { maxRedirects } from "../navigateFetch.js";
 import { hover, origin, paths, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { link, setup as setupApi } from "./navigateApiFake.mjs";
 

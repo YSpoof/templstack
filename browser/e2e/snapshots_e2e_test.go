@@ -55,17 +55,11 @@ func TestSnapshotsInTheBrowser(t *testing.T) {
 	for _, driver := range []string{"api", "history"} {
 		t.Run(driver, func(t *testing.T) {
 			mux := http.NewServeMux()
-			script := func(body string) http.HandlerFunc {
-				return func(w http.ResponseWriter, r *http.Request) {
-					w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-					w.Write([]byte(body))
-				}
-			}
 			mux.Handle(ui.AssetsPath, ui.Assets())
-			mux.Handle(ui.AssetsPath+"pages.js", script(`export default ["/draft","/other"];`))
-			mux.Handle("/e2e/recorder.js", script(recorder))
-			mux.Handle("/e2e/driver.js", script(snapshotsDriver))
-			mux.Handle("/e2e/hide.js", script(hideNavigationAPI))
+			mux.Handle(ui.AssetsPath+"pages.js", jsScript(`export default ["/draft","/other"];`))
+			mux.Handle("/e2e/recorder.js", jsScript(recorder))
+			mux.Handle("/e2e/driver.js", jsScript(snapshotsDriver))
+			mux.Handle("/e2e/hide.js", jsScript(hideNavigationAPI))
 			// After /e2e/hold, the next fetch of /other in place waits until
 			// the browser aborts it, or 5 seconds: held says how it ended.
 			var hold atomic.Bool

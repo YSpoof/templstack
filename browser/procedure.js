@@ -163,7 +163,7 @@ export const keepaliveTake = (text) => {
  * sent and never sent again: a request that failed may have reached the
  * server. Keepalive requests of other scripts share the budget, so the
  * browser may still refuse one: the call fails then. ride(room), when given, starts the rides of the call's declared
- * shards and resources within room bytes (shardRefresh.js, resource.js):
+ * shards and resources within room bytes (shardRefresh.js, resourceRides.js):
  * { rides, reads }. They go in the body, and the answer returns them with
  * its entries and items, or the shards' are released when the call fails.
  * limit is the call's time limit (policy.js withTimeLimit).

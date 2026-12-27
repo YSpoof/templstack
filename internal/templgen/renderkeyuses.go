@@ -183,7 +183,7 @@ func (p *implicitPass) read(v *signalVar, text string, n ast.Node, where string)
 func (p *implicitPass) pass(v *signalVar, call *ast.CallExpr, i int) {
 	fun, _, _ := genericFun(call.Fun)
 	if sel, ok := ast.Unparen(fun).(*ast.SelectorExpr); ok {
-		if s := p.info.Selections[sel]; s != nil && isNamed(s.Recv(), uiPath, "Shard0", "Shard1", "Shard2", "Shard3") {
+		if s := p.info.Selections[sel]; s != nil && isShard(s.Recv()) {
 			v.framed = true
 			return
 		}

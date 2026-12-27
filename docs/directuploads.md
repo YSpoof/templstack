@@ -218,11 +218,15 @@ a stored file field through it, so show the current file from a resource.
 ## The hooks on the wire
 
 `POST <the page's URL>?_form=NAME(&_key=K)&_upload=begin|sign|complete|abort`
-with a JSON body: the form's own address, behind the checks of a submission
-(cross-site and cross-origin 403, another build 412, an unknown form 404),
-then `X-Templstack-Request: 1` (403), `application/json` (415), at most
-1 MiB (413), then the page's middleware and its page function (404), then
-strict decoding (400 for an unknown member). A form without `Direct` is 404.
+with a JSON body: the form's own address. The checks that read no
+declaration come first, for any name (cross-site and cross-origin 403,
+another build 412, a malformed `_key` or an `_upload` that is not one of the
+four hooks 400, `X-Templstack-Request: 1` 403, `application/json` 415);
+then the name (404 for an unknown form, a form without `Direct`, or one the
+page's middleware does not cover, as for a submission), so a malformed hook
+request tells no form's name; then the page's middleware and its page
+function (404), then the body, bounded at 1 MiB from the checks on (413),
+decoded strictly (400 for an unknown member).
 `begin` answers 400, before `Begin`, for a field that is no stored file
 field, an empty name or one with `/` or NUL, a type over 255 bytes or not
 printable ASCII, and a size outside 0 to 2⁵³−1: no browser sends those for

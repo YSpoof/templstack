@@ -21,12 +21,12 @@ func TestAgainShowsAFieldSentAtItsZeroValue(t *testing.T) {
 	withOutcomeSpec[input](t)
 	o := &FormOutcome{Name: "f", Input: reflect.ValueOf(input{Plan: "pro"}), Errors: map[string]string{}, Sent: map[string]bool{"Yes": true, "Count": true, "Plan": true}}
 	for path, want := range map[string]string{"Yes": "false", "Count": "0", "Plan": "pro"} {
-		if text, ok := o.FieldSent(path); !ok || text != want {
-			t.Errorf("FieldSent(%s): %q %v, want %q", path, text, ok, want)
+		if texts := o.FieldTexts(path); !slices.Equal(texts, []string{want}) {
+			t.Errorf("FieldTexts(%s): %q, want %q", path, texts, want)
 		}
 	}
-	if text, ok := o.FieldSent("Other"); ok || text != "" {
-		t.Errorf("FieldSent(Other), not sent: %q %v", text, ok)
+	if texts := o.FieldTexts("Other"); len(texts) != 0 {
+		t.Errorf("FieldTexts(Other), not sent: %q", texts)
 	}
 	if got := o.FieldText("Count"); got != "0" {
 		t.Errorf("FieldText(Count): %q", got)
@@ -58,16 +58,16 @@ func TestAgainShowsAPointerField(t *testing.T) {
 	no, zero := false, 0
 	o := &FormOutcome{Name: "f", Input: reflect.ValueOf(input{No: &no, Count: &zero}), Errors: map[string]string{}, Sent: map[string]bool{"Yes": true}}
 	for path, want := range map[string]string{"No": "false", "Count": "0"} {
-		if text, ok := o.FieldSent(path); !ok || text != want {
-			t.Errorf("FieldSent(%s): %q %v, want %q", path, text, ok, want)
+		if texts := o.FieldTexts(path); !slices.Equal(texts, []string{want}) {
+			t.Errorf("FieldTexts(%s): %q, want %q", path, texts, want)
 		}
 		if got := o.FieldText(path); got != want {
 			t.Errorf("FieldText(%s): %q, want %q", path, got, want)
 		}
 	}
 	for _, path := range []string{"Yes", "Unset"} {
-		if text, ok := o.FieldSent(path); ok || text != "" || o.FieldText(path) != "" || o.FieldChecked(path, "false") || o.FieldChecked(path, "true") {
-			t.Errorf("%s, nil: %q %v, text %q", path, text, ok, o.FieldText(path))
+		if texts := o.FieldTexts(path); len(texts) != 0 || o.FieldText(path) != "" || o.FieldChecked(path, "false") || o.FieldChecked(path, "true") {
+			t.Errorf("%s, nil: %q, text %q", path, texts, o.FieldText(path))
 		}
 	}
 	if !o.FieldChecked("No", "false") || o.FieldChecked("No", "true") || !o.FieldChecked("Count", "0") {

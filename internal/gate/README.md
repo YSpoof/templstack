@@ -64,7 +64,8 @@ alone: `scripts/capped.sh nice -n 19 go test -run '^$' -bench . -benchmem ./inte
 ## Gates
 
 - The data answer at least 2x smaller in gzip than the navigation answer on
-  `/rows/500`.
+  `/rows/500`. `TestByteGate` holds this one on every run; the two of time
+  below are read from the report, which no run of the tests checks.
 - Server CPU per navigation at least 2x lower (`BenchmarkData` against
   `BenchmarkNavigate`).
 - An uncached navigation no slower.

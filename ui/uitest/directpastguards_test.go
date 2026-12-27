@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/yspoof/templstack/ui/internal/link"
 	"github.com/yspoof/templstack/ui/uitest/internal/ownedup"
 )
 
@@ -25,8 +24,7 @@ func asUp(name string) func(http.Handler) http.Handler {
 // runtime does, whatever the answer is.
 func hookTo(c *Client, word string, body any) *Answer {
 	c.t.Helper()
-	payload, _ := json.Marshal(body)
-	return c.send(http.MethodPost, "/?_form=ownedup.upload&_upload="+word, link.CallRequest, "application/json", payload)
+	return c.DirectHook("/", ownedup.Upload, word, body)
 }
 
 // begin sends the begin hook for the file name of size bytes.

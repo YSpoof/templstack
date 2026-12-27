@@ -22,6 +22,7 @@ import (
 
 	"github.com/a-h/templ"
 
+	"github.com/yspoof/templstack/browser/e2e/uncaught"
 	"github.com/yspoof/templstack/ui"
 )
 
@@ -118,14 +119,6 @@ func runtimeDirMux(edit func(r *http.Request, page string) string) *http.ServeMu
 	return mux
 }
 
-// jsScript answers with a JavaScript body.
-func jsScript(body string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-		w.Write([]byte(body))
-	}
-}
-
 // preloadLinks finds the preload links of a page.
 var preloadLinks = regexp.MustCompile(`<link rel="modulepreload"[^>]*>`)
 
@@ -145,7 +138,7 @@ func TestRuntimeDirectoryInTheBrowser(t *testing.T) {
 	})
 	mux.Handle("/e2e/driver.js", jsScript(runtimeDirDriver))
 	seen := realTimeResult(t, mux, "/rd/one?first=1&bare=1")
-	compareRuntimeDir(t, seen, map[string]any{
+	compareSeen(t, seen, map[string]any{
 		"directory":      true,
 		"firstReady":     true,
 		"firstFetched":   true,
@@ -205,7 +198,7 @@ func TestContentNamesInTheBrowser(t *testing.T) {
 		w.WriteHeader(rw.Code)
 		w.Write(rw.Body.Bytes())
 	})
-	compareRuntimeDir(t, realTimeResult(t, outer, "/rd/one?names=1"), map[string]any{
+	compareSeen(t, realTimeResult(t, outer, "/rd/one?names=1"), map[string]any{
 		"firstReady":  true,
 		"firstNamed":  true,
 		"secondReady": true,
@@ -225,16 +218,6 @@ func TestContentNamesInTheBrowser(t *testing.T) {
 	t.Logf("requests for exprs.js and pages.js by step: %q", steps)
 }
 
-// compareRuntimeDir reports each key of want that seen does not hold.
-func compareRuntimeDir(t *testing.T, seen, want map[string]any) {
-	t.Helper()
-	for key, value := range want {
-		if !reflect.DeepEqual(seen[key], value) {
-			t.Errorf("%s: saw %#v, want %#v", key, seen[key], value)
-		}
-	}
-}
-
 // runtimeDirectory finds the runtime directory in a page.
 var runtimeDirectory = regexp.MustCompile(`/_templstack/runtime-[0-9a-f]{24}/`)
 
@@ -242,6 +225,8 @@ var runtimeDirectory = regexp.MustCompile(`/_templstack/runtime-[0-9a-f]{24}/`)
 // runtime directory the server does not serve stays plain HTML, and its
 // link loads a document of the current build, whose runtime starts.
 func TestRuntimeOfAnotherVersionMissing(t *testing.T) {
+	// The directory the server does not serve: no module of it loads.
+	uncaught.Expect(t, "failed to load", "/runtime-000000000000000000000000/")
 	mux := runtimeDirMux(func(r *http.Request, page string) string {
 		if r.URL.Query().Get("old") == "" {
 			return page
@@ -249,7 +234,7 @@ func TestRuntimeOfAnotherVersionMissing(t *testing.T) {
 		return runtimeDirectory.ReplaceAllString(page, "/_templstack/runtime-000000000000000000000000/")
 	})
 	mux.Handle("/e2e/driver.js", jsScript(runtimeOldDriver))
-	compareRuntimeDir(t, realTimeResult(t, mux, "/rd/one?old=1"), map[string]any{
+	compareSeen(t, realTimeResult(t, mux, "/rd/one?old=1"), map[string]any{
 		"plainHTML":    true,
 		"oldDirectory": true,
 		"directory":    true,
@@ -264,6 +249,8 @@ func TestRuntimeOfAnotherVersionMissing(t *testing.T) {
 // deploy that upgraded the framework: the page reloads once, and the
 // reloaded page, whose request reaches a server with the module, starts.
 func TestNavigationModuleOfAGoneRuntime(t *testing.T) {
+	// The module the server answers 404 while the first document loads.
+	uncaught.Expect(t, "failed to load", "/navigate.js")
 	var documents, refused atomic.Int64
 	mux := runtimeDirMux(func(r *http.Request, page string) string {
 		if r.URL.Path == "/rd/one" && r.Header.Get("X-Templstack-Navigate") == "" {
@@ -283,7 +270,7 @@ func TestNavigationModuleOfAGoneRuntime(t *testing.T) {
 		}
 		inner.ServeHTTP(w, r)
 	})
-	compareRuntimeDir(t, realTimeResult(t, outer, "/rd/one"), map[string]any{
+	compareSeen(t, realTimeResult(t, outer, "/rd/one"), map[string]any{
 		"reloaded":    true,
 		"goneReloads": 1.0,
 		"ready":       true,
@@ -302,6 +289,8 @@ func TestNavigationModuleOfAGoneRuntime(t *testing.T) {
 // the page reloads once; the reloaded page names the current files and
 // starts.
 func TestContentNamesOfAnOlderBuild(t *testing.T) {
+	// The older build's exprs.js and pages.js, which the server lacks.
+	uncaught.Expect(t, "failed to load", "-000000000000000000000000.js")
 	var documents atomic.Int64
 	old := regexp.MustCompile(`(exprs|pages)-[0-9a-f]{24}\.js`)
 	mux := runtimeDirMux(func(r *http.Request, page string) string {
@@ -311,7 +300,7 @@ func TestContentNamesOfAnOlderBuild(t *testing.T) {
 		return old.ReplaceAllString(page, "${1}-000000000000000000000000.js")
 	})
 	mux.Handle("/e2e/driver.js", jsScript(runtimeGoneDriver))
-	compareRuntimeDir(t, realTimeResult(t, mux, "/rd/one"), map[string]any{
+	compareSeen(t, realTimeResult(t, mux, "/rd/one"), map[string]any{
 		"reloaded":    true,
 		"goneReloads": 1.0,
 		"ready":       true,

@@ -161,50 +161,67 @@ func fetchFile(ctx context.Context, path, url, sum string, limit int64, mode fs.
 var rename = os.Rename
 
 // ensureFile makes sure path holds the verified file, downloading it with
-// fetchFile when it does not. A file already at path is hashed and checked
-// against sum on every call: a symbolic link there, or a file with another
-// sum, is removed and downloaded again, so a poisoned cache is never run.
-// The directory of path is created 0700, and it and its parent are refused
-// when other users can write them, since they could swap the file between
-// its check and its use. Parallel callers wait for each other through a
-// lock file .lock beside path, so that one of them downloads; announce runs
-// before the download.
-func ensureFile(ctx context.Context, path, url, sum string, limit int64, announce func()) error {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
+// fetchFile when it does not, and returns where the file lies: path with
+// the links of its directory resolved. A file already there is hashed and
+// checked against sum on every call: a symbolic link there, or a file with
+// another sum, is removed and downloaded again, so a poisoned cache is
+// never run. The directory of path is created 0700 and resolved once: the
+// check, the hash, the download and the caller's run all use the directory
+// it led to then, so a link pointed elsewhere later changes nothing. That
+// directory and its parent are refused when other users can write them,
+// since they could swap the file between its check and its use, and so is
+// the directory a link to it stands in, whose writers chose where the link
+// leads. Parallel callers wait for each other through a lock file .lock
+// beside the file, so that one of them downloads; announce runs before the
+// download.
+func ensureFile(ctx context.Context, path, url, sum string, limit int64, announce func()) (string, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return "", err
 	}
-	if err := private(dir); err != nil {
-		return err
+	dir, err := filepath.EvalSymlinks(filepath.Dir(path))
+	if err != nil {
+		return "", err
 	}
+	if err := private(dir, filepath.Dir(dir), filepath.Dir(filepath.Dir(path))); err != nil {
+		return "", err
+	}
+	path = filepath.Join(dir, filepath.Base(path))
 	if ok, err := cached(path, sum); ok || err != nil {
-		return err
+		return path, err
 	}
 	release, held, err := acquireLock(ctx, filepath.Join(dir, ".lock"), func() bool { return regularFile(path) })
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer release()
 	if held {
 		removeAbandoned(dir)
 	}
 	if ok, err := cached(path, sum); ok || err != nil {
-		return err
+		return path, err
 	}
 	announce()
-	return fetchFile(ctx, path, url, sum, limit, 0o755)
+	return path, fetchFile(ctx, path, url, sum, limit, 0o755)
 }
 
-// private fails when dir or its parent is writable by other users than
-// the owner (on systems with permission bits).
-func private(dir string) error {
+// euid is the user the command runs as; tests replace it.
+var euid = os.Geteuid
+
+// private fails when one of dirs is writable by other users than the
+// owner, or belongs to another user than the one the command runs as or
+// root: an owner writes a directory whatever its mode (on systems with
+// permission bits and user ids).
+func private(dirs ...string) error {
 	if runtime.GOOS == "windows" {
 		return nil
 	}
-	for _, d := range []string{dir, filepath.Dir(dir)} {
+	for _, d := range dirs {
 		info, err := os.Stat(d)
 		if err != nil {
 			return err
+		}
+		if uid, ok := owner(info); ok && uid != 0 && uid != euid() {
+			return fmt.Errorf("%s belongs to another user (uid %d), who can replace what is in it: remove it, or set TEMPLSTACK_TAILWIND to an installed tailwindcss", d, uid)
 		}
 		if info.Mode().Perm()&0o022 != 0 {
 			return fmt.Errorf("%s is writable by other users (mode %v): make it 0700, or set TEMPLSTACK_TAILWIND to an installed tailwindcss", d, info.Mode().Perm())

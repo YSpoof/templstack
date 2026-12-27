@@ -30,10 +30,14 @@ options.
   and so is an element that hosts a shadow root, open or declared by a
   `<template shadowrootmode>` child. A closed shadow root that a script
   attached cannot be seen: give its host a key that changes when it must be
-  rebuilt. An element whose inline handler (`onclick="..."`, such as
-  `templ.JSFuncCall`) the answer adds or changes is new too, so it loses
-  focus; one that only loses its handler is kept (writing a handler is a
-  Trusted Types sink, `docs/security.md`).
+  rebuilt. A shard whose template declares a shadow root has it on the page's
+  load and loses it at its first re-render, which leaves the `<template>`
+  without effect, and one placed with `Defer` or `Lazy` never has it: only a
+  document's own parser attaches a declared root. Attach it from a script
+  instead (below, "Scripts and shards"). An element whose inline handler
+  (`onclick="..."`, such as `templ.JSFuncCall`) the answer adds or changes is
+  new too, so it loses focus; one that only loses its handler is kept (writing a
+  handler is a Trusted Types sink, `docs/security.md`).
 - Rows of a list match by key: `data-templstack-key`, or the `id` when an
   element has none, compared among siblings only (two instances of a shard
   may repeat keys). A row added, removed or moved keeps every other row's
@@ -163,9 +167,8 @@ options.
   `on.SizeChange` and `on.Interval`, which the new content runs again
   (their call's flash, emitted events and failure are still announced), and
   `on.Leave`; a debounced or throttled run that has not started yet is
-  dropped by the render. What must not be lost is a value: bind it
-  (`Bind(s, Debounce(d))`) and act in an `Effect`: a waiting write survives
-  the update. Leaving the page stops every handler at its next
+  dropped by the render (`docs/handleroptions.md` has the way to keep a value
+  that must not be lost). Leaving the page stops every handler at its next
   wait, a call's or `ui.CopyText`'s: a navigation in place, and a refresh of
   the page in place (`ui.RefreshPage()`, `cx.RefreshPage()`) too
   (`examples/live`, `/plans`).
@@ -267,7 +270,8 @@ not kept: it is morphed like any other, and development mode says so once.
 - A whole kept element is static: no binding on it or inside it is bound, from
   the first render on, no link inside it gets `aria-current` or is fetched
   ahead by `data-templstack-preload="visible"` (it is never watched), and
-  development mode reports once a kept element that holds bindings. So
+  development mode reports, once per document, a kept element that holds any
+  marker, a block's, its rows', a shard's or the page region's too. So
   nothing inside one runs: a shard placed there (also with `Defer` or `Lazy`)
   never loads and `Refresh()` reaches nothing, a trigger (`on.Visible`,
   `on.SizeChange`, `on.Interval`, `on.Mount`) never fires, an element reference

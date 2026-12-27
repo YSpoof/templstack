@@ -63,14 +63,23 @@ func (r *rewriter) declaring(v *types.Var) (declSite, *types.Var) {
 // least args, of the call of one of the functions names of package ui that
 // sets it (declaredCall); false when the generator cannot read it.
 func (r *rewriter) declaredName(v *types.Var, args int, names ...string) (string, bool) {
+	if x := r.declaredNameExpr(v, args, names...); x != nil {
+		return r.constString(x)
+	}
+	return "", false
+}
+
+// declaredNameExpr returns the expression of the name that declaredName
+// reads, or nil.
+func (r *rewriter) declaredNameExpr(v *types.Var, args int, names ...string) ast.Expr {
 	if v.Pkg() != r.pkg.Types || v.Parent() != r.pkg.Types.Scope() {
-		return "", false
+		return nil
 	}
 	call := declSite{r.pkg.Info, r.pkg.Files}.declaredCall(v)
 	if call == nil || len(call.Args) < args || !isFuncCall(r.pkg.Info, call, uiPath, names...) {
-		return "", false
+		return nil
 	}
-	return r.constString(call.Args[0])
+	return call.Args[0]
 }
 
 // initStatements returns the top-level statements of d when it is a func

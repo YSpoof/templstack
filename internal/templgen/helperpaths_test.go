@@ -1,7 +1,6 @@
 package templgen
 
 import (
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -43,11 +42,7 @@ func TestHelperPaths(t *testing.T) {
 	}
 	_, _, err := g.Package(dir + "/bad")
 	list, _ := err.(ErrorList)
-	var got []string
-	for _, e := range list {
-		e.File = filepath.Base(e.File)
-		got = append(got, e.Error())
-	}
+	got := baseNames(list)
 	want := []string{
 		`bad.templ:19:20: errorOf(signUp, "Nope"): SignUp has no field "Nope": ErrorFor takes a field path such as "Email" or "Address.City"`,
 		`bad.templ:20:18: twice(signUp, "Items.Title"): SignUp has no field "Items.Title": a row's field takes its index, as in "Items.0.Title"`,

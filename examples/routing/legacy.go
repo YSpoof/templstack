@@ -31,7 +31,10 @@ func app(old http.Handler) http.Handler {
 // oldServes reports whether the old interface has the raw path p.
 func oldServes(p string) bool { return p == "/reports" || strings.HasPrefix(p, "/reports/") }
 
-// oldInterface stands for the interface that is not ported yet.
+// oldInterface stands for the interface that is not ported yet. Its answer
+// repeats the request's path, which the visitor wrote: it names its type as
+// plain text, so no browser reads it as HTML, whatever the path holds.
 func oldInterface(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	io.WriteString(w, "the old interface answers "+r.URL.Path)
 }

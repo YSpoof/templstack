@@ -24,7 +24,7 @@ const contextMenuExpressions = `[` +
 var contextMenuPage = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Context menu key</title>` +
 	`<script src="/e2e/recorder.js"></script>` +
 	`<script type="module" src="` + ui.AssetsPath + `runtime.js" data-templstack-token="` + pageToken + `" data-templstack-build="contextmenu1"></script></head><body>` +
-	`<button id="row" style="margin:100px 0 0 100px"` + optionsMarkerOf(contextMenuKey, "1", "e", "contextmenu", `[[1,"t",""]]`) + `>row</button>` +
+	`<button id="row" style="margin:100px 0 0 100px"` + markerOf(contextMenuKey, "1", "e", "contextmenu", `[[1,"t",""]]`) + `>row</button>` +
 	`<span id="seen"><!--ts$ ` + pageToken + ` ` + contextMenuKey + `.0 [[1,"t",""]]-->` + `<!--/ts$ ` + pageToken + `--></span></body></html>`
 
 // TestKeyboardContextMenuInTheBrowser: Shift+F10 and the menu key, pressed

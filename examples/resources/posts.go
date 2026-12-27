@@ -16,6 +16,10 @@ import (
 // pageSize is how many posts a page of the list shows.
 const pageSize = 5
 
+// maxPosts bounds the store: anyone who can load the page can call addPost,
+// so a full store drops its oldest post.
+const maxPosts = 100
+
 // post is a post as the store keeps it. Note is for the staff only: it never
 // leaves the server, because no resource returns a post.
 type post struct {
@@ -34,11 +38,13 @@ type PostDetail struct {
 	Title, Body string
 }
 
-// store holds the posts, newest first.
+// store holds the posts, newest first, and the id of the next post added:
+// an id is never given twice, also after the oldest posts were dropped.
 var store = struct {
 	sync.Mutex
 	posts []post
-}{posts: seed()}
+	next  int
+}{posts: seed(), next: len(seed()) + 1}
 
 func seed() []post {
 	var out []post
@@ -98,17 +104,19 @@ var countPosts = ui.NewResource0("posts.count", func(cx *ui.Cx) (int, error) {
 	return len(store.posts), nil
 })
 
-// addPost adds a post at the top and refreshes the list, which it declares
-// with ui.Refreshes: the call carries the set of the list the page shows,
-// and its answer the new rows, so the browser asks nothing more.
+// addPost adds a post at the top, dropping the oldest of a full store, and
+// refreshes the list, which it declares with ui.Refreshes: the call carries
+// the set of the list the page shows, and its answer the new rows, so the
+// browser asks nothing more.
 var addPost = ui.NewProc1("posts.add", func(cx *ui.Cx, title string) string {
 	title = strings.TrimSpace(title)
 	if title == "" || len(title) > 80 {
 		return "a title has 1 to 80 characters"
 	}
 	store.Lock()
-	id := strconv.Itoa(len(store.posts) + 1)
-	store.posts = slices.Insert(store.posts, 0, post{ID: id, Title: title, Body: fmt.Sprintf("Added as post %s.", id)})
+	id := strconv.Itoa(store.next)
+	store.next++
+	store.posts = slices.Insert(store.posts, 0, post{ID: id, Title: title, Body: fmt.Sprintf("Added as post %s.", id)})[:min(len(store.posts)+1, maxPosts)]
 	store.Unlock()
 	cx.Refresh(listPosts)
 	return ""

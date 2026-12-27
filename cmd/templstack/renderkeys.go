@@ -25,8 +25,8 @@ const layoutsToo = "; with its layouts, by the server, every State starting agai
 // noteRenderKeys prints renderKeysNote for the package generated in dir,
 // when it has render keys. It is a note: the exit status stays. With
 // c.notes (templstack dev) it prints only when the package's render keys,
-// its sorted COMPONENT/KEY pairs, differ from those the last generation
-// recorded there: a fact, not a request for a change, is not repeated.
+// its sorted COMPONENT/KEY pairs, differ from those of the last generation
+// (repeated).
 func (c *command) noteRenderKeys(dir string) {
 	var pairs []string
 	templates := map[string]bool{}
@@ -39,15 +39,8 @@ func (c *command) noteRenderKeys(dir string) {
 		}
 	}
 	slices.Sort(pairs)
-	if c.notes != nil {
-		set, seen := strings.Join(pairs, "\n"), c.notes[dir]
-		c.notes[dir] = set
-		if set == seen {
-			return
-		}
-	}
 	keys := len(pairs)
-	if keys == 0 {
+	if c.repeated("render keys", dir, strings.Join(pairs, "\n")) || keys == 0 {
 		return
 	}
 	n, in, are := fmt.Sprintf("%d keys", keys), fmt.Sprintf("%d templates", len(templates)), "are render keys"

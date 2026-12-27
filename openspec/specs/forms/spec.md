@@ -122,14 +122,16 @@ SHALL then send nothing and set `Failed()`.
 
 ### Requirement: Where a form posts
 `f.Attrs()` SHALL write `method="post"`, an `action` that is the page's path
-and query with `_form=NAME` set (an existing `_form` replaced), and the
-form's marker; a keyed instance adds `_key=KEY` ("The key of a submission").
-A page URL SHALL answer `POST` when `_form` names a registered form. In a
-shard rendered again the `action` SHALL be `?_form=NAME` (and `&_key=KEY`).
-The runtime SHALL post to the document's URL without hash with `_form` set,
-and `_key` as the action has it. A form declared with `ui.Action` SHALL be
-the exception to all of this: its action is the same on every render
-(requirement "A form declares the address it posts to").
+and query with `_form=NAME` set (an existing `_form`, `_key` and `_long`
+removed; an address too long for a submission: requirement "A form on an
+address too long for a submission"), and the form's marker; a keyed instance
+adds `_key=KEY` ("The key of a submission"). A page URL SHALL answer `POST`
+when `_form` names a registered form. In a shard rendered again the `action`
+SHALL be `?_form=NAME` (and `&_key=KEY`). The runtime SHALL post to the
+document's URL without hash and without `_long` with `_form` set, and `_key`
+as the action has it. A form declared with `ui.Action` SHALL be the exception
+to all of this: its action is the same on every render (requirement "A form
+declares the address it posts to").
 
 #### Scenario: Action of a page with a query
 - **WHEN** `/search?q=go` renders `<form { signup.Attrs()... }>`
@@ -259,11 +261,21 @@ A destination the destination rule refuses SHALL give a logged 500.
 - **THEN** the answer is 204 with `X-Templstack-Stay: keep`; for a document submission it is the 303 to the page itself
 
 ### Requirement: The page's own URL as the destination
-The default destination SHALL be the page's URL without `_form` and `_key`,
-its query's bytes that the destination rule refuses percent-encoded, worked
-out before the function runs. When it is longer than the destination rule
-allows, the submission SHALL be answered 414, unlogged, and the function
-SHALL NOT run.
+The default destination SHALL be the page's URL without `_form`, `_key` and
+`_long`, its query's bytes that the destination rule refuses percent-encoded,
+worked out before the function runs. When it is longer than the destination
+rule allows, 4096 bytes, the submission SHALL be answered 414, unlogged, and
+the function SHALL NOT run.
+
+A submission SHALL be answered 400, unlogged, before the body is read or the
+function runs, when the page's URL, its path as escaped, starts with two
+slashes or is an absolute `http` or `https` URL (as a handler without a mux
+that cleans paths, or one that rewrote the path, leaves it), or when the
+request line is in absolute form without a path; one that is also too long, or
+carries `_long`, gets the 414. Every other page URL, an empty or relative path
+and one with a colon included, SHALL be served, and where the destination rule
+refuses its default destination, that destination alone is refused, after the
+function, as any destination the rule refuses.
 
 #### Scenario: Raw backslash in the page's query
 - **WHEN** the function returns `nil` without `cx.Redirect` for a submission to `/search?q=a\b&_form=edit`, the backslash sent raw
@@ -272,6 +284,26 @@ SHALL NOT run.
 #### Scenario: Page URL too long for a destination
 - **WHEN** a submission arrives whose URL without `_form` is longer than 4096 bytes
 - **THEN** the answer is 414, nothing is logged and the function does not run
+
+#### Scenario: A page URL of another origin
+- **WHEN** a page served without a mux gets a submission to `//evil.example/edit?_form=NAME`, as a document or from the runtime
+- **THEN** the answer is 400 with no destination, the function does not run and the address is not logged (`ui` `TestFormPageURLNoDestination`)
+
+#### Scenario: A rewritten path
+- **WHEN** a handler leaves the page the path `//evil.example/edit`, `https://evil.example/edit`, `http://evil.example`, `javascript:alert(1)`, `x:y` or `12:30`
+- **THEN** the first three are answered 400 without running the function, the others run it and get the 500 of a refused destination, and none sends a destination (`ui` `TestFormPageURLOfAnotherOrigin`)
+
+#### Scenario: A relative path with a colon
+- **WHEN** a page behind `http.StripPrefix` is left the path `12:30`, and the function returns `ui.Invalid` or calls `cx.Redirect("/done")`
+- **THEN** the answers are the 422 and the 303 of any page (`ui` `TestFormPageURLOfAnotherOrigin`)
+
+#### Scenario: A page without a path
+- **WHEN** a page behind `http.StripPrefix` whose path is left empty gets a submission
+- **THEN** a failure, `cx.Redirect` and `cx.Stay` answer as on any page, and a success without a destination is a logged 500 after the function (`ui` `TestFormPageWithoutAPath`)
+
+#### Scenario: A request line in absolute form without a path
+- **WHEN** a page served without a mux gets `POST http://example.com?_form=NAME`
+- **THEN** the answer is 400, the function does not run and nothing is logged (`ui` `TestFormAbsoluteFormWithoutAPath`)
 
 ### Requirement: Failure answers without JavaScript
 When the function returns only errors made by `ui.Invalid` or `ui.Again`,
@@ -1260,7 +1292,7 @@ submission did not send, or holds nil, keeps the author's `checked`.
 
 #### Scenario: A pointer field after Again
 - **WHEN** after `ui.Again` the input holds `*bool` fields `No` pointing to `false`, `Yes` nil though the submission sent it, `Unset` nil, and `Count` a `*int` pointing to `0`
-- **THEN** `No` and `Count` show `false` and `0` in `FieldSent`, `FieldText` and `FieldChecked`, and `Yes` and `Unset` show nothing and check nothing, and member `o` holds the texts of `No` and `Count` only (`internal/render` `TestAgainShowsAPointerField`)
+- **THEN** `No` and `Count` show `false` and `0` in `FieldTexts`, `FieldText` and `FieldChecked`, and `Yes` and `Unset` show nothing and check nothing, and member `o` holds the texts of `No` and `Count` only (`internal/render` `TestAgainShowsAPointerField`)
 
 #### Scenario: A pointer field in a page
 - **WHEN** a page writes a select over a `*bool` with a disabled `Choose…` the author selects, and radios, and the submission sent `Buy=`, `Buy=true`, `Buy=false` or `Buy=maybe`, as sent and after `ui.Again`
@@ -1476,12 +1508,14 @@ at (`location.pathname` and `location.search`, or a view navigation's
 destination) as the server's `FormAction` writes it for the request of the
 same address, byte for byte: the path as the request holds it, as Go escapes
 it again; the query's pairs as written, empty pairs and the pairs of keys
-`_form` and `_key` (compared unescaped, a plus a space) removed; then
+`_form`, `_key` and `_long` (compared unescaped, a plus a space) removed; then
 `_form=NAME` and, for an instance, `_key=KEY`, the key query-escaped; a
 fragment never. A target that would name another host (`//...`) or a shard's
 own request (a decoded path that starts with `/_templstack/`) SHALL give an
-action of the query alone, `?_form=NAME`. A malformed escape SHALL never
-throw. The cases are `browser/testdata/formaction.json`, read by both sides.
+action of the query alone, `?_form=NAME`. An address too long for a submission
+SHALL give `?_long=1&_form=NAME` (requirement "A form on an address too long
+for a submission"). A malformed escape SHALL never throw. The cases are
+`browser/testdata/formaction.json`, read by both sides.
 
 #### Scenario: Every case of the table
 - **WHEN** each case of `formaction.json` runs through the server's `FormAction` and the browser's `formAction`
@@ -2523,19 +2557,19 @@ shared table `browser/testdata/formaction.json`).
 - **THEN** the targets are `/?save&_form=uiAction.save`, `/?save&_form=uiAction.save&_key=k+1` and `/?_form=uiAction.direct` (`ui` `TestActionFormTarget`)
 
 ### Requirement: An action is checked when the form is created
-`ui.Action(path)` SHALL take a local path in its canonical spelling and a
-form SHALL be given at most one. Creating a form SHALL panic, naming it
-(`ui: form "NAME": ui.Action("PATH") ...`), for a path that is not a local
-path that starts with one `/` (printable ASCII without a space or a
-backslash, no scheme, host or user, at most 4096 bytes), that holds a
-fragment, that does not parse as a URL or whose query does not parse, that is
-not the canonical spelling of its path (such as a lower-case escape, a
-repeated slash, a `.` or `..` segment, a character a browser escapes), that has a `.` or `..` segment once escapes are read,
-that holds `{` or `}` (an address, not a page pattern), that lies below
-`/_templstack/`, or whose query sets `_form`, `_key` or `_upload`, and for
-`ui.Action` given twice (`ui: form "NAME": ui.Action is given 2 times`). A
-canonical path and query SHALL be accepted, beside `ui.Sensitive` and
-`ui.TimeLimit`.
+`ui.Action(path)` SHALL take a local path in its canonical spelling and a form
+SHALL be given at most one. Creating a form SHALL panic, naming it (`ui: form
+"NAME": ui.Action("PATH") ...`), for a path that is not a local path that
+starts with one `/` (printable ASCII without a space or a backslash, no
+scheme, host or user, at most 4096 bytes), that holds a fragment, that does
+not parse as a URL or whose query does not parse, that is not the canonical
+spelling of its path (such as a lower-case escape, a repeated slash, a `.` or
+`..` segment, a character a browser escapes), that has a `.` or `..` segment
+once escapes are read, that holds `{` or `}` (an address, not a page pattern),
+that lies below `/_templstack/`, or whose query sets `_form`, `_key`,
+`_upload` or `_long`, and for `ui.Action` given twice (`ui: form "NAME":
+ui.Action is given 2 times`). A canonical path and query SHALL be accepted,
+beside `ui.Sensitive` and `ui.TimeLimit`.
 
 #### Scenario: Not a local path
 - **WHEN** a form is declared with `ui.Action` of `""`, `save`, `//evil.example/`, `/\evil.example/`, `https://evil.example/`, `/a b`, or `/` followed by 4096 bytes
@@ -2566,8 +2600,8 @@ canonical path and query SHALL be accepted, beside `ui.Sensitive` and
 - **THEN** creating it panics saying it lies below `/_templstack/` (`ui` `TestActionRefused`)
 
 #### Scenario: A query the framework writes
-- **WHEN** a form is declared with `ui.Action` of `/?_form=x`, `/?a=1&_key=1` or `/?%5Fupload`
-- **THEN** creating it panics saying the query sets `_form`, `_key` or `_upload` (`ui` `TestActionRefused`)
+- **WHEN** a form is declared with `ui.Action` of `/?_form=x`, `/?a=1&_key=1`, `/?%5Fupload` or `/x?_long=1`
+- **THEN** creating it panics saying the query sets `_form`, `_key`, `_upload` or `_long` (`ui` `TestActionRefused`)
 
 #### Scenario: Given twice
 - **WHEN** a form is declared with `ui.Action("/")` and `ui.Action("/a")`
@@ -3066,13 +3100,18 @@ navigation, one that waited for a Component island's content included, in
 `<template>` content and in open shadow trees SHALL be written too; those in a
 closed shadow tree cannot be reached. It SHALL write only over an `action` the
 server wrote, for the address shown before or now, behind a stripped path
-prefix, or in a shard (`?_form=NAME`), or the runtime itself wrote last. The
-first time it meets a form, an `action` SHALL count as the server's when its
-path is the address's, or that path without a prefix, and its query ends with
-the form's own `_form=NAME` (and `&_key=KEY`), whatever the query holds before.
-Any other `action` is a script's and SHALL stay until a render writes the form
-again; a form without one, a form with `ui.Action` and a form
-without the framework's marker SHALL be left as they are.
+prefix, in a shard (`?_form=NAME`) or on an address too long for a submission
+(`?_long=1&_form=NAME`), or the runtime itself wrote last. An `action` the
+server wrote with the address's query SHALL stay the server's where only the
+address the browser shows is over the limit, the server having measured a
+shorter one (a stripped path prefix, an address a script replaced before the
+page was bound). The first time it meets a form, an `action` SHALL count as
+the server's when its path is the address's, or that path without a prefix,
+and its query ends with the form's own `_form=NAME` (and `&_key=KEY`),
+whatever the query holds before. Any other `action` is a script's and SHALL
+stay until a render writes the form again; a form without one, a form with
+`ui.Action` and a form without the framework's marker SHALL be left as they
+are.
 
 #### Scenario: A region swap
 - **WHEN** a layout holds a form, an instance of it, a form with `ui.Action` and a hand-written form, and a navigation from `/a` to `/b`, then to `/b?x=%22&_form=old&&y=1`, replaces the page region alone
@@ -3117,6 +3156,10 @@ without the framework's marker SHALL be left as they are.
 #### Scenario: The browser's own submit
 - **WHEN** in headless Chrome, after navigations that kept the layout and a write of URL state, the visitor presses a button of a layout's form that has `formtarget`, by the server's render and by the page's view, under each driver
 - **THEN** the actions on screen were those the server renders for the address shown, and the form's function runs at that address with `_form` added (`internal/browsercases` `TestLayoutFormFollowsTheAddress`: `apiServer`, `apiView`, `historyServer`, `historyView`)
+
+#### Scenario: Only the address shown is over the limit
+- **WHEN** the server wrote an action with its query for an address of 4096 bytes, shown 4 bytes longer under a path prefix or replaced by a longer one before the page was bound, or wrote `?_long=1&_form=app.out`, and the address changes
+- **THEN** each is written for the new address, and an action that names another path or another form stays (`browser/test/navigate.formActionKept.test.mjs`: `the server's action is the server's where only the browser's address is over the limit`)
 
 ### Requirement: A submission in place asks for what a failure gives back
 Once the application's code renders a form or its values in the browser
@@ -3839,3 +3882,90 @@ shows it is marked csr=false (no form is submitted in place there)`, as
 #### Scenario: A form's read where nothing is submitted in place
 - **WHEN** a `csr=false` page, or an unexported component that only such pages place, gives `form.Error("")` to a component
 - **THEN** no warning is made for it (`internal/templgen` `TestReadOnceOnPages`, `TestReadOnceInComponents`)
+
+### Requirement: A URL-encoded body is decoded as the visitor sent it
+The URL-encoded body of a submission to a page of a route tree SHALL be
+decoded from the bytes the visitor sent, also when the page's middleware read
+them first (`r.FormValue`, `r.ParseForm`, the bytes), through `r.Body` or
+through a reader it put in its place, and SHALL be refused and bounded as it
+is without the middleware.
+
+A reader a middleware left in the body's place that still gives bytes SHALL be
+decoded as it is: a middleware that replaces the body with other bytes must
+hand it on unread, and a wrapped body only partly read is decoded from its
+rest. An error of such a reader SHALL refuse the submission, never take it for
+an empty one.
+
+#### Scenario: A middleware reads the body
+- **WHEN** a route tree's middleware calls `r.PostFormValue` or `r.ParseForm`, drains or partly reads `r.Body`, or wraps it and then drains or parses it
+- **THEN** the function gets the input of the whole body and the answer is the 303; an unknown field, a scalar twice and a bad escape are 400 and a body over the bound 413, without running the function, and nothing is logged about a handler before the page (`ui` `TestFormBodyReadByMiddleware`)
+
+#### Scenario: A reader that fails
+- **WHEN** a middleware leaves in the body's place a reader whose first read fails and whose next ones end it
+- **THEN** the answer is 400 and the function does not run (`ui` `TestFormBodyReaderFailsOnce`)
+
+### Requirement: A URL-encoded body read before the page is refused
+A URL-encoded submission whose body reads empty while the request declares a
+length above 0, or `r.PostForm` holds pairs, was read by a handler before the
+page that the framework did not see (a wrapper around a page mounted by hand,
+or around the route handler). It SHALL be answered 400 before the function
+runs, with an answer that says nothing of the handler, and logged at ERROR
+with a message that says a handler before the page read the form's body and
+how to serve the page, `OnError` hearing `Failure{Kind: "form", Status: 400}`.
+It SHALL never be decoded from `r.PostForm`.
+
+A body of unknown length (chunked) read without a parse cannot be told from an
+empty submission, and SHALL be served as one. A wrapper that gives the body
+back SHALL have it decoded as sent.
+
+#### Scenario: Read by a wrapper
+- **WHEN** a wrapper around a page mounted by hand or around the route handler calls `r.PostFormValue` or drains the body before the page, the body valid, refused by the form, or with no valid pair
+- **THEN** the answer is 400, the function does not run and the error is logged (`ui` `TestFormBodyReadBeforeThePage`)
+
+#### Scenario: An empty submission
+- **WHEN** the wrapper reads a body of length 0
+- **THEN** the function runs and the answer is the 303 (`ui` `TestFormBodyReadBeforeThePage`)
+
+#### Scenario: Unknown length
+- **WHEN** a request of unknown length is drained by the wrapper, and another is parsed by it
+- **THEN** the first is served as an empty submission, the second is answered 400 and logged (`ui` `TestFormBodyReadBeforeThePage`)
+
+#### Scenario: A body given back
+- **WHEN** a wrapper reads the body and puts a reader of the same bytes in its place, the body valid or with an unknown field
+- **THEN** the first runs the function with its input and the second is the 400 of an unknown field, and nothing is logged about a handler before the page (`ui` `TestFormBodyReadBeforeThePage`)
+
+### Requirement: A form on an address too long for a submission
+Where the page's address, without `_form`, `_key` and `_long`, counts over
+4096 bytes, its path as escaped and, where one remains, `?` and the query, in
+which a space, a control character, a backslash, a `#` and each byte outside
+ASCII count as three, a form's action SHALL be `?_long=1&_form=NAME` (and
+`&_key=KEY`), on the server and in the browser alike.
+
+A submission whose URL carries `_long`, whatever its value, or whose URL
+without the framework's pairs is over 4096 bytes SHALL be answered 414,
+unlogged, before its body is read or its function runs, whether it goes to
+that action or to the document's URL. `_long` SHALL be a reserved query name
+of a form's address, as `_form` and `_key` are.
+
+The server SHALL read the address once per render, however many forms the page
+has, and the actions of a page's forms SHALL NOT repeat a long address.
+
+#### Scenario: At the limit
+- **WHEN** the address counts 4096 or 4097 bytes, plain, with a backslash or beside the framework's pairs, in a route tree or a page mounted by hand, and the form is submitted to its action and to the document's URL
+- **THEN** the first action is the whole address and the submission succeeds; the second is the short one and both submissions are answered 414 without reading the body or running the function (`ui` `TestFormActionOfALongAddressIsRefusedAsTheAddressIs`)
+
+#### Scenario: Both sides
+- **WHEN** the cases of `browser/testdata/formaction.json` at the limit run through the server and the browser
+- **THEN** both give the case's action (`internal/render` `TestFormActionTable`; `browser` `formAction.test.mjs`: `the action is the server's for each case of formaction.json`, `a long path or query pair gives the action, as on the server`)
+
+#### Scenario: Many forms, a long address
+- **WHEN** a page of 200 forms has a query of 1 MiB
+- **THEN** the actions together hold at most 4096 bytes and the pairs of each form (`internal/render` `TestFormActionOfALongAddressIsBounded`)
+
+#### Scenario: One reading
+- **WHEN** several forms of one render are written
+- **THEN** the query is read once (`rx/ref` `TestFormRefReadsTheQueryOnce`)
+
+#### Scenario: A submission in place
+- **WHEN** the document's URL carries `_long`, written by a link, or is longer than 4096 bytes
+- **THEN** the runtime posts to that URL without `_long` (`browser` `formAction.test.mjs`: `a submission in place goes to the document's URL without _long`)

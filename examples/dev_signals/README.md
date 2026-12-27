@@ -26,6 +26,9 @@ is there. (`templstack dev` sets the variable for you: run
   is read once at start, so the test runs itself again in a process with
   `TEMPLSTACK_DEV` set to `1` and to `0`; without it the page has no list, no
   mention of debug, and the development stream answers 404.
+- `dev_signals_e2e_test.go`: in Chrome, in development mode, the list shows
+  the page's signals after the document load, a click and a navigation in
+  place, rendered by the server and by the browser.
 
 Read `docs/dev.md` (Seeing the page's state). After
 editing, regenerate: `go run ./cmd/templstack generate examples/dev_signals`.

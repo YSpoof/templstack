@@ -50,6 +50,7 @@ type Config struct {
 	//	func NoPage() C
 	//	func RouteProtect(h http.Handler) http.Handler
 	//	func RouteRedirect(w http.ResponseWriter, r *http.Request, to string, status int)
+	//	func RouteAnswer(r *http.Request, h http.Handler) *http.Request
 	//	func FormPost(h http.Handler) http.Handler
 	//	func RefuseDevHost(w http.ResponseWriter, r *http.Request) bool
 	//	func Install(w http.ResponseWriter, r *http.Request) (http.ResponseWriter, *http.Request)
@@ -65,18 +66,20 @@ type Config struct {
 	//		Views               map[string]string   // with Config.Views
 	//		Modes               map[string]PageMode // CSROff or SSROff
 	//		Slash               bool
+	//		ErrorPages          func(*http.Request, int) []func() C // the root's, when it has some
 	//	}
 	//	func Tree(spec TreeSpec) *T
 	//	func InTree(r *http.Request, t *T) *http.Request
 	//	func TreeWorker(t *T, next http.Handler, w Worker) http.Handler
 	//	func CheckModes(t *T)
 	//
-	// and, for a tree with middleware or attachments, with M a type of its
-	// own:
+	// and, with M a type of its own, Behind for every route (a nil M is no
+	// middleware), the others for a tree with middleware or attachments:
 	//
+	//	func Behind(m *M, h http.Handler) http.Handler
 	//	func Chain(parent *M, pkg string, middleware ...func(http.Handler) http.Handler) *M
 	//	func PublicCodeChain(parent *M, pkg string, middleware ...func(http.Handler) http.Handler) *M
-	//	func Behind(m *M, h http.Handler) http.Handler
+	//	func ChainErrorPages(m *M, errorPages func(*http.Request, int) []func() C) *M
 	//	func Attach(t *T, m *M, pkg string)
 	SupportPath string
 	// Imports returns the import paths that the package at importPath

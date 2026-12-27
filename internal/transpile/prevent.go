@@ -10,10 +10,9 @@ import (
 // preventDefault translates e.PreventDefault() to a call on the handler's
 // event view, which reaches the live event. The event is handled once the
 // handler first waits, so the call stands only in the handler's own body,
-// before its first procedure call, stream read or call of a shared function
-// that waits, and not in a loop that waits: a later pass would come after a
-// wait. A nested literal may run at
-// any time. Go accepts it only as a statement, as it has no result.
+// before its first wait (waits), and not in a loop that waits: a later pass
+// would come after a wait. A nested literal may run at any time. Go accepts
+// it only as a statement, as it has no result.
 func (t *translator) preventDefault(c *ast.CallExpr, sel *ast.SelectorExpr) string {
 	late := types.ExprString(c) + " would run after the event was handled: "
 	root := t.rootLit()

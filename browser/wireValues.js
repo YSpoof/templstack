@@ -39,6 +39,12 @@ const scalarKinds = new Set(["i", "f", "t", "b"]);
 export const isScalarType = (type) => scalarKinds.has(type.kind);
 
 /**
+ * handleKinds are the kinds written as one letter that exist only at the
+ * top of a capture's type.
+ */
+const handleKinds = new Map([["p", "procedure"], ["r", "ref"], ["h", "shard"], ["F", "form"], ["q", "resource"]]);
+
+/**
  * A field name is a Go identifier, the server's rule (go/token's
  * IsIdentifier): a letter or underscore, then letters, decimal digits and
  * underscores, in any script ("a²" is not one: ² is a number, not a decimal
@@ -92,11 +98,7 @@ const parseAt = (text, i, top, depth = 0) => {
     const [value, j] = parseAt(text, i + 1, false);
     return [{ kind: "signal", value }, j];
   }
-  if (top && c === "p") return [{ kind: "procedure" }, i + 1];
-  if (top && c === "r") return [{ kind: "ref" }, i + 1];
-  if (top && c === "h") return [{ kind: "shard" }, i + 1];
-  if (top && c === "F") return [{ kind: "form" }, i + 1];
-  if (top && c === "q") return [{ kind: "resource" }, i + 1];
+  if (top && handleKinds.has(c)) return [{ kind: handleKinds.get(c) }, i + 1];
   throw new Error(`type expected at ${i}`);
 };
 
@@ -127,7 +129,14 @@ export const parseValueType = (text) => parse(text, false);
  * it, "-0" for negative zero.
  */
 const intForm = /^(0|-?[1-9][0-9]*)$/;
-export const isIntText = (v) => intForm.test(v) && BigInt.asIntN(64, BigInt(v)) === BigInt(v);
+/**
+ * intLength is the length of the longest int of 64 bits,
+ * "-9223372036854775808". A longer text is refused by its length: it may be
+ * the visitor's (an address, a storage key), and parsing it costs time that
+ * grows with it.
+ */
+const intLength = 20;
+export const isIntText = (v) => !(v.length > intLength) && intForm.test(v) && BigInt.asIntN(64, BigInt(v)) === BigInt(v);
 export const isFloatText = (v) => v !== "" && numberText(Number(v)) === v;
 
 /** isPlainObject reports whether v is a plain object: of Object.prototype or of no prototype. */
@@ -163,6 +172,7 @@ export const decodeValue = (type, v) => {
       // Only the canonical form, as the server reads ints: no leading zeros,
       // no sign on zero, no plus.
       check(typeof v === "string" && intForm.test(v), () => `int expected, got ${JSON.stringify(v)}`);
+      check(v.length <= intLength, () => `int out of 64-bit range: ${v.slice(0, 40)}...`);
       const n = BigInt(v);
       // Translated code assumes every int is inside the signed 64-bit range,
       // which holds every int of at most 18 digits.

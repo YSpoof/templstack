@@ -1,10 +1,8 @@
 package blocks_test
 
 import (
-	"bytes"
-	"context"
 	"encoding/json/v2"
-	"net/http/httptest"
+	"fmt"
 	"testing"
 
 	"github.com/a-h/templ"
@@ -35,30 +33,14 @@ func TestFormHandleBlocksCoherence(t *testing.T) {
 	}
 	var plan []region
 	for _, s := range texts {
-		rc := &render.Context{Request: httptest.NewRequest("GET", "http://localhost/", nil)}
-		ctx := render.With(context.Background(), rc)
-		var b bytes.Buffer
-		if err := view.HandleForms(s).Render(ctx, &b); err != nil {
-			t.Fatal(err)
-		}
-		for _, r := range regions(t, "HandleForms", b.String(), rc.Token()) {
-			r.Table, r.Location = string(d), "/"
-			plan = append(plan, r)
-		}
+		plan = append(plan, regionsAt(t, "HandleForms", view.HandleForms(s), "/", string(d))...)
 	}
 	if len(plan) == 0 {
 		t.Fatal("no block")
 	}
 	results := runNode(t, plan)
 	for i, r := range plan {
-		switch got := results[i]; {
-		case got.Error != "":
-			t.Errorf("block %s failed in the browser: %s", r.Ref, got.Error)
-		case normalized(got.HTML) != normalized(r.Body):
-			t.Errorf("block %s:\nserver  %q\nbrowser %q", r.Ref, normalized(r.Body), normalized(got.HTML))
-		case !signalsMatch(r.Body, got.Signals):
-			t.Errorf("block %s: the signals of its markers: browser %s, server %s", r.Ref, got.Signals, serverSignalsText(r.Body))
-		}
+		sameAsServer(t, fmt.Sprintf("block %s", r.Ref), r, results[i], true)
 	}
 	t.Logf("%d blocks compared", len(plan))
 }

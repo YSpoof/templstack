@@ -131,7 +131,7 @@ func decodeReads(body io.Reader, many, one string, decode func(dec *jsontext.Dec
 	if err != nil && !errors.Is(err, errNoReads) {
 		return nil, err
 	}
-	if end := bodyEnd(dec); end != nil {
+	if end := bodyEnd(dec, "the body"); end != nil {
 		return nil, end
 	}
 	return reads, err

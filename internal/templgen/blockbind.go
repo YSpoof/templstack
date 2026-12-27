@@ -40,10 +40,7 @@ func (bb *blockBuilder) fieldBind(m *nestedMarker, call *ast.CallExpr, at parser
 		}
 		args = append(args, v)
 	}
-	option := ""
-	if options := call.Args[first:]; len(options) == 1 {
-		option = bb.bindOption(options[0], at)
-	}
+	option := bb.bindOption(call.Args[first:], at)
 	bb.write(method + strings.Join(append(args, transpile.Quote(option)), ", ") + ")")
 }
 

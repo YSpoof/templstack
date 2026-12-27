@@ -155,11 +155,8 @@ func decodePairs(values url.Values, t reflect.Type, fields map[string]FormField)
 	found := make([]named, 0, len(values))
 	indexes := map[string]map[int]bool{} // of each row field, by its path
 	for name, list := range values {
-		if len(name) > FormNameBytes {
-			return FormValues{}, fmt.Errorf("a field name is longer than %d bytes", FormNameBytes)
-		}
-		if !utf8.ValidString(name) {
-			return FormValues{}, errors.New("a field name is not UTF-8")
+		if err := checkName(name); err != nil {
+			return FormValues{}, err
 		}
 		if name == ShardsPair || name == ResourcesPair {
 			if len(list) > 1 {
@@ -225,6 +222,18 @@ func decodePairs(values url.Values, t reflect.Type, fields map[string]FormField)
 		}
 	}
 	return out, nil
+}
+
+// checkName returns the error of a name of a submission, a text value's or
+// a file's, that is over FormNameBytes or not UTF-8.
+func checkName(name string) error {
+	switch {
+	case len(name) > FormNameBytes:
+		return fmt.Errorf("a field name is longer than %d bytes", FormNameBytes)
+	case !utf8.ValidString(name):
+		return errors.New("a field name is not UTF-8")
+	}
+	return nil
 }
 
 // setField sets field to the values of its name.

@@ -202,7 +202,7 @@ test("f.At binds an instance; a key At refuses panics, naming the form", () => {
 
 // The server's Field and ErrorFor panic for a path that is no field of the
 // input (render.KnownField). The browser does not hold the input's fields,
-// but a path outside the grammar of a field path (form.js isErrorKey, the
+// but a path outside the grammar of a field path (formMarker.js isErrorKey, the
 // server's ValidFieldPath) is none of any input: it throws here too, and no
 // id or name is written from it. A path may be data (a component's
 // parameter): one with a colon would give the id of another instance's

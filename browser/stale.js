@@ -28,14 +28,9 @@ export const staleAnswer = (response) => response.status === 412 && response.hea
 export const refusalText = (response) => (staleAnswer(response) ? staleText : `status ${response.status}`);
 
 /**
- * storageKey holds, in sessionStorage, the times of this tab's recent
- * reloads for a stale page. More than maxReloads within reloadWindow, of
- * whatever builds, means the reloads do not help (the old page came back
- * from a cache, or a load balancer alternates servers of two builds during
- * a rolling deploy): the runtime stops rather than reload in a loop.
+ * reloadWindow is how long a reload counts for a loop stop (staleStop,
+ * goneStop).
  */
-const storageKey = "templstack.staleReloads";
-const maxReloads = 2;
 const reloadWindow = 60_000; // ms
 
 const reported = new WeakSet(); // windows with a report
@@ -70,12 +65,17 @@ const recentReloads = (storage, now, key) => {
 };
 
 /**
- * A loop stop: where the times are kept, how many reloads a minute it
- * allows, and what it reports when it refuses (nothing for null).
+ * A loop stop: the key that holds, in sessionStorage, the times of this
+ * tab's recent reloads, how many within reloadWindow it allows, and what
+ * it reports when it refuses (nothing for null). staleStop is a stale
+ * page's: more reloads, of whatever builds, mean they do not help (the old
+ * page came back from a cache, or a load balancer alternates servers of two
+ * builds during a rolling deploy): the runtime stops rather than reload in
+ * a loop.
  */
 const staleStop = {
-  key: storageKey,
-  max: maxReloads,
+  key: "templstack.staleReloads",
+  max: 2,
   noStorage: "the page is of an older build and cannot reload safely without sessionStorage; reload it",
   tooMany: (n) => `the page is still of an older build after it reloaded ${n} times within a minute; reload it`,
 };

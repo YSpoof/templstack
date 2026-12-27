@@ -53,12 +53,6 @@ func TestShardHoldInTheBrowser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	page := inOrder(
 		rawHTML(func(ctx context.Context) string {
 			return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Shard hold</title>`
@@ -73,8 +67,8 @@ func TestShardHoldInTheBrowser(t *testing.T) {
 	)
 	mux := http.NewServeMux()
 	mux.Handle(ui.AssetsPath, ui.Assets())
-	mux.Handle("/events.js", script(string(events)))
-	mux.Handle("/e2e/recorder.js", script(shardHoldRecorder))
+	mux.Handle("/events.js", jsScript(string(events)))
+	mux.Handle("/e2e/recorder.js", jsScript(shardHoldRecorder))
 	mux.Handle("GET /{$}", ui.Page(func(r *http.Request) templ.Component { return page }))
 	srv := loggedServer(t, mux)
 	defer srv.Close()

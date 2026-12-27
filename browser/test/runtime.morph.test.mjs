@@ -5,9 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { settle } from "./taskEnd.mjs";
 import * as $ from "../expr.js";
-import { captureErrors, start } from "./testStart.mjs";
+import { captureErrors, reactive, releaseEach, start } from "./testStart.mjs";
 import { Element, comment, fakeFetch, h, makeDocument, on, bound, serialize, useMoveBefore, withWindow } from "./fakeDom.mjs";
-import { releaseEach } from "./testStart.mjs";
 
 releaseEach(); // a request left unanswered ends with its page
 
@@ -27,7 +26,6 @@ const table = {
   ],
 };
 
-const reactive = (ref, payload, text) => [comment(`ts$ ${ref} ${JSON.stringify(payload)}`), text, comment("/ts$")];
 const model = (payload) => ({ "data-ts-model": JSON.stringify(payload) });
 
 // page holds the shard "list" (instance 1, argument: the text signal 0)

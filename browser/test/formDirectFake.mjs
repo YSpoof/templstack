@@ -1,7 +1,6 @@
 // The fake page of the tests of direct uploads' hooks (formDirect.js): the
 // form "post" with direct uploads, bound through a fake server, under the
 // mock timers of limitFake.mjs.
-import { mock } from "node:test";
 import * as $ from "../expr.js";
 import { bindForm, form } from "../form.js";
 import { createOwner } from "../reactive.js";
@@ -122,9 +121,4 @@ export const page = (t, hangs, { ignoreAbort = false, parts = 0, holdPuts = fals
     reject: (word, error) => held.get(word).reject(error),
     words: () => hooks.map((r) => r.word),
   };
-};
-
-export const tick = async (ms) => {
-  mock.timers.tick(ms);
-  await flush();
 };

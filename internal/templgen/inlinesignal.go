@@ -3,7 +3,6 @@ package templgen
 import (
 	"fmt"
 	"go/ast"
-	"go/constant"
 	"go/token"
 	"go/types"
 	"slices"
@@ -109,8 +108,8 @@ func (bb *blockBuilder) lazily(write func()) {
 // inlineName is the name of the variable that stands for call: its key
 // when that is a constant Go identifier, else the function's name.
 func inlineName(info *types.Info, call *ast.CallExpr) string {
-	if v := info.Types[call.Args[1]].Value; v != nil && v.Kind() == constant.String && token.IsIdentifier(constant.StringVal(v)) {
-		return constant.StringVal(v)
+	if key, ok := constString(info, call.Args[1]); ok && token.IsIdentifier(key) {
+		return key
 	}
 	name := rxCall(info, call)
 	return strings.ToLower(name[:1]) + name[1:]

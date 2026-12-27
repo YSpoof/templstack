@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
 import { effect, signal } from "../runtime.js";
-import { reactive, start } from "./testStart.mjs";
+import { captureErrors, reactive, start } from "./testStart.mjs";
 import { h, makeDocument, on } from "./fakeDom.mjs";
 
 // page builds a counter: a button that adds one and a text that shows the
@@ -116,12 +116,7 @@ test("signal ids may be strings, keyed by their JSON text", () => {
 });
 
 test("empty and negative ids are rejected", (t) => {
-  const errors = [];
-  const original = console.error;
-  console.error = (...args) => errors.push(args);
-  t.after(() => {
-    console.error = original;
-  });
+  const errors = captureErrors(t);
   const table = { c: [[(a) => a.get(), "s"]] };
   for (const id of ["", -1, 1.5, null]) start(makeDocument(reactive("c.0", [[id, "i", "1"]])), table);
   assert.equal(errors.length, 4);

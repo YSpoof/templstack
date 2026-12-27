@@ -39,7 +39,7 @@ func pageWords(g *ast.CommentGroup) []string {
 	}
 	var words []string
 	for _, c := range g.List {
-		if rest, ok := strings.CutPrefix(c.Text, "//templstack:page"); ok && (rest == "" || rest[0] == ' ' || rest[0] == '\t') {
+		if rest, ok := directiveRest(c.Text, "templstack:page"); ok {
 			words = append(words, strings.Fields(rest)...)
 		}
 	}
@@ -89,7 +89,7 @@ func (r *rewriter) pageDocumentErrors(h *parser.HTMLTemplate) {
 
 // templateError returns the error msg at at, a position in the template.
 func (r *rewriter) templateError(at parser.Position, msg string) Error {
-	return Error{File: r.f.templPath, Line: int(at.Line) + 1, Column: int(at.Col) + 1, Msg: msg}
+	return r.f.templateError(at, msg)
 }
 
 // ssrChecks reports, as an error, an ssr=false page of the template h whose

@@ -25,13 +25,6 @@ func withLiveTimes(t *testing.T, ping, age time.Duration) {
 	t.Cleanup(func() { livePing, liveMaxAge = oldPing, oldAge })
 }
 
-// counted returns the number of live connections the program counts.
-func countedConns() int {
-	hub.mu.Lock()
-	defer hub.mu.Unlock()
-	return hub.conns
-}
-
 // waitFor fails the test unless ok holds within wait.
 func waitFor(t *testing.T, wait time.Duration, what string, ok func() bool) {
 	t.Helper()
@@ -203,12 +196,12 @@ func TestLiveNetClientVanished(t *testing.T) {
 	withLiveTimes(t, 20*time.Millisecond, 300*time.Millisecond)
 	setWriteTimeout(t, 200*time.Millisecond)
 	server := liveServer(t)
-	before := countedConns()
+	before := liveConns()
 	conn := stopReading(t, server, liveBody("uiLiveTest.public"))
 	defer conn.Close()
-	waitFor(t, 5*time.Second, "counted", func() bool { return countedConns() == before+1 })
+	waitFor(t, 5*time.Second, "counted", func() bool { return liveConns() == before+1 })
 	start := time.Now()
-	waitFor(t, 5*time.Second, "ended", func() bool { return countedConns() == before })
+	waitFor(t, 5*time.Second, "ended", func() bool { return liveConns() == before })
 	if elapsed := time.Since(start); elapsed > 330*time.Millisecond+writeTimeout()+200*time.Millisecond {
 		t.Errorf("ended after %v", elapsed)
 	}

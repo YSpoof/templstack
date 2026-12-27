@@ -63,17 +63,11 @@ func TestURLStateInTheBrowser(t *testing.T) {
 			var mu sync.Mutex
 			fetched := map[string]int{}
 			mux := http.NewServeMux()
-			script := func(body string) http.HandlerFunc {
-				return func(w http.ResponseWriter, r *http.Request) {
-					w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-					w.Write([]byte(body))
-				}
-			}
 			mux.Handle(ui.AssetsPath, ui.Assets())
-			mux.Handle(ui.AssetsPath+"pages.js", script(`export default ["/search","/other"];`))
-			mux.Handle("/e2e/recorder.js", script(recorder))
-			mux.Handle("/e2e/driver.js", script(urlStateDriver))
-			mux.Handle("/e2e/hide.js", script(hideNavigationAPI))
+			mux.Handle(ui.AssetsPath+"pages.js", jsScript(`export default ["/search","/other"];`))
+			mux.Handle("/e2e/recorder.js", jsScript(recorder))
+			mux.Handle("/e2e/driver.js", jsScript(urlStateDriver))
+			mux.Handle("/e2e/hide.js", jsScript(hideNavigationAPI))
 			mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 				mu.Lock()
 				fetched[r.URL.Path]++
@@ -129,17 +123,11 @@ func TestURLStateReloadInTheBrowser(t *testing.T) {
 			var mu sync.Mutex
 			fetched := map[string]int{}
 			mux := http.NewServeMux()
-			script := func(body string) http.HandlerFunc {
-				return func(w http.ResponseWriter, r *http.Request) {
-					w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-					w.Write([]byte(body))
-				}
-			}
 			mux.Handle(ui.AssetsPath, ui.Assets())
-			mux.Handle(ui.AssetsPath+"pages.js", script(`export default ["/search","/other"];`))
-			mux.Handle("/e2e/recorder.js", script(recorder))
-			mux.Handle("/e2e/reload.js", script(urlStateReloadDriver))
-			mux.Handle("/e2e/hide.js", script(hideNavigationAPI))
+			mux.Handle(ui.AssetsPath+"pages.js", jsScript(`export default ["/search","/other"];`))
+			mux.Handle("/e2e/recorder.js", jsScript(recorder))
+			mux.Handle("/e2e/reload.js", jsScript(urlStateReloadDriver))
+			mux.Handle("/e2e/hide.js", jsScript(hideNavigationAPI))
 			mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 				mu.Lock()
 				fetched[r.URL.Path]++
@@ -198,16 +186,10 @@ const urlStateEarlyPage = `<!--ts! ` + navToken + ` ` + urlStateEarlyKey + `.0 `
 func TestURLStateBoundBeforeTheFirstElement(t *testing.T) {
 	gen.RegisterScript(urlStateEarlyKey, urlStateEarlyExpressions)
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	mux.Handle(ui.AssetsPath, ui.Assets())
-	mux.Handle(ui.AssetsPath+"pages.js", script(`export default ["/early"];`))
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/early.js", script(urlStateEarlyDriver))
+	mux.Handle(ui.AssetsPath+"pages.js", jsScript(`export default ["/early"];`))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/early.js", jsScript(urlStateEarlyDriver))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("X-Templstack-Page", navBuild)

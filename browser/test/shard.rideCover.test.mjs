@@ -20,6 +20,7 @@ import { captureErrors, start } from "./testStart.mjs";
 import { withTransitions } from "./transitionFake.mjs";
 import { comment, fakeFetch, h, makeDocument, on, testToken } from "./fakeDom.mjs";
 import { settle } from "./taskEnd.mjs";
+import { isCall, isShard } from "./fakeNet.mjs";
 
 const table = {
   e: [
@@ -30,8 +31,6 @@ const table = {
 
 const q = [0, "t", "a"];
 const save = ["todos.save", "overlap", ["search"]];
-const isShard = (r) => new URL(r.url).pathname.startsWith("/_templstack/shard/");
-const isCall = (r) => new URL(r.url).pathname.startsWith("/_templstack/call/");
 
 /**
  * page binds the buttons and the shard "search" over q with words, inside a

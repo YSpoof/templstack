@@ -29,6 +29,13 @@ becomes `/posts/2/`, and the Posts link stays bold on every page below it.
 
 `slash_test.go` checks the pages, the 308 of the other form, the redirect
 answer of navigation in place, the file-like address and the endpoint.
+`views_test.go`: with navigations the browser renders, the tree's views are
+named and a view navigation is answered at the address with the slash;
+`slashpaths_test.go` reads the rows of `browser/testdata/slashpaths.json`
+with the tree's form step: the browser sends a view navigation to the
+address the server answers. `slash_e2e_test.go`, with the Chrome client of
+`chrome_e2e_test.go`: such navigations in Chrome, one request each, the
+address bar keeping the slash.
 
 Read `docs/routing.md` (Trailing slash). After editing, regenerate:
 `go run ./cmd/templstack generate examples/slash`.

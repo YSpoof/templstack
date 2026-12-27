@@ -75,16 +75,10 @@ func TestLinkDuringPendingBackInTheBrowser(t *testing.T) {
 			var mu sync.Mutex
 			requestsA := 0
 			mux := http.NewServeMux()
-			script := func(body string) http.HandlerFunc {
-				return func(w http.ResponseWriter, r *http.Request) {
-					w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-					w.Write([]byte(body))
-				}
-			}
 			mux.Handle(ui.AssetsPath, ui.Assets())
-			mux.Handle(ui.AssetsPath+"pages.js", script(`export default ["/a", "/b"];`))
-			mux.Handle("/e2e/recorder.js", script(recorder))
-			mux.Handle("/e2e/hide.js", script(hideNavigationAPI))
+			mux.Handle(ui.AssetsPath+"pages.js", jsScript(`export default ["/a", "/b"];`))
+			mux.Handle("/e2e/recorder.js", jsScript(recorder))
+			mux.Handle("/e2e/hide.js", jsScript(hideNavigationAPI))
 			mux.HandleFunc("/e2e/release", held.release)
 			mux.HandleFunc("/e2e/heldA", func(w http.ResponseWriter, r *http.Request) {
 				mu.Lock()

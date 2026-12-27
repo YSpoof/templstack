@@ -27,7 +27,9 @@ since a segment may not hold a slash.
 
 `app.templ` holds the layout, the home page and the error page;
 `routes_templstack.go` is generated. `params_test.go` requests each kind with
-values it takes and values it does not.
+values it takes and values it does not; `sharedparams_test.go` reads the rows
+of `browser/testdata/params.json` with the tree's readers: the browser reads
+a view's path parameters alike.
 
 Read `docs/routing.md` (Path parameters). After editing, regenerate:
 `go run ./cmd/templstack generate examples/params`.

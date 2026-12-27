@@ -67,17 +67,14 @@ func DescribeForm(name string) FormDescriptor {
 // as the form needs (ref.FormRef documents each shape).
 func (d FormDescriptor) Marker(key string) []any {
 	list := func(paths []string) []string { return append([]string{}, paths...) } // [] for none
-	entry := []any{d.Name, d.Limit, key, list(d.Direct), list(d.Sensitive), list(d.Shards), d.Resources, d.wireLimit(), d.wireAction(), WireLimit(d.HookLimit)}
+	entry := []any{d.Name, d.Limit, key, list(d.Direct), list(d.Sensitive), list(d.Shards), list(d.Resources), d.wireLimit(), d.wireAction(), WireLimit(d.HookLimit)}
 	n := 1 // the members up to the last one the form has
 	switch {
 	case d.HookLimit != 0:
-		entry[6] = list(d.Resources)
 		n = 10
 	case d.Action != "":
-		entry[6] = list(d.Resources)
 		n = 9
 	case d.TimeLimit != 0:
-		entry[6] = list(d.Resources)
 		n = 8
 	case d.Resources != nil:
 		n = 7

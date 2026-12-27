@@ -4,7 +4,6 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"net/http"
-	"regexp"
 
 	"github.com/yspoof/templstack/internal/render"
 	"github.com/yspoof/templstack/ui/internal/link"
@@ -23,8 +22,7 @@ import (
 //
 // A destination of another head than from's answers the short answer,
 // which LoadsDocument reads: the runtime loads the address as a document
-// (Get). That is what the runtime gets, so it is what the test gets, also
-// where an earlier version returned the page.
+// (Get). That is what the runtime gets, so it is what the test gets.
 //
 // When Viewed reports it, the answer is the frame document: the page
 // rendered with its region empty, whose Item(i) reads the result of read i
@@ -112,8 +110,8 @@ func (c *Client) viewRequest(helper string, prefetch bool, from *Answer, path st
 			c.t.Fatalf("%s: read %d: %v", helper, i+1, err)
 		}
 		// The answer of the resource's own request that the result stands for.
-		header := http.Header{"Content-Type": {"application/json"}}
-		a.items[i] = &Answer{Status: http.StatusOK, Header: header, Body: string(item), t: a.t, typ: types[i], item: item, derived: true, plain: a.plain, local: a.local}
+		a.items[i] = a.part(http.StatusOK, http.Header{"Content-Type": {"application/json"}}, string(item))
+		a.items[i].typ, a.items[i].item = types[i], item
 	}
 	return a
 }
@@ -164,35 +162,20 @@ func setHead(r *http.Request, s shown) {
 	}
 }
 
-var (
-	// runtimeTag matches the start tag of the runtime's script element.
-	runtimeTag = regexp.MustCompile(render.RuntimeScriptPattern + `(?:[^>"]|"[^"]*")*>`)
-	// announced matches an attribute of the framework in such a tag, as
-	// the server writes it.
-	announced = regexp.MustCompile(` (data-templstack-(?:build|frame|visitor|head))="([^"]*)"`)
-)
-
-// absent stands for an attribute an element does not carry: no value the
-// server writes holds a NUL.
+// absent stands for an attribute an element does not carry: no attribute's
+// value holds a NUL.
 const absent = "\x00"
 
 // shownOf returns what the runtime reads of body, a page, from its own
-// script elements (browser/ownScript.js): the build if they all announce the
-// same non-empty one (readBuild), the frame digest of the one element that
+// script elements (browser/ownScript.js; render.RuntimeScripts): the build
+// if they all announce the same non-empty one (readBuild), the frame digest of the one element that
 // carries the attribute (readFrame), the visitor's tag if they all announce
 // the same, "" for elements without it (readVisitor), the head digest of
-// the one element that carries the attribute (readHead). An element's
-// attribute written twice counts once, the first, as in a browser.
+// the one element that carries the attribute (readHead).
 func shownOf(body string) shown {
 	builds, visitors := map[string]bool{}, map[string]bool{}
 	var frames, heads []string
-	for _, tag := range runtimeTag.FindAllString(body, -1) {
-		attrs := map[string]string{}
-		for _, m := range announced.FindAllStringSubmatch(tag, -1) {
-			if _, twice := attrs[m[1]]; !twice {
-				attrs[m[1]] = m[2]
-			}
-		}
+	for _, attrs := range render.RuntimeScripts(body) {
 		builds[valueOr(attrs, "data-templstack-build")] = true
 		visitors[valueOr(attrs, "data-templstack-visitor")] = true
 		if frame, ok := attrs["data-templstack-frame"]; ok {

@@ -12,7 +12,7 @@
 // a key closes the list with nothing chosen. So a press also ends as a key
 // goes down, and as its pointer moves without a button.
 
-import { call, get, has, ownerDocument, precedes, watch } from "./dom.js";
+import { call, get, has, ownerDocument, precedes, startOf, watch } from "./dom.js";
 
 /** pressLimit bounds a press, whose end may never be told, in ms. */
 const pressLimit = 10_000;
@@ -45,9 +45,6 @@ const isUnder = (part, el) => {
   return inPart(part, node);
 };
 
-/** targetOf returns the element an event happened on, also in an open shadow tree. */
-const targetOf = (event) => (typeof event.composedPath === "function" ? event.composedPath()[0] : undefined) ?? event.target;
-
 /**
  * createPress returns the press that event, a pointerdown, starts. over() runs
  * as it ends, and ended resolves then.
@@ -71,7 +68,7 @@ const createPress = (event, over) => {
     timer = setTimeout(run, ms);
   };
   const press = {
-    el: targetOf(event),
+    el: startOf(event),
     pointerId: event.pointerId,
     ended: promise,
     released: false,
@@ -138,7 +135,7 @@ export const watchPress = (document) => {
     const press = held();
     if (press !== null && event.buttons === 0 && press.pointerId === event.pointerId) press.end();
   });
-  on(["input", "change"], (event) => held()?.el === targetOf(event) && held().release());
+  on(["input", "change"], (event) => held()?.el === startOf(event) && held().release());
   // Not in the capture phase, which would hear every element lose the focus.
   get(document, "defaultView")?.addEventListener?.("blur", () => held()?.release(), { passive: true });
 };

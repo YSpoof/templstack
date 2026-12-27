@@ -16,21 +16,26 @@ import (
 type Failure struct {
 	// Kind says where the failure is: "page", "error page", "procedure",
 	// "shard", "stream", "resource" (a request of a resource's endpoint;
-	// a resource read in a render fails the page), "form" (a form's submission), "middleware" for a middleware that handed a
-	// request on twice or with a context not derived from its own, or
-	// "live" for a misuse of ui.Invalidate, ui.InvalidateFor, ui.Emit or
-	// ui.EmitFor (a shard or resource that is not live, an event not
-	// declared, a refused audience or detail), outside development mode
-	// and tests, told with a nil request and status 0. A
+	// a resource read in a render fails the page), "form" (a form's
+	// submission), "event" (a server event whose middleware or audience
+	// failed at a live connection's checks; a live shard's or resource's
+	// is told with its own kind), "middleware" for a middleware that
+	// handed a request on twice or with a context not derived from its
+	// own, or "live" for a misuse of ui.Invalidate, ui.InvalidateFor,
+	// ui.Emit or ui.EmitFor (a shard or resource that is not live, an
+	// event not declared, a refused audience or detail), outside
+	// development mode and tests, told with a nil request and status 0. A
 	// refused redirect destination, also one a middleware or a path rule
 	// answered with, takes the kind of the request: "procedure", "shard",
 	// "stream" or "resource" under AssetsPath, "page" otherwise.
 	Kind string
-	// Name is the procedure's, shard's, stream's, resource's or form's
-	// name; "" otherwise.
+	// Name is the procedure's, shard's, stream's, resource's, form's or
+	// event's name; "" otherwise.
 	Name string
 	// Status is the status of the answer: 500; for an error page the status
 	// it was rendered for; 200 for a stream that ends with its fail frame;
+	// 400 for a URL-encoded submission whose body reads empty because a
+	// handler before the page parsed it, the application's mistake;
 	// for a panic of the function given to ProblemText the status of the
 	// answer that carries the default text (422, or 200 for an upload), 0
 	// while a page renders the words of a direct form, which no answer
@@ -57,8 +62,9 @@ var errorHook atomic.Pointer[func(*http.Request, Failure)]
 
 // OnError makes hook the error hook of the program: it is told of every
 // failure the framework logs at level error (a page, an error page, a
-// procedure, a shard or a stream that errs or panics, a refused redirect
-// destination, a middleware that hands a request on twice), once per log
+// procedure, a shard, a stream, a resource or a form that errs or panics,
+// a refused redirect destination, a middleware that hands a request on
+// twice, a misuse of the live functions: see Failure.Kind), once per log
 // line, in the order of the log. It is not told of an answer the
 // application chose (Redirect, Fail, NotFound), of a refused request or of
 // a client that went away. For kind "live" there is no request: r is nil,

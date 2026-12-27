@@ -493,13 +493,14 @@ func templstackE(templstackS []string, templstackStatus int) templstackc.Compone
 
 // templstackRest returns the segments of r's path after the first n, each
 // percent-decoded on its own. It reports false when one of them is empty,
-// . or .., malformed, or holds a slash, a backslash or a NUL byte. The final slash of
+// . or .., malformed or not valid UTF-8, or holds a slash, a backslash or a
+// NUL byte. The final slash of
 // the path is its form, not a segment.
 func templstackRest(r *http.Request, n int) ([]string, bool) {
 	s := strings.Split(strings.TrimSuffix(r.URL.EscapedPath(), "/"), "/")[1+n:]
 	for i, segment := range s {
 		v, err := url.PathUnescape(segment)
-		if err != nil || v == "" || v == "." || v == ".." || strings.ContainsAny(v, "/\\\x00") {
+		if err != nil || v == "" || v == "." || v == ".." || strings.ContainsAny(v, "/\\\x00") || strings.ToValidUTF8(v, "") != v {
 			return nil, false
 		}
 		s[i] = v
@@ -529,9 +530,10 @@ var (
 )
 
 // templstackString reads a string path value: any but . and .., which would
-// stand for a directory, and one holding a slash, a backslash or a NUL byte.
+// stand for a directory, one holding a slash, a backslash or a NUL byte, and
+// one that is not valid UTF-8, which no string of the browser holds.
 func templstackString(s string) (string, bool) {
-	return s, s != "." && s != ".." && !strings.ContainsAny(s, "/\\\x00")
+	return s, s != "." && s != ".." && !strings.ContainsAny(s, "/\\\x00") && strings.ToValidUTF8(s, "") == s
 }
 
 // templstackInt reads an int path value, in its canonical decimal form only, so

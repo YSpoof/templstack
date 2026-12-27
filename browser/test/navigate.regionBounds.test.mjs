@@ -3,9 +3,11 @@
 // state of a layout, and a region the parser moved.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { setTimeout as sleep } from "node:timers/promises";
 import { createPages } from "../navigatePage.js";
 import { regionOf } from "../region.js";
-import { h, testBuild } from "./fakeDom.mjs";
+import { Template, h, testBuild } from "./fakeDom.mjs";
+import { follow } from "../expr.js";
 import { layout, log, settle, setup, text } from "./navigateRegionFake.mjs";
 
 // Scenario "Another visitor": the layouts of one visitor never stay for
@@ -63,6 +65,81 @@ for (const [cause, make] of Object.entries(fallbacks)) {
   });
 }
 
+// A declared shadow root (<template shadowrootmode>) is attached by a
+// document's own parser only: DOMParser, which parses a fetched page, leaves
+// the template as one, its content never shown. A destination that would
+// put one on the page loads as a document; one in the layouts that stay
+// (attached when their document loaded) changes nothing.
+const shadowHost = () => {
+  const template = new Template({ fragments: new Map() });
+  template.setAttribute("shadowrootmode", "open");
+  return h("div", { id: "host" }, template);
+};
+for (const [where, extra, to, loads, swaps] of [
+  ["in its page region", (path) => ({ region: path === "/b" ? [shadowHost()] : [] }), "/b", ["/b"], []],
+  ["in layouts that replace those on screen", (path) => ({ layout: path === "/c" ? [shadowHost()] : [] }), "/c", ["/c"], []],
+  ["in the layouts that stay", () => ({ layout: [shadowHost()] }), "/b", [], [["/b", "page"]]],
+]) {
+  test(`a destination that declares a shadow root ${where}: ${loads.length > 0 ? "loads as a document" : "is shown in place"}`, async (t) => {
+    const warn = console.warn;
+    console.warn = () => {};
+    t.after(() => (console.warn = warn));
+    const s = await setup(t, { extra });
+    s.click(`to${to}`);
+    await settle();
+    assert.deepEqual([s.window.loads.map(([, url]) => new URL(url).pathname), s.swaps], [loads, swaps]);
+  });
+}
+
+// A go that drops the fragment of the address on screen loads the document,
+// which replaces the layouts: their guard asks before, as the page's.
+test("go from a fragment to the same URL without it asks the layout's guard before the document load", async (t) => {
+  const s = await setup(t, { guard: true, at: "/a#x", first: "/a" });
+  s.window.answer = false;
+  assert.equal(await follow("/a", {}), false);
+  assert.deepEqual([s.window.confirmed, s.window.loads], [["Leave the layout?"], []]);
+});
+
+// A question the visitor refused leaves nothing armed: a redirect, which is
+// never asked, replaces the layouts later without their guard's question.
+test("a redirect after a refused question asks no layout's guard", async (t) => {
+  const guarded = h("form", { "data-ts-e2.4": `g leave ${JSON.stringify([["0:1", "b", true], "Leave the page?"])}` });
+  const s = await setup(t, { guard: true, extra: (path) => ({ region: path === "/a" ? [guarded] : [] }) });
+  s.window.answer = false;
+  s.click("to/b");
+  await settle();
+  assert.deepEqual([s.window.confirmed, s.doc.querySelector("h1").textContent], [["Leave the page?"], "/a"]);
+  await follow("/c", { redirect: true });
+  await settle();
+  assert.deepEqual([s.window.confirmed, s.doc.querySelector("h1").textContent], [["Leave the page?"], "/c"]);
+});
+
+// A link the visitor let go arms the layouts' question for its own answer.
+// A navigation that is never asked and takes its place (a redirect, a back
+// under the History driver) replaces the layouts without it.
+for (const [unasked, takeOver, shown] of [
+  ["a redirect", () => follow("/c", { redirect: true }), "/c"],
+  ["a back", (s) => s.window.history.back(), "/a"],
+]) {
+  test(`${unasked} that replaces a link still loading asks no layout's guard`, async (t) => {
+    let held = false;
+    const s = await setup(t, { guard: true, answer: (path) => (held && path === "/b" ? null : undefined) });
+    if (unasked === "a back") {
+      s.click("to/c"); // another frame: /a is an entry behind it
+      await settle();
+      s.window.confirmed.length = 0;
+    }
+    held = true;
+    s.window.answer = false;
+    s.click("to/b");
+    await settle();
+    assert.deepEqual(s.window.confirmed, [], "the page region has no guard: the link goes");
+    await takeOver(s);
+    await settle();
+    assert.deepEqual([s.window.confirmed, s.doc.querySelector("h1").textContent, s.window.loads], [[], shown, []]);
+  });
+}
+
 // Scenario "Back or forward with a layout guard": the browser cannot wait
 // for the answer before it decides a traversal, so every guard asks up
 // front, the layouts' too.
@@ -84,14 +161,14 @@ for (const [link, want, address] of [
   test(`a layout's URL state takes the address of ${address} after a page swap`, async (t) => {
     const s = await setup(t);
     s.doc.getElementById("setTab").dispatch("click");
-    await new Promise((resolve) => setTimeout(resolve, 400)); // the write of the address
+    await sleep(400); // the write of the address
     await settle();
     assert.equal(new URL(s.window.location.href).search, "?tab=y");
     s.click(link);
     await settle();
     assert.deepEqual(s.swaps, [["/b", "page"]]);
     assert.equal(text(s.doc, "tab"), want);
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await sleep(400);
     await settle();
     const shown = new URL(s.window.location.href);
     assert.equal(shown.pathname + shown.search, address, "no stale write");

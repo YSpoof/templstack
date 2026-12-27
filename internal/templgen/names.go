@@ -1,13 +1,9 @@
 package templgen
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
-	"strings"
 
 	"github.com/yspoof/templstack/internal/gosrc"
 )
@@ -16,13 +12,12 @@ import (
 // browser: the first 8 hexadecimal digits of the SHA-256 of the package's
 // import path, a slash and the template's file name.
 func scriptKey(importPath, name string) string {
-	sum := sha256.Sum256([]byte(importPath + "/" + name))
-	return hex.EncodeToString(sum[:4])
+	return Fingerprint(importPath + "/" + name)
 }
 
-// importPath returns the import path of the package in dir, from the
+// ImportPath returns the import path of the package in dir, from the
 // module line of the nearest go.mod at or above it.
-func importPath(dir string) (string, error) {
+func ImportPath(dir string) (string, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return "", err
@@ -32,7 +27,7 @@ func importPath(dir string) (string, error) {
 		data, err := gosrc.ReadRegular(gomod)
 		switch {
 		case err == nil:
-			module, err := modulePath(gomod, data)
+			module, err := gosrc.ModulePath(gomod, data)
 			if err != nil {
 				return "", err
 			}
@@ -48,31 +43,6 @@ func importPath(dir string) (string, error) {
 		}
 	}
 }
-
-// modulePath returns the path on the module line of the go.mod file gomod,
-// which holds data.
-func modulePath(gomod string, data []byte) (string, error) {
-	for line := range strings.Lines(string(data)) {
-		f := strings.Fields(line)
-		if len(f) < 2 || f[0] != "module" {
-			continue
-		}
-		if !strings.HasPrefix(f[1], `"`) && !strings.HasPrefix(f[1], "`") {
-			return f[1], nil
-		}
-		// go.mod allows the path in quotes.
-		module, err := strconv.Unquote(f[1])
-		if err != nil {
-			return "", fmt.Errorf("%s: module path %s: %w", gomod, f[1], err)
-		}
-		return module, nil
-	}
-	return "", fmt.Errorf("%s: no module line", gomod)
-}
-
-// ImportPath returns the import path of the package in dir, from the module
-// line of the nearest go.mod at or above it.
-func ImportPath(dir string) (string, error) { return importPath(dir) }
 
 // IsModuleRoot reports whether dir holds a go.mod. A walk over a tree stops
 // there: a nested module is not part of the outer one.

@@ -96,14 +96,8 @@ func TestHandlerInsideTheRefreshedShard(t *testing.T) {
 	flightMu.Unlock()
 	mux := http.NewServeMux()
 	mux.Handle(ui.AssetsPath, ui.Assets())
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/flight.js", script(flightDriver))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/flight.js", jsScript(flightDriver))
 	mux.HandleFunc("/e2e/calls", func(w http.ResponseWriter, r *http.Request) {
 		flightMu.Lock()
 		defer flightMu.Unlock()

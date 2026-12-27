@@ -87,14 +87,16 @@ export const uploadBody = (el, submitter, limit, extra = []) => {
 
 /**
  * answerOf reads the answer of a submission: { go } for the redirect
- * answer, { stay, keep, refresh, resources, refreshPage, shards, items } for the stay answer
- * (keep when the controls keep their values, refresh, the shards to render
- * again, resources, the resources to ask again, refreshPage, a refresh of
- * the page, shards and items, the render of shards and the items of
- * resources a 200 stay carries, each only when set), { errors, outcome } for a 422 with field
- * errors, outcome the failed submission it carries (parseOutcome), only when
- * it carries one; anything else throws an error whose short text failed() shows,
- * with the answer's status.
+ * answer, { stay, keep, refresh, resources, refreshPage, shards, items,
+ * live } for the stay answer (keep when the controls keep their values,
+ * refresh, the shards to render again, resources, the resources to ask
+ * again, refreshPage, a refresh of the page, each only when set; shards,
+ * items and live, the render of shards, the items of resources and the
+ * generations of the live ones among them, of a 200 stay alone),
+ * { errors, outcome } for a 422 with field errors, outcome the failed
+ * submission it carries (parseOutcome), only when it carries one; anything
+ * else throws an error whose short text failed() shows, with the answer's
+ * status.
  */
 export const answerOf = async (response) => {
   const short = (text) => Object.assign(new Error(text), { short: text, status: response.status });

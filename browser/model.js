@@ -6,7 +6,7 @@
 // A details element binds a bool to its open state.
 
 import { text } from "./expr.js";
-import { call, get, getAttribute, has, hasAttribute, htmlNamespace, isMoving, localName, ownerDocument } from "./dom.js";
+import { call, formOf, get, getAttribute, hasAttribute, htmlNamespace, isMoving, localName, ownerDocument } from "./dom.js";
 import { liveEntry, own } from "./wire.js";
 import { check } from "./wireValues.js";
 import { reportSkipped } from "./signalTable.js";
@@ -33,9 +33,6 @@ const parseFloat64 = (s) => {
   const n = s.trim() === "" ? NaN : Number(s);
   return Number.isFinite(n) ? n : undefined;
 };
-
-/** formOf returns the form of the field el, or null: an element without one, or one that is no field. */
-const formOf = (el) => (has(el, "form") ? get(el, "form") : null);
 
 /** The signal that holds the optimistic layers of s: the one a view of a field writes into. */
 const layered = (s) => s.source ?? s;
@@ -199,8 +196,11 @@ export const writeSelect = (el, value) => {
   if (!multiple) noteWritten(el); // also the visitor's choice of that option before
 };
 
-/** optionValue is the value of an option: its value attribute, else its text stripped and collapsed. */
-export const optionValue = (option) => getAttribute(option, "value") ?? get(option, "textContent").split(/[\t\n\f\r ]+/).filter((part) => part !== "").join(" ");
+/** collapsed is text as an option without a value attribute holds it: stripped and collapsed, as HTML does. */
+export const collapsed = (s) => s.split(/[\t\n\f\r ]+/).filter((part) => part !== "").join(" ");
+
+/** optionValue is the value of an option: its value attribute, else its text (collapsed). */
+export const optionValue = (option) => getAttribute(option, "value") ?? collapsed(get(option, "textContent"));
 
 /**
  * listenWrites runs write, which sets the signal from the field's text (or
@@ -283,9 +283,9 @@ const textModel = (el, s, ctx, options) => {
     // A handler may take the choice back before any effect saw it.
     boundValues.set(el, typed);
     noteWritten(el); // the signal holds the choice now
-    // A select the runtime emptied (form.js) shows an option again, once every
-    // event of that was read; where the signal was empty before, no effect
-    // runs that would.
+    // A select the runtime emptied (formSensitive.js) shows an option again,
+    // once every event of that was read; where the signal was empty before, no
+    // effect runs that would.
     if (get(el, "selectedOptions").length > 0) return;
     queueMicrotask(() => {
       if (!ctx.owner.disposed) writeSelect(el, untracked(() => s.get()));
@@ -406,7 +406,7 @@ const radioModel = (value) => (el, s, ctx) => {
   // A click put back re-checks the radio that was checked before, without
   // an event: the group's checked radio gives the value. A change with none
   // checked, which only a script sends (the runtime that unchecks a
-  // sensitive group, form.js), empties the signal.
+  // sensitive group, formSensitive.js), empties the signal.
   const update = (put, changed = false) => {
     let none = true;
     for (const [radio, v] of group) {
@@ -474,8 +474,8 @@ const empties = new WeakMap();
  * emptyField gives the bound field el the empty state of a model that
  * refuses an empty field, its signal's zero (0, or 0n for a big integer),
  * the field and the signal alike, and reports whether it did: the runtime
- * empties a sensitive field after a 422 in place (form.js), whose signal
- * must not keep what was sent.
+ * empties a sensitive field after a 422 in place (formSensitive.js), whose
+ * signal must not keep what was sent.
  */
 export const emptyField = (el) => {
   const empty = empties.get(el);
@@ -504,7 +504,7 @@ const followReset = (el, read, ctx) => {
  */
 const modelFor = (el, code, radioValue) => {
   const tag = isHtml(el) ? localName(el) : "";
-  const type = tag === "input" ? (getAttribute(el, "type") ?? "text").toLowerCase() : "";
+  const type = tag === "input" ? typeOf(el) : "";
   if (radioValue !== undefined) return type === "radio" && code === "t" ? ["radio", radioModel(radioValue)] : null;
   // A multiple select has a list of values, not one string.
   if (tag === "select" && hasAttribute(el, "multiple")) return null;
@@ -519,9 +519,10 @@ const modelFor = (el, code, radioValue) => {
 /**
  * pageBindings holds, per page owner, the two-way bindings of its page:
  * what a refresh of the page carries (carry.js). A binding is
- * { el, kind, code, radioValue, root, pick, write, dev }: kind names its
- * model, code its value type; its value is pick(v) of the value v of the
- * signal root, the server's from root's server value (wire.js signalInfo);
+ * { el, kind, code, radioValue, root, id, pick, write, show, shown, dev }:
+ * kind names its model, code its value type; its value is pick(v) of the
+ * value v of the signal root, the server's from root's server value (wire.js
+ * signalInfo);
  * id names the row or field of root it shows, "" for root itself;
  * write(value) writes as the visitor's input does; show() gives the fields
  * of root's what the signal shows; shown() is what el should show.
@@ -559,11 +560,7 @@ const keepBinding = (el, kind, code, radioValue, { s, root, id, pick }, ctx) => 
  * types, the fields where Lazy and Debounce apply: a text or number input,
  * a textarea. A checkbox, a radio button or a select writes on one act.
  */
-const waits = (el) => {
-  const tag = localName(el);
-  const type = (getAttribute(el, "type") ?? "text").toLowerCase();
-  return tag === "textarea" || (tag === "input" && type !== "checkbox" && type !== "radio");
-};
+const waits = (el) => localName(el) === "textarea" || (localName(el) === "input" && !checked.has(typeOf(el)));
 
 /**
  * bindModel binds data-ts-model's value: PAYLOAD, or PAYLOAD OPTIONS. The

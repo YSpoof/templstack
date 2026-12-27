@@ -5,7 +5,7 @@
 // document, decided before anything of the shown page changes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { copiesAttribute, swapPage } from "../navigate.js";
+import { copiesAttribute, swapPage } from "../navigateSwap.js";
 import { Element, h, makeDocument } from "./fakeDom.mjs";
 import { link, origin, setup } from "./navigateApiFake.mjs";
 

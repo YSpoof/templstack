@@ -13,20 +13,8 @@ import { follow } from "../expr.js";
 import { start } from "./testStart.mjs";
 import { origin, setup } from "./navigateApiFake.mjs";
 import { settle as settleHistory, setup as setupHistory } from "./navigateHistoryFake.mjs";
-
-// The pages of the fake announce no token of their own: the runtime says so.
-const quiet = console.error;
-console.error = (...args) => String(args[0]).includes("did not find its own script element") || quiet(...args);
-
-// FormData as browsers build it from the form's named inputs.
-class FormData {
-  constructor(form) {
-    this.entries = form.querySelectorAll("input[name]").map((input) => [input.getAttribute("name"), input.getAttribute("value")]);
-  }
-  [Symbol.iterator]() {
-    return this.entries[Symbol.iterator]();
-  }
-}
+import { FormData } from "./formDataFake.mjs";
+import "./ownScriptQuiet.mjs";
 
 // The two entries' addresses: with a query, so that a GET form can make
 // each exactly.

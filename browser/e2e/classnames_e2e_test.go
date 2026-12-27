@@ -3,10 +3,8 @@
 package e2e_test
 
 import (
-	"html"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -39,7 +37,7 @@ var tailwindNames = append([]string{
 // classMarker writes data-ts-KEY.INDEX="TOKEN KIND NAME PAYLOAD" for this
 // test's table.
 func classMarker(index, kind, name, payload string) string {
-	return ` data-ts-` + classKey + `.` + index + `="` + html.EscapeString(pageToken+" "+kind+" "+name+" "+payload) + `"`
+	return markerOf(classKey, index, kind, name, payload)
 }
 
 func classPage() string {
@@ -96,11 +94,7 @@ func TestClassNamesInTheBrowser(t *testing.T) {
 		on = append(on, name)
 	}
 	want := map[string]any{"ready": true, "before": []any{"box"}, "on": on, "off": []any{"box"}}
-	for key, value := range want {
-		if !reflect.DeepEqual(seen[key], value) {
-			t.Errorf("%s: saw %#v, want %#v", key, seen[key], value)
-		}
-	}
+	compareSeen(t, seen, want)
 	if errors, _ := seen["errors"].([]any); len(errors) != 0 {
 		t.Errorf("console errors: %v (%d names)", errors, len(tailwindNames))
 	}

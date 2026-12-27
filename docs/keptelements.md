@@ -36,8 +36,8 @@ hand, keeps nothing.
   (`class`, `hidden`, `open`, `aria-*` but `aria-current`, `data-*` but the
   framework's); others are refused by `templstack generate`.
 - Nothing inside a kept element is bound, before or after the move: no
-  handler, signal, effect, procedure, trigger, element reference or shard runs
-  there, links inside it get no `aria-current` and are not fetched ahead when
+  handler, signal, effect, procedure, trigger, element reference, block or
+  shard runs there (development mode says so once per document), links inside it get no `aria-current` and are not fetched ahead when
   visible (they still are on hover, and are still followed in place). The
   author's own scripts and custom elements keep working: their listeners and
   properties live on the nodes. Data the element needs from the server comes

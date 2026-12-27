@@ -39,21 +39,15 @@ func transitionPage(name, linkID, href string) string {
 // script; hide hides the Navigation API (the History driver).
 func transitionServer(driver string, hide bool) *http.ServeMux {
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	hiding := ""
 	if hide {
 		hiding = hideNavigationAPI
 	}
 	mux.Handle(ui.AssetsPath, ui.Assets())
-	mux.Handle(ui.AssetsPath+"pages.js", script(`export default ["/one","/two"];`))
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/hide.js", script(hiding))
-	mux.Handle("/e2e/transition.js", script(driver))
+	mux.Handle(ui.AssetsPath+"pages.js", jsScript(`export default ["/one","/two"];`))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/hide.js", jsScript(hiding))
+	mux.Handle("/e2e/transition.js", jsScript(driver))
 	mux.HandleFunc("/e2e/transition.css", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
 		w.Write([]byte(`html:active-view-transition-type(same) { --e2e-same: yes; }`))

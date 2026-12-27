@@ -9,4 +9,5 @@ admin/decl.go:3:1: //templstack:attach must be above the package clause: put it 
 admin/enterprise.go:3:1: //templstack:attach is in enterprise.go, which a build constraint or its name leaves out of some builds: attachments may not depend on the build; move the directive to a file every build includes
 app.go:1:1: //templstack:attach github.com/yspoof/templstack/internal/routes/testdata/errors/attach/admin: the package is already in the tree
 app.go:2:1: //templstack:attach github.com/yspoof/templstack/internal/routes/testdata/attachlib/share: the tree attaches it already at app.go:2
+staff/spaced.go:1:1: this comment reads as an attach mark, but a mark is a line comment that starts //templstack:attach, with no white space after the slashes or the colon: as written it marks nothing, its packages would not be attached, and their browser code would be public
 staff/staff.go:1:1: //templstack:attach github.com/yspoof/templstack/internal/routes/testdata/attachlib/feat/rota: the tree attaches github.com/yspoof/templstack/internal/routes/testdata/attachlib/feat at admin/admin.go:7, which is above or below it: attach one of the two

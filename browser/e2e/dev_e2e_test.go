@@ -6,11 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"os/exec"
 	"slices"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 
@@ -111,25 +108,8 @@ func TestDevReloadInTheBrowser(t *testing.T) {
 	defer srv.Close()
 	defer srv.CloseClientConnections()
 
-	profile, err := os.MkdirTemp("../testdata", "tmp")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(profile)
-
-	command := exec.Command(chrome(t),
-		"--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions", "--mute-audio",
-		"--disable-dev-shm-usage", "--no-sandbox",
-		"--user-data-dir="+profile, srv.URL+"/")
-	// Its own process group, so stopping it stops its helper processes too.
-	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if err := command.Start(); err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
-		command.Wait()
-	}()
+	_, stop := loadPage(t, srv.URL+"/", time.Minute)
+	defer stop()
 
 	loads := func() int {
 		n := 0

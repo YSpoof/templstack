@@ -8,10 +8,10 @@ import { createPages, remember } from "./navigatePage.js";
 import { submittedForm } from "./getForm.js";
 
 /**
- * installHistory follows links to pages in place in document. startPage(body)
- * binds the new body element after a navigation; it is the caller's job to
- * release the previous page's bindings there. patterns is a promise of the
- * page list; options are createPages'.
+ * installHistory follows links to pages in place in document. startPage
+ * binds the new page after a navigation, patterns is a promise of the page
+ * list and options are the view navigation's, all as createPages takes them
+ * (navigatePage.js).
  */
 export const installHistory = (document, startPage, patterns, options) => {
   const window = get(document, "defaultView");
@@ -126,6 +126,16 @@ export const installHistory = (document, startPage, patterns, options) => {
    */
   const place = () => (markOf(history.state) === undefined && pushedOf(location.href) ? shownIndex + 1 : shownIndex);
   /**
+   * enterEntry writes the runtime's entry key at href, the mark alone, in
+   * place of the current entry (replacing) or as a new one, and returns its
+   * order (add-view-transitions): the same on a replace, one more on a push.
+   */
+  const enterEntry = (key, href, replacing) => {
+    const index = replacing ? place() : shownIndex + 1;
+    (replacing ? replace : push)({ templstack: { key, index } }, href);
+    return index;
+  };
+  /**
    * appEntry notes the current entry as the application's, and the one whose
    * position the runtime keeps now. pushed: the application pushed it.
    */
@@ -238,11 +248,7 @@ export const installHistory = (document, startPage, patterns, options) => {
     }
     save();
     const key = newKey();
-    // The entry's order (add-view-transitions): the same on a replace, one
-    // more on a push.
-    const index = replacing ? place() : shownIndex + 1;
-    if (replacing) replace({ templstack: { key, index } }, url.href);
-    else push({ templstack: { key, index } }, url.href);
+    const index = enterEntry(key, url.href, replacing);
     shownKey = key;
     currentKey = key;
     shownIndex = index;
@@ -299,9 +305,7 @@ export const installHistory = (document, startPage, patterns, options) => {
           const mark = markOf(history.state);
           const onScreen = mark === undefined ? noted(location.href) : mark.key === shownKey;
           const sameEntry = link !== null && onScreen && url.href === location.href;
-          index = replacing || sameEntry ? place() : shownIndex + 1;
-          if (replacing || sameEntry) replace({ templstack: { key, index } }, address.href);
-          else push({ templstack: { key, index } }, address.href);
+          index = enterEntry(key, address.href, replacing || sameEntry);
           entered = true;
         } else if (prepared.redirected) {
           remark({ key }, address.href);
@@ -447,8 +451,8 @@ export const installHistory = (document, startPage, patterns, options) => {
         // Navigation API driver sees it: shown in place.
         const owner = notes.get(entryOf(url.href));
         if (owner !== undefined && owner.page === pages.urlState.strip(url, owner.keys) && pages.traverses(url)) {
-          const own = appKey(location.href);
-          navigate(url, own, positions.get(own), false, null, undefined, event.hasUAVisualTransition === true);
+          const entryKey = appKey(location.href);
+          navigate(url, entryKey, positions.get(entryKey), false, null, undefined, event.hasUAVisualTransition === true);
           return;
         }
         pages.loadDocument(null);

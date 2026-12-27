@@ -5,7 +5,6 @@ package e2e_test
 import (
 	"context"
 	_ "embed"
-	"fmt"
 	"html"
 	"io"
 	"net/http"
@@ -29,21 +28,6 @@ var passwordForm = ui.NewForm("e2ePassword.signIn", func(cx *ui.Cx, in passwordI
 	return ui.Invalid("Password", "is wrong")
 })
 
-// attrs writes the attributes a, as templ writes a spread.
-func attrs(a templ.Attributer) string {
-	s := ""
-	for _, kv := range a.Items() {
-		if b, ok := kv.Value.(bool); ok {
-			if b {
-				s += " " + kv.Key
-			}
-			continue
-		}
-		s += fmt.Sprintf(` %s="%s"`, kv.Key, html.EscapeString(fmt.Sprint(kv.Value)))
-	}
-	return s
-}
-
 // passwordPage writes passwordForm as the generator writes <input
 // type="password" { f.Field("Password")... }>: FormField with the kind
 // "password".
@@ -54,9 +38,9 @@ func passwordPage() templ.Component {
 		}),
 		ui.Scripts(),
 		rawHTML(func(ctx context.Context) string {
-			return `</head><body><form id="form"` + attrs(ref.FormRef(ctx, passwordForm)) + `>` +
-				`<input id="email" type="email"` + attrs(ref.FormField(ctx, passwordForm, "Email", "value", nil)) + `>` +
-				`<input id="password" type="password"` + attrs(ref.FormField(ctx, passwordForm, "Password", "password", nil)) + `>` +
+			return `</head><body><form id="form"` + attributes(ref.FormRef(ctx, passwordForm)) + `>` +
+				`<input id="email" type="email"` + attributes(ref.FormField(ctx, passwordForm, "Email", "value", nil)) + `>` +
+				`<input id="password" type="password"` + attributes(ref.FormField(ctx, passwordForm, "Password", "password", nil)) + `>` +
 				`<span id="error">` + html.EscapeString(ref.FormError(ctx, passwordForm, "Password")) + `</span>` +
 				`<button id="send">Sign in</button></form><script type="module" src="/e2e/password.js"></script></body></html>`
 		}),

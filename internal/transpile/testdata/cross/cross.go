@@ -9,6 +9,7 @@ import (
 
 	"github.com/yspoof/templstack/internal/transpile/testdata/badhelper"
 	"github.com/yspoof/templstack/internal/transpile/testdata/masks"
+	"github.com/yspoof/templstack/internal/transpile/testdata/target"
 	"github.com/yspoof/templstack/rx"
 	"github.com/yspoof/templstack/ui"
 )
@@ -41,6 +42,8 @@ var Cases = map[string]any{
 	"crossMethod":         m.Apply(s),
 	"crossMethodExpr":     masks.Mask.Apply(m, s),
 	"crossMethodItem":     item.Label(),
+	"crossConstant":       n * target.Size,
+	"crossEnum":           target.High,
 }
 
 // Rejected are refused with the message after want.
@@ -56,5 +59,11 @@ var Rejected = []any{
 	templ.EscapeString(s),                      // want "calling templ.EscapeString is not supported"
 	ui.LocalPath(s),                            // want "calling ui.LocalPath is not supported"
 	badhelper.F(),                              // want "calling badhelper.F, whose package does not type-check: "
+	target.Separator,                           // want "the constant target.Separator, which reads os.PathSeparator, depends on the target the binary is built for: "
+	target.Built,                               // want "the constant target.Built, declared in built.go, a file with build constraints, depends on the target the binary is built for: "
+	target.Path(s),                             // want "in function target.Path: the constant Separator, which reads os.PathSeparator, depends on the target the binary is built for: "
 	func(a, d int) int { return 10/d + masks.Div(a, d) }, // want "integer division beside a call, && or || that Go runs first"
 }
+
+// Separators is a refused expression by name (transpile.TargetConstant).
+var Separators = map[string]any{"crossSeparator": target.Separator}

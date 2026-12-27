@@ -8,14 +8,14 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
-	"os"
-	"os/exec"
+	"reflect"
 	"regexp"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/yspoof/templstack/browser/e2e/uncaught"
 	"github.com/yspoof/templstack/ui"
 )
 
@@ -24,7 +24,8 @@ var driver string
 
 // A classic script in the head, so it sees every console.error and
 // console.warn from the start. The runtime warns before it falls back to a
-// document load, so a warning is a failure here too.
+// document load, so a warning is a failure here too. What the page does not
+// catch is in e2eUncaught, which every test reads (package uncaught).
 //
 // It also records, before any listener of the runtime can act, the scroll
 // position at each popstate.
@@ -40,16 +41,13 @@ var driver string
 // caught, and the scripts that finished loading, each with its status when
 // that is not 200: 0 for a network error, such as ERR_NETWORK_CHANGED (a
 // module whose body broke off has no entry at all).
-const recorder = `globalThis.e2eErrors = [];
+const recorder = uncaught.Script + `globalThis.e2eErrors = [];
 for (const level of ["error", "warn"]) {
   const original = console[level];
   console[level] = (...args) => { globalThis.e2eErrors.push(level + ": " + args.map(String).join(" ")); original(...args); };
 }
 globalThis.e2ePopstateScroll = [];
 addEventListener("popstate", () => globalThis.e2ePopstateScroll.push(scrollY));
-globalThis.e2eUncaught = [];
-addEventListener("error", (e) => e2eUncaught.push(e.message || e.target.src || e.target.href || e.target.localName), true);
-addEventListener("unhandledrejection", (e) => e2eUncaught.push(String(e.reason)));
 globalThis.e2eReady = () => {
   if (document.documentElement.dataset.templstack === "ready") return Promise.resolve(true);
   const limit = 20000;
@@ -256,17 +254,11 @@ const pageList = `export default ["!/feeds/rss","/feeds/{}","/a","/list","/items
 // first.
 func server(q *requests, hide bool) http.Handler {
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	mux.Handle(ui.AssetsPath, ui.Assets())
-	mux.Handle(ui.AssetsPath+"pages.js", script(pageList))
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/driver.js", script(driver))
-	mux.Handle("/e2e/hide.js", script(hideNavigationAPI))
+	mux.Handle(ui.AssetsPath+"pages.js", jsScript(pageList))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/driver.js", jsScript(driver))
+	mux.Handle("/e2e/hide.js", jsScript(hideNavigationAPI))
 	mux.HandleFunc("/e2e/counts", func(w http.ResponseWriter, r *http.Request) {
 		all, _ := q.snapshot()
 		w.Header().Set("Content-Type", "application/json")
@@ -364,19 +356,23 @@ func (w hidingWriter) Write(page []byte) (int, error) {
 	return len(page), nil
 }
 
-func chrome(t *testing.T) string {
+// jsScript answers with a JavaScript body.
+func jsScript(body string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Write([]byte(body))
+	}
+}
+
+// compareSeen reports every key of want that seen, what a driver saw, does
+// not hold as wanted.
+func compareSeen(t *testing.T, seen, want map[string]any) {
 	t.Helper()
-	candidates := []string{os.Getenv("CHROME"), "google-chrome-stable", "google-chrome", "chromium", "chromium-browser"}
-	for _, name := range candidates {
-		if name == "" {
-			continue
-		}
-		if path, err := exec.LookPath(name); err == nil {
-			return path
+	for key, value := range want {
+		if !reflect.DeepEqual(seen[key], value) {
+			t.Errorf("%s: saw %#v, want %#v", key, seen[key], value)
 		}
 	}
-	t.Fatal("the end-to-end test needs Google Chrome or Chromium; set CHROME to its path")
-	return ""
 }
 
 var result = regexp.MustCompile(`(?s)<pre id="e2e">(.*?)</pre>`)

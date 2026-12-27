@@ -10,12 +10,11 @@
 // the form declares (ui.Action, formMarker.js fixedAction).
 
 import { formAction, queryEscape } from "./formAction.js";
-import { fixedAction } from "./formMarker.js";
+import { fixedAction, isErrorKey } from "./formMarker.js";
 import { formDescriptor } from "./signalTable.js";
 import { untracked } from "./reactive.js";
 import { Panic, registerForms, text } from "./expr.js";
 import { decodeValue, parseValueType } from "./wireValues.js";
-import { isErrorKey } from "./form.js";
 
 /**
  * sortedErrors returns errors with its keys in sorted order, as the server
@@ -55,7 +54,7 @@ const errorId = (name, key, path) => (key === "" ? `ts:${name}:${path}` : `ts:${
 
 /**
  * fieldPath panics, naming the form and method, as the server's Field and
- * ErrorFor do, for a path outside the grammar of a field path (form.js
+ * ErrorFor do, for a path outside the grammar of a field path (formMarker.js
  * isErrorKey, the server's ValidFieldPath), which is no field of any input.
  * A path of that form the input does not have, the server alone knows.
  */

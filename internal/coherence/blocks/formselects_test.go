@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
 	"net/http/httptest"
 	"net/url"
 	"reflect"
@@ -76,12 +77,7 @@ func TestFormSelectsCoherence(t *testing.T) {
 	}
 	results := runNode(t, plan)
 	for i, r := range plan {
-		switch got := results[i]; {
-		case got.Error != "":
-			t.Errorf("%v: the block failed in the browser: %s", formSelectCases[i], got.Error)
-		case normalized(got.HTML) != normalized(r.Body):
-			t.Errorf("%v:\nserver  %q\nbrowser %q", formSelectCases[i], normalized(r.Body), normalized(got.HTML))
-		}
+		sameAsServer(t, fmt.Sprint(formSelectCases[i]), r, results[i], false)
 		// A checkbox its author checks: checked while the page shows no
 		// outcome of the form, else as sent; a disabled one keeps it.
 		c := formSelectCases[i]
@@ -252,12 +248,7 @@ func TestFormLocksCoherence(t *testing.T) {
 	results := runNode(t, plan)
 	for i, r := range plan {
 		c := cases[i]
-		switch got := results[i]; {
-		case got.Error != "":
-			t.Errorf("%v: the block failed in the browser: %s", c, got.Error)
-		case normalized(got.HTML) != normalized(r.Body):
-			t.Errorf("%v:\nserver  %q\nbrowser %q", c, normalized(r.Body), normalized(got.HTML))
-		}
+		sameAsServer(t, fmt.Sprint(c), r, results[i], false)
 		if got, want := strings.Contains(r.Body, " disabled"), !c.editable; got != want {
 			t.Errorf("%v: disabled %v, want %v: %q", c, got, want, r.Body)
 		}

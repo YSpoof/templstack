@@ -7,11 +7,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { settle } from "./taskEnd.mjs";
 import { serverUrl } from "../procedure.js";
-import { captureErrors, reactive, start } from "./testStart.mjs";
+import { captureErrors, reactive, releaseEach, start } from "./testStart.mjs";
 import { Element, comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
 import { pageTable } from "./markerFake.mjs";
 import { pageTableOf } from "../signalTable.js";
-import { releaseEach } from "./testStart.mjs";
 
 releaseEach(); // a request left unanswered ends with its page
 

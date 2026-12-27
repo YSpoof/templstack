@@ -40,7 +40,7 @@ var (
 func TestLiveIdleConnectionEnds(t *testing.T) {
 	withLiveTimes(t, 100*time.Millisecond, time.Hour)
 	server := liveServer(t)
-	before := countedConns()
+	before := liveConns()
 	idle, _ := openRaw(t, server, `{"shards":{}}`, nil)
 	if line := idle.next(t, 2*time.Second); line != `["reconnect"]` {
 		t.Errorf("idle: %s", line)
@@ -49,10 +49,10 @@ func TestLiveIdleConnectionEnds(t *testing.T) {
 		t.Errorf("after the reconnect frame: %s", line)
 	}
 	within := time.Now().Add(2 * time.Second)
-	for countedConns() != before && time.Now().Before(within) {
+	for liveConns() != before && time.Now().Before(within) {
 		time.Sleep(10 * time.Millisecond)
 	}
-	if n := countedConns(); n != before {
+	if n := liveConns(); n != before {
 		t.Errorf("%d connections counted, want %d", n, before)
 	}
 	busy, id := openRaw(t, server, `{"shards":{}}`, nil)

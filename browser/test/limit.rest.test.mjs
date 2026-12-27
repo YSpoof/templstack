@@ -11,7 +11,7 @@
 // | a ride under a call or a submission that times out     | released: no event, no timer, nothing resent  |
 // | on.Failure                                             | Status 0, Reason timeout, as for network      |
 // | a form with ui.NoLimit and files                       | 60 s stall still; no answer timer after       |
-import { mock, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { boot } from "../runtime.js";
 import { timeLimit } from "../policy.js";
@@ -25,17 +25,12 @@ import { runtimeUrl } from "../ownScript.js";
 import { captureErrors, reactive, releaseEach, start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument, on, testToken, withToken, withWindow } from "./fakeDom.mjs";
 import { realEvents, trigger } from "./frameworkEventsFake.mjs";
-import { flush, shard } from "./liveFake.mjs";
+import { flush, shard, tick } from "./liveFake.mjs";
 import { withTransitions } from "./transitionFake.mjs";
-import { FakeFormData, SubmitEvent, json } from "./formFake.mjs";
+import { FakeFormData, SubmitEvent } from "./formFake.mjs";
 import { timers } from "./limitFake.mjs";
 
 releaseEach();
-
-const tick = async (ms) => {
-  mock.timers.tick(ms);
-  await flush();
-};
 
 // 1. Start-up ---------------------------------------------------------------
 

@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"go/types"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -78,13 +79,18 @@ func TestBuildConstraints(t *testing.T) {
 	}
 }
 
-// translateRate checks a package of the file name holding src and a file
-// with the expression rate() + 1, and translates the expression.
-func translateRate(t *testing.T, name, src string) (transpile.JS, error) {
+// translateRate checks a package of the file name holding src, the files
+// rest and a file with the expression rate() + 1, and translates the
+// expression.
+func translateRate(t *testing.T, name, src string, rest ...string) (transpile.JS, error) {
 	t.Helper()
 	fset := token.NewFileSet()
 	var files []*ast.File
-	for _, file := range []struct{ name, src string }{{name, src}, {"page.go", "package p\n\nvar Page = rate() + 1\n"}} {
+	list := []struct{ name, src string }{{"page.go", "package p\n\nvar Page = rate() + 1\n"}, {name, src}}
+	for i, src := range rest {
+		list = append(list, struct{ name, src string }{"rest" + strconv.Itoa(i) + ".go", src})
+	}
+	for _, file := range list {
 		f, err := parser.ParseFile(fset, file.name, file.src, parser.ParseComments)
 		if err != nil {
 			t.Fatal(err)
@@ -96,7 +102,7 @@ func translateRate(t *testing.T, name, src string) (transpile.JS, error) {
 	if _, err := (&types.Config{FakeImportC: true}).Check("p", fset, files, info); err != nil {
 		t.Fatal(err)
 	}
-	return transpile.Expr(fset, info, files, files[1].Decls[0].(*ast.GenDecl).Specs[0].(*ast.ValueSpec).Values[0])
+	return transpile.Expr(fset, info, files, files[0].Decls[0].(*ast.GenDecl).Specs[0].(*ast.ValueSpec).Values[0])
 }
 
 // TestErrorInBody: an error in a called function stands at the call in the

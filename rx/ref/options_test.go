@@ -159,3 +159,28 @@ func TestForeignCaptureNamesItsKind(t *testing.T) {
 		}
 	}
 }
+
+// An element reference that no render made, a zero one or an ElementByID,
+// is refused where a render's own is captured, when the marker or the
+// derived value is made: one that is never spread or written fails too.
+func TestUnsetRefCaptureRefusedAtOnce(t *testing.T) {
+	ref.RegisterCaptures("0e1e0000", [][]string{{"r"}})
+	ctx := ui.NewContext(context.Background())
+	const want = "capture 0 is an element reference made by no render, "
+	for name, unset := range map[string]rx.ElementRef{"zero": {}, "by id": rx.ElementByID("x")} {
+		for form, f := range map[string]func(r rx.ElementRef){
+			"handler":       func(r rx.ElementRef) { ref.OnRef(ctx, "click", "0000000a.0", func() {}, r) },
+			"typed handler": func(r rx.ElementRef) { ref.OnRef(ctx, "click", "0e1e0000.0", func() {}, r) },
+			"trigger":       func(r rx.ElementRef) { ref.TriggerRef(ctx, "mount", "0000000a.0", 0, nil, func() {}, r) },
+			"class toggle":  func(r rx.ElementRef) { ref.ClassRef(ctx, "", ref.Toggle("on", "0000000a.0", true, r)) },
+			"derived value": func(r rx.ElementRef) { ref.DerivedRef(ctx, "0000000a.0", 1, r) },
+		} {
+			if msg := recoverText(func() { f(unset) }); !strings.Contains(msg, want) {
+				t.Errorf("%s, %s: panic %q, want %q", form, name, msg, want)
+			}
+			if msg := recoverText(func() { f(rx.Ref(ctx)) }); msg != "" {
+				t.Errorf("%s with a ref of the render: panic %q", form, msg)
+			}
+		}
+	}
+}

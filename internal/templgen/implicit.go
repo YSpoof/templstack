@@ -158,8 +158,7 @@ func (f *file) implicit(pkg *gosrc.Package, shards map[string]map[int]bool, wher
 // a template or an element), not only the leading and trailing ones.
 func (p *implicitPass) nodes(nodes []parser.Node, after parser.Node, all bool) []parser.Node {
 	out := make([]parser.Node, 0, len(nodes))
-	prevRewritten := false       // then the space after it is written already
-	var static *parser.GoComment // //templstack:static before the node
+	prevRewritten := false // then the space after it is written already
 	for i, n := range nodes {
 		if all && isWhitespace(n) {
 			out = append(out, n) // templ drops it
@@ -170,9 +169,8 @@ func (p *implicitPass) nodes(nodes []parser.Node, after parser.Node, all bool) [
 			prevRewritten = false
 			continue
 		}
-		optOut := static
-		static = staticDirectiveOf(n)
-		if optOut != nil && !isStructure(n) {
+		optOut := staticMarkOf(nodes, i)
+		if optOut != nil && !isStructure(n) && !isComment(n) {
 			p.warnAt(optOut.Range.From, staticAlone)
 		}
 		rewritten := prevRewritten

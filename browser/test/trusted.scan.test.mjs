@@ -66,7 +66,7 @@ const computed = {
   "carryView.js": ["call(el, method);"], // opening: show or showModal
   "current.js": ["setAttribute(el, name, value);"], // setMark: the runtime's marks, constants
   "entered.js": ["for (const name of given) if (hasAttribute(el, name)) setAttribute(fresh, name, getAttribute(el, name));"], // given: constants, on an input never put in the page
-  "form.js": ["if (get(el, name) !== value) set(el, name, value);"], // put: restoreSensitive's names: checked, value or selected
+  "formSensitive.js": ["if (get(el, name) !== value) set(el, name, value);"], // put: restoreSensitive's names: checked, value or selected
   "handlers.js": ["view[name] = () => {", "view[name] = () => {", "view[name] = () => {"], // functions of a plain object: geometry's names, then pointer's, then the modifier keys
   "keep.js": ["else if (getAttributeNS(to, null, name) !== value) setAttributeNS(to, null, name, value);"], // Keep's names: class, hidden, open, aria-*, data-*
   "liveConnection.js": ["else setAttribute(root, stateAttribute, state);"], // a constant
@@ -80,12 +80,14 @@ const computed = {
 
 // loads gives the kinds of computed import and document navigation a module
 // may hold: code.js imports a module by a name its callers check against a
-// form (isCodeName, isViewName, readContentName); navigateDocument.js and
-// navigateApi.js load a destination the navigation's rules passed.
+// form (isCodeName, isViewName, readContentName); navigateDocument.js,
+// navigateApi.js and navigateStart.js load a destination the navigation's
+// rules passed.
 const loads = {
   "code.js": ["import of a computed address"],
   "navigateApi.js": ["navigation.navigate("],
   "navigateDocument.js": ["location.assign(", "location.replace("],
+  "navigateStart.js": ["navigation.navigate("],
 };
 // The names a window or document is reached by: location written on one of
 // them, or on nothing, is the window's.

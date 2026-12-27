@@ -168,7 +168,7 @@ func (t *translator) callable(c *ast.CallExpr, fn *types.Func, d funcDecl) bool 
 // a shard, a form, a resource or an element reference), what to write
 // instead; "" for any other type.
 func handleClause(t types.Type) string {
-	if !hasState(t) && !isRef(t) {
+	if handleCode(t) == 0 {
 		return ""
 	}
 	return ": a handle goes to a component, not to a function: call its methods in the template, or pass the values they return"
@@ -213,21 +213,32 @@ func (t *translator) fileName(f *ast.File) string {
 	if t.fset == nil {
 		return ""
 	}
-	// Not adjusted by //line comments: the file's own name decides.
-	return filepath.Base(t.fset.PositionFor(f.Package, false).Filename)
+	return filepath.Base(t.filePath(f.Package))
+}
+
+// filePath is the path of the file that holds pos. It is not adjusted by
+// //line comments: the file's own name decides.
+func (t *translator) filePath(pos token.Pos) string {
+	return t.fset.PositionFor(pos, false).Filename
 }
 
 // Constrained reports whether the file named name, whose syntax is f, is
-// built for some targets only: a //go:build or // +build line before its
-// package clause, an import of "C", which only a cgo build compiles, or a
-// GOOS or GOARCH suffix in its name, by go/build's rule. The server may
-// then be built with another body than the one translated.
+// built for some targets only (targeted), or imports "C", which only a cgo
+// build compiles. The server may then be built with another body than the
+// one translated.
 func Constrained(name string, f *ast.File) bool {
 	for _, spec := range f.Imports {
 		if spec.Path.Value == `"C"` {
 			return true
 		}
 	}
+	return targeted(name, f)
+}
+
+// targeted reports whether the file named name, whose syntax is f, has a
+// //go:build or // +build line before its package clause, or a GOOS or
+// GOARCH suffix in its name, by go/build's rule.
+func targeted(name string, f *ast.File) bool {
 	for _, g := range f.Comments {
 		if g.Pos() > f.Package {
 			break

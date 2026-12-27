@@ -1,6 +1,7 @@
 package blocks_test
 
 import (
+	"fmt"
 	"reflect"
 	"regexp"
 	"strings"
@@ -72,12 +73,7 @@ func TestFormCheckedCoherence(t *testing.T) {
 	results := runNode(t, plan)
 	for i, r := range plan {
 		c := cases[i]
-		switch got := results[i]; {
-		case got.Error != "":
-			t.Errorf("%v: the block failed in the browser: %s", c, got.Error)
-		case normalized(got.HTML) != normalized(r.Body):
-			t.Errorf("%v:\nserver  %q\nbrowser %q", c, normalized(r.Body), normalized(got.HTML))
-		}
+		sameAsServer(t, fmt.Sprint(c), r, results[i], false)
 		if got := checkedBy(r.Body); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%v: checked %q, want %q in %s", c, got, c.want, r.Body)
 		}

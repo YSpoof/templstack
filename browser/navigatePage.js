@@ -19,7 +19,7 @@ import { adoptVisitor, createEntry, markTraversal } from "./snapshot.js";
 import { applyUrl, behind, dropWrites, firstAddress, flushWrites, noteLive, restoreLive, setAddressWriter, stateKeys } from "./urlState.js";
 import { entryAddress, onlyUrlState, withoutUrlState } from "./urlQuery.js";
 import { holdKept, keepReport, keptAcross, leaveKept } from "./keepPage.js";
-import { focusOutside, pageRegion, refocusKept, swapPage, swapRegion } from "./navigateSwap.js";
+import { focusOutside, pageRegion, placeable, refocusKept, swapPage, swapRegion } from "./navigateSwap.js";
 import { createRefresh } from "./navigateRefresh.js";
 import { createWritten } from "./navigateWritten.js";
 import { flushPending } from "./waitingWrites.js";
@@ -34,9 +34,7 @@ import { createLinks } from "./navigateLinks.js";
 import { createPending } from "./navigatePending.js";
 import { checkDestination, isPageList, namesViews, prefetches } from "./navigateRules.js";
 
-export { copiesAttribute, headMarker, pendingAttribute, swapPage } from "./navigateSwap.js";
-export { maxRedirects } from "./navigateFetch.js";
-export { pendingDelay } from "./navigatePending.js";
+export { headMarker, swapPage } from "./navigateSwap.js";
 
 /**
  * maxAppEntries bounds what both drivers remember of the history entries the
@@ -178,9 +176,9 @@ export const createPages = (document, startPage, driver, patterns, { views: view
       .then(async ([pages, named]) => {
         if (build === null || !namesViews(pages, named)) return;
         // pages.js, loaded already: whether the tree's addresses end in a slash.
-        const [{ createViews }, { slash }] = await Promise.all([import("./navigateView.js"), importView("pages.js")]);
+        const [{ createViews }, { slash, csr }] = await Promise.all([import("./navigateView.js"), importView("pages.js")]);
         const shown = () => ({ frame: shownFrame, visitor: shownVisitor, head: shownHead });
-        views = createViews(document, { list: pages, views: named, slash: slash === true, build, shown, pageStamp, readAnswer, regionSwap, importView, dev });
+        views = createViews(document, { list: pages, views: named, slash: slash === true, csr, build, shown, pageStamp, readAnswer, regionSwap, importView, dev });
       })
       .catch((error) => console.error("templstack: navigations render no page in the browser", error));
   }
@@ -256,7 +254,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
       const parsed = await parseReady(document, page, shownHead);
       // A page its view renders came from no answer of its own: 200.
       if (page.view !== undefined) return { ...views.render(parsed, page, signal), address, redirected, status: 200 };
-      return { ...parsed, region: regionSwap(parsed, page.stamp), address, redirected, status: page.status };
+      return { ...parsed, region: placeable(parsed, regionSwap(parsed, page.stamp), views?.only(address)), address, redirected, status: page.status };
     } catch (error) {
       throw Object.assign(error, { target });
     }
@@ -264,7 +262,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
 
   // The navigation under way: its marks, leave and guard questions, and
   // prepare, which is preparePage with the leave's wait (navigatePending.js).
-  const { prepare, depart, begin, end, typedFirst, typing, busy, mayGo, mayLeave, reload } = createPending(document, {
+  const { prepare, depart, begin, end, typedFirst, typing, busy, mayGo, unbegun, mayLeave, reload } = createPending(document, {
     dev,
     prefetch,
     stopRefresh: (url, move) => {
@@ -462,7 +460,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     fetchPage,
     parse: async (page) => {
       const parsed = await parseReady(document, page, shownHead);
-      return { ...parsed, region: regionSwap(parsed, page.stamp), status: page.status };
+      return { ...parsed, region: placeable(parsed, regionSwap(parsed, page.stamp), views?.only(new URL(page.url))), status: page.status };
     },
     show,
     announce,
@@ -492,7 +490,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
       placeAddress(url);
       entry.moved(url);
     },
-    partOf: (page) => (page === null ? regionOf(document) : page.region === null ? null : page.region.live),
+    partOf: (page) => (page === null ? regionOf(document) : (page.region?.live ?? null)),
     keepOf,
     show,
     shown: (url) => nameShown(url),
@@ -509,11 +507,11 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * navigateWith), with the driver's backIfAny. Its go is the navigation of
    * ui.Go, ui.Replace and of the redirects of procedures and shards: a page
    * of the list by inPlace(url, replace, redirect), the driver's navigation
-   * in place, anything else as a document. It resolves once the destination
-   * is shown or its load has started, to false when it was refused or the
-   * visitor kept the page at a leave guard's question; a redirect (redirect
-   * true) is never asked, and never a change of URL state alone: it answers
-   * a mutation, so the driver fetches its destination.
+   * in place, anything else as a document, which asks every guard. It
+   * resolves once the destination is shown or its load has started, to false
+   * when it was refused or the visitor kept the page at a guard's question;
+   * a redirect (redirect true) is never asked, and never a change of URL
+   * state alone: it answers a mutation, so the driver fetches its destination.
    */
   let go;
   const serve = (inPlace, backIfAny) => {
@@ -525,9 +523,10 @@ export const createPages = (document, startPage, driver, patterns, { views: view
       // A waiting write of URL state first: the question and the choice
       // between a state change and a navigation see the address it makes.
       flushWrites(document);
-      if (!mayGo(found.url, redirect)) return false;
-      if (found.inPlace) await inPlace(found.url, replace, redirect);
-      else loadDocument(found.url, replace);
+      if (!mayGo(found.url, redirect, found.inPlace ? "inPlace" : "document")) return false;
+      if (!found.inPlace) return loadDocument(found.url, replace);
+      await inPlace(found.url, replace, redirect);
+      unbegun();
     };
     navigateWith({ go, back: () => window.history.back(), backIfAny, reload, refresh: () => refreshing.refresh(go), scrollToFragment });
   };
@@ -603,5 +602,5 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     },
   };
 
-  return { active: activated.promise, isActive, flashed: () => shownFlashed, linkOf, linkAt, follows, handles, traverses, loadDocument, mayGo, prepare, show, announce, refocus, scrollToFragment, scrollRegion, typedFirst, begin, end, serve, urlState, snapshots: entry };
+  return { active: activated.promise, isActive, flashed: () => shownFlashed, linkOf, linkAt, follows, handles, traverses, loadDocument, mayGo, unbegun, prepare, show, announce, refocus, scrollToFragment, scrollRegion, typedFirst, begin, end, serve, urlState, snapshots: entry };
 };

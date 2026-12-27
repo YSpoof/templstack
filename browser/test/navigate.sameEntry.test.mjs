@@ -15,6 +15,7 @@ import { withTransitions } from "./transitionFake.mjs";
 import { start } from "./testStart.mjs";
 import { origin, settle, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { setup as setupApi } from "./navigateApiFake.mjs";
+import { FormData } from "./formDataFake.mjs";
 
 const at = "/a?j=0&k=1";
 const links = {
@@ -35,16 +36,6 @@ const answer = (r) => {
   if (url.pathname === "/r") return [204, "", "", "", { "X-Templstack-Redirect": at }];
   return [200, "text/html", url.pathname + url.search];
 };
-
-// FormData as browsers build it from the form's named inputs.
-class FormData {
-  constructor(form) {
-    this.entries = form.querySelectorAll("input[name]").map((input) => [input.getAttribute("name"), input.getAttribute("value")]);
-  }
-  [Symbol.iterator]() {
-    return this.entries[Symbol.iterator]();
-  }
-}
 
 // setupEntries starts driver at path (at by default) with j and k bound as
 // followed keys and a link to each of links: before the driver installs, as

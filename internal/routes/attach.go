@@ -94,15 +94,6 @@ func internalAllowed(p, from string) bool {
 	return true
 }
 
-// attachedChain returns the variable of the chain of a's directory, or
-// "nil" when no middleware serves it.
-func (e *emitter) attachedChain(a attachment) string {
-	if v := e.chainVar(a.dir); v != "" {
-		return v
-	}
-	return "nil"
-}
-
 // treeImports returns the import paths of packages outside the tree and
 // its attachments among closure, sorted, each once: the libraries whose
 // expression tables the tree's handler serves when they belong to no tree.

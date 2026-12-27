@@ -3,19 +3,16 @@
 package e2e_test
 
 import (
-	"bytes"
-	"context"
 	_ "embed"
 	"encoding/json/v2"
 	"html"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"os/exec"
 	"reflect"
 	"testing"
 	"time"
 
+	"github.com/yspoof/templstack/internal/chrometest"
 	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/gen"
 )
@@ -71,12 +68,12 @@ const pageToken = "ABCDEFGHIJKLMNOPQRSTUVWX27"
 
 // marker writes the attribute data-ts-KEY.INDEX="TOKEN KIND NAME PAYLOAD".
 func marker(index, kind, name, payload string) string {
-	return untokened(index, kind, name, pageToken+" "+kind, payload)
+	return markerOf(reactiveKey, index, kind, name, payload)
 }
 
 // untokened writes a marker attribute whose value starts with prefix
 // instead of the token and kind: a forgery, or a marker without token.
-func untokened(index, kind, name, prefix, payload string) string {
+func untokened(index, prefix, name, payload string) string {
 	return ` data-ts-` + reactiveKey + `.` + index + `="` + html.EscapeString(prefix+" "+name+" "+payload) + `"`
 }
 
@@ -85,11 +82,10 @@ func model(payload string) string {
 	return ` data-ts-model="` + html.EscapeString(pageToken+" "+payload) + `"`
 }
 
-// textMarker writes a reactive text showing text.
 // textMarker writes a reactive text showing text, with the page's token in
 // both comments.
 func textMarker(index, payload, text string) string {
-	return `<!--ts$ ` + pageToken + ` ` + reactiveKey + `.` + index + ` ` + payload + `-->` + text + `<!--/ts$ ` + pageToken + `-->`
+	return textMarkerOf(reactiveKey, index, payload, text)
 }
 
 // plainText writes a reactive text without token, as a forgery would.
@@ -143,7 +139,7 @@ var reactivePage = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><
 	`<button id="unsafeStyle"` + marker("15", "e", "click", `[[9,"t","teal"]]`) + `>unsafe</button>` +
 	// A forged marker without the token, as an attacker could slip into the
 	// page: it names the plus handler, and its click must do nothing.
-	`<button id="forged"` + untokened("0", "e", "click", "e", `[[0,"i","2"]]`) + `>forged</button>` +
+	`<button id="forged"` + untokened("0", "e", "click", `[[0,"i","2"]]`) + `>forged</button>` +
 	// A forged comment marker without the token: it may not do anything.
 	`<span id="forgedText">` + plainText("2", `[[1,"=","`+reactiveKey+`.1",[[0,"i","2"]]]]`, "forged") + `</span>` +
 	`<script type="module" src="/e2e/driver.js"></script></body></html>`
@@ -152,7 +148,7 @@ var reactivePage = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><
 var plainPage = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Plain</title>` +
 	`<script src="/e2e/recorder.js"></script>` +
 	`<script type="module" src="` + ui.AssetsPath + `runtime.js"></script></head><body>` +
-	`<button id="plus"` + untokened("0", "e", "click", "e", `[[0,"i","2"]]`) + `>+</button>` +
+	`<button id="plus"` + untokened("0", "e", "click", `[[0,"i","2"]]`) + `>+</button>` +
 	`<span id="double">` + plainText("2", `[[1,"=","`+reactiveKey+`.1",[[0,"i","2"]]]]`, "4") + `</span>` +
 	`<script type="module" src="/e2e/plain.js"></script></body></html>`
 
@@ -171,19 +167,13 @@ document.body.append(out);
 
 func reactiveServer() http.Handler {
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	mux.Handle(ui.AssetsPath, anyBuild(ui.Assets()))
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/driver.js", script(reactiveDriver))
-	mux.Handle("/e2e/plain.js", script(plainDriver))
-	mux.Handle("/e2e/listeners.js", script(listenerCounter))
-	mux.Handle("/e2e/window.js", script(windowDriver))
-	mux.Handle(ui.AssetsPath+"pages.js", script(`export default ["/win/a","/win/b"];`))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/driver.js", jsScript(reactiveDriver))
+	mux.Handle("/e2e/plain.js", jsScript(plainDriver))
+	mux.Handle("/e2e/listeners.js", jsScript(listenerCounter))
+	mux.Handle("/e2e/window.js", jsScript(windowDriver))
+	mux.Handle(ui.AssetsPath+"pages.js", jsScript(`export default ["/win/a","/win/b"];`))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		pages := map[string]string{"/": reactivePage, "/plain": plainPage, "/win/a": windowPageA, "/win/b": windowPageB}
 		page, ok := pages[r.URL.Path]
@@ -216,27 +206,7 @@ func reactiveDump(t *testing.T, url string) map[string]any {
 // reactiveChrome opens url in Chrome and returns the document once it settled.
 func reactiveChrome(t *testing.T, url string) []byte {
 	t.Helper()
-	// The profile stays inside the repository; nothing is written elsewhere.
-	profile, err := os.MkdirTemp("../testdata", "tmp")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(profile)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
-	command := exec.CommandContext(ctx, chrome(t),
-		"--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions", "--mute-audio",
-		"--disable-dev-shm-usage", "--no-sandbox",
-		"--user-data-dir="+profile,
-		virtualTimeBudget, "--dump-dom", url)
-	var stderr bytes.Buffer
-	command.Stderr = &stderr
-	dom, err := command.Output()
-	if err != nil {
-		t.Fatalf("chrome: %v\n%s", err, stderr.String())
-	}
-	return dom
+	return chrometest.Dump(t, 90*time.Second, virtualTimeBudget, url)
 }
 
 func TestReactiveInTheBrowser(t *testing.T) {
@@ -295,11 +265,7 @@ func TestReactiveInTheBrowser(t *testing.T) {
 		// the value.
 		"consoleErrors": []any{"error: templstack: " + reactiveKey + ".14 refused a style value"},
 	}
-	for key, value := range want {
-		if !reflect.DeepEqual(seen[key], value) {
-			t.Errorf("%s: saw %#v, want %#v", key, seen[key], value)
-		}
-	}
+	compareSeen(t, seen, want)
 	for key, value := range seen {
 		if _, ok := want[key]; !ok {
 			t.Errorf("unexpected %s: %#v", key, value)
@@ -324,12 +290,12 @@ const windowBuild = "winbuild1"
 // windowMarker writes data-ts-KEY.INDEX="TOKEN KIND NAME PAYLOAD" for the
 // window pages' table.
 func windowMarker(index, kind, name, payload string) string {
-	return ` data-ts-` + windowKey + `.` + index + `="` + html.EscapeString(pageToken+" "+kind+" "+name+" "+payload) + `"`
+	return markerOf(windowKey, index, kind, name, payload)
 }
 
 // windowText writes a reactive text of the window pages' table.
 func windowText(index, payload, text string) string {
-	return `<!--ts$ ` + pageToken + ` ` + windowKey + `.` + index + ` ` + payload + `-->` + text + `<!--/ts$ ` + pageToken + `-->`
+	return textMarkerOf(windowKey, index, payload, text)
 }
 
 // windowPage writes a page with the head every window page shares: the

@@ -33,7 +33,7 @@ func (g *Generator) sources(root string) func(*types.Package) (*types.Info, []*a
 // generator reads in them is the declaration of a package variable
 // (declaring), never a function the translator would call.
 func (g *Generator) moduleSources(root string) func(*types.Package) (*types.Info, []*ast.File, error) {
-	module, _ := importPath(root)
+	module, _ := ImportPath(root)
 	return func(pkg *types.Package) (*types.Info, []*ast.File, error) {
 		path := pkg.Path()
 		if module == "" || path != module && !strings.HasPrefix(path, module+"/") {

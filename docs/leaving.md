@@ -16,7 +16,8 @@ document order gives the message. While a page region is on screen
 (`docs/layouts.md`), a link, a GET form or a go asks the region's guards
 first and a layout's only once the layout is replaced: the answer shows a
 body swap, or the navigation falls back to a document load; a back or
-forward asks every guard first.
+forward, and a go to an address that loads as a document, ask every guard
+first.
 
 | Navigation | Navigation API driver | History driver |
 | --- | --- | --- |
@@ -24,7 +25,7 @@ forward asks every guard first.
 | back, forward, `ui.Back` | asked when the browser makes the `navigate` event cancelable, every guard at once | never asked: `popstate` comes after the address changed |
 | link with `data-templstack-reload`, another origin, a reload, closing the tab | the browser's own `beforeunload` dialog | the same |
 | redirect of a procedure, a shard or a form | never asked, also when it loads a document | the same |
-| fragment link | not asked: the page stays | the same |
+| fragment link, a back or forward to another fragment | not asked: the page stays; a back or forward from a page that showed a flash is fetched, also to a fragment, and is asked as any back or forward | the same, but a back or forward is never asked |
 
 The condition is read when the navigation starts: a handler that runs
 `dirty.Set(false)` and then `ui.Go("/posts")` is not asked. It reads what the
@@ -34,7 +35,12 @@ false when the visitor kept the page. The window has the runtime's
 `beforeunload` listener only while a guard is true, since in some browsers a
 page with one never enters the back-forward cache.
 
-Cancel refuses only the navigation it was asked for. While a back or forward
+A redirect, or a back or forward that is not asked, that takes the place of a
+link still loading asks no guard, a layout's included.
+
+Cancel refuses only the navigation it was asked for: the next one is asked
+anew, also after one the visitor accepted that never began, because a
+`navigate` listener of the page cancelled it. While a back or forward
 that was not asked (the browser did not let it be cancelled, or no guard was
 true yet) is still loading, the address has already moved: the page it shows
 then loads, in place or as a document, without another question, and the

@@ -100,7 +100,8 @@ resource endpoint calls, `[[NAME, ARGS],...]` (1 to 32), answered only by a
 route tree's page with a view (404 `no-store` otherwise; the page function
 never runs). Before the page's middleware it passes the checks of a
 resource request (403 without `X-Templstack-Request: 1`, cross-site or
-cross-origin; 412 another build; 415 not JSON; 413 over 1 MiB); behind it,
+cross-origin; 412 another build; 415 not JSON) and its body is bounded at
+1 MiB; behind it, 413 for a longer body,
 400 for an empty body, a read twice, bad arguments or a resource the page
 may not read (unknown, of another tree, behind middleware the page's chain
 does not start with: one answer for all three). Then each resource named
@@ -132,7 +133,7 @@ origin, the source or the data of the message. The same holds for
 Your job: such a handler must never grant anything or trust the message. Use
 it only as a signal to do something harmless, such as setting a signal to
 refresh a shard, and have the server decide what is allowed.
-[`rx/event.go`, `browser/bind.js`: `eventView`, `docs/handlers.md`]
+[`rx/event.go`, `browser/handlers.js`: `eventView`, `docs/handlers.md`]
 
 ## URL state
 
@@ -152,7 +153,8 @@ or bindings, never as structure the server rendered once.
 ## Path parameters
 
 Path parameters of type `string` and `[]string` never hold `/`, `\` or NUL, nor
-equal `.` or `..`, so a value cannot be used as a path. Typed parameters get
+equal `.` or `..`, so a value cannot be used as a path, and are always valid
+UTF-8 (`/docs/%FF` names no page: 404). Typed parameters get
 the decoded value as it is (`.` and `..` excepted): their `UnmarshalText` must
 refuse what it cannot take. A literal path has one spelling: the handler
 redirects escapes of unreserved characters and lower-case escapes first. A
@@ -248,9 +250,14 @@ every method: a `GET` or `HEAD`, also with `If-None-Match` or
 method gets that 404 before the lookup and the chain, also for a module the
 guard would let through: a code module's ID is the start of the SHA-256 of its
 directory's import path, which anyone who guesses the path computes, so the
-name is no secret and its 404 must tell nothing. A guard's bare
-`http.NotFound` there lacks the `Cache-Control: no-store` of the unknown
-name's 404: answer `ui.ErrorPage`. The one name whose 404 differs is the
+name is no secret and its 404 must tell nothing. What the guard answers
+itself there, a bare `http.NotFound` or a redirect to its sign-in page, gets
+`Cache-Control: no-store` too unless the chain set a `Cache-Control`: the
+address ends in `.js`, which a shared cache may keep by its name alone, and
+it would answer the visitors the guard lets through with another's refusal
+[`ui/modulerefusalcache_test.go`: `TestModuleRefusalOfTheChainIsNeverStored`,
+`ui/notfoundcode_test.go`: `TestModuleRefusedWithHTTPNotFoundAnswersAsUnknown`].
+The one name whose 404 differs is the
 runtime's build probe, `code-000000000000000000000000.js`, which no module
 has: to every method it adds the server's build in `X-Templstack-Page`, which every page
 already carries (`data-templstack-build`), so it tells nothing of the tree [`ui/notfoundbuild_test.go`:
@@ -284,12 +291,10 @@ no page get the same status, body and headers for every kind of request, well
 formed or not [`ui/uitest/pagesalike_test.go`: `TestGuardedPageAnswersAsNoPage`].
 A document load's error answer follows `Accept`: the error page for one that
 names HTML, the plain no-store answer for any other and for none, both with
-`Vary: Accept` (`docs/errorpage.md`). A `GET` or `HEAD` whose `Accept` names
-`text/html` and a request shaped as a view navigation get the page; every other
-request (a `POST` not shaped as a view navigation, `PUT`, `DELETE`, `PATCH`,
-`OPTIONS`, any other method) at a path that names no page gets the plain
-answer whatever its `Accept` names [`ui/erroraccept_test.go`:
-`TestOtherMethodsGetThePlainAnswer`]. One function decides it for a guarded
+`Vary: Accept`; a request shaped as a view navigation gets the page too, and
+every other request (a `POST` not so shaped, any other method) the plain
+answer whatever its `Accept` names (`docs/errorpage.md`)
+[`ui/erroraccept_test.go`: `TestOtherMethodsGetThePlainAnswer`]. One function decides it for a guarded
 page, a guarded handler, a page that fails with 404 and a path that names no
 page, so they stay alike under every `Accept`, as a refused code module and
 an unknown name do [`ui/erroraccept_test.go`: `TestErrorAnswerFollowsAccept`,
@@ -309,8 +314,10 @@ Those answers come behind the page's own chain, a group's or a parameter
 directory's too, with the page's pattern and path values; an endpoint's 405
 behind the endpoint's; a path that names no page answers
 as a guard's `ui.ErrorPage(w, r, 404)` does, also beside a group's page. A
-handler's path value that does not decode (an int that does not parse, a
-segment that is empty, `.`, `..`, malformed, or holds `/`, `\` or NUL) answers
+handler's path value that does not decode (an `int` that does not parse; a
+`string`, `*string` or `[]string` segment that is empty, `.`, `..`, malformed,
+holds `/`, `\` or NUL, or is not valid UTF-8; for a typed parameter only `.`, `..`
+and what its `UnmarshalText` refuses, which sees every other value) answers
 exactly as a path that names nothing under the same directory, written behind
 the chain that already ran, for every method and `Accept`; so does a segment
 exactly `%2F` under a catch-all, which names nothing
@@ -409,22 +416,16 @@ name's existence is no secret by itself; what it lets a visitor do is.
 ## What stays yours
 
 The framework decides which requests reach your middleware; what it does
-with them is yours. Every same-origin request, any method, at every address,
-and every `GET`, `HEAD` or `OPTIONS` from anywhere reach every root
-middleware; a cross-site request with another method reaches none, but at an
-endpoint that admits it: an `open` one, or a protected one for an origin
-`ui.TrustOrigin` names [`ui/uitest/crosssite_test.go`]. Two lessons from an
-application:
-
-- A middleware with a side effect (refreshing tokens, rotating a session,
-  writing an audit line) must itself be safe for any request that reaches
-  it. Refresh only for a request you will serve, never for one your guard
-  refuses next.
-- A middleware that adds a header to "everything that is not X" (a
-  `Clear-Site-Data` for "not a data request, not a navigation") also adds it
-  to the 405 of another method, which runs the page's chain. Decide by what
-  the request is (`r.Method`, `ui.IsNavigation(r)`, `ui.IsDataRequest(r)`),
-  not by what it is not.
+with them is yours. Every same-origin request, any method, at every address
+of the tree (a page, an endpoint, a path that names no page), and every
+`GET`, `HEAD` or `OPTIONS` from anywhere reach every root middleware; a
+cross-site request with another method reaches none, but at an endpoint that
+admits it: an `open` one, or a protected one for an origin `ui.TrustOrigin`
+names [`ui/uitest/crosssite_test.go`]. So a root middleware with a side
+effect (refreshing tokens, rotating a session, writing an audit line) must
+itself be safe for any request that reaches it, and one that adds a header
+to some requests must decide by what the request is, not by what it is not:
+`docs/middlewareruns.md`.
 
 ## Failing with a status
 

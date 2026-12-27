@@ -111,6 +111,9 @@ export const removeAttributeNS = (el, namespace, name) => call(el, "removeAttrib
 export const setAttribute = (el, name, value) => call(el, "setAttribute", name, value);
 export const removeAttribute = (el, name) => call(el, "removeAttribute", name);
 
+/** formOf returns the form of the field el, or null: an element without one, or one that is no field. */
+export const formOf = (el) => (has(el, "form") ? get(el, "form") : null);
+
 export const insertBefore = (parent, node, ref) => call(parent, "insertBefore", node, ref);
 export const removeChild = (parent, node) => call(parent, "removeChild", node);
 
@@ -194,6 +197,18 @@ export const watch = (document, types, run, options = {}, add = listenAll) => {
   const target = has(view, "addEventListener") ? view : document;
   return add(target, types, (event) => event.target !== view && run(event), { ...options, capture: true });
 };
+
+/**
+ * pathOf returns the composed path of event, or none where the event has
+ * no composedPath.
+ */
+export const pathOf = (event) => (typeof event.composedPath === "function" ? event.composedPath() : []);
+
+/**
+ * startOf returns the node event started on, also inside an open shadow
+ * tree, whose host stands as its target.
+ */
+export const startOf = (event) => pathOf(event)[0] ?? event.target;
 
 /**
  * parseUrl returns text resolved against base as a URL, or null when it is

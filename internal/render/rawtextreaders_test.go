@@ -1,6 +1,7 @@
 package render
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -148,5 +149,67 @@ func TestReadersSkipTemplateContent(t *testing.T) {
 	on := `<template data-ts-ab.1="` + token + ` w app:done/server []"><i data-ts-ab.2="` + token + ` w app:other/server []"></i></template>`
 	if got := ServerEvents(on, token); len(got) != 1 || got[0] != "app:done" {
 		t.Errorf("ServerEvents on a template element = %v", got)
+	}
+}
+
+// TestPageTokenOfDisagreeingScripts: the runtime binds nothing on a page
+// whose own script elements announce several tokens, or of which one
+// announces none or an empty one (browser/ownScript.js readToken).
+func TestPageTokenOfDisagreeingScripts(t *testing.T) {
+	const own = PlainRuntimeScriptStart + ` data-templstack-token="TOKEN"></script>`
+	const url = AssetsPath + "runtime-0123456789abcdef01234567/runtime.js"
+	const directory = `<script type="module" src="` + url + `" nonce="N" data-templstack-token="TOKEN"></script>`
+	for name, c := range map[string]struct{ page, want string }{
+		"one":                {own, "TOKEN"},
+		"two alike":          {own + own, "TOKEN"},
+		"another token":      {own + PlainRuntimeScriptStart + ` data-templstack-token="OTHER"></script>`, ""},
+		"none after":         {own + PlainRuntimeScriptStart + `></script>`, ""},
+		"none before":        {PlainRuntimeScriptStart + `></script>` + own, ""},
+		"an empty one":       {PlainRuntimeScriptStart + ` data-templstack-token=""></script>`, ""},
+		"an attribute twice": {PlainRuntimeScriptStart + ` data-templstack-token="TOKEN" data-templstack-token="OTHER"></script>`, "TOKEN"},
+		// Another URL of the runtime is another module, which reads its own
+		// elements alone.
+		"beside the plain one without a token": {directory + PlainRuntimeScriptStart + `></script>`, "TOKEN"},
+		"beside the plain one of another":      {directory + PlainRuntimeScriptStart + ` data-templstack-token="OTHER"></script>`, "TOKEN"},
+		"after the plain one without a token":  {PlainRuntimeScriptStart + `></script>` + directory, "TOKEN"},
+		// Every element of the same URL counts, however it is written.
+		"planted without a type":     {directory + `<script src="` + url + `" data-templstack-token="X"></script>`, ""},
+		"planted in upper case":      {directory + `<SCRIPT TYPE="MODULE" SRC="` + url + `" DATA-TEMPLSTACK-TOKEN="X"></SCRIPT>`, ""},
+		"planted in another order":   {directory + `<script data-templstack-token='X' src='` + url + `' type=module></script>`, ""},
+		"planted before":             {`<script src=` + url + `></script>` + directory, ""},
+		"planted with a query":       {directory + `<script src="` + url + `?a#b" data-templstack-token="X"></script>`, ""},
+		"planted by a longer path":   {directory + `<script src=" /x/..\_templstack&#47;` + strings.TrimPrefix(url, AssetsPath) + `"></script>`, ""},
+		"planted by an absolute URL": {directory + `<script src="https://localhost` + url + `"></script>`, ""},
+		// Elements of no runtime count for nothing.
+		"another host's":        {directory + `<script src="//cdn.example` + url + `"></script>`, "TOKEN"},
+		"another file":          {directory + `<script src="` + url + `.map"></script><script src="` + AssetsPath + `x/runtime.js"></script>`, "TOKEN"},
+		"an escaped path":       {directory + `<script src="/%5Ftemplstack/` + strings.TrimPrefix(url, AssetsPath) + `"></script>`, "TOKEN"},
+		"no src":                {directory + `<script data-templstack-token="X"></script>`, "TOKEN"},
+		"none that is a module": {`<script src="` + url + `" data-templstack-token="X"></script>`, ""},
+		"another in a holder":   {own + "<xmp>" + PlainRuntimeScriptStart + "></script></xmp><template>" + PlainRuntimeScriptStart + "></script></template>", "TOKEN"},
+	} {
+		if got := PageToken("<body>" + c.page); got != c.want {
+			t.Errorf("%s: PageToken = %q, want %q", name, got, c.want)
+		}
+	}
+}
+
+// TestRuntimeScripts: the attributes of the elements of the one URL the page
+// runs, in document order; none of another script, a text, a comment or a
+// template.
+func TestRuntimeScripts(t *testing.T) {
+	own, plain := runtimeScriptStart+` nonce="N">`, PlainRuntimeScriptStart+">"
+	for _, hold := range rawTextHolders {
+		held := "<body>" + hold(plain)
+		if got := RuntimeScripts(held); len(got) != 0 {
+			t.Errorf("RuntimeScripts(%s) = %q", held, got)
+		}
+	}
+	src := AssetsPath + "runtime-000000000000000000000000/runtime.js"
+	page := "<head>" + own + "</script>" + RecoverScriptPrefix + `0/recover.js"></script></head><body><!--` + own + "--><template>" + own + "</script></template>" +
+		plain + "</script><SCRIPT SRC=" + src + ` Nonce="&amp;"></script>`
+	want := []map[string]string{{"type": "module", "src": src, "nonce": "N"}, {"src": src, "nonce": "&"}}
+	if got := RuntimeScripts(page); !reflect.DeepEqual(got, want) {
+		t.Errorf("RuntimeScripts = %q, want %q", got, want)
 	}
 }

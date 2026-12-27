@@ -151,12 +151,6 @@ func earlyServer(gated bool) (*http.ServeMux, *earlyGate) {
 		gate.open = make(chan struct{})
 	}
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	assets := ui.Assets()
 	mux.HandleFunc(ui.AssetsPath, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == ui.AssetsPath+"navigate.js" {
@@ -164,10 +158,10 @@ func earlyServer(gated bool) (*http.ServeMux, *earlyGate) {
 		}
 		assets.ServeHTTP(w, r)
 	})
-	mux.Handle(ui.AssetsPath+"pages.js", script(`export default ["/early/{}/form","/early/{}/done","/early/{}/hop","/early/{}/plain"];`))
-	mux.Handle("/e2e/recorder.js", script(earlyRecorder))
-	mux.Handle("/e2e/hide.js", script(hideNavigationAPI))
-	mux.Handle("/e2e/early.js", script(earlyDriver))
+	mux.Handle(ui.AssetsPath+"pages.js", jsScript(`export default ["/early/{}/form","/early/{}/done","/early/{}/hop","/early/{}/plain"];`))
+	mux.Handle("/e2e/recorder.js", jsScript(earlyRecorder))
+	mux.Handle("/e2e/hide.js", jsScript(hideNavigationAPI))
+	mux.Handle("/e2e/early.js", jsScript(earlyDriver))
 	mux.HandleFunc("/e2e/runs", func(w http.ResponseWriter, r *http.Request) {
 		earlyMu.Lock()
 		defer earlyMu.Unlock()

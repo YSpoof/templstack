@@ -230,13 +230,14 @@ func (bb *blockBuilder) componentCallValue(call *ast.CallExpr) string {
 	params := make([]string, len(call.Args))
 	args := make([]string, len(call.Args))
 	for i, a := range call.Args {
-		if param := bb.r.paramType(call, i); isAttributes(param) && bb.carries(a) {
+		param := bb.r.paramType(call, i)
+		if isAttributes(param) && bb.carries(a) {
 			// The browser would write the marker where the value is made,
 			// the server where it renders.
 			bb.failGo(a.Pos(), fmt.Sprintf(stopAttrsMade, name))
 			return "undefined"
 		}
-		params[i], args[i] = "a"+strconv.Itoa(i), bb.argument(a, bb.r.paramType(call, i))
+		params[i], args[i] = "a"+strconv.Itoa(i), bb.argument(a, param)
 	}
 	inner := append([]string{ref}, params...)
 	if takes {

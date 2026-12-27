@@ -205,10 +205,13 @@ func serveDetach(rw http.ResponseWriter, r *http.Request, protection *http.Cross
 		Streams []uint32 `json:"streams"`
 	}
 	data, err := io.ReadAll(http.MaxBytesReader(rw, r.Body, detachMaxBody))
-	if err == nil {
-		err = json.Unmarshal(data, &body, json.RejectUnknownMembers(true))
+	if err != nil && readError(err) == nil {
+		err = errUnread // the reader's own text is not the client's to read
 	}
-	if err == nil && (len(body.Streams) > liveMaxStreams || slices.ContainsFunc(body.Streams, func(id uint32) bool { return id == 0 || id > maxAttachID })) {
+	// One text for every body of another form: the decoder's own would
+	// quote the body's member names.
+	if err == nil && (json.Unmarshal(data, &body, json.RejectUnknownMembers(true)) != nil ||
+		len(body.Streams) > liveMaxStreams || slices.ContainsFunc(body.Streams, func(id uint32) bool { return id == 0 || id > maxAttachID })) {
 		err = errors.New(`the body is {"conn": CONN, "streams": [ID...]}, at most 32 ids from 1 to 2^31-1`)
 	}
 	if err != nil {
@@ -217,4 +220,55 @@ func serveDetach(rw http.ResponseWriter, r *http.Request, protection *http.Cross
 	}
 	hub.detach(body.Conn, body.Streams)
 	rw.WriteHeader(http.StatusNoContent)
+}
+
+// attach takes the id of a stream, which stop stops, on the connection
+// connID for a request of the session id session, and returns the
+// connection; or the refusal, attachStale for a connection unknown, ended
+// or of another session, attachFull for one that holds liveMaxStreams
+// streams or the id.
+func (h *liveHub) attach(connID, session string, id uint32, stop context.CancelFunc) (*liveConn, string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	c := h.byID[connID]
+	switch {
+	case c == nil || c.session != session || c.kick != "" || c.w == nil:
+		return nil, attachStale
+	case len(c.streams) >= liveMaxStreams || c.streams[id] != nil:
+		return nil, attachFull
+	}
+	c.streams[id] = stop
+	return c, ""
+}
+
+// holdsStreams reports whether c holds an attached stream.
+func (h *liveHub) holdsStreams(c *liveConn) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(c.streams) > 0
+}
+
+// endStream frees the id of an attached stream of c that ended, and stops
+// it.
+func (h *liveHub) endStream(c *liveConn, id uint32) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if stop := c.streams[id]; stop != nil {
+		stop()
+		delete(c.streams, id)
+	}
+}
+
+// detach stops the attached streams ids of the connection connID, those it
+// holds; each frees its id when it ends.
+func (h *liveHub) detach(connID string, ids []uint32) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if c := h.byID[connID]; c != nil {
+		for _, id := range ids {
+			if stop := c.streams[id]; stop != nil {
+				stop()
+			}
+		}
+	}
 }

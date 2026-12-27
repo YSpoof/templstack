@@ -11,9 +11,7 @@ import { start } from "./testStart.mjs";
 import { leaveLimit } from "../leave.js";
 import { holding } from "../shardHold.js";
 import { answer, drivers, leaveMarker, leaving, settle } from "./leaveFake.mjs";
-
-const quiet = console.error;
-console.error = (...args) => String(args[0]).includes("did not find its own script element") || quiet(...args);
+import "./ownScriptQuiet.mjs";
 
 const first = { field: "leave/beforeFetch" };
 

@@ -130,7 +130,7 @@ func TestEnsureFileCached(t *testing.T) {
 		}
 		before := srv.requests.Load()
 		announced := false
-		if err := ensureFile(context.Background(), path, srv.URL+"/c", sumOf(body), 100, func() { announced = true }); err != nil {
+		if _, err := ensureFile(context.Background(), path, srv.URL+"/c", sumOf(body), 100, func() { announced = true }); err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
 		if n := srv.requests.Load() - before; n != c.requests || announced != (n > 0) {
@@ -142,7 +142,7 @@ func TestEnsureFileCached(t *testing.T) {
 		}
 		// Used again in this process: no request.
 		before = srv.requests.Load()
-		if err := ensureFile(context.Background(), path, srv.URL+"/c", sumOf(body), 100, func() {}); err != nil || srv.requests.Load() != before {
+		if _, err := ensureFile(context.Background(), path, srv.URL+"/c", sumOf(body), 100, func() {}); err != nil || srv.requests.Load() != before {
 			t.Errorf("%s again: %v, %d requests", c.name, err, srv.requests.Load()-before)
 		}
 	}
@@ -287,7 +287,7 @@ func TestAbandonedDownloadsRemoved(t *testing.T) {
 	if err := os.Chtimes(old, past, past); err != nil {
 		t.Fatal(err)
 	}
-	if err := ensureFile(context.Background(), filepath.Join(dir, "c"), srv.URL+"/c", sumOf(body), 100, func() {}); err != nil {
+	if _, err := ensureFile(context.Background(), filepath.Join(dir, "c"), srv.URL+"/c", sumOf(body), 100, func() {}); err != nil {
 		t.Fatal(err)
 	}
 	if got := entries(t, dir); !slices.Equal(got, []string{".download-2.tmp", "c"}) {

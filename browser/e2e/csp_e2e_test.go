@@ -48,11 +48,7 @@ func underPolicy(policy string, next http.Handler) *http.ServeMux {
 // error the page reported, which includes a violation of the policy.
 func expect(t *testing.T, seen, want map[string]any) {
 	t.Helper()
-	for key, value := range want {
-		if !reflect.DeepEqual(seen[key], value) {
-			t.Errorf("%s: saw %#v, want %#v", key, seen[key], value)
-		}
-	}
+	compareSeen(t, seen, want)
 	for _, key := range []string{"errors", "consoleErrors"} {
 		if reported, ok := seen[key]; ok && !reflect.DeepEqual(reported, []any{}) {
 			t.Errorf("%s: saw %#v, want none", key, reported)
@@ -147,7 +143,7 @@ func workerUnder(t *testing.T, policy string) {
 	app := http.NewServeMux()
 	app.Handle(ui.AssetsPath, ui.Assets())
 	app.Handle("GET /{$}", ui.Page(func(*http.Request) templ.Component { return workerPage("/e2e/serviceworkerCsp.js") }))
-	app.Handle("/e2e/serviceworkerCsp.js", e2eScript(serviceWorkerCspDriver))
+	app.Handle("/e2e/serviceworkerCsp.js", jsScript(serviceWorkerCspDriver))
 	seen := realTimeResult(t, underPolicy(policy, ui.ServiceWorker(app, ui.Worker{})), "/")
 	if want := map[string]any{"active": true, "installed": true, "cacheKeys": 1.0, "violations": []any{}, "errors": []any{}}; !reflect.DeepEqual(seen, want) {
 		t.Errorf("saw %v, want %v", seen, want)
@@ -198,7 +194,7 @@ func TestTrustedTypesWithoutTheRuntimesPolicy(t *testing.T) {
 	resetProcsCounters()
 	mux := http.NewServeMux()
 	mux.Handle("/", procsServer())
-	mux.Handle("/e2e/procs.js", e2eScript(refusedDriver))
+	mux.Handle("/e2e/procs.js", jsScript(refusedDriver))
 	srv := httptest.NewServer(underPolicy(selfPolicy+"; require-trusted-types-for 'script'; trusted-types other", mux))
 	defer srv.Close()
 	seen := reactiveDump(t, srv.URL+"/")
@@ -261,7 +257,7 @@ func TestPolicyWithoutNonceRefusesInline(t *testing.T) {
 		w.Header().Set("Content-Type", "text/css")
 		w.Write([]byte(`#linked { color: rgb(0, 128, 0) }`))
 	})
-	mux.Handle("/e2e/control.js", e2eScript(controlDriver))
+	mux.Handle("/e2e/control.js", jsScript(controlDriver))
 	srv := httptest.NewServer(underPolicy(selfPolicy, mux))
 	defer srv.Close()
 	seen := reactiveDump(t, srv.URL+"/")

@@ -164,15 +164,9 @@ func uploadServer() *http.ServeMux {
 	uploadSeen.Runs, uploadSeen.Files, uploadSeen.Posts = 0, nil, nil
 	uploadMu.Unlock()
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	mux.Handle(ui.AssetsPath, ui.Assets())
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/upload.js", script(uploadDriver))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/upload.js", jsScript(uploadDriver))
 	mux.HandleFunc("/e2e/received", func(w http.ResponseWriter, r *http.Request) {
 		uploadMu.Lock()
 		defer uploadMu.Unlock()

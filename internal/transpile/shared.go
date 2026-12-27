@@ -416,8 +416,8 @@ func (t *translator) sharedCallee(n ast.Node, scope ast.Node) *types.Var {
 }
 
 // sharedWaits reports whether the shared function v waits: its literal
-// calls a procedure, reads a stream, or calls a shared function that waits.
-// It is decided from the syntax, so it is known before v is defined.
+// holds a wait (waitsHere) or calls a shared function that waits. It is
+// decided from the syntax, so it is known before v is defined.
 func (t *translator) sharedWaits(v *types.Var) bool {
 	if t.waitMemo == nil {
 		t.waitMemo = map[*types.Var]bool{}

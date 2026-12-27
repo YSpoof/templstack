@@ -21,7 +21,6 @@ import (
 	"github.com/yspoof/templstack/internal/render"
 	"github.com/yspoof/templstack/rx"
 	"github.com/yspoof/templstack/rx/ref"
-	"github.com/yspoof/templstack/ui/internal/link"
 )
 
 // The shards of the tests of the digest: the rows the list shows, a
@@ -61,16 +60,7 @@ func withRows(t *testing.T, rows string) {
 // withChain serves shard name behind middleware for the rest of the test.
 func withChain(t *testing.T, name string, middleware ...func(http.Handler) http.Handler) {
 	t.Helper()
-	guards.Lock()
-	defer guards.Unlock()
-	it := item{shardEndpoint.key, name}
-	old := guards.items[it]
-	guards.items[it] = &origin{chain: &link.Middleware{Package: "test " + name, Own: middleware}}
-	t.Cleanup(func() {
-		guards.Lock()
-		defer guards.Unlock()
-		restoreItem(it, old)
-	})
+	withItemChain(t, shardEndpoint.key, name, middleware...)
 }
 
 // withDigest sets the request's digest.

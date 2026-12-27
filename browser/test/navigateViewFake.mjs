@@ -99,7 +99,8 @@ const filled = (doc, html) => {
 /**
  * setup shows /a as the region fake does, with the view navigation
  * installed. options: views, the pages.js export (null for none); slash,
- * its export slash (the tree's addresses end in a slash); module,
+ * its export slash (the tree's addresses end in a slash); csr, its export
+ * csr (the patterns of the ssr=false pages, none by default); module,
  * what the import of the view gives (an Error rejects it); post(path,
  * request), the answer to a page data request, null for none, undefined for the server's
  * (the frame document, or the full page for another frame); a page's
@@ -115,12 +116,12 @@ const filled = (doc, html) => {
  * each navigation's detail.render since the test started, and methods(),
  * each page request's "METHOD path" since then.
  */
-export const setup = async (t, { module = viewRegion, views = { "/{}": nameOf(module) }, slash = false, post = () => undefined, reads = (path) => [["posts.list", [path.slice(1)], "[t]", items(path.slice(1))]], words = () => null, loaded = true, gate = null, ...options } = {}) => {
+export const setup = async (t, { module = viewRegion, views = { "/{}": nameOf(module) }, slash = false, csr = [], post = () => undefined, reads = (path) => [["posts.list", [path.slice(1)], "[t]", items(path.slice(1))]], words = () => null, loaded = true, gate = null, ...options } = {}) => {
   const imports = [];
   const importView = async (name) => {
     if (name === "pages.js") {
       await gate;
-      return { slash };
+      return { slash, csr };
     }
     imports.push(name);
     if (module instanceof Error) throw module;

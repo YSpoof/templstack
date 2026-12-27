@@ -3,8 +3,6 @@
 package integration
 
 import (
-	"bytes"
-	"context"
 	"embed"
 	"encoding/json/v2"
 	"html"
@@ -12,13 +10,13 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"os/exec"
 	"reflect"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/yspoof/templstack/internal/chrometest"
 )
 
 // The browser tests: each loads a page of the application in headless
@@ -36,12 +34,14 @@ const hideNavigationAPI = `Object.defineProperty(window, "navigation", { value: 
 `
 
 // recorder is a classic script, so it runs before the runtime's module and
-// sees every console.error and every violation of the policy from the
-// start.
+// sees every console.error, everything the page throws, every rejection
+// nothing handles and every violation of the policy from the start.
 const recorder = `globalThis.e2eErrors = [];
 globalThis.e2eViolations = [];
 const original = console.error;
 console.error = (...args) => { globalThis.e2eErrors.push(args.map(String).join(" ")); original(...args); };
+addEventListener("error", (e) => globalThis.e2eErrors.push("uncaught: " + String(e.message)));
+addEventListener("unhandledrejection", (e) => globalThis.e2eErrors.push("unhandled rejection: " + String(e.reason)));
 document.addEventListener("securitypolicyviolation", (e) => globalThis.e2eViolations.push(e.violatedDirective + " " + e.blockedURI));
 `
 
@@ -152,20 +152,6 @@ func merge(wants ...map[string]any) map[string]any {
 	return all
 }
 
-func chrome(t *testing.T) string {
-	t.Helper()
-	for _, name := range []string{os.Getenv("CHROME"), "google-chrome-stable", "google-chrome", "chromium", "chromium-browser"} {
-		if name == "" {
-			continue
-		}
-		if path, err := exec.LookPath(name); err == nil {
-			return path
-		}
-	}
-	t.Fatal("the end-to-end test needs Google Chrome or Chromium; set CHROME to its path")
-	return ""
-}
-
 var result = regexp.MustCompile(`(?s)<pre id="e2e">(.*?)</pre>`)
 
 // runChrome loads url in headless Chrome and returns what the drivers wrote
@@ -195,29 +181,7 @@ func runChrome(t *testing.T, url string) map[string]any {
 // document once it settled.
 func dumpDOM(t *testing.T, url string, flags ...string) []byte {
 	t.Helper()
-	// The profile stays inside the repository; nothing is written elsewhere.
-	profile, err := os.MkdirTemp("testdata", "tmp")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(profile)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
-	args := append([]string{
-		"--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions", "--mute-audio",
-		"--disable-dev-shm-usage", "--no-sandbox",
-		"--user-data-dir=" + profile,
-		"--virtual-time-budget=10000", "--dump-dom",
-	}, flags...)
-	command := exec.CommandContext(ctx, chrome(t), append(args, url)...)
-	var stderr bytes.Buffer
-	command.Stderr = &stderr
-	dom, err := command.Output()
-	if err != nil {
-		t.Fatalf("chrome: %v\n%s", err, stderr.String())
-	}
-	return dom
+	return chrometest.Dump(t, 90*time.Second, append(append([]string{"--virtual-time-budget=10000"}, flags...), url)...)
 }
 
 // bothDrivers runs test once with each navigation driver.

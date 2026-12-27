@@ -41,5 +41,12 @@ stream again within a few seconds.
   (`["fail"]`). `clock_test.go`: the clock's first three values, read with
   `c.StreamFirst`, which cancels the stream after them.
 
+Anyone who can load the page can open these streams, as many at once as
+they like, and the clock has no limit of time or values: each one open holds
+a connection and a goroutine until its reader goes. An application decides
+in the function who may read a stream and counts the streams of a visitor
+there, and caps connections per client at its server or proxy
+(`docs/security.md`, Streams).
+
 Read `docs/server.md` (Streams). After editing, regenerate:
 `go run ./cmd/templstack generate examples/streams`.

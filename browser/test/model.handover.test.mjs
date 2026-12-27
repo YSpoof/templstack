@@ -9,9 +9,7 @@ import { clock, settle } from "./taskEnd.mjs";
 import { start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
 import "./fakeDomExtra.mjs"; // isConnected
-
-const effectComment = (compute, apply, computeCaptures, applyCaptures) =>
-  comment(`ts! ${compute} ${apply} ${JSON.stringify([computeCaptures, applyCaptures])}`);
+import { effectComment, update } from "./handoverFake.mjs";
 
 // e.0 reads a string signal; e.1 records each value the effect is called
 // with (the procedure call that saves what was typed).
@@ -40,18 +38,6 @@ const shardPage = (nodes, outside = []) => {
   const doc = makeDocument(comment('ts# part 1 [[5,"t","a"]]'), ...nodes, comment("/ts#"), ...outside);
   const owner = start(doc, table, { fetch });
   return { doc, requests, signals: owner.signals, owner };
-};
-
-// update renders the shard again with nodes: its argument changes, and the
-// answer arrives.
-const update = async ({ doc, requests, signals }, nodes) => {
-  signals.get("5").set(`v${requests.length}`);
-  await settle();
-  const request = requests.at(-1);
-  doc.fragments.set("again", nodes);
-  request.respond(200, "text/html", "again");
-  await settle();
-  await settle();
 };
 
 const typeInto = (doc, text) => {

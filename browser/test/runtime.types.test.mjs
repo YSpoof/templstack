@@ -1,14 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { settle } from "./taskEnd.mjs";
-import { captureErrors, start } from "./testStart.mjs";
+import { captureErrors, reactive, releaseEach, start } from "./testStart.mjs";
 import { decodeValue, encodeValue, parseCaptureType, parseValueType } from "../wireValues.js";
 import { comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
-import { releaseEach } from "./testStart.mjs";
 
 releaseEach(); // a request left unanswered ends with its page
 
-const reactive = (ref, payload, text = "") => [comment(`ts$ ${ref} ${JSON.stringify(payload)}`), text, comment("/ts$")];
 const json = (value) => [200, "application/json", JSON.stringify(value)];
 
 // ---------------------------------------------------------------------------
@@ -209,7 +207,7 @@ test("a shard request carries a struct signal", async () => {
   const doc = makeDocument(
     comment(`ts# search 1 ${JSON.stringify([[0, query, { Q: "go", Page: "1" }], { Limit: "10" }])}`),
     comment("/ts#"),
-    reactive("a.0", [["1:0", "[t]", ["a"]]]),
+    reactive("a.0", [["1:0", "[t]", ["a"]]], ""),
   );
   const { signals } = start(doc, { a: [[(x) => x.get().length, ["s[t]"]]] }, { fetch });
   signals.get("0").set({ Q: "go", Page: 2n });
@@ -226,8 +224,8 @@ test("the old one-letter table form still works", async () => {
   const old = { a: [[(n, i, f, t, b) => (seen.push([n.get(), i, f, t, b]), ""), "siftb"]] };
   const typed = { a: [[(n, i, f, t, b) => (seen.push([n.get(), i, f, t, b]), ""), ["si", "i", "f", "t", "b"]]] };
   const payload = [[0, "i", "1"], "2", "0.5", "x", true];
-  start(makeDocument(reactive("a.0", payload)), old);
-  start(makeDocument(reactive("a.0", payload)), typed);
+  start(makeDocument(reactive("a.0", payload, "")), old);
+  start(makeDocument(reactive("a.0", payload, "")), typed);
   assert.deepEqual(seen, [
     [1n, 2n, 0.5, "x", true],
     [1n, 2n, 0.5, "x", true],
@@ -237,8 +235,8 @@ test("the old one-letter table form still works", async () => {
 test("a signal entry must hold the type the expression expects", (t) => {
   const errors = captureErrors(t);
   const table = { a: [[(xs) => xs.get().length, ["s[i]"]]] };
-  start(makeDocument(reactive("a.0", [[0, "i", "1"]])), table);
-  start(makeDocument(reactive("a.0", [[0, "[t]", ["1"]]])), table);
+  start(makeDocument(reactive("a.0", [[0, "i", "1"]], "")), table);
+  start(makeDocument(reactive("a.0", [[0, "[t]", ["1"]]], "")), table);
   assert.equal(errors.length, 2);
   for (const [message] of errors) assert.equal(message, "templstack: binding a.0 skipped");
 });

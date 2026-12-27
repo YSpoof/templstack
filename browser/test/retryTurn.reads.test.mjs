@@ -23,8 +23,7 @@ import assert from "node:assert/strict";
 import { flush, tick, withClock } from "./liveFake.mjs";
 import { button, click, item, page0, posts, resourcePage, respond, seen, text } from "./resourceFake.mjs";
 import { retryWaits } from "./rereadFake.mjs";
-
-const offline = () => new TypeError("Failed to fetch");
+import { offline } from "./fakeNet.mjs";
 
 // listPage shows posts at page (signal 0), read through entry, its pending
 // and failed state, a button to the next page and one that refreshes posts.

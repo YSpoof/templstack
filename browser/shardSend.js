@@ -12,7 +12,7 @@ import { countRequest, handOver } from "./busy.js";
 import { currentEntry, mediaType, responseToken, scopedSignals } from "./shardRequest.js";
 import { inlineResponse } from "./shardRefresh.js";
 import { pollHeaderOf, reread, shardTiming } from "./shardTiming.js";
-import { shardDigest, unchanged, withDigest } from "./shardDigest.js";
+import { digestHeader, shardDigest, unchanged, withDigest } from "./shardDigest.js";
 import { sameAsShown, shardSwap } from "./transition.js";
 import { watchPress } from "./press.js";
 import { holdShard } from "./shardHold.js";
@@ -422,7 +422,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     let landedAt = null; // the stamp of the entry's landing
     // send is synchronous up to the fetch, so sent is set on its return.
     const through = (url, init) => {
-      sent = { text: init.body, digest: init.headers["X-Templstack-Digest"] ?? null };
+      sent = { text: init.body, digest: init.headers[digestHeader] ?? null };
       return promise;
     };
     requests.sent(send(through, () => landedAt));

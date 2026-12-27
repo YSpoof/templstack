@@ -26,7 +26,8 @@ func TestZeroShardPlaced(t *testing.T) {
 		"Lazy":       none.Lazy(nil),
 	} {
 		err := c.Render(ctx, io.Discard)
-		if err == nil || !strings.Contains(err.Error(), "a zero ui.Shard was placed") {
+		if err == nil || !strings.Contains(err.Error(), "a zero ui.Shard was placed") ||
+			!strings.Contains(err.Error(), "assign it with ui.NewShard0 to ui.NewShard3 first") {
 			t.Errorf("%s of a zero shard: %v", name, err)
 		}
 	}

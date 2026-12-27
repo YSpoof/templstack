@@ -12,10 +12,10 @@
 // form submissions (GET forms to pages are the driver's own), reloads, and
 // navigations started by scripts.
 
-import { get, listen } from "./dom.js";
+import { get } from "./dom.js";
 import { addressForms } from "./formMarker.js";
 import { createPages, remember } from "./navigatePage.js";
-import { submittedForm } from "./getForm.js";
+import { createStarts, settled } from "./navigateStart.js";
 
 /**
  * goInfo marks the navigations the driver starts for go (navigatePage.js
@@ -27,33 +27,12 @@ const goInfo = Symbol("templstack go");
  * never a change of URL state alone.
  */
 const redirectInfo = Symbol("templstack redirect");
-/**
- * ownInfo is the member of the info of a navigation the driver starts for a
- * link or a GET form, as linkOf gives it: every GET form, a link with
- * data-templstack-replace, and a link to the address of an entry a back or
- * forward reached before its page is shown, pushed.
- */
-const ownInfo = Symbol("templstack link");
 
 /**
- * settled handles both promises of a navigation the driver starts
- * ({ committed, finished }) and returns finished, settled. They reject with
- * the same error, reported once: nothing for an abort (a newer navigation,
- * Stop, a document load), a destination refused or one loaded as a
- * document, which were handled; anything else is a failure.
- */
-const settled = ({ committed, finished }) => {
-  committed.catch(() => {});
-  return finished.catch((error) => {
-    if (error?.name === "AbortError" || error?.refused || error?.loadsAsDocument) return;
-    console.error("templstack: navigation failed", error);
-  });
-};
-
-/**
- * installApi follows links to pages in place in document. startPage(body)
- * binds the new body element after a navigation. patterns is a promise of
- * the page list; options are createPages'.
+ * installApi follows links to pages in place in document. startPage binds
+ * the new page after a navigation, patterns is a promise of the page list
+ * and options are the view navigation's, all as createPages takes them
+ * (navigatePage.js).
  */
 export const installApi = (document, startPage, patterns, options) => {
   const window = get(document, "defaultView");
@@ -76,6 +55,8 @@ export const installApi = (document, startPage, patterns, options) => {
   // on screen when it is gone back to.
   const shownPage = () => ({ page: shownUrl, keys: pages.urlState.keys() });
   remember(ownEntries, navigation.currentEntry?.key, shownPage());
+  // recordShown records the page on screen for the entry key, the runtime's or else the application's.
+  const recordShown = (key) => remember(ownEntries.has(key) ? ownEntries : appEntries, key, shownPage());
   /**
    * shownKey is the key of the entry whose page is on screen. The browser
    * makes a navigation's entry current when it commits, before its page is
@@ -114,7 +95,7 @@ export const installApi = (document, startPage, patterns, options) => {
     // application's: a move under way was for the one before.
     if (key !== shownKey) pages.urlState.leaveMove();
     shownKey = key;
-    remember(ownEntries.has(key) ? ownEntries : appEntries, key, shownPage());
+    recordShown(key);
     pages.snapshots.shown(snapshotKey(), location.href);
   });
 
@@ -141,101 +122,6 @@ export const installApi = (document, startPage, patterns, options) => {
    */
   const precommit = typeof window.NavigationPrecommitController === "function";
 
-  // The link of the click that starts a navigation, with the click
-  // itself: the navigate event's sourceElement may be a shadow host
-  // (pageLink), and browsers before Chrome 135 have none. The navigate event
-  // follows the click in the same task.
-  let clicked = null;
-  listen(document, "click", (event) => {
-    const link = pages.linkAt(event);
-    const handled = link !== null && pages.handles(event, link);
-    // A waiting write of URL state goes to the entry it is for, before the
-    // navigation starts, and before the click is recorded: its replaceState
-    // is a navigation of its own, which would use up the click.
-    if (handled) pages.urlState.flush();
-    clicked = handled ? { link, event } : null;
-    if (clicked === null) return;
-    setTimeout(() => (clicked = null));
-  });
-  /**
-   * ownHistory returns the history kind of the navigation the driver starts
-   * for link itself, or null where the browser's own is right. A link with
-   * data-templstack-replace: the browser's would add an entry, the driver's
-   * replaces the current one. A link to the address of the entry a back or
-   * forward reached while another entry's page is still on screen: the
-   * browser's would replace that entry, the driver's adds one after it, as
-   * the History driver does.
-   */
-  const ownHistory = (link) => {
-    if (link.replace) return "replace";
-    return link.href === location.href && reachedUnshown() ? "push" : null;
-  };
-  // It decides on the window, in the bubble phase, after the handlers of the
-  // element and the document; a window listener registered after the runtime
-  // that cancels the click comes too late. A click whose propagation the
-  // page stops before is not heard here: its navigate event decides
-  // (restarted).
-  window.addEventListener("click", (event) => {
-    if (clicked?.event !== event || event.defaultPrevented) return;
-    const { link } = clicked;
-    const history = ownHistory(link);
-    if (history === null) return;
-    event.preventDefault();
-    start(link, history);
-    clicked = null;
-  });
-
-  /**
-   * start navigates to link's href with history ("push", "replace" or
-   * "auto"), as a navigation of that link. A failure is the navigation's
-   * own: it falls back to a document load.
-   */
-  const start = (link, history) => {
-    pages.urlState.flush();
-    settled(navigation.navigate(link.href, { history, info: { [ownInfo]: link } }));
-  };
-
-  // A GET form to a page is followed in place as a link is: the driver
-  // starts the navigation, a push, or a replace for the URL of the current
-  // entry (unless a back or forward reached it and its page is not shown
-  // yet) or with data-templstack-replace, and the form carries the pending
-  // mark. On the window, as the replacing links.
-  window.addEventListener("submit", (event) => {
-    const form = submittedForm(event, document, location, pages.follows);
-    if (form === null) return;
-    event.preventDefault();
-    const same = form.href === location.href && !reachedUnshown();
-    start(form, form.replace || same ? "replace" : "push");
-  });
-
-  /**
-   * pageLink returns the link a navigate event comes from, as linkOf gives
-   * it with the event's destination as href, when that link is followed in
-   * place, or null.
-   */
-  const pageLink = (event) => {
-    const source = "sourceElement" in event;
-    const href = event.destination.url;
-    // A click that a later listener cancelled started no navigation.
-    const click = clicked !== null && !clicked.event.defaultPrevented && clicked.link.href === href ? clicked.link : null;
-    // A navigation with no element as source, or none the browser names and
-    // not to the click's address, is not the click's (a script, a
-    // replaceState of the application's click listener): the browser keeps
-    // it, and the click's record stays for the navigation the click starts.
-    if (source ? event.sourceElement === null : click === null) return null;
-    clicked = null;
-    // The link of the click, from its composed path: the source of a link in
-    // a shadow tree may be its host (whatwg/html#13384). Else the source's,
-    // the same rule as for clicks: the browser has already left out
-    // modifier keys and other buttons. The destination is the browser's: a
-    // light-DOM link around the host of a closed shadow tree whose link was
-    // clicked lends its attributes, never its href.
-    const found = click ?? pages.linkOf(event.sourceElement);
-    if (found === null) return null;
-    const link = { ...found, href };
-    return pages.follows(link) ? link : null;
-  };
-
   // Every navigate event counts that neither the page nor the driver
   // cancelled, or cancelled too late (a listener after the runtime's), the
   // ones left to the browser too: an aborted navigation tells by the count
@@ -247,19 +133,7 @@ export const installApi = (document, startPage, patterns, options) => {
     navigations--;
   };
 
-  /**
-   * restarted cancels event, the browser's own navigation to link, and starts
-   * the driver's in its place where the browser's has the wrong history kind
-   * (ownHistory), and reports whether it did. The driver's has its own
-   * navigate event, which asks the leave guard.
-   */
-  const restarted = (event, link) => {
-    const history = ownHistory(link);
-    if (history === null || history === event.navigationType) return false;
-    cancel(event); // before the driver's own, which counts
-    start(link, history);
-    return true;
-  };
+  const followedLink = createStarts(document, pages, reachedUnshown, cancel);
 
   /**
    * fetchedTraversal reports whether event is a back or forward from a page
@@ -284,9 +158,8 @@ export const installApi = (document, startPage, patterns, options) => {
     // A link to the shown URL arrives as replace, as in a normal load.
     if (event.navigationType !== "push" && event.navigationType !== "replace") return null;
     if (event.info === goInfo || event.info === redirectInfo) return { link: null, noscroll: false };
-    const own = event.info?.[ownInfo];
-    const link = own ?? pageLink(event);
-    if (link === null || (own === undefined && restarted(event, link))) return null;
+    const link = followedLink(event);
+    if (link === null) return null;
     return { link: link.element, noscroll: link.noscroll };
   };
 
@@ -319,19 +192,25 @@ export const installApi = (document, startPage, patterns, options) => {
     }
   }, (url) => {
     shownUrl = pages.urlState.pageOf(url);
-    const { key } = navigation.currentEntry;
-    remember(ownEntries.has(key) ? ownEntries : appEntries, key, shownPage());
+    recordShown(navigation.currentEntry.key);
   });
 
   /**
    * typedFirst makes the focused field's waiting write before a back or
-   * forward (navigatePage.js typedFirst): its promise settles once the
+   * forward (navigatePending.js typedFirst): its promise settles once the
    * effects it caused ran and the URL-state write they caused was dropped.
    */
   const typedFirst = () => {
     const typed = Promise.withResolvers();
     pages.typedFirst(typed.resolve);
     return typed.promise;
+  };
+
+  // onceDone runs then once the navigation under way is done, at once without one; never when it fails.
+  const onceDone = (then) => {
+    const transition = navigation.transition;
+    if (transition) transition.finished.then(then, () => {});
+    else then();
   };
 
   navigation.addEventListener("navigate", (event) => {
@@ -373,10 +252,13 @@ export const installApi = (document, startPage, patterns, options) => {
      */
     const asks = event.cancelable && event.info !== goInfo && event.info !== redirectInfo;
     if (leaves && traversal(event.destination) === "document") {
-      if (asks && !pages.mayGo(destination, false, "document")) {
+      if (asks && !pages.mayGo(destination, false, "traverse")) {
         cancel(event);
         return;
       }
+      // Cancelled after this (a later listener of the page): no page is
+      // left, unless a newer navigation in place took over (as stopped).
+      event.signal.addEventListener("abort", () => setTimeout(() => navigation.transition === null && pages.unbegun()), { once: true });
       dropWrite();
       const typed = typedFirst();
       // The address goes there; the document follows.
@@ -413,7 +295,7 @@ export const installApi = (document, startPage, patterns, options) => {
       return;
     }
     // Back and forward ask every guard now, the layouts' too: their answer
-    // cannot wait for the destination (navigatePage.js mayGo).
+    // cannot wait for the destination (navigatePending.js mayGo).
     if (asks && !pages.mayGo(destination, false, event.navigationType === "traverse" ? "traverse" : "inPlace")) {
       cancel(event);
       return;
@@ -454,13 +336,10 @@ export const installApi = (document, startPage, patterns, options) => {
     const settleAddress = (address) => {
       if (!redirected) return;
       redirected = false;
-      const transition = navigation.transition;
-      const fix = () => {
+      onceDone(() => {
         history.replaceState(history.state, "", address.href);
         addressForms(document, address); // a layout's block may have written the address before
-      };
-      if (transition) transition.finished.then(fix, () => {});
-      else fix();
+      });
     };
     /**
      * abandoned runs when the navigation was aborted before its page was
@@ -563,13 +442,10 @@ export const installApi = (document, startPage, patterns, options) => {
         settleAddress(address);
         // The layouts' focus a page swap kept comes back after the browser's
         // focus reset, which runs before the transition is finished.
-        const done = () => {
+        onceDone(() => {
           pages.refocus();
           pages.announce(address, replaced);
-        };
-        const transition = navigation.transition;
-        if (transition) transition.finished.then(done, () => {});
-        else done();
+        });
       },
     };
     // A traversal takes no precommit handler, also where the browser makes

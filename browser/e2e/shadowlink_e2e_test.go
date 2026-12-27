@@ -83,17 +83,11 @@ func TestShadowLinkInTheBrowser(t *testing.T) {
 				var mu sync.Mutex
 				documents := 0
 				mux := http.NewServeMux()
-				script := func(body string) http.HandlerFunc {
-					return func(w http.ResponseWriter, r *http.Request) {
-						w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-						w.Write([]byte(body))
-					}
-				}
 				mux.Handle(ui.AssetsPath, ui.Assets())
-				mux.Handle(ui.AssetsPath+"pages.js", script(`export default ["/a", "/b"];`))
-				mux.Handle("/e2e/recorder.js", script(recorder))
-				mux.Handle("/e2e/hide.js", script(hideNavigationAPI))
-				mux.Handle("/e2e/card.js", script(shadowCard))
+				mux.Handle(ui.AssetsPath+"pages.js", jsScript(`export default ["/a", "/b"];`))
+				mux.Handle("/e2e/recorder.js", jsScript(recorder))
+				mux.Handle("/e2e/hide.js", jsScript(hideNavigationAPI))
+				mux.Handle("/e2e/card.js", jsScript(shadowCard))
 				for _, path := range []string{"/a", "/b"} {
 					mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
 						if path == "/b" && r.Header.Get("X-Templstack-Navigate") == "" {

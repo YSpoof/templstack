@@ -246,7 +246,7 @@ func (p *implicitPass) resourceArg(e parser.Expression, offset int, arg ast.Expr
 	}
 	if clause, said := p.readOnce(arg.Pos(), noRenderAgain); said {
 		text := types.ExprString(read)
-		p.warn(p.argAt(e, offset+int(read.Pos()-arg.Pos())), fmt.Sprintf(resourceArgOnce, text, text)+clause)
+		p.warnAt(shifted(e.Range.From, e.Value, offset+int(read.Pos()-arg.Pos())), fmt.Sprintf(resourceArgOnce, text, text)+clause)
 	}
 }
 

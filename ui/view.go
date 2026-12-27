@@ -213,7 +213,7 @@ func (v *view) name() string {
 		sum := sha256.Sum256([]byte(group.Package + "\x00" + v.key))
 		return "view-" + hex.EncodeToString(sum[:12]) + ".js"
 	}
-	return "view-" + strings.Trim(v.module().etag, `"`)[:24] + ".js"
+	return contentName("view", v.module())
 }
 
 // viewOf returns the registered view key, or nil.
@@ -238,8 +238,10 @@ func viewName(key string) string {
 }
 
 // viewsNamed returns the views whose module is name: more than one when
-// views of other route trees have the same text, a static page's say, so
-// the same content name; each tree serves its own (viewNamed).
+// views of no code group have the same text, two static pages' say, of
+// one route tree or of several, so the same content name; each tree
+// serves its own (viewNamed). A guarded view never shares its name, which
+// hashes its group's package and its key (name).
 func viewsNamed(name string) []*view {
 	chains := chainsVersion.Load()
 	views.Lock()
@@ -254,14 +256,22 @@ func viewsNamed(name string) []*view {
 }
 
 // viewNamed returns the view whose module is name that the handler of
-// tree t serves (servesView), or nil.
+// tree t serves (servesView), or nil: of two views of t with equal text,
+// which share the name, the one of an ssr=false page (browserRenders),
+// whose module is served whatever ServerNavigation says (serveView), so
+// the order of the registry never decides whether a module answers.
 func (s *treeSet) viewNamed(t *link.Tree, name string) *view {
+	var found *view
 	for _, v := range viewsNamed(name) {
-		if s.servesView(t, v) {
+		switch {
+		case !s.servesView(t, v):
+		case browserRenders(t, v):
 			return v
+		case found == nil:
+			found = v
 		}
 	}
-	return nil
+	return found
 }
 
 // viewAddress returns the name of the view module the path of u addresses,
@@ -297,15 +307,9 @@ func serveView(rw http.ResponseWriter, r *http.Request, name string) {
 		serveFile(rw, r, name, v.module(), "text/javascript; charset=utf-8", immutableCache)
 		return
 	}
-	serve := func(rw http.ResponseWriter, r *http.Request) {
-		cache := "private, no-cache"
-		if set := strings.Join(rw.Header().Values("Cache-Control"), ", "); strings.Contains(strings.ToLower(set), "no-store") {
-			cache = set
-		}
-		serveFile(rw, r, name, v.module(), "text/javascript; charset=utf-8", cache)
-	}
+	serve := func(rw http.ResponseWriter, r *http.Request) { servePrivate(rw, r, name, v.module()) }
 	if group != nil {
-		serveChain(rw, r, group, serve)
+		serveGuarded(rw, r, group, serve)
 		return
 	}
 	serve(rw, r)

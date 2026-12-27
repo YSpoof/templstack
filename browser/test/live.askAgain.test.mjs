@@ -7,8 +7,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { serverAnswered } from "../stale.js";
 import { cards, consoleOf, flush, livePage, nextWait, opened, shard, tick, withTimers } from "./liveFake.mjs";
+import { offline } from "./fakeNet.mjs";
 
-const offline = () => new TypeError("Failed to fetch");
 /** waits are those before each retry, with Math.random at 0, and none after the last. */
 const waits = [100, 200, 400, 800, 1600, 0];
 const changed = { status: 204, ok: true, headers: new Headers({ "X-Templstack-Live": "reconnect" }) };

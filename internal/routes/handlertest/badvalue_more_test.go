@@ -14,7 +14,7 @@ import (
 
 // Security: the values TestBadHandlerValueAnswersAsUnknown does not list
 // answer as the unknown path under the same directory too: two dots escaped,
-// a backslash, an empty last segment of a rest value (a trailing slash) and
+// a backslash, bytes that are not UTF-8, an empty last segment of a rest value (a trailing slash) and
 // an int that overflows, for GET, HEAD and POST, under no Accept and
 // */*, with and without a refusing guard, behind admin's middleware and
 // behind none.
@@ -25,6 +25,8 @@ func TestMoreBadHandlerValuesAnswerAsUnknown(t *testing.T) {
 		{"/admin/nothing", "/admin/files/a/%2E%2E"},
 		{"/admin/nothing", "/admin/files/a%5Cb"},
 		{"/admin/nothing", "/admin/files/%5C"},
+		{"/admin/nothing", "/admin/files/%FF"},
+		{"/admin/nothing", "/admin/files/a/%C0%AF/b"},
 		{"/admin/nothing", "/admin/files/a/"},
 		{"/admin/nothing", "/admin/files/a/b/"},
 		{"/admin/users/1/nothing", "/admin/users/99999999999999999999"},
@@ -32,6 +34,8 @@ func TestMoreBadHandlerValuesAnswerAsUnknown(t *testing.T) {
 		{"/open/nothing", "/open/files/a/%2E%2E"},
 		{"/open/nothing", "/open/files/a%5Cb"},
 		{"/open/nothing", "/open/files/%5C"},
+		{"/open/nothing", "/open/files/%FF"},
+		{"/open/nothing", "/open/files/a/%C0%AF/b"},
 		{"/open/nothing", "/open/files/a/"},
 		{"/open/nothing", "/open/files/a/b/"},
 		{"/open/users/1/nothing", "/open/users/99999999999999999999"},

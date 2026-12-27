@@ -13,16 +13,7 @@ import (
 // postResource sends body to the resource name with the headers the
 // browser runtime sends; edit changes the request before it is served.
 func postResource(name, body string, edit func(r *http.Request)) *httptest.ResponseRecorder {
-	r := httptest.NewRequest(http.MethodPost, resourcePath+name, strings.NewReader(body))
-	r.Header.Set("Content-Type", "application/json")
-	r.Header.Set(requestHeader, "1")
-	r.Header.Set("Sec-Fetch-Site", "same-origin")
-	if edit != nil {
-		edit(r)
-	}
-	rw := httptest.NewRecorder()
-	newResourceHandler().ServeHTTP(rw, r)
-	return rw
+	return postRuntime(newResourceHandler(), resourcePath+name, body, edit)
 }
 
 // Scenario "Two sets": one item per set, in order, [TYPE, VALUE] as a

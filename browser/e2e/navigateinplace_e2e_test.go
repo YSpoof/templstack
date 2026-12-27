@@ -3,19 +3,15 @@
 package e2e_test
 
 import (
-	"bytes"
-	"context"
 	"encoding/json/v2"
 	"fmt"
 	"html"
 	"net/http/httptest"
-	"os"
-	"os/exec"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/yspoof/templstack/internal/chrometest"
 	"github.com/yspoof/templstack/ui/gen"
 )
 
@@ -36,28 +32,7 @@ func navigateDump(t *testing.T, driver string) ([]byte, *requests) {
 	q := &requests{all: map[string]int{}, navigate: map[string]int{}, kinds: map[string][]string{}}
 	srv := httptest.NewServer(server(q, driver == "history"))
 	defer srv.Close()
-
-	// The profile stays inside the repository; nothing is written elsewhere.
-	profile, err := os.MkdirTemp("../testdata", "tmp")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(profile)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
-	command := exec.CommandContext(ctx, chrome(t),
-		"--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions", "--mute-audio",
-		"--disable-dev-shm-usage", "--no-sandbox",
-		"--user-data-dir="+profile, "--window-size=800,600",
-		virtualTimeBudget, "--dump-dom", srv.URL+"/a")
-	var stderr bytes.Buffer
-	command.Stderr = &stderr
-	dom, err := command.Output()
-	if err != nil {
-		t.Fatalf("chrome: %v\n%s", err, stderr.String())
-	}
-	return dom, q
+	return chrometest.Dump(t, 90*time.Second, "--window-size=800,600", virtualTimeBudget, srv.URL+"/a"), q
 }
 
 func navigateInTheBrowser(t *testing.T, driver string) {
@@ -222,11 +197,7 @@ func navigateInTheBrowser(t *testing.T, driver string) {
 			}
 		}
 	}
-	for key, value := range want {
-		if !reflect.DeepEqual(seen[key], value) {
-			t.Errorf("%s: saw %#v, want %#v", key, seen[key], value)
-		}
-	}
+	compareSeen(t, seen, want)
 	for key, value := range seen {
 		if _, ok := want[key]; !ok {
 			t.Errorf("unexpected %s: %#v", key, value)

@@ -5,8 +5,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cards, consoleOf, flush, livePage, opened, shard, tick, withTimers } from "./liveFake.mjs";
+import { offline } from "./fakeNet.mjs";
 
-const offline = () => new TypeError("Failed to fetch");
 const html = [200, "text/html", "<p>new</p>"];
 /** waits are those before each retry, with Math.random at 0. */
 const waits = [100, 200, 400, 800, 1600];

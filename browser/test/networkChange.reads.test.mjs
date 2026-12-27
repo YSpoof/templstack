@@ -10,8 +10,7 @@ import { FakeFormData, SubmitEvent, response } from "./formFake.mjs";
 import { tick, withTimers } from "./liveFake.mjs";
 import { flush } from "./frameworkEventsFake.mjs";
 import { button, calls, click, item, page0, posts, resourcePage, respond, text } from "./resourceFake.mjs";
-
-const offline = () => new TypeError("Failed to fetch");
+import { offline } from "./fakeNet.mjs";
 
 // listPage shows posts at page (signal 0), its pending and failed state, a
 // button to the next page and one that refreshes posts.

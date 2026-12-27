@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { settle } from "./taskEnd.mjs";
 import { boot } from "../runtime.js";
-import { start } from "./testStart.mjs";
+import { captureErrors, start } from "./testStart.mjs";
 import { runtimeUrl } from "../ownScript.js";
 import { Document, testToken, withToken, clobber, comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
 
@@ -61,10 +61,7 @@ test("a control elsewhere that belongs to the form by form= derails nothing", as
 });
 
 test("the document's named elements do not stop the start", async (t) => {
-  const errors = [];
-  const original = console.error;
-  console.error = (...args) => errors.push(args);
-  t.after(() => (console.error = original));
+  const errors = captureErrors(t);
   const button = counter(1);
   const head = h("head", {}, h("script", { src: runtimeUrl, "data-templstack-token": testToken, "data-templstack-build": "b" }));
   const doc = withToken(makeDocument(h("html", {}, head, h("body", {}, h("img", { name: "querySelector" }), h("img", { name: "addEventListener" }), button))));

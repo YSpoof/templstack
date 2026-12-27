@@ -144,8 +144,29 @@ on the wire ("Only `int` travels").
 ## Floats
 
 `float64` is a JavaScript number. `+ - * /` round as Go's do; Go may fuse a
-product with an addition on some architectures (`docs/expressions.md`,
-"Fused multiply-add"). `%` on floats is refused.
+product with an addition on some architectures ("Fused multiply-add",
+below). `%` on floats is refused.
+
+### Fused multiply-add
+
+On arm64, riscv64, ppc64, s390x and on amd64 with `GOAMD64=v3`, Go may fuse
+`a*b + c` into one operation with one rounding. JavaScript never does. The
+last bit of the result can then differ: `0.1*10 - 1` gives a different value
+when fused.
+
+```go
+a*b + c // float64 operands, may differ in the last bit on some architectures
+```
+
+The server side is Go as written, so the translator cannot prevent this by
+itself. Go defines an explicit conversion, `float64(a*b) + c`, as preventing
+fusion. `templstack generate` wraps every floating-point product in a reactive
+expression that way, so the server cannot fuse it. Floating-point products in
+other Go code are not changed; in a called function the conversion has to be
+written (see "Package functions" in `docs/functions.md`). The harness runs on
+amd64 with `GOAMD64=v1`, where no fusion happens; `TestFused`
+(`internal/coherence/fused_test.go`) runs the called functions' float cases
+again built with `GOAMD64=v3`, where an unwrapped `a*b + c` does fuse.
 
 ## Strings
 

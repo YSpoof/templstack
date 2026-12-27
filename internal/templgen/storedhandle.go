@@ -3,13 +3,11 @@ package templgen
 import (
 	"fmt"
 	"go/ast"
-	"go/constant"
 	"go/token"
 	"go/types"
 	"maps"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -51,6 +49,7 @@ var handleTypes = []string{"StoredHandle", "QueryHandle", "SnapshotHandle"}
 const (
 	storedKeyConst = "%s: the key of the handle at %s is not a constant string: declare the handle with a constant key"
 	storedInitial  = "%s: the initial value of the handle at %s is not a constant or a literal built of constants, which a page's view writes as the server renders it: declare the handle with one, such as \"\", 0, false or []string{}, and set the value in an event handler or an Effect"
+	storedTarget   = "%s: in the declaration of the handle at %s, %s"
 	stateKeyRule   = "%s: the key %q of the handle at %s is not an ASCII letter followed by ASCII letters, digits, -, _ and ., at most 32 bytes"
 	stopStoredRead = "%s: the generator cannot read this handle's declaration: declare it once in this module, var NAME = rx.NewMemoryState(KEY, INITIAL) (or NewLocalState, NewSessionState), assigned nowhere else, and write {{ x := NAME.Use(ctx) }}"
 	stopStateRead  = "%s: the generator cannot read this handle's declaration: declare it once in this module, var NAME = rx.NewQueryState(KEY, INITIAL) (or NewQueryFlagState(KEY), NewSnapshotState(KEY, INITIAL)), assigned nowhere else, and write {{ x := NAME.Use(ctx) }}"
@@ -148,12 +147,17 @@ func (r *rewriter) handleUse(x ast.Expr, kinds ...string) *storedHandle {
 	}
 	h.stop, h.at, h.handle = "", ctor.Pos(), v.Pkg().Path()+"."+v.Name()
 	place := r.placeOf(ctor.Pos())
-	k := site.info.Types[ctor.Args[0]].Value
-	if k == nil || k.Kind() != constant.String {
+	var ok bool
+	if h.key, ok = constString(site.info, ctor.Args[0]); !ok {
 		h.err = fmt.Sprintf(storedKeyConst, written, place)
 		return h
 	}
-	h.key = constant.StringVal(k)
+	for i, x := range ctor.Args { // a view writes their values
+		if msg := r.targetConstantOnly(site, x, []string{"a key", "a value"}[i]); msg != "" {
+			h.err = fmt.Sprintf(storedTarget, written, place, msg)
+			return h
+		}
+	}
 	switch {
 	case kind == "StoredHandle":
 		h.err = storageKeyError(fmt.Sprintf("%s: the key %q of the handle at %s", written, h.key, place), h.key)
@@ -278,15 +282,13 @@ func constantJS(fset *token.FileSet, site declSite, x ast.Expr) (string, bool) {
 // file's generated Go.
 func (r *rewriter) placeOf(pos token.Pos) string {
 	p := r.pkg.Fset.Position(pos)
+	at := Error{File: p.Filename, Line: p.Line, Column: p.Column}
 	if filepath.Base(p.Filename) == r.f.goName {
 		if e := r.f.errorAt(p, ""); e.Line > 0 {
-			p = token.Position{Filename: e.File, Line: e.Line, Column: e.Column}
+			at = e
 		}
 	}
-	if rel, err := filepath.Rel(moduleRoot(filepath.Dir(p.Filename)), p.Filename); err == nil {
-		p.Filename = rel
-	}
-	return filepath.ToSlash(p.Filename) + ":" + strconv.Itoa(p.Line) + ":" + strconv.Itoa(p.Column)
+	return fromModuleRoot(at)
 }
 
 // The agreement of the declarations of one key. Every declaration of a

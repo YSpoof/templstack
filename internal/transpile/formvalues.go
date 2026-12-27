@@ -27,7 +27,7 @@ func (t *translator) formValues(c *ast.CallExpr, sel *ast.SelectorExpr) string {
 		t.fail(c.Pos(), types.ExprString(sel)+" of "+typeName(typ)+", whose input has no JavaScript form"+why+": write its controls with f.Field, which gives back what was sent, and read their initial values from a resource whose result the browser holds, or mark the page //templstack:server")
 		return ""
 	}
-	return "$.formValues(" + t.procReceiver(sel.X) + ", " + t.expr(c.Args[0]) + ", " + strconv.Quote(descriptor(typ)) + ")"
+	return "$.formValues(" + t.procReceiver(sel.X) + ", " + t.expr(c.Args[0]) + ", " + strconv.Quote(Descriptor(typ)) + ")"
 }
 
 // formAt translates f.At(key) as the whole expression, the binding of an

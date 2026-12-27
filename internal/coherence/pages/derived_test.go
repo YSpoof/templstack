@@ -1,18 +1,13 @@
 package pages_test
 
 import (
-	"bytes"
-	"context"
 	_ "embed"
 	"encoding/json/v2"
-	"net/url"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
+	"github.com/yspoof/templstack/internal/coherence/nodetest"
 	"github.com/yspoof/templstack/internal/coherence/pages/view"
 	"github.com/yspoof/templstack/internal/render"
 )
@@ -58,27 +53,8 @@ func TestDerivedOpensOnNavigation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	urls := map[string]string{}
-	for name, file := range map[string]string{"expr": "expr.js", "render": "blockRender.js", "island": "blockIsland.js", "wire": "wire.js", "reactive": "reactive.js", "resource": "resource.js"} {
-		abs, _ := filepath.Abs(filepath.Join("../../../browser", file))
-		urls[name] = (&url.URL{Scheme: "file", Path: abs}).String()
-	}
-	urlsJSON, _ := json.Marshal(urls)
-	program := "const urls = " + string(urlsJSON) + ";\nconst $ = await import(urls.expr);\nconst exprs = " + exprs + ";\nconst view = " + views[p.File] + ";\nconst page = " + string(pageJSON) + ";\n" + openDriver
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Fatalf("node is not installed; the coherence suite needs it and never skips: %v", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, node, "--input-type=module", "-")
-	cmd.Stdin = strings.NewReader(program)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("node failed: %v\n%s", err, stderr.String())
-	}
-	checkOpened(t, stdout.String(), blockOf(t, "/derivedhidden?shown=true", p.Token).Body)
+	lines, _ := nodetest.Run(t, "const exprs = "+exprs+";\nconst view = "+views[p.File]+";\nconst page = "+string(pageJSON)+";\n"+openDriver)
+	checkOpened(t, strings.Join(lines, ""), blockOf(t, "/derivedhidden?shown=true", p.Token).Body)
 }
 
 // checkOpened compares line, a driver's { html } or { error }, with want,

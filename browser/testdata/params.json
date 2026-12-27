@@ -16,6 +16,10 @@
   ["string", "%2F", null],
   ["string", "a%5Cb", null],
   ["string", "a%00b", null],
+  ["string", "%FF", null],
+  ["string", "%C0%AF", null],
+  ["string", "%ED%A0%80", null],
+  ["string", "%E2%82", null],
   ["int", "0", "0"],
   ["int", "1", "1"],
   ["int", "-1", "-1"],
@@ -47,5 +51,7 @@
   ["[]string", "a/.", null],
   ["[]string", "a/b%2Fc", null],
   ["[]string", "a%5C/b", null],
-  ["[]string", "a/%00", null]
+  ["[]string", "a/%00", null],
+  ["[]string", "a/%FF", null],
+  ["[]string", "a/%E2%82/b", null]
 ]

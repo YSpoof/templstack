@@ -7,7 +7,7 @@
 
 import { liveStreams } from "./live.js";
 import { failure } from "./procedure.js";
-import { streamPost, streamRead, streamRedirect, streamRequest } from "./stream.js";
+import { serverShutDown, streamCut, streamFailed, streamPost, streamRead, streamRedirect, streamRequest } from "./stream.js";
 import { check, decodeValue, parseValueType } from "./wireValues.js";
 
 const attachHeader = "X-Templstack-Attach";
@@ -96,9 +96,9 @@ const attach = async (conn, fetch, name, body, signal, fn, halted, opened) => {
 const endOf = (name, cause) => {
   switch (cause) {
     case "shutdown":
-      return Object.assign(failure(name, "the server shut down", "stream failed"), { serverEnded: true });
+      return serverShutDown(name);
     case "lost":
-      return failure(name, "the stream was cut off", "stream failed");
+      return streamCut(name);
     default: // reconnect, hidden, refused: the connection's planned end
       return Object.assign(failure(name, "the live connection ended", "stream failed"), { planned: true });
   }
@@ -169,7 +169,7 @@ const streamRoute = (name, fn, halted, opened) => {
         default: // end, fail
           check(fields.length === 0, `a malformed ${kind} frame`);
           over = true;
-          then(() => settle(kind === "end" ? null : failure(name, "the stream failed", "stream failed")));
+          then(() => settle(kind === "end" ? null : streamFailed(name)));
       }
     },
   };

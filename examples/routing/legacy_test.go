@@ -54,6 +54,10 @@ func TestLegacy(t *testing.T) {
 			t.Errorf("%s %s: %d %q\n%s\nwant %d %s", c.method, c.path, answer.Status, answer.Header.Get("Location"), answer.Body, c.status, c.want)
 		}
 	}
+	// The old interface repeats the path, markup included, as plain text.
+	if answer := client.Get("/reports/%3Cscript%3Ealert(1)%3C%2Fscript%3E"); answer.Header.Get("Content-Type") != "text/plain; charset=utf-8" || !strings.Contains(answer.Body, "<script>") {
+		t.Errorf("a path with markup: Content-Type %q, body %q", answer.Header.Get("Content-Type"), answer.Body)
+	}
 	// An absolute-form request line without a path: the tree's / page is
 	// its canonical form, so the tree redirects there.
 	r := httptest.NewRequest("GET", "http://localhost", nil)

@@ -12,10 +12,10 @@
 //	if !strings.Contains(page.Clean(), `<p class="count">0</p>`) { ... }
 //	greeting := uitest.Value[string](c.Call(greet, "Ada"))
 //
-// Procedures, streams, shards and forms are named by their declared values,
-// so a renamed one is a compile error in the test. Every helper fails the
-// test with t.Fatalf on the t of the client that made the request, before
-// any request when the test itself is wrong.
+// Procedures, resources, streams, shards and forms are named by their
+// declared values, so a renamed one is a compile error in the test. Every
+// helper fails the test with t.Fatalf on the t of the client that made the
+// request, before any request when the test itself is wrong.
 //
 // The package's functions and types are a compatibility promise; the wire
 // format is not: paths, bodies, header values and marker forms may change,

@@ -74,9 +74,9 @@ export const wellPlaced = (start) => {
 
 /**
  * regionEnd returns the comment that ends the region opened by start, a
- * later sibling, or null.
+ * later sibling that carries token, or null.
  */
-const regionEnd = (start, token) => {
+export const regionEnd = (start, token) => {
   for (let node = nextSibling(start); node !== null; node = nextSibling(node)) {
     if (nodeType(node) === commentNode && node.data === `/${regionMarker} ${token}`) return node;
   }

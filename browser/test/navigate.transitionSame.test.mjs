@@ -7,38 +7,13 @@ import "./fakeDomExtra.mjs"; // scroll offsets, blur, createComment
 import { h } from "./fakeDom.mjs";
 import { setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { back, link, setup as setupApi } from "./navigateApiFake.mjs";
-import { withTransitions } from "./transitionFake.mjs";
-
-const quiet = console.error;
-console.error = (...args) => String(args[0]).includes("did not find its own script element") || quiet(...args);
+import { optIn, withTransitions } from "./transitionFake.mjs";
+import { FormData } from "./formDataFake.mjs";
+import "./ownScriptQuiet.mjs";
 
 const settle = async () => {
   for (let i = 0; i < 8; i++) await setImmediate();
 };
-
-// optIn makes the page on screen and every page parsed later carry the
-// attribute on html, with value.
-const optIn = (s, value = "") => {
-  s.doc.documentElement.setAttribute("data-templstack-transition", value);
-  const parse = globalThis.DOMParser;
-  globalThis.DOMParser = class {
-    parseFromString(text) {
-      const doc = new parse().parseFromString(text);
-      doc.documentElement.setAttribute("data-templstack-transition", value);
-      return doc;
-    }
-  };
-};
-
-// FormData stands for the browser's: the form's named inputs.
-class FormData {
-  constructor(form) {
-    this.entries = form.querySelectorAll("input[name]").map((input) => [input.getAttribute("name"), input.getAttribute("value")]);
-  }
-  [Symbol.iterator]() {
-    return this.entries[Symbol.iterator]();
-  }
-}
 
 // search submits a GET form with one field to action, as the browser would.
 const search = (s, action) => {

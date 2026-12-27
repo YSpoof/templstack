@@ -1,4 +1,4 @@
-import { call, get, has, hasAttribute, listen as addListener, localName, ownerDocument, watch } from "./dom.js";
+import { get, has, hasAttribute, listen as addListener, localName, ownerDocument, pathOf, startOf, unlisten, watch } from "./dom.js";
 import { pressElsewhere } from "./press.js";
 import { flushNow } from "./reactive.js";
 import { duringEvent } from "./writer.js";
@@ -189,7 +189,7 @@ const keepHandlers = (event) => {
 export const isAsFound = (event) => event === asFound;
 
 /** clickedAsFound returns what the click asFound was made on, or null. */
-export const clickedAsFound = () => (asFound?.type === "click" ? (pathOf(asFound)[0] ?? asFound.target) : null);
+export const clickedAsFound = () => (asFound?.type === "click" ? startOf(asFound) : null);
 
 /** forever is the owner of what lives as long as its document. */
 const forever = { disposed: false, onDispose: () => null };
@@ -218,7 +218,7 @@ export const listenOwned = (el, types, listener, owner, options = {}) => {
   for (const type of types) addListener(el, type, guarded, options);
   const remove = () => {
     removed = true;
-    for (const type of types) call(el, "removeEventListener", type, guarded, options);
+    for (const type of types) unlisten(el, type, guarded, options);
   };
   const forget = owner.onDispose(() => (asFound === null ? remove() : setTimeout(remove, 0)));
   // Removed early (once): the owner need not keep the remover.
@@ -230,9 +230,3 @@ export const listenOwned = (el, types, listener, owner, options = {}) => {
 
 /** watchOwned is listenOwned for the bookkeeping of document's events, heard on the window (dom.js watch). */
 export const watchOwned = (document, types, listener, owner) => watch(document, types, listener, {}, (target, types, run, options) => listenOwned(target, types, run, owner, options));
-
-/**
- * pathOf returns the composed path of event, or none where the event has
- * no composedPath.
- */
-export const pathOf = (event) => (typeof event.composedPath === "function" ? event.composedPath() : []);

@@ -10,23 +10,13 @@ import { comment, h } from "./fakeDom.mjs";
 import { pageRequest, settle as settleViews, setup as setupViews, viewRegion } from "./navigateViewFake.mjs";
 import { settle, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { back, link, page as apiPage, setup as setupApi } from "./navigateApiFake.mjs";
+import { FormData } from "./formDataFake.mjs";
 
 // The fake pages announce no token of their own: the runtime says so.
 const reported = console.error;
 console.error = (...args) => String(args[0]).includes("did not find its own script element") || reported(...args);
 
 const headName = "X-Templstack-Head";
-
-// FormData stands for the browser's: the name and value attributes of the
-// form's inputs.
-class FormData {
-  constructor(form) {
-    this.entries = form.querySelectorAll("input[name]").map((input) => [input.getAttribute("name"), input.getAttribute("value") ?? ""]);
-  }
-  [Symbol.iterator]() {
-    return this.entries[Symbol.iterator]();
-  }
-}
 
 // withoutDigest builds the api fake's page without the head digest.
 const withoutDigest = (path) => {

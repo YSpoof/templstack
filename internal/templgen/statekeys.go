@@ -3,7 +3,6 @@ package templgen
 import (
 	"fmt"
 	"go/ast"
-	"go/constant"
 	"go/token"
 	"go/types"
 	"hash/fnv"
@@ -62,12 +61,38 @@ import (
 // LiveState call, reads, sorted, and whether it is keepable: none for a
 // constant seed; nil and false for an unknown one.
 func (r *rewriter) seedKeys(call *ast.CallExpr) ([]string, bool) {
-	keys := []string{}
-	if len(call.Args) != 2 || !r.inTemplate(call) || r.conditional(call) || !r.usesFollowed(call) || !r.seedReads(call.Args[1], &keys) {
-		return nil, false
+	calls, known := r.seedCalls(call)
+	keys := make([]string, len(calls))
+	for i, c := range calls {
+		keys[i], _, _ = r.queryKey(c)
 	}
 	slices.Sort(keys)
-	return slices.Compact(keys), true
+	return slices.Compact(keys), known
+}
+
+// seedCalls returns the calls that declare the keys of seedKeys, and whether
+// the seed is keepable.
+func (r *rewriter) seedCalls(call *ast.CallExpr) (calls []*ast.CallExpr, known bool) {
+	if len(call.Args) != 2 || !r.inTemplate(call) || r.conditional(call) || !r.usesFollowed(call) || !r.seedReads(call.Args[1], &calls) {
+		return nil, false
+	}
+	return calls, true
+}
+
+// keyTargets reports, as errors, the keys calls declare that depend on the
+// build target, each once (reported): the Go of a State whose seed reads one
+// would hold the key's value where the generator runs, not that of the server
+// (stateEdits). A handle's is refused at its Use (storedhandle.go).
+func (r *rewriter) keyTargets(calls []*ast.CallExpr, reported map[*ast.CallExpr]bool) {
+	for _, c := range calls {
+		if useType(r.pkg.Info, c) != "" || reported[c] {
+			continue
+		}
+		if msg := r.targetConstantOnly(declSite{r.pkg.Info, r.pkg.Files}, c.Args[1], "a key"); msg != "" {
+			reported[c] = true
+			r.errorAt(c.Args[1].Pos(), msg)
+		}
+	}
 }
 
 // inTemplate reports whether call stands directly in a template's body: its
@@ -94,9 +119,9 @@ func (r *rewriter) usesFollowed(call *ast.CallExpr) bool {
 	return false
 }
 
-// seedReads adds to keys the keys of URL state x reads and reports whether
-// it reads nothing else that may differ between two renders of the page.
-func (r *rewriter) seedReads(x ast.Expr, keys *[]string) bool {
+// seedReads adds to keys the calls that declare the keys of URL state x reads
+// and reports whether it reads nothing else that may differ between two renders of the page.
+func (r *rewriter) seedReads(x ast.Expr, keys *[]*ast.CallExpr) bool {
 	info, ok := r.pkg.Info, true
 	ast.Inspect(x, func(n ast.Node) bool {
 		if !ok {
@@ -129,9 +154,9 @@ func (r *rewriter) seedReads(x ast.Expr, keys *[]string) bool {
 	return ok
 }
 
-// seedIdent adds to keys the key obj, a name a seed uses, is, or those of
+// seedIdent adds to keys the call of the key obj, a name a seed uses, or those of
 // the Derived value it is, and reports whether it is of a known class.
-func (r *rewriter) seedIdent(obj types.Object, keys *[]string) bool {
+func (r *rewriter) seedIdent(obj types.Object, keys *[]*ast.CallExpr) bool {
 	if renderInvariant(obj) {
 		return true
 	}
@@ -143,22 +168,11 @@ func (r *rewriter) seedIdent(obj types.Object, keys *[]string) bool {
 	if call == nil {
 		return false
 	}
-	if h := r.stateUse(call); h != nil { // a handle's Use: its direct call's rule
-		if h.stop != "" || h.err != "" || h.name == "Snapshot" {
-			return false
-		}
-		*keys = append(*keys, h.key)
+	if _, _, ok := r.queryKey(call); ok { // a handle's Use by its direct call's rule
+		*keys = append(*keys, call)
 		return true
 	}
-	switch rxCall(r.pkg.Info, call) {
-	case "Query", "QueryFlag":
-		key := r.pkg.Info.Types[call.Args[1]].Value
-		if key == nil || key.Kind() != constant.String {
-			return false
-		}
-		*keys = append(*keys, constant.StringVal(key))
-		return true
-	case "Derived":
+	if rxCall(r.pkg.Info, call) == "Derived" {
 		return r.seedReads(call.Args[1], keys)
 	}
 	return false
@@ -331,13 +345,15 @@ func (r *rewriter) firstExit(fn ast.Node) token.Pos {
 // LiveState call of the file as templstackref.SeedKeys(call, SITE,
 // KEYS...), and those of varyEdits.
 func (r *rewriter) stateEdits() []edit {
-	edits := r.varyEdits()
+	edits, reported := r.varyEdits(), map[*ast.CallExpr]bool{}
 	ast.Inspect(r.ast, func(n ast.Node) bool {
 		call, ok := n.(*ast.CallExpr)
 		if !ok || !isStateCall(rxCall(r.pkg.Info, call)) {
 			return true
 		}
 		if keys, known := r.seedKeys(call); known {
+			calls, _ := r.seedCalls(call)
+			r.keyTargets(calls, reported)
 			start, end := r.offset(call.Pos()), r.offset(call.End())
 			tail := ", " + strconv.Quote(r.seedSite(call))
 			for _, key := range keys {

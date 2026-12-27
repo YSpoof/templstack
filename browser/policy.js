@@ -197,7 +197,7 @@ const entryOf = (entry, limited) => {
 /**
  * stopped is the error of a call that was dropped or replaced. It stops the
  * awaiting handler or effect there and is no failure: disposed is the flag
- * reportFailure in bind.js treats as "stopped, not failed". The reason is
+ * reportFailure in handlers.js treats as "stopped, not failed". The reason is
  * in the message only: nothing reads it.
  */
 export const stopped = (name, reason) => Object.assign(new Error(`procedure ${name}: call ${reason}`), { disposed: true });

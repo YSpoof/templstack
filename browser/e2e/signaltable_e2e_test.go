@@ -5,7 +5,6 @@ package e2e_test
 import (
 	"context"
 	_ "embed"
-	"html"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -34,15 +33,6 @@ const signalTableExpressions = `[` +
 	`[(q) => () => { q.set(q.get() + 1n); }, ["si"]],` + // 2: a click that renders the shard again
 	`[(text) => text, ["t"]]` + // 3: a derived value of a plain string
 	`]`
-
-// attributes writes the attributes of a, a handler marker.
-func attributes(a templ.Attributer) string {
-	var b strings.Builder
-	for _, kv := range a.Items() {
-		b.WriteString(` ` + kv.Key + `="` + html.EscapeString(kv.Value.(string)) + `"`)
-	}
-	return b.String()
-}
 
 // signalTableBlob is a shard whose content captures a derived value of a
 // string of 2 MB and q bytes in two markers: its answer's table holds it
@@ -90,15 +80,9 @@ func signalTablePage() templ.Component {
 func TestSignalTableInTheBrowser(t *testing.T) {
 	gen.RegisterScript(signalTableKey, signalTableExpressions)
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	mux.Handle(ui.AssetsPath, ui.Assets())
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/signalTable.js", script(signalTableDriver))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/signalTable.js", jsScript(signalTableDriver))
 	mux.Handle("GET /{$}", ui.Page(func(*http.Request) templ.Component { return signalTablePage() }))
 	srv := httptest.NewServer(mux)
 	defer srv.Close()

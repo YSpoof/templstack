@@ -97,3 +97,32 @@ func TestGeneratedNameTakenByPipe(t *testing.T) {
 		t.Error("the generated file was not written")
 	}
 }
+
+// templstack daisyui does not read a named pipe at styles/app.css either:
+// it says what stands there, downloads nothing and writes nothing.
+func TestDaisyuiEntryIsAPipe(t *testing.T) {
+	requests := daisyServer(t, "")
+	tree := copyOf(t, "testdata/routetree")
+	if err := os.Mkdir(filepath.Join(tree, "styles"), 0o777); err != nil {
+		t.Fatal(err)
+	}
+	pipeAt(t, filepath.Join(tree, "styles", "app.css"))
+	var status int
+	var stdout, stderr string
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		status, stdout, stderr = runDaisy(t, tree)
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("templstack daisyui waits for a named pipe")
+	}
+	if want := "templstack daisyui: styles/app.css is not a regular file\n"; status != 1 || stdout != "" || stderr != want {
+		t.Errorf("status %d, standard output %q, standard error %q; want 1 and %q", status, stdout, stderr, want)
+	}
+	if n := requests.Load(); n != 0 {
+		t.Errorf("%d requests, want none", n)
+	}
+}

@@ -1,0 +1,14 @@
+package blockstops
+
+import . "github.com/yspoof/templstack/rx"
+
+// A declared shadow root stops its block; a plain template does not.
+templ shadowRoot() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 1 {
+		<div><template shadowrootmode="open"><p>x</p></template></div>
+	}
+	if n.Get() > 2 {
+		<div><template><p>x</p></template></div>
+	}
+}

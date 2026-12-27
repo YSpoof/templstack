@@ -52,7 +52,7 @@ func (c *tab) mouse(t *testing.T, kind string, x, y float64) {
 	if kind != "mouseMoved" {
 		params["button"], params["clickCount"] = "left", 1
 	}
-	c.b.call(t, c.session, "Input.dispatchMouseEvent", params)
+	c.b.Call(t, c.session, "Input.dispatchMouseEvent", params)
 }
 
 // A page the browser renders from its view (ui.ServerNavigation(false)) is
@@ -86,13 +86,13 @@ func TestPrefetchSendsTheViewsRequest(t *testing.T) {
 	if got := requests.list(); !slices.Equal(got, want) {
 		t.Fatalf("after the pointer rested on the link the server saw %q, want %q", got, want)
 	}
-	if err := page.evaluate(t, `globalThis.navigated = new Promise((resolve) => document.addEventListener("templstack:navigate", (e) => resolve(e.detail.render), { once: true })); true`, nil); err != nil {
+	if err := page.evaluate(t, `globalThis.navigated = Promise.withResolvers(); document.addEventListener("templstack:navigate", (e) => navigated.resolve(e.detail.render), { once: true }); true`, nil); err != nil {
 		t.Fatal(err)
 	}
 	page.mouse(t, "mousePressed", at[0], at[1])
 	page.mouse(t, "mouseReleased", at[0], at[1])
 	var rendered string
-	if err := page.evaluate(t, `Promise.race([navigated, new Promise((_, reject) => setTimeout(() => reject(new Error("no templstack:navigate within 5 seconds")), 5000))])`, &rendered); err != nil {
+	if err := page.evaluate(t, `(() => { setTimeout(() => navigated.reject(new Error("no templstack:navigate within 5 seconds")), 5000); return navigated.promise; })()`, &rendered); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(200 * time.Millisecond)

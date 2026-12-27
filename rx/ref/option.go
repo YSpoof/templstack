@@ -29,14 +29,14 @@ func OptionValueRef[T ~string | ~int](ctx context.Context, v T) templ.Attributer
 // select after its constant value attribute v, compared as written: it
 // writes selected alone, by OptionValueRef's rule.
 func OptionSelectedRef(ctx context.Context, v string) templ.Attributer {
-	return selected(chosen(ctx, v))
+	return flag("selected", chosen(ctx, v))
 }
 
 // OptionTextRef is what the generator writes on an option of a bound select
 // without a value attribute, whose value is its text v, stripped and
 // collapsed as HTML does: selected alone, by OptionValueRef's rule.
 func OptionTextRef[T ~string | ~int](ctx context.Context, v T) templ.Attributer {
-	return selected(chosen(ctx, strings.Join(strings.FieldsFunc(render.FormatValue(reflect.ValueOf(v)), isHTMLSpace), " ")))
+	return flag("selected", chosen(ctx, strings.Join(strings.FieldsFunc(render.FormatValue(reflect.ValueOf(v)), isHTMLSpace), " ")))
 }
 
 // OptionInitialRef is what the generator writes for selected written by the
@@ -49,7 +49,7 @@ func OptionTextRef[T ~string | ~int](ctx context.Context, v T) templ.Attributer 
 // author's option shown.
 func OptionInitialRef[T ~bool](ctx context.Context, on T) templ.Attributer {
 	rc := render.From(ctx)
-	return selected(bool(on) && (rc == nil || !rc.Matched()))
+	return flag("selected", bool(on) && (rc == nil || !rc.Matched()))
 }
 
 // MultipleInitialRef is what the generator writes for selected written by
@@ -64,9 +64,9 @@ func OptionInitialRef[T ~bool](ctx context.Context, on T) templ.Attributer {
 func MultipleInitialRef[T, D ~bool](ctx context.Context, on T, disabled D) templ.Attributer {
 	rc := render.From(ctx)
 	if rc == nil {
-		return selected(bool(on))
+		return flag("selected", bool(on))
 	}
-	return selected(bool(on) && !rc.Chosen() && (bool(disabled) || !rc.Matched()))
+	return flag("selected", bool(on) && !rc.Chosen() && (bool(disabled) || !rc.Matched()))
 }
 
 // CheckedInitialRef is what the generator writes for checked written by
@@ -78,10 +78,7 @@ func MultipleInitialRef[T, D ~bool](ctx context.Context, on T, disabled D) templ
 // sends nothing the visitor did not choose.
 func CheckedInitialRef[T ~bool](ctx context.Context, on T) templ.Attributer {
 	rc := render.From(ctx)
-	if bool(on) && (rc == nil || !rc.Sent()) {
-		return templ.OrderedAttributes{{Key: "checked", Value: true}}
-	}
-	return templ.OrderedAttributes{}
+	return flag("checked", bool(on) && (rc == nil || !rc.Sent()))
 }
 
 // CheckboxInitialRef is what the generator writes for checked written by
@@ -95,16 +92,14 @@ func CheckedInitialRef[T ~bool](ctx context.Context, on T) templ.Attributer {
 // visitor chose: it keeps its author's checked.
 func CheckboxInitialRef[T, D ~bool](ctx context.Context, on T, disabled D) templ.Attributer {
 	rc := render.From(ctx)
-	if bool(on) && (bool(disabled) || rc == nil || !rc.ShowsOutcome()) {
-		return templ.OrderedAttributes{{Key: "checked", Value: true}}
-	}
-	return templ.OrderedAttributes{}
+	return flag("checked", bool(on) && (bool(disabled) || rc == nil || !rc.ShowsOutcome()))
 }
 
-// selected returns the attribute selected when on, else none.
-func selected(on bool) templ.Attributer {
+// flag returns the boolean attribute name, selected or checked, when on,
+// else none.
+func flag(name string, on bool) templ.Attributer {
 	if on {
-		return templ.OrderedAttributes{{Key: "selected", Value: true}}
+		return templ.OrderedAttributes{{Key: name, Value: true}}
 	}
 	return templ.OrderedAttributes{}
 }

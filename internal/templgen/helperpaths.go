@@ -216,7 +216,7 @@ func (r *rewriter) pathSource(fn *types.Func, e ast.Expr, sel string) (path stri
 // of a fixed point. Beyond it the generator cannot follow the path.
 const maxPathFields = 8
 
-// compositeLit returns the struct literal e is, or that e takes the
+// compositeLit returns the composite literal e is, or that e takes the
 // address of, or nil.
 func compositeLit(e ast.Expr) *ast.CompositeLit {
 	if u, ok := ast.Unparen(e).(*ast.UnaryExpr); ok && u.Op == token.AND {

@@ -139,7 +139,10 @@ unknown name elsewhere; its marker and its descriptor end with the time
 limit, `0` for the default, then `path`; `docs/forms.md`, "One address on
 every page"); the hooks of direct uploads add
 `_upload=begin|sign|complete|abort` with a JSON body, so `_upload` is a
-reserved query name of a form's address (`docs/directuploads.md`).
+reserved query name of a form's address (`docs/directuploads.md`), and so is
+`_long`, in the action of a form on a page whose address is over 4096 bytes
+(a query's backslash, space, `#` and non-ASCII bytes count three each, as `%XX`):
+`?_long=1&_form=NAME`, answered 414 (`docs/forms.md`, "Where a form posts").
 
 An application's own files are not below `/_templstack/`: a `ui.Files` set
 mounted at its own path PATH (ending in `/`) answers `PATH + HASH/NAME`
@@ -189,6 +192,32 @@ but for `//templstack:static`. In a route tree, a comment that starts with
 `//templstack:` and another word is an error of `templstack generate`
 (`unknown directive //templstack:WORD`).
 
+In every package with templates, in a route tree or not, white space between the
+colon and the word (`//templstack: page`), which gofmt rewrites into a comment
+that marks nothing, is an error whatever the word, and so is a near spelling
+(white space after the slashes or around the colon, or a block comment, as
+`// templstack:middleware`) of a mark below where that mark is read, with at most
+one word after it, or only import paths for `attach` or page words for `page`;
+for `server`, and for `static` right before a block, whatever follows, since they
+take a reason:
+
+| Mark | Where a near spelling is an error |
+| --- | --- |
+| `middleware` | anywhere in a file |
+| `attach` | above the package clause |
+| `server` | above the package clause, in the doc comment of a function or a template |
+| `page`, `layout`, `error` | in the doc comment of a function or a template |
+| `static` | in a template; before a structure also punctuation right after the word (`//templstack:static: reason`), but for `-` and `_`: with one of those, a letter or a digit there (`//templstack:static-reason`) it is a comment and nothing says so |
+
+In a package of a route tree that has no templates, the white space after the
+colon is an error too, and of the near spellings those of `middleware` and
+`attach`. In a Go file of a tree that the generator does not read, `middleware`,
+`attach` and, above the package clause, `server` are checked (`docs/middleware.md`).
+Anything else is a comment and marks nothing, without a word: longer text, a
+missing colon (`//templstack middleware`), another letter case (`//
+Templstack:middleware`); `docs/middleware.md`, "Is the guard there?", says how
+to check.
+
 | Directive | Words |
 | --- | --- |
 | `//templstack:page` | none, `root` or `bare`, and none, `ssr=false` or `csr=false` (the page mode, `docs/pageviews.md`), in any order |
@@ -196,12 +225,12 @@ but for `//templstack:static`. In a route tree, a comment that starts with
 | `//templstack:layout` | none, `root` or `bare` |
 | `//templstack:error` | none; `func(status int)` |
 | `//templstack:param NAME TYPE` | a line of its own, in a file of the directory |
-| `//templstack:attach IMPORTPATH...` | one or more import paths; above the package clause of a file every build includes: the packages, and those below them, belong to the tree behind the directory's middleware (`docs/trees.md`) |
+| `//templstack:attach IMPORTPATH...` | one or more import paths; above the package clause of a file every build includes (in one the generator does not read, an error too): the packages, and those below them, belong to the tree behind the directory's middleware (`docs/trees.md`) |
 | `//templstack:group` | none; above the package clause |
 | `//templstack:handler` | `METHODS [open]`: upper-case methods, `open` last: `POST open` |
 | `//templstack:links` | none; above the package clause of a package without pages, which gets `links_templstack.go` |
 | `//templstack:slash` | none; above the package clause of a file of the root package, once per tree: the tree's page addresses end in `/`, the other form answers 308 (`docs/routing.md`, Trailing slash) |
-| `//templstack:static` | none; inside a template, alone on the line before an `if`, `for` or `switch`: the structure is rendered once, on the server (`docs/structure.md`, "Opt-out") |
+| `//templstack:static` | its reason, free words, optional; inside a template, alone on the line before an `if`, `for` or `switch`: the structure is no block; a page's view still renders it, so its markup is public there (`docs/structure.md`, "Opt-out") |
 | `//templstack:middleware` | none, or `publiccode`; above `func(next http.Handler) http.Handler`, one per directory: runs before what the directory and those below serve, the code module of their packages included; `publiccode` leaves their code in the public `exprs.js` (no module) for a middleware that guards nothing, refused below a middleware that guards code (`docs/middleware.md`, Code behind middleware) |
 
 ## `templstack generate -explain`
@@ -339,6 +368,14 @@ printed, exit status 1, no file edited. With `-explain` it is a usage error.
   refused. A hand-written file of that name where the generator writes one
   is refused; elsewhere it is the application's. Commit it. Its old name,
   `templstack_forms_templ.go`, is removed by `templstack generate`.
+- A file at a name the generator writes there (`routes_templstack.go`,
+  `links_templstack.go`, `styles_templstack.css`, `styles_templstack.go`) that
+  is not empty and lacks the generator's header, or that cannot be read, and a
+  directory of that name, are refused (`the generator writes NAME here`) and
+  nothing of the tree is written: rename it. A generated file checked out with
+  CR LF line breaks is still the generator's. An empty file, as a crash leaves
+  one, is written over, `forms_templstack.go` too, a named pipe or a device
+  replaced; elsewhere the name is the application's.
 - `.templstack/dev/app`, and `app.new` while building: `templstack dev`'s binary.
 - `.templstack-*.tmp`: a file being written, gone after the rename.
 - `styles_templstack.css` and `styles_templstack.go` in the root of a route tree
@@ -400,7 +437,7 @@ are in `docs/packages.md`. Each line names the guide that explains the name.
 | form submission: body, fields, name | 1 MiB, 1000, 256 bytes (`docs/formfields.md`) |
 | rows of a form: indexes | 0 to 999 (`ui.FormRows`, `browser/testdata/forms.json`), from 0 without a gap (`docs/formrows.md`, "Rows") |
 | form with a file field: body, text values, parts | 8 MiB or `ui.UploadLimit`, 1 MiB, 1000 (`browser/testdata/forms.json`) |
-| file content kept in memory per submission, the rest in temporary files | 1 MiB (`docs/security.md`) |
+| file content kept in memory per submission, the rest in temporary files | 1 MiB (`docs/formuploads.md`, "Uploads and security") |
 | direct uploads: hook body, parts per file, `Ref`, URL, tag, sign batch, abort tokens, token size and life | 1 MiB, 10000, 1024 bytes, 8 KiB, 256 bytes, 100, 1000, 8 KiB, 24 h (`browser/testdata/direct.json`) |
 | direct uploads in the browser: parts in flight, tries again, stall | 4, 3 (1, 2, 4 s apart), 60 s (`browser/testdata/direct.json`) |
 | a shard's debounce | 1 ms to 10 s (`browser/testdata/shards.json`) |
@@ -411,7 +448,7 @@ are in `docs/packages.md`. Each line names the guide that explains the name.
 | server events: a detail, frames queued per connection | 256 bytes, 64 (`liveQueued`; beyond, the connection ends as lost) (`docs/serverevents.md`) |
 | attached streams per connection, a detach, a value line | 32 (`liveStreams`), 32 ids and 1 KiB, the stream frame limit and 32 bytes (`docs/streams.md`) |
 | live frames: per shard or resource, a line, ping, maximum age | one per 100 ms (`liveFrameMs`), the same per audience, 4 KiB (`liveLineBytes`), 15 s, 10 min plus up to a tenth |
-| updates of a live connection's names | one checked at a time, 409 beyond; the page waits 15 s for the answer (`docs/liveshards.md`, `namesWait` of `browser/live.js`) |
+| updates of a live connection's names | one checked at a time, 409 beyond; the page waits 15 s for the answer (`docs/liveshards.md`, `namesWait` of `browser/liveRetry.js`) |
 | a live shard's audience, generations of its audiences | 256 bytes, 100 000 per shard (`docs/liveshards.md`, "Audiences") |
 | frame-caused shard requests under way per page | 4 (`liveRequests`) |
 | wait after a lost live connection | 1 s doubling to 30 s or `Reconnect`'s bound (1 s to 30 s); early attempts one per second |
@@ -430,6 +467,7 @@ The numbers of the rows for the request body and for elements, nesting, signals 
 | a reactive attribute named `srcdoc`, also with a prefix (`data-srcdoc`, `x:srcdoc`) | `templstack generate` where the element is known (`a reactive srcdoc would load a document the browser does not check`); `Attr` panics at run time (`internal/templgen/check.go` `attrProblem`, `rx/ref/forms.go` `checkAttrName`) |
 | a reactive attribute name that is no attribute name (a space, control character, quote, backtick, `<`, `>`, `/`, `=` or `&`) | `it is no attribute name` at generation; `Attr` panics at run time (`rx: ... is not a valid attribute name`) |
 | a handler or trigger option that holds a comma | refused, in a block at generation and elsewhere by a panic of `rx/ref` naming the event: `option "a,b" is not one option`; joined, it would stand as two options (`internal/render/options.go`) |
+| a marker of `rx` or `on`, or `State`, `LiveState`, `Query`, `QueryFlag`, `Snapshot` or a storage signal, whose arguments one call returns (`Derived(pair(ctx))`, `State(seeded(ctx))`, `Query(args(ctx))`) | an error of `templstack generate`, for `State` and `LiveState` in a template's body, for the others anywhere in a `.templ` file, its Go functions included; a `.go` file is not checked: `Derived takes its arguments written in the call, where templstack generate reads them: not from one call that returns them all, as pair(ctx)`; write each argument out |
 | a trigger name that is none | refused the same way: `unknown trigger "name"` (`internal/render/options.go`) |
 | a component of another package whose code middleware guards (a static one too) called by a block or a page's view whose requests that middleware does not guard | the block stays on the server, the page has no view (class `guardedCode`): `calls X of the package P, whose code is behind the middleware of M, ...: its markup would be public; mark the page //templstack:server REASON to render it on the server only, move the component to a package outside that middleware, or put this package behind it` (`internal/templgen/guards.go`); the server renders it anywhere |
 | `<script>` in a block or a page's view (any type; inside `ui.Head`, a data block of type `application/ld+json` or `application/json` has its own message) | the block or the page's view stops at generation (class `script`): `writes a <script> element`; `ui.Head` with a data block: `calls ui.Head with <script type="application/ld+json">, a data block; put it in the page's body: ...`, and the same refusal at render. Structured data: the resource returns the whole element, the page writes `@templ.Raw(p.LD)` in its body (`docs/migrationrecipes.md`, 3.21 "Structured data (JSON-LD)") |

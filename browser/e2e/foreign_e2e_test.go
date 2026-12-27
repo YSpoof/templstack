@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -108,16 +107,10 @@ func foreignShard() http.HandlerFunc {
 
 func foreignServer() http.Handler {
 	mux := http.NewServeMux()
-	script := func(body string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			w.Write([]byte(body))
-		}
-	}
 	mux.Handle(ui.AssetsPath, ui.Assets())
 	mux.Handle("POST "+ui.AssetsPath+"shard/{name}", foreignShard())
-	mux.Handle("/e2e/recorder.js", script(recorder))
-	mux.Handle("/e2e/foreign.js", script(foreignDriver))
+	mux.Handle("/e2e/recorder.js", jsScript(recorder))
+	mux.Handle("/e2e/foreign.js", jsScript(foreignDriver))
 	mux.HandleFunc("/{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write([]byte(foreignPage()))
@@ -153,11 +146,7 @@ func TestShardInSvgAndForeignContent(t *testing.T) {
 		"scriptsRan":    []any{},
 		"consoleErrors": []any{},
 	}
-	for key, value := range want {
-		if !reflect.DeepEqual(seen[key], value) {
-			t.Errorf("%s: saw %#v, want %#v", key, seen[key], value)
-		}
-	}
+	compareSeen(t, seen, want)
 	for key, value := range seen {
 		if _, ok := want[key]; !ok {
 			t.Errorf("unexpected %s: %#v", key, value)

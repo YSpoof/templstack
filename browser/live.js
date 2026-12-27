@@ -26,8 +26,6 @@ import { liveConnection } from "./liveConnection.js";
 import { keepaliveTake, post } from "./procedure.js";
 import { shardState } from "./wire.js";
 
-export { liveLimits };
-
 /**
  * liveFrames are the kinds of the frames, as browser/testdata/shards.json
  * lists them; ping and shutdown are spelled as a stream's.

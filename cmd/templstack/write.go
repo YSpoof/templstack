@@ -5,12 +5,16 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/yspoof/templstack/internal/routes"
+	"github.com/yspoof/templstack/internal/styles"
 	"github.com/yspoof/templstack/internal/templgen"
 )
 
@@ -43,12 +47,13 @@ const (
 )
 
 // writeFile writes content to path through a temporary file in the same
-// directory and a rename. A rewritten file keeps its mode; a new one gets
-// what os.Create gives, 0666 without the process's umask, because the
-// temporary file is created that way.
+// directory and a rename. A rewritten regular file keeps its mode (not what
+// a link at the name leads to: a link to /dev/null would give 0666); a new
+// one gets what os.Create gives, 0666 without the process's umask, because
+// the temporary file is created that way.
 func writeFile(path string, content []byte) error {
 	var mode fs.FileMode
-	if info, err := os.Stat(path); err == nil {
+	if info, err := os.Lstat(path); err == nil && info.Mode().IsRegular() {
 		mode = info.Mode().Perm()
 	}
 	tmp, err := createTemp(filepath.Dir(path))
@@ -117,11 +122,75 @@ func (c *command) removeGenerated(path, header string) {
 	case errors.Is(err, fs.ErrNotExist), errors.Is(err, errIrregular):
 	case err != nil:
 		c.fail(err)
-	case bytes.HasPrefix(content, []byte(header)):
+	case hasHeader(content, header):
 		if err := os.Remove(path); err != nil {
 			c.fail(err)
 		}
 	}
+}
+
+// handWritten returns an error at each file of dir whose name the generator
+// is about to write there and that does not start with the generator's
+// header: the route handler in the root of a tree, both stylesheet files in
+// a root with styles/app.css, the links file in the links package (links).
+// The generator owns such a name where it writes the file; a file without
+// the header is the application's, and is refused, not overwritten, as
+// templgen refuses a hand-written forms_templstack.go. A file
+// that cannot be read may be hand-written, and is refused as well; an
+// empty one is nobody's work (a crash's leftover, a touch) and is written.
+// A directory there is refused: the write phase could only fail at it,
+// after it wrote other files of the tree. What else is no regular file is
+// left to the write phase: a named pipe or a device, never read, is
+// replaced by the generated file as a link is (TestWritePhaseReadsNoPipe).
+func (c *command) handWritten(dir string, links bool) error {
+	owned := map[string]string{}
+	if isRoot(dir) {
+		owned[routes.FileName] = routes.Header
+		if _, err := os.Stat(filepath.Join(dir, styles.Entry)); err == nil && !c.noStyles {
+			owned[stylesCSS], owned[stylesGo] = stylesCSSHeader, stylesGoHeader
+		}
+	}
+	if links {
+		owned[routes.LinksFileName] = routes.Header
+	}
+	var list templgen.ErrorList
+	for _, name := range slices.Sorted(maps.Keys(owned)) {
+		path := filepath.Join(dir, name)
+		content, err := readRegular(path)
+		msg := ""
+		switch {
+		case errors.Is(err, errIrregular) && isDir(path):
+			list = append(list, templgen.Error{File: path, Msg: "the generator writes " + name + " here, where a directory stands: rename or remove it"})
+		case errors.Is(err, fs.ErrNotExist), errors.Is(err, errIrregular):
+		case err != nil:
+			var pathErr *fs.PathError
+			if errors.As(err, &pathErr) {
+				err = pathErr.Err // without the path, which the error's position names
+			}
+			msg = ", and cannot read this file (" + err.Error() + "): make it readable, or rename it"
+		case len(content) > 0 && !hasHeader(content, owned[name]):
+			msg = ": rename this file"
+		}
+		if msg != "" {
+			list = append(list, templgen.Error{File: path, Line: 1, Column: 1, Msg: "the generator writes " + name + " here" + msg})
+		}
+	}
+	if len(list) == 0 {
+		return nil
+	}
+	return list
+}
+
+// hasHeader reports whether content starts with header, the first line of a
+// generated file, whose line break a checkout may have turned into CR LF.
+func hasHeader(content []byte, header string) bool {
+	return bytes.HasPrefix(content, []byte(strings.TrimSuffix(header, "\n")))
+}
+
+// isDir reports whether a directory stands at path, also through a link.
+func isDir(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
 }
 
 // errIrregular is readRegular's error for what is no regular file.

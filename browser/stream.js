@@ -78,6 +78,17 @@ export const streamRequest = async (fetch, name, body, signal, fn, halted, opene
 const malformed = (name, reason, cause) => failure(name, `malformed stream: ${reason}`, "malformed stream", cause);
 
 /**
+ * The failures a stream ends with, read directly or over the live
+ * connection (liveStreams.js): its function failed (a ["fail"] frame); its
+ * answer or its connection was cut; the server shut down (a ["shutdown"]
+ * frame), which is a failure for a stream that does not restart, and marked
+ * serverEnded for one that does: it starts again quietly (streamRestart.js).
+ */
+export const streamFailed = (name) => failure(name, "the stream failed", "stream failed");
+export const streamCut = (name, cause) => failure(name, "the stream was cut off", "stream failed", cause);
+export const serverShutDown = (name) => Object.assign(failure(name, "the server shut down", "stream failed"), { serverEnded: true });
+
+/**
  * frameOf parses one line, which must be a frame; type is the TYPE text of
  * the stream's values, null before the first. It returns { kind, type,
  * value }.
@@ -119,7 +130,7 @@ const readFrames = async (reader, name, fn, halted) => {
         chunk = await reader.read();
       } catch (error) {
         // A connection dropped in the middle of the body cuts the stream.
-        if (received) throw failure(name, "the stream was cut off", "stream failed", error);
+        if (received) throw streamCut(name, error);
         throw failure(name, "network error", "network", error);
       }
       if (chunk.done) break;
@@ -135,10 +146,8 @@ const readFrames = async (reader, name, fn, halted) => {
         if (ended) throw malformed(name, "data after the last frame");
         if (utf8.encode(line).length + 1 > streamLimits.frameBytes) throw malformed(name, "a frame over the limit");
         const frame = frameOf(name, line, type);
-        if (frame.kind === "fail") throw failure(name, "the stream failed", "stream failed");
-        // A failure for a stream that does not restart; a restarting one
-        // starts again quietly (streamRestart.js).
-        if (frame.kind === "shutdown") throw Object.assign(failure(name, "the server shut down", "stream failed"), { serverEnded: true });
+        if (frame.kind === "fail") throw streamFailed(name);
+        if (frame.kind === "shutdown") throw serverShutDown(name);
         if (frame.kind === "ping") continue;
         if (frame.kind === "end") {
           ended = true;
@@ -163,7 +172,7 @@ const readFrames = async (reader, name, fn, halted) => {
     } catch (error) {
       throw malformed(name, "not UTF-8", error);
     }
-    if (!ended || buffered !== "") throw failure(name, "the stream was cut off", "stream failed");
+    if (!ended || buffered !== "") throw streamCut(name);
   } catch (error) {
     reader.cancel().catch(() => {});
     throw error;

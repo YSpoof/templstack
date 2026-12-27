@@ -23,10 +23,11 @@ type PageRead struct {
 // checks them.
 func Read(resource any, args ...any) PageRead { return PageRead{resource, args} }
 
-// PageData sends the page data request of path with reads, as the runtime
-// will on a navigation that renders the page in the browser: a POST to the
+// PageData sends the page data request of path with reads: a POST to the
 // page's URL with X-Templstack-Data: 1 and the reads as [NAME, ARGS]
-// tuples. The page's middleware runs; its function and render do not. It
+// tuples. It is the request the runtime makes on a navigation that renders
+// the page in the browser, without the navigation headers the runtime adds
+// (ViewNavigate sends those). The page's middleware runs; its function and render do not. It
 // returns the answer, whose Item(i) reads the item of read i with Value and
 // Status as Resource's answer; a redirect reads as Answer.Redirect, and a
 // refusal (400 for a read the page may not make, 403, a middleware's
@@ -101,11 +102,14 @@ func (a *Answer) itemAnswer(item []byte, typ reflect.Type) (*Answer, error) {
 	case status == 0:
 		status = http.StatusOK
 	}
-	return &Answer{Status: status, Header: a.Header, t: a.t, typ: typ, item: read, derived: true, plain: a.plain, local: a.local}, nil
+	part := a.part(status, a.Header, "")
+	part.typ, part.item = typ, read
+	return part, nil
 }
 
 // Item returns the item of read i (from 0) of a page data answer
-// (PageData): its Status is the status the resource's function chose
+// (PageData) or of a frame document (ViewNavigate, PrefetchView): its
+// Status is the status the resource's function chose
 // ([STATUS]), else 200 with a result that Value reads. It fails the test
 // for an answer that is not 200, or holds no item i.
 func (a *Answer) Item(i int) *Answer {

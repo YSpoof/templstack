@@ -116,7 +116,8 @@ in the tab's session storage, so that the boot does not repeat in a loop.
 [...]`, after `views`; with `ui.ServerNavigation(true)`, `views` holds only
 their views. The page's data request, its view navigation and its view
 module are served whatever `ui.ServerNavigation` says, with the checks of
-every other: a program without an `ssr=false` page has the files it had.
+every other (the module also when another page of the tree has a view of the
+same text, which shares its name): a program without an `ssr=false` page has the files it had.
 
 An `ssr=false` page needs a view whose reads are known before rendering, and
 the program stops at start without one (above); what a `csr=false` page may
@@ -211,7 +212,10 @@ resources:
   `cx.Redirect(to)`).
 - `templ.Raw(s)` of a string the browser computes goes in unescaped, as on
   the server. A script element in it runs on a first load and never after a
-  browser render (reported once in development). An unbalanced fragment is
+  browser render (reported once in development). Constant HTML that declares a
+  shadow root (`<template shadowrootmode>`) stops the view; in computed HTML the
+  generator cannot see it: a navigation that finds one loads the document
+  (but for an `ssr=false` page; `docs/navigation.md`), any other browser render leaves the template inert. An unbalanced fragment is
   the same text at the same place on both sides, so the region parses the
   same; what it opens or closes past the region (an unclosed element around
   the layout after the page, a stray end tag of an ancestor) differs, and

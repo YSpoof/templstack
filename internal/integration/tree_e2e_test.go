@@ -58,5 +58,6 @@ func TestTreeSessionAcrossPortsInTheBrowser(t *testing.T) {
 	defer a.Close()
 	local := func(s *httptest.Server) string { return strings.Replace(s.URL, "127.0.0.1", "localhost", 1) }
 	seen := runChrome(t, local(a)+"/?lan="+local(b))
-	compareSeen(t, seen, map[string]any{"started": true, "session": "A session is here.", "ready": true}, false)
+	// failure is what a driver threw (drivers/run.js): absent.
+	compareSeen(t, seen, map[string]any{"started": true, "session": "A session is here.", "ready": true, "failure": nil, "consoleErrors": []any{}, "violations": []any{}}, false)
 }

@@ -379,8 +379,8 @@ with `if`, or keep it in a signal.
 
 ### Numbers, strings, structs and slices
 
-How integers wrap, which conversions exist, what `len` of a string counts
-and how structs and slices behave are in `docs/values.md`.
+How integers wrap, which conversions exist, what `len` of a string counts, how
+structs and slices behave and "Fused multiply-add" are in `docs/values.md`.
 
 ### Constants are folded with Go's rules
 
@@ -395,6 +395,22 @@ n + 1<<40  // accepted, adds 1099511627776 (constShift)
 
 An untyped constant takes the type Go gives it: next to a `float64`, the `1`
 in `x + 1` is a number.
+
+A constant that depends on the target the program is built for is refused, as
+the browser would get the generating machine's value: `runtime.GOOS`, `GOARCH`;
+`os.PathSeparator`, `PathListSeparator`, `DevNull`, `O_APPEND`, `O_CREATE`,
+`O_EXCL`, `O_SYNC`, `O_TRUNC`; `filepath.Separator`, `ListSeparator`; all of
+`syscall`; one declared in a file with a build line or a `GOOS` or `GOARCH`
+suffix (`log/syslog.LOG_ERR`); one derived from these in the application's
+module (elsewhere it is not found). `math.MaxInt` and `strconv.IntSize` stay: an
+`int` has 64 bits on every server. The refusal covers handlers and expressions
+that read state, on a page marked `//templstack:server` too, and all that a block
+or a page's view renders, names and options included (`docs/structurebodies.md`).
+A handle's key or initial value, and a `Query` key that a `State`'s seed reads,
+are errors of generation. Read it from a variable, which the server sends: a
+parameter, a local outside the block, a function's result, in a view a resource's
+field. Outside both, a value that reads no state (`@Text(runtime.GOOS)`), a name
+or an option (`on.Debounce(Wait)`) is the server's own and may stay.
 
 ### Assigning to a captured variable is rejected
 
@@ -453,27 +469,6 @@ func() int {
 	return f(3)
 }
 ```
-
-### Fused multiply-add
-
-On arm64, riscv64, ppc64, s390x and on amd64 with `GOAMD64=v3`, Go may fuse
-`a*b + c` into one operation with one rounding. JavaScript never does. The
-last bit of the result can then differ: `0.1*10 - 1` gives a different value
-when fused.
-
-```go
-a*b + c // float64 operands, may differ in the last bit on some architectures
-```
-
-The server side is Go as written, so the translator cannot prevent this by
-itself. Go defines an explicit conversion, `float64(a*b) + c`, as preventing
-fusion. `templstack generate` wraps every floating-point product in a reactive
-expression that way, so the server cannot fuse it. Floating-point products in
-other Go code are not changed; in a called function the conversion has to be
-written (see "Package functions" in `docs/functions.md`). The harness runs on
-amd64 with `GOAMD64=v1`, where no fusion happens; `TestFused`
-(`internal/coherence/fused_test.go`) runs the called functions' float cases
-again built with `GOAMD64=v3`, where an unwrapped `a*b + c` does fuse.
 
 ## Events
 
@@ -561,7 +556,8 @@ Anything not named above is rejected, including:
   captured variable or to a function variable;
 - expressions: indexing and slicing a string, slicing a slice, `append` and
   `make` outside the forms of `docs/values.md`, `copy`, conversions other than the ones listed, calls to any function
-  or method not listed (`fmt.Sprint(name)`) and functions of the package
+  or method not listed (`fmt.Sprint(name)`), a constant of the build target
+  ("Constants are folded with Go's rules") and functions of the package
   that break the rules of "Package functions" in `docs/functions.md`;
 - function variables: one that is not set once to a function literal of its
   component (a parameter, a call result, a package variable, two names in one

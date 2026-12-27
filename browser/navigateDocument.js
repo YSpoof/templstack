@@ -50,10 +50,9 @@ export const documentNavigation = (document) => {
     if (!redirect && !movesWithinPage(url, new URL(location.href)) && !mayLeave(document)) return false;
     loadAsDocument(document, url, replace);
   };
-  // refresh reloads the page: without navigation in place what the visitor
-  // entered is lost. The browser's own leave guard asks. Only the
-  // Navigation API tells whether there is an entry to go back to, in this
-  // frame's own history, which its back steps; a refused back is no error.
+  // Only the Navigation API tells whether there is an entry to go back to,
+  // in this frame's own history, which its back steps; a refused back is no
+  // error.
   const backIfAny = () => {
     if (!usesNavigationApi(window) || window.navigation.canGoBack !== true) return false;
     const { committed, finished } = window.navigation.back();
@@ -61,5 +60,7 @@ export const documentNavigation = (document) => {
     finished.catch(() => {});
     return true;
   };
+  // refresh reloads the page: without navigation in place what the visitor
+  // entered is lost. The browser's own leave guard asks.
   return { go, back: () => window.history.back(), backIfAny, refresh: () => window.location.reload() };
 };

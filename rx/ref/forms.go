@@ -23,7 +23,7 @@ import (
 
 	"github.com/yspoof/templstack/internal/render"
 	"github.com/yspoof/templstack/on"
-	"github.com/yspoof/templstack/rx/internal/link"
+	"github.com/yspoof/templstack/rx"
 )
 
 // ref, a parameter of the forms below, names the
@@ -298,7 +298,7 @@ func bindingPayload(ctx context.Context, ref string, captures []any) (string, er
 
 // checkBinding returns the error bindingPayload fails with before it
 // encodes anything: an invalid reference, a table the handler does not
-// serve, a capture of another render or of the wrong type.
+// serve, a capture of another render, of none (foreign) or of the wrong type.
 func checkBinding(ctx context.Context, ref string, captures []any) error {
 	if !validRef(ref) {
 		return fmt.Errorf("rx: %q is not an expression reference", ref)
@@ -353,20 +353,28 @@ func noteOutcome(ctx context.Context, ref string, captures []any) {
 	}
 }
 
-// foreign returns an error for the first capture that is a signal or a
-// derived value of another render than the one of ctx: its identity would
-// mean another signal in this page, and its marker another token.
+// foreign returns an error for the first capture that is a signal, a
+// derived value or an element reference of another render than the one of
+// ctx: its identity would mean another signal in this page, and its marker
+// another token. An element reference that no render made has no identity.
 func foreign(ctx context.Context, captures []any) error {
 	rc := render.From(ctx)
 	for i, c := range captures {
-		if owner, ok := link.Owner(c); ok && owner != rc {
-			kind := "a signal"
-			if _, isRef := render.RefOf(c); isRef {
-				kind = "an element reference"
-			}
-			return fmt.Errorf("capture %d is %s created by another render; "+
-				"%s belongs to the render that created it, so create it in the template, not in a package variable or a cached component", i, kind, kind)
+		owner := render.OwnerOf(c)
+		_, isRef := c.(rx.ElementRef)
+		if owner == rc || owner == nil && !isRef {
+			continue
 		}
+		if owner == nil {
+			return fmt.Errorf("capture %d is an element reference made by no render, "+
+				"a zero rx.ElementRef or the result of rx.ElementByID; create it in the template with rx.Ref(ctx)", i)
+		}
+		kind := "a signal"
+		if isRef {
+			kind = "an element reference"
+		}
+		return fmt.Errorf("capture %d is %s created by another render; "+
+			"%s belongs to the render that created it, so create it in the template, not in a package variable or a cached component", i, kind, kind)
 	}
 	return nil
 }

@@ -176,7 +176,8 @@ ui.OnError(func(r *http.Request, f ui.Failure) {
 ```
 
 A second `ui.OnError`, or a nil hook, panics. `ui.Failure` holds `Kind`,
-`Name` (the procedure's, shard's or stream's name, `""` otherwise), `Status`
+`Name` (the procedure's, shard's, stream's, resource's, form's or event's
+name, `""` otherwise), `Status`
 (of the answer), `Err` (as logged), and for a panic `Panic` (the value; `Err`
 unwraps to it when it is an error) and `Stack` (function and file:line, no
 argument values). One exception: a panic in the value expression of an
@@ -189,16 +190,19 @@ panicked: VALUE`, without `Panic` or `Stack`.
 | `error page`: an error page or its layouts err or panic | the status it was rendered for |
 | `procedure`: a panic, a result that does not encode, refused events | 500 |
 | `shard`: a shard rendered again (deferred, lazy, polled) errs or panics | 500 |
+| `resource`: a resource's function errs or panics at its endpoint (the request answers 200 with `[500]` for that set); one read in a render fails the page, kind `page` | 500 |
 | `stream`: a panic before the first frame | 500 |
 | `stream`: any failure after the first frame, a broken limit, a function that outlives its limit while the client is there | 200, the answer ends with `["fail"]` |
 | `form`: a form's function panics, returns an error that is not a field error (or an `Invalid` naming no field), calls `cx.Fail` outside 400 to 599, redirects to a refused destination (`cx.Redirect("")` included) or emits refused events; `Name` is the form's name as given to `ui.NewForm`; a 422 is not told | 500 |
+| `form`: a handler before the page read the URL-encoded body, so the submission is refused before the function (`docs/forms.md`, "Where a form posts") | 400 |
 | `middleware`: a middleware hands the request on twice, or with a context not derived from its own | 500 (handed on twice: the first run's answer stands) |
 | the request's kind: a refused redirect destination (also a middleware's or a path rule's), `ui.Fail` or `cx.Fail` outside 400 to 599 | 500 |
-| `live`: `ui.Invalidate` of a shard that is not live, outside development mode and tests, once per shard; `r` is nil (`docs/liveshards.md`) | 0 |
+| `event`: a server event's middleware panics, or its audience's function fails, at a live connection's checks; `Name` is the event's name (a live shard's or resource's is told with kind `shard` or `resource`) | 500 |
+| `live`: a misuse of `ui.Invalidate`, `ui.InvalidateFor`, `ui.Emit` or `ui.EmitFor` (a shard or resource that is not live, an event not declared, a refused audience or detail), outside development mode and tests, once per mistake; `Name` is the shard's, resource's or event's name, `r` is nil (`docs/liveshards.md`, `docs/serverevents.md`) | 0 |
 
 Not told: a redirect, a chosen status (`ui.Fail(403)`, `cx.Fail(409)`),
-`ui.NotFound`, a path that names no page, a refused request (400, 403, 404,
-405, 413, 414, 415: a redirect destination refused for its length alone is a
+`ui.NotFound`, a path that names no page, a refused request (400 but for the
+form's above, 403, 404, 405, 413, 414, 415: a redirect destination refused for its length alone is a
 414), a client that went away (a render that returns the context's
 error once the request's context is done is logged at debug level, and no
 error page is tried for it: nothing is answered, or 503 when a deadline
