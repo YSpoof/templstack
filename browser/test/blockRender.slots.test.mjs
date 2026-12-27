@@ -5,7 +5,7 @@
 // slots, so one row never takes another's state.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blockState } from "../blockRender.js";
+import { blockState } from "../blockSlots.js";
 
 test("a key that holds the path's separator does not share another row's state", () => {
   const slots = blockState({ signals: new Map() });

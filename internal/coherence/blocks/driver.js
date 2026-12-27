@@ -6,7 +6,8 @@
 // block that writes forms is rendered at its page's address, with its
 // page's table taken (the forms' descriptors).
 
-const { renderContext, blockState, segment } = await import(urls.render);
+const { renderContext, segment } = await import(urls.render);
+const { blockState } = await import(new URL("blockSlots.js", urls.render));
 const { resolve, signalInfo } = await import(urls.wire);
 const { createOwner } = await import(urls.reactive);
 const { takeTable } = await import(urls.table);

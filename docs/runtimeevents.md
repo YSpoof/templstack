@@ -121,6 +121,12 @@ follows (`examples/runtime_events`):
     positioning;
   - a shard inside a shadow tree, for a press outside that tree;
   - a press inside an `<iframe>`, which the page is not told of;
+  - an event that the page's own capture listener on the `window`, added before
+    the runtime follows its first press, stops with
+    `stopImmediatePropagation()`: the runtime does not hear it. A stopped
+    `click` or `pointerup` leaves the press to end by its time limits; a
+    stopped `pointerdown` begins no press, so nothing waits for it (a listener
+    on the `document` hides nothing from the runtime);
   - a shard that updates in a view transition (`docs/transitions.md`) when the
     press begins after its answer arrived and before the browser runs the
     update, usually a frame later.

@@ -14,7 +14,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { blockState, pageSlots, renderContext } from "../blockRender.js";
+import { renderContext } from "../blockRender.js";
+import { blockState, pageSlots } from "../blockSlots.js";
 import { signal } from "../reactive.js";
 import { identities, shape } from "./twinIds.mjs";
 import { setImmediate as settle } from "node:timers/promises";

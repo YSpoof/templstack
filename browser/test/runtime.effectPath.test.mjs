@@ -6,7 +6,8 @@
 // scope).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blockState, pageSlots, renderContext } from "../blockRender.js";
+import { renderContext } from "../blockRender.js";
+import { blockState, pageSlots } from "../blockSlots.js";
 
 const table = { a: [[() => 0, []], [() => () => {}, []]] };
 

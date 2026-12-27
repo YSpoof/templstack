@@ -108,11 +108,12 @@ test("a shard rendered again keeps one window listener, the current content's", 
   for (const text of ["a", "b", "c"]) doc.fragments.set(`<div>${text}</div>`, () => [content("10")]);
   const view = withWindow(doc);
   const owner = start(doc, shardTable, { fetch });
-  assert.equal(view.listenerCount("keydown"), 1);
+  // One more is the press tracker's (press.js), which hears keys on the window.
+  assert.equal(view.listenerCount("keydown"), 2);
   for (const text of ["a", "b", "c"]) {
     owner.signals.get("0").set(text);
     await settle();
-    assert.equal(view.listenerCount("keydown"), 1, text);
+    assert.equal(view.listenerCount("keydown"), 2, text);
   }
   assert.equal(requests.length, 3);
   const counter = owner.signals.get('"1:0"');
@@ -151,10 +152,11 @@ test("a kept element's handler follows a changed kind and event across shard ren
   for (const [text, el] of Object.entries(renders)) doc.fragments.set(`<div>${text}</div>`, () => [el]);
   const view = withWindow(doc);
   const owner = start(doc, shardTable, { fetch });
-  // The document's own click listener is the press tracker's (press.js),
-  // there once a shard is bound: counted from it.
+  // The press tracker (press.js) hears clicks and keys on the window, there
+  // once a shard is bound: counted from it.
   const tracker = doc.listenerCount("click");
-  const counts = () => [view.listenerCount("keydown"), doc.listenerCount("click") - tracker, first.listenerCount("input"), view.listenerCount("keyup")];
+  const keys = 1;
+  const counts = () => [view.listenerCount("keydown") - keys, doc.listenerCount("click") - tracker, first.listenerCount("input"), view.listenerCount("keyup")];
   assert.deepEqual(counts(), [1, 0, 0, 0]);
   owner.signals.get("0").set("a");
   await settle();

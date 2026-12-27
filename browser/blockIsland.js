@@ -1,7 +1,7 @@
 // What a page view writes beyond a block's markup (design-pages-islands.md
 // sections 1.2 and 3): the islands it places, the shards whose content only
 // the server renders, and the signals bound to the URL, to storage or to a
-// snapshot. viewSlots makes the slots of a page view's render (blockRender.js
+// snapshot. viewSlots makes the slots of a page view's render (blockSlots.js
 // pageSlots) with these parts, which the render context's b.island,
 // b.query, b.queryFlag, b.stored and b.snapshot call, and the bind that
 // registers the signals' bindings once the region is bound. A block's render
@@ -9,7 +9,7 @@
 // not place an island again under the same instance, and a page whose block
 // holds one is no view (the generator's stop).
 
-import { pageSlots } from "./blockRender.js";
+import { pageSlots } from "./blockSlots.js";
 import { untracked } from "./reactive.js";
 import { storedState } from "./reactiveReads.js";
 import { own, signalInfo } from "./wire.js";

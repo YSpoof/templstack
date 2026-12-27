@@ -55,7 +55,7 @@ export const seedKeys = new WeakMap();
 
 /**
  * varied holds the States a page view made inside a body of an if, a for
- * or a switch case (blockRender.js pageSlots vary): unknown, whatever their
+ * or a switch case (blockSlots.js pageSlots vary): unknown, whatever their
  * seed, never kept (regionState.js), as the server's member k lists them.
  */
 export const varied = new WeakSet();

@@ -16,7 +16,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { blockState, pageSlots, renderContext } from "../blockRender.js";
+import { renderContext } from "../blockRender.js";
+import { blockState, pageSlots } from "../blockSlots.js";
 import { viewSlots } from "../blockIsland.js";
 import { shape } from "./twinIds.mjs";
 

@@ -90,6 +90,7 @@ export class Document extends Node {
 
   set defaultView(view) {
     this.#view = view;
+    if (view !== null) hearCapture(view);
   }
 
   /**
@@ -144,6 +145,16 @@ export class Document extends Node {
     return node;
   }
 
+  /**
+   * dispatchEvent hands event to the window's capture listeners first, as a
+   * browser does for an event at the document or below it, then to the
+   * document's.
+   */
+  dispatchEvent(event) {
+    this.#view?.captureEvent?.(event);
+    return super.dispatchEvent(event);
+  }
+
   createTreeWalker(root, whatToShow) {
     return new TreeWalker(root, whatToShow);
   }
@@ -160,15 +171,54 @@ export class Document extends Node {
 alone.make = () => new Document();
 
 /**
+ * hearCapture gives the plain object a test made its window the captureEvent
+ * of a Window. It needs its listeners' methods on the prototype, where the
+ * runtime looks for them (dom.js); one without them hears nothing.
+ */
+const hearCapture = (view) => {
+  const proto = Object.getPrototypeOf(view);
+  if (view.captureEvent !== undefined || typeof proto.addEventListener !== "function") return;
+  const { addEventListener, removeEventListener } = proto;
+  const capturing = new Node(0);
+  Object.assign(proto, {
+    addEventListener(type, listener, options) {
+      if (options === true || options?.capture === true) capturing.addEventListener(type, listener, options);
+      addEventListener.call(this, type, listener, options);
+    },
+    removeEventListener(type, listener, options) {
+      capturing.removeEventListener(type, listener, options);
+      removeEventListener.call(this, type, listener, options);
+    },
+    captureEvent: (event) => capturing.dispatchEvent(event),
+  });
+};
+
+/**
  * Window stands for a document's window: an event target outside the tree,
  * with an address. withWindow gives doc a window and returns it.
  */
 export class Window extends Node {
   location;
+  #capturing = new Node(0); // the capture listeners alone
 
   constructor(href = "http://localhost/") {
     super(0);
     this.location = new URL(href);
+  }
+
+  addEventListener(type, listener, options) {
+    super.addEventListener(type, listener, options);
+    if (options === true || options?.capture === true) this.#capturing.addEventListener(type, listener, options);
+  }
+
+  removeEventListener(type, listener, options) {
+    super.removeEventListener(type, listener, options);
+    this.#capturing.removeEventListener(type, listener, options);
+  }
+
+  /** captureEvent hands event, of a node of the document, to the capture listeners. */
+  captureEvent(event) {
+    this.#capturing.dispatchEvent(event);
   }
 }
 

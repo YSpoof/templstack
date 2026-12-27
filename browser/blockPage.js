@@ -1,6 +1,6 @@
 // The development check of a page's view (design-page-views.md section 4).
 // A page view is the page's body as one browser function, built by the
-// block builder (blockRender.js pageSlots, b.block): its module, view-X.js
+// block builder (blockRender.js b.block, blockSlots.js pageSlots): its module, view-X.js
 // beside the runtime, exports [FUNCTION, TYPES] as an entry of the
 // expression table. In development the server writes member v of the
 // page's signal table (signalTable.js parseView): the module, the payload

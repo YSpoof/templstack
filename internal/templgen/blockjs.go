@@ -46,7 +46,7 @@ type blockBuilder struct {
 	warns      ErrorList
 	// state tells that state may run in the function (holdsState):
 	// branches, loops, rows and call sites name their slots
-	// (browser/blockRender.js blockState); scopes counts the names given
+	// (browser/blockSlots.js blockState); scopes counts the names given
 	// (scope). effects tells that an Effect may (runsEffect), whose call the
 	// names tell apart from another of its component, and which rows named by
 	// index are told to (blockloops.go forStatement); without state they name
@@ -551,7 +551,7 @@ func (bb *blockBuilder) statementOf(n parser.Node) ast.Stmt {
 // scope returns the name of the next statement or call site of the
 // builder's function that opens a scope of state: kind and an ordinal no
 // other in the function has, so that siblings never share a slot, and the
-// same in every render (browser/blockRender.js blockState).
+// same in every render (browser/blockSlots.js blockState).
 func (bb *blockBuilder) scope(kind string) string {
 	bb.scopes++
 	return kind + strconv.Itoa(bb.scopes-1)

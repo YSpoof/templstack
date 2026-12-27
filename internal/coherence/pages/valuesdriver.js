@@ -8,7 +8,8 @@
 // prints one JSON line: { html }, the markup of each block and each text as
 // its text node holds it, or { error }.
 
-const { renderContext, blockState } = await import(urls.render);
+const { renderContext } = await import(urls.render);
+const { blockState } = await import(new URL("blockSlots.js", urls.render));
 const { resolve, signalInfo } = await import(urls.wire);
 const { createOwner } = await import(urls.reactive);
 const { takeTable } = await import(urls.table);

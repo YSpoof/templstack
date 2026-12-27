@@ -3565,6 +3565,8 @@ the page sees. Each SHALL keep its own limit under a cap.
 
 A press SHALL start at the `pointerdown` of a primary pointer (a mouse, a finger or a pen) with the main button, without Ctrl. An answer that changes a shard SHALL wait, 5 seconds at most, for a press held on an element that the shard contains or that comes after the shard's start in document order; a shard that comes entirely after the pressed element SHALL NOT wait, also where layout (flex `order`, a reversed column, centering, positioning) lets it move that element. The content of nested shards is content of the shard around them. The instance SHALL stay pending while the answer waits, whatever asked for it. `templstack:beforeshard` SHALL be dispatched as the answer arrives; the answer SHALL be applied after the release and after the handlers its click runs, and then `templstack:shard` SHALL be dispatched. Answers that wait for the same press and for nothing else SHALL be applied in the order they arrived. A press on an element before the shard's start that the shard does not contain, an element around the shard and content of a shard around it included, SHALL hold nothing, as SHALL one with another button, with Ctrl or of a pointer that is not primary.
 
+The runtime SHALL follow a press through capture-phase listeners on the document's window, or on the document itself where it has no window. Where the document has a window, a listener of the page on the document that stops an event, whenever it was registered, SHALL NOT delay the end of the press or the update held for it. An event that a capture listener on the window stops, registered before the runtime follows its first press, the runtime SHALL NOT hear: where it is a `click` or a `pointerup`, the press SHALL end by another of its ends, its time limits included; where it is the `pointerdown`, no press SHALL begin, and nothing waits for it. An event a script dispatches on the window itself SHALL NOT be taken for the visitor's by those listeners: it starts no press and ends none; the window's loss of focus is heard apart from them, by its `blur`.
+
 A press SHALL end as its pointer goes up (a finger's or a pen's after its click, or 350 ms later without one) or is cancelled, as a context menu opens, as the window loses the focus, as the pressed element itself has an `input` or a `change`, as a key other than a modifier alone (Shift, Control, Alt, AltGraph, Meta) goes down anywhere in the document, a key's repeats not counted, as its pointer moves with no button down, as the next primary press begins, and 10 seconds after it began. Any next primary `pointerdown` ends it, also one with another button or with Ctrl. A click a script dispatches, `isTrusted` false, SHALL NOT end the wait for a finger's or a pen's click, nor SHALL a key or a move. While the pointer is down, the `input` or `change` of another element, a `click` and the `pointerup` of another pointer SHALL NOT end it.
 
 An answer SHALL wait at most 5 seconds from its arrival, what listeners hold included, a press begun while it waits being waited for within the same 5 seconds; then it SHALL be applied under the pointer. The waiting answer is a held one (requirement "A held shard update"): a newer request of the instance SHALL drop it.
@@ -3698,3 +3700,19 @@ Not covered: a block that renders again during the press for another reason than
 #### Scenario: A select's list closed by a key in a headed Chrome
 - **WHEN** a click opens a `select`'s list and Escape or Enter closes it with nothing chosen, the page told no `pointerup`
 - **THEN** the move Chrome reports ends the press, and the next answer is applied as it comes (`browser/e2e` `TestSelectClosedByAKeyInAHeadedBrowser`, run with `TEMPLSTACK_HEADED=1`)
+
+#### Scenario: A page's listener on the document that stops an event
+- **WHEN** a capture listener of the page on the document, added before the runtime's, stops the `click`, the `pointerup` or every event of the press, and a finger presses the shard, its answer arrives and the finger goes up
+- **THEN** the answer is held until the click and applied right after it, not 350 ms after the pointer went up (`browser` `press.test.mjs`, "a finger's click has the held answer applied, whatever the page's own listener stops: ...", the cases `nothing`, `click`, `pointerup` and all types)
+
+#### Scenario: A touch tap whose click the page stops
+- **WHEN** a button of a shard is tapped, the shard's answer lands under the finger, and the page's own capture listener on the document, there before the runtime's, stops the click
+- **THEN** the held answer is applied right after the click, also where the wait for a finger's click is made long (5 seconds) for the case (`browser/e2e` `TestTouchTapWhoseClickThePageStopsInTheBrowser`)
+
+#### Scenario: A script's event on the window itself
+- **WHEN** a script dispatches a `pointerdown` on the window, or a `keydown` on it while the visitor's press is held
+- **THEN** the first starts no press and the second leaves the press (`browser` `press.test.mjs`, "what a script dispatches on the window itself is no press and ends none")
+
+#### Scenario: A document without a window
+- **WHEN** a pointer goes down and up on an element of a document that has no window
+- **THEN** the press is held, and ends after the release (`browser` `press.test.mjs`, "the presses of a document without a window are followed on the document")

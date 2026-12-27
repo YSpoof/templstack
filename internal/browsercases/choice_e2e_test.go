@@ -151,6 +151,11 @@ func TestDateOfARecordTyped(t *testing.T) {
 					t.Errorf("%d pages asked for: %q", n, srv.asked)
 				}
 				c.click("#note")
+				if tc.answer == "true" {
+					// The move takes as long as the machine: waited for, and the
+					// time after it shows that it moved once.
+					c.waitFor(`location.search.includes("day=") && document.querySelector("#dayShown").textContent !== ""`)
+				}
 				time.Sleep(700 * time.Millisecond)
 				c.expect("after it", now, tc.want)
 			})

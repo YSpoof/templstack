@@ -6,7 +6,8 @@
 // two-way bindings included.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blockState, renderContext } from "../blockRender.js";
+import { renderContext } from "../blockRender.js";
+import { blockState } from "../blockSlots.js";
 import { signal } from "../reactive.js";
 import { isIdentity } from "../signalTable.js";
 import { identities, shape } from "./twinIds.mjs";

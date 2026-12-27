@@ -359,7 +359,9 @@ const live = new Set();
 const add = EventTarget.prototype.addEventListener;
 const remove = EventTarget.prototype.removeEventListener;
 EventTarget.prototype.addEventListener = function (type, listener, options) {
-  if (this === window && type === "keydown") live.add(listener);
+  // Not the runtime's own, which it keeps in the capture phase for the life
+  // of the document (press.js): the page's handlers are counted.
+  if (this === window && type === "keydown" && options?.capture !== true) live.add(listener);
   globalThis.e2eWindowKeydown = live.size;
   return add.call(this, type, listener, options);
 };

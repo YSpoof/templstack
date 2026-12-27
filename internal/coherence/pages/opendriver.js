@@ -8,7 +8,8 @@
 // first signal the block captures set true, the block rendered again. It
 // prints { html }, the block opened, or { error }.
 
-const { renderContext, blockState } = await import(urls.render);
+const { renderContext } = await import(urls.render);
+const { blockState } = await import(new URL("blockSlots.js", urls.render));
 const { viewSlots } = await import(urls.island);
 const { resolve, signalInfo } = await import(urls.wire);
 const { createOwner } = await import(urls.reactive);

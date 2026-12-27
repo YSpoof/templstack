@@ -11,7 +11,8 @@
 // markers are, per marker, the [ID, TYPE] of each, as the blocks driver
 // gives them (signalsMatch).
 
-const { renderContext, blockState } = await import(urls.render);
+const { renderContext } = await import(urls.render);
+const { blockState } = await import(new URL("blockSlots.js", urls.render));
 const { resolve, signalInfo } = await import(urls.wire);
 const { decodeValue } = await import(urls.wireValues);
 const { createOwner } = await import(urls.reactive);

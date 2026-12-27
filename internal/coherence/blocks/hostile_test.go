@@ -17,7 +17,7 @@ import (
 )
 
 // hostileKeys are row keys from data: what ends an attribute or a string,
-// the separator and the prefixes of the browser's slots (blockRender.js
+// the separator and the prefixes of the browser's slots (blockSlots.js
 // blockState), an empty key, a key twice.
 var hostileKeys = [][]string{
 	nil, {"a"}, {`"`, `'`, `\`, "</li>", "a\x00b0", "a", "r", "", " ", "0", "b0", "#0", "a#0", hostile.Hostile}, {"a", "a"},

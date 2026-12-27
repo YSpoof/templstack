@@ -4,7 +4,8 @@
 // written by hand in the form the generator emits, and the render of a body
 // as a page view renders it.
 import { readFileSync } from "node:fs";
-import { pageSlots, renderContext } from "../blockRender.js";
+import { renderContext } from "../blockRender.js";
+import { pageSlots } from "../blockSlots.js";
 import "../blockMarkers.js"; // as a module of generated code that calls its methods does
 
 export const { cases } = JSON.parse(readFileSync(new URL("../testdata/markertwins.json", import.meta.url), "utf8"));

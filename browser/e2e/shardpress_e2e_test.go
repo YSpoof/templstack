@@ -96,6 +96,14 @@ func pressAround(page string) (before, after string) {
 	return "", ""
 }
 
+// pressStopper is a script of the page "stopped": its capture listener on the
+// document stops the clicks on #press. It stands in the head, so it listens
+// before the runtime does.
+const pressStopper = `<script>
+document.addEventListener("pointerup", () => e2ePress.note("up"), true);
+document.addEventListener("click", (e) => { if (e.target.closest("#press")) { e2ePress.note("click"); e.stopImmediatePropagation(); } }, true);
+</script>`
+
 // openPress opens page, whose shard's answers come at once, with the
 // runtime's file name changed by edit when it is not empty.
 func openPress(t *testing.T, page, name string, edit *strings.Replacer) (c *cdp, stop func()) {
@@ -128,9 +136,13 @@ func openPress(t *testing.T, page, name string, edit *strings.Replacer) (c *cdp,
 		w.Write([]byte(pressContent(token, page, n)))
 	})
 	before, after := pressAround(page)
+	script := ""
+	if page == "stopped" {
+		script = pressStopper
+	}
 	mux.HandleFunc("/{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		fmt.Fprint(w, `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Press</title><script>`+recorder+`</script>`+
+		fmt.Fprint(w, `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Press</title><script>`+recorder+`</script>`+script+
 			`<script type="module" src="`+ui.AssetsPath+`runtime.js" data-templstack-token="`+pressToken+`" data-templstack-build="press1"></script></head><body>`+before+
 			`<div id="panel"><!--ts# `+pressToken+` e2ePress.panel 1 [[0,"i","0"]]-->`+pressContent(pressToken, page, 0)+`<!--/ts# `+pressToken+`--></div>`+after+
 			`<input id="feed" type="number" value="0" hidden data-ts-model="`+html.EscapeString(pressToken+` [[0,"i","0"]]`)+`">`+
@@ -415,6 +427,38 @@ func TestTouchTapOverALiveFrameInTheBrowser(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 	if seen, want := c.pressSeen(), []string{"before", "click", "handled", "shard", "before", "shard"}; !slices.Equal(seen.Log, want) || requests.Load() != 2 {
 		t.Errorf("saw %v at %v and %d requests, want %v and 2; the finger was down for %s", seen.Log, seen.At, requests.Load(), want, held)
+	}
+	c.noPressErrors()
+}
+
+// TestTouchTapWhoseClickThePageStopsInTheBrowser: a tap on a button of a shard
+// whose answer lands under the finger, on a page whose own capture listener on
+// the document, there before the runtime's, stops the click. The runtime hears
+// the click all the same (browser/press.js): the answer is applied right after
+// it, not once the wait of 350 ms for a click is over.
+func TestTouchTapWhoseClickThePageStopsInTheBrowser(t *testing.T) {
+	// The click wait is made long, so that a slow machine does not decide: a
+	// click the runtime missed ends the press seconds later, one it heard at once.
+	c, stop := openPress(t, "stopped", "press.js", strings.NewReplacer("clickWait = 350", "clickWait = 5000"))
+	defer stop()
+	c.call("Emulation.setTouchEmulationEnabled", map[string]any{"enabled": true})
+	at := c.pressPoint()
+	// A finger held for long is no tap: it goes up as soon as the answer came.
+	down := time.Now()
+	c.call("Input.dispatchTouchEvent", map[string]any{"type": "touchStart", "touchPoints": []any{map[string]any{"x": at.X, "y": at.Y}}})
+	c.evaluate(`(() => { const feed = document.querySelector("#feed"); feed.value = "3"; feed.dispatchEvent(new Event("input", { bubbles: true })); })()`)
+	c.until("the answer under the finger", `e2ePress.log.includes("before")`)
+	c.call("Input.dispatchTouchEvent", map[string]any{"type": "touchEnd", "touchPoints": []any{}})
+	held := time.Since(down)
+	c.until("the answer applied", `e2ePress.log.includes("shard")`)
+	seen := c.pressSeen()
+	if want := []string{"before", "up", "click", "shard"}; !slices.Equal(seen.Log, want) {
+		t.Fatalf("saw %v at %v, want %v; the finger was down for %s", seen.Log, seen.At, want, held)
+	}
+	waited := seen.At[3] - seen.At[1]
+	t.Logf("applied %.0f ms after the release", waited)
+	if waited >= 3000 {
+		t.Errorf("applied %.0f ms after the release, want it right after the click", waited)
 	}
 	c.noPressErrors()
 }

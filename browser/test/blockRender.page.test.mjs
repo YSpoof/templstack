@@ -12,7 +12,8 @@ import { setImmediate as settle } from "node:timers/promises";
 import { captureErrors, start } from "./testStart.mjs";
 import { comment, h, makeDocument, testToken } from "./fakeDom.mjs";
 import { parseFake, parsing } from "./blockFake.mjs";
-import { pageSlots, renderContext } from "../blockRender.js";
+import { renderContext } from "../blockRender.js";
+import { pageSlots } from "../blockSlots.js";
 
 const table = {
   d: [

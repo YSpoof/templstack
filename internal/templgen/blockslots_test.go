@@ -107,12 +107,14 @@ templ shown(on bool, a, b templ.Component) {
 
 // slotsProgram renders the block of a table twice, n being 1 and then 0, as
 // block.js does, and writes for each render the names that the slots of its
-// State calls get (browser/blockRender.js blockState), read where they are
+// State calls get (browser/blockSlots.js blockState), read where they are
 // kept, and the paths of its Effects.
 const slotsProgram = `
 globalThis.document ??= { baseURI: "http://localhost/" };
 const $ = await import(%s);
-const { blockState, renderContext } = await import(%s);
+const render = %s;
+const { renderContext } = await import(render);
+const { blockState } = await import(new URL("blockSlots.js", render));
 const table = %s;
 const ctx = { table: Object.fromEntries([[%s, table]]), token: "T", signals: new Map() };
 const slots = blockState(ctx);

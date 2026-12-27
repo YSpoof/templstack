@@ -16,15 +16,22 @@ const clickWait = 350; // press.js
 const types = ["pointerdown", "pointerup", "pointercancel", "pointermove", "contextmenu", "click", "keydown", "input", "change"];
 
 // opened is a page whose part, between two comments, holds a button and a
-// field; other stands after it. send dispatches an event of the mouse.
-const opened = (t) => {
+// field; other stands after it. send dispatches an event of the mouse. stops
+// are the types that the page's own capture listener on the document, added
+// before the watcher, ends with stopImmediatePropagation: of those only the
+// window hears, whose capture phase comes first.
+const opened = (t, stops = []) => {
   clock(t, { apis: ["setTimeout", "Date"] });
   const [start, end] = [comment("start"), comment("end")];
   const [button, field, other] = [h("button", {}), h("input", {}), h("button", {})];
   const doc = makeDocument(h("html", {}, h("body", {}, start, h("p", {}, button, field), end, other)));
   const view = withWindow(doc);
   watchPress(doc);
-  const send = (type, target = button, more = {}) => doc.dispatchEvent({ type, target, pointerId: 1, isPrimary: true, pointerType: "mouse", button: 0, ctrlKey: false, ...more });
+  const send = (type, target = button, more = {}) => {
+    const event = { type, target, pointerId: 1, isPrimary: true, pointerType: "mouse", button: 0, ctrlKey: false, ...more };
+    if (stops.includes(type)) view.captureEvent(event);
+    else doc.dispatchEvent(event);
+  };
   return { doc, view, part: { start, end }, button, field, other, send };
 };
 
@@ -235,6 +242,47 @@ for (const pointerType of ["touch", "pen"]) {
   });
 }
 
+for (const stops of [[], ["click"], ["pointerup"], types]) {
+  test(`a finger's click has the held answer applied, whatever the page's own listener stops: ${stops.join(", ") || "nothing"}`, async (t) => {
+    const page = opened(t, stops);
+    let applied = false;
+    page.send("pointerdown", page.button, { pointerType: "touch" });
+    holdShard(page.part.start, "list", "1", new AbortController().signal, false).then(() => (applied = true));
+    page.send("pointerup", page.button, { pointerType: "touch" });
+    await pass(20);
+    assert.equal(applied, false, "the click is still to come");
+    page.send("click");
+    await pass(0);
+    await pass(0);
+    assert.equal(applied, true);
+  });
+}
+
+test("what a script dispatches on the window itself is no press and ends none", async (t) => {
+  const page = opened(t);
+  page.send("pointerdown", page.view);
+  assert.equal(waits(page, null).held, false);
+  page.send("pointerdown");
+  const wait = waits(page);
+  page.send("keydown", page.view, { key: "a" });
+  await pass(1000);
+  assert.equal(wait.over, false);
+});
+
+test("the presses of a document without a window are followed on the document", async (t) => {
+  clock(t, { apis: ["setTimeout", "Date"] });
+  const button = h("button", {});
+  const doc = makeDocument(h("html", {}, h("body", {}, button)));
+  watchPress(doc);
+  const send = (type) => doc.dispatchEvent({ type, target: button, pointerId: 1, pointerType: "mouse", button: 0 });
+  send("pointerdown");
+  assert.notEqual(pressEnds(doc, null), null);
+  send("pointerup");
+  await pass(0);
+  await pass(0);
+  assert.equal(pressEnds(doc, null), null);
+});
+
 test("a script's click while a finger's is waited for does not end the wait", async (t) => {
   const page = opened(t);
   page.send("pointerdown", page.button, { pointerType: "touch" });
@@ -281,10 +329,10 @@ test("a new press ends the wait for one whose end was never told, and holds in i
   assert.deepEqual([first.over, second.held], [true, true]);
 });
 
-test("a document is listened to once, and a press adds no listener", async (t) => {
+test("a document's window is listened to once, and a press adds no listener", async (t) => {
   const page = opened(t);
-  const counts = () => [...types.map((type) => page.doc.listenerCount(type)), page.view.listenerCount("blur")];
-  const once = [...types.map(() => 1), 1];
+  const counts = () => [...types, "blur"].map((type) => page.view.listenerCount(type));
+  const once = [...types, "blur"].map(() => 1);
   assert.deepEqual(counts(), once);
   watchPress(page.doc);
   for (let i = 0; i < 3; i++) {

@@ -12,7 +12,8 @@ import { captureErrors, start } from "./testStart.mjs";
 import { comment, h, makeDocument, testToken } from "./fakeDom.mjs";
 import { parsing } from "./blockFake.mjs";
 import "./fakeDomExtra.mjs"; // isConnected, which a ref's method reads
-import { blockState, renderContext } from "../blockRender.js";
+import { renderContext } from "../blockRender.js";
+import { blockState } from "../blockSlots.js";
 
 const table = {
   d: [

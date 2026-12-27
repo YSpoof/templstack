@@ -102,14 +102,22 @@ const createPress = (event, over) => {
 
 const watched = new WeakMap(); // document -> { press }, null for none
 
-/** watchPress follows the presses on document, from its first call on. */
+/**
+ * watchPress follows the presses on document, from its first call on. It
+ * listens on the window, whose capture phase comes before the document's: a
+ * listener of the page on the document that stops an event hides it from
+ * nothing here. A document without a window is listened to itself.
+ */
 export const watchPress = (document) => {
   if (watched.has(document)) return;
   const state = { press: null };
   watched.set(document, state);
   /** held returns the press under way, null for none and for one let go already. */
   const held = () => (state.press?.released === false ? state.press : null);
-  const on = (types, run) => types.forEach((type) => listen(document, type, run, { capture: true, passive: true }));
+  const view = get(document, "defaultView");
+  const target = has(view, "addEventListener") ? view : document;
+  // Not what a script dispatches on the window itself, which is on no element.
+  const on = (types, run) => types.forEach((type) => listen(target, type, (event) => event.target !== view && run(event), { capture: true, passive: true }));
   on(["pointerdown"], (event) => {
     if (event.isPrimary === false) return;
     held()?.end();
@@ -137,7 +145,7 @@ export const watchPress = (document) => {
   });
   on(["input", "change"], (event) => held()?.el === targetOf(event) && held().release());
   // Not in the capture phase, which would hear every element lose the focus.
-  get(document, "defaultView")?.addEventListener?.("blur", () => held()?.release(), { passive: true });
+  view?.addEventListener?.("blur", () => held()?.release(), { passive: true });
 };
 
 /**

@@ -8,7 +8,8 @@
 // again, as a shard's answer is, with no request.
 
 import { attributeList, commentNode, elementNode, get, htmlNamespace, localName, nextSibling, nodeType, ownerDocument, parentNode, textNode } from "./dom.js";
-import { blockState, renderContext, segment } from "./blockRender.js";
+import { renderContext, segment } from "./blockRender.js";
+import { blockState } from "./blockSlots.js";
 import { createOwner, isNotYet, untracked } from "./reactive.js";
 import { parseRendered } from "./shardRequest.js";
 import { between, rerender } from "./rerender.js";

@@ -98,7 +98,7 @@ func (bb *blockBuilder) forStatement(n *parser.ForExpression, stmt ast.Stmt, nex
 	if k == "" { // a loop with no state of its own, or none it can key: by index
 		k = "String(" + i + ")"
 		if bb.effects {
-			k += ", true" // an Effect's path tells it from a key (blockRender.js blockState)
+			k += ", true" // an Effect's path tells it from a key (blockSlots.js blockState)
 		}
 	}
 	if rows {

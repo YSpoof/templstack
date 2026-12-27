@@ -6,7 +6,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as $ from "../expr.js";
-import { blockState, pageSlots, renderContext } from "../blockRender.js";
+import { renderContext } from "../blockRender.js";
+import { blockState, pageSlots } from "../blockSlots.js";
 import { viewSlots } from "../blockIsland.js";
 
 const render = (view, table = {}) => {

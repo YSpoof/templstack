@@ -35,6 +35,7 @@
     "static": [
       "dom.js",
       "blockRender.js",
+      "blockSlots.js",
       "reactive.js",
       "shardRequest.js",
       "rerender.js",
@@ -50,7 +51,7 @@
   },
   "blockIsland.js": {
     "static": [
-      "blockRender.js",
+      "blockSlots.js",
       "reactive.js",
       "reactiveReads.js",
       "wire.js",
@@ -126,6 +127,16 @@
       "morphChoice.js",
       "keep.js",
       "shardRequest.js",
+      "wire.js",
+      "wireValues.js"
+    ],
+    "dynamic": []
+  },
+  "blockSlots.js": {
+    "static": [
+      "expr.js",
+      "refs.js",
+      "reactive.js",
       "wire.js",
       "wireValues.js"
     ],
