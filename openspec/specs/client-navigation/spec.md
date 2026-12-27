@@ -427,7 +427,9 @@ be supported.
 Every requirement of this capability SHALL hold in the same way whether the
 browser offers navigation interception through the Navigation API or only
 the History API. The runtime SHALL use the Navigation API where the browser
-offers interception and the History API otherwise.
+offers interception and the History API otherwise. The exception is a click
+whose propagation a listener of the page stops: what follows it differs, as
+"Who cancels a GET form or a replacing link" says.
 
 #### Scenario: Browser with the Navigation API
 - **WHEN** a browser that offers navigation interception follows a link to a listed page to `/about`, then goes back, then follows a fragment link and goes back again
@@ -991,7 +993,10 @@ Before the navigation module is installed, and for good when it fails to
 load, `go` SHALL load every destination as a document, with the same
 destination check, the leave guard's question for `ui.Go` and none for a
 redirect. A redirect answer of a form, a procedure or a shard SHALL end on its
-destination, in place or as a document. An aborted navigation the runtime
+destination, in place or as a document; under the Navigation API with
+precommit handlers one aborted before its address was committed, for a
+navigation the visitor then refused at a leave guard, is not made again ("A
+navigation the runtime cancels takes no one's place"). An aborted navigation the runtime
 started SHALL leave no promise unhandled. `data-templstack="ready"` SHALL be
 set only after the module was installed or failed.
 
@@ -1637,7 +1642,11 @@ page in place, started by a link, a GET form, `ui.Go` or `ui.Replace`, SHALL
 first ask with `window.confirm` and the message of the first true guard in
 document order, before anything is fetched or the address changes. When the
 visitor refuses, the page, the address and the history SHALL stay as they
-were. The condition SHALL be read when the navigation starts, so a handler
+were, except that the page the address shows SHALL be loaded where the browser
+aborted a navigation under way for the refused one and the address had already
+moved to a page that is not on screen ("A navigation the runtime cancels takes
+no one's place"). Under the History driver the refusal aborts nothing, and a
+back or forward still pending shows its page. The condition SHALL be read when the navigation starts, so a handler
 that clears it before `ui.Go` is not asked.
 
 #### Scenario: Refused
@@ -1740,9 +1749,50 @@ ancestors and the document have run, and SHALL be left alone when one of
 them cancelled it. A cancel by a window-level listener registered after the
 runtime SHALL NOT be required to be seen.
 
+A listener that stops a click from propagating cancels nothing, and under both
+drivers it keeps the click from the runtime's window listener. Under the
+Navigation API the runtime SHALL still follow in place a link with
+`data-templstack-replace`, or a link to the address of the entry a back or
+forward reached while another entry's page is still shown, with the history
+behaviour the link calls for: it SHALL cancel the browser's navigation from its
+`navigate` event and start its own, a replace or a push, whose own `navigate`
+event asks the leave guard. That holds where a listener of the document stops
+the click, and also where one of the link itself does when the event has
+`sourceElement`. Without `sourceElement` (Chrome before 135) a click stopped on
+the link itself leaves the navigation to the browser as it makes it. Without the
+Navigation API a stopped click is left to the browser, which loads the document.
+
 #### Scenario: Handler cancels the search
 - **WHEN** a document-level submit handler the page registered after the runtime calls `preventDefault()` on the search form's submission
 - **THEN** nothing is requested and the address stays
+
+#### Scenario: A replacing link whose click the document stops
+- **WHEN** under the Navigation API a listener of the document stops the propagation of the click of a link with `data-templstack-replace`, with and without precommit handlers
+- **THEN** the destination is shown in place, it replaces the current entry and no document is loaded (`browser/test/stoppedEventsMore.test.mjs`: `api: a replacing link whose click a listener of the document stops replaces the entry, in place`, and `api: without precommit: ...`; `internal/browsercases` `TestReplacingLinkStoppedOnTheDocument`: `replacing`)
+
+#### Scenario: A replacing link whose click the link itself stops
+- **WHEN** a listener of the link itself stops it and the `navigate` event has `sourceElement`, with and without precommit handlers
+- **THEN** the destination is shown in place and replaces the current entry (`stoppedEventsMore.test.mjs`: `api: a replacing link whose click a listener of the element stops replaces the entry, in place`, and `api: without precommit: ...`)
+
+#### Scenario: A plain link whose click the document stops
+- **WHEN** under the Navigation API a listener of the document stops the click of a plain link to a listed page
+- **THEN** the destination is shown in place (`stoppedEventsMore.test.mjs`: `api: a link whose click a document listener stops is followed in place`)
+
+#### Scenario: A stopped click and a leave guard
+- **WHEN** a guard is true, the click of a replacing link is stopped on the document, the visitor refuses, then clicks again and accepts
+- **THEN** each click asks once; after the refusal nothing is requested and the address stays, after the acceptance the destination replaces the entry (`stoppedEventsMore.test.mjs`: `api: a replacing link whose stopped click a leave guard refuses asks once and stays`)
+
+#### Scenario: No sourceElement, stopped on the document
+- **WHEN** the `navigate` event has no `sourceElement` and a listener of the document stops the click of a replacing link
+- **THEN** the destination is shown in place and replaces the entry (`stoppedEventsMore.test.mjs`: `api: without sourceElement a replacing link whose click a document listener stops replaces the entry`)
+
+#### Scenario: No sourceElement, stopped on the link
+- **WHEN** the `navigate` event has no `sourceElement` and a listener of the link itself stops the click of a link, plain or replacing
+- **THEN** the navigation is left to the browser and nothing is requested in place (`stoppedEventsMore.test.mjs`: `api: without sourceElement a link whose click a listener of its own stops is left to the browser`, and the same with `a replacing link`)
+
+#### Scenario: A stopped click without the Navigation API
+- **WHEN** without the Navigation API a listener of the document stops the click of a link, plain or with `data-templstack-replace`
+- **THEN** the runtime does not follow it and the browser loads the document, adding an entry, also for the replacing link (`stoppedEventsMore.test.mjs`: `history: a link whose click a document listener stops is left to the browser`; `TestReplacingLinkStoppedOnTheDocument`: `replacing`, on the History driver)
 
 ### Requirement: Pending mark on GET forms
 While a GET form submission followed in place is under way, the form element
@@ -2694,7 +2744,9 @@ While a page region is on screen, an in-place navigation SHALL first ask
 the guards inside the region. A layout's guard SHALL be asked once the
 answer shows a body swap or the navigation falls back to a document load,
 not for a redirect; a back or forward SHALL ask every guard up front. A
-visitor who refuses SHALL keep the page.
+visitor who refuses SHALL keep the page, except as "A navigation the runtime
+cancels takes no one's place" and "A navigation that ends during a pending back
+or forward" say of a navigation under way that was aborted for the refused one.
 
 #### Scenario: Layout guard on a page swap
 - **WHEN** a guard of a layout is true and the visitor follows a link to a page of the same frame
@@ -3750,7 +3802,9 @@ GET form, followed in place to that entry's address SHALL add an entry after it,
 as the History driver does (capability `url-state`, requirement "Query pairs are
 compared by key"): the driver starts the navigation itself as a push, and the
 browser's own, which would replace the entry reached, is cancelled. The leave
-guard SHALL be asked once, by the back or forward, not again by that link. A
+guard SHALL be asked once, by the back or forward, not again by that link. It
+SHALL be so too where a listener of the page stops the propagation of that
+link's click, as far as "Who cancels a GET form or a replacing link" says. A
 navigation the application asked to replace (`ui.Replace`, a link with
 `data-templstack-replace`) SHALL still replace. A push still loading whose entry
 the browser already committed (no precommit handlers) is not an entry a back
@@ -3769,6 +3823,10 @@ current entry's.
 #### Scenario: A link to the address of the entry reached
 - **WHEN** a back (or a forward) reached the entry at `/a?q=1` (or `/b?q=1`) and a link to that address is followed while its page is pending, with and without precommit handlers
 - **THEN** the traversal's request is aborted, one entry is added after the entry reached (`/a?q=1`, `/a?q=1` for the back, `/a?q=1`, `/b?q=1`, `/b?q=1` for the forward) and is current, the body shows that page and no document is loaded (`browser/test/navigate.apiPendingTraversal.test.mjs`: `back: a link to the address of the entry a pending back reached adds an entry after it`, `forward: a link to the address of the entry a pending forward reached adds an entry after it`, and `without precommit: ...`)
+
+#### Scenario: A link to the entry reached, its click stopped
+- **WHEN** a back reached an entry, its page is pending, and a listener of the document or of the link itself stops the click of a link to that address, with and without precommit handlers
+- **THEN** one entry is added after the entry reached, it is current, the body shows that page and no document is loaded (`browser/test/stoppedEventsMore.test.mjs`: `api: a link to the entry a pending back reached, its click stopped on the document, adds an entry after it`, `... stopped on the element ...`, and `api: without precommit: ...`; `internal/browsercases` `TestReplacingLinkStoppedOnTheDocument`: `reached`, on the document)
 
 #### Scenario: A GET form to the address of the entry reached
 - **WHEN** a GET form whose action and field make the address of the entry a pending back or forward reached is submitted, with and without precommit handlers
@@ -4191,3 +4249,142 @@ writes its own value over it and removes it.
 #### Scenario: A shard's update
 - **WHEN** a shard renders again, with and without `data-templstack-transition` around it
 - **THEN** the attribute is never set
+
+### Requirement: A navigation the page cancelled is left alone
+Under the Navigation API, a navigation that a `navigate` listener of the page,
+added before the runtime's, cancelled SHALL be left alone on every path: the
+runtime SHALL NOT intercept it or start one of its own in its place, SHALL begin
+nothing for it (no pending mark, request, question, change of URL state or
+document load), a back or forward included, and SHALL NOT count it as a newer
+navigation. A navigation under way that the browser aborted for it SHALL be
+treated as one the visitor stopped.
+
+#### Scenario: A cancelled link
+- **WHEN** the page's `navigate` listener cancels the navigation of a link, plain or with `data-templstack-replace`, whose click the document also stops
+- **THEN** it is not intercepted, no pending mark is set, nothing is requested and the history is unchanged (`browser/test/stoppedEventsMore.test.mjs`: `api: a link whose navigation the page's own navigate listener cancelled is not followed`, and `api: a replacing link ...`)
+
+#### Scenario: A cancelled back
+- **WHEN** the page's `navigate` listener cancels a back to an entry of the page on screen whose URL state differs, or to an entry that would load as a document
+- **THEN** it is not intercepted, and the history, the page, its URL state, the requests and the loads are unchanged (`stoppedEventsMore.test.mjs`: `api: a back to an entry of the page on screen the page's own navigate listener cancelled is left alone`, and `api: a back to an entry that loads as a document ...`)
+
+#### Scenario: A cancelled navigation after a pending back
+- **WHEN** a back is pending and the page's `navigate` listener cancels the navigation of a link clicked meanwhile
+- **THEN** the page the address shows is loaded, as after Stop (`stoppedEventsMore.test.mjs`: `api: a pending back that a navigation the page cancelled aborted loads the page the address shows, as after Stop`)
+
+### Requirement: A navigation the runtime cancels takes no one's place
+Under the Navigation API, a navigation the runtime itself cancels, because the
+visitor refused a leave guard's question or because it starts its own in its
+place, SHALL NOT count as a newer navigation. When the browser aborted a
+navigation under way for one so cancelled at a refused question, the runtime
+SHALL load the page the address shows if the address had already moved to a page
+that is not on screen, as after Stop, and SHALL load nothing if the address had
+not moved. A link that ends later, also at a layout's guard, is in "A navigation
+that ends during a pending back or forward".
+
+The navigation the runtime starts in place of the browser's own SHALL count, as
+SHALL every navigation that neither a listener of the page nor the runtime
+cancelled, one left to the browser included.
+
+Limit: a `navigate` listener of the page that cancels after the runtime's
+listener ran leaves the page and the address and ends the pending mark, though
+the leave guard has asked. Such a late cancel still counts, so a navigation
+under way that the browser aborted for it is not loaded: after a back or
+forward, the address and the page differ until the next navigation or a reload.
+
+#### Scenario: A link refused during a pending back
+- **WHEN** a back the browser did not let be cancelled waits for its page, a leave guard is true, and the visitor follows a link and refuses, with and without precommit handlers
+- **THEN** the guard asked once, the entries and the current one are as the back left them, and the page the address shows is loaded (`browser/test/stoppedEventsMore.test.mjs`: `api: a pending back that a link the leave guard refused aborted loads the page the address shows`, and `api: without precommit: ...`)
+
+#### Scenario: A replacing link refused during a pending back
+- **WHEN** the same back is pending and the visitor refuses at a link with `data-templstack-replace` whose click the document stops, so the runtime cancels the browser's navigation and starts its own, with and without precommit handlers
+- **THEN** the guard asked once, the history is unchanged and the page the address shows is loaded (`stoppedEventsMore.test.mjs`: `api: a pending back that a replacing link whose click was stopped the leave guard refused aborted loads the page the address shows`, and `api: without precommit: ...`)
+
+#### Scenario: A forward refused during a pending back
+- **WHEN** the same back is pending and the visitor refuses a forward to an entry that loads as a document, with and without precommit handlers
+- **THEN** the guard asked once, the history is unchanged and the page the address shows is loaded (`stoppedEventsMore.test.mjs`: `api: a pending back that a forward that loads a document the leave guard refused aborted loads the page the address shows`, and `api: without precommit: ...`)
+
+#### Scenario: A link refused during a redirect whose address has not moved
+- **WHEN** with precommit handlers a redirect's navigation to another page waits for its page, a leave guard is true, and the visitor follows a link and refuses
+- **THEN** the page and the address stay, nothing is loaded and no pending mark is left (`stoppedEventsMore.test.mjs`: `api: a pending redirect that a link the leave guard refused aborted leaves the page and its address`)
+
+#### Scenario: A link refused during a redirect whose address has moved
+- **WHEN** without precommit handlers a redirect's navigation has moved the address and waits for its page, a leave guard is true, and the visitor follows a link and refuses
+- **THEN** the redirect's destination, which the address shows, is loaded and no pending mark is left (`stoppedEventsMore.test.mjs`: `api: without precommit: a pending redirect that a link the leave guard refused aborted loads the page the address shows`)
+
+#### Scenario: The runtime's own navigation takes the place
+- **WHEN** a back is pending without precommit handlers, a link to the address of the entry it reached, its click stopped on the document, is started again by the runtime, and the visitor then stops that navigation
+- **THEN** nothing is loaded when it takes the back's place, one entry is added, and after the stop the page the address shows is loaded (`stoppedEventsMore.test.mjs`: `api: a link started again during a pending back takes its place; stopped, the page the address shows loads`)
+
+#### Scenario: A navigation left to the browser takes the place
+- **WHEN** a back is pending and the visitor follows a link that loads as a document
+- **THEN** the runtime loads nothing itself (`browser/test/navigate.api.test.mjs`: `a back or forward a newer navigation supersedes while its page is fetched loads nothing`, the `documentLink` case)
+
+### Requirement: A navigation that ends during a pending back or forward
+Under the Navigation API with precommit handlers, when a navigation in place
+ends before it commits, because the visitor stopped it, its redirect's
+destination was refused or the visitor refused a layout's leave guard, and no
+newer navigation took its place, the runtime SHALL load the page the address
+shows if the current entry is one a back or forward reached whose page is not on
+screen, and SHALL otherwise load nothing and keep the page and its address.
+
+A refusal at a leave guard refuses only the navigation it was asked for. A back
+or forward that was not asked, because the browser did not let it be cancelled
+or no guard was true yet, goes on: the runtime SHALL NOT ask again for the load
+of its page, and the input the guard protects is lost.
+
+Limit: under the Navigation API without precommit handlers, when a link that
+replaces the entry aborted a pending back or forward and is then refused, by a
+layout's leave guard or because its redirect's destination is refused, the
+runtime SHALL restore the entry's address and SHALL NOT load its page: the
+address and the page on screen differ until the next navigation or a reload.
+
+Limit: under the History driver, a link that the page's own leave guard refuses
+while a back or forward is pending SHALL NOT abort it, and the page of the entry
+reached SHALL be shown. When a layout's leave guard refuses the link, or its
+redirect's destination is refused, after the link aborted the pending back or
+forward, the runtime SHALL load nothing: the address and the page on screen
+differ until the next navigation or a reload.
+
+#### Scenario: A link stopped during a pending back
+- **WHEN** with precommit handlers a back the browser did not let be cancelled waits for its page, a link is followed and the visitor stops it before it commits
+- **THEN** the page the address shows is loaded once, the history is as before the link and no pending mark is left (`browser/test/stoppedEventsMore.test.mjs`: `api: a pending back aborted by a link that the visitor stops before it commits loads the page the address shows`)
+
+#### Scenario: A link redirected to a refused destination during a pending back
+- **WHEN** with precommit handlers a back the browser did not let be cancelled waits for its page, a link is followed and it is redirected to a refused destination
+- **THEN** the page the address shows is loaded once, the history is as before the link and no pending mark is left (`stoppedEventsMore.test.mjs`: `api: a pending back aborted by a link that is redirected to a refused destination before it commits loads the page the address shows`)
+
+#### Scenario: A link a layout's guard refuses during a pending back
+- **WHEN** with precommit handlers a back the browser did not let be cancelled waits for its page, a link is followed and the visitor refuses the question of a layout's guard
+- **THEN** the guard asked once and the page the address shows is loaded once, the history is as before the link and no pending mark is left (`stoppedEventsMore.test.mjs`: `api: a pending back aborted by a link that a layout's guard refuses before it commits loads the page the address shows`)
+
+#### Scenario: A link stopped with nothing pending
+- **WHEN** with precommit handlers and no back or forward pending, a link is followed and the visitor stops it before it commits
+- **THEN** nothing is loaded, the page and its address stay and no pending mark is left (`stoppedEventsMore.test.mjs`: `api: a link alone that the visitor stops before it commits loads nothing`)
+
+#### Scenario: A link redirected to a refused destination with nothing pending
+- **WHEN** with precommit handlers and no back or forward pending, a link is followed and it is redirected to a refused destination
+- **THEN** nothing is loaded, the page and its address stay and no pending mark is left (`stoppedEventsMore.test.mjs`: `api: a link alone that is redirected to a refused destination before it commits loads nothing`)
+
+#### Scenario: A link a layout's guard refuses with nothing pending
+- **WHEN** with precommit handlers and no back or forward pending, a link is followed and the visitor refuses the question of a layout's guard
+- **THEN** the guard asked once, nothing is loaded, the page and its address stay and no pending mark is left (`stoppedEventsMore.test.mjs`: `api: a link alone that a layout's guard refuses before it commits loads nothing`)
+
+#### Scenario: Limit, a replacing link redirected to a refused destination without precommit handlers
+- **WHEN** without precommit handlers a back waits for its page, a replacing link is followed and is redirected to a refused destination
+- **THEN** the entry has its address again, nothing is loaded or requested anew and the page left stays on screen (`stoppedEventsMore.test.mjs`: `api: without precommit: limit: a pending back aborted by a replacing link that is redirected to a refused destination is not loaded: the address is its, the page the one left`)
+
+#### Scenario: Limit, a replacing link a layout's guard refuses without precommit handlers
+- **WHEN** without precommit handlers a back waits for its page, a replacing link is followed and the visitor refuses the question of a layout's guard
+- **THEN** the guard asked once, the entry has its address again, nothing is loaded or requested anew and the page left stays on screen (`stoppedEventsMore.test.mjs`: `api: without precommit: limit: a pending back aborted by a replacing link that a layout's guard refuses is not loaded: the address is its, the page the one left`)
+
+#### Scenario: The page's guard refuses a link under the History driver
+- **WHEN** under the History driver a back is pending and the visitor refuses the question of the page's own guard at a link
+- **THEN** the back's request is not aborted, its page is shown at its address and nothing is loaded as a document (`browser/test/navigate.regionBounds.test.mjs`: `history: a link followed during a pending back that the page's guard refuses lets the back show its page`)
+
+#### Scenario: Limit, a layout's guard refuses a link under the History driver
+- **WHEN** under the History driver a back is pending and the visitor refuses the question of a layout's guard, asked once a link's answer is there
+- **THEN** the back's request was aborted, the address is the back's, the page left stays on screen and nothing is loaded (`navigate.regionBounds.test.mjs`: `history: a link followed during a pending back that a layout's guard refuses, limit: leaves the back's address over the page left`)
+
+#### Scenario: Limit, a refused redirect of a link under the History driver
+- **WHEN** under the History driver a back is pending and a link is redirected to a refused destination
+- **THEN** the back's request was aborted, the address is the back's, the page left stays on screen and nothing is loaded (`navigate.regionBounds.test.mjs`: `history: a link followed during a pending back that is redirected to a refused destination, limit: leaves the back's address over the page left`)

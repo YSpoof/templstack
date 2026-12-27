@@ -3723,7 +3723,7 @@ The runtime SHALL hear the events of its own bookkeeping on the document's windo
 
 A click from inside an `a` or `area` with `href` SHALL make the writes that wait for a press. The submission of any form of the page outside a shadow tree SHALL make those and the focused field's waiting write before the submission leaves, also of a field the form does not hold, also when a script calls `requestSubmit()`, and also when the page then prevents the submission. A form inside a shadow tree, whose `submit` the window does not hear, SHALL make only the writes of its own bound fields at its submission. Either SHALL be made as the event is heard on the window, before a listener of the page on the document hears the click or the submit.
 
-The page's handlers (`on.*`, `on.Document` and `on.Window` included) and the following of links and forms SHALL respect what the page stops. So SHALL `Bind`, which listens for `input` and `change` on the field itself: text whose `input` the page stops on the document SHALL NOT be written into the signal by that `input`.
+The page's handlers (`on.*`, `on.Document` and `on.Window` included) and the following of links and forms SHALL respect what the page stops, except that under the Navigation API a link whose click is stopped from propagating can still be followed in place (`client-navigation`, "Who cancels a GET form or a replacing link"). So SHALL `Bind`, which listens for `input` and `change` on the field itself: text whose `input` the page stops on the document SHALL NOT be written into the signal by that `input`.
 
 A write made at a submission renders at once. Where it makes a block take the submitted form out of the page, the browser drops the submission, of a visitor and of a script alike.
 

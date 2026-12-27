@@ -20,7 +20,7 @@ forward asks every guard first.
 
 | Navigation | Navigation API driver | History driver |
 | --- | --- | --- |
-| link, GET form, `ui.Go`, `ui.Replace` | `confirm(message)` first (a layout's once the answer replaces it); Cancel keeps page, address and history | the same |
+| link, GET form, `ui.Go`, `ui.Replace` | `confirm(message)` first (a layout's once the answer replaces it); Cancel keeps page, address and history, unless a back or forward is still loading (below) | the same |
 | back, forward, `ui.Back` | asked when the browser makes the `navigate` event cancelable, every guard at once | never asked: `popstate` comes after the address changed |
 | link with `data-templstack-reload`, another origin, a reload, closing the tab | the browser's own `beforeunload` dialog | the same |
 | redirect of a procedure, a shard or a form | never asked, also when it loads a document | the same |
@@ -33,6 +33,17 @@ of `true` guards the page until the guess is taken back. `ui.Go` resolves to
 false when the visitor kept the page. The window has the runtime's
 `beforeunload` listener only while a guard is true, since in some browsers a
 page with one never enters the back-forward cache.
+
+Cancel refuses only the navigation it was asked for. While a back or forward
+that was not asked (the browser did not let it be cancelled, or no guard was
+true yet) is still loading, the address has already moved: the page it shows
+then loads, in place or as a document, without another question, and the
+input the guard protects is lost. A redirect still loading goes on too, but for
+the Navigation API with precommit handlers, which drops it. Limits, where that
+page does not load, and the address and the page differ until the next
+navigation or a reload: a layout's guard, or a refused redirect, ends a link
+under the History driver, or a replacing link in a browser that has the
+Navigation API without precommit handlers.
 
 What cannot be stopped: back and forward under the History driver; a traversal
 the browser does not let be cancelled (a same-document back is cancelable at

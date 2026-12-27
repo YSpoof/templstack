@@ -140,13 +140,26 @@ follows (`examples/runtime_events`):
   is made as the click or the submission is heard, so the page's listener on the
   `document` runs after it. The page's handlers (`on.*`, also `on.Document` and
   `on.Window`) and the following of links and forms respect what the page stops,
-  with one exception, under the Navigation API: a plain link is still followed in
-  place when a `document` listener stops its click from propagating
-  (`stopPropagation()`, or `on.Document` with `on.Stop`). Without the Navigation
+  with one exception, under the Navigation API: a link is still followed in
+  place, `data-templstack-replace` included, when a `document` listener stops its
+  click from propagating (`stopPropagation()`, or `on.Document` with `on.Stop`),
+  and also when a listener of the link itself does (`on.Click` with `on.Stop`)
+  where the browser's `navigate` event has `sourceElement` (Chrome from 135 on;
+  without it the browser loads the document). For a stopped click the runtime
+  cancels a replacing link's navigation and starts its own from the `navigate`
+  event, which was tried in Chrome only. Without the Navigation
   API the runtime does not hear that click and the browser loads the document:
   the page's state is lost, and a leave guard asks with the browser's own
   dialog. A click a `document` listener cancels (`preventDefault()`) is left alone
-  under both. Without the Navigation API the page's `document` listeners, and
+  under both. A `navigate` listener's cancel is honoured in full only when that
+  listener was added before the runtime's: one added later cancels a navigation
+  the runtime already began, so the page and its address stay and the pending
+  mark ends, but a leave guard has asked and the page's leave work may have run.
+  Such a late cancel still counts as a newer navigation: a back or forward that
+  was loading then stays unloaded, and the address and the page differ until the
+  next navigation or a reload. After a cancel in time, or a Stop, the page the
+  address shows loads (`docs/leaving.md` has the leave guard's limits).
+  Without the Navigation API the page's `document` listeners, and
   its `window` listeners added before the runtime's, run before the runtime
   follows a link: they see the old address and may cancel the click.
   `Bind` respects a stop too: it listens for `input` and `change` on the field

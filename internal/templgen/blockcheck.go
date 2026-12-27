@@ -99,7 +99,7 @@ type blockConstruct struct {
 	page  bool
 }
 
-// blockConstructs is the construct table; docs/structure.md lists it.
+// blockConstructs is the construct table; docs/structurebodies.md lists it.
 var blockConstructs = []blockConstruct{
 	{key: "text", name: "text, white space, HTML and Go comments", cases: []string{"Texts", "Spaces"}},
 	{key: "element", name: "an element, void or not, with constant attributes", cases: []string{"Elements", "ConstantAttributes"}},

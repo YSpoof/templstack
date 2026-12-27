@@ -3,6 +3,7 @@
 package browsercases
 
 import (
+	"sync"
 	"testing"
 	"time"
 )
@@ -258,5 +259,64 @@ func TestReplacingLinkCancelledOnTheDocument(t *testing.T) {
 		if n := srv.count(); n != 1 {
 			t.Errorf("left alone: %d pages asked for, want 1", n)
 		}
+	})
+}
+
+// A document listener of the page that stops a link's click from propagating
+// keeps it from the runtime's window listener, which starts the navigations
+// the browser's own would give the wrong entry. Under the Navigation API a
+// link with data-templstack-replace still replaces the entry, and a link to
+// the entry a back reached, its page still on its way, adds one after it, both
+// in place. Under the History driver the browser loads the document.
+func TestReplacingLinkStoppedOnTheDocument(t *testing.T) {
+	// now is the path, how far the history's length and the current entry's
+	// index moved since note, and whether the document is the same.
+	const add = `(href, replace) => {
+		const a = document.createElement("a");
+		Object.assign(a, { href, id: "stopped", textContent: "the link" });
+		if (replace) a.setAttribute("data-templstack-replace", "");
+		a.setAttribute("data-templstack-preload", "off");
+		document.body.prepend(a);
+	}`
+	const note = `Object.assign(sessionStorage, { length0: history.length, index0: navigation.currentEntry.index })`
+	const now = `[location.pathname, history.length - sessionStorage.length0, navigation.currentEntry.index - sessionStorage.index0, globalThis.e2eSame === true].join(" ")`
+	const stop = `globalThis.e2eSame = true; document.addEventListener("click", (e) => e.stopPropagation());`
+	expectOf := func(c *cdp, shown, api, history string) {
+		c.t.Helper()
+		// Under the History driver the new document's: the answer to a held
+		// back may show the page in the old one before that is gone.
+		c.waitFor(`document.querySelector("` + shown + `") !== null && (typeof NavigateEvent !== "undefined" || globalThis.e2eSame !== true)`)
+		want := api
+		if c.evaluate(`typeof NavigateEvent`) == quote("undefined") {
+			want = history
+		}
+		c.expect("after the stopped click", now, want)
+	}
+	t.Run("replacing", func(t *testing.T) {
+		onBothDrivers(t, 0, "/record", func(t *testing.T, c *cdp, _ *filterServer) {
+			c.evaluate(`{ ` + stop + ` (` + add + `)("/filter", true); ` + note + `; }`)
+			c.click("#stopped")
+			expectOf(c, "#shown", "/filter 0 0 true", "/filter 1 1 false")
+		})
+	})
+	t.Run("reached", func(t *testing.T) {
+		onBothDrivers(t, 0, "/record", func(t *testing.T, c *cdp, srv *filterServer) {
+			c.evaluate(`{ globalThis.e2eSame = true; (` + add + `)("/filter", false); }`)
+			c.click("#stopped")
+			c.waitFor(`document.querySelector("#shown") !== null`)
+			// The server notes each page asked for in place under its lock
+			// before it answers: none is answered until the click was made.
+			// The page makes it: the driver's would return only once the
+			// History driver's document load, which waits for the held
+			// answer, is done.
+			srv.mu.Lock()
+			release := sync.OnceFunc(srv.mu.Unlock)
+			defer release()
+			c.evaluate(`{ ` + stop + ` (` + add + `)("/record", false); history.back(); }`)
+			c.waitFor(`location.pathname === "/record"`)
+			c.evaluate(`{ ` + note + `; document.querySelector("#stopped").click(); }`)
+			release()
+			expectOf(c, "#record", "/record 0 1 true", "/record 0 0 false")
+		})
 	})
 }

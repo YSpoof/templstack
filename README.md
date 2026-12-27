@@ -242,10 +242,10 @@ the generator, the race detector and the whole differential test.
   `docs/errorpage.md`, `docs/rules.md`, `docs/shardoptions.md`: middleware of
   a directory, and its code served behind it unless marked `publiccode`; the error page of a directory; redirects and headers by path; when a shard asks (debounce,
   polling, lazy loading).
-- `docs/layouts.md`, `docs/structure.md`, `docs/resources.md`,
+- `docs/layouts.md`, `docs/structure.md`, `docs/structurebodies.md`, `docs/resources.md`,
   `docs/pageviews.md`: layouts that stay on screen across navigations;
   `if`, `for` and `switch` rendered again in the browser, and the universal
-  rule; server data followed in the browser; page views, page modes and
+  rule; what their bodies may hold; server data followed in the browser; page views, page modes and
   navigations the browser renders (experimental).
 - `docs/migration.md`: moving an application to universal templates; its recipes, one per stop, are in
   `docs/migrationrecipes.md` and `docs/migrationforms.md`.

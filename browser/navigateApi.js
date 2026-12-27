@@ -157,22 +157,31 @@ export const installApi = (document, startPage, patterns, options) => {
     if (clicked === null) return;
     setTimeout(() => (clicked = null));
   });
-  // A link with data-templstack-replace: the browser's navigation would add
-  // an entry, so the driver starts its own, which replaces the current one.
-  // A link to the address of the entry a back or forward reached while
-  // another entry's page is still on screen: the browser's would replace
-  // that entry, so the driver starts its own, which adds one after it, as
-  // the History driver does. It decides on the window, in the bubble
-  // phase, after the handlers of the element and the document; a window
-  // listener registered after the runtime that cancels the click comes too
-  // late.
+  /**
+   * ownHistory returns the history kind of the navigation the driver starts
+   * for link itself, or null where the browser's own is right. A link with
+   * data-templstack-replace: the browser's would add an entry, the driver's
+   * replaces the current one. A link to the address of the entry a back or
+   * forward reached while another entry's page is still on screen: the
+   * browser's would replace that entry, the driver's adds one after it, as
+   * the History driver does.
+   */
+  const ownHistory = (link) => {
+    if (link.replace) return "replace";
+    return link.href === location.href && reachedUnshown() ? "push" : null;
+  };
+  // It decides on the window, in the bubble phase, after the handlers of the
+  // element and the document; a window listener registered after the runtime
+  // that cancels the click comes too late. A click whose propagation the
+  // page stops before is not heard here: its navigate event decides
+  // (restarted).
   window.addEventListener("click", (event) => {
     if (clicked?.event !== event || event.defaultPrevented) return;
     const { link } = clicked;
-    const reached = link.href === location.href && reachedUnshown();
-    if (!link.replace && !reached) return;
+    const history = ownHistory(link);
+    if (history === null) return;
     event.preventDefault();
-    start(link, link.replace ? "replace" : "push");
+    start(link, history);
     clicked = null;
   });
 
@@ -227,6 +236,31 @@ export const installApi = (document, startPage, patterns, options) => {
     return pages.follows(link) ? link : null;
   };
 
+  // Every navigate event counts that neither the page nor the driver
+  // cancelled, or cancelled too late (a listener after the runtime's), the
+  // ones left to the browser too: an aborted navigation tells by the count
+  // whether a newer one took its place.
+  let navigations = 0;
+  /** cancel cancels event, which then takes no one's place. */
+  const cancel = (event) => {
+    event.preventDefault();
+    navigations--;
+  };
+
+  /**
+   * restarted cancels event, the browser's own navigation to link, and starts
+   * the driver's in its place where the browser's has the wrong history kind
+   * (ownHistory), and reports whether it did. The driver's has its own
+   * navigate event, which asks the leave guard.
+   */
+  const restarted = (event, link) => {
+    const history = ownHistory(link);
+    if (history === null || history === event.navigationType) return false;
+    cancel(event); // before the driver's own, which counts
+    start(link, history);
+    return true;
+  };
+
   /**
    * fetchedTraversal reports whether event is a back or forward from a page
    * that shows a flash: also one to another fragment of its address is
@@ -235,7 +269,8 @@ export const installApi = (document, startPage, patterns, options) => {
   const fetchedTraversal = (event) => event.navigationType === "traverse" && pages.flashed();
 
   /**
-   * intercepted returns null for a navigation left to the browser, or
+   * intercepted returns null for a navigation left to the browser or
+   * started again as the driver's own (restarted), or
    * { link, noscroll } for one the driver shows in place, with the element
    * it follows (null for a traversal or go) and whether the destination
    * keeps the scroll position (data-templstack-noscroll).
@@ -249,8 +284,10 @@ export const installApi = (document, startPage, patterns, options) => {
     // A link to the shown URL arrives as replace, as in a normal load.
     if (event.navigationType !== "push" && event.navigationType !== "replace") return null;
     if (event.info === goInfo || event.info === redirectInfo) return { link: null, noscroll: false };
-    const link = event.info?.[ownInfo] ?? pageLink(event);
-    return link === null ? null : { link: link.element, noscroll: link.noscroll };
+    const own = event.info?.[ownInfo];
+    const link = own ?? pageLink(event);
+    if (link === null || (own === undefined && restarted(event, link))) return null;
+    return { link: link.element, noscroll: link.noscroll };
   };
 
   // backIfAny steps this frame's own history, where canGoBack looked;
@@ -286,11 +323,6 @@ export const installApi = (document, startPage, patterns, options) => {
     remember(ownEntries.has(key) ? ownEntries : appEntries, key, shownPage());
   });
 
-  // Every navigate event counts, the ones the driver leaves to the browser
-  // too: an aborted navigation tells by the count whether a newer one took
-  // its place.
-  let navigations = 0;
-
   /**
    * typedFirst makes the focused field's waiting write before a back or
    * forward (navigatePage.js typedFirst): its promise settles once the
@@ -303,6 +335,9 @@ export const installApi = (document, startPage, patterns, options) => {
   };
 
   navigation.addEventListener("navigate", (event) => {
+    // Cancelled by a navigate listener of the page: nothing is begun, and it
+    // does not count, since it takes no aborted navigation's place.
+    if (event.defaultPrevented) return;
     const number = ++navigations;
     // Back or forward to another document: the browser's, once the focused
     // field's waiting write was made; its effects run before the page goes.
@@ -339,7 +374,7 @@ export const installApi = (document, startPage, patterns, options) => {
     const asks = event.cancelable && event.info !== goInfo && event.info !== redirectInfo;
     if (leaves && traversal(event.destination) === "document") {
       if (asks && !pages.mayGo(destination, false, "document")) {
-        event.preventDefault();
+        cancel(event);
         return;
       }
       dropWrite();
@@ -380,7 +415,7 @@ export const installApi = (document, startPage, patterns, options) => {
     // Back and forward ask every guard now, the layouts' too: their answer
     // cannot wait for the destination (navigatePage.js mayGo).
     if (asks && !pages.mayGo(destination, false, event.navigationType === "traverse" ? "traverse" : "inPlace")) {
-      event.preventDefault();
+      cancel(event);
       return;
     }
     dropWrite();
@@ -546,11 +581,14 @@ export const installApi = (document, startPage, patterns, options) => {
         try {
           prepared = await pages.prepare(destination, event.signal);
         } catch (error) {
-          // A refused redirect destination cancels the navigation: the page
-          // stays.
           if (event.signal.aborted) stopped();
           else pages.end();
-          if (event.signal.aborted || error.refused) throw error;
+          // Stopped or refused before it committed: the page stays, unless
+          // a back or forward this one aborted had moved the address.
+          if (event.signal.aborted || error.refused) {
+            afterAbort(() => navigations === number && reachedUnshown() && pages.loadDocument(null));
+            throw error;
+          }
           console.warn("templstack: loading the page instead", error);
           // A new navigation from a script, which is not intercepted, ends
           // this one and loads the document.

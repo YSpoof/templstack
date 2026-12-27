@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createPages } from "../navigatePage.js";
 import { regionOf } from "../region.js";
+import { h, testBuild } from "./fakeDom.mjs";
 import { layout, log, settle, setup, text } from "./navigateRegionFake.mjs";
 
 // Scenario "Another visitor": the layouts of one visitor never stay for
@@ -127,3 +128,44 @@ test("a second navigation while the layouts' leave work holds the first asks the
   await settle();
   assert.deepEqual(s.window.confirmed, ["Leave the layout?"], "asked once");
 });
+
+// A link refused while a back is pending, under the History driver. The
+// page's own guard asks before the link starts: the back goes on and shows
+// its page. Limit: a layout's guard asks, and a redirect is refused, once the
+// link's answer is there, and the link has aborted the back by then: nothing
+// loads, and the address (the back's) and the page (the one left) stay apart.
+for (const [end, asked, shown] of [
+  ["the page's guard refuses lets the back show its page", ["Leave the page?"], "/a"],
+  ["a layout's guard refuses, limit: leaves the back's address over the page left", ["Leave the layout?"], "/b"],
+  ["is redirected to a refused destination, limit: leaves the back's address over the page left", [], "/b"],
+]) {
+  test(`history: a link followed during a pending back that ${end}`, async (t) => {
+    const own = asked[0] === "Leave the page?";
+    const guarded = h("form", { "data-ts-e2.4": `g leave ${JSON.stringify([["0:1", "b", true], "Leave the page?"])}` });
+    const extra = (path) => ({ region: own && path === "/b" ? [guarded] : [] });
+    let held = false;
+    const s = await setup(t, {
+      guard: asked[0] === "Leave the layout?",
+      extra,
+      answer: (path) => {
+        if (path === "/c" && asked.length === 0) return [204, "", "", "", { "X-Templstack-Redirect": "//evil.example" }];
+        return held && path === "/a" ? null : undefined;
+      },
+    });
+    s.click("to/b");
+    await settle();
+    held = true;
+    s.window.history.back();
+    await settle();
+    const back = s.requests.at(-1);
+    const seen = () => [new URL(s.window.location.href).pathname, s.doc.querySelector("h1").textContent];
+    assert.deepEqual([seen(), new URL(back.url).pathname], [["/a", "/b"], "/a"], "the back is pending");
+    s.window.answer = false;
+    s.click("to/c");
+    await settle();
+    assert.deepEqual([s.window.confirmed, back.aborted], [asked, !own]);
+    back.respond(200, "text/html", "/a", "", { "X-Templstack-Page": testBuild });
+    await settle();
+    assert.deepEqual([seen(), s.window.loads], [["/a", shown], []]);
+  });
+}

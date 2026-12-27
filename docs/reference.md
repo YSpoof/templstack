@@ -221,7 +221,7 @@ todo); N not universal; components marked //templstack:server: N`.
 Under a navigable page, one line per resource read its view evaluates
 itself: `note: the view reads R (at FILE:L:C): its whole result and every
 branch that depends on it reach the browser on a navigation`. The stops beyond a
-block's (`docs/structure.md`): `//templstack:server`; `a page function written
+block's (`docs/structurebodies.md`): `//templstack:server`; `a page function written
 in Go`; `parameter X has type T,
 whose UnmarshalText runs only on the server`; `parameter X is optional (*T):
 a view's optional parameter has type *string`; `parameter X has type T; a view

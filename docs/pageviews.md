@@ -15,7 +15,7 @@ served without views.
 - **The page check.** `templstack generate` judges every page. A page gets
   a view when it takes parameters of type `string`, `int`, `[]string` or
   `*string` (optional, `docs/routing.md`), carries no `//templstack:server` (`docs/routing.md`), and its body
-  follows the rules of a block (`docs/structure.md`, "What a body may
+  follows the rules of a block (`docs/structurebodies.md`, "What a body may
   hold") plus what the sections below add: state declared at page level
   (`State`, `LiveState`), blocks of its own, and reads of resources,
   procedures, streams, forms and shards (of any package: a package variable
