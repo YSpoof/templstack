@@ -80,7 +80,7 @@ structs of these.
 | --- | --- | --- |
 | `int` | a string: `"21"`, `"-9223372036854775808"` | digits with an optional `-`, no leading zeros, `"-0"` and `"+1"` refused; 64 bits |
 | `float64` | a string: `"1.5"`, `"-0"`, `"NaN"`, `"Infinity"` | as JavaScript's `String(n)` writes it: `"1e+21"`, never `"1.50"` or `"1e5"` |
-| `string` | a string | invalid UTF-8 becomes U+FFFD |
+| `string` | a string | valid UTF-8; the server refuses to send any other text ("Strings", below), and the browser sends a lone surrogate as U+FFFD |
 | `bool` | `true`, `false` | the one scalar that is a JSON value |
 | slice | an array: `["1","2"]`, `[]` | a nil slice is `[]`, so is an empty one; the decoder gives an empty, non-nil slice |
 | struct | an object: `{"Name":"Ann","Age":"30"}` | exactly its exported fields under their Go names, any order; a missing, unknown or repeated field is refused; file fields never travel |
@@ -171,15 +171,37 @@ again built with `GOAMD64=v3`, where an unwrapped `a*b + c` does fuse.
 ## Strings
 
 A string is valid UTF-8 in translated code: a constant that is not is
-refused, and the wire format writes an invalid sequence of a value as the
-replacement character U+FFFD, as JavaScript shows it. `len` counts UTF-8
-bytes, as in Go. Strings compare by code point, which is Go's byte order.
+refused by the generator. `len` counts UTF-8 bytes, as in Go. Strings compare
+by code point, which is Go's byte order.
 
-A string that is not valid UTF-8 reaches the browser with U+FFFD in place of
-each bad byte, while the server computes on the bytes: `len`,
-`strings.Index` and `==` on such a string give different results on the two
-sides. Validate text at the edge (`utf8.ValidString`,
-`strings.ToValidUTF8`) before it enters a page.
+A value the browser computes with may not hold text that is not valid UTF-8,
+in no field, element or optional value: the browser would read U+FFFD where
+the server has the bytes, and `len`, `==` and a row's key would differ between
+the two. The server refuses to send it, as it refuses a type outside the
+vocabulary, and the error names the place, never the text: `signal 0:
+value[3].Agent holds text that is not valid UTF-8: the browser would read
+another text; pass it through ui.ValidText where it enters`.
+
+| The value | The answer |
+| --- | --- |
+| a signal, a captured local, a shard's argument, a resource's result the browser follows, in a page | 500 with the error page, logged, `ui.OnError` told |
+| a value a marker captures, on a page marked `csr=false` | the same 500, though no browser code reads it, as for a type outside the vocabulary; a resource's result is shown |
+| any of these in a shard's answer; a procedure's result | 500, logged with the name |
+| a resource's result, from its endpoint or in a mutation's answer | that set fails with 500, logged; the others stand |
+| a value a stream sends | `send` returns the error, and the stream ends failed |
+| the message of `ui.Invalid`, the input of `ui.Again` | 500, logged with the form's name |
+| a text of `ui.ProblemText` | the English text stands, logged with the form's name |
+
+`ui.ValidText(s)` returns `s` with U+FFFD for what is not valid UTF-8, as the
+browser's decoder reads it. Call it where text of unknown origin enters the
+application: a row another program wrote, a request header
+(`ui.ValidText(r.UserAgent())`), a file name. What the browser itself sends
+(arguments, form fields) is checked already.
+
+Text that is only shown and never travels as a value, such as `{ agent }`
+that reads no state, needs none of this: both sides show U+FFFD. The detail
+of an event (`cx.Emit`, `ui.Emit`) and the message of `rx.ConfirmLeave` are read
+by the browser alone, and are sent with U+FFFD.
 
 ```go
 len(s) // 10 for "héllo😀" on both sides (coherence input, inputs_test.go)

@@ -449,7 +449,8 @@ func unrewritten(name, method, form string) string {
 // message what the page shows. Return several joined with errors.Join; the
 // first message of a field wins. A field that is no field path of the
 // input, such as a row field ("Items"), a row ("Items.1") or a row's field
-// without its index ("Items.Quantity"), is a 500, logged.
+// without its index ("Items.Quantity"), is a 500, logged; so is a message
+// that is not valid UTF-8 (ValidText).
 func Invalid(field, message string) error {
 	return &invalidError{field: field, message: message}
 }
@@ -469,8 +470,8 @@ func (e *invalidError) Error() string {
 // page without JavaScript adds or removes a row this way: the button
 // "Add" posts, the function appends a row to in and returns Again(in). The
 // page renders with f.Values giving in, its file fields cleared. Of several,
-// the first wins; one whose input is of another type than the form's is a
-// 500, logged. A redirect (cx.Redirect) wins over it. Answered to the
+// the first wins; one whose input is of another type than the form's, or
+// holds text that is not valid UTF-8 (ValidText), is a 500, logged. A redirect (cx.Redirect) wins over it. Answered to the
 // runtime alone, it is a 422 without errors, logged as a warning the first
 // time for each form: give such buttons formmethod="post", or handle them
 // in place.

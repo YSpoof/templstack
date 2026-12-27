@@ -137,15 +137,22 @@ func TestTableResources(t *testing.T) {
 // writes it) is carried as those bytes, the same entry as its value's.
 func TestTableResourceTyped(t *testing.T) {
 	value := []resourcePoint{{1, "a"}}
-	typed := TypedResult(reflect.ValueOf(value))
+	entryOf := func(read ResourceRead) string {
+		entry, err := resourceEntry(read)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(entry)
+	}
+	typed, _ := TypedResult(reflect.ValueOf(value))
 	read := ResourceRead{Name: "posts.list", Args: jsontext.Value(`["2"]`), Value: value}
-	want := string(resourceEntry(read))
+	want := entryOf(read)
 	read.Typed = append(jsontext.Value{}, typed...)
-	if got := string(resourceEntry(read)); got != want || got != `["posts.list",["2"],"[{X:i,Y:t}]",[{"X":"1","Y":"a"}]]` {
+	if got := entryOf(read); got != want || got != `["posts.list",["2"],"[{X:i,Y:t}]",[{"X":"1","Y":"a"}]]` {
 		t.Errorf("entry %s, want %s", got, want)
 	}
 	read.Value = []resourcePoint{{2, "b"}} // the bytes win
-	if got := string(resourceEntry(read)); got != want {
+	if got := entryOf(read); got != want {
 		t.Errorf("entry %s, want %s", got, want)
 	}
 }

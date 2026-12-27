@@ -206,7 +206,12 @@ form's above, 403, 404, 405, 413, 414, 415: a redirect destination refused for i
 414), a client that went away (a render that returns the context's
 error once the request's context is done is logged at debug level, and no
 error page is tried for it: nothing is answered, or 503 when a deadline
-passed, as for a resource; a stream's function that outlives its limit after
+passed or a middleware of the chain cancelled its own context while the client
+is still there, as for a resource and a stream before its first frame: the 503
+goes through the framework's writer, with the cookies a 5xx keeps and
+`Cache-Control: no-store` whatever the chain set, and a middleware's cancel is
+logged as a warning with the path (what the chain writes after it does not
+change the status); a stream's function that outlives its limit after
 the client left is logged at debug level too), a stream the server's
 shutdown ended (`["shutdown"]`, logged at debug level, also when its function
 outlives the grace), a panic in a middleware (net/http logs it).

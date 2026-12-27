@@ -292,7 +292,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of hints.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("c2c1c300", "[[(account) => account.error(\"Password\"), [\"F\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  o += \"<textarea\";\n  o += b.formField(c1, (\"Note\"), \"textarea\", \"\", ((hint) => hint.get())(c2), ((prefix) => prefix)(c3));\n  b.formBound(c1, (\"Note\"));\n  o += \">\";\n  o += b.esc(b.boundText());\n  o += \"</textarea> <input\";\n  o += b.formField(c1, ((\"Items\" + \".\" + $.itoa(0n) + \".\" + \"Qty\")), \"value\", \"\", (\"rowHint\"));\no += \">\";\n}\nreturn o;\n}, [\"sb\", \"F\", \"st\", \"t\"]]]")
+	templstackui.RegisterScript("c2c1c300", "[[(account) => account.error(\"Password\"), [\"F\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  o += \"<textarea\";\n  o += b.formField(c1, (\"Note\"), \"textarea\", \"\", ((hint) => hint.get())(c2), ((prefix) => prefix)(c3));\n  b.formBound(c1, (\"Note\"));\n  o += \">\";\n  o += b.esc(b.boundText());\n  o += \"</textarea> <input\";\n  o += b.formField(c1, ($.rowField(\"Items\", 0n, \"Qty\")), \"value\", \"\", (\"rowHint\"));\no += \">\";\n}\nreturn o;\n}, [\"sb\", \"F\", \"st\", \"t\"]]]")
 	templstackref.RegisterCaptures("c2c1c300", [][]string{{"F"}, {"sb", "F", "st", "t"}})
 }
 

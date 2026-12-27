@@ -58,8 +58,7 @@ func PageRegion(page templ.Component) templ.Component {
 			// A view navigation's frame: the region stays empty, its
 			// reads' results in the table (viewnav.go).
 			if reads, ok := ctx.Value(viewSlotKey{}).([]render.ResourceRead); ok {
-				keepReads(render.From(ctx), reads)
-				return nil
+				return keepReads(render.From(ctx), reads)
 			}
 			return page.Render(inner, w)
 		}); err != nil {

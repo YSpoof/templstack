@@ -110,12 +110,14 @@ message naming the procedure and the type.
 - **THEN** the program panics while starting, naming the procedure and `map[string]int`
 
 ### Requirement: Results are well-formed text
-A string in a procedure result that is not valid UTF-8 SHALL be sent with
-each invalid byte sequence replaced by U+FFFD, as in pages.
+A procedure result that holds a string that is not valid UTF-8 SHALL fail the
+call as a result that cannot be encoded: 500, logged and told to the error hook
+with kind `procedure` and the name. No text of the result SHALL be sent, logged
+or held by the error. `ui.ValidText` in the function makes such text valid.
 
 #### Scenario: Invalid bytes in a result
-- **WHEN** a procedure returns a string holding the byte `0xff`
-- **THEN** the handler receives U+FFFD in its place
+- **WHEN** a procedure returns a slice whose second element holds the byte `0xff` in its field `Name`
+- **THEN** the answer is 500, the hook is told once with kind `procedure` and an error naming `value[1].Name`, and neither holds the text (`ui` `TestInvalidTextFailsTheEndpoint`)
 
 ### Requirement: Status codes of the endpoint
 The call endpoint SHALL answer 404 for an unknown name, 405 with
@@ -567,8 +569,9 @@ When the client goes away, the request's context SHALL be cancelled and
 - **THEN** the next `send` returns an error
 
 ### Requirement: Redirects and panics in a stream
-Before the first frame a stream SHALL answer a redirect and a panic as a
-call does (204 with `X-Templstack-Redirect`, 500). After the first frame a
+Before the first frame a stream SHALL answer a panic as a call does (500),
+and, while the request's context is not done, a redirect as a call does
+(204 with `X-Templstack-Redirect`). After the first frame a
 redirect SHALL be refused and logged, and a panic logged; both SHALL end the
 stream with `["fail"]`. `cx.Emit` in a stream SHALL end it as failed, logged.
 
@@ -985,3 +988,42 @@ SHALL NOT run.
 #### Scenario: A forged value
 - **WHEN** the body holds `null` for a string field, `"true"` for an optional bool, `"1.5"` and `"9223372036854775808"` for an optional int, `true` for an optional string, the number `1.5` for an optional float, no value for an optional field, `[true]` or `"false"` for an optional bool alone
 - **THEN** each answers 400 and the function does not run (`ui` `TestCallOptionalForged`)
+
+### Requirement: A stream value that is not well-formed text
+`send` of a value that holds text that is not valid UTF-8 SHALL return the
+error and SHALL NOT write the value; the stream SHALL end as failed, logged and
+told to the error hook with kind `stream`. After a frame was written it SHALL
+end with `["fail"]`, on the live connection `["fail", ID]`. So SHALL a first
+value's, when the function returns the error: the answer is 200 holding
+`["fail"]` alone. The status told SHALL be 200; only a panic before the first
+frame is answered 500.
+
+#### Scenario: A value after a value
+- **WHEN** a stream, in its own answer and attached to the live connection, sends a valid value and then one whose `Name` is not UTF-8
+- **THEN** the first value arrives, the second is not written, the stream ends with `["fail"]` or `["fail", ID]`, and the hook is told with kind `stream` and status 200 and an error naming `value.Name` (`ui` `TestInvalidTextFailsTheEndpoint`)
+
+#### Scenario: The first value
+- **WHEN** a stream's first `send` gets text that is not valid UTF-8 and the function returns its error
+- **THEN** the answer is 200 with the one line `["fail"]`, and the hook is told once with kind `stream`, status 200 and an error naming `value` (`ui` `TestInvalidTextFailsTheEndpoint`)
+
+### Requirement: A stream whose context ended before its first frame
+A direct stream whose request's context is done before its first frame SHALL,
+once its function returned or outlived the grace, answer 503
+`503 service unavailable` through the framework's writer, with the cookies a 5xx answer carries and `Cache-Control: no-store`, while the client is there (a deadline passed, or a
+middleware of the chain cancelled the context it handed on), and SHALL write
+nothing when the client went away: the context the request arrived with at
+the framework's outermost handler was cancelled, also by a handler around it
+that cancels its own, or `http.Server.BaseContext`'s by the application.
+A middleware's cancel SHALL be warned and neither ended context told to the
+error hook, as for a page (`page-rendering`, "A page render that fails with
+its context ended"). This SHALL stand in place of a redirect, a status
+chosen with `cx.Fail` and an error the function returned; a panic is still a
+500. The stream's own limits do not end the request's context.
+
+#### Scenario: A chain that ends the context it hands on
+- **WHEN** a stream's middleware sets a cookie inside `ui.OncePerRequest` and hands the request on with a context it cancelled, or one whose deadline passed, the client still reading, and the stream sends nothing
+- **THEN** the answer is 503 `503 service unavailable`, carries the cookie and `Cache-Control: no-store` although the chain set `public, max-age=60`, and the cancel is warned once with the path, the deadline not (`ui` `TestChainEndsItsContextAnswered`: `cancelled/stream`, `deadline/stream`)
+
+#### Scenario: Behind such a chain, a client that went away
+- **WHEN** the client's context is cancelled and the stream's middleware cancels its own too
+- **THEN** nothing is written, no cookie either, and no cancel is warned (`ui` `TestChainEndsItsContextClientGone`: `stream`)

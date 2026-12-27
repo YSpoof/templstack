@@ -134,7 +134,9 @@ func NewResource3[A, B, C, T Value](name string, fn func(cx *Cx, a A, b B, c C) 
 // that holds text that is not UTF-8 (a query value such as %ff passed on)
 // ends the render with status 400 and a warning naming the resource and
 // the argument's position (not its value), without running the function,
-// as the endpoint refuses such text.
+// as the endpoint refuses such text. A result that holds such text fails a
+// consumer read as an error of the function does: pass text of unknown
+// origin through ValidText in the function.
 func (q Resource0[T]) Get(ctx context.Context) T {
 	return inline(ctx, q.name, nil, func(cx *Cx) (T, error) { return q.fn(cx) })
 }

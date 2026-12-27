@@ -6,6 +6,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"log/slog"
 	"reflect"
 	"slices"
 	"strings"
@@ -73,6 +74,8 @@ type table struct {
 	// entries written so, the last of signals.
 	held     []any
 	heldOnly int
+	// err is the first entry the table's end could not write (TableError).
+	err error
 	// code holds the names of the code modules the render's markers use
 	// (UseCode), sorted.
 	code []string
@@ -242,16 +245,35 @@ func (rc *Context) Hold(c any) {
 
 // writeHeld records the held signals no marker captured, with their values
 // now and their bindings. Their types travel: NextState refused any other
-// in a shard, Query takes scalars.
+// in a shard, Query takes scalars; text that is not valid UTF-8 fails the
+// table (TableError).
 func (t *table) writeHeld() {
 	before := len(t.signals)
 	for _, c := range t.held {
 		if id, value, ok := SignalOf(c); ok {
-			_, _ = t.recordSignal(id, func() (any, error) { return writer{}.bound(c, id, value) }, false)
+			_, err := t.recordSignal(id, func() (any, error) { return writer{}.bound(c, id, value) }, false)
+			t.fail(err)
 		}
 	}
 	t.heldOnly += len(t.signals) - before
 	t.held = nil
+}
+
+// fail keeps err, unless nil, as the table's error when it is the first.
+func (t *table) fail(err error) {
+	if t.err == nil {
+		t.err = err
+	}
+}
+
+// TableError returns the first failure of writing what no marker holds in
+// the table, a held signal's value, or nil: a render that sends its table
+// fails with it, once the table was written (SignalTable, ShownTable).
+func (rc *Context) TableError() error {
+	if rc == nil || rc.table == nil {
+		return nil
+	}
+	return rc.table.err
 }
 
 // recording returns the table the payloads of rc record into, or nil.
@@ -391,7 +413,10 @@ func RecordView(ctx context.Context, key string, captures []any) error {
 // PAYLOAD, its captures
 // as written inline; and the array of every read the page region made with
 // a value, consumer or not, [NAME, ARGS, TYPE, VALUE] as member r writes
-// one, in the order of the render's first reads. nil otherwise.
+// one, in the order of the render's first reads. nil otherwise, and, with a
+// warning, when one of them cannot travel (ErrNotUTF8): a page shows a
+// result the browser does not follow whatever text it holds, in development
+// too.
 func (rc *Context) viewMember() []jsontext.Value {
 	if !Dev || rc.table.view == nil {
 		return nil
@@ -411,7 +436,12 @@ func (rc *Context) viewMember() []jsontext.Value {
 		if len(reads) > 1 {
 			reads = append(reads, ',')
 		}
-		reads = append(reads, resourceEntry(read)...)
+		entry, err := resourceEntry(read)
+		if err != nil {
+			slog.Warn("ui: the browser's development check of the page's view is left out: the result of a resource the page reads cannot travel, so a navigation renders the page on the server", "resource", read.Name, "error", err)
+			return nil
+		}
+		reads = append(reads, entry...)
 	}
 	return []jsontext.Value{file, jsontext.Value(rc.table.view.payload), append(reads, ']')}
 }

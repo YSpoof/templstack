@@ -544,9 +544,9 @@ parameter has type *string`.
 
 ## Text that is not UTF-8
 
-A string that is not valid UTF-8 reaches the browser with U+FFFD for each bad
-byte, while the server computes on the bytes, so `len`, `strings.Index` and
-`==` differ between the two renders: validate text at the edge
+A resource whose result holds such text fails the navigation's read, and the
+page is rendered on the server instead, where a read the browser follows fails
+it (500): pass the text through `ui.ValidText` in the resource
 (`docs/values.md`, "Strings").
 
 ## What a later stage would add

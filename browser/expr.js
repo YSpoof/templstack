@@ -419,6 +419,16 @@ export const join = (parts, sep) => parts.join(sep);
 export const itoa = (n) => String(n);
 
 /**
+ * f.Name(rows, i, field) of a form: the name of a field of row i. An index
+ * outside 0 to 999 (the server's render.FormRows) panics as the server's
+ * Name does, without the form's name, which the expression does not hold.
+ */
+export const rowField = (rows, i, field) => {
+  if (i < 0n || i > 999n) throw new Panic(`ui: form: Name: row ${i} is outside 0 to 999`);
+  return `${rows}.${i}.${field}`;
+};
+
+/**
  * strconv.FormatBool: "true" or "false".
  */
 export const formatBool = (b) => String(b);

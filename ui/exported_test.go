@@ -171,6 +171,7 @@ var exported = []string{
 	"UploadLimit",
 	"UploadNeedsScript",
 	"UploadTooLarge",
+	"ValidText",
 	"Value",
 	"Vibrate",
 	"Worker",

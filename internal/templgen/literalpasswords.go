@@ -85,6 +85,19 @@ func (s *templateScope) text(x ast.Expr) (string, bool) {
 	return "", false
 }
 
+// targetName reports whether x, the path of a password input's f.Field, which
+// text guesses at, is a constant of the build target, there or where the
+// component is called: the reading of the calls withholds the form's values
+// and has the note, which names the constant (targetPath).
+func (s *templateScope) targetName(x ast.Expr) bool {
+	if up, arg := s.argument(x); up != nil {
+		_, given := s.sources(x)
+		return given && up.targetName(arg)
+	}
+	_, msg := s.r.targetPart(x)
+	return msg != ""
+}
+
 // texts returns the constants that x, an expression of the template, may be;
 // false when it may be anything else.
 func (s *templateScope) texts(x ast.Expr) ([]literalText, bool) {
@@ -128,9 +141,6 @@ func (r *rewriter) literalPasswords(call *ast.CallExpr, fn *types.Func) []passwo
 			}
 			return
 		}
-		if path == valuesWithheld {
-			s.r.noteWithheld(s.r.elementPlace(n), sel.X, fn)
-		}
 		p := passwordField{input: input, form: form, path: path, param: -1, literal: true}
 		if t := formInput(r.pkg.Info.TypeOf(sel.X)); !slices.Contains(fields, p) && literalNames(t, path) {
 			fields = append(fields, p)
@@ -146,8 +156,11 @@ func (r *rewriter) literalPasswords(call *ast.CallExpr, fn *types.Func) []passwo
 					for _, name := range in.passwordNames() {
 						add(s, n, name)
 					}
-					if in.unread() {
+					if unread := in.unread(); unread || in.target {
 						add(s, n, valuesWithheld)
+						if unread && named { // targetPath notes the other
+							s.r.noteWithheld(s.r.elementPlace(n), sel.X, fn)
+						}
 					}
 				}
 			case *parser.TemplElementExpression:
@@ -270,8 +283,12 @@ func (a *literalAttr) add(values []literalText, ok, conditional bool) {
 }
 
 // literalInput is what the attributes of an <input> say of its type and
-// name.
-type literalInput struct{ typ, name literalAttr }
+// name; target tells that f.Field gives a password input a name of the build
+// target, read as this build has it (targetName).
+type literalInput struct {
+	typ, name literalAttr
+	target    bool
+}
 
 // anything notes that a spread may write any attribute.
 func (in *literalInput) anything() {
@@ -399,6 +416,10 @@ func (src source) spread(in *literalInput, conditional bool) {
 		name, ok := s.text(call.Args[0])
 		if s.r.fields[call].kind == "password" && (ok || name == "") {
 			name, ok = "", true // registered as Field's, or a stop there (passwordsAt)
+		} else if s.r.fields[call].kind == "password" && !in.name.settled && s.targetName(call.Args[0]) {
+			in.name.add([]literalText{{name, true}}, true, conditional)
+			in.target = true
+			return
 		}
 		in.name.add([]literalText{{name, !ok}}, ok, conditional)
 	case rxCall(info, call) == "Join":

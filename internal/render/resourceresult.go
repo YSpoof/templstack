@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"reflect"
 	"strconv"
-	"unicode/utf8"
 )
 
 // Resources (add-resources): a template reads a resource, a server function
@@ -54,6 +53,8 @@ type ResourceRead struct {
 	// the page region made at least once (KeepResource, LookupResource),
 	// which member v carries.
 	consumed, outside, region bool
+	// entry is the read's table entry, written when it was consumed.
+	entry jsontext.Value
 }
 
 // consumerKey is the key of a context that WithConsumer marked.
@@ -72,13 +73,12 @@ func Consumer(ctx context.Context) bool {
 }
 
 // resourceMemo holds the reads of a render, in order of the first read of
-// each name and arguments; at indexes them by key, entries holds the table
-// entry of a read once written. A render runs in one goroutine: no lock.
+// each name and arguments; at indexes them by key. A render runs in one
+// goroutine: no lock.
 type resourceMemo struct {
-	reads   []ResourceRead
-	at      map[string]int
-	entries []jsontext.Value
-	gens    map[string]uint64 // the generation of each live resource (KeepLiveGen)
+	reads []ResourceRead
+	at    map[string]int
+	gens  map[string]uint64 // the generation of each live resource (KeepLiveGen)
 }
 
 // resourceKey is the memo key of a read of name with args: names hold no
@@ -88,64 +88,29 @@ func resourceKey(name string, args jsontext.Value) string { return name + "\n" +
 // EncodeArgs returns args encoded as a JSON array of encoded values, the
 // memo key's arguments and the ARGS of a table entry: what the browser sends
 // for the same values. It returns Descriptor's error for a value outside the
-// vocabulary, and ErrNotUTF8 for text that is not UTF-8 (validText). Every
-// key of the render's memo and of the endpoint is one of these, so two keys
-// are equal only for arguments that are equal as the wire carries them.
+// vocabulary, and ErrNotUTF8 for text that is not valid UTF-8, which the
+// endpoint refuses too. Every key of the render's memo and of the endpoint is
+// one of these, so two keys are equal only for arguments that are equal as
+// the wire carries them.
 func EncodeArgs(args []any) (jsontext.Value, error) {
 	out := jsontext.Value{'['}
 	for i, a := range args {
 		if a == nil {
 			return nil, errNull
 		}
-		v := reflect.ValueOf(a)
-		if _, err := Descriptor(v.Type()); err != nil {
-			return nil, err
+		value, err := EncodeValue(reflect.ValueOf(a))
+		if errors.Is(err, ErrNotUTF8) {
+			return nil, fmt.Errorf("argument %d: %w", i+1, err)
 		}
-		if !validText(v) {
-			return nil, fmt.Errorf("argument %d: %w", i+1, ErrNotUTF8)
+		if err != nil {
+			return nil, err
 		}
 		if i > 0 {
 			out = append(out, ',')
 		}
-		out = appendEncoded(out, v)
+		out = append(out, value...)
 	}
 	return append(out, ']'), nil
-}
-
-// ErrNotUTF8 is the error of EncodeArgs for an argument that holds text
-// that is not UTF-8: it would encode as U+FFFD, so two arguments would share
-// one key and the browser would read another argument than the function
-// ran with; the endpoint refuses such text too.
-var ErrNotUTF8 = errors.New("an argument holds text that is not UTF-8")
-
-// validText reports whether every string in v, whose type Descriptor
-// accepted, is UTF-8: v itself, a string of a named type too; what an
-// optional value points to; a slice's elements; and a struct's fields that
-// travel. A field that never travels (leftOut: a file, a stored file) is no
-// part of the arguments, so its text, a file's name as the visitor sent it,
-// is not read. No other kind holds text: Descriptor refuses an interface, a
-// map, an array, a slice of bytes and a pointer to anything but a scalar.
-func validText(v reflect.Value) bool {
-	switch v.Kind() {
-	case reflect.String:
-		return utf8.ValidString(v.String())
-	case reflect.Pointer:
-		return v.IsNil() || validText(v.Elem())
-	case reflect.Slice:
-		for i := range v.Len() {
-			if !validText(v.Index(i)) {
-				return false
-			}
-		}
-	case reflect.Struct:
-		t := v.Type()
-		for i := range v.NumField() {
-			if !leftOut(t.Field(i).Type) && !validText(v.Field(i)) {
-				return false
-			}
-		}
-	}
-	return true
 }
 
 // LookupResource returns the read of resource name with args in the render,
@@ -179,14 +144,25 @@ func (rc *Context) KeepResource(read ResourceRead) {
 }
 
 // ConsumeResource marks the read of resource name with args as a consumer
-// read, to be carried in the render's table; outside a recording table (a
-// render without one, a discarded fallback) it marks nothing.
-func (rc *Context) ConsumeResource(name string, args jsontext.Value) {
-	if i, ok := rc.resources.at[resourceKey(name, args)]; ok && rc.recording() != nil {
-		read := &rc.resources.reads[i]
-		read.consumed = true
-		read.outside = read.outside || rc.InFrame()
+// read and writes its table entry; outside a recording table (a render
+// without one, a discarded fallback) it marks nothing. It fails for a result
+// that holds text that is not valid UTF-8 (ErrNotUTF8), which is not marked.
+func (rc *Context) ConsumeResource(name string, args jsontext.Value) error {
+	i, ok := rc.resources.at[resourceKey(name, args)]
+	if !ok || rc.recording() == nil {
+		return nil
 	}
+	read := &rc.resources.reads[i]
+	if read.entry == nil && read.Stop == nil {
+		entry, err := resourceEntry(*read)
+		if err != nil {
+			return err
+		}
+		read.entry = entry
+	}
+	read.consumed = true
+	read.outside = read.outside || rc.InFrame()
+	return nil
 }
 
 // KeepLiveGen records gen, the generation of the live resource name for the
@@ -244,13 +220,13 @@ func resourceWire(name string, words []string) any {
 }
 
 // resourceEntries returns the table entries of the consumer reads, in
-// order, each written once; with layouts, only those made in the frame
+// order (ConsumeResource); with layouts, only those made in the frame
 // (FrameTable), a live resource's as [NAME, ARGS] on a render that names
 // its visitor: the browser keeps its value current (live.go).
 func (rc *Context) resourceEntries(layouts bool) []jsontext.Value {
 	m := &rc.resources
 	var out []jsontext.Value
-	for i, read := range m.reads {
+	for _, read := range m.reads {
 		if read.Stop != nil || !read.consumed || layouts && !read.outside {
 			continue
 		}
@@ -259,41 +235,38 @@ func (rc *Context) resourceEntries(layouts bool) []jsontext.Value {
 			out = append(out, append(append(append(entry, ','), read.Args...), ']'))
 			continue
 		}
-		for len(m.entries) <= i {
-			m.entries = append(m.entries, nil)
-		}
-		if m.entries[i] == nil {
-			m.entries[i] = resourceEntry(read)
-		}
-		out = append(out, m.entries[i])
+		out = append(out, read.entry)
 	}
 	return out
 }
 
 // resourceEntry writes [NAME, ARGS, TYPE, VALUE] of read, from read.Typed
 // when set. Its value's type passed Descriptor when the resource was
-// declared.
-func resourceEntry(read ResourceRead) jsontext.Value {
+// declared; text in it that is not valid UTF-8 is the error.
+func resourceEntry(read ResourceRead) (jsontext.Value, error) {
+	typed := read.Typed
+	if typed == nil {
+		var err error
+		if typed, err = TypedResult(reflect.ValueOf(read.Value)); err != nil {
+			return nil, err
+		}
+	}
 	out, _ := jsontext.AppendQuote(jsontext.Value{'['}, read.Name) // names are ASCII
 	out = append(append(append(out, ','), read.Args...), ',')
-	if read.Typed != nil {
-		return append(out, read.Typed[1:]...) // TYPE,VALUE]
-	}
-	return append(appendTyped(out, reflect.ValueOf(read.Value)), ']')
+	return append(out, typed[1:]...), nil // TYPE,VALUE]
 }
 
 // TypedResult returns [TYPE, VALUE] of v, a resource's result, as the
 // resource endpoint answers it: the same bytes as the end of its table
-// entry. v's type passed Descriptor when the resource was declared.
-func TypedResult(v reflect.Value) jsontext.Value {
-	return append(appendTyped(jsontext.Value{'['}, v), ']')
-}
-
-// appendTyped appends TYPE,VALUE of v to dst.
-func appendTyped(dst []byte, v reflect.Value) []byte {
-	d, value, _ := encodeTyped(v)
-	dst, _ = jsontext.AppendQuote(dst, d)
-	return append(append(dst, ','), value...)
+// entry. v's type passed Descriptor when the resource was declared; text in
+// v that is not valid UTF-8 is the error.
+func TypedResult(v reflect.Value) (jsontext.Value, error) {
+	d, value, err := encodeTyped(v)
+	if err != nil {
+		return nil, err
+	}
+	out, _ := jsontext.AppendQuote(jsontext.Value{'['}, d) // field names are valid UTF-8
+	return append(append(append(out, ','), value...), ']'), nil
 }
 
 // TableResult returns the TYPE and VALUE that the signal table of html with

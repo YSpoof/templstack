@@ -606,13 +606,12 @@ form.
 
 The file SHALL start with templ's header. A hand-written file of that name,
 without the header, where the generator writes one SHALL be refused, not
-overwritten; elsewhere it SHALL stay, and a generated one SHALL be removed.
-An empty file there, and one whose header line ends in CR LF, as a checkout
+overwritten; elsewhere it SHALL stay, and a generated or an empty one SHALL be
+removed. An empty file, and one whose header line ends in CR LF, as a checkout
 may leave it, SHALL count as generated: where the generator writes one it
 SHALL be written over, not refused, and a stale one with CR LF SHALL be
-removed.
-The file was named `templstack_forms_templ.go` before, a name templ's own
-command deletes as the output of a missing template: a run SHALL remove a
+removed. The file was named `templstack_forms_templ.go` before, a name templ's
+own command deletes as the output of a missing template: a run SHALL remove a
 file of the old name that starts with templ's header and has no template, in
 every package it walks, and SHALL read neither it nor a generated
 `forms_templstack.go` in its type checks, so one run moves an application to
@@ -640,7 +639,7 @@ the new name.
 
 #### Scenario: A hand-written forms_templstack.go
 - **WHEN** a package with forms holds a hand-written `forms_templstack.go`, another package without templates holds one, and a third holds a generated one
-- **THEN** the run refuses the first at `forms_templstack.go:1:1: the generator writes forms_templstack.go here, ...`, keeps the second and removes the third (`cmd/templstack` `TestFormsFileName`)
+- **THEN** the run refuses the first at `forms_templstack.go:1:1: the generator writes forms_templstack.go here, ...`, keeps the second and removes the third, as it removes an empty one in a package without forms (`cmd/templstack` `TestFormsFileName`)
 
 #### Scenario: A file checked out with CR LF, or left empty
 - **WHEN** the generated files of a tree, `forms_templstack.go` of a package among them, have their line breaks turned into CR LF, or are emptied, and the tree is generated again

@@ -3,8 +3,9 @@
 // fires, under the loop stop stale.js's goneStop keeps
 // (testdata/gonereloads.json); a hidden page waits until it is shown; a
 // page whose runtime started, a page without sessionStorage and an element
-// that is not the runtime's never reload. It runs in a context of its own
-// with a fake document, as the browser runs a classic script.
+// that is not the runtime's never reload; markup that shadows the document's
+// members changes none of it. It runs in a context of its own with a fake
+// document, as the browser runs a classic script.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -26,15 +27,34 @@ const listeners = (target) => {
 
 // run runs recover.js in a page whose next element after the script has
 // src; storage is the tab's sessionStorage (a Map), or null when it throws.
-const run = ({ src = `${dir}runtime.js`, storage = new Map(), now = 100000, hidden = false, started = false } = {}) => {
+// The document has its members where a browser's has them, on its
+// prototypes; named holds what elements of the markup shadow, by name: a
+// named element is a property of the document itself.
+const run = ({ src = `${dir}runtime.js`, storage = new Map(), now = 100000, hidden = false, started = false, named = {} } = {}) => {
   const runtime = listeners({ src });
-  const page = { reloads: 0, runtime, storage };
-  page.document = listeners({
-    currentScript: { src: `${dir}recover.js`, nextElementSibling: runtime },
-    documentElement: { hasAttribute: (name) => started && name === "data-templstack" },
-    visibilityState: hidden ? "hidden" : "visible",
-  });
-  const context = { document: page.document, location: { reload: () => page.reloads++ }, Date: { now: () => now }, URL };
+  const page = { reloads: 0, runtime, storage, hidden, events: listeners({}) };
+  class EventTarget {
+    addEventListener(...args) {
+      page.events.addEventListener(...args);
+    }
+    removeEventListener(...args) {
+      page.events.removeEventListener(...args);
+    }
+  }
+  class Document extends EventTarget {
+    get currentScript() {
+      return { src: `${dir}recover.js`, nextElementSibling: runtime };
+    }
+    get documentElement() {
+      return { hasAttribute: (name) => started && name === "data-templstack" };
+    }
+    get visibilityState() {
+      return page.hidden ? "hidden" : "visible";
+    }
+  }
+  const document = new Document();
+  for (const [name, value] of Object.entries(named)) Object.defineProperty(document, name, { value, configurable: true });
+  const context = { document, Document, location: { reload: () => page.reloads++ }, Date: { now: () => now }, URL };
   Object.defineProperty(context, "sessionStorage", {
     get() {
       if (storage === null) throw new Error("SecurityError");
@@ -69,12 +89,12 @@ test("a hidden page reloads when it is shown, once", () => {
   const page = run({ hidden: true });
   page.runtime.fire("error");
   assert.equal(page.reloads, 0, "no reload in the background");
-  page.document.fire("visibilitychange");
+  page.events.fire("visibilitychange");
   assert.equal(page.reloads, 0, "still hidden");
-  page.document.visibilityState = "visible";
-  page.document.fire("visibilitychange");
+  page.hidden = false;
+  page.events.fire("visibilitychange");
   assert.equal(page.reloads, 1);
-  assert.equal(page.document.count("visibilitychange"), 0, "the listener is gone");
+  assert.equal(page.events.count("visibilitychange"), 0, "the listener is gone");
 });
 
 test("a runtime that started does not reload", () => {
@@ -89,3 +109,19 @@ test("an element that is not the runtime's gets no listener", () => {
     assert.equal(run({ src }).runtime.count("error"), 0, src);
   }
 });
+
+// The members recover.js reads of the document, each shadowed by an element
+// of the markup (<img name="currentScript">): the document's named elements
+// override every member of its prototypes.
+for (const name of ["currentScript", "documentElement", "visibilityState", "addEventListener", "removeEventListener"]) {
+  const element = { hasAttribute: () => true }; // an <img name=... data-templstack>
+  test(`an element named ${name} hides nothing from the recovery`, () => {
+    const page = run({ hidden: true, named: { [name]: element } });
+    page.runtime.fire("error");
+    assert.equal(page.reloads, 0, "no reload in the background");
+    page.hidden = false;
+    page.events.fire("visibilitychange");
+    assert.equal(page.reloads, 1);
+    assert.equal(page.events.count("visibilitychange"), 0, "the listener is gone");
+  });
+}

@@ -34,8 +34,8 @@ it, and so is a `State` whose initial value comes from the request (a query
 value, a path parameter, a header) once a marker captures it or a shard
 makes it; a test that searches the whole response body for a query value
 finds it there. It cannot break out: the table is JSON (`encoding/json/v2`,
-which escapes `"`, `\` and the control characters U+0000 to U+001F, and
-writes invalid UTF-8 as U+FFFD) inside one comment `<!--ts= ...-->`, and
+which escapes `"`, `\` and the control characters U+0000 to U+001F; a value
+with invalid UTF-8 fails the render, `docs/values.md`) inside one comment `<!--ts= ...-->`, and
 `render.CommentEscaper` then writes every `-`, `<`, `>` and `&` as `\u002d`,
 `\u003c`, `\u003e` and `\u0026`, so no `-->`, `--!>`, `<!--` or `</script>`
 can occur in it; U+2028 and U+2029 stay as they are, harmless in a comment

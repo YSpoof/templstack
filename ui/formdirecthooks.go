@@ -144,7 +144,15 @@ func (h *hookRequest) bad() { badRequest(h.rw) }
 // refuse answers 422 with the field error p of field, worded for the
 // request: the browser shows it at the field and uploads nothing.
 func (h *hookRequest) refuse(field string, p render.Problem) {
-	writeFieldErrors(h.rw, map[string]string{field: wordProblem(h.cx, field, p, http.StatusUnprocessableEntity)}, nil)
+	h.invalid(map[string]string{field: wordProblem(h.cx, field, p, http.StatusUnprocessableEntity)})
+}
+
+// invalid answers 422 with the field errors errs, or 500, logged, for one
+// that cannot travel.
+func (h *hookRequest) invalid(errs map[string]string) {
+	if err := writeFieldErrors(h.rw, errs, nil); err != nil {
+		h.failed(err)
+	}
 }
 
 // failed answers 500 for err, logged with the form's name and the hook.
@@ -190,7 +198,7 @@ func (h *hookRequest) run(fn func() error) bool {
 		return true
 	default:
 		if errs, again, ok := fieldErrors(err, h.f); ok && !again.IsValid() {
-			writeFieldErrors(h.rw, errs, nil)
+			h.invalid(errs)
 			return false
 		}
 	}

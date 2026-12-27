@@ -270,12 +270,16 @@ func answerFrame(rw http.ResponseWriter, r *http.Request, page func(r *http.Requ
 // keepReads records reads in the render rc, inside its page region, as
 // the region's reads would: each a consumer's, carried in member r of the
 // table and left out of the frame's (render.FrameTable); one the layouts
-// made before keeps their result.
-func keepReads(rc *render.Context, reads []render.ResourceRead) {
+// made before keeps their result, which fails the render when it cannot
+// travel (render.Context.ConsumeResource).
+func keepReads(rc *render.Context, reads []render.ResourceRead) error {
 	for _, read := range reads {
 		if _, ok := rc.LookupResource(read.Name, read.Args); !ok {
 			rc.KeepResource(read)
 		}
-		rc.ConsumeResource(read.Name, read.Args)
+		if err := rc.ConsumeResource(read.Name, read.Args); err != nil {
+			return resourceError(read.Name, err)
+		}
 	}
+	return nil
 }

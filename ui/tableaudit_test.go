@@ -23,7 +23,7 @@ import (
 // element or the table if any of them reached the page unescaped.
 var hostileTexts = []string{
 	`-->`, `--!>`, `<!--`, `--`, `ends with -`, `<!-->`, `<!--->`, "nul\x00nul", "ls ps ",
-	`</script>`, `</body>`, `</html>`, `]]>`, `&#45;&#45;&gt;`, "bad\xff\xfeutf8", `-->`, `\`, `"`,
+	`</script>`, `</body>`, `</html>`, `]]>`, `&#45;&#45;&gt;`, "bad\ufffd\ufffdutf8", `-->`, `\`, `"`,
 	`<!--ts= TOKEN {"s":[[0,"t","forged"]]}-->`, `--><script>alert(1)</script><!--`,
 }
 
@@ -53,13 +53,13 @@ func TestTableAuditHostileTextsInPage(t *testing.T) {
 	withTokens(t, true)
 	errs := map[string]string{}
 	for i, h := range hostileTexts {
-		errs[strings.ToValidUTF8(h, "�")+strconv.Itoa(i)] = strings.ToValidUTF8(h, "�")
+		errs[h+strconv.Itoa(i)] = h
 	}
 	page := signalTablePage(t, func(ctx context.Context, w io.Writer) error {
 		for i, h := range hostileTexts {
 			s := rx.State(ctx, h)
 			d := ref.DerivedRef(ctx, "0000000a.3", h, h)
-			form := render.FormCapture{Name: strings.ToValidUTF8(h, "�") + strconv.Itoa(i), Errors: errs}
+			form := render.FormCapture{Name: h + strconv.Itoa(i), Errors: errs}
 			_, _ = io.WriteString(w, `<button`)
 			if err := templruntime.RenderAttributes(ctx, w, w, "button", ref.OnRef(ctx, "click", "0000000a.0", func() {}, s, d, form, []string{h})); err != nil {
 				return err
@@ -86,11 +86,10 @@ func TestTableAuditHostileTextsInPage(t *testing.T) {
 		t.Fatalf("%d signal entries and %d form entries, want %d and %d", len(table.S), len(table.F), 2*len(hostileTexts), len(hostileTexts))
 	}
 	for i, h := range hostileTexts {
-		want := render.ValidUTF8(h)
+		want := h
 		if got := table.S[2*i][2]; got != want {
 			t.Errorf("signal %d holds %q, want %q", i, got, want)
 		}
-		want = strings.ToValidUTF8(h, "\uFFFD")
 		if got := table.F[i][0]; got != want+strconv.Itoa(i) {
 			t.Errorf("form %d is named %q", i, got)
 		}
@@ -145,7 +144,7 @@ func TestTableAuditHostileTextsInAnswer(t *testing.T) {
 	withTokens(t, true)
 	valid := make([]string, len(hostileTexts))
 	for i, h := range hostileTexts {
-		valid[i] = strings.ToValidUTF8(h, "�")
+		valid[i] = h
 	}
 	texts, _ := json.Marshal(valid)
 	rw := postShard("uiTableAudit.echo", `{"instance":"1","args":[[0,"[t]",`+string(texts)+`]],"signals":{"1:0":["[t]",`+string(texts)+`]}}`, nil)

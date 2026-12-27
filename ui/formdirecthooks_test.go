@@ -181,6 +181,7 @@ func TestDirectBegin(t *testing.T) {
 		"a panic":         {func(*Cx, FileInfo) (Parts, error) { panic("boom") }, 500, ""},
 		"an error":        {func(*Cx, FileInfo) (Parts, error) { return Parts{}, errors.New("store down") }, 500, ""},
 		"Again":           {func(*Cx, FileInfo) (Parts, error) { return Parts{}, Again(directInput{}) }, 500, ""},
+		"Invalid text":    {func(*Cx, FileInfo) (Parts, error) { return Parts{}, Invalid("Cover", "bad\xff") }, 500, "500 internal server error\n"},
 		"Invalid unknown": {func(*Cx, FileInfo) (Parts, error) { return Parts{}, Invalid("Nope", "x") }, 500, ""},
 		"cx.Redirect":     {func(cx *Cx, f FileInfo) (Parts, error) { cx.Redirect("/x"); return defaultBegin(cx, f) }, 500, ""},
 		"cx.Emit":         {func(cx *Cx, f FileInfo) (Parts, error) { cx.Emit("app:x", ""); return defaultBegin(cx, f) }, 500, ""},
@@ -192,7 +193,8 @@ func TestDirectBegin(t *testing.T) {
 			t.Errorf("%s: %d %s", name, rw.Code, rw.Body)
 		}
 	}
-	if !strings.Contains(logged.String(), "direct upload begin: store down") || !strings.Contains(logged.String(), "boom") {
+	if !strings.Contains(logged.String(), "direct upload begin: store down") || !strings.Contains(logged.String(), "boom") ||
+		!strings.Contains(logged.String(), `direct upload begin: the error of field \"Cover\" holds text that is not valid UTF-8`) {
 		t.Errorf("the failures are not logged:\n%s", logged)
 	}
 }

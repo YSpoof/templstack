@@ -50,8 +50,9 @@ func newResourceHandlerWith(protection *http.CrossOriginProtection) http.Handler
 // chose (cx.Fail) or a failure (500, logged), so one set's failure leaves
 // the others' results. A redirect (cx.Redirect) ends the request: the sets
 // after it do not run and the answer is the redirect answer; so does a
-// deadline of the request's context that passed (a middleware's timeout),
-// answered 503, and a client that went away, answered nothing.
+// deadline of the request's context that passed (a middleware's timeout) or
+// a middleware's cancel of it, answered 503, and a client that went away,
+// answered nothing.
 func serveResource(rw http.ResponseWriter, r *http.Request, protection *http.CrossOriginProtection) {
 	// A result belongs to one visitor; no cache may answer another with it.
 	rw.Header().Set("Cache-Control", "no-store")
@@ -198,34 +199,37 @@ func setKey(args []reflect.Value) (string, error) {
 // one (the zero Value for the others): the loop of a resource request and
 // of each resource of a page data request (pagedata.go). A run that ends
 // the request answers rw itself and reports ended: a redirect, a deadline
-// that passed (503) or a client that went away (nothing).
+// that passed or a middleware's cancel (503), or a client that went away
+// (nothing).
 func readItems(rw http.ResponseWriter, r *http.Request, reads []resourceRead) (items [][]byte, values []reflect.Value, ended bool) {
 	for _, read := range reads {
 		name := read.name
 		cx := resourceCx(r.Context(), r, name)
 		value, err := runResource(cx, func(cx *Cx) (reflect.Value, error) { return callResource(read.p, cx, read.args) })
 		// Checked after each set, the last one too, before its outcome is
-		// written: a deadline of the server's (a middleware's
-		// timeout) with the client still there is answered 503, as
-		// http.TimeoutHandler does; a client that went away reads nothing.
-		if ctxErr := r.Context().Err(); ctxErr != nil {
+		// written (answerContextDone).
+		if r.Context().Err() != nil {
 			// A failure of the function's own (a panic, an error that is
 			// not the context's) is logged and told all the same, as a
 			// procedure's is; the context's own error is not (logFailure).
 			if _, chosen := errors.AsType[failStatus](err); err != nil && !chosen {
 				resourceEndpoint.logFailed(r, name, err)
 			}
-			answerContextDone(rw, ctxErr)
+			answerContextDone(rw, r)
 			return nil, nil, true
 		}
 		if err == nil && cx.redirected {
 			answerEndpointRedirect(rw, r, cx.redirect, resourceEndpoint, name)
 			return nil, nil, true
 		}
-		items = append(items, resourceItem(r, name, value, err))
-		if err != nil {
-			value = reflect.Value{}
+		var item jsontext.Value
+		if err == nil {
+			item, err = render.TypedResult(value)
 		}
+		if err != nil {
+			item, value = failedItem(r, name, err), reflect.Value{}
+		}
+		items = append(items, item)
 		values = append(values, value)
 	}
 	return items, values, false
@@ -285,17 +289,14 @@ func callResource(p *proc, cx *Cx, args []reflect.Value) (reflect.Value, error) 
 	return out[0], err
 }
 
-// resourceItem returns the answer item of one set of the resource name of
-// the request r, whose run gave value or err: [TYPE, VALUE], [STATUS] for
-// a chosen status, or [500] for a failure, logged.
-func resourceItem(r *http.Request, name string, value reflect.Value, err error) []byte {
-	status, chosen := errors.AsType[failStatus](err)
-	switch {
-	case chosen:
+// failedItem returns the answer item of one set of the resource name of the
+// request r, whose run gave err or a result that cannot travel: [STATUS]
+// for a chosen status, or [500] for a failure, logged. The item of one that
+// gave a result is [TYPE, VALUE] (render.TypedResult).
+func failedItem(r *http.Request, name string, err error) []byte {
+	if status, chosen := errors.AsType[failStatus](err); chosen {
 		return []byte("[" + strconv.Itoa(int(status)) + "]")
-	case err != nil:
-		resourceEndpoint.logFailed(r, name, err)
-		return []byte("[500]")
 	}
-	return render.TypedResult(value)
+	resourceEndpoint.logFailed(r, name, err)
+	return []byte("[500]")
 }

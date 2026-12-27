@@ -530,5 +530,8 @@ func (sh *shard) render(r *http.Request, rc *render.Context, name string, in sha
 	}
 	// The answer ends with its signal table, which the digest covers.
 	buf.WriteString(rc.SignalTable())
+	if err := rc.TableError(); err != nil {
+		return nil, "", render.Outcome{}, err
+	}
 	return buf.Bytes(), token, render.Outcome{}, nil
 }

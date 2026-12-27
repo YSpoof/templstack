@@ -123,6 +123,7 @@ A failure ends the render at any depth, as `ui.Fail` or `ui.Redirect`:
 | `cx.Redirect(to)` | 303, as `@ui.Redirect(to)` |
 | `cx.Fail(404)` | 404 with the nearest error page, not logged; without one, `404 page not found`, as a path that names no page |
 | returns an error, panics, `cx.Fail(200)` | 500 with the error page, logged with the resource's name |
+| returns text that is not valid UTF-8, to a read the browser follows | the same; `ui.ValidText` in the function makes it valid (`docs/values.md`, "Strings") |
 | does not run: an argument holds text that is not valid UTF-8 (a query value such as `%FF` passed on), in a string, behind an optional value, in a slice's element or in a struct's field, but for a file field, which never travels | 400, as its endpoint answers; a warning in the log names the resource |
 | a resource of a guarded package, on a page whose request did not run that middleware | 500, logged: read it on a page behind that middleware |
 

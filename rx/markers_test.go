@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -426,15 +427,21 @@ func TestBindingErrors(t *testing.T) {
 	}
 }
 
-// A string that is not valid UTF-8 is written with U+FFFD, as the browser
-// would show its bytes: one for each maximal prefix of a valid sequence.
+// Text that is only shown and is not valid UTF-8 is written with U+FFFD, as
+// the browser would show its bytes: one for each maximal prefix of a valid
+// sequence. A signal or a captured value that holds such text is refused.
 func TestInvalidUTF8(t *testing.T) {
 	ctx := ui.NewContext(context.Background())
 	s := rx.State(ctx, "a\xc3|\xe2\x82|\xff\xfe|\xed\xa0\x80|\xf0\x9f\x98")
 	const want = "a\ufffd|\ufffd|\ufffd\ufffd|\ufffd\ufffd\ufffd|\ufffd"
-	got := render(t, ctx, ref.TextRef("0000000a.7", s.Get(), s, "\xff"))
-	if w := textMarker("0000000a.7", `[[0,"t","`+want+`"],"`+"\ufffd"+`"]`, want); got != w {
+	got := render(t, ctx, ref.TextRef("0000000a.7", s.Get(), "x"))
+	if w := textMarker("0000000a.7", `["x"]`, want); got != w {
 		t.Errorf("got  %q\nwant %q", got, w)
+	}
+	for _, capture := range []any{s, "\xff"} {
+		if err := ref.TextRef("0000000a.7", "", capture).Render(ctx, io.Discard); !errors.Is(err, internalrender.ErrNotUTF8) {
+			t.Errorf("a capture that is not valid UTF-8: %v", err)
+		}
 	}
 	if got := attrsIn(t, ctx, ref.StaticAttr("title", s.Get())); got != ` title="`+want+`"` {
 		t.Errorf("attribute %q", got)

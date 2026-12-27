@@ -60,7 +60,6 @@ var (
 	callPanic    = NewProc0("uiCallTest.panic", func(cx *Cx) int { panic("secret detail") })
 	callAbort    = NewProc0("uiCallTest.abort", func(cx *Cx) int { panic(http.ErrAbortHandler) })
 	callSecret   = NewProc1("uiCallTest.secret", func(cx *Cx, n int) int { panic("boom") })
-	callBadText  = NewProc0("uiCallTest.badText", func(cx *Cx) string { return "\xff" })
 
 	// What uiCallTest.context saw of its context.
 	contextRequest *http.Request
@@ -217,14 +216,6 @@ func TestCallPanic(t *testing.T) {
 		if !strings.Contains(log.String(), want) {
 			t.Errorf("log does not hold %q: %s", want, log)
 		}
-	}
-}
-
-// The codec writes a result string that is not valid UTF-8 with U+FFFD in
-// place of the invalid bytes.
-func TestCallResultInvalidUTF8(t *testing.T) {
-	if rw := postCall("uiCallTest.badText", `[]`, nil); rw.Code != http.StatusOK || rw.Body.String() != "[\"t\",\"\uFFFD\"]" {
-		t.Errorf("%d %q, want 200 with U+FFFD", rw.Code, rw.Body)
 	}
 }
 

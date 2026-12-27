@@ -34,10 +34,10 @@ func (t *translator) formCall(c *ast.CallExpr, sel *ast.SelectorExpr) (string, b
 		}
 		return t.procReceiver(sel.X) + "." + strings.ToLower(method) + "()", true
 	case "Name":
-		// The name the server's Name gives, which checks it there: the
-		// generator checks its constant parts, the render of the same
-		// expression on the server the rest.
-		return "(" + t.expr(c.Args[0]) + ` + "." + $.itoa(` + t.expr(c.Args[1]) + `) + "." + ` + t.expr(c.Args[2]) + ")", true
+		// The name the server's Name gives, or its panic for a row's index
+		// out of bounds. Whether the path names a row's field, the
+		// generator checks for constant parts, else the server alone.
+		return "$.rowField(" + t.args(c.Args) + ")", true
 	case "Values":
 		return t.formValues(c, sel), true
 	case "Attrs":

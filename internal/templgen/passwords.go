@@ -162,6 +162,7 @@ func (r *rewriter) passwordsAt(call *ast.CallExpr, fn *types.Func, open map[*typ
 		form := ast.Unparen(call.Fun).(*ast.SelectorExpr).X
 		if p.input, p.form, ok = r.passwordInput(fn, form); ok {
 			p.path, p.param, pathOK = r.passwordPath(fn, call.Args[0], form)
+			fields = r.targetPath(fields, p, call.Args[0])
 		}
 		return r.passwordFollowed(fields, p, ok, pathOK, call)
 	}
@@ -192,6 +193,9 @@ func (r *rewriter) passwordsAt(call *ast.CallExpr, fn *types.Func, open map[*typ
 			pathOK = false
 		case e.param >= 0:
 			p.path, p.param, pathOK = r.passwordPath(fn, call.Args[e.param], form)
+			if ok {
+				fields = r.targetPath(fields, p, call.Args[e.param])
+			}
 		}
 		var s string
 		if fields, s = r.passwordFollowed(fields, p, ok, pathOK, call); s != "" {
@@ -264,6 +268,46 @@ func (r *rewriter) passwordPath(fn *types.Func, arg, form ast.Expr) (field strin
 	param = paramIndex(r.pkg.Info, fn, arg)
 	return "", param, param >= 0
 }
+
+// targetPath returns fields with the values of the input type of p withheld,
+// with a note, when arg, the constant path of p, a password input, depends on
+// the build target: the registration holds the path of the machine that
+// generates, so a server of another target would not know its own field as a
+// password's. literalPasswords does so for an input it finds in its form;
+// this one may stand outside, as in a component the form is passed to.
+func (r *rewriter) targetPath(fields []passwordField, p passwordField, arg ast.Expr) []passwordField {
+	at, msg := r.targetPart(arg)
+	if msg == "" {
+		return fields
+	}
+	r.note(r.f.errorAt(r.pkg.Fset.Position(at.Pos()), pathOfTarget+msg+valuesOfTarget))
+	return append(fields, passwordField{input: p.input, form: p.form, path: valuesWithheld, param: -1, literal: true})
+}
+
+// targetPart returns the part of arg, the path of a field, that is a constant
+// of the build target, arg itself or one of f.Name's, and the message about
+// it, or "".
+func (r *rewriter) targetPart(arg ast.Expr) (at ast.Expr, msg string) {
+	parts := []ast.Expr{arg}
+	if _, ok := r.namePath(arg); ok {
+		args := ast.Unparen(arg).(*ast.CallExpr).Args
+		parts = []ast.Expr{args[0], args[2]} // not the index of the row
+	}
+	for _, x := range parts {
+		if msg := r.targetConstantOnly(declSite{r.pkg.Info, r.pkg.Files}, x, "a constant"); msg != "" {
+			return x, msg
+		}
+	}
+	return nil, ""
+}
+
+// pathOfTarget starts the note of targetPath, before the message about the
+// constant, and valuesOfTarget ends it: f.Values withholds by the registered
+// path alone, on the server too, where a template may write what it gives.
+const (
+	pathOfTarget   = "after a failed submission the browser shows the form's initial values, not what was typed, wherever it renders them itself on the 422 page: no form of this input type sends its values with that page, since this path of a password input may name another field on the server: "
+	valuesOfTarget = "; f.Values on the server may still give the password on another target: name the field in ui.Sensitive, with a constant that is the same on every target"
+)
 
 // typeKey returns the key of a form's input type t, by which the generator
 // follows it from package to package: import path, dot, name, "main" for

@@ -48,6 +48,8 @@ var (
 			cx.Fail(http.StatusOK)
 		case "error":
 			return "", errors.New("store down")
+		case "bad text":
+			return "secret\xff", nil
 		case "panic":
 			panic("secret resource panic")
 		case "fail then redirect":

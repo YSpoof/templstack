@@ -1,11 +1,13 @@
 package handlertest_test
 
 import (
-	"net/http/httptest"
+	"slices"
+	"strings"
 	"testing"
+	"time"
+	"unicode/utf8"
 
 	"github.com/yspoof/templstack/internal/routes/testdata/golden/basic"
-	"github.com/yspoof/templstack/internal/routes/testdata/golden/linked"
 	"github.com/yspoof/templstack/internal/routes/testdata/golden/linked/links"
 	"github.com/yspoof/templstack/internal/routes/testdata/golden/rootparam"
 	"github.com/yspoof/templstack/internal/routes/testdata/golden/tails"
@@ -43,17 +45,75 @@ func TestInvalidUTF8NamesNoPage(t *testing.T) {
 	serve(t, rootparam.Handler(), []exchange{{"GET", "/%C3%A9", 200, "rootparam.Post é"}})
 }
 
-// TestLinkOfInvalidUTF8: a link escapes the application's own value byte by
-// byte, valid UTF-8 or not; the address of one that is not names no page.
+// TestLinkOfInvalidUTF8: a link panics on a string, optional or rest value
+// that is not valid UTF-8, which its page refuses, and its companion reports
+// it; valid text beyond ASCII, U+FFFD itself too, is linked.
 func TestLinkOfInvalidUTF8(t *testing.T) {
-	bad := "\xff"
-	link := string(links.Docs(&bad))
-	if link != "/docs/%FF" {
-		t.Errorf("link %q, want /docs/%%FF", link)
+	bad, good := "a\xffb", "é\ufffd"
+	for _, c := range []struct {
+		what, message string
+		link          func(v string) string
+		ok            func(v string) bool
+	}{
+		{"string", `UsersUserLikes: parameter user is "a%FFb" (escaped), which names no page: `,
+			func(v string) string { return string(links.UsersUserLikes(v)) }, func(v string) bool { _, ok := links.UsersUserLikesOK(v); return ok }},
+		{"optional", `Docs: parameter lang is "a%FFb" (escaped), which names no page: `,
+			func(v string) string { return string(links.Docs(&v)) }, func(v string) bool { _, ok := links.DocsOK(&v); return ok }},
+		{"rest", `Files: parameter path is "a%FFb" (escaped), which names no page: `,
+			func(v string) string { return string(links.Files("x", v)) }, func(v string) bool { _, ok := links.FilesOK("x", v); return ok }},
+	} {
+		func() {
+			defer func() {
+				want := c.message + "a value may not be empty, . or .., hold /, \\ or a NUL byte, or be text that is not valid UTF-8"
+				if got := recover(); got != want {
+					t.Errorf("%s: panic %v, want %s", c.what, got, want)
+				}
+			}()
+			t.Errorf("%s: linked as %s", c.what, c.link(bad))
+		}()
+		if both := good + bad; c.ok(bad) || c.ok(both) || !c.ok(good) {
+			t.Errorf("%s: the companion reports %v for bytes, %v for text", c.what, c.ok(bad), c.ok(good))
+		}
+		if got := c.link(good); !strings.Contains(got, "%C3%A9%EF%BF%BD") {
+			t.Errorf("%s: %s", c.what, got)
+		}
 	}
-	rec := httptest.NewRecorder()
-	linked.Handler().ServeHTTP(rec, httptest.NewRequest("GET", link, nil))
-	if rec.Code != 404 {
-		t.Errorf("GET %s: %d, want 404", link, rec.Code)
+}
+
+// TestLinkOfLongText: a link reads its value in time linear in it, since a
+// value a visitor chose is checked with the companion before it is stored:
+// text, text full of U+FFFD, and text whose last byte is not valid UTF-8.
+func TestLinkOfLongText(t *testing.T) {
+	for what, v := range map[string]string{
+		"text":            strings.Repeat("a", 1<<20),
+		"U+FFFD":          strings.Repeat("\ufffd", 1<<18),
+		"a bad last byte": strings.Repeat("a", 1<<20) + "\xff",
+	} {
+		start := time.Now()
+		_, ok := links.UsersUserLikesOK(v)
+		if took := time.Since(start); took > 2*time.Second {
+			t.Errorf("%s: linked in %v", what, took)
+		}
+		if ok != utf8.ValidString(v) {
+			t.Errorf("%s: the companion reports %v", what, ok)
+		}
+	}
+}
+
+// TestLinkOfManySegments: a rest value is linked in time linear in its
+// segments too, a value split from a visitor's text; none gives "".
+func TestLinkOfManySegments(t *testing.T) {
+	const n = 500_000
+	many := slices.Repeat([]string{"a"}, n)
+	start := time.Now()
+	got, ok := links.FilesOK(many...)
+	if took := time.Since(start); took > 2*time.Second {
+		t.Errorf("linked in %v", took)
+	}
+	if want := "/files" + strings.Repeat("/a", n); !ok || string(got) != want {
+		t.Errorf("%d bytes, %v, want %d", len(got), ok, len(want))
+	}
+	if got := links.Files(); got != "/files" {
+		t.Errorf("no segment: %s", got)
 	}
 }

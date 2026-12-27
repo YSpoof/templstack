@@ -39,7 +39,7 @@ func inline[T any](ctx context.Context, name string, args []any, call func(cx *C
 		// The visitor's text, as the endpoint's 400: a chosen status. Text
 		// of the server's own would answer every visitor so: the author
 		// learns of it here, without the value.
-		slog.WarnContext(ctx, "ui: a resource read with text that is not UTF-8 ends the render with 400", "resource", name, "error", err)
+		slog.WarnContext(ctx, "ui: a resource read with text that is not valid UTF-8 ends the render with 400", "resource", name, "error", err)
 		if !rc.Outcome.Redirected {
 			rc.Outcome = render.Outcome{Status: http.StatusBadRequest, Failed: true}
 		}
@@ -61,9 +61,13 @@ func inline[T any](ctx context.Context, name string, args []any, call func(cx *C
 	if read.Stop != nil {
 		panic(read.Stop)
 	}
-	// Only a read the browser follows publishes the result.
-	if render.Consumer(ctx) {
-		rc.ConsumeResource(name, key)
+	// Only a read the browser follows publishes the result; a csr=false page
+	// has no runtime, and so no table.
+	if render.Consumer(ctx) && !noRuntime(ctx) {
+		if err := rc.ConsumeResource(name, key); err != nil {
+			renderReadFailed(ctx, name) // the render tells it (viewnav.go)
+			panic(stopRender{resourceError(name, err)})
+		}
 	}
 	return read.Value.(T)
 }

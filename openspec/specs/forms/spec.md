@@ -360,9 +360,17 @@ beside `errors`. A 422 that a hook of a direct upload answers SHALL hold
 ### Requirement: Other errors fail closed
 An error not made by `ui.Invalid` or `ui.Again`, a mix of those and others,
 an `Invalid` naming no field path of `T`, an `Again` of another type than
-`T`, `cx.Fail` with a status outside 400 to 599, or a panic SHALL be a plain
+`T`, a message of `ui.Invalid` or an input of `ui.Again` that holds text that
+is not valid UTF-8, `cx.Fail` with a status outside 400 to 599, or a panic
+SHALL be a plain
 500 without detail in the body, for a document submission too, logged with
-the form's name. A 400 SHALL carry no reason.
+the form's name. The error of such text SHALL name the field (`the error of
+field "Note"`) or the place in the input (`the input shown again:
+value.Note`) and SHALL NOT hold it. So SHALL an `ui.Invalid` message with such
+text that a direct-upload hook (`Begin`, `Sign`, `Complete`) returns be a
+logged 500, in place of the hook's 422. A field of the input that the page does
+not give back, such as a sensitive one, SHALL NOT be checked. A 400 SHALL
+carry no reason.
 
 #### Scenario: Other error
 - **WHEN** the function returns `errors.New("db down")`
@@ -375,6 +383,14 @@ the form's name. A 400 SHALL carry no reason.
 #### Scenario: Again of another type
 - **WHEN** the function of a form of `Order` returns `ui.Again(Signup{})`
 - **THEN** the answer is a logged 500
+
+#### Scenario: A message or an input that is not UTF-8
+- **WHEN** the function returns `ui.Invalid("Note", "secret\xff")`, or `ui.Again` with such text in `Note`, for a document submission and in place
+- **THEN** each answer is a 500 without the text, and the hook is told once with kind `form`, the form's name and the place; a message made valid with `ui.ValidText` is answered 422 (`ui` `TestInvalidTextOfAForm`; `internal/render` `TestInvalidTextOfAFormOutcome`)
+
+#### Scenario: A message of a direct upload's hook
+- **WHEN** `Begin` returns `ui.Invalid("Cover", "bad\xff")`
+- **THEN** the answer is 500 with `500 internal server error`, and the log names the direct upload's begin and `the error of field "Cover"` (`ui` `TestDirectBegin`)
 
 ### Requirement: Reading errors and values
 `f.Error(field)` SHALL give the message for the field (`""` the form-level
@@ -875,8 +891,12 @@ without its index SHALL be a logged 500.
 `i` of the row field `rows`, on the server and in reactive expressions.
 `templstack generate` SHALL refuse a constant `rows` that is no row field of
 `T` and a constant `field` that is no field of its row. On the server `Name`
-SHALL panic, naming the form, for an index outside 0 to 999 or a path that
-is no row's field.
+SHALL panic, naming the form, for an index outside 0 to 999 or a path that is
+no row's field. In the browser `Name` SHALL panic for an index outside 0 to
+999 too, with the server's message without the form's name, which the
+expression does not hold (`ui: form: Name: row 1000 is outside 0 to 999`).
+Whether a path is a row's field the browser SHALL NOT check: `templstack
+generate` checks constant parts, else the server alone.
 
 #### Scenario: Name of a row's field
 - **WHEN** a template writes `name={ order.Name("Items", 2, "Price") }`
@@ -893,6 +913,10 @@ is no row's field.
 #### Scenario: Field component in a row
 - **WHEN** a row loop renders `@Field(order, order.Name("Items", i, "Description"), "Description", item.Description)` with a field component that reads `f.Error(name)`
 - **THEN** its error text follows the error of `Items.N.Description` of that row, on the server and in place
+
+#### Scenario: Index out of range in the browser
+- **WHEN** `f.Name("Items", n, "Price")` runs in Go and translated in the browser for `n` 0, 7, 999, 1000, -1 and the largest and smallest `int`
+- **THEN** both give the same name, or panic with the same message but for the form's name (`internal/transpile` `TestFormNameRun`)
 
 ### Requirement: Row limit for templates
 `ui.FormRows` SHALL be the row limit, 1000, for a template that clamps the
@@ -2308,9 +2332,11 @@ form's limits SHALL be answered 413, `Cache-Control: no-store` and
 `Content-Type: text/plain; charset=utf-8`, with the text `fn` returns for
 `ui.FormTooLarge` and the field `""`, a document submission and one in place
 alike, and the function SHALL not run; the text SHALL be written as plain text,
-never as HTML. Without that text (no function set, `""` returned, or a panic of
-`fn`) the body SHALL be exactly `413 request body too large` and a line feed,
-as before this problem existed. The page in place SHALL keep reporting a
+never as HTML. Without that text (no function set, `""` returned, a text that is
+not valid UTF-8, or a panic of `fn`) the body SHALL be exactly `413 request body too large` and a line feed,
+as before this problem existed. A text of `fn` that is not valid UTF-8 SHALL
+count as a panic of `fn` does: the English text is used and the failure is
+reported. The page in place SHALL keep reporting a
 server's 413 as `Failed()` `status 413` and the runtime's own size check as
 `too large`; the 413 of procedures, resources, shards and the direct-upload
 hooks SHALL not be worded. A field error the
@@ -2386,6 +2412,10 @@ codes, not sentences, and SHALL stay as they are.
 #### Scenario: A server's 413 in place fails the form
 - **WHEN** an enhanced submission is answered 413, with a plain-text body (the application's own words) or with a JSON body shaped like `{"errors":{"Email":"x"}}`, on a page whose `Email` shows the error `kept`
 - **THEN** the body is neither read as errors nor shown: `Failed()` is `status 413`, `Pending()` is false, the form's errors are as they were (`Email` still `kept`), and one `templstack:error` with detail `{ kind: "form", name: "signup", status: 413, reason: "status 413" }` reaches a listener on `document` (`browser/test/form.test.mjs`: `a submission answered 413 fails with status 413 and its body is neither read as errors nor shown`)
+
+#### Scenario: A text of the function that is not UTF-8
+- **WHEN** the function returns the byte `0xff` and a submission in place sends `Count=x`
+- **THEN** the answer is 422 with `is not a whole number` for `Count`, and `OnError` was told one failure of kind `form`, the form's name and status 422, `ui: the text of ProblemText holds text that is not valid UTF-8`, without the text (`ui` `TestInvalidTextOfProblemText`)
 
 ### Requirement: A field's hints are written alike by the server and the browser
 A render in the browser of `{ f.Field(path, ui.DescribedBy(ids...))... }`
@@ -3772,8 +3802,9 @@ An input that certainly has no name SHALL register and withhold nothing.
 
 The `name` that `f.Field` gives a password input SHALL be exempt from these
 rules, since `f.Field` registers it itself or stops the block, unless its path
-is only a guess, such as a constant of a file with build constraints: that path
-SHALL be registered and the values withheld.
+depends on the build target, such as a constant of a file with build
+constraints: that path SHALL be registered and the values withheld ("A
+password path of the build target withholds its values").
 
 #### Scenario: Password and name read for certain
 - **WHEN** an input has a `password` that generation reads for certain beside a value it cannot read, or a written `type="password"` and then a bound `type`
@@ -3797,14 +3828,14 @@ SHALL be registered and the values withheld.
 
 #### Scenario: The path of f.Field on a password input
 - **WHEN** `f.Field` on a password input takes a constant of a file with a build constraint, and then a constant of every build
-- **THEN** both register `Pin`, and only the first withholds the values (`internal/templgen` `TestLiteralTypesOfOtherBuilds`, the rows `a tagged file's name of Field`, `a name of Field in every build`)
+- **THEN** both register `Pin`, and only the first withholds the values, with one note that names the constant (`internal/templgen` `TestLiteralTypesOfOtherBuilds`, the rows `a tagged file's name of Field`, `a name of Field in every build`)
 
 #### Scenario: No name, or no field
 - **WHEN** a password input has no name, or a name that is no field of the input
 - **THEN** nothing is registered or withheld (`internal/templgen` `TestLiteralPasswords`, the rows `no name`, `a name that is no field`)
 
 ### Requirement: The notes about hand-written password inputs say first what a visitor sees
-The note at an input that withholds the values SHALL read, `FORM` being the
+The note at an input that withholds the values, since generation cannot read its name or its type, SHALL read, `FORM` being the
 form as the spread writes it and `TYPE` its input type without the package:
 `after a failed submission the browser shows the form's initial values, not
 what was typed, wherever it renders FORM.Values or FORM.Field itself on the 422
@@ -3815,8 +3846,7 @@ values with that page; write it with FORM.Field(path) and a constant type, befor
 attributes that generation cannot read, or
 give it a constant name (or f.Name with constant parts) and a type that is a
 constant or that generation can follow to constants (docs/formfields.md, "A
-password input written by hand"); name a password's field in ui.Sensitive in
-any case`.
+password input written by hand"); name a password's field in ui.Sensitive in any case`. A path of `f.Field` that depends on the build target has, in place of this note, the one of "A password path of the build target withholds its values"; an input with both causes has both.
 
 The note of a password input whose form's input type the generated code cannot
 name SHALL read: `after a failed submission the browser shows this field empty,
@@ -3845,6 +3875,10 @@ is in, the second SHALL say `the form's values` and name no type.
 #### Scenario: A generic form component
 - **WHEN** a component with the type parameter `T` writes a form `h` with a password input of a computed name, and another is called with a form that the call does not show
 - **THEN** the first note names `the input types that the component open is called with (its type parameter T), h among them`, and the second says `the form's values` and names no type (`internal/templgen` `TestWithheldNoteGeneric`)
+
+#### Scenario: A path of the build target
+- **WHEN** a password input of its form takes its path from a constant of a tagged file, by `f.Field`, by `f.Name` or through a component, and another also spreads attributes generation cannot read before `f.Field`
+- **THEN** each of the first has one note, which names the constant, and the last has that note and the one above (`internal/templgen` `TestLiteralTypesOfOtherBuilds`, the rows `a tagged file's name of Field`, `a tagged file's row of Field`, `such a name passed on`, `such a name after attributes`)
 
 ### Requirement: A form's state given to a component as a value is warned
 An argument of a component call that is a string, a boolean or a number
@@ -3969,3 +4003,51 @@ has, and the actions of a page's forms SHALL NOT repeat a long address.
 #### Scenario: A submission in place
 - **WHEN** the document's URL carries `_long`, written by a link, or is longer than 4096 bytes
 - **THEN** the runtime posts to that URL without `_long` (`browser` `formAction.test.mjs`: `a submission in place goes to the document's URL without _long`)
+
+### Requirement: A constant value and input type are read as the browser decodes them
+Wherever `templstack generate` compares or registers a constant attribute
+value, such as the own `value` of a checkbox or radio and the `type` of an
+`<input>`, it SHALL read it as the browser decodes it: character references
+are decoded, and a named reference without its `;` followed by `=`, a letter or
+a digit stays as written. So after a failed submission the box or radio whose
+decoded value was sent SHALL be checked, not one for the text as written, on
+the server and in a block the browser renders; the `checked` an author writes
+on a box or radio whose `type` is written with references SHALL be its initial
+state as on any other; and an input whose decoded `type` is `password` SHALL
+NOT be given its text back.
+
+#### Scenario: Values written with character references
+- **WHEN** boxes `value="R&amp;D"`, `value="a&copy=b"` and `value="plain"`, a radio `value="&quot;x&#34;"` and an input `type="passwor&#100;"` are written with `f.Field`, and failed submissions, with `ui.Again` and without, send `R&D`, `a&copy=b`, `"x"` and `hunter2`, or `R&amp;D`, `plain` and `&quot;x&#34;`
+- **THEN** the first checks the first two boxes and the radio, the second checks `plain` alone, and no page holds `hunter2` (`internal/templgen/pagetest` `TestOwnValueWithReferences`)
+
+#### Scenario: In a block
+- **WHEN** the browser renders a block with a box `value="R&amp;D"` on a failed submission that sent `R&D`
+- **THEN** the box is written `checked` (`internal/templgen` `TestOwnValueWithReferencesInBlock`)
+
+#### Scenario: A type written with character references
+- **WHEN** a box `type="check&#98;ox"` and a radio `type="r&#97;dio"` with their author's `checked`, and a second such radio, are rendered first, after a failure that sent only the second radio, and after one that sent what the author checked
+- **THEN** the box and the first radio are checked, then only the second radio, then the box and the first radio (`internal/templgen/pagetest` `TestOwnInitialsWithReferences`)
+
+### Requirement: A password path of the build target withholds its values
+A constant path of a password input's `f.Field` (the path, or a part of
+`f.Name` other than the row's index) that depends on the build target (as
+"A constant the generator folds is the same on every target" of capability
+`expression-translation` has it) SHALL be registered as this build has it, and
+the values of the form's input type SHALL be withheld, wherever the input
+stands: in its form's element, outside it, or in a component that takes the
+path, or the form too. Generation SHALL succeed, with one note at the constant
+for this cause, however often it is passed on. The note SHALL start `after a
+failed submission the browser shows the form's initial values, not what was
+typed, wherever it renders them itself on the 422 page: no form of this input
+type sends its values with that page, since this path of a password input may
+name another field on the server: `, SHALL name the constant, and SHALL end
+`; f.Values on the server may still give the password on another target: name
+the field in ui.Sensitive, with a constant that is the same on every target`.
+
+Limit: `f.Values` withholds by the registered path alone, so on a server of
+another target it may give the password that "A password input is never given
+back" withholds; `ui.Sensitive` closes that.
+
+#### Scenario: A constant of the target
+- **WHEN** a password input, outside a form's element, takes a constant of a file for one system, its join with another, an `f.Name` with such a field, or a component parameter given one, also twice, with a form of a type parameter, or among the children of a component that writes the form
+- **THEN** generation succeeds, the path is registered, the values are withheld and there is one note, while a constant of every target withholds nothing and has no note (`internal/templgen` `TestTargetConstantInPasswordPath`)

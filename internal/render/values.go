@@ -142,43 +142,66 @@ func convertClause(t reflect.Type) string {
 }
 
 // EncodeValue returns v in the encoded form, as JSON text. A struct becomes
-// a JSON object with its fields in declaration order. Invalid UTF-8 in a
-// string becomes the replacement character, as JavaScript would show it.
+// a JSON object with its fields in declaration order. A string that is not
+// valid UTF-8, anywhere in v, is refused (ErrNotUTF8).
 func EncodeValue(v reflect.Value) (jsontext.Value, error) {
 	_, value, err := encodeTyped(v)
 	return value, err
 }
 
 // encodeTyped returns the descriptor of v's type and v in the encoded
-// form, or Descriptor's error.
+// form, or Descriptor's error, or the one of text that is not valid UTF-8.
+// Every value the server gives the browser to compute with is written here.
 func encodeTyped(v reflect.Value) (string, jsontext.Value, error) {
 	d, err := Descriptor(v.Type())
 	if err != nil {
 		return "", nil, err
 	}
-	return d, appendEncoded(nil, v), nil
+	value, bad := appendEncoded(nil, v)
+	if bad != nil {
+		return "", nil, bad
+	}
+	return d, value, nil
 }
+
+// ErrNotUTF8 is the error of a value that holds text that is not valid
+// UTF-8: the browser would read U+FFFD where the server computes on the
+// bytes, so the two renders would differ, and two arguments of a resource
+// would share one key.
+var ErrNotUTF8 = errors.New("holds text that is not valid UTF-8: the browser would read another text; pass it through ui.ValidText where it enters")
+
+// textError is ErrNotUTF8 of the string at path in a value, such as
+// [3].Name; it never holds the text, which may be a secret.
+type textError struct{ path string }
+
+func (e *textError) Error() string { return "value" + e.path + " " + ErrNotUTF8.Error() }
+
+func (e *textError) Unwrap() error { return ErrNotUTF8 }
 
 // appendEncoded appends the encoded form of v, whose type Descriptor
 // accepted, to dst: one pass, no value per field or element. Strings are
-// quoted as json.Marshal quotes them.
-func appendEncoded(dst []byte, v reflect.Value) []byte {
+// quoted as json.Marshal quotes them; one that is not valid UTF-8 is the
+// error, with its place in v.
+func appendEncoded(dst []byte, v reflect.Value) (out []byte, bad *textError) {
 	switch v.Kind() {
 	case reflect.String:
-		dst, _ = jsontext.AppendQuote(dst, ValidUTF8(v.String())) // valid UTF-8: no error
-		return dst
+		dst, err := jsontext.AppendQuote(dst, v.String())
+		if err != nil { // the one thing it refuses
+			return nil, &textError{}
+		}
+		return dst, nil
 	case reflect.Bool:
-		return strconv.AppendBool(dst, v.Bool())
+		return strconv.AppendBool(dst, v.Bool()), nil
 	case reflect.Int:
 		dst = append(dst, '"')
 		dst = strconv.AppendInt(dst, v.Int(), 10)
-		return append(dst, '"')
+		return append(dst, '"'), nil
 	case reflect.Float64:
 		dst, _ = jsontext.AppendQuote(dst, FloatEntry(v.Float()))
-		return dst
+		return dst, nil
 	case reflect.Pointer:
 		if v.IsNil() {
-			return append(dst, "null"...)
+			return append(dst, "null"...), nil
 		}
 		return appendEncoded(dst, v.Elem())
 	case reflect.Slice:
@@ -187,9 +210,12 @@ func appendEncoded(dst []byte, v reflect.Value) []byte {
 			if i > 0 {
 				dst = append(dst, ',')
 			}
-			dst = appendEncoded(dst, v.Index(i))
+			if dst, bad = appendEncoded(dst, v.Index(i)); bad != nil {
+				bad.path = "[" + strconv.Itoa(i) + "]" + bad.path
+				return nil, bad
+			}
 		}
-		return append(dst, ']')
+		return append(dst, ']'), nil
 	}
 	// A struct.
 	t := v.Type()
@@ -205,9 +231,12 @@ func appendEncoded(dst []byte, v reflect.Value) []byte {
 		first = false
 		dst, _ = jsontext.AppendQuote(dst, t.Field(i).Name)
 		dst = append(dst, ':')
-		dst = appendEncoded(dst, v.Field(i))
+		if dst, bad = appendEncoded(dst, v.Field(i)); bad != nil {
+			bad.path = "." + t.Field(i).Name + bad.path
+			return nil, bad
+		}
 	}
-	return append(dst, '}')
+	return append(dst, '}'), nil
 }
 
 // TypedValue returns the pair [TYPE, value] of v, the form of a procedure

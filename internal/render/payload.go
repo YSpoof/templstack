@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // The encoder recognizes signals, procedures and shards through these
@@ -269,10 +270,18 @@ func (w writer) signal(kind string, id ID, value any) (any, error) {
 // has one.
 func (w writer) bound(c any, id ID, value any) (any, error) {
 	entry, err := w.signal("signal", id, value)
-	if binding := BindingOf(c); err == nil && binding != nil {
-		entry = append(entry.([]any), binding)
+	binding := BindingOf(c)
+	if err != nil || binding == nil {
+		return entry, err
 	}
-	return entry, err
+	// The one text of the application's a binding holds is the initial value
+	// of URL state, which the signal's value is not when the address has one.
+	for _, member := range binding {
+		if text, ok := member.(string); ok && !utf8.ValidString(text) {
+			return nil, fmt.Errorf("signal %s: its initial value %w", id, ErrNotUTF8)
+		}
+	}
+	return append(entry.([]any), binding), nil
 }
 
 // ScalarEntry returns the payload entry of a scalar and its type code.

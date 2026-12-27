@@ -370,8 +370,8 @@ func TestCompositeSources(t *testing.T) {
 		"formProgressIn":        "(label, signup) => () => { label.set($.text($.div(signup.sent(), 1024n))); }",
 		"formCancel":            "(signup) => () => { signup.cancel(); }",
 		"formResetEvent":        `(label, signup) => (e) => { label.set("x"); signup.reset(); }`,
-		"formRowError":          `(order, n) => order.error(("Items" + "." + $.itoa(n) + "." + "Price"))`,
-		"formRowName":           `(n) => ("Items" + "." + $.itoa(n) + "." + "Price")`,
+		"formRowError":          `(order, n) => order.error($.rowField("Items", n, "Price"))`,
+		"formRowName":           `(n) => $.rowField("Items", n, "Price")`,
 		"procFailed":            `(save) => $.cond((save.failed() !== ""), "failed", "")`,
 		"procPendingThenCall": "(save, count, label) => async () => " +
 			"{ if ((!save.pending())) { count.set((await save.call(label.get()))); } }",

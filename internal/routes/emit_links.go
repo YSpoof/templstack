@@ -19,13 +19,19 @@ var linkHelpers = map[string]struct {
 }{
 	"templstackString": {[]string{"net/url", "strings"}, nil, `
 // templstackString escapes a string path value. It panics for a value the
-// page refuses: empty, . or .., or holding a slash, a backslash or a NUL
-// byte. The message shows the value escaped, as the browser, which runs
-// the links too, writes it alike.
+// page refuses: empty, . or .., holding a slash, a backslash or a NUL byte,
+// or not valid UTF-8. The message shows the value escaped, as the browser,
+// which runs the links too, writes it alike.
 func templstackString(link, param, v string) string {
-	if v == "" || v == "." || v == ".." || strings.ContainsAny(v, "/\\\x00") {
+	marks := 1 // a range reads U+FFFD for what is not valid UTF-8 too, Split finds the real ones
+	for _, r := range v {
+		if r == '\uFFFD' {
+			marks++
+		}
+	}
+	if v == "" || v == "." || v == ".." || strings.ContainsAny(v, "/\\\x00") || marks != len(strings.Split(v, "\uFFFD")) {
 		panic(link + ": parameter " + param + " is \"" + url.PathEscape(v) +
-			"\" (escaped), which names no page: a value may not be empty, . or .., or hold /, \\ or a NUL byte")
+			"\" (escaped), which names no page: a value may not be empty, . or .., hold /, \\ or a NUL byte, or be text that is not valid UTF-8")
 	}
 	return url.PathEscape(v)
 }
@@ -61,14 +67,18 @@ type templstackPointer[T any] interface {
 	encoding.TextUnmarshaler
 }
 `},
-	"templstackRest": {nil, []string{"templstackString"}, `
+	"templstackRest": {[]string{"net/url", "strings"}, []string{"templstackString"}, `
 // templstackRest writes the values of a rest parameter, each after a slash.
+// They are escaped joined, in time linear in them: none holds a slash, so
+// each escaped one stands between two values.
 func templstackRest(link, param string, v []string) string {
-	p := ""
-	for _, s := range v {
-		p += "/" + templstackString(link, param, s)
+	if len(v) == 0 {
+		return ""
 	}
-	return p
+	for _, s := range v {
+		templstackString(link, param, s) // panics for one the page refuses
+	}
+	return "/" + strings.ReplaceAll(url.PathEscape(strings.Join(v, "/")), "%2F", "/")
 }
 `},
 	"templstackShadow": {[]string{"strings"}, nil, `
@@ -430,8 +440,8 @@ func (e *linkEmitter) panics(l *link) []string {
 	}
 	var lines []string
 	if len(strs) > 0 {
-		lines = append(lines, "It panics when "+orList(strs)+" is empty, . or .., or holds /, \\ or a NUL byte,",
-			"which the page refuses.")
+		lines = append(lines, "It panics when "+orList(strs)+" is empty, . or .., holds /, \\ or a NUL byte,",
+			"or is not valid UTF-8, which the page refuses.")
 	}
 	if len(texts) > 0 {
 		lines = append(lines, "It panics when the MarshalText of "+orList(texts)+" fails or gives an empty",

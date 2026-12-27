@@ -99,8 +99,9 @@ type element struct {
 	// conditional attribute, and not name?={ ... }.
 	fixed map[string]bool
 	// values are the values of the first of its fixed attributes of each
-	// name, as Go source: a quoted constant, `""` for one without a value,
-	// or the expression as written.
+	// name, as Go source: a quoted constant, decoded as the browser reads it
+	// (attrValue), `""` for one without a value, or the expression as
+	// written.
 	values map[string]string
 	// exprs are those of values written as { expr }, as templ parsed them.
 	exprs map[string]parser.Expression
@@ -131,7 +132,7 @@ func (f *file) attributes(el *element, attrs []parser.Attribute, conditional boo
 		fixed := !conditional
 		switch a := a.(type) {
 		case *parser.ConstantAttribute:
-			key, value = a.Key, strconv.Quote(a.Value)
+			key, value = a.Key, strconv.Quote(attrValue(a.Value))
 		case *parser.BoolConstantAttribute:
 			key, value = a.Key, `""`
 			f.ariaBare(a.Key)

@@ -19,8 +19,8 @@ func ApiAny() templstackc.SafeURL {
 }
 
 // ApiItemsItem returns the URL of endpoint Item in api/items/item.go: /api/items/{item} or /api/items/{item}/{rest...}.
-// It panics when item or a value of rest is empty, . or .., or holds /, \ or a NUL byte,
-// which the page refuses.
+// It panics when item or a value of rest is empty, . or .., holds /, \ or a NUL byte,
+// or is not valid UTF-8, which the page refuses.
 func ApiItemsItem(item string, rest ...string) templstackc.SafeURL {
 	return templstackURL("/api/items/" + templstackString("ApiItemsItem", "item", item) + templstackRest("ApiItemsItem", "rest", rest))
 }
@@ -77,8 +77,8 @@ func ColorsShadeOK(c *templstackx_github_x2Ecom__yspoof__templstack__internal__r
 }
 
 // Docs returns the URL of page Docs in docs.go: /docs or /docs/{lang}.
-// It panics when lang is empty, . or .., or holds /, \ or a NUL byte,
-// which the page refuses.
+// It panics when lang is empty, . or .., holds /, \ or a NUL byte,
+// or is not valid UTF-8, which the page refuses.
 func Docs(lang *string) templstackc.SafeURL {
 	return templstackURL("/docs" + templstackOptionalString("Docs", "lang", lang))
 }
@@ -90,8 +90,8 @@ func DocsOK(lang *string) (templstackc.SafeURL, bool) {
 }
 
 // Files returns the URL of page Files in files.go: /files or /files/{path...}.
-// It panics when a value of path is empty, . or .., or holds /, \ or a NUL byte,
-// which the page refuses.
+// It panics when a value of path is empty, . or .., holds /, \ or a NUL byte,
+// or is not valid UTF-8, which the page refuses.
 func Files(path ...string) templstackc.SafeURL {
 	return templstackURL("/files" + templstackRest("Files", "path", path))
 }
@@ -181,8 +181,8 @@ func TagsTagOK[T encoding.TextMarshaler, P templstackPointer[T]](name T) (templs
 }
 
 // UsersUserLikes returns the URL of page Likes in users/user/likes.go: /users/{user}/likes.
-// It panics when user is empty, . or .., or holds /, \ or a NUL byte,
-// which the page refuses.
+// It panics when user is empty, . or .., holds /, \ or a NUL byte,
+// or is not valid UTF-8, which the page refuses.
 func UsersUserLikes(user string) templstackc.SafeURL {
 	return templstackURL("/users/" + templstackString("UsersUserLikes", "user", user) + "/likes")
 }
@@ -194,8 +194,8 @@ func UsersUserLikesOK(user string) (templstackc.SafeURL, bool) {
 }
 
 // UsersUserProfile returns the URL of page Profile in users/user/index.go: /users/{user}.
-// It panics when user is empty, . or .., or holds /, \ or a NUL byte,
-// which the page refuses.
+// It panics when user is empty, . or .., holds /, \ or a NUL byte,
+// or is not valid UTF-8, which the page refuses.
 func UsersUserProfile(user string) templstackc.SafeURL {
 	return templstackURL("/users/" + templstackString("UsersUserProfile", "user", user))
 }
@@ -263,12 +263,16 @@ func templstackOptionalString(link, param string, v *string) string {
 }
 
 // templstackRest writes the values of a rest parameter, each after a slash.
+// They are escaped joined, in time linear in them: none holds a slash, so
+// each escaped one stands between two values.
 func templstackRest(link, param string, v []string) string {
-	p := ""
-	for _, s := range v {
-		p += "/" + templstackString(link, param, s)
+	if len(v) == 0 {
+		return ""
 	}
-	return p
+	for _, s := range v {
+		templstackString(link, param, s) // panics for one the page refuses
+	}
+	return "/" + strings.ReplaceAll(url.PathEscape(strings.Join(v, "/")), "%2F", "/")
 }
 
 // templstackShadow returns the path p. It panics when a more specific route
@@ -304,13 +308,19 @@ func templstackShadow(link, p string, shadows ...string) string {
 }
 
 // templstackString escapes a string path value. It panics for a value the
-// page refuses: empty, . or .., or holding a slash, a backslash or a NUL
-// byte. The message shows the value escaped, as the browser, which runs
-// the links too, writes it alike.
+// page refuses: empty, . or .., holding a slash, a backslash or a NUL byte,
+// or not valid UTF-8. The message shows the value escaped, as the browser,
+// which runs the links too, writes it alike.
 func templstackString(link, param, v string) string {
-	if v == "" || v == "." || v == ".." || strings.ContainsAny(v, "/\\\x00") {
+	marks := 1 // a range reads U+FFFD for what is not valid UTF-8 too, Split finds the real ones
+	for _, r := range v {
+		if r == '\uFFFD' {
+			marks++
+		}
+	}
+	if v == "" || v == "." || v == ".." || strings.ContainsAny(v, "/\\\x00") || marks != len(strings.Split(v, "\uFFFD")) {
 		panic(link + ": parameter " + param + " is \"" + url.PathEscape(v) +
-			"\" (escaped), which names no page: a value may not be empty, . or .., or hold /, \\ or a NUL byte")
+			"\" (escaped), which names no page: a value may not be empty, . or .., hold /, \\ or a NUL byte, or be text that is not valid UTF-8")
 	}
 	return url.PathEscape(v)
 }

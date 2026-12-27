@@ -375,7 +375,8 @@ printed, exit status 1, no file edited. With `-explain` it is a usage error.
   nothing of the tree is written: rename it. A generated file checked out with
   CR LF line breaks is still the generator's. An empty file, as a crash leaves
   one, is written over, `forms_templstack.go` too, a named pipe or a device
-  replaced; elsewhere the name is the application's.
+  replaced; elsewhere an empty one is removed, and any other file of that name is
+  the application's.
 - `.templstack/dev/app`, and `app.new` while building: `templstack dev`'s binary.
 - `.templstack-*.tmp`: a file being written, gone after the rename.
 - `styles_templstack.css` and `styles_templstack.go` in the root of a route tree
@@ -407,6 +408,7 @@ are in `docs/packages.md`. Each line names the guide that explains the name.
 | resource sets a call or a submission in place carries | 32 in all, each once, of resources it declares with `ui.Refreshes`, run behind each resource's own middleware, once per resource (`browser/testdata/procedures.json`, `docs/singleflight.md`) |
 | argument sets of a resource kept in the browser that no template shows | 256 per resource name, the oldest dropped first (`maxUnshown` of `browser/resource.js`) |
 | elements and fields in one value | 100000 |
+| text in a value the server sends | valid UTF-8, else the render or the answer fails; `ui.ValidText` makes it so (`docs/values.md`, "Strings") |
 | nesting of slices and structs | 8 levels |
 | signals in a shard's scope | 4096 |
 | type descriptor, fields in a struct | 4096 bytes, 64 |

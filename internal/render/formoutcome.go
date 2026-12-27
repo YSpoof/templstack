@@ -3,10 +3,13 @@ package render
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
+	"fmt"
 	"maps"
 	"reflect"
 	"slices"
 	"strconv"
+	"unicode/utf8"
 )
 
 // The failed submission a page shows, for a render the browser makes on that
@@ -76,9 +79,29 @@ func (o *FormOutcome) Member() []jsontext.Value {
 	}
 	raw, err := json.Marshal([]any{o.Name, o.Key, o.shownTexts(), input}, json.Deterministic(true))
 	if err != nil {
-		return nil // a text that is not valid UTF-8: the browser shows the controls without it
+		return nil // no text of an outcome CheckText passed
 	}
 	return []jsontext.Value{raw}
+}
+
+// CheckText returns the refusal (ErrNotUTF8) of a field error, or of the
+// input the page gives back, that holds text that is not valid UTF-8: the
+// form's function wrote it, since a submission of such text is refused. An
+// input that does not travel for its type is not checked.
+func (o *FormOutcome) CheckText() error {
+	for _, field := range slices.Sorted(maps.Keys(o.Errors)) {
+		if !utf8.ValidString(o.Errors[field]) {
+			return fmt.Errorf("the error of field %q %w", field, ErrNotUTF8)
+		}
+	}
+	if !o.Input.IsValid() {
+		return nil
+	}
+	fields, _ := FormSpec(o.Name)
+	if _, err := EncodeValue(Shown(o.Input, fields)); errors.Is(err, ErrNotUTF8) {
+		return fmt.Errorf("the input shown again: %w", err)
+	}
+	return nil
 }
 
 // shownTexts returns the texts the controls of o's form show, by field path:

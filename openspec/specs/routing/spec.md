@@ -1148,15 +1148,18 @@ either: both are inferred from the value.
 A link function SHALL return the component package's `SafeURL` holding a path
 that starts with `/`, every segment escaped as a URL path segment. It SHALL
 panic, naming the function and the parameter, for a value the page's handler
-refuses: a `string` or rest value that is empty, `.` or `..`, or holds `/`,
-`\` or a NUL byte; a named type whose `MarshalText` fails or gives an empty
-text, `.`, `..` or `/`, or a text its `UnmarshalText` refuses. A `string` or
-rest value that is not valid UTF-8 SHALL NOT panic: the link escapes it byte
-by byte, and its address names no page. Its doc comment SHALL say so. The
+refuses: a `string`, optional or rest value that is empty, `.` or `..`, holds
+`/`, `\` or a NUL byte, or is not valid UTF-8, or in the browser holds a lone
+surrogate; a named type whose `MarshalText` fails or gives an empty
+text, `.`, `..` or `/`, or a text its `UnmarshalText` refuses. A named type's
+text SHALL NOT be refused for its bytes: the link escapes them and the page
+hands them to `UnmarshalText` unchanged. Its doc comment SHALL say so. A link
+SHALL check and escape its values in time linear in their length, in Go and in
+the browser. The
 message of a panic for a `string` or rest value SHALL show the value escaped
 as a path segment and say so, `UsersUserLikes: parameter user is "a%2Fb"
-(escaped), which names no page: a value may not be empty, . or .., or hold /,
-\ or a NUL byte`, and that of a path a more specific route or the framework's
+(escaped), which names no page: a value may not be empty, . or .., hold /, \
+or a NUL byte, or be text that is not valid UTF-8`, and that of a path a more specific route or the framework's
 files serve SHALL show the escaped path, so that the browser, which runs the
 links of `string`, `int` and rest parameters, writes the same message.
 
@@ -1181,8 +1184,16 @@ links of `string`, `int` and rest parameters, writes the same message.
 - **THEN** it panics with a message naming `TagsTag` and `name`
 
 #### Scenario: A value that is not UTF-8
-- **WHEN** a link of an optional `string` parameter is given `"\xff"`
-- **THEN** it returns `/docs/%FF`, which answers 404 (`internal/routes/handlertest` `TestLinkOfInvalidUTF8`)
+- **WHEN** a link of a `string`, an optional `string` or a rest parameter is given `"a\xffb"`, and then `"é\uFFFD"`
+- **THEN** the first panics with a message that shows `"a%FFb" (escaped)` and its `OK` companion reports `false`, and the second is linked as `%C3%A9%EF%BF%BD` (`internal/routes/handlertest` `TestLinkOfInvalidUTF8`)
+
+#### Scenario: A lone surrogate in the browser
+- **WHEN** the translated links of a `string`, an optional `string` and a rest parameter are given a string with a lone surrogate
+- **THEN** each throws the panic of the Go link for bytes that are not UTF-8, the value escaped as `%EF%BF%BD` (`internal/transpile` `TestLinksRunNotUTF8`)
+
+#### Scenario: A long value
+- **WHEN** a link of a `string` parameter is given 1 MiB of text, text full of U+FFFD and text whose last byte is not valid UTF-8, in Go, and in the browser the same with a lone surrogate at the end and one beside U+FFFD
+- **THEN** each is checked within the test's time bound, the valid ones are linked alike on both sides and the others are refused (`internal/routes/handlertest` `TestLinkOfLongText`; `internal/transpile` `TestLinksRunLong`)
 
 ### Requirement: Link companions that do not panic
 Every link function with parameters SHALL have a companion named with the
@@ -1258,12 +1269,13 @@ SHALL be an error at its name.
 - **THEN** generation fails at that declaration
 
 ### Requirement: Links file written with the tree
-The command SHALL write `links_templstack.go` with the tree's handler, both
-or neither, check the packages that import the links package against the
-new file, and leave the previous file unchanged when the tree has an error.
-It SHALL remove a `links_templstack.go` that starts with the generator's
-header from a directory of the run that is no longer the tree's links
-package, and SHALL keep a file of that name without the header.
+The command SHALL write `links_templstack.go` with the tree's handler, both or
+neither, check the packages that import the links package against the new
+file, and leave the previous file unchanged when the tree has an error. It
+SHALL remove a `links_templstack.go` that starts with the generator's header,
+or is empty, from a directory of the run that is no longer the tree's links
+package, and SHALL keep a file of that name that is not empty and has no
+header.
 
 #### Scenario: Fresh clone
 - **WHEN** a page imports the links package and calls a link, and no generated file exists yet
@@ -1276,6 +1288,10 @@ package, and SHALL keep a file of that name without the header.
 #### Scenario: Hand-written file of that name
 - **WHEN** a directory without the directive holds a `links_templstack.go` without the header
 - **THEN** generation keeps it
+
+#### Scenario: An empty file of that name
+- **WHEN** an empty `links_templstack.go` stands in a directory of the run that is not the links package
+- **THEN** generation removes it (`cmd/templstack` `TestEmptyFilesStopNoRun`)
 
 ### Requirement: Links package found as discovery finds it
 Whether a directory is the links package, also for the checks that decide
@@ -2767,22 +2783,23 @@ route tree says, in the same words.
 The generator owns a name where it writes the file: `routes_templstack.go` in
 a tree's root, `links_templstack.go` in the links package, and
 `styles_templstack.css` and `styles_templstack.go` in a root with
-`styles/app.css`. Elsewhere the name is the application's. At such a place a
-regular file that is not empty and does not start with the generator's header,
-its line break not counted, or that cannot be read, and a directory, SHALL be
-refused with an error that names it before the package is generated, and
-nothing of its route tree SHALL be written.
+`styles/app.css`. Elsewhere a file of that name that is not empty is the
+application's. At such a place a regular file that is not empty and does not
+start with the generator's header, its line break not counted, or that cannot
+be read, and a directory, SHALL be refused with an error that names it before
+the package is generated, and nothing of its route tree SHALL be written.
 
 An empty file at any of these names, or at `forms_templstack.go`, SHALL NOT be
-read as Go, and the run SHALL write over it where it writes that file. The
-generator SHALL pass over a file at such a name only when it has the
-generator's header or is empty; otherwise it SHALL read it as any Go file, its
-marks included. A generated file whose line breaks are CR LF SHALL count as
-the generator's: it is written again, and removed when it is stale. A named
-pipe or a device there SHALL be replaced by the generated file
-(templ-integration, "Only a regular file is read at a generated file's name").
-A file the generator rewrites SHALL keep the mode of a regular file standing
-at the name itself; a link there SHALL NOT pass a mode on.
+read as Go, and the run SHALL write over it where it writes that file, and
+SHALL remove it where it writes none. The generator SHALL pass over a file at
+such a name only when it has the generator's header or is empty; otherwise it
+SHALL read it as any Go file, its marks included. A generated file whose line
+breaks are CR LF SHALL count as the generator's: it is written again, and
+removed when it is stale. A named pipe or a device there SHALL be replaced by
+the generated file (templ-integration, "Only a regular file is read at a
+generated file's name"). A file the generator rewrites SHALL keep the mode of
+a regular file standing at the name itself; a link there SHALL NOT pass a mode
+on.
 
 #### Scenario: A hand-written file
 - **WHEN** a file without the header stands at one of the four names where the generator writes it
@@ -2823,3 +2840,7 @@ at the name itself; a link there SHALL NOT pass a mode on.
 #### Scenario: A hand-written file at the route handler's name below a root
 - **WHEN** `admin/routes_templstack.go` marks a guard, hand-written, with the header, empty, or behind a build tag
 - **THEN** the handler calls the guard of the hand-written one and of neither the generated nor the empty one, and the tagged one is an error (`internal/templgen` `TestHandWrittenFileAtTheHandlersName`)
+
+#### Scenario: Empty files at every name, in every directory
+- **WHEN** an empty file stands at each generated name in the root, a package of components, the links package, a plain package and its importer, and the command runs
+- **THEN** the run succeeds, each file it writes is as before and no other of the empty files is left (`cmd/templstack` `TestEmptyFilesStopNoRun`)

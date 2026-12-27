@@ -105,8 +105,8 @@ func callResult(cx *Cx, p *proc, args []reflect.Value) ([]byte, error) {
 	if cx.failure != nil {
 		return nil, cx.failure
 	}
-	// The result travels as [TYPE, value]; a string that is not valid UTF-8
-	// fails here.
+	// The result travels as [TYPE, value]; text in it that is not valid UTF-8
+	// fails here (render.ErrNotUTF8).
 	typed, err := render.TypedValue(result)
 	if err != nil {
 		return nil, err

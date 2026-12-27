@@ -477,7 +477,7 @@ b.enter("l0");
     const v_i = BigInt(i1);
     b.enter("r" + String(i1));
     o += "<input type=\"text\"";
-    o += b.formField(c0, ((i) => ("Items" + "." + $.itoa(i) + "." + "Title"))(v_i), "value", "");
+    o += b.formField(c0, ((i) => $.rowField("Items", i, "Title"))(v_i), "value", "");
     o += ">";
     b.leave();
   }

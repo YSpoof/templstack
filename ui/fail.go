@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -81,12 +82,52 @@ func answerFailure(rw http.ResponseWriter, status int) {
 	http.Error(rw, cmp.Or(http.StatusText(status), strconv.Itoa(status)), status)
 }
 
-// answerContextDone ends a request whose context ended with ctxErr: a
-// deadline that passed, a server's timeout with the client still there, is
-// answered 503, as http.TimeoutHandler does; a client that went away is
-// answered nothing.
-func answerContextDone(rw http.ResponseWriter, ctxErr error) {
-	if errors.Is(ctxErr, context.DeadlineExceeded) {
-		http.Error(rw, "503 service unavailable", http.StatusServiceUnavailable)
+// answerContextDone ends the request r, whose context ended: by a deadline
+// that passed or a middleware's own cancel, the server's act with the
+// client still there, it is answered 503, as http.TimeoutHandler does; a
+// client that went away is answered nothing. An answer is written here for
+// every client that may still read: the empty 200 net/http writes for a
+// handler that wrote nothing goes past the writer that sends the request's
+// cookies (cookieWriter). A middleware's cancel is logged: a chain that
+// always cancels has every request answered so, and neither the log nor the
+// error hook has another word of it (logFailure). A deadline is no mistake.
+// The 503 is never kept, whatever the chain set: it may carry the visitor's
+// cookies.
+func answerContextDone(rw http.ResponseWriter, r *http.Request) {
+	if clientGone(r) {
+		return
 	}
+	if errors.Is(r.Context().Err(), context.Canceled) {
+		slog.WarnContext(r.Context(), "ui: a middleware handed on a context it cancelled: answered 503", "path", r.URL.Path)
+	}
+	rw.Header().Set("Cache-Control", "no-store")
+	http.Error(rw, "503 service unavailable", http.StatusServiceUnavailable)
+}
+
+// arrivedKey is the key of the request context that holds the context the
+// request arrived with at the framework's outermost entry (install), which
+// no middleware of a chain can end; for a read that rides in a mutation's
+// answer, noClient (rideResources).
+type arrivedKey struct{}
+
+// noClient is a cancelled context: the one a request arrived with that no
+// client reads an answer of (clientGone).
+var noClient = func() context.Context {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	return ctx
+}()
+
+// clientGone reports whether the client of r, whose context ended, went
+// away: the context r arrived with was cancelled, not only one a
+// middleware derived from it. A handler around the framework's that
+// cancels its own counts as the client. So does a context of
+// http.Server.BaseContext that the application cancels at a shutdown: the
+// clients Shutdown still drains are answered nothing.
+func clientGone(r *http.Request) bool {
+	arrived, ok := r.Context().Value(arrivedKey{}).(context.Context)
+	if !ok {
+		arrived = r.Context()
+	}
+	return errors.Is(arrived.Err(), context.Canceled)
 }

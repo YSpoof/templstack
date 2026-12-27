@@ -68,7 +68,7 @@ func TestOldFormsFileRemoved(t *testing.T) {
 // The generator owns forms_templstack.go where it writes one: a
 // hand-written file of that name there is refused, not overwritten. Where
 // it writes none, a hand-written one is the application's and stays, and
-// a generated one goes. The development loop ignores its writes.
+// a generated one goes, and so does an empty one. The development loop ignores its writes.
 func TestFormsFileName(t *testing.T) {
 	if !slices.Contains(generatedNames, templgen.FormsFile) {
 		t.Errorf("generated names %v", generatedNames)
@@ -88,13 +88,16 @@ func TestFormsFileName(t *testing.T) {
 	kept := "package c\n\n// C is written by hand.\nconst C = 1\n"
 	writeFiles(t, dir, map[string]string{
 		"c/c.go": "package c\n\nvar _ = C\n", "c/" + templgen.FormsFile: kept,
+		"empty/empty.go": "package empty\n", "empty/" + templgen.FormsFile: "",
 		"e/e.go": "package e\n", "e/" + templgen.FormsFile: templgen.Header + "\npackage e\n\nvar _ = gone\n",
 	})
 	generateOK(t, dir)
 	if got := readFile(t, filepath.Join(dir, "c", templgen.FormsFile)); got != kept {
 		t.Errorf("the hand-written file changed:\n%s", got)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "e", templgen.FormsFile)); !os.IsNotExist(err) {
-		t.Errorf("e/%s is still there (%v)", templgen.FormsFile, err)
+	for _, pkg := range []string{"e", "empty"} {
+		if _, err := os.Stat(filepath.Join(dir, pkg, templgen.FormsFile)); !os.IsNotExist(err) {
+			t.Errorf("%s/%s is still there (%v)", pkg, templgen.FormsFile, err)
+		}
 	}
 }

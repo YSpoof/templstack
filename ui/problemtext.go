@@ -1,8 +1,10 @@
 package ui
 
 import (
+	"fmt"
 	"net/http"
 	"sync/atomic"
+	"unicode/utf8"
 
 	"github.com/yspoof/templstack/internal/render"
 )
@@ -42,8 +44,9 @@ var problemText atomic.Pointer[func(*Cx, string, Problem) string]
 // application. A field error the application writes (Invalid) never
 // reaches fn. fn only words: cx is there to read the request (its
 // language, its viewer), and what fn does through it to answer (Fail,
-// Redirect, Emit, Stay) is ignored; a panic in fn is logged as the form's
-// failure (OnError) and that field keeps its English text. For UploadFailed
+// Redirect, Emit, Stay) is ignored; a panic in fn, or a text of it that is
+// not valid UTF-8, is logged as the form's failure (OnError) and that field
+// keeps its English text. For UploadFailed
 // fn also runs while a page that places a direct form renders, with the
 // page's request (a GET, or another form's post) whose FormName is the form
 // worded and whose FormKey is "": word from the request's language and
@@ -85,11 +88,14 @@ func wordFormProblem(cx *Cx, name, field string, p render.Problem, status int) s
 	return p.String()
 }
 
-// callProblemText returns fn's text for the problem p of field, a panic
-// as its error.
+// callProblemText returns fn's text for the problem p of field; a panic, or
+// a text that is not valid UTF-8, is its error.
 func callProblemText(fn func(*Cx, string, Problem) string, cx *Cx, field string, p render.Problem) (text string, err error) {
 	defer recoverPanic(&err)
-	return fn(cx, field, Problem(p)), nil
+	if text = fn(cx, field, Problem(p)); !utf8.ValidString(text) {
+		return "", fmt.Errorf("ui: the text of ProblemText %w", render.ErrNotUTF8)
+	}
+	return text, nil
 }
 
 // wordProblems returns the field errors of problems, by field, for the

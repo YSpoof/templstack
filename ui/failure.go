@@ -177,8 +177,10 @@ func (fs *failures) report() {
 // error gets message as its error; a panic's error gives f its value and
 // stack. Without a list in r's context (a middleware handed on a context
 // not derived from its own) the hook is told at once. The context's own
-// error once r's context is done is a client that went away, or a
-// deadline a handler around set: logged at debug level and not told.
+// error once r's context is done is a client that went away, or a deadline
+// that passed or a cancel of a middleware of the chain, which a page, a
+// resource and a stream answer 503 (answerContextDone): logged at debug
+// level and not told.
 func logFailure(r *http.Request, f Failure, message string, attrs ...any) {
 	if ctxErr := r.Context().Err(); ctxErr != nil && errors.Is(f.Err, ctxErr) {
 		slog.DebugContext(r.Context(), message, attrs...)

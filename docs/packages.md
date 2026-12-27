@@ -90,6 +90,9 @@ digest.
   "Several instances").
   Files: `Files(path, fsys) *FileSet`, the application's own public files under
   one content hash, with `FileSet.URL(name)` (`docs/files.md`).
+  Text of unknown origin: `ValidText(s string) string`, `s` with U+FFFD for
+  what is not valid UTF-8, which no value of a page may hold
+  (`docs/values.md`, "Strings").
   Browser navigation: `Go`, `Replace`, `Back`, `BackOr`, `RefreshPage` in event handlers and `Effect` functions, which panic on the server;
   `Cx.RefreshPage` from a procedure or a form's function that stays (`docs/refresh.md`).
   Browser calls: `CopyText` and `CopyTextOf` (the text of a ref's element; awaited, a `bool`), `After`, `AfterKeyed` (one timer per key for the page's handlers), `Vibrate`, `PostToWorker`, `ExitFullscreen` in event handlers, triggers and `Effect` functions, which panic on the server (`docs/browsercalls.md`).

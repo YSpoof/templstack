@@ -13,15 +13,14 @@ import (
 // script's end, or break a line of JavaScript, were one written as it is.
 var hostileTexts = []string{
 	"-->", "--!>", "<!--", "<!-->", "<!--->", "--", "-", ">", "->", "</script>", "<script>", "<!--<script>", "]]>",
-	"&lt;", "&#45;&#45;&gt;", `"`, `\`, `\"`, `\u002d`, "\u2028", "\u2029", "\x00", "\r\n", "\ufeff", "\U0001F600", "a\xffb",
+	"&lt;", "&#45;&#45;&gt;", `"`, `\`, `\"`, `\u002d`, "\u2028", "\u2029", "\x00", "\r\n", "\ufeff", "\U0001F600", "a\ufffdb",
 }
 
 // TestTableMembersHoldHostileTexts: whatever a visitor's text is, in a
 // signal's value or binding, a form instance's key and errors, a resource's
 // arguments and result, and the texts and input of a failed submission, the
 // table is one comment (no "-", "<", ">" or "&" between its delimiters),
-// the reader reads it, and each text reads back as written (invalid UTF-8
-// as U+FFFD).
+// the reader reads it, and each text reads back as written.
 func TestTableMembersHoldHostileTexts(t *testing.T) {
 	type input struct {
 		Title string
@@ -33,19 +32,18 @@ func TestTableMembersHoldHostileTexts(t *testing.T) {
 	withOutcomeSpec[input](t)
 	withFormsInBrowser(t, true, nil)
 	for _, text := range hostileTexts {
-		valid := ValidUTF8(text)
 		rc := tableRender(t)
 		values[0] = []string{text}
-		payloadOf(t, rc, &fakeSignal{id: ID{Key: 0, N: 0}, binding: []any{"q", "k", valid}})
-		payloadOf(t, rc, FormCapture{Name: "f", Key: valid, Errors: map[string]string{"Title": valid, "": valid}})
-		args, err := EncodeArgs([]any{valid})
+		payloadOf(t, rc, &fakeSignal{id: ID{Key: 0, N: 0}, binding: []any{"q", "k", text}})
+		payloadOf(t, rc, FormCapture{Name: "f", Key: text, Errors: map[string]string{"Title": text, "": text}})
+		args, err := EncodeArgs([]any{text})
 		if err != nil {
 			t.Fatalf("%q: %v", text, err)
 		}
 		rc.KeepResource(ResourceRead{Name: "posts.list", Args: args, Value: []resourcePoint{{1, text}}})
 		rc.ConsumeResource("posts.list", args)
-		o := &FormOutcome{Name: "f", Key: valid, Input: reflect.ValueOf(input{Title: text, Tags: []string{text}}),
-			Errors: map[string]string{"Title": valid}, Texts: map[string][]string{"Title": {valid}, "Tags": {valid, valid}}}
+		o := &FormOutcome{Name: "f", Key: text, Input: reflect.ValueOf(input{Title: text, Tags: []string{text}}),
+			Errors: map[string]string{"Title": text}, Texts: map[string][]string{"Title": {text}, "Tags": {text, text}}}
 		r := httptest.NewRequest("POST", "/p", nil)
 		rc.Request = r.WithContext(WithFormOutcome(r.Context(), o))
 
@@ -104,7 +102,7 @@ func TestTableMembersHoldHostileTexts(t *testing.T) {
 			"form-level error": at(form, 2, ""), "resource argument": at(resource, 1, 0), "resource result": at(resource, 3, 0, "Y"), "outcome key": at(outcome, 1),
 			"outcome text": at(outcome, 2, "Title", 0), "outcome texts": at(outcome, 2, "Tags", 1), "outcome input": at(outcome, 3, "Title"), "outcome input slice": at(outcome, 3, "Tags", 0),
 		} {
-			if got != valid {
+			if got != text {
 				t.Errorf("%q: the %s reads back %q", text, where, got)
 			}
 		}

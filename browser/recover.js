@@ -1,7 +1,11 @@
 // Reloads the page once when its runtime failed to load, under stale.js's
 // goneStop (runtime-load-recovery; ui/render.go, recoverScript).
 {
-  const script = document.currentScript;
+  // A named element of the markup (<img name="currentScript">) shadows the
+  // document's members, so they are read from its prototypes, as dom.js
+  // does; a classic script cannot import it.
+  const member = (name) => Reflect.get(Document.prototype, name, document);
+  const script = member("currentScript");
   const runtime = script?.nextElementSibling;
   const mayReload = () => {
     try {
@@ -20,13 +24,13 @@
   };
   if (runtime?.src === new URL("runtime.js", script.src).href) {
     runtime.addEventListener("error", () => {
-      if (document.documentElement.hasAttribute("data-templstack")) return;
+      if (member("documentElement").hasAttribute("data-templstack")) return;
       const shown = () => {
-        if (document.visibilityState === "hidden") return;
-        document.removeEventListener("visibilitychange", shown);
+        if (member("visibilityState") === "hidden") return;
+        member("removeEventListener").call(document, "visibilitychange", shown);
         if (mayReload()) location.reload();
       };
-      document.addEventListener("visibilitychange", shown);
+      member("addEventListener").call(document, "visibilitychange", shown);
       shown();
     });
   }

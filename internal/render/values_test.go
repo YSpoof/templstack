@@ -189,9 +189,6 @@ func TestEncodeDetails(t *testing.T) {
 	if got := marshal(t, holder{}); got != `{"A":[]}` {
 		t.Errorf("nil slice: %s", got)
 	}
-	if got := marshal(t, "a\xffb"); got != `"a`+"�"+`b"` {
-		t.Errorf("invalid UTF-8: %s", got)
-	}
 	if got := marshal(t, maß{Größe: 1, Ölstand: 2.5}); got != `{"Größe":"1","Ölstand":"2.5"}` {
 		t.Errorf("non-ASCII names: %s", got)
 	}

@@ -8,7 +8,6 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"unicode/utf8"
 
 	"github.com/yspoof/templstack/rx/ref"
 	"github.com/yspoof/templstack/ui"
@@ -62,13 +61,12 @@ func TestHostilePayloads(t *testing.T) {
 	}
 }
 
-// Invalid UTF-8 in a captured value never reaches the page as it is: the
-// render fails, or writes the replacement character.
+// Invalid UTF-8 in a captured value never reaches the page: the render
+// fails, having written nothing.
 func TestInvalidUTF8Payload(t *testing.T) {
 	ctx := ui.NewContext(context.Background())
 	var buf bytes.Buffer
-	err := ref.TextRef("0000000a.1", "x", "a\xffb\xc0").Render(ctx, &buf)
-	if err == nil && (!utf8.Valid(buf.Bytes()) || !bytes.Contains(buf.Bytes(), []byte("[\"a�b�\"]"))) {
-		t.Errorf("invalid UTF-8 written: %q", buf.String())
+	if err := ref.TextRef("0000000a.1", "x", "a\xffb\xc0").Render(ctx, &buf); err == nil || buf.Len() != 0 {
+		t.Errorf("error %v, written %q", err, buf.String())
 	}
 }

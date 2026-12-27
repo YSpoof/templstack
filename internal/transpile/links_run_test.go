@@ -6,7 +6,10 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/yspoof/templstack/internal/transpile/testdata/run"
 )
@@ -16,7 +19,7 @@ var linkPrograms = []program{
 	{"LinkUser", run.LinkUser, [][]any{{"go"}, {"a b?#%é😀"}, {""}, {"."}, {".."}, {"a/b"}, {`a\b`}, {"a\x00b"}, {"_templstack"}, {"..."}}},
 	{"LinkItem", run.LinkItem, [][]any{{"a", []string{}}, {"a", []string{"b", "c d"}}, {"a", []string{"x/y"}}, {"", []string{"b"}}}},
 	{"LinkPost", run.LinkPost, ints(0, 7, -3)},
-	{"LinkFiles", run.LinkFiles, [][]any{{[]string{}}, {[]string{"new"}}, {[]string{"new", "x"}}, {[]string{"a"}}, {[]string{""}}, {[]string{"é", "%"}}}},
+	{"LinkFiles", run.LinkFiles, [][]any{{[]string{}}, {[]string{"new"}}, {[]string{"new", "x"}}, {[]string{"a"}}, {[]string{""}}, {[]string{"é", "%"}}, {[]string{"%2F", "a%2Fb"}}}},
 	{"LinkHome", run.LinkHome, [][]any{{[]string{}}, {[]string{"_templstack"}}, {[]string{"_templstack", "x"}}, {[]string{"a", "_templstack"}}, {[]string{"."}}}},
 	{"LinkSlash", run.LinkSlash, [][]any{{[]string{}}, {[]string{"a", "b"}}, {[]string{"a/b"}}}},
 	{"LinkDocs", run.LinkDocs, [][]any{{(*string)(nil)}, {new("en")}, {new("a b?#%é😀")}, {new("")}, {new(".")}, {new("..")}, {new("a/b")}, {new(`a\b`)}, {new("a\x00b")}, {new("intro")}, {new("...")}}},
@@ -26,6 +29,92 @@ var linkPrograms = []program{
 // and, translated, in Node: the URL, or the same panic for a value the page
 // refuses, a value a more specific route serves and _templstack.
 func TestLinksRun(t *testing.T) { runPrograms(t, linkPrograms) }
+
+// TestLinksRunNotUTF8: a link refuses text that is not valid UTF-8, and in
+// the browser, whose strings cannot hold it, a lone surrogate, the one text
+// of a string there that has no UTF-8: the same panic, which shows each value
+// as it is escaped there.
+func TestLinksRunNotUTF8(t *testing.T) {
+	pkg := load(t, runPackage)
+	bad := "a\xff"
+	var cases []jsCase
+	want := map[string]string{}
+	for _, c := range []struct {
+		name string
+		fn   any
+		arg  any
+		js   string
+	}{
+		{"LinkUser", run.LinkUser, bad, `"a\ud800"`},
+		{"LinkDocs", run.LinkDocs, &bad, `"a\udc00"`},
+		{"LinkFiles", run.LinkFiles, []string{"b", bad}, `["b","a\ud83d"]`},
+	} {
+		got := goOutcome(c.fn, []any{c.arg})
+		if !strings.Contains(got, "%FF") || !strings.Contains(got, "which names no page") || !strings.Contains(got, "not valid UTF-8") {
+			t.Errorf("%s: %s, want a panic", c.name, got)
+		}
+		cases = append(cases, jsCase{Key: c.name, Source: emitProgram(t, pkg, funcDecl(t, pkg, c.name), false, false), Args: "[" + c.js + "]"})
+		want[c.name] = strings.ReplaceAll(got, "%FF", "%EF%BF%BD")
+	}
+	for name, got := range runJS(t, cases) {
+		if got != want[name] {
+			t.Errorf("%s: Node %s, want %s", name, got, want[name])
+		}
+	}
+}
+
+// TestLinksRunLong: a link reads its value in time linear in it on both
+// sides, and a lone surrogate at its end, or beside U+FFFD itself, is found.
+func TestLinksRunLong(t *testing.T) {
+	pkg := load(t, runPackage)
+	source := emitProgram(t, pkg, funcDecl(t, pkg, "LinkUser"), false, false)
+	long := strings.Repeat("a", 1<<20)
+	start := time.Now()
+	want := map[string]string{
+		"text":     goOutcome(run.LinkUser, []any{long}),
+		"U+FFFD":   goOutcome(run.LinkUser, []any{strings.Repeat("\ufffd", 1<<18)}),
+		"bad last": strings.ReplaceAll(goOutcome(run.LinkUser, []any{long + "\xff"}), "%FF", "%EF%BF%BD"),
+		"both":     strings.ReplaceAll(goOutcome(run.LinkUser, []any{"\ufffd\xff"}), "%FF", "%EF%BF%BD"),
+	}
+	got := runJS(t, []jsCase{
+		{Key: "text", Source: source, Args: `["a".repeat(1 << 20)]`},
+		{Key: "U+FFFD", Source: source, Args: `["\ufffd".repeat(1 << 18)]`},
+		{Key: "bad last", Source: source, Args: `["a".repeat(1 << 20) + "\ud800"]`},
+		{Key: "both", Source: source, Args: `["\ufffd\ud800"]`},
+	})
+	if took := time.Since(start); took > 10*time.Second {
+		t.Errorf("linked in %v", took)
+	}
+	for name, w := range want {
+		if got[name] != w {
+			t.Errorf("%s: Node %.200s, Go %.200s", name, got[name], w)
+		}
+		if refused := strings.HasPrefix(w, "panic: "); refused != (name == "bad last" || name == "both") {
+			t.Errorf("%s: refused %v", name, refused)
+		}
+	}
+}
+
+// TestLinksRunManySegments: a rest value is linked in time linear in its
+// segments on both sides.
+func TestLinksRunManySegments(t *testing.T) {
+	pkg := load(t, runPackage)
+	const n = 500_000
+	start := time.Now()
+	want := goOutcome(run.LinkFiles, []any{slices.Repeat([]string{"a"}, n)})
+	tookGo := time.Since(start)
+	got := runJS(t, []jsCase{{
+		Key: "many", Source: emitProgram(t, pkg, funcDecl(t, pkg, "LinkFiles"), false, false), Args: `[Array(500000).fill("a")]`,
+	}})["many"]
+	took := time.Since(start)
+	t.Logf("Go %v, Node %v", tookGo, took-tookGo)
+	if took > 10*time.Second {
+		t.Errorf("linked in %v", took)
+	}
+	if got != want || strings.HasPrefix(want, "panic: ") {
+		t.Errorf("Node %.200s, Go %.200s", got, want)
+	}
+}
 
 // TestLinkCopiesCurrent fails when a function of testdata/run/links.go is
 // not, doc comment included, the function of that name in one of

@@ -85,7 +85,8 @@ func rideResources(r, in *http.Request, cx *Cx, reads []resourceRead) (items []j
 	ctx, cancel := context.WithCancel(in.Context())
 	defer cancel()
 	defer context.AfterFunc(r.Context(), cancel)()
-	in = in.WithContext(ctx)
+	// What a run writes goes nowhere: one whose context ends answers nothing.
+	in = in.WithContext(context.WithValue(ctx, arrivedKey{}, noClient))
 	items = make([]jsontext.Value, len(reads))
 	carried := false
 	for _, name := range namesOf(reads) {

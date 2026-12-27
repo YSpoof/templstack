@@ -442,6 +442,10 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 			outcome.Sent[path] = true
 		}
 	}
+	if err := outcome.CheckText(); err != nil {
+		formEndpoint.failed(rw, r, name, err)
+		return nil, true
+	}
 	if runtime {
 		// The runtime keeps the page as it is: an Again alone changes there
 		// only what the browser renders from the values, which a page that meant its buttons to post
@@ -454,7 +458,9 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 		if valuesAsked(r.Header.Get(valuesHeader), outcome) {
 			member = outcome.Member()
 		}
-		writeFieldErrors(rw, errs, member)
+		if err := writeFieldErrors(rw, errs, member); err != nil {
+			formEndpoint.failed(rw, r, name, err)
+		}
 		return nil, true
 	}
 	return r.WithContext(render.WithFormOutcome(r.Context(), outcome)), false
@@ -468,15 +474,24 @@ func badRequest(rw http.ResponseWriter) {
 
 // writeFieldErrors answers 422 with the field errors errs, as the runtime
 // reads them: {"errors": {FIELD: MESSAGE}}, and with outcome, unless empty,
-// as member o (render.FormOutcome.Member).
-func writeFieldErrors(rw http.ResponseWriter, errs map[string]string, outcome []jsontext.Value) {
-	body, _ := json.Marshal(struct {
+// as member o (render.FormOutcome.Member). It writes nothing and returns the
+// error of errs that cannot travel (render.FormOutcome.CheckText), which the
+// caller answers and reports.
+func writeFieldErrors(rw http.ResponseWriter, errs map[string]string, outcome []jsontext.Value) error {
+	if err := (&render.FormOutcome{Errors: errs}).CheckText(); err != nil {
+		return err
+	}
+	body, err := json.Marshal(struct {
 		Errors  map[string]string `json:"errors"`
 		Outcome []jsontext.Value  `json:"o,omitempty"`
-	}{errs, outcome}, json.Deterministic(true)) // strings and valid JSON: cannot fail
+	}{errs, outcome}, json.Deterministic(true))
+	if err != nil {
+		return err
+	}
 	rw.Header().Set("Content-Type", "application/json")
 	rw.WriteHeader(http.StatusUnprocessableEntity)
 	_, _ = rw.Write(body) // the client went away; nothing to do
+	return nil
 }
 
 // runForm calls the form's function and turns a panic into an error that

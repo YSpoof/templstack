@@ -18,7 +18,7 @@ import (
 func encodeBefore(v reflect.Value) (any, error) {
 	switch v.Kind() {
 	case reflect.String:
-		return ValidUTF8(v.String()), nil
+		return v.String(), nil
 	case reflect.Slice:
 		out := make([]any, v.Len())
 		for i := range out {
@@ -55,13 +55,11 @@ func encodeBefore(v reflect.Value) (any, error) {
 	return entry, nil
 }
 
-// encodeStrings are strings that need escapes or replacements: quotes,
-// backslashes, control characters, HTML's and JavaScript's special
-// characters, and ill-formed UTF-8 of each kind.
+// encodeStrings are strings that need escapes: quotes, backslashes, control
+// characters, HTML's and JavaScript's special characters.
 var encodeStrings = []string{
 	"", "plain", `quote " and backslash \`, "\x00\x01\x08\x09\x0a\x0b\x0c\x0d\x1b\x1f\x7f", "<script>&amp;</script>",
-	"\u2028\u2029", "é 中 𝄞 \ufeff \ufffd", "\xff", "\xff\xfe", "\xe2\x82", "\xe2\x82x", "\xed\xa0\x80", "\xf4\x90\x80\x80",
-	"\xf0\x9f\x98", "a\xc3", "\xc0\xaf", "</head>--><!--", "\\u0041",
+	"\u2028\u2029", "é 中 𝄞 \ufeff \ufffd", "</head>--><!--", "\\u0041",
 }
 
 // encodeValues are values of every kind the codec writes, nested.
@@ -102,7 +100,7 @@ func encodeValues() []any {
 		values = append(values, n)
 	}
 	values = append(values, floats, ints, encodeStrings, outer{
-		I: -42, In: inner{"in", math.Copysign(0, -1), true}, L: []inner{{"a", 1e-9, false}, {"\xff<>", math.Inf(1), true}},
+		I: -42, In: inner{"in", math.Copysign(0, -1), true}, L: []inner{{"a", 1e-9, false}, {"\ufffd<>", math.Inf(1), true}},
 		M: [][]string{{"x", "\u2028"}, nil, {}}, Ñame: "n\"ame", Ls: levels{math.MaxInt}, Empty: []inner{},
 	}, []outer{{}, {I: 1}})
 	return values

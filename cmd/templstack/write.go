@@ -115,14 +115,15 @@ func (c *command) removeLeftovers(dir string) {
 }
 
 // removeGenerated removes the file at path when it starts with header, the
-// one its generator writes, so a hand-written file is never lost.
+// one its generator writes, or is empty, as a crash leaves one, so a
+// hand-written file is never lost.
 func (c *command) removeGenerated(path, header string) {
 	content, err := readRegular(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist), errors.Is(err, errIrregular):
 	case err != nil:
 		c.fail(err)
-	case hasHeader(content, header):
+	case len(content) == 0 || hasHeader(content, header):
 		if err := os.Remove(path); err != nil {
 			c.fail(err)
 		}
@@ -210,7 +211,7 @@ func readRegular(path string) ([]byte, error) {
 
 // removeStale removes the generated files of dir that were not generated
 // now and whose template is gone. templgen.Stale checks the header templ
-// writes, so a hand-written file is never lost.
+// writes, or that the file is empty, so a hand-written file is never lost.
 func (c *command) removeStale(dir string, files map[string][]byte) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {

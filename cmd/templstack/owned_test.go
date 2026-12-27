@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/yspoof/templstack/internal/routes"
+	"github.com/yspoof/templstack/internal/templgen"
 )
 
 // The generator owns a name where it writes the file: the route handler in
@@ -79,6 +80,42 @@ func TestEmptyFileAtGeneratedNameWritten(t *testing.T) {
 	for name, header := range map[string]string{routes.FileName: routes.Header, stylesCSS: stylesCSSHeader} {
 		if got := readFile(t, filepath.Join(dir, name)); !strings.HasPrefix(got, header) {
 			t.Errorf("%s was not generated: %q", name, got)
+		}
+	}
+}
+
+// An empty file at any generated name, in any directory of a tree, also where
+// the generator writes none, does not stop the run, nor what it writes: not as
+// Go of its package, of an imported one, nor of the route tree. The run writes
+// over it, or removes it, as go build would stop at it.
+func TestEmptyFilesStopNoRun(t *testing.T) {
+	useFake(t)
+	dir := styledTree(t)
+	importPath, err := templgen.ImportPath(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFiles(t, dir, map[string]string{
+		"links/links.go": linksGo,
+		"plain/plain.go": "package plain\n\nconst Title = \"plain\"\n",
+		"use/use.templ":  "package use\n\nimport \"" + importPath + "/plain\"\n\ntempl Use() {\n\t<p>{ plain.Title }</p>\n}\n",
+	})
+	generateOK(t, dir)
+	want := allFiles(t, dir)
+	for _, sub := range []string{".", "links", "posts", "plain", "use"} {
+		for _, name := range append([]string{"gone_templ.go"}, generatedNames...) {
+			writeFiles(t, dir, map[string]string{filepath.Join(sub, name): ""})
+		}
+	}
+	generateOK(t, dir)
+	for name, w := range want {
+		if got := readFile(t, filepath.Join(dir, name)); got != string(w.content) {
+			t.Errorf("%s after a run over the empty files:\n%q\nwant:\n%q", name, got, w.content)
+		}
+	}
+	for name := range allFiles(t, dir) {
+		if _, ok := want[name]; !ok {
+			t.Errorf("%s, empty where the generator writes none, is kept", name)
 		}
 	}
 }

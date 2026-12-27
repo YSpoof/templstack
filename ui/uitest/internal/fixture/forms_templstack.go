@@ -12,7 +12,7 @@ func init() {
 	templstackui.RegisterForms(map[string]string{
 		"github.com/yspoof/templstack/ui/uitest/internal/fixture.PostsBoth":  "aece2ca7",
 		"github.com/yspoof/templstack/ui/uitest/internal/fixture.SignInPage": "356ad542",
-		"github.com/yspoof/templstack/ui/uitest/internal/fixture.SignUpPage": "df91f89f",
+		"github.com/yspoof/templstack/ui/uitest/internal/fixture.SignUpPage": "d29706d5",
 		"github.com/yspoof/templstack/ui/uitest/internal/fixture.Steps":      "bf19ed77",
 		"github.com/yspoof/templstack/ui/uitest/internal/fixture.card":       "b7b3c96a",
 		"github.com/yspoof/templstack/ui/uitest/internal/fixture.inner":      "77fec58f",

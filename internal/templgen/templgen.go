@@ -517,7 +517,8 @@ func IsOutput(name string) bool {
 
 // Stale reports whether the generated file at path is left over from a
 // template that is gone: its template does not exist, and it starts with the
-// header templ writes, so a hand-written file is never taken for one.
+// header templ writes or is empty, as a crash leaves one, so a hand-written
+// file is never taken for one.
 func Stale(path string) (bool, error) {
 	template := strings.TrimSuffix(path, OutputSuffix) + TemplateExt
 	if _, err := os.Stat(template); !errors.Is(err, os.ErrNotExist) {
@@ -527,5 +528,5 @@ func Stale(path string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return startsWithHeader(content, Header), nil
+	return len(content) == 0 || startsWithHeader(content, Header), nil
 }

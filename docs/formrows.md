@@ -35,12 +35,11 @@ type Order struct {
   `Items.1000.Price`, `Items.Price`, `Items` alone, an index after a field
   that holds no rows (`Customer.0.Name`).
 - Write the names with `f.Name(rows, i, field)`: `order.Name("Items", i,
-  "Price")` is `Items.2.Price` for `i` 2, in the page the server renders and
-  in reactive expressions and handlers, where it is the same text built in
-  the browser. `templstack generate` checks constant parts: `Order: the row
-  of "Items" has no field "Prize"`. On the server an index outside 0 to 999,
-  or a path that is no row's field, panics, naming the form (a render
-  failure: a logged 500).
+  "Price")` is `Items.2.Price` for `i` 2, on the server
+  and in the browser. `templstack generate` checks constant parts: `Order:
+  the row of "Items" has no field "Prize"`. An index outside 0 to 999 panics
+  on both sides (on the server a logged 500; `docs/expressions.md`); a path
+  that is no row's field, on the server only.
 - One level: a row holds `string`, `int`, `float64` and `bool` fields,
   named types of them, and `*bool`, `*int` and `*float64` fields
   (`docs/formfields.md`, "A choice that must be made"). A struct, a slice (rows in a row), a file field, or

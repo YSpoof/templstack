@@ -1,0 +1,24 @@
+package pagetest
+
+// OwnForm writes boxes, radios and a password input whose value or type
+// holds character references, which the browser decodes before it sends the
+// value.
+templ OwnForm() {
+	<form { ownForm.Attrs()... }>
+		<input type="checkbox" value="R&amp;D" { ownForm.Field("Tags")... }/>
+		<input type="checkbox" value="a&copy=b" { ownForm.Field("Tags")... }/>
+		<input type="checkbox" value="plain" { ownForm.Field("Tags")... }/>
+		<input type="radio" value="&quot;x&#34;" { ownForm.Field("Kind")... }/>
+		<input type="passwor&#100;" { ownForm.Field("Word")... }/>
+	</form>
+}
+
+// OwnInitials writes a box and two radios whose type holds a character
+// reference, the box and the first radio checked by their author.
+templ OwnInitials() {
+	<form { ownForm.Attrs()... }>
+		<input type="check&#98;ox" value="yes" checked { ownForm.Field("Agree")... }/>
+		<input type="r&#97;dio" value="b" checked { ownForm.Field("Kind")... }/>
+		<input type="r&#97;dio" value="c" { ownForm.Field("Kind")... }/>
+	</form>
+}

@@ -16,7 +16,7 @@ import (
 func inputType(attrs []parser.Attribute) string {
 	for _, a := range attrs {
 		if c, ok := a.(*parser.ConstantAttribute); ok && attrName(c) == "type" {
-			return strings.ToLower(c.Value)
+			return strings.ToLower(attrValue(c.Value))
 		}
 	}
 	return ""

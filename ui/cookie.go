@@ -41,14 +41,16 @@ func init() { link.Install = install }
 // carries none: a framework entry inside another keeps the outer one's,
 // so a request has one record. The record holds the form of the request's
 // cookies: plain in development mode and on a request without TLS that
-// PlainHTTP let through, else with the __Host- prefix and Secure.
+// PlainHTTP let through, else with the __Host- prefix and Secure. The
+// context r arrived with is kept beside it (clientGone).
 func install(rw http.ResponseWriter, r *http.Request) (http.ResponseWriter, *http.Request) {
 	if render.RequestFrom(r.Context()) != nil {
 		return rw, r
 	}
 	plain := plainPage(r)
 	rec := render.NewRequest(r, wireName(plain, sessionCookie), plain)
-	return &cookieWriter{ResponseWriter: rw, rec: rec}, r.WithContext(render.WithRequest(r.Context(), rec))
+	ctx := context.WithValue(render.WithRequest(r.Context(), rec), arrivedKey{}, r.Context())
+	return &cookieWriter{ResponseWriter: rw, rec: rec}, r.WithContext(ctx)
 }
 
 // plainPage reports whether r comes from a plain HTTP page: in development

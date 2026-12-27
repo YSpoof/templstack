@@ -22,7 +22,9 @@ import (
 // stay the server's Go, which writes its own value (options.go): there such a
 // constant stands, as in a value that reads no state. Where that Go would hold
 // a constant's value, it holds the expression (keep.go), or the generator
-// refuses the constant (statekeys.go keyTargets).
+// refuses the constant (statekeys.go keyTargets); of the path of a password
+// input it holds the value, and the form's values are withheld (passwords.go
+// targetPath).
 
 // targetConstant returns the translator's message when x, a constant
 // expression of the package of site, depends on the build target, or "".

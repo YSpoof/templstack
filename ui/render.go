@@ -125,9 +125,9 @@ func answerPage(rw http.ResponseWriter, r *http.Request, page func(r *http.Reque
 		shown := answersPage(rw.Header(), r)
 		// A render that ended with its context done failed because of it:
 		// answered as a resource's read is (answerContextDone), with no
-		// error page, which nobody would read.
-		if ctxErr := r.Context().Err(); ctxErr != nil {
-			answerContextDone(rw, ctxErr)
+		// error page, whose render would end with the context too.
+		if r.Context().Err() != nil {
+			answerContextDone(rw, r)
 			return
 		}
 		if !shown {
@@ -360,6 +360,9 @@ func renderPage(page func(r *http.Request) templ.Component, r *http.Request, bui
 	if !noRuntime(ctx) {
 		warnUnshown(rc, html)
 		html = render.PlaceTable(html, rc.SignalTable())
+		if err := rc.TableError(); err != nil {
+			return rendered{}, err
+		}
 	}
 	html, err = finishHead(html, hs, rc, policy)
 	if err != nil {

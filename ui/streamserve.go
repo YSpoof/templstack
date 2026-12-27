@@ -128,8 +128,9 @@ type streamSink interface {
 	// write writes one frame, flushed under its own write deadline, and
 	// reports whether the client still reads.
 	write(frame []byte) bool
-	// gone answers the request of a stream whose client went away before
-	// its first frame, which no one may read.
+	// gone answers the request of a stream whose request's context ended
+	// before its first frame: its client went away, and no one may read the
+	// answer, or a middleware ended it.
 	gone()
 }
 
@@ -531,7 +532,7 @@ func (s *directSink) write(frame []byte) bool {
 	return true
 }
 
-func (s *directSink) gone() {}
+func (s *directSink) gone() { answerContextDone(s.rw, s.r) }
 
 // setDeadline sets the write deadline of the answer, or clears it for a
 // zero t. Not every writer supports a deadline: then the server's

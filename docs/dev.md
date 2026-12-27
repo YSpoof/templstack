@@ -59,8 +59,9 @@ For each package it writes `name_templ.go` beside each `name.templ`, with the
 JavaScript of the reactive expressions inside. For the root of a route tree
 (the directory with `app.templ`) it also writes `routes_templstack.go`; see
 `docs/routing.md`. A package with a component whose browser form builds gets
-`forms_templstack.go` (`docs/reference.md`). It removes a generated file whose template is gone, and
-leaves a file alone when its content would not change. A generated file that
+`forms_templstack.go` (`docs/reference.md`). It removes a generated file whose template is gone,
+and an empty file at a name it generates where it writes none, as a crash leaves
+one, and leaves a file alone when its content would not change. A generated file that
 is a symbolic link and must change is replaced by a regular file; the link's
 target is never written. Commit the generated files: when git ignores them
 (a project from plain templ often lists `*_templ.go` in `.gitignore`), a
@@ -106,8 +107,8 @@ Rules to know:
   so is a server mark above its package clause. Accepted: a middleware whose name
   a file that is read marks with the same words (`guard_dev.go` beside
   `guard_prod.go`), and a server mark that such a file has above its package
-  clause too (`docs/middleware.md`). A file named like a generated one (`helper_templ.go`) with no template
-  and without templ's header is hand-written Go, kept and used.
+  clause too (`docs/middleware.md`). A file named like a generated one (`helper_templ.go`) with no template,
+  not empty and without templ's header, is hand-written Go, kept and used.
 - Ctrl-C stops a run between packages, before anything is written: it prints
   `templstack: interrupted; nothing written` and exits with 1. Files are written
   through a temporary file `.templstack-*.tmp` in the same directory and a rename, so

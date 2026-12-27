@@ -24,7 +24,7 @@ var (
 	rideRuns, rideCount, rideCalls atomic.Int64
 
 	// ridePosts shows page n of rideCount; page 13 fails, page 4 is 404,
-	// page 7 redirects, page 9 shows the cookie theme.
+	// page 7 redirects, page 9 shows the cookie theme, page 14 is no valid text.
 	ridePosts = NewResource1("uiRideTest.posts", func(cx *Cx, n int) (string, error) {
 		rideRuns.Add(1)
 		switch n {
@@ -36,6 +36,8 @@ var (
 			cx.Redirect("/signin")
 		case 9:
 			return "theme " + Cookie(cx, "theme"), nil
+		case 14:
+			return "secret\xff", nil
 		}
 		return fmt.Sprintf("page %d of %d", n, rideCount.Load()), nil
 	})

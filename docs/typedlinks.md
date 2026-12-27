@@ -54,12 +54,13 @@ link returns only a URL that the tree's handler serves with the page it
 names and the same values; otherwise the function panics, naming itself and
 the parameter, and its doc comment says when:
 
-- a `string` or rest value that is empty, `.` or `..`, or holds `/`, `\` or a
-  NUL byte (one that is not valid UTF-8 is not checked: its link is built and
-  answers 404, `docs/routing.md`);
+- a `string` or rest value that is empty, `.` or `..`, holds `/`, `\` or a
+  NUL byte, or is not valid UTF-8 (in the browser: holds a lone surrogate);
+  `ui.ValidText` makes text valid;
 - a typed value whose `MarshalText` fails or returns an empty text, `.`, `..`
   or `/`, or a text that the type's `UnmarshalText` refuses (a typed text may
-  hold `/` or `\`: it is escaped and arrives unchanged);
+  hold `/`, `\` or bytes that are not UTF-8: it is escaped and arrives
+  unchanged);
 - a value that gives a URL a more specific route serves: `Post(slug)` at
   `/{slug}` beside the page `/docs` panics for `"docs"`, as `Files(path...)`
   beside `files/new` does for `Files("new")`;

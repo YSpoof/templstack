@@ -272,6 +272,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of rows.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("a61b04e4", "[[(f, name) => $.cond((f.error(name) !== \"\"), \"true\", \"false\"), [\"F\", \"t\"]], [(f, name) => (f.error(name) === \"\"), [\"F\", \"t\"]], [(f, name) => f.error(name), [\"F\", \"t\"]], [(order, i) => order.error((\"Items\" + \".\" + $.itoa(i) + \".\" + \"Price\")), [\"F\", \"i\"]], [(order) => order.error(\"Items.0.Price\"), [\"F\"]]]")
+	templstackui.RegisterScript("a61b04e4", "[[(f, name) => $.cond((f.error(name) !== \"\"), \"true\", \"false\"), [\"F\", \"t\"]], [(f, name) => (f.error(name) === \"\"), [\"F\", \"t\"]], [(f, name) => f.error(name), [\"F\", \"t\"]], [(order, i) => order.error($.rowField(\"Items\", i, \"Price\")), [\"F\", \"i\"]], [(order) => order.error(\"Items.0.Price\"), [\"F\"]]]")
 	templstackref.RegisterCaptures("a61b04e4", [][]string{{"F", "t"}, {"F", "t"}, {"F", "t"}, {"F", "i"}, {"F"}})
 }

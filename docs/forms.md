@@ -35,7 +35,8 @@ var signUp = ui.NewForm("forms.signUp", func(cx *ui.Cx, in SignUp) error {
   message)`, alone or joined with `errors.Join`; `field` `""` is the form's own
   error, and the first message of a field wins. `ui.Again(in)` shows the form
   again with the input `in` ("Rows"). Any other error, an `Invalid` naming no
-  field, or a panic is a 500, logged with the form's name, with no detail in
+  field, a message or an input with text that is not valid UTF-8
+  (`docs/values.md`, "Strings"), or a panic is a 500, logged with the form's name, with no detail in
   the answer.
 - `cx` is the procedure's `*ui.Cx`: `cx.Redirect(to)` names where to go after
   success (the destination rule of `docs/serveranswers.md`), `cx.Fail(status)`

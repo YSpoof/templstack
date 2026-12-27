@@ -445,14 +445,18 @@ func TestWithheldNoteText(t *testing.T) {
 // What generation follows must be the same in every build: a function or a
 // constant of a file that only some builds compile may be another there, and
 // so may a constant of another package that rests on others: the form's
-// values are withheld, and what this build's says is registered too.
+// values are withheld, with one note, and what this build's says is registered
+// too. The note of a path of Field names its constant; an attribute that hides
+// the name as well has a note of its own.
 func TestLiteralTypesOfOtherBuilds(t *testing.T) {
-	imports := strings.Replace(literalHead, "import (\n", "import (\n\t\"net/http\"\n\t\"runtime\"\n", 1) + "\nvar _, _ = http.MethodGet, runtime.GOOS\n\nconst (\n\tfirst = \"te\" + rest\n\tagain2\n)\n\nconst rest = \"xt\"\n\nconst led = tagged\n\ntempl typed(typ string) {\n\t<input type={ typ } name=\"Pin\"/>\n}\n"
+	imports := strings.Replace(literalHead, "import (\n", "import (\n\t\"net/http\"\n\t\"runtime\"\n", 1) + "\nvar _, _ = http.MethodGet, runtime.GOOS\n\nconst (\n\tfirst = \"te\" + rest\n\tagain2\n)\n\nconst rest = \"xt\"\n\nconst led = tagged\n\ntempl typed(typ string) {\n\t<input type={ typ } name=\"Pin\"/>\n}\n\ntempl secret(path string) {\n\t<input type=\"password\" { f.Field(path)... }/>\n}\n\nvar more templ.Attributes\n"
 	const calls = "package lit\n\nimport \"github.com/a-h/templ\"\n\nfunc secretInput() templ.Component { return typed(\"password\") }\n"
 	for what, c := range map[string]struct {
 		body, calls string
 		withheld    bool
 		register    string
+		target      bool // a note names the constant
+		both        bool // beside the other note
 	}{
 		"a function of a system's file":       {body: `<input type={ local() } name="Pin"/>`, withheld: true},
 		"a function of a tagged file":         {body: `<input type={ taggedKind() } name="Pin"/>`, withheld: true},
@@ -466,7 +470,10 @@ func TestLiteralTypesOfOtherBuilds(t *testing.T) {
 		"a constant of the component":         {body: "{{ const t = \"text\" }}\n<input type={ t } name=\"Pin\"/>"},
 		"a component a Go file does not call": {body: `@typed("text")`},
 		"a component a Go file calls":         {body: `@typed("text")`, calls: calls},
-		"a tagged file's name of Field":       {body: `<input type="password" { f.Field(taggedPin)... }/>`, withheld: true, register: `(*In)(nil): {"Pin"},`},
+		"a tagged file's name of Field":       {body: `<input type="password" { f.Field(taggedPin)... }/>`, withheld: true, register: `(*In)(nil): {"Pin"},`, target: true},
+		"a tagged file's row of Field":        {body: `<input type="password" { f.Field(f.Name("Rows", 0, taggedPin))... }/>`, withheld: true, register: `(*In)(nil): {"Rows.0.Pin"},`, target: true},
+		"such a name passed on":               {body: `@secret(taggedPin)`, withheld: true, register: `(*In)(nil): {"Pin"},`, target: true},
+		"such a name after attributes":        {body: `<input type="password" { more... } { f.Field(taggedPin)... }/>`, withheld: true, register: `(*In)(nil): {"Pin"},`, target: true, both: true},
 		"a name of Field in every build":      {body: `<input type="password" { f.Field("Pin")... }/>`, register: `(*In)(nil): {"Pin"},`},
 		"a password of a tagged file":         {body: `<input type={ taggedSecret } name="Pin"/>`, withheld: true, register: `(*In)(nil): {"Pin"},`},
 		"a tagged function's password":        {body: `<input type={ taggedWord() } name="Pin"/>`, withheld: true, register: `(*In)(nil): {"Pin"},`},
@@ -481,8 +488,26 @@ func TestLiteralTypesOfOtherBuilds(t *testing.T) {
 		}
 		files, _, notes := generateLiteralFiles(t, sources)
 		src := string(files["lit_templ.go"])
-		if got := strings.Contains(src, "WithholdValues((*In)(nil))"); files == nil || got != c.withheld || (len(notes) > 0) != c.withheld {
+		if got := strings.Contains(src, "WithholdValues((*In)(nil))"); files == nil || got != c.withheld {
 			t.Errorf("%s: withheld %v, want %v; notes %v", what, got, c.withheld, notes)
+		}
+		var said [2]int // the other notes, those that name a constant
+		for _, n := range notes {
+			if strings.HasPrefix(n.Msg, pathOfTarget+"the constant taggedPin, declared in tagged.go, ") {
+				said[1]++
+			} else {
+				said[0]++
+			}
+		}
+		want := [2]int{}
+		if c.withheld && (!c.target || c.both) {
+			want[0] = 1
+		}
+		if c.target {
+			want[1] = 1
+		}
+		if said != want {
+			t.Errorf("%s: notes, others and of a constant %v, want %v: %v", what, said, want, notes)
 		}
 		_, after, _ := strings.Cut(src, "templstackui.RegisterPasswords(map[any][]string{\n")
 		got, _, _ := strings.Cut(after, "\t})")

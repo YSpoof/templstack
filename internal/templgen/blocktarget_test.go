@@ -24,6 +24,9 @@ const (
 	Event = "my-event"
 	Data  = "app:data"
 	Start = 7
+
+	Field  = "Pin1"
+	Suffix = "1"
 )
 `
 
@@ -75,6 +78,9 @@ func foldedPackage(t *testing.T, name, src string) (script, code, said string, e
 	}
 	for _, v := range g.Verdicts() {
 		said += v.Stop + "\n"
+	}
+	for _, n := range g.WithheldValues() {
+		said += n.Error() + "\n"
 	}
 	code = string(files["page_templ.go"])
 	return scriptOf(code), code, said, err
@@ -255,5 +261,68 @@ func TestTargetConstantInServerGo(t *testing.T) {
 	// A key no State's seed reads is the server's own.
 	if _, _, said, err := foldedPackage(t, targetFile, foldedHead+"templ Page() {\n\t{{ q := rx.Query(ctx, Name, \"a\") }}\n\t<b>{ q.Get() }</b>\n}\n"); err != nil {
 		t.Errorf("no seed: %v, %s", err, said)
+	}
+}
+
+// passwordTargetHead starts the templates of TestTargetConstantInPasswordPath.
+const passwordTargetHead = foldedHead + `type row struct{ Pin1 string }
+
+type in struct {
+	Pin1 string
+	Rows []row
+}
+
+var f = ui.NewForm("p.f", func(*ui.Cx, in) error { return nil })
+
+templ secret(path string) {
+	<input type="password" { f.Field(path)... }/>
+}
+
+templ again(path string) {
+	@secret(path)
+	@secret(path)
+}
+
+templ generic[T any](g ui.Form[T], path string) {
+	<input type="password" { g.Field(path)... }/>
+}
+
+templ wrap() {
+	<form { f.Attrs()... }>
+		{ children... }
+	</form>
+}
+
+`
+
+// Rule: the path of a password input that names a constant of the build target
+// is registered as this build has it, and the values of its input type are
+// withheld, with a note, for a server of another target: also where the input
+// stands outside the element of its form, and in a component that takes the
+// path, or the form too.
+func TestTargetConstantInPasswordPath(t *testing.T) {
+	for name, element := range map[string]string{
+		"a constant":       `<input type="password" { f.Field(Field)... }/>`,
+		"joined":           `<input type="password" { f.Field("Pin" + Suffix)... }/>`,
+		"of f.Name":        `<input type="password" { f.Field(f.Name("Rows", i, Field))... }/>`,
+		"passed on":        `@secret(Field)`,
+		"passed twice":     `@again(Field)`,
+		"with the form":    `@generic(f, Field)`,
+		"form in a caller": "@wrap() {\n\t\t@secret(Field)\n\t}",
+	} {
+		t.Run(name, func(t *testing.T) {
+			src := passwordTargetHead + "templ Page(i int) {\n\t" + element + "\n}\n"
+			if _, code, said, err := foldedPackage(t, "consts.go", src); err != nil || !strings.Contains(code, "Pin1\"},") || strings.Contains(code, "WithholdValues(") || strings.Contains(said, pathOfTarget) {
+				t.Errorf("an ordinary constant: %v, %s, code:\n%s", err, said, code)
+			}
+			if _, code, said, err := foldedPackage(t, targetFile, src); err != nil || !strings.Contains(code, "Pin1\"},") || !strings.Contains(code, "WithholdValues((*in)(nil))") || strings.Count(said, "page.templ:") != 1 || strings.Count(said, pathOfTarget) != 1 || !strings.HasSuffix(said, constAdvice+"; f.Values on the server may still give the password on another target: name the field in ui.Sensitive, with a constant that is the same on every target\n") {
+				t.Errorf("a constant of the target: %v, %s, code:\n%s", err, said, code)
+			}
+		})
+	}
+	// Another input's path registers nothing, and withholds nothing.
+	src := passwordTargetHead + "templ Page() {\n\t<input type=\"text\" { f.Field(Field)... }/>\n}\n"
+	if _, code, said, err := foldedPackage(t, targetFile, src); err != nil || strings.Contains(code, "WithholdValues(") {
+		t.Errorf("no password input: %v, %s", err, said)
 	}
 }

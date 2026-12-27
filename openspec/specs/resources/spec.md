@@ -73,8 +73,12 @@ A read SHALL end the render at the `Get` when the function fails: with
 `cx.Redirect(to)` as `ui.Redirect(to)` does, with `cx.Fail(status)` for 400
 to 599 as `ui.Fail(status)` does, and with a returned error, a panic or
 `cx.Fail` of another status as a failed render (500, error page, logged with
-kind `page`, the resource named in the error or its stack). A shard's render
-again SHALL answer as its own redirect or failure.
+kind `page`, the resource named in the error or its stack). A consumer read
+(`ref.Consumed`) whose result holds text that is not valid UTF-8 SHALL end the
+render as a returned error does; a read the browser does not follow SHALL NOT
+(capability `typed-values`, "Text that does not travel as a value is shown
+with U+FFFD"). A shard's render again SHALL answer as its own redirect or
+failure.
 
 A read in a render whose argument holds text that is not valid UTF-8, in a
 string, behind an optional value, in a slice's element or in a field of a
@@ -105,6 +109,10 @@ not read for this.
 #### Scenario: A field that never travels
 - **WHEN** a struct argument holds a file and a stored file whose names are not UTF-8 beside a title that is
 - **THEN** the arguments encode without them (`internal/render` `TestEncodeArgsLeavesOutWhatNeverTravels`)
+
+#### Scenario: A result that is not UTF-8
+- **WHEN** a page makes a consumer read of a resource that returns the byte `0xff` in a string
+- **THEN** the answer is 500, the hook is told with kind `page` and `ui: resource "NAME": value holds text that is not valid UTF-8`, and neither holds the text (`ui` `TestInvalidTextFailsThePage`; `internal/render` `TestInvalidTextOfAResource`)
 
 ### Requirement: Order of a read's outcomes
 Of the outcomes of one read, a panic SHALL win over a redirect, a redirect
@@ -216,10 +224,17 @@ before every check passed.
 ### Requirement: The resource endpoint's answer
 The answer SHALL be 200 `application/json` with `Cache-Control: no-store`
 and one item per set, in order: `[TYPE, VALUE]` for a result, `[STATUS]`
-for a chosen status, `[500]` for a returned error, a panic or a refused
-write (logged with kind `resource` and the name). Each set SHALL run with a
+for a chosen status, `[500]` for a returned error, a panic, a refused write
+or a result that holds text that is not valid UTF-8 (logged with kind
+`resource` and the name). Each set SHALL run with a
 Cx of its own. A redirect SHALL end the request: the sets after it SHALL
-NOT run, and the answer SHALL be the redirect answer of a call.
+NOT run, and the answer SHALL be the redirect answer of a call. A context of
+the request found done after a set ran SHALL end the request too, before
+that set's outcome is written: 503 through the framework's writer while the
+client is there (a middleware's deadline or its own cancel), with the
+cookies a 5xx answer carries and `Cache-Control: no-store`, and nothing for a client that went away
+("A wrapper around the handler reaches every read" says which is which). A
+page data request and a view navigation SHALL end alike.
 
 #### Scenario: A deadline mid-batch
 - **WHEN** a middleware's deadline passes while the second of three sets runs, the client still there
@@ -232,6 +247,18 @@ NOT run, and the answer SHALL be the redirect answer of a call.
 #### Scenario: One set fails
 - **WHEN** the second of three sets calls `cx.Fail(404)`
 - **THEN** the answer is 200 with the first and third results and `[404]` between them
+
+#### Scenario: A result that is not UTF-8
+- **WHEN** the second of two sets returns text that is not valid UTF-8, at the endpoint, and a riding set of a procedure's answer does
+- **THEN** that set's item is `[500]`, the other sets and the procedure's result stand, and the hook is told with kind `resource`, the name, status 500 and no text of the result (`ui` `TestInvalidTextFailsTheEndpoint`)
+
+#### Scenario: A chain that ends the context it hands on
+- **WHEN** a middleware of the chain sets a cookie inside `ui.OncePerRequest` and hands the request on with a context it cancelled, or one whose deadline passed, the client still reading, and the resource is read at the endpoint, in a page data request and in a view navigation
+- **THEN** each answer is 503 `503 service unavailable`, carries the cookie and `Cache-Control: no-store` although the chain set `public, max-age=60`, and a cancel is warned once per answer with the path, a deadline not (`ui` `TestChainEndsItsContextAnswered`: `cancelled/` and `deadline/` with `endpoint`, `page_data_request`, `view_navigation`)
+
+#### Scenario: Behind such a chain, a client that went away
+- **WHEN** the client's context is cancelled and the chain cancels its own too, on the same three paths
+- **THEN** nothing is written, no cookie either, and no cancel is warned (`ui` `TestChainEndsItsContextClientGone`)
 
 ### Requirement: A page carries the results its browser reads
 A page render, and a shard's render again, SHALL write in its signal table
@@ -649,12 +676,14 @@ read answered, drops a status, a body and a flush. A read SHALL count as
 answered only when it has items that go out after every chain returned (a page
 data request, a view navigation, a read that rides in a mutation's answer),
 once the chain returned, or once what the read wrote itself (the endpoint's
-items, a redirect, a 503) went through that writer. A read that ended its
-request, its context ended by the chain or its deadline passed, has not
-answered: the chain's own answer, which it writes when it returns or at its
+items, a redirect, a 503) went through that writer. A read that ended its request, its context ended by the chain or its
+deadline passed, and whose 503 did not go through that writer (the chain
+handed the read a writer of its own, such as a buffer), has not answered:
+the chain's own answer, which it writes when it returns or at its
 deadline (a `http.TimeoutHandler`'s 503), SHALL be the request's, whether the
-chain answers before the read runs or after it ended, at the endpoint, in a
-page data request and in a view navigation. The first dropped write
+chain answers before the read runs or after it ended, at the endpoint, in a page data request and in a view navigation. With no such buffer the
+framework's 503 went through that writer: it SHALL be the answer, and what
+the chain writes after it is dropped. The first dropped write
 that would change the answer SHALL be logged once for the chain's run, at
 `WARN`, as `ui: the middleware of DIR wrote after the resource NAME had
 answered: dropped`, and SHALL NOT be told to the error hook. The answer's
@@ -709,6 +738,10 @@ nothing dropped or logged.
 #### Scenario: A flush after the read answered
 - **WHEN** a resource's middleware sets a status, writes a body and flushes after `next`, and the writer it writes through is flushed before and after the answer
 - **THEN** before the answer the flush passes; after it the flush is dropped with no log line, a status or a body that would change the answer is logged once, and the endpoint's answer equals the answer without the late writes, flush included (`ui` `TestAnswerWriterFlush`, `TestResourceChainLateWritesDropped`)
+
+#### Scenario: A chain with no buffer that answers after its cancel
+- **WHEN** a resource's middleware cancels the context it hands on and writes a 504 of its own after `next`, on a request of the endpoint
+- **THEN** the answer is the framework's 503 `503 service unavailable` and the drop of the chain's write is logged (`ui` `TestChainAnswersAfterItsCancel`)
 
 ### Requirement: How often a middleware runs
 A middleware SHALL run once each time a request passes a chain it is in. One
@@ -793,13 +826,24 @@ resources; and the audience function of a live resource, on the paths that ask
 it and when a connection lists it, whose open frame is then followed by no
 stale frame. The wrapper's deadline SHALL be the deadline of every read's
 context and of the audience function's, and the context SHALL end with the
-request. A read that waits on its context SHALL return when the client's
-context is cancelled and when the deadline passed: for a cancelled client the
-endpoint, a page data request, a view navigation and a page whose inline read
-fails its render SHALL answer nothing (no error page is tried), and a rider
-SHALL not run, its mutation's answer standing; for a deadline that passed they
-SHALL answer 503, and as for a cancelled client for a rider. Neither SHALL be
-told to the error hook.
+request. A read that waits on its context SHALL return when that context ends. The
+client SHALL count as gone when the context its request arrived with at the
+framework's outermost handler was cancelled; a wrapper around that handler
+that cancels a context of its own counts as the client. For a client that
+went away the endpoint, a page data request, a view navigation and a page
+whose inline read fails its render SHALL answer nothing (no error page is
+tried). With the client still there (a deadline passed, or a middleware of
+the chain cancelled the context it handed on) they SHALL answer 503
+`503 service unavailable` through the framework's writer, with the cookies
+an answer with a 5xx status carries (`sessions`, "Failed answers carry no
+cookies") and `Cache-Control: no-store`, whatever the chain set. For a
+middleware's cancel one `WARN` SHALL be logged per answer, as
+`ui: a middleware handed on a context it cancelled: answered 503` with the request's path, and
+the error hook SHALL NOT be told of the cancel; a deadline SHALL be neither
+warned nor told. A context of `http.Server.BaseContext` that the application
+cancels at a shutdown counts as the client going away. Behind a mutation's request whose context ended, a rider SHALL
+not run, the mutation's answer standing. The context's own error SHALL NOT
+be told to the error hook.
 
 #### Scenario: The wrapper's value
 - **WHEN** a wrapper puts a value in the context, and a resource is read on each path

@@ -467,11 +467,14 @@ middleware, behind the resource's whole middleware chain, once per riding
 resource. A failing set SHALL be its item, as at the endpoint (`[STATUS]`
 for `cx.Fail`, `[500]` for a failure, logged once) and SHALL leave the
 other sets standing. A middleware that refuses or panics (logged), a set
-that redirects, a read that ended its request (its chain's deadline passed while
-it ran), or the mutation's request ending SHALL leave the resource's
+that redirects, a read that
+ended its request (its chain's deadline passed while it ran, or its chain
+cancelled the context it handed on), or the mutation's request ending SHALL leave the resource's
 sets out (`null`). What the mutation's middleware stored, headers a read's
-chain sets and an answer it writes SHALL NOT cross over. The cookies the
-function set SHALL be seen by the reads.
+chain sets and an answer it writes SHALL NOT cross over. A riding read
+has no client of its own: it answers no 503, and no `WARN` of a cancel
+(`page-rendering`, "A page render that fails with its context ended") is
+logged for it. The cookies the function set SHALL be seen by the reads.
 
 #### Scenario: One request
 - **WHEN** a call carries four sets of a declared resource and the function refreshes it
@@ -508,6 +511,10 @@ function set SHALL be seen by the reads.
 #### Scenario: A read that ends its request
 - **WHEN** a riding resource's chain gives its request a deadline of 20 ms and the read takes 80 ms, beside another riding resource
 - **THEN** the slow read's item is `null`, the other rides, and the result stands; when the slow read is the only one riding, the answer is the plain one, and the endpoint answers the same read 503 (`ui` `TestResourceRideDeadlineEndsTheRead`)
+
+#### Scenario: A chain that cancels a riding read's context
+- **WHEN** a resource's middleware cancels the context it hands on and the read rides in a procedure's answer and in a form's
+- **THEN** the read runs once and is left out, the mutation's answer stands (200 `["t",""]`, 204) and no cancel is warned (`ui` `TestChainEndsItsContextOfARider`)
 
 ### Requirement: The answer carries the items of the resources
 With at least one item, a call SHALL answer `{"result": RESULT, "shards":
