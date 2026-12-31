@@ -1,6 +1,7 @@
 package render
 
 import (
+	"fmt"
 	"maps"
 	"math/rand/v2"
 	"net/http"
@@ -8,7 +9,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 // The invariants of the render-time scan for password inputs
@@ -239,13 +239,11 @@ func TestScanSoup(t *testing.T) {
 		r := rand.New(rand.NewPCG(scanSeed+2, n))
 		p.anyText(soup(r, r.IntN(400), p.token))
 	}
-	for n := range uint64(3) {
-		text := soup(rand.New(rand.NewPCG(scanSeed+3, n)), 200_000, p.token)
-		start := time.Now()
-		p.rc.WithholdPasswords([]byte(text))
-		if took := time.Since(start); took > 2*time.Second {
-			t.Errorf("soup %d: scanned in %v", n, took)
-		}
+	for seed := range uint64(3) {
+		linear(t, fmt.Sprintf("soup %d", seed), 50_000, func(n int) func() {
+			text := []byte(soup(rand.New(rand.NewPCG(scanSeed+3, seed)), n, p.token))
+			return func() { p.rc.WithholdPasswords(text) }
+		})
 	}
 }
 

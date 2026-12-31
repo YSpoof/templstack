@@ -195,7 +195,7 @@ func testFlashOfARender(t *testing.T) {
 	setDev(t, true)
 	rw := submit(flashPage(nil), "/items?_form=uiFlashTest.save", "Case=invalid", false, func(r *http.Request) { r.Host = "localhost" })
 	if rw.Code != 422 || !strings.Contains(rw.Body.String(), "<p>info:x|info:x</p>") || flashOf(rw) != "" ||
-		rw.Header().Get("Cache-Control") != "private, no-store" {
+		rw.Header().Get("Cache-Control") != "no-store" {
 		t.Errorf("422 page: %d %q %v", rw.Code, rw.Body, rw.Header())
 	}
 	late := flashPage(func(ctx context.Context) templ.Component {

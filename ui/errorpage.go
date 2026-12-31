@@ -30,7 +30,8 @@ import (
 // without navigation, a form submission, and every request of a
 // resource, procedure, shard or stream's chain, gets the plain answer of
 // status too: no HTML where the client reads data. Cookies set before the
-// call go out with the answer; the error hook is not told, as for Fail.
+// call go out with the answer, which is Cache-Control: no-store whatever was
+// set; the error hook is not told, as for Fail.
 //
 // Called from a handler behind no chain (a route's handler with no
 // middleware above it, or a middleware wrapped around Handler() inside
@@ -60,7 +61,7 @@ func ErrorPage(w http.ResponseWriter, r *http.Request, status int) {
 		if !unservedTold.Swap(true) {
 			slog.WarnContext(r.Context(), "ui.ErrorPage: the request is not served by a route tree's Handler, so the plain status is answered", "path", r.URL.Path)
 		}
-		plainFailure(w, status)
+		answerFailure(w, r, status)
 		return
 	}
 	if answered(r.Context()) {
@@ -69,7 +70,7 @@ func ErrorPage(w http.ResponseWriter, r *http.Request, status int) {
 	}
 	errorPages, page := callerErrorPages(r)
 	if !page {
-		plainFailure(w, status)
+		answerFailure(w, r, status)
 		return
 	}
 	AnswerWithPage(r.Context()) // a view navigation: the page, no read
@@ -85,24 +86,13 @@ func ErrorPage(w http.ResponseWriter, r *http.Request, status int) {
 func answerStatus(w http.ResponseWriter, r *http.Request, page func(*http.Request) templ.Component, status int, errorPages link.ErrorPages) {
 	switch {
 	case !answersPage(w.Header(), r):
-		plainFailure(w, status)
+		answerFailure(w, r, status)
 	case IsDataRequest(r):
 		w.Header().Set("Cache-Control", "no-store")
 		answerPage(w, asNavigation(r), page, errorPages)
 	default:
 		servePage(page, errorPages).ServeHTTP(w, r)
 	}
-}
-
-// plainFailure writes the plain answer of status, as every plain answer
-// of an endpoint, a form post or a page data request, also for a path that
-// names no page, which no check ran before: one never kept, the same for a
-// name hidden and unknown.
-func plainFailure(w http.ResponseWriter, status int) {
-	if w.Header().Get("Cache-Control") == "" {
-		w.Header().Set("Cache-Control", "no-store")
-	}
-	answerFailure(w, status)
 }
 
 // answeredKey is the key of the value kept for a request (OncePerRequest)
@@ -138,9 +128,8 @@ func answersPage(h http.Header, r *http.Request) bool {
 // clients read it, not the error page.
 // The runtime's navigation in place asks with Accept: text/html
 // (browser/navigateFetch.js pageHeaders).
-// For every such request it adds Vary: Accept to h, once: the error page
-// may be kept by the browser's cache (privateCache), so both forms name
-// what chose between them.
+// For every such request it adds Vary: Accept to h, once, what chose between
+// the two forms.
 func refusesPage(h http.Header, r *http.Request) bool {
 	if !isGetOrHead(r) || IsDataRequest(r) {
 		return false

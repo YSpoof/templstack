@@ -20,7 +20,6 @@ func refuseStale(rw http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	rw.Header().Set(pageHeader, build)
-	rw.Header().Set("Cache-Control", "no-store")
-	http.Error(rw, "412 precondition failed: the page is of another build; reload it", http.StatusPreconditionFailed)
+	answerError(rw, r, "412 precondition failed: the page is of another build; reload it", http.StatusPreconditionFailed)
 	return true
 }

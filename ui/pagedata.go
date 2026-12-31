@@ -112,7 +112,7 @@ func serveData(rw http.ResponseWriter, r *http.Request) {
 	}
 	reads, err := bodyReads(rw, r)
 	if err != nil {
-		refuseBody(rw, err)
+		refuseBody(rw, r, err)
 		return
 	}
 	rw.Header().Set(pageHeader, currentBuild())
@@ -130,7 +130,7 @@ func dataEntry(rw http.ResponseWriter, r *http.Request) *http.Request {
 	rw.Header().Set("Cache-Control", "no-store")
 	in, _ := r.Context().Value(dataKey{}).(*http.Request)
 	if in == nil || routeView(r) == "" {
-		http.NotFound(rw, r)
+		answerNotFound(rw, r)
 		return nil
 	}
 	return in

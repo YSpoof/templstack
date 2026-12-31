@@ -148,19 +148,14 @@ func TestErrorPageHead(t *testing.T) {
 	}
 }
 
-// A guard that answers 503 sends no Retry-After and the page's cache
-// headers (private, no-cache; no-store for a view navigation), as for any
+// A guard that answers 503 sends no Retry-After and no-store, as for any
 // other status, and tells no error hook: it is the guard's choice, as
 // Fail's.
 func TestErrorPage503Headers(t *testing.T) {
 	got := recordFailuresAgain(t)
 	h := errChainTree(t, nil, refusingWith(nil, http.StatusServiceUnavailable))
 	for kind, rw := range misuseKinds(h) {
-		want := "private, no-cache"
-		if kind == "view navigation" {
-			want = "no-store"
-		}
-		if rw.Code != http.StatusServiceUnavailable || rw.Header().Get("Retry-After") != "" || rw.Header().Get("Cache-Control") != want || !strings.Contains(rw.Body.String(), "admin error 503") {
+		if rw.Code != http.StatusServiceUnavailable || rw.Header().Get("Retry-After") != "" || rw.Header().Get("Cache-Control") != "no-store" || !strings.Contains(rw.Body.String(), "admin error 503") {
 			t.Errorf("%s: %d %v", kind, rw.Code, rw.Header())
 		}
 	}

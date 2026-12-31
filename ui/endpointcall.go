@@ -25,7 +25,7 @@ func serveChecked(rw http.ResponseWriter, r *http.Request, e endpoint, name stri
 	target := func(rw http.ResponseWriter, r *http.Request) {
 		run, err := decode(r.Body)
 		if err != nil {
-			refuseBody(rw, err)
+			refuseBody(rw, r, err)
 			return
 		}
 		run(rw, r)

@@ -809,7 +809,7 @@ their compressed copies.
 
 #### Scenario: Answers as from bytes held in memory
 - **WHEN** each module is requested without gzip with `GET` and `HEAD`, whole, by ranges, with `If-Range`, `If-None-Match` and `If-Match`
-- **THEN** status, headers and body are those `http.ServeContent` gives for the module's bytes held in memory, the ETag being the SHA-256 of the embedded file
+- **THEN** status, headers and body are those `http.ServeContent` gives for the module's bytes held in memory, the ETag being the SHA-256 of the embedded file, but that a refused precondition or range carries `Cache-Control: no-store` ("Every failure answer is no-store" of `routing`) (`ui` `TestEmbeddedAssetsAnswerAsHeldBytes`)
 
 ### Requirement: Runtime directory named by content
 `ui.Assets()` SHALL also serve every runtime module, `exprs.js` and

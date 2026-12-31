@@ -49,7 +49,7 @@ const (
 func checkUpload(rw http.ResponseWriter, r *http.Request, name string) bool {
 	words := r.URL.Query()[uploadQuery]
 	if len(words) != 1 || !slices.Contains([]string{"begin", "sign", "complete", "abort"}, words[0]) {
-		badRequest(rw)
+		badRequest(rw, r)
 		return false
 	}
 	if !fromRuntime(rw, r, formEndpoint, name) || !jsonBody(rw, r) {
@@ -131,7 +131,7 @@ func (h *hookRequest) decode(req any, mangled *bool) bool {
 	case err == nil:
 		return true
 	case readError(err) != nil:
-		http.Error(h.rw, "413 request body too large", http.StatusRequestEntityTooLarge)
+		answerError(h.rw, h.r, "413 request body too large", http.StatusRequestEntityTooLarge)
 	default:
 		h.bad()
 	}
@@ -139,7 +139,7 @@ func (h *hookRequest) decode(req any, mangled *bool) bool {
 }
 
 // bad answers 400 (badRequest).
-func (h *hookRequest) bad() { badRequest(h.rw) }
+func (h *hookRequest) bad() { badRequest(h.rw, h.r) }
 
 // refuse answers 422 with the field error p of field, worded for the
 // request: the browser shows it at the field and uploads nothing.
@@ -150,7 +150,7 @@ func (h *hookRequest) refuse(field string, p render.Problem) {
 // invalid answers 422 with the field errors errs, or 500, logged, for one
 // that cannot travel.
 func (h *hookRequest) invalid(errs map[string]string) {
-	if err := writeFieldErrors(h.rw, errs, nil); err != nil {
+	if err := writeFieldErrors(h.rw, h.r, errs, nil); err != nil {
 		h.failed(err)
 	}
 }
@@ -190,7 +190,7 @@ func (h *hookRequest) run(fn func() error) bool {
 		err = errors.New("a hook may not call cx.Redirect, cx.Stay, cx.Emit, cx.Refresh or cx.RefreshPage")
 	case cx.failure != nil:
 		if status, chosen := errors.AsType[failStatus](cx.failure); chosen {
-			answerFailure(h.rw, int(status))
+			answerFailure(h.rw, h.r, int(status))
 			return false
 		}
 		err = cx.failure
@@ -261,7 +261,7 @@ func (h *hookRequest) begin(f FileInfo, mangled bool) {
 // sign serves the sign hook: the URLs of parts of the upload of token.
 func (h *hookRequest) sign(token string, parts []int) {
 	if h.f.direct.Sign == nil {
-		http.NotFound(h.rw, h.r)
+		answerNotFound(h.rw, h.r)
 		return
 	}
 	t, ok := h.openBegun(token)

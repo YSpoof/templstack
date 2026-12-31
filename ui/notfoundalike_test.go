@@ -235,19 +235,20 @@ func TestRefusedNameAnswersAsUnknown(t *testing.T) {
 	}
 }
 
-// The plain answer of 404 is byte for byte the one of http.NotFound, which
-// a ServeMux gives a path it does not serve; other statuses keep their
-// status text.
+// The plain answer of 404 is the one of http.NotFound, which a ServeMux gives
+// a path it does not serve, with no-store beside it; other statuses keep
+// their status text.
 func TestAnswerFailureNotFound(t *testing.T) {
-	want := httptest.NewRecorder()
-	http.NotFound(want, httptest.NewRequest(http.MethodGet, "/", nil))
+	want, r := httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil)
+	want.Header().Set("Cache-Control", "no-store")
+	http.NotFound(want, r)
 	got := httptest.NewRecorder()
-	answerFailure(got, http.StatusNotFound)
+	answerFailure(got, r, http.StatusNotFound)
 	if got.Code != want.Code || got.Body.String() != want.Body.String() || !maps.EqualFunc(got.Header(), want.Header(), slices.Equal) {
 		t.Errorf("%d %q %v, http.NotFound's %d %q %v", got.Code, got.Body, got.Header(), want.Code, want.Body, want.Header())
 	}
 	forbidden := httptest.NewRecorder()
-	answerFailure(forbidden, http.StatusForbidden)
+	answerFailure(forbidden, r, http.StatusForbidden)
 	if forbidden.Body.String() != "Forbidden\n" {
 		t.Errorf("403: %q", forbidden.Body)
 	}

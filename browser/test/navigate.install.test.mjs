@@ -7,6 +7,14 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { h } from "./fakeDom.mjs";
 import { fragment, listed, origin, pageHeader, setup } from "./navigateHistoryFake.mjs";
 
+/** until waits until check holds, five seconds at most; what names it in the failure. */
+const until = async (check, what) => {
+  const end = performance.now() + 5000;
+  do await settle();
+  while (!check() && performance.now() < end);
+  assert.ok(check(), `not within 5 s: ${what}`);
+};
+
 test("a click navigates in place and binds the new body", async (t) => {
   const { doc, requests, started, navigated, click, path, history } = await setup(t);
   const event = click("to/b");
@@ -55,12 +63,12 @@ test("back to another page shows it in place at its position", async (t) => {
   assert.deepEqual(window.scrolls.at(-1), [0, 0]);
   window.scrollTo(0, 50);
   history.back();
-  await sleep(5);
+  await until(() => navigated.length === 2, "the page shown in place");
   assert.deepEqual(navigated, ["/b", "/a"]);
   assert.equal(path(), "/a");
   assert.deepEqual(window.scrolls.at(-1), [0, 300]);
   history.forward();
-  await sleep(5);
+  await until(() => navigated.length === 3, "the page shown in place");
   assert.deepEqual(window.scrolls.at(-1), [0, 50]);
 });
 
@@ -72,10 +80,10 @@ test("back and forward between fragment entries restore their positions", async 
   assert.ok(history.state.templstack.key, "the fragment entry got a key");
   window.scrollTo(0, 700);
   history.back();
-  await sleep(5);
+  await until(() => window.scrolls.at(-1)[1] === 100, "the position 100 restored");
   assert.deepEqual(window.scrolls.at(-1), [0, 100]);
   history.forward();
-  await sleep(5);
+  await until(() => window.scrolls.at(-1)[1] === 700, "the position 700 restored");
   assert.deepEqual(window.scrolls.at(-1), [0, 700]);
   assert.deepEqual(navigated, [], "no fetch within the page");
   const before = doc.getElementById("x").scrolledIntoView ?? 0;
@@ -97,7 +105,7 @@ test("a navigation during a pending back stores each page's position with its ow
   window.scrollTo(0, 400);
   await settle();
   history.back(); // /a is requested and stays pending; /b is still shown
-  await sleep(5);
+  await until(() => requests.length === 2, "the request for /a");
   assert.equal(String(requests.at(-1).url), `${origin}/a`);
   click("to/c");
   await settle();
@@ -110,7 +118,7 @@ test("a navigation during a pending back stores each page's position with its ow
   answers["/a"] = true;
   window.scrollTo(0, 50);
   history.back();
-  await sleep(5);
+  await until(() => window.scrolls.at(-1)[1] === 100, "the position 100 restored");
   assert.equal(path(), "/a");
   assert.deepEqual(window.scrolls.at(-1), [0, 100], "the first page comes back at its own position");
 });
@@ -118,14 +126,14 @@ test("a navigation during a pending back stores each page's position with its ow
 // Review item 2.
 test("a click to the shown page during a pending back pushes instead of replacing another entry", async (t) => {
   const answers = { "/b": true };
-  const { click, history, path } = await setup(t, "/a", {
+  const { click, history, path, requests } = await setup(t, "/a", {
     answer: (r) => (answers[new URL(r.url).pathname] ? [200, "text/html", new URL(r.url).pathname] : null),
   });
   const keyA = history.state.templstack.key;
   click("to/b");
   await settle();
   history.back(); // the current entry is /a now; /b is still shown
-  await sleep(5);
+  await until(() => requests.length === 2, "the request for /a");
   click("to/b");
   await settle();
   assert.equal(path(), "/b");
@@ -145,7 +153,7 @@ test("pages with equal digests navigate in place whatever their head elements", 
   click("to/docs/b"); // relative again, from another folder than the address
   await settle();
   history.back();
-  await sleep(5);
+  await until(() => navigated.length === 3, "the page shown in place");
   assert.deepEqual(navigated, ["/other/c", "/docs/b", "/other/c"]);
   assert.deepEqual(window.loads, []);
 });
@@ -167,14 +175,15 @@ test("a failing cancel of a refused response is not an unhandled rejection", asy
   globalThis.fetch = async (...args) =>
     Object.assign(await fetch(...args), { body: { cancel: () => Promise.reject(new Error("cancel failed")) } });
   click("to/b");
-  await sleep(5);
+  await until(() => window.loads.length === 1, "the document load");
+  await sleep(5); // an unhandled rejection must not follow
   assert.deepEqual(window.loads, [["assign", `${origin}/b`]]);
   assert.deepEqual(unhandled, []);
 });
 
 test("scrolling while a back is pending is kept for the page that was shown", async (t) => {
   const answers = { "/b": true };
-  const { window, click, history, requests } = await setup(t, "/a", {
+  const { window, click, history, requests, navigated } = await setup(t, "/a", {
     answer: (r) => (answers[new URL(r.url).pathname] ? [200, "text/html", new URL(r.url).pathname] : null),
   });
   click("to/b");
@@ -182,14 +191,14 @@ test("scrolling while a back is pending is kept for the page that was shown", as
   window.scrollTo(0, 400);
   await settle();
   history.back(); // /a pending, /b still shown
-  await sleep(5);
+  await until(() => requests.length === 2, "the request for /a");
   window.scrollTo(0, 900); // the visitor keeps scrolling /b
   await settle();
   requests.at(-1).respond(200, "text/html", "/a", "", pageHeader);
   await settle();
   answers["/b"] = true;
   history.forward();
-  await sleep(5);
+  await until(() => navigated.length === 3, "the page shown in place");
   assert.deepEqual(window.scrolls.at(-1), [0, 900]);
 });
 
@@ -210,7 +219,8 @@ test("a link whose destination redirects loads as a document; a prefetched redir
   });
   doc.body.setAttribute("data-templstack-preload", "hover");
   doc.dispatchEvent({ type: "pointerover", target: doc.getElementById("to/b") });
-  await sleep(150);
+  await until(() => requests.length === 1, "the prefetch");
+  await settle();
   click("to/b");
   await settle();
   assert.equal(requests.length, 1, "the prefetched redirect is kept: the click goes straight to the document load");
@@ -229,7 +239,7 @@ test("a back or forward to a page that now redirects reloads its entry", async (
   await settle();
   delete answers["/b"]; // later requests wait for respond
   history.back();
-  await sleep(5);
+  await until(() => requests.length === 2, "the request for /a");
   requests.at(-1).respond(200, "text/html", "/a", `${origin}/a2`, pageHeader);
   await settle();
   assert.deepEqual(window.loads, [["replace", `${origin}/a`]]);

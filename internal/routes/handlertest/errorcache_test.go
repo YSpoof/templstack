@@ -7,16 +7,14 @@ import (
 	"github.com/yspoof/templstack/internal/routes/testdata/golden/realhandler"
 )
 
-// The chain's own Cache-Control is kept on the answers that are never
-// stored by default: a middleware around the tree sets
-// "private, max-age=5" before the 405 of a route and before the plain
-// answer of a path that names nothing, a handler's bad value and a guard's
-// refusal asked with no HTML; the header stays as set, with no no-store
-// added or appended. The 405 keeps its Allow.
-func TestChainCacheControlIsKeptOnErrorAnswers(t *testing.T) {
-	const set = "private, max-age=5"
+// The framework's error answers are never stored, whatever Cache-Control was
+// set before: a handler around the tree sets "private, max-age=5" before
+// the 405 of a route and before the plain answer of a path that names
+// nothing, a handler's bad value and a guard's refusal asked with no HTML;
+// each carries one no-store in its place. The 405 keeps its Allow.
+func TestErrorAnswersAreNeverStored(t *testing.T) {
 	chain := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", set)
+		w.Header().Set("Cache-Control", "private, max-age=5")
 		realhandler.Handler().ServeHTTP(w, r)
 	})
 	for _, c := range []struct {
@@ -36,8 +34,8 @@ func TestChainCacheControlIsKeptOnErrorAnswers(t *testing.T) {
 		if s != c.status {
 			t.Errorf("%s: %d, want %d", c.name, s, c.status)
 		}
-		if got := header.Values("Cache-Control"); len(got) != 1 || got[0] != set {
-			t.Errorf("%s: Cache-Control %q, want only %q", c.name, got, set)
+		if got := header.Values("Cache-Control"); len(got) != 1 || got[0] != "no-store" {
+			t.Errorf("%s: Cache-Control %q, want only no-store", c.name, got)
 		}
 		if c.status == http.StatusMethodNotAllowed && header.Get("Allow") == "" {
 			t.Errorf("%s: no Allow: %v", c.name, header)

@@ -10,6 +10,7 @@ import { headKey, mergeHead, mergeViewHead } from "../viewHead.js";
 import { headMarker } from "../navigateSwap.js";
 import { swapPage } from "../navigate.js";
 import { comment, h, makeDocument } from "./fakeDom.mjs";
+import { linear } from "./linear.mjs";
 
 const { keys, merge } = JSON.parse(readFileSync(new URL("../testdata/headmerge.json", import.meta.url), "utf8"));
 const token = "BBBBBBBBBBBBBBBBBBBBBBBBBB";
@@ -23,14 +24,15 @@ test("headKey is the server's key of each element, read from its attributes as t
 });
 
 // A regular expression anchored at the end took 3 s for 40000 inner spaces
-// and grows with their square; the scan takes under a millisecond. The
-// bound leaves room for a slow machine.
-test("headKey is linear in the spaces inside a name or a rel", () => {
-  const inner = " ".repeat(60000);
-  const start = performance.now();
-  assert.equal(headKey(h("meta", { name: ` a${inner}b\u0085` })), `meta a${inner}b`);
-  assert.equal(headKey(h("link", { rel: `\tA${inner}b ` })), "link a b");
-  assert.ok(performance.now() - start < 1000, `took ${performance.now() - start} ms`);
+// and grows with their square; the scan takes under a millisecond.
+test("headKey is linear in the spaces inside a name or a rel", (t) => {
+  t.diagnostic(linear(4000, (n) => {
+    const inner = " ".repeat(n);
+    return () => {
+      assert.equal(headKey(h("meta", { name: ` a${inner}b\u0085` })), `meta a${inner}b`);
+      assert.equal(headKey(h("link", { rel: `\tA${inner}b ` })), "link a b");
+    };
+  }));
 });
 
 test("mergeHead merges every case as the server does, also from the two parts of a frame document", () => {

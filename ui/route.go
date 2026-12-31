@@ -86,7 +86,8 @@ func sentMethod(r *http.Request) *http.Request {
 
 // answering returns h, which serves a request that carries no answer of the
 // route handler; one that carries one gets that answer, a redirect of it
-// written as it is (redirectWriter).
+// written as it is (redirectWriter). The answer is a redirect or a 405, the
+// mux's or a page's, which no cache stores (markFailure).
 func answering(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		a, ok := r.Context().Value(answerKey{}).(routeAnswerOf)
@@ -97,6 +98,7 @@ func answering(h http.Handler) http.Handler {
 		if t, ok := r.Context().Value(targetKey{}).(*target); ok {
 			t.answered.Store(true)
 		}
+		markFailure(rw, r)
 		a.h.ServeHTTP(rw, r)
 	})
 }

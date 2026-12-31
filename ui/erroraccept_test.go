@@ -235,14 +235,14 @@ var viewNavigationHeaders = []string{"Content-Type", "application/json", "Sec-Fe
 
 // A GET that carries the headers of a view navigation is none (it is no
 // page data request) but a navigation in place, by its navigation header:
-// its error answer follows Accept as any GET's, the error page for HTML,
-// kept as a navigation's answer is (private, no-cache, Vary naming the
-// header too), the plain no-store 404 without Accept, with Vary: Accept.
+// its error answer follows Accept as any GET's, the error page for HTML, with
+// Vary naming the header too, the plain 404 without Accept, with Vary:
+// Accept, both no-store.
 func TestGetWithViewNavigationHeadersFollowsAccept(t *testing.T) {
 	h := acceptTree(t)
 	s, b, hd := acceptSend(h, http.MethodGet, "/admin/nothing", []string{"text/html"}, viewNavigationHeaders...)
 	if s != http.StatusNotFound || !strings.Contains(b, "admin error 404") || !strings.Contains(b, "<nav>root layout</nav>") ||
-		hd.Get("Cache-Control") != "private, no-cache" || !slices.Equal(hd.Values("Vary"), []string{"Accept", navigateHeader}) {
+		hd.Get("Cache-Control") != "no-store" || !slices.Equal(hd.Values("Vary"), []string{"Accept", navigateHeader}) {
 		t.Errorf("Accept text/html: %d %q %v", s, b, hd)
 	}
 	s, b, hd = acceptSend(h, http.MethodGet, "/admin/nothing", nil, viewNavigationHeaders...)

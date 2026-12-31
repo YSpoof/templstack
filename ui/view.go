@@ -292,14 +292,14 @@ func viewAddress(u *url.URL) (string, bool) {
 // lookup, so no answer before the chain tells an existing view.
 func serveView(rw http.ResponseWriter, r *http.Request, name string) {
 	if !isGetOrHead(r) {
-		notFound(rw, r)
+		answerNotFound(rw, r)
 		return
 	}
 	t := treeOf(r.Context())
 	v := trees.viewNamed(t, name)
 	served := v != nil && (dataServed.Load() || browserRenders(t, v))
 	if v == nil || !render.Dev && !served {
-		notFound(rw, r)
+		answerNotFound(rw, r)
 		return
 	}
 	group := v.group()

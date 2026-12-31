@@ -202,9 +202,9 @@ func missingAcceptInPlace(t *testing.T) {
 	if !reflect.DeepEqual(seen, want) {
 		t.Errorf("saw %v\nwant %v", seen, want)
 	}
-	if htmlAnswer["status"] != 404.0 || htmlAnswer["cache"] != "private, no-cache" || htmlAnswer["errorPage"] != true ||
+	if htmlAnswer["status"] != 404.0 || htmlAnswer["cache"] != "no-store" || htmlAnswer["errorPage"] != true ||
 		!strings.HasPrefix(htmlAnswer["type"].(string), "text/html") || !strings.Contains(htmlAnswer["vary"].(string), "Accept") {
-		t.Errorf("fetch with Accept: text/html saw %v, want the 404 error page, Vary: Accept, private, no-cache", htmlAnswer)
+		t.Errorf("fetch with Accept: text/html saw %v, want the 404 error page, Vary: Accept, no-store", htmlAnswer)
 	}
 
 	navigation := l.of("/absent/path")
@@ -212,8 +212,8 @@ func missingAcceptInPlace(t *testing.T) {
 		t.Fatalf("/absent/path: %d requests %+v, want the navigation's one", len(navigation), navigation)
 	}
 	t.Logf("navigation in place: %+v", navigation[0])
-	if s := navigation[0]; s.method != "GET" || s.accept != "text/html" || s.navigate != "1" || s.status != 404 || !strings.Contains(s.vary, "Accept") || s.cache != "private, no-cache" {
-		t.Errorf("navigation in place: server saw %+v, want GET with Accept text/html and X-Templstack-Navigate 1, answered 404, Vary Accept, private, no-cache", s)
+	if s := navigation[0]; s.method != "GET" || s.accept != "text/html" || s.navigate != "1" || s.status != 404 || !strings.Contains(s.vary, "Accept") || s.cache != "no-store" {
+		t.Errorf("navigation in place: server saw %+v, want GET with Accept text/html and X-Templstack-Navigate 1, answered 404, Vary Accept, no-store", s)
 	}
 	fetches := l.of("/absent/other")
 	if len(fetches) != 2 {
@@ -224,8 +224,8 @@ func missingAcceptInPlace(t *testing.T) {
 	if s := fetches[0]; s.accept != "*/*" || s.navigate != "" || s.status != 404 || s.vary != "Accept" || s.cache != "no-store" {
 		t.Errorf("fetch with the default Accept: server saw %+v, want Accept */*, answered 404, Vary Accept, no-store", s)
 	}
-	if s := fetches[1]; s.accept != "text/html" || s.navigate != "" || s.status != 404 || !strings.Contains(s.vary, "Accept") || s.cache != "private, no-cache" {
-		t.Errorf("fetch with Accept: text/html: server saw %+v, want that header, answered 404, Vary Accept, private, no-cache", s)
+	if s := fetches[1]; s.accept != "text/html" || s.navigate != "" || s.status != 404 || !strings.Contains(s.vary, "Accept") || s.cache != "no-store" {
+		t.Errorf("fetch with Accept: text/html: server saw %+v, want that header, answered 404, Vary Accept, no-store", s)
 	}
 }
 
@@ -247,8 +247,8 @@ func missingAcceptDocument(t *testing.T) {
 	}
 	t.Logf("document load: %+v", documents[0])
 	s := documents[0]
-	if s.method != "GET" || s.dest != "document" || s.navigate != "" || s.status != 404 || !strings.Contains(s.vary, "Accept") || s.cache != "private, no-cache" ||
+	if s.method != "GET" || s.dest != "document" || s.navigate != "" || s.status != 404 || !strings.Contains(s.vary, "Accept") || s.cache != "no-store" ||
 		!slices.Contains(strings.Split(s.accept, ","), "text/html") {
-		t.Errorf("document load: server saw %+v, want a GET of dest document whose Accept names text/html, answered 404, Vary Accept, private, no-cache", s)
+		t.Errorf("document load: server saw %+v, want a GET of dest document whose Accept names text/html, answered 404, Vary Accept, no-store", s)
 	}
 }

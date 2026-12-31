@@ -4,7 +4,6 @@ import (
 	"math/rand/v2"
 	"strings"
 	"testing"
-	"time"
 )
 
 // PlaceTable puts the table before the first end tag of the body or the
@@ -64,14 +63,14 @@ func TestPlaceTable(t *testing.T) {
 
 // A page of many comments that "--!>" ends, with no "-->" after them, is
 // placed in time linear in its size: each comment's end was searched for
-// through the rest of the page, 9 seconds for this page of 1.2 MB.
+// through the rest of the page, 9 seconds for 1<<17 of them, 1.2 MB.
 func TestPlaceTableManyComments(t *testing.T) {
-	page := "<body>" + strings.Repeat("<!-- --!>", 1<<17) + "</body>"
-	start := time.Now()
-	got := string(PlaceTable([]byte(page), "<!--ts= T {}-->"))
-	if took := time.Since(start); took > 2*time.Second {
-		t.Errorf("placed in %v", took)
-	}
+	page := func(n int) []byte { return []byte("<body>" + strings.Repeat("<!-- --!>", n) + "</body>") }
+	linear(t, "comments", 1<<12, func(n int) func() {
+		page := page(n)
+		return func() { PlaceTable(page, "<!--ts= T {}-->") }
+	})
+	got := string(PlaceTable(page(1<<17), "<!--ts= T {}-->"))
 	if !strings.HasSuffix(got, "--!><!--ts= T {}--></body>") {
 		t.Errorf("the table is not before the end tag: %s", got[len(got)-60:])
 	}

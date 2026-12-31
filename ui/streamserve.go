@@ -98,7 +98,7 @@ func serveStream(rw http.ResponseWriter, r *http.Request, protection *http.Cross
 	}
 	p := lookupEntry(name)
 	if p == nil || p.stream == nil || !servedHere(r.Context(), streamEndpoint.key, name) {
-		http.NotFound(rw, r)
+		answerNotFound(rw, r)
 		return
 	}
 	serveChecked(rw, r, streamEndpoint, name, func(body io.Reader) (http.HandlerFunc, error) {
@@ -310,11 +310,11 @@ func (w *streamWriter) end(out streamOutcome) (abort any) {
 		// As a call: the status the application chose, or a 500 for a
 		// status cx.Fail does not take.
 		if status, ok := errors.AsType[failStatus](cx.failure); ok {
-			answerFailure(w.rw, int(status))
+			answerFailure(w.rw, r, int(status))
 			return nil
 		}
 		log(http.StatusInternalServerError, cx.failure, "ui: stream failed", "error", cx.failure)
-		http.Error(w.rw, "500 internal server error", http.StatusInternalServerError)
+		answerError(w.rw, w.r, "500 internal server error", http.StatusInternalServerError)
 	case cx.failure != nil:
 		log(http.StatusOK, cx.failure, "ui: stream failure status refused after its first value", "error", cx.failure)
 		w.finish(frameFail, false)
@@ -503,7 +503,7 @@ func (w *streamWriter) write(frame []byte) bool {
 // the first frame (panicked) answers 500 as a call does. The caller holds the lock.
 func (w *streamWriter) finish(kind string, panicked bool) {
 	if panicked && !w.started {
-		http.Error(w.rw, "500 internal server error", http.StatusInternalServerError)
+		answerError(w.rw, w.r, "500 internal server error", http.StatusInternalServerError)
 		return
 	}
 	frame, _ := w.sink.frame(kind, nil)

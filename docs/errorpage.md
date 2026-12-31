@@ -68,7 +68,7 @@ page an unknown path gets an empty 404 and a failing page a plain 500
 (`golden/brokenerror`). A page's URL with another method keeps its 405.
 
 Who gets the error page and who the plain answer of the status (its status
-text, `Cache-Control: no-store`): a `GET` or `HEAD` whose `Accept` names
+text), both `Cache-Control: no-store`: a `GET` or `HEAD` whose `Accept` names
 `text/html` and a request shaped as a view navigation get the page; every
 other request (a `POST` not shaped as a view navigation, `PUT`, `DELETE`,
 `PATCH`, `OPTIONS`, any other method), at a path that names no page too, gets
@@ -80,8 +80,7 @@ none), an empty one, and one that names neither, as `*/*`, `text/*`,
 `application/json` or an image type (what `fetch`, curl and API clients send),
 or names them with `q=0`, gets the plain answer. So a directory whose clients
 are programs declares nothing: they get the plain answer.
-Both forms carry `Vary: Accept`: the page is `private, no-cache`, which the
-browser's cache may keep. No header makes an exception: the runtime's
+Both forms carry `Vary: Accept`, what chose between them. No header makes an exception: the runtime's
 navigation in place, its prefetch, its refresh and its development check send
 `Accept: text/html` to get the page, and `uitest`'s `Get`, `Navigate` and
 `NavigateFrom` send it too (`docs/testing.md`); a request shaped as a view

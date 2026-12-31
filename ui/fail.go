@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"sync/atomic"
 
 	"github.com/a-h/templ"
 
@@ -74,12 +75,59 @@ func failure(caller string, status int) error {
 // a name nothing declares at every endpoint and a path a ServeMux does not
 // serve: a name refused or failed with 404 answers as an unknown one
 // (docs/security.md).
-func answerFailure(rw http.ResponseWriter, status int) {
+func answerFailure(rw http.ResponseWriter, r *http.Request, status int) {
 	if status == http.StatusNotFound {
-		http.NotFound(rw, nil) // it reads no request
+		answerNotFound(rw, r)
 		return
 	}
-	http.Error(rw, cmp.Or(http.StatusText(status), strconv.Itoa(status)), status)
+	answerError(rw, r, cmp.Or(http.StatusText(status), strconv.Itoa(status)), status)
+}
+
+// answerError answers r as http.Error does, never stored (markFailure): what
+// every refusal and failure of the framework is answered with.
+func answerError(rw http.ResponseWriter, r *http.Request, text string, status int) {
+	markFailure(rw, r)
+	http.Error(rw, text, status)
+}
+
+// answerNotFound is answerError with the answer of http.NotFound.
+func answerNotFound(rw http.ResponseWriter, r *http.Request) {
+	answerError(rw, r, "404 page not found", http.StatusNotFound)
+}
+
+// failureKey is the key of the value kept for a request (OncePerRequest)
+// that says the framework answers it with a failure.
+type failureKey struct{}
+
+// markFailure makes the framework's answer to r, when its status is from
+// 400 to 599, one no cache stores, whatever the chain set (neverStore). The
+// writer of the request's cookies does it as the header leaves
+// (cookieWriter.send): a middleware's own writer may set or copy a
+// Cache-Control after the answer is written, as http.TimeoutHandler does. A
+// request without a record has no such writer: its header is set here.
+func markFailure(rw http.ResponseWriter, r *http.Request) {
+	if rec := render.RequestFrom(r.Context()); rec != nil {
+		failureOf(rec).Store(true)
+		return
+	}
+	neverStore(rw.Header())
+}
+
+// failureOf returns whether markFailure marked the request of rec.
+func failureOf(rec *render.Request) *atomic.Bool {
+	v, _ := rec.Once(failureKey{}, func() any { return new(atomic.Bool) })
+	return v.(*atomic.Bool)
+}
+
+// neverStore makes no-store the only Cache-Control of h and removes the
+// fields a CDN obeys in its place.
+func neverStore(h http.Header) {
+	for name := range h {
+		if cdnCacheControl(http.CanonicalHeaderKey(name)) {
+			delete(h, name)
+		}
+	}
+	h.Set("Cache-Control", "no-store")
 }
 
 // answerContextDone ends the request r, whose context ended: by a deadline
@@ -91,9 +139,8 @@ func answerFailure(rw http.ResponseWriter, status int) {
 // cookies (cookieWriter). A middleware's cancel is logged: a chain that
 // always cancels has every request answered so, and neither the log nor the
 // error hook has another word of it (logFailure). A deadline is no mistake.
-// The 503 is never kept, whatever the chain set: it may carry the visitor's
-// cookies. gone is clientGone(r), which the caller reads once, for the
-// status told too (endedStatus): a client may leave in between.
+// gone is clientGone(r), which the caller reads once, for the status told
+// too (endedStatus): a client may leave in between.
 func answerContextDone(rw http.ResponseWriter, r *http.Request, gone bool) {
 	if gone {
 		return
@@ -101,8 +148,7 @@ func answerContextDone(rw http.ResponseWriter, r *http.Request, gone bool) {
 	if errors.Is(r.Context().Err(), context.Canceled) {
 		slog.WarnContext(r.Context(), "ui: a middleware handed on a context it cancelled: answered 503", "path", r.URL.Path)
 	}
-	rw.Header().Set("Cache-Control", "no-store")
-	http.Error(rw, "503 service unavailable", http.StatusServiceUnavailable)
+	answerError(rw, r, "503 service unavailable", http.StatusServiceUnavailable)
 }
 
 // endedStatus returns the status the error hook is told for a failure of

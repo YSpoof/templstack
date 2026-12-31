@@ -276,10 +276,10 @@ var formSession = NewForm("uiFormServe.session", func(cx *Cx, _ struct{}) error 
 	return Invalid("", "no")
 })
 
-// The 422 page of a request that read the session stays private, no-store.
+// The 422 page of a request that read the session is no-store, as every 422.
 func TestFormFailureOfASession(t *testing.T) {
 	rw := submit(editPage(false), "/edit?_form=uiFormServe.session", "", false, nil)
-	if got := rw.Header().Values("Cache-Control"); rw.Code != 422 || len(got) != 1 || got[0] != "private, no-store" {
+	if got := rw.Header().Values("Cache-Control"); rw.Code != 422 || len(got) != 1 || got[0] != "no-store" {
 		t.Errorf("%d, Cache-Control %q", rw.Code, got)
 	}
 }

@@ -7,7 +7,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 )
 
 // scanSpans is Spans as it was before the one pass: one scan of the
@@ -180,23 +179,20 @@ func TestSpansOnePassAgreesWithAScanPerMark(t *testing.T) {
 // reactive text over live state and a capture of its own, notes one mark
 // per row. A scan of the document per mark made 20000 rows cost minutes
 // (a page of 3 MB, 20000 times); one pass costs a fraction of a second.
-// The limit is far from both.
 func TestSpansCostFollowsTheDocument(t *testing.T) {
-	const rows = 20000
-	var doc strings.Builder
-	cuts := make([]Cut, 0, rows)
-	for i := range rows {
-		start := fmt.Sprintf(`<!--ts$ TOKEN ab.1 ["row %d",[0]]-->`, i)
-		doc.WriteString(`<li class="row"><a href="/items/x">` + start + `0<!--/ts$ TOKEN--></a><span>some more of the row, as rows have</span></li>`)
-		cuts = append(cuts, MarkedSpan(start, start, start, "<!--/ts$ TOKEN-->"))
-	}
-	page := []byte(doc.String())
-	begin := time.Now()
-	spans := Spans(page, cuts, len(page), len(page))
-	if len(spans) != rows {
-		t.Fatalf("%d spans of %d", len(spans), rows)
-	}
-	if took := time.Since(begin); took > 10*time.Second {
-		t.Errorf("%d marks in a page of %d bytes took %v", rows, len(page), took)
-	}
+	linear(t, "rows", 1000, func(rows int) func() {
+		var doc strings.Builder
+		cuts := make([]Cut, 0, rows)
+		for i := range rows {
+			start := fmt.Sprintf(`<!--ts$ TOKEN ab.1 ["row %d",[0]]-->`, i)
+			doc.WriteString(`<li class="row"><a href="/items/x">` + start + `0<!--/ts$ TOKEN--></a><span>some more of the row, as rows have</span></li>`)
+			cuts = append(cuts, MarkedSpan(start, start, start, "<!--/ts$ TOKEN-->"))
+		}
+		page := []byte(doc.String())
+		return func() {
+			if spans := Spans(page, cuts, len(page), len(page)); len(spans) != rows {
+				t.Fatalf("%d spans of %d", len(spans), rows)
+			}
+		}
+	})
 }

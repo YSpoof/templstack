@@ -42,7 +42,7 @@ export const liveConnection = (doc, view, hub) => {
   const root = get(doc, "documentElement");
   let fetch = null;
   let dev = false;
-  let conn = null; // { controller, key, kept, resources, events, id, due, moves, firsts (madeFor), pending: the { key, listed } of an update under way, or null }
+  let conn = null; // { controller, key, kept, resources, events, id, due, moves, firsts (madeFor), answered: the server answered, below 500 and to the end, pending: the { key, listed } of an update under way, or null }
   let retry = null; // the timer of the next attempt
   let retryCause = null; // the cause of the end it follows
   let calm = null; // the timer of the second after an early attempt
@@ -63,6 +63,7 @@ export const liveConnection = (doc, view, hub) => {
   // this key. An attempt it found under way or waited for is the page's own.
   let cutByNews = false;
   let revivedKey = null;
+  const madeByNews = () => cutByNews || revivedKey !== null;
 
   const show = (state) => {
     if (root === null) return;
@@ -143,14 +144,15 @@ export const liveConnection = (doc, view, hub) => {
    * that get no frame for it (their name not kept, the server full) ask
    * on their own. With stale, for an attach whose connection is gone, an
    * attempt another tab's news made stays the news'. With forNews, for an
-   * answer to a request that news led to, so is the one it makes.
+   * answer to a request, or for an attach, that news led to, so is the one it
+   * makes.
    */
   const remake = ({ everyMember = false, echo = false, stale = false, forNews = everyMember } = {}) => {
     remade ||= !echo;
     renewed ||= everyMember;
     if (!forNews && !echo) {
       if (!stale) [cutByNews, revivedKey] = [false, null]; // from here on the attempts are this tab's
-      own ||= !cutByNews && revivedKey === null;
+      own ||= !madeByNews();
     }
     const refused = refusedKey !== null;
     if (refused && forNews) revivedKey = refusedKey;
@@ -210,35 +212,42 @@ export const liveConnection = (doc, view, hub) => {
    * to listed in place: one update under way at a time; its names frame
    * decides again, so the names wanted meanwhile follow, the last of them.
    * Any answer but 204, or none within namesWait, makes the connection
-   * again; a 412 is a stale page's.
+   * again, for the news when the update and the names wanted meanwhile only
+   * follow from it, unless the server is gone (no answer, a 5xx): the page
+   * would have lost the connection as well. A 412 is a stale page's.
    */
   const rename = async (mine, listed, key) => {
     if (mine.pending !== null) return;
-    const send = askedBy(fetch, namesCause);
+    const cause = namesCause;
     namesCause = news;
-    const status = await sendNames(send, mine, { key, listed }, hub.bodyOf(listed, false), namesWait);
+    const status = await sendNames(askedBy(fetch, cause), mine, { key, listed }, hub.bodyOf(listed, false), namesWait);
     if (status === 204 || conn !== mine || mine.controller.signal.aborted) return;
     if (status === 412) {
       endForGood(mine, key);
       return;
     }
+    cutByNews = status > 0 && status < 500 && !follows(cause & namesCause);
     const now = hub.names();
     connect(now, keyOf(now));
   };
 
+  // unredirected is fetch for the live request: an HTTP redirect is an answer
+  // (status 0, "opaqueredirect"), never followed, not a network error.
+  const unredirected = (url, init) => fetch(url, { ...init, redirect: "manual" });
+
   const connect = async (listed, key) => {
     const old = conn;
-    const mine = { controller: new AbortController(), key, kept: new Set(), resources: new Set(), events: new Set(), id: null, due: () => false, moves: false, firsts: new Set(), pending: null };
+    const mine = { controller: new AbortController(), key, kept: new Set(), resources: new Set(), events: new Set(), id: null, due: () => false, moves: false, firsts: new Set(), answered: false, pending: null };
     conn = mine;
     if (key !== revivedKey) revivedKey = null; // other names connect without news
     namesCause = news;
     old?.controller.abort();
-    if (old !== null) hub.cut("reconnect");
+    if (old !== null) hub.cut(cutByNews ? "news" : "reconnect");
     show("connecting");
     let response;
     reached = false;
     try {
-      response = await post(fetch, livePath, JSON.stringify(hub.bodyOf(listed, true)), mine.controller.signal);
+      response = await post(unredirected, livePath, JSON.stringify(hub.bodyOf(listed, true)), mine.controller.signal);
     } catch {
       if (conn === mine) ended(mine, "lost", true);
       return;
@@ -250,6 +259,7 @@ export const liveConnection = (doc, view, hub) => {
       await read(mine, response, listed);
       return;
     }
+    mine.answered = status < 500;
     if (status === 429 || status === 503) ended(mine, "capped", true, retryAfter(response));
     else if (refusals.has(status)) refuse(mine, `status ${status}`);
     else if (status === 412) endForGood(mine, key);
@@ -291,7 +301,9 @@ export const liveConnection = (doc, view, hub) => {
     try {
       heard();
       for (;;) {
+        mine.answered = false;
         const chunk = await reader.read();
+        mine.answered = true;
         if (conn !== mine) return;
         if (chunk.done) break;
         heard();
@@ -341,7 +353,7 @@ export const liveConnection = (doc, view, hub) => {
    * comes at once for another generation.
    */
   const madeFor = (mine) => {
-    if (cutByNews || revivedKey !== null) {
+    if (madeByNews()) {
       mine.firsts = new Set(hub.members());
       return;
     }
@@ -446,14 +458,18 @@ export const liveConnection = (doc, view, hub) => {
 
   /**
    * ended ends a connection with cause and schedules the next attempt;
-   * failed marks an attempt that never opened.
+   * failed marks an attempt that never opened. One made for news that the
+   * server answered (something before it answers the address) is no loss for
+   * the streams (live.js cut), and the next is the news' too: the server is
+   * there, and the connection the news cut would be.
    */
   const ended = (mine, cause, failed, after = null) => {
     echoed = false;
     if (conn === mine) conn = null;
     mine.controller.abort();
     show(cause);
-    hub.cut(cause);
+    const lost = !(failed && mine.answered && madeByNews());
+    hub.cut(lost ? cause : "refused");
     // A stream waiting reads directly while the connection cannot open.
     if (cause === "lost" || cause === "capped") hub.settle(null);
     let wait = 0;
@@ -485,7 +501,7 @@ export const liveConnection = (doc, view, hub) => {
           for (const member of hub.members()) hub.push(member, revivedKey === null ? led : news);
         }
         if (!failed) afterLoss = true;
-        cutByNews = false; // the page would have lost the one news cut as well
+        if (lost) cutByNews = false; // the page would have lost the one news cut as well
         // After a shutdown the pages of a restart spread their first
         // attempts; later ones wait as after a loss.
         if (cause === "shutdown") wait = Math.floor(Math.random() * shutdownSpread);

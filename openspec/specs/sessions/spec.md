@@ -185,8 +185,11 @@ the id of their own request's cookie.
 A page whose request called `ui.Session`, `ui.StartSession` or `ui.EndSession`,
 in its render or in a middleware before it, SHALL answer `Cache-Control:
 private, no-store`, replacing a `Cache-Control` the application set before.
+A failure the framework answers SHALL be `no-store` instead
+("Every failure answer is no-store" of `routing`).
 Any other answer whose request read the session SHALL carry `Cache-Control:
-private, no-store` when it sets no `Cache-Control` itself.
+private, no-store` when it sets no `Cache-Control` itself; a middleware's own
+refusal is such an answer.
 
 #### Scenario: Public cache set by a middleware
 - **WHEN** a middleware sets `Cache-Control: public, max-age=600` and the page reads the session
@@ -211,6 +214,14 @@ private, no-store` when it sets no `Cache-Control` itself.
 #### Scenario: Page without the session
 - **WHEN** a page never reads the session
 - **THEN** its answer keeps `Cache-Control: private, no-cache`
+
+#### Scenario: A failed page that read the session
+- **WHEN** a page reads the session and its render fails
+- **THEN** the answer carries `Cache-Control: no-store` only (`ui` `TestSessionPagesAreNotStored`)
+
+#### Scenario: A refused form that read the session
+- **WHEN** a form's function reads the session and returns `ui.Invalid` for a document submission
+- **THEN** the 422 page carries `Cache-Control: no-store` only (`ui` `TestFormFailureOfASession`)
 
 ### Requirement: Cookies follow the host name, not the listener
 A cookie the framework sets SHALL be bound to the host name only, never to a

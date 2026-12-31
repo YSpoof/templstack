@@ -42,7 +42,7 @@ export const attachedRequest = async (fetch, name, body, signal, fn, halted, ope
       if (conn === null) break;
       const answer = await attach(conn, send, name, body, signal, fn, halted, opened);
       if (answer === "stale" && stale++ === 0) {
-        live.remake();
+        live.remake(causeNow());
         continue;
       }
       if (answer === "stale" || answer === "full") break;

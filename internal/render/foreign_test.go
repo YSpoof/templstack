@@ -3,7 +3,6 @@ package render
 import (
 	"strings"
 	"testing"
-	"time"
 )
 
 // foreignCases are a page's markup before and after a marker. Read tells
@@ -109,12 +108,14 @@ func TestForeignContent(t *testing.T) {
 // Elements of an svg never closed, and as many end tags of nothing open, are
 // cut in time linear in the page.
 func TestForeignContentDeep(t *testing.T) {
-	page := "<svg>" + strings.Repeat("<g>", 1<<17) + strings.Repeat("</path>", 1<<17) + "</svg><title></body></title></body>"
-	start := time.Now()
-	got := string(PlaceTable([]byte(page), "<!--ts= T {}-->"))
-	if took := time.Since(start); took > 2*time.Second {
-		t.Errorf("placed in %v", took)
+	page := func(n int) []byte {
+		return []byte("<svg>" + strings.Repeat("<g>", n) + strings.Repeat("</path>", n) + "</svg><title></body></title></body>")
 	}
+	linear(t, "elements never closed", 1<<13, func(n int) func() {
+		page := page(n)
+		return func() { PlaceTable(page, "<!--ts= T {}-->") }
+	})
+	got := string(PlaceTable(page(1<<17), "<!--ts= T {}-->"))
 	if !strings.HasSuffix(got, "</title><!--ts= T {}--></body>") {
 		t.Errorf("the table is not before the end tag: %s", got[len(got)-60:])
 	}

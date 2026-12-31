@@ -68,7 +68,7 @@ var conflicted = &link.Middleware{Package: "two chains", Own: []func(http.Handle
 	func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 			logFailure(r, requestFailure(r, nil), "ui: refused: created by code of packages behind two chains", "path", r.URL.Path)
-			http.Error(rw, "500 internal server error", http.StatusInternalServerError)
+			answerError(rw, r, "500 internal server error", http.StatusInternalServerError)
 		})
 	},
 }}
@@ -546,5 +546,5 @@ func serveTarget(rw http.ResponseWriter, r *http.Request) {
 		t.serve(rw, r)
 		return
 	}
-	http.Error(rw, "500 internal server error", http.StatusInternalServerError)
+	answerError(rw, r, "500 internal server error", http.StatusInternalServerError)
 }

@@ -4,13 +4,14 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 	"unicode/utf8"
 
 	"github.com/yspoof/templstack/internal/routes/testdata/golden/basic"
 	"github.com/yspoof/templstack/internal/routes/testdata/golden/linked/links"
 	"github.com/yspoof/templstack/internal/routes/testdata/golden/rootparam"
 	"github.com/yspoof/templstack/internal/routes/testdata/golden/tails"
+	tailslinks "github.com/yspoof/templstack/internal/routes/testdata/golden/tails/links"
+	"github.com/yspoof/templstack/internal/routes/testdata/templ"
 )
 
 // TestInvalidUTF8NamesNoPage: a string, optional or rest path value that is
@@ -84,34 +85,36 @@ func TestLinkOfInvalidUTF8(t *testing.T) {
 // value a visitor chose is checked with the companion before it is stored:
 // text, text full of U+FFFD, and text whose last byte is not valid UTF-8.
 func TestLinkOfLongText(t *testing.T) {
-	for what, v := range map[string]string{
-		"text":            strings.Repeat("a", 1<<20),
-		"U+FFFD":          strings.Repeat("\ufffd", 1<<18),
-		"a bad last byte": strings.Repeat("a", 1<<20) + "\xff",
+	for what, c := range map[string]struct{ repeated, last string }{
+		"text":            {"a", ""},
+		"U+FFFD":          {"\ufffd", ""},
+		"a bad last byte": {"a", "\xff"},
 	} {
-		start := time.Now()
-		_, ok := links.UsersUserLikesOK(v)
-		if took := time.Since(start); took > 2*time.Second {
-			t.Errorf("%s: linked in %v", what, took)
-		}
-		if ok != utf8.ValidString(v) {
-			t.Errorf("%s: the companion reports %v", what, ok)
-		}
+		linear(t, what, 1<<12, func(n int) func() {
+			v := strings.Repeat(c.repeated, n) + c.last
+			return func() {
+				if _, ok := links.UsersUserLikesOK(v); ok != utf8.ValidString(v) {
+					t.Errorf("%s: the companion reports %v", what, ok)
+				}
+			}
+		})
 	}
 }
 
 // TestLinkOfManySegments: a rest value is linked in time linear in its
 // segments too, a value split from a visitor's text; none gives "".
 func TestLinkOfManySegments(t *testing.T) {
-	const n = 500_000
-	many := slices.Repeat([]string{"a"}, n)
-	start := time.Now()
-	got, ok := links.FilesOK(many...)
-	if took := time.Since(start); took > 2*time.Second {
-		t.Errorf("linked in %v", took)
-	}
-	if want := "/files" + strings.Repeat("/a", n); !ok || string(got) != want {
-		t.Errorf("%d bytes, %v, want %d", len(got), ok, len(want))
+	for what, link := range map[string]func(path ...string) (templ.SafeURL, bool){
+		"segments": links.FilesOK, "segments beside a more specific route": tailslinks.FilesOK,
+	} {
+		linear(t, what, 1<<12, func(n int) func() {
+			many, want := slices.Repeat([]string{"a"}, n), "/files"+strings.Repeat("/a", n)
+			return func() {
+				if got, ok := link(many...); !ok || string(got) != want {
+					t.Errorf("%s: %d bytes, %v, want %d", what, len(got), ok, len(want))
+				}
+			}
+		})
 	}
 	if got := links.Files(); got != "/files" {
 		t.Errorf("no segment: %s", got)

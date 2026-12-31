@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 	"unicode/utf8"
 
 	"github.com/yspoof/templstack/internal/render"
@@ -147,7 +146,7 @@ func (s *FileSet) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 				slog.Warn(fmt.Sprintf("ui.Files(%q): a request for %q reached the set outside its path; mount the set at %q", s.path, r.URL.Path, s.path))
 			})
 		}
-		notFound(rw, r)
+		answerNotFound(rw, r)
 		return
 	}
 	if !getOrHead(rw, r) {
@@ -158,19 +157,19 @@ func (s *FileSet) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		var err error
 		if t, err = s.table(); err != nil {
 			s.broken.Do(func() { slog.Error(err.Error() + "; every request to the set answers 500") })
-			internalError(rw)
+			answerError(rw, r, "500 internal server error", http.StatusInternalServerError)
 			return
 		}
 	}
 	// One spelling per file: the one URL writes.
 	if sentPath(r) != spelling(r.URL.Path) {
-		notFound(rw, r)
+		answerNotFound(rw, r)
 		return
 	}
 	cache := "no-cache"
 	if dir, inner, ok := strings.Cut(name, "/"); ok && isHash(dir) {
 		if render.Dev || dir != t.hash {
-			notFound(rw, r)
+			answerNotFound(rw, r)
 			return
 		}
 		name, cache = inner, immutableCache
@@ -180,7 +179,7 @@ func (s *FileSet) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		file, ok = s.devFile(name)
 	}
 	if !ok {
-		notFound(rw, r)
+		answerNotFound(rw, r)
 		return
 	}
 	kind := typeOf(name)
@@ -194,14 +193,14 @@ func (s *FileSet) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	}
 	f, _, err := openFile(s.fsys, name)
 	if err != nil {
-		notFound(rw, r)
+		answerNotFound(rw, r)
 		return
 	}
 	defer f.Close()
 	content, seeks := f.(io.ReadSeeker)
 	if !seeks { // the hash pass checked it outside development mode
 		slog.Error(fmt.Sprintf("ui.Files(%q): %v", s.path, errNoSeek(name)))
-		internalError(rw)
+		answerError(rw, r, "500 internal server error", http.StatusInternalServerError)
 		return
 	}
 	header := rw.Header()
@@ -210,7 +209,7 @@ func (s *FileSet) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	if file.etag != "" {
 		header.Set("ETag", file.etag)
 	}
-	http.ServeContent(rw, r, name, time.Time{}, content)
+	serveContent(rw, r, name, content)
 }
 
 // devFile returns the file name of the set in development mode, and false
@@ -289,12 +288,6 @@ func readFile(fsys fs.FS, name string) (setFile, error) {
 // errNoSeek is the error of a file name that does not seek.
 func errNoSeek(name string) error {
 	return fmt.Errorf("%s: the file does not seek (io.Seeker); files of embed.FS and os.DirFS do", name)
-}
-
-// internalError answers 500, which no cache keeps.
-func internalError(rw http.ResponseWriter) {
-	rw.Header().Set("Cache-Control", "no-store")
-	http.Error(rw, "500 internal server error", http.StatusInternalServerError)
 }
 
 // openFile opens the file name of fsys; a directory or another file that

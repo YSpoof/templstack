@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 // runtimeScriptStart is the start of a runtime script element as
@@ -190,27 +189,26 @@ func FuzzSegments(f *testing.F) {
 	})
 }
 
-// TestParseLargePage: a page of 5 MiB with 50,000 markers is read in
-// linear time, well within a generous bound.
+// TestParseLargePage: a page of 5 MiB with 50,000 markers is read, and a
+// page in time linear in it.
 func TestParseLargePage(t *testing.T) {
 	ctx, token := tokenContext()
 	start, end := ShardComments(ctx, "x.list", "1", nil, `["10"]`)
 	unit := `<p class="c" data-ts-r1="` + Marker(ctx, "b r1 []") + `">` + CommentStart(ctx, "ts$", "r1 []") + "text" + CommentEnd(ctx, "ts$") + "</p>" + start + "<li>a</li>" + end
-	var b strings.Builder
-	b.WriteString(runtimeScriptStart + TokenAttribute(ctx) + "></script>")
-	for b.Len() < 5<<20 {
-		b.WriteString(unit)
+	page := func(units int) string {
+		return runtimeScriptStart + TokenAttribute(ctx) + "></script>" + strings.Repeat(unit, units)
 	}
-	page := b.String()
-	begin := time.Now()
-	if got := PageToken(page); got != token {
-		t.Fatalf("token %q", got)
+	read := func(page string) (starts []ShardStart, clean string) {
+		if got := PageToken(page); got != token {
+			t.Fatalf("token %q", got)
+		}
+		return ShardStarts(page, token), StripFramework(page, token)
 	}
-	starts := ShardStarts(page, token)
-	clean := StripFramework(page, token)
-	if took := time.Since(begin); took > 10*time.Second {
-		t.Errorf("%d bytes took %v", len(page), took)
-	}
+	linear(t, "markers", 250, func(n int) func() {
+		page := page(n)
+		return func() { read(page) }
+	})
+	starts, clean := read(page(5<<20/len(unit) + 1))
 	if len(starts) < 10_000 || strings.Contains(clean, "<!--") {
 		t.Errorf("%d starts, %d bytes clean", len(starts), len(clean))
 	}

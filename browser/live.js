@@ -24,7 +24,7 @@ import { get } from "./dom.js";
 import { count, frameRequests, generation, liveLimits, knownGenerations } from "./liveFrames.js";
 import { liveConnection } from "./liveConnection.js";
 import { keepaliveTake, post } from "./procedure.js";
-import { bindingCause, led, news, retold, unled } from "./stale.js";
+import { bindingCause, follows, led, news, retold, unled } from "./stale.js";
 import { shardState } from "./wire.js";
 
 /**
@@ -316,7 +316,11 @@ const liveRegistry = (doc) => {
       connection.decide();
       return promise;
     },
-    remake: () => connection.remake({ stale: true }),
+    /**
+     * remake makes the connection again for an attach of cause (stale.js)
+     * that was answered stale.
+     */
+    remake: (cause = led) => connection.remake({ stale: true, forNews: !follows(cause) }),
   };
 
   /**

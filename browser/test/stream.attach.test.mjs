@@ -285,6 +285,12 @@ test("an attach that news left without its connection is not followed, whatever 
   }
 });
 
+// A wrapper of the framework's handler answers the live request itself.
+const redirected = async (p) => {
+  p.live.at(-1).respond(204, "", { "X-Templstack-Redirect": "/login" });
+  await flush();
+};
+
 // The stream waits to attach again as the page loses the connection, as it
 // would have without the news: a server restart leads it to the login.
 test("a stream that news cut is followed once the connection was lost meanwhile", async (t) => {
@@ -303,6 +309,11 @@ test("a stream that news cut is followed once the connection was lost meanwhile"
     "the open one is cut": [async (p) => (await opens(p), p.live.at(-1).failRead(new TypeError("network")), await flush(), await again(p)), ["/login"]],
     "the open one ends with the server": [async (p) => (await opens(p), p.live.at(-1).send(line(["shutdown"])), await flush(), await tick(0), await opens(p)), ["/login"]],
     "the server is full": [async (p) => (p.live.at(-1).respond(503, "text/plain"), await flush()), []],
+    "the attempt is answered with a redirect": [async (p) => (await redirected(p), await again(p)), []],
+    "the attempt is answered with an HTTP redirect": [async (p) => (p.live.at(-1).redirect(), await flush(), await again(p)), []],
+    "the attempt is answered with a page": [async (p) => (p.live.at(-1).respond(200, "text/html"), p.live.at(-1).send("<p>\n"), await flush(), await again(p)), []],
+    "the attempt's answer breaks off": [async (p) => (p.live.at(-1).respond(200), p.live.at(-1).failRead(), await flush(), await again(p)), ["/login"]],
+    "the attempt fails on the server": [async (p) => (p.live.at(-1).respond(500, "text/plain"), await flush(), await again(p)), ["/login"]],
   };
   for (const [name, [meanwhile, want]] of Object.entries(meanwhiles)) {
     const p = page(t);
@@ -315,6 +326,34 @@ test("a stream that news cut is followed once the connection was lost meanwhile"
     await flush();
     await meanwhile(p);
     for (let i = 0; i < 10 && p.streams.length < 2; i++) await tick(500);
+    p.streams[1].respond(204, "", { "X-Templstack-Redirect": "/login" });
+    await flush();
+    assert.deepEqual(went.splice(0), want, name);
+    p.owner.dispose();
+  }
+});
+
+// The stream reads directly after the second answer. Every attempt until one
+// opens, or is lost, is the news'.
+test("a stream that news cut is not followed however often the server answers without a connection", async (t) => {
+  withClock(t);
+  const went = [];
+  $.navigateWith({ go: async (to) => went.push(to), back: () => {} });
+  t.after(() => $.navigateWith(null));
+  const nexts = { "answered again": [redirected, []], lost: [async (p) => (p.live.at(-1).fail(), await flush()), ["/login"]] };
+  for (const [name, [next, want]] of Object.entries(nexts)) {
+    const p = page(t);
+    p.click();
+    await flush();
+    await opens(p);
+    attached(p.streams[0]);
+    await flush();
+    renewLive(p.doc);
+    await flush();
+    await redirected(p);
+    await tick(1000);
+    assert.deepEqual([p.live.length, p.streams.length], [3, 1]);
+    await next(p);
     p.streams[1].respond(204, "", { "X-Templstack-Redirect": "/login" });
     await flush();
     assert.deepEqual(went.splice(0), want, name);

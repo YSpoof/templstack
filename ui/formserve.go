@@ -66,7 +66,7 @@ func formPost(h http.Handler) http.Handler {
 		_, data := r.Context().Value(dataKey{}).(*http.Request)
 		_, answered := r.Context().Value(answerKey{}).(routeAnswerOf) // the route handler's own answer, as the 308 of the other form
 		if _, form := r.Context().Value(checkedKey{}).(*form); !form && !(data && isData(r)) && !answered {
-			r = routeAnswer(r, http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) { methodNotAllowed(rw, "GET, HEAD") }))
+			r = routeAnswer(r, http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) { methodNotAllowed(rw, r, "GET, HEAD") }))
 		}
 		h.ServeHTTP(rw, r)
 	})
@@ -151,7 +151,7 @@ func checkFormRequest(rw http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	if keys, ok := query[formKeyQuery]; ok && (len(keys) != 1 || !render.ValidFormKey(keys[0])) {
-		badRequest(rw)
+		badRequest(rw, r)
 		return false
 	}
 	// A hook of direct uploads (formdirecthooks.go).
@@ -163,7 +163,7 @@ func checkFormRequest(rw http.ResponseWriter, r *http.Request) bool {
 			return false
 		}
 	case !multipart && !urlEncoded(r):
-		http.Error(rw, "415 unsupported media type: application/x-www-form-urlencoded or multipart/form-data is required", http.StatusUnsupportedMediaType)
+		answerError(rw, r, "415 unsupported media type: application/x-www-form-urlencoded or multipart/form-data is required", http.StatusUnsupportedMediaType)
 		return false
 	}
 	return true
@@ -179,7 +179,7 @@ func findForm(rw http.ResponseWriter, r *http.Request) (*form, bool) {
 	_, multipart := multipartBoundary(r)
 	f := lookupForm(name)
 	if f == nil || !servedHere(r.Context(), formEndpoint.key, name) || hook && f.direct == nil || !f.postedAt(r, name) {
-		http.NotFound(rw, r)
+		answerNotFound(rw, r)
 		return nil, false
 	}
 	if hook {
@@ -233,10 +233,10 @@ func formBodyType(rw http.ResponseWriter, r *http.Request, f *form) bool {
 	_, multipart := multipartBoundary(r)
 	switch {
 	case f.limit > 0 && !multipart:
-		http.Error(rw, "415 unsupported media type: multipart/form-data is required", http.StatusUnsupportedMediaType)
+		answerError(rw, r, "415 unsupported media type: multipart/form-data is required", http.StatusUnsupportedMediaType)
 		return false
 	case f.limit == 0 && !urlEncoded(r):
-		http.Error(rw, "415 unsupported media type: application/x-www-form-urlencoded is required", http.StatusUnsupportedMediaType)
+		answerError(rw, r, "415 unsupported media type: application/x-www-form-urlencoded is required", http.StatusUnsupportedMediaType)
 		return false
 	}
 	return true
@@ -294,7 +294,7 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 	// another page it is not there.
 	if err := formPlaced(r.Context(), name); err != nil {
 		slog.DebugContext(r.Context(), formEndpoint.refused, formEndpoint.key, name, "reason", err.Error())
-		http.NotFound(rw, r)
+		answerNotFound(rw, r)
 		return nil, true
 	}
 	if !named && !namesPage(r, page) {
@@ -320,11 +320,11 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 	// (_long): it is answered 414 here too.
 	back := withoutForm(r.URL)
 	if len(back) > render.MaxDestination || query.Has(render.FormLongQuery) {
-		http.Error(rw, "414 URI Too Long", http.StatusRequestURITooLong)
+		answerError(rw, r, "414 URI Too Long", http.StatusRequestURITooLong)
 		return nil, true
 	}
 	if leavesOrigin(back) || r.URL.Path == "" && r.URL.Host != "" {
-		badRequest(rw)
+		badRequest(rw, r)
 		return nil, true
 	}
 	values, cleanup, err := decodeBody(r, f)
@@ -332,13 +332,13 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 		if _, tooBig := errors.AsType[*http.MaxBytesError](err); tooBig || errors.Is(err, render.ErrFormTooLarge) {
 			// The application's text, plain, of the whole form's problem.
 			cx := &Cx{ctx: r.Context(), request: r, form: true}
-			http.Error(rw, wordProblem(cx, "", render.FormTooLarge, http.StatusRequestEntityTooLarge), http.StatusRequestEntityTooLarge)
+			answerError(rw, r, wordProblem(cx, "", render.FormTooLarge, http.StatusRequestEntityTooLarge), http.StatusRequestEntityTooLarge)
 			return nil, true
 		}
 		if errors.Is(err, errBodyRead) {
 			logFailure(r, Failure{Kind: formEndpoint.key, Name: name, Status: http.StatusBadRequest}, bodyReadMessage, "method", r.Method, "path", r.URL.Path, formEndpoint.key, name)
 		}
-		badRequest(rw)
+		badRequest(rw, r)
 		return nil, true
 	}
 	// Whatever the decoding stored goes when the answer is written, or
@@ -357,7 +357,7 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 	var reads []resourceRead
 	if runtime {
 		if riders, reads, err = formAllRiders(values.Shards, values.Resources, f.refreshes()); err != nil {
-			badRequest(rw)
+			badRequest(rw, r)
 			return nil, true
 		}
 	}
@@ -412,7 +412,7 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 			// A status outside 400 to 599 is no chosen status: a 500,
 			// logged, as for a procedure.
 			if status, chosen := errors.AsType[failStatus](cx.failure); chosen {
-				answerFailure(rw, int(status))
+				answerFailure(rw, r, int(status))
 				return nil, true
 			}
 			err = cx.failure
@@ -458,7 +458,7 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 		if valuesAsked(r.Header.Get(valuesHeader), outcome) {
 			member = outcome.Member()
 		}
-		if err := writeFieldErrors(rw, errs, member); err != nil {
+		if err := writeFieldErrors(rw, r, errs, member); err != nil {
 			formEndpoint.failed(rw, r, name, err)
 		}
 		return nil, true
@@ -468,8 +468,8 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 
 // badRequest answers 400; the reason may hold what the visitor sent and
 // stays out.
-func badRequest(rw http.ResponseWriter) {
-	http.Error(rw, "400 bad request", http.StatusBadRequest)
+func badRequest(rw http.ResponseWriter, r *http.Request) {
+	answerError(rw, r, "400 bad request", http.StatusBadRequest)
 }
 
 // writeFieldErrors answers 422 with the field errors errs, as the runtime
@@ -477,7 +477,7 @@ func badRequest(rw http.ResponseWriter) {
 // as member o (render.FormOutcome.Member). It writes nothing and returns the
 // error of errs that cannot travel (render.FormOutcome.CheckText), which the
 // caller answers and reports.
-func writeFieldErrors(rw http.ResponseWriter, errs map[string]string, outcome []jsontext.Value) error {
+func writeFieldErrors(rw http.ResponseWriter, r *http.Request, errs map[string]string, outcome []jsontext.Value) error {
 	if err := (&render.FormOutcome{Errors: errs}).CheckText(); err != nil {
 		return err
 	}
@@ -489,6 +489,7 @@ func writeFieldErrors(rw http.ResponseWriter, errs map[string]string, outcome []
 		return err
 	}
 	rw.Header().Set("Content-Type", "application/json")
+	markFailure(rw, r)
 	rw.WriteHeader(http.StatusUnprocessableEntity)
 	_, _ = rw.Write(body) // the client went away; nothing to do
 	return nil
@@ -531,13 +532,13 @@ func namesPage(r *http.Request, page func(*http.Request) templ.Component) (ok bo
 // alone a 414, unlogged.
 func answerFormSuccess(rw http.ResponseWriter, r *http.Request, to string, runtime bool, name string) {
 	if tooLong(to) {
-		http.Error(rw, "414 URI Too Long", http.StatusRequestURITooLong)
+		answerError(rw, r, "414 URI Too Long", http.StatusRequestURITooLong)
 		return
 	}
 	if !redirectAllowed(to) {
 		logFailure(r, Failure{Kind: formEndpoint.key, Name: name, Status: http.StatusInternalServerError, Err: fmt.Errorf("ui: redirect destination %q refused", to)},
 			"ui: redirect destination refused", "method", r.Method, "path", r.URL.Path, "destination", to, formEndpoint.key, name)
-		http.Error(rw, "500 internal server error", http.StatusInternalServerError)
+		answerError(rw, r, "500 internal server error", http.StatusInternalServerError)
 		return
 	}
 	if runtime {

@@ -243,8 +243,8 @@ A page whose request read the session (`Session`, `StartSession`,
 `Cache-Control: private, no-store`, replacing any `Cache-Control` set before
 (a middleware's `public, max-age=600` included), so no shared cache keeps a
 page of a session, and no browser keeps a signed-in page in its cache or its
-back-forward cache for after a sign-out. Other pages keep `private, no-cache`,
-or what the application set. Any other answer whose request read the session,
+back-forward cache for after a sign-out. A failure answer is `no-store`. Other
+pages keep `private, no-cache`, or what the application set. Any other answer whose request read the session,
 an endpoint's or a middleware's own, gets `Cache-Control: private, no-store`
 when it sets none itself; one that sets its own keeps it.
 
@@ -255,19 +255,19 @@ sign-out (`docs/liveshards.md`, Audiences), and when the tab is shown again
 
 ### What navigates a tab nobody touched
 
-A guard answers an anonymous request with a redirect to the login. When the
-visitor signs out in one tab, the live parts of the others ask again
-(`docs/liveshards.md`, Audiences) and get that answer. What another tab's
-session change makes a tab ask never navigates it: content and `Failed()` stay
-until the visitor acts, whose own request follows the redirect. Not followed:
+After a sign-out in one tab the live parts of the others ask again
+(`docs/liveshards.md`, Audiences), and a guard answers with a redirect to the
+login. What another tab's session change makes a tab ask never navigates it:
+content and `Failed()` stay until the visitor acts. Not followed:
 
 - an ask of a live shard or resource that only that news caused, and the
-  attach of a stream with `ui.Restart` whose live connection the news ended;
-- the first frame of a part, moved or not, on the connection made again for
-  the news, until its first ping, and all that opening one again asks that was
-  refused before the news;
-- what follows from those: a connection made again because such an answer
-  changed the session, and a part asked again because such an ask failed;
+  restart of a `ui.Restart` stream whose live connection the news ended, also
+  when something before the framework answers the new one (below 500);
+- a part's first frame, moved or not, before the first ping of the connection
+  made for the news, and all that opening one refused before the news asks;
+- what follows from those: a part asked again because such an ask failed, and
+  a connection made again because such an answer changed the session or another
+  replica refused such an attach or the live names of such content;
 - what is asked for while such an answer is put in place: a deferred or lazy
   shard or a resource in its content, and what an `Effect` its values run
   calls, starts or refreshes, or the shard whose argument it sets.

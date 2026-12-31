@@ -42,7 +42,7 @@ func serveCall(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 	}
 	p := lookupProc(name)
 	if p == nil || !servedHere(r.Context(), procEndpoint.key, name) {
-		http.NotFound(rw, r)
+		answerNotFound(rw, r)
 		return
 	}
 	d := p.refreshes()
@@ -69,7 +69,7 @@ func runCall(rw http.ResponseWriter, r, in *http.Request, p *proc, name string, 
 	cx := &Cx{ctx: r.Context(), request: r}
 	body, err := callResult(cx, p, args)
 	if status, ok := errors.AsType[failStatus](err); ok {
-		answerFailure(rw, int(status))
+		answerFailure(rw, r, int(status))
 		return
 	}
 	if err != nil {

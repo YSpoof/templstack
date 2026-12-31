@@ -87,7 +87,7 @@ func serveLive(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 			slog.WarnContext(r.Context(), "ui: live connection refused: the program holds the most live connections", "limit", liveMaxConns)
 		}
 		rw.Header().Set("Retry-After", "60")
-		http.Error(rw, "503 service unavailable: too many live connections", http.StatusServiceUnavailable)
+		answerError(rw, r, "503 service unavailable: too many live connections", http.StatusServiceUnavailable)
 		return
 	}
 	// Begun before the body is read, with the session the request's cookie
@@ -141,7 +141,7 @@ func readLiveRequest(rw http.ResponseWriter, r *http.Request, update bool) (body
 	}
 	body, err := readLiveBody(http.MaxBytesReader(rw, r.Body, liveMaxBody), update)
 	if err != nil {
-		refuseBody(rw, err)
+		refuseBody(rw, r, err)
 		return body, false
 	}
 	_ = rc.SetReadDeadline(time.Time{})

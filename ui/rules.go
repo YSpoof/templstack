@@ -119,7 +119,7 @@ var redirectStatuses = []int{301, 302, 303, 307, 308}
 // (cdnCacheControl): caching, what describes one answer, state, and hop by
 // hop headers.
 var refusedHeaders = []string{
-	"Cache-Control", "Surrogate-Control", "Edge-Control",
+	"Cache-Control",
 	"Content-Type", "Content-Length", "Content-Encoding", "Content-Range", "Content-Location",
 	"Location", "Vary", "Etag", "Last-Modified", "Accept-Ranges", "Allow",
 	"Set-Cookie",
@@ -259,14 +259,14 @@ func ruleHeader(h http.Header) (http.Header, error) {
 	return header, nil
 }
 
-// cdnCacheControl reports whether the canonical name is a targeted cache
-// field of RFC 9213, such as CDN-Cache-Control or
-// Cloudflare-CDN-Cache-Control, by the RFC's naming convention: the suffix
-// -Cache-Control. A CDN obeys one in place of Cache-Control, so a rule's
+// cdnCacheControl reports whether the canonical name is a cache field of
+// CDNs: Surrogate-Control, Edge-Control, or a targeted one of RFC 9213, such
+// as CDN-Cache-Control or Cloudflare-CDN-Cache-Control, by the RFC's naming
+// convention: the suffix -Cache-Control. A CDN obeys one in place of Cache-Control, so a rule's
 // public there would share one render, with its token, as Cache-Control
 // would.
 func cdnCacheControl(canonical string) bool {
-	return strings.HasSuffix(canonical, "-Cache-Control")
+	return canonical == "Surrogate-Control" || canonical == "Edge-Control" || strings.HasSuffix(canonical, "-Cache-Control")
 }
 
 // newRedirectRule splits the rule's destination at its wildcards and
@@ -399,7 +399,7 @@ func (rr *redirectRule) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		to += "?" + escapeQuery(r.URL.RawQuery) + rr.tail
 	}
 	if len(to) > render.MaxDestination {
-		http.Error(w, "414 URI Too Long", http.StatusRequestURITooLong)
+		answerError(w, r, "414 URI Too Long", http.StatusRequestURITooLong)
 		return
 	}
 	answerPageRedirect(w, r, to, rr.status, currentBuild())

@@ -268,14 +268,14 @@ the framework's bytes only. What the application adds is its own: the time its
 chain takes, and any header a middleware before the guard sets (a session's
 `Set-Cookie`, a `Vary`), which an unknown name, served by no chain, never gets;
 a guard that must hide a name answers before such middleware or keeps it
-quiet. One applications create themselves: a root middleware that upgrades
-`Cache-Control` to `private, no-store` for a signed-in visitor on every
-answer upgrades it on a refused name's 404 too, while an unknown name keeps
-the framework's `no-store`, so a signed-in visitor tells them apart; leave a
-plain 404's headers as the framework wrote them (check the status in the
-wrapper, or set such headers only on the application's own answers;
-`docs/middleware.md`). A guard's own `http.NotFound` on a page's `GET` lacks the page's
-`Cache-Control`, which the framework sets once the chain ran: answer
+quiet. `Cache-Control` tells nothing: it is `no-store` on every 404 the
+framework writes, whatever a middleware set. On a guard's own `http.NotFound`
+it does: a root middleware that upgrades it to `private, no-store` for a
+signed-in visitor on every answer upgrades that 404 too, while an unknown name
+keeps `no-store`; leave a plain 404's headers as they were written (check the
+status in the wrapper, or set such headers only on the application's own
+answers; `docs/middleware.md`). A guard's own `http.NotFound` on a page's `GET` lacks the
+`Cache-Control` of the framework's 404: answer
 `ui.ErrorPage`.
 
 An application's own not-found written outside the tree (an outer middleware
@@ -290,7 +290,7 @@ guard answers `ui.ErrorPage(w, r, 404)`, a page's address and one that names
 no page get the same status, body and headers for every kind of request, well
 formed or not [`ui/uitest/pagesalike_test.go`: `TestGuardedPageAnswersAsNoPage`].
 A document load's error answer follows `Accept`: the error page for one that
-names HTML, the plain no-store answer for any other and for none, both with
+names HTML, the plain answer for any other and for none, both `no-store` with
 `Vary: Accept`; a request shaped as a view navigation gets the page too, and
 every other request (a `POST` not so shaped, any other method) the plain
 answer whatever its `Accept` names (`docs/errorpage.md`)
@@ -475,7 +475,7 @@ apply to those paths too, matched on segments, so `/docs/a%2Fb` (one segment
 The rules run before the request record and before every directory's
 middleware: a redirect rule answers a guarded path without the guard running,
 so never point a rule at a path whose answer should depend on the visitor; a
-header rule's header lands on the guard's own answer too; and a rule's answer
+header rule's header lands on the guard's own answer too, and on a failure's; and a rule's answer
 never carries a session's cookies.
 
 A header rule may not set `Cache-Control`: pages carry `private, no-cache`

@@ -155,27 +155,31 @@ func oneErrorPage(page func(*http.Request) templ.Component) func(*http.Request, 
 	}
 }
 
-// A page response, error pages and the plain error included, gets
-// Cache-Control: private, no-cache, so no shared cache stores one visitor's
-// render; a Cache-Control the application set before stays.
+// A page answered with 200 gets Cache-Control: private, no-cache, so no
+// shared cache stores one visitor's render, or keeps the one the application
+// set before; an error page, the plain error and a page that is not found
+// are no-store whatever was set.
 func TestPageCacheControl(t *testing.T) {
 	withLog(t, io.Discard)
-	handlers := map[string]http.Handler{
-		"page":        route(func(*http.Request) templ.Component { return text("<p>page</p>") }, nil),
-		"error page":  route(failing("error"), pages(text("<h1>oops</h1>"))),
-		"plain error": route(failing("error"), nil),
-		"not found":   routeNotFound(pages(text("<h1>gone</h1>"))),
-	}
-	for name, h := range handlers {
-		if got := get(h, http.MethodGet).Header().Values("Cache-Control"); len(got) != 1 || got[0] != "private, no-cache" {
-			t.Errorf("%s: Cache-Control %q, want private, no-cache", name, got)
+	const set = "public, max-age=60"
+	for name, c := range map[string]struct {
+		h            http.Handler
+		unset, given string
+	}{
+		"page":        {route(pageFn(text("<p>page</p>")), nil), "private, no-cache", set},
+		"error page":  {route(failing("error"), pages(text("<h1>oops</h1>"))), "no-store", "no-store"},
+		"plain error": {route(failing("error"), nil), "no-store", "no-store"},
+		"not found":   {routeNotFound(pages(text("<h1>gone</h1>"))), "no-store", "no-store"},
+	} {
+		if got := get(c.h, http.MethodGet).Header().Values("Cache-Control"); len(got) != 1 || got[0] != c.unset {
+			t.Errorf("%s: Cache-Control %q, want %s", name, got, c.unset)
 		}
-		set := http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-			rw.Header().Set("Cache-Control", "public, max-age=60")
-			h.ServeHTTP(rw, r)
+		around := http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+			rw.Header().Set("Cache-Control", set)
+			c.h.ServeHTTP(rw, r)
 		})
-		if got := get(set, http.MethodGet).Header().Values("Cache-Control"); len(got) != 1 || got[0] != "public, max-age=60" {
-			t.Errorf("%s: Cache-Control %q, want the application's", name, got)
+		if got := get(around, http.MethodGet).Header().Values("Cache-Control"); len(got) != 1 || got[0] != c.given {
+			t.Errorf("%s behind %q: Cache-Control %q, want %s", name, set, got, c.given)
 		}
 	}
 }

@@ -113,6 +113,15 @@ all kinds together, GEN a whole number below 2^53, each name once, at most
 200 `application/x-ndjson`, `Cache-Control: no-cache, no-transform`,
 `X-Accel-Buffering: no`.
 
+The page SHALL send this request without following an HTTP redirect
+(`redirect: "manual"`). An HTTP redirect that
+answers it, one of something before the framework, navigates nothing: the
+connection ends as `lost` ("Causes of an end") and is tried again after 1, 2,
+4, 8 s and so on. Made for another tab's news, such an attempt is no loss for
+the restarting streams ("What only another tab's news makes a tab ask never
+navigates it"). The update of a connection's names follows no redirect either,
+and takes one for no answer.
+
 #### Scenario: Missing header
 - **WHEN** a connection request arrives without `X-Templstack-Request: 1`
 - **THEN** the answer is 403 and no name is registered
@@ -128,6 +137,10 @@ all kinds together, GEN a whole number below 2^53, each name once, at most
 #### Scenario: Visible page of another build
 - **WHEN** a visible page of build `b1` connects to a server of build `b2`
 - **THEN** the answer is 412 and the page reloads as for any stale runtime request
+
+#### Scenario: An HTTP redirect of the live request
+- **WHEN** the live request is answered with an HTTP redirect four times in a row
+- **THEN** each time the page's state is `lost`, nothing navigates, and the next attempt comes after 1, 2, 4 and then 8 s (`browser/test/sessionNews.born.test.mjs`: `an HTTP redirect of the news' connection navigates nothing, and is tried again as after a loss`)
 
 ### Requirement: Frames of a live connection
 The answer SHALL be one JSON array per line, its first element the kind:
@@ -1448,10 +1461,28 @@ news").
 
 A connection is made for the news when another tab's news, or an answer that
 says the session changed to a request whose redirect is not followed, cuts an
-open one or revives a refused one. It stays so until a connection opens: a
-remake for an attach the server calls stale keeps it, and it ends when the
-connection is lost, shut down or hidden first, the tab's session changes by a
-request that is followed or, for a revived one, the page's live names change.
+open one or revives a refused one. So is the one made again for an attach of a
+stream whose redirect is not followed, that of a stream news cut included,
+that the server calls stale, and the one made again because the server
+answered below 500, with another status than 204 and 412, an update of the
+connection's names whose causes, with those of the names changed while it was
+under way, are all of requests whose redirect is not followed; the streams
+such an update's connection held are cut by news. An update with no answer, or
+answered 5xx, tells of a loss of the server: the connection made again for it SHALL
+NOT be made for the news, as SHALL NOT the one made for an attach, or a
+refused update, of a followed cause.
+
+It stays so until a connection opens: a remake for an attach the server calls
+stale keeps it. An attempt made for the news that the server answers below 500
+without opening a connection (an answer of something before the framework, an
+HTTP redirect included, or a body that is read to its end or is no connection)
+is no loss: it keeps the mark, and a restarting stream that news cut stays
+cut by news. The mark ends when the tab's session changes by a request that is
+followed or the server refuses the connection for good; for one that cut an
+open connection also when it is lost (no answer, a 5xx but 503, an answer that
+breaks off), shut down or hidden before it opens, not when the server is full
+(429, 503); and for a revived one when the page's live names change. A revived
+connection stays one made for the news through a loss and a hidden page.
 
 Not followed SHALL be the redirect of:
 - every ask made because of news while the connection is refused or the server
@@ -1503,6 +1534,9 @@ its current sets. A call or a stream SHALL stop its caller without a report,
 its events not emitted; a restarting stream SHALL stop until a new `Each`
 starts it.
 
+The live request follows no HTTP redirect ("The live connection request"): one
+that answers an attempt, made for the news or not, navigates nothing.
+
 In development mode the runtime SHALL write one console error per shard,
 resource, procedure and stream name whose redirect it did not follow, naming
 it and the destination; outside development mode none.
@@ -1532,7 +1566,7 @@ server's other frames; and the page fetched again for a procedure's
 - **THEN** neither the asks made at once nor those at the open, the failed part and a moved generation among them, are followed (`sessionNews.follow.test.mjs`: `news cuts an open connection, the server is full: neither its asks nor those at the open are followed`)
 
 #### Scenario: News revives a refused connection
-- **WHEN** a page whose connection was refused hears news, and the attempt is refused again, fails, or opens with a moved generation
+- **WHEN** a page whose connection was refused hears news, and the attempt is refused again, fails, opens with a moved generation, or fails and a later one does so
 - **THEN** nothing it asks is followed (`sessionNews.follow.test.mjs`: `news revives a refused connection: nothing it asks is followed`)
 
 #### Scenario: What a news answer brings
@@ -1682,3 +1716,31 @@ server's other frames; and the page fetched again for a procedure's
 #### Scenario: A stream news cut, then the connection lost
 - **WHEN** news cut a stream's connection, and the next one opens, fails to open, is cut, is shut down or is answered that the server is full
 - **THEN** the next attempt's redirect is followed after a failed attempt, a cut and a shutdown, and not after an open or a full server (`browser/test/stream.attach.test.mjs`: `a stream that news cut is followed once the connection was lost meanwhile`)
+
+#### Scenario: A stale attach of a stream news cut
+- **WHEN** a restarting stream that news cut, or one the server's `["reconnect"]` ended, attaches again and is answered `stale`, and the connection made for it frames a moved generation
+- **THEN** after news nothing navigates; after the server's `["reconnect"]` the redirect is followed (`browser/test/sessionNews.born.test.mjs`: `a stale attach of the stream news cut makes the connection again as news'`)
+
+#### Scenario: A names update the server refused
+- **WHEN** an update of the live names is answered 409, that of news content or that of a frame's, and the connection made again frames a moved generation
+- **THEN** only after the frame's is the redirect followed (`sessionNews.born.test.mjs`: `a connection made again for a refused update of the names is news' when the update was`)
+
+#### Scenario: A names update the server did not answer
+- **WHEN** the update of news content gets no answer, or a 502, or is refused while the page changed its names of its own
+- **THEN** the redirect of a moved generation on the connection made again is followed (`sessionNews.born.test.mjs`: `a connection made again for a refused update of the names is news' when the update was`)
+
+#### Scenario: A stream cut by a names update
+- **WHEN** an update of the live names is answered 409 while a restarting stream is attached, and the stream's next request is redirected
+- **THEN** only the update of news content has the redirect not followed: that of a frame, and one with no answer or a 502, are followed (`sessionNews.born.test.mjs`: `a stream cut by a refused update of the names is followed unless the update was news'`)
+
+#### Scenario: An attempt for news that the server answered
+- **WHEN** news cut a stream's connection, and the next attempt is answered with a redirect of the framework, an HTTP redirect, a page or a 503, or fails with no answer, a 500 or an answer that breaks off
+- **THEN** the stream's next redirect is followed only after the last three (`browser/test/stream.attach.test.mjs`: `a stream that news cut is followed once the connection was lost meanwhile`)
+
+#### Scenario: Answered more than once
+- **WHEN** news cut a stream's connection, two attempts in a row are answered with a redirect, and then one opens nothing again or fails with no answer
+- **THEN** the stream, reading directly by then, is followed only after the failure (`stream.attach.test.mjs`: `a stream that news cut is not followed however often the server answers without a connection`)
+
+#### Scenario: An HTTP redirect of the news' connection
+- **WHEN** the connection made for news is answered with an HTTP redirect four times, and then opens and frames a moved generation
+- **THEN** nothing navigates, at the redirects nor at the frame (`sessionNews.born.test.mjs`: `an HTTP redirect of the news' connection navigates nothing, and is tried again as after a loss`)

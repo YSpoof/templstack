@@ -121,7 +121,7 @@ header sets the header itself before it calls `next`:
 `w.Header().Set("Cache-Control", "private, no-store")`. The framework keeps
 it.
 A page whose request read the session is answered `private, no-store` whatever
-the middleware set.
+the middleware set, and a failure `no-store`.
 
 A middleware of a directory with a path parameter (`shares/{token}`) also
 guards the procedures, shards, streams, resources and forms its package
@@ -353,13 +353,13 @@ its redirect answer carry. What the visitor gets for what a guard writes:
 
 The framework writes a refused name's 404 as an unknown name's, byte for
 byte; a header the application's own middleware changes on every answer
-undoes that. A root middleware that upgrades `Cache-Control` to
-`private, no-store` for a signed-in visitor also upgrades it on the 404 an
-inner guard answers for a name or page it refuses that visitor, while an
-unknown name, which no chain serves, keeps the framework's `no-store`: that
-visitor tells the two apart. Leave a plain 404's headers as the framework
-wrote them: check the status in the wrapper before changing a header, or set
-such headers only on answers the application itself produces.
+undoes that, but for `Cache-Control`, which is `no-store` on both. A 404 the
+guard writes itself (`http.NotFound`) is the application's own: a root
+middleware that upgrades `Cache-Control` to `private, no-store` for a signed-in
+visitor upgrades it there too, while an unknown name, which no chain serves,
+keeps `no-store`: that visitor tells the two apart. Leave a plain 404's headers
+as they were written: check the status in the wrapper before changing a header,
+or set such headers only on answers the application itself produces.
 
 For "not found for this visitor", or any refusal the site's error page should
 show, answer with `ui.ErrorPage(w, r, status)` instead of calling `next`: the
@@ -391,11 +391,22 @@ hook, a 5xx neither; cookies the guard set before the call go out with it. A
 view navigation gets the page, as its `GET` navigation would, without running
 its reads, and the runtime shows it in place and keeps the route's view: only
 an answer that is no page turns the view off (`navigate.viewErrorPage.test.mjs`).
-A request that reads no page gets the plain status, as `http.Error` writes it,
-with `Cache-Control: no-store` unless a middleware set one: a page data request
-without navigation, a form submission, and every request of a procedure,
-resource, shard or stream's chain. A 404 there is what a name nothing declares
-gets, `http.NotFound`'s `404 page not found`, so a refused procedure, resource,
+A request that reads no page gets the plain status, as `http.Error` writes it:
+a page data request without navigation, a form submission, and every request of
+a procedure, resource, shard or stream's chain. Every failure answer the
+framework writes (a status from 400 to 599: a plain status, the error page,
+`ui.NotFound`'s page, a refused body or destination, a 405, a 422, a file's 412
+or 416) is
+`Cache-Control: no-store`, whatever a middleware set, and carries no CDN cache
+field (`CDN-Cache-Control`, `Surrogate-Control`, `Edge-Control` and the like);
+to cache a not-found page, answer it from an endpoint of your own or from a
+middleware that never calls the next handler. A success, a redirect and a
+middleware's own refusal keep what was set; a failure a middleware writes in
+place of the framework's is `no-store` too, a 200 is not. A wrapper outside
+`Handler()` that replaces a failure with an answer of its own, as a not-found
+page with 200, gets the header the framework already changed (`no-store`, the
+CDN fields removed): it sets its cache headers when it writes. A 404 there is what a name
+nothing declares gets, `http.NotFound`'s `404 page not found`, so a refused procedure, resource,
 shard, stream, form or upload hook answers as an unknown one
 (`docs/securityanswers.md`, Refused names, unknown names and pages;
 `TestRefusedNameAnswersAsUnknown`). Called by a handler behind

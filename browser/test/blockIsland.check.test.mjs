@@ -12,6 +12,7 @@ import { islandsAside } from "../blockIsland.js";
 import { captureErrors, start } from "./testStart.mjs";
 import { comment, h, makeDocument, withWindow } from "./fakeDom.mjs";
 import { parsing } from "./blockFake.mjs";
+import { linear } from "./linear.mjs";
 import "../blockPage.js";
 
 test("islandsAside: a Component's content and the browser's empty defer are one; tokens, generations and signal entries aside", () => {
@@ -24,14 +25,16 @@ test("islandsAside: a Component's content and the browser's empty defer are one;
 // The markup of a check holds the page's text as it is: text that starts a
 // shard's comment again and again without ever ending one made the lazy scan
 // run to the end from each start, 5 s for 40000 of them, growing with their
-// square. The bound leaves room for a slow machine.
-test("islandsAside is linear in text that starts comments and ends none", () => {
-  const text = "<!--ts# ".repeat(40000);
+// square.
+test("islandsAside is linear in text that starts comments and ends none", (t) => {
   const shard = "<!--ts# T app.cards 0.1 defer []--><!--/ts# T-->";
-  const start = performance.now();
-  assert.equal(islandsAside(text), text);
-  assert.equal(islandsAside(`${shard}<p>${text}</p>`), `<!--ts# app.cards 0.1 defer []--><!--/ts#--><p>${text}</p>`);
-  assert.ok(performance.now() - start < 1000, `took ${performance.now() - start} ms`);
+  t.diagnostic(linear(2000, (n) => {
+    const text = "<!--ts# ".repeat(n);
+    return () => {
+      assert.equal(islandsAside(text), text);
+      assert.equal(islandsAside(`${shard}<p>${text}</p>`), `<!--ts# app.cards 0.1 defer []--><!--/ts#--><p>${text}</p>`);
+    };
+  }));
 });
 
 test("islandsAside keeps a shard's time limit: a limit the two renders write differently is a difference", () => {

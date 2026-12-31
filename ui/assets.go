@@ -285,7 +285,7 @@ func Assets() http.Handler {
 		// Every name served here is plain ASCII without escapes, so a path
 		// that escapes a character is no name: one spelling per file.
 		if r.URL.EscapedPath() != r.URL.Path {
-			notFound(rw, r)
+			answerNotFound(rw, r)
 			return
 		}
 		if strings.HasPrefix(r.URL.Path, callPath) {
@@ -361,7 +361,7 @@ func Assets() http.Handler {
 			}
 		}
 		if file == nil {
-			notFound(rw, r)
+			answerNotFound(rw, r)
 			return
 		}
 		if !getOrHead(rw, r) {
@@ -415,7 +415,7 @@ func getOrHead(rw http.ResponseWriter, r *http.Request) bool {
 	if isGetOrHead(r) {
 		return true
 	}
-	methodNotAllowed(rw, "GET, HEAD")
+	methodNotAllowed(rw, r, "GET, HEAD")
 	return false
 }
 
@@ -425,13 +425,4 @@ func getOrHead(rw http.ResponseWriter, r *http.Request) bool {
 func runtimeFile(u *url.URL, names *regexp.Regexp) (string, bool) {
 	name, ok := strings.CutPrefix(u.Path, AssetsPath+runtimeDir()+"/")
 	return name, ok && names.MatchString(name) && u.EscapedPath() == u.Path
-}
-
-// notFound answers 404 with Cache-Control: no-store, so no cache keeps the
-// 404 of a name that a newer server serves, such as another runtime
-// directory or stylesheet hash. It is the answer a guard's ErrorPage(404)
-// gives a code request, so an unknown name tells no guarded one.
-func notFound(rw http.ResponseWriter, r *http.Request) {
-	rw.Header().Set("Cache-Control", "no-store")
-	http.NotFound(rw, r)
 }

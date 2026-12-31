@@ -106,7 +106,7 @@ func serveStyles(rw http.ResponseWriter, r *http.Request, name string) bool {
 	file, current := stylesheet.file, stylesheet.name
 	stylesheet.Unlock()
 	if file == nil || fingerprinted && name != current {
-		notFound(rw, r)
+		answerNotFound(rw, r)
 		return true
 	}
 	if !getOrHead(rw, r) {

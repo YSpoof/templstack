@@ -144,11 +144,11 @@ func buildCode(keys []string) treeCode {
 func serveCode(rw http.ResponseWriter, r *http.Request, name string) {
 	if name == buildProbe {
 		rw.Header().Set(pageHeader, currentBuild())
-		notFound(rw, r)
+		answerNotFound(rw, r)
 		return
 	}
 	if !isGetOrHead(r) {
-		notFound(rw, r)
+		answerNotFound(rw, r)
 		return
 	}
 	var module *codeModule
@@ -156,7 +156,7 @@ func serveCode(rw http.ResponseWriter, r *http.Request, name string) {
 		module = trees.codeOf(t).modules[name]
 	}
 	if module == nil {
-		notFound(rw, r)
+		answerNotFound(rw, r)
 		return
 	}
 	serveGuarded(rw, r, module.chain, func(rw http.ResponseWriter, r *http.Request) {

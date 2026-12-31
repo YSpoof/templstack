@@ -26,9 +26,10 @@ import (
 // any of the page, and is not logged. A page rendered for GET or HEAD carries the header X-Templstack-Page with the
 // program's build, the one its script element announces, which the browser
 // runtime requires before it shows a page in place, and Vary:
-// X-Templstack-Navigate (see Scripts). Every answer carries
+// X-Templstack-Navigate (see Scripts). A page answered with 200 carries
 // Cache-Control: private, no-cache, unless the application set a
-// Cache-Control before. A prefetch of the runtime that carries a flash
+// Cache-Control before; one with a status from 400, NotFound's included, is
+// no-store whatever was set. A prefetch of the runtime that carries a flash
 // cookie is answered 204 No Content without running page (Flashed). The
 // runtime's navigation in place whose page rendered whole with 200 and a
 // head digest other than the one the request names in X-Templstack-Head
@@ -137,15 +138,11 @@ func answerPage(rw http.ResponseWriter, r *http.Request, page func(r *http.Reque
 			answerContextDone(rw, r, gone)
 			return
 		}
-		if !shown {
-			plainFailure(rw, status)
-			return
+		if shown {
+			out, err = renderErrorPage(errorPages, r, status, build, policy)
 		}
-		out, err = renderErrorPage(errorPages, r, status, build, policy)
 		if err != nil {
-			sessionCache(rw.Header(), r)
-			privateCache(rw.Header())
-			answerFailure(rw, status)
+			answerFailure(rw, r, status)
 			return
 		}
 	}
@@ -213,6 +210,9 @@ func writePage(rw http.ResponseWriter, r *http.Request, out rendered, build stri
 		rw.Header().Add("Vary", navigateHeader)
 	}
 	privateCache(rw.Header())
+	if out.status >= 400 { // an error page, NotFound's, or the page around a refused form
+		markFailure(rw, r)
+	}
 	rw.WriteHeader(out.status)
 	_, _ = rw.Write(out.html) // the client went away; nothing to do
 }
@@ -379,7 +379,8 @@ func renderPage(page func(r *http.Request) templ.Component, r *http.Request, bui
 }
 
 // NotFound returns a component that renders c and makes the page's response
-// status 404. A nil c renders nothing and still sets the status.
+// status 404, which no cache stores (Page). A nil c renders nothing and still
+// sets the status.
 func NotFound(c templ.Component) templ.Component {
 	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
 		render.Must(ctx, "ui.NotFound").Status = http.StatusNotFound

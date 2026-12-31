@@ -1,6 +1,7 @@
 package transpile_test
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -9,7 +10,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/yspoof/templstack/internal/transpile/testdata/run"
 )
@@ -63,28 +63,57 @@ func TestLinksRunNotUTF8(t *testing.T) {
 	}
 }
 
-// TestLinksRunLong: a link reads its value in time linear in it on both
-// sides, and a lone surrogate at its end, or beside U+FFFD itself, is found.
+// linearJS runs a program of one parameter in Node and fails unless its time
+// is linear in the size n of its argument, arg, a JavaScript expression of n
+// (linear in browser/test/linear.mjs). The Go side of a link is timed by
+// TestLinkOfLongText and TestLinkOfManySegments of internal/routes.
+func linearJS(t *testing.T, source string, n int, args map[string]string) {
+	t.Helper()
+	helper, err := filepath.Abs("../../browser/test/linear.mjs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []jsCase
+	for what, arg := range args {
+		cases = append(cases, jsCase{Key: what, Args: "[]", Source: fmt.Sprintf(`() => {
+  const { linear } = process.getBuiltinModule("node:module").createRequire(%[1]q)(%[1]q);
+  const link = %[2]s;
+  return "linear: " + linear(%[3]d, (n) => {
+    const arg = %[4]s;
+    return () => { try { link(arg); } catch (e) { if (!(e instanceof $.Panic)) throw e; } };
+  });
+}`, helper, source, n, arg)})
+	}
+	for what, got := range runJS(t, cases) {
+		if strings.HasPrefix(got, "linear: ") {
+			t.Logf("%s: %s", what, got)
+		} else {
+			t.Errorf("%s: %s", what, got)
+		}
+	}
+}
+
+// TestLinksRunLong: a link reads its value in time linear in it, and a lone
+// surrogate at its end, or beside U+FFFD itself, is found.
 func TestLinksRunLong(t *testing.T) {
 	pkg := load(t, runPackage)
 	source := emitProgram(t, pkg, funcDecl(t, pkg, "LinkUser"), false, false)
-	long := strings.Repeat("a", 1<<20)
-	start := time.Now()
+	linearJS(t, source, 1<<14, map[string]string{
+		"text": `"a".repeat(n)`, "U+FFFD": `"\ufffd".repeat(n)`, "bad last": `"a".repeat(n) + "\ud800"`,
+	})
+	long := strings.Repeat("a", 1<<17)
 	want := map[string]string{
 		"text":     goOutcome(run.LinkUser, []any{long}),
-		"U+FFFD":   goOutcome(run.LinkUser, []any{strings.Repeat("\ufffd", 1<<18)}),
+		"U+FFFD":   goOutcome(run.LinkUser, []any{strings.Repeat("\ufffd", 1<<15)}),
 		"bad last": strings.ReplaceAll(goOutcome(run.LinkUser, []any{long + "\xff"}), "%FF", "%EF%BF%BD"),
 		"both":     strings.ReplaceAll(goOutcome(run.LinkUser, []any{"\ufffd\xff"}), "%FF", "%EF%BF%BD"),
 	}
 	got := runJS(t, []jsCase{
-		{Key: "text", Source: source, Args: `["a".repeat(1 << 20)]`},
-		{Key: "U+FFFD", Source: source, Args: `["\ufffd".repeat(1 << 18)]`},
-		{Key: "bad last", Source: source, Args: `["a".repeat(1 << 20) + "\ud800"]`},
+		{Key: "text", Source: source, Args: `["a".repeat(1 << 17)]`},
+		{Key: "U+FFFD", Source: source, Args: `["\ufffd".repeat(1 << 15)]`},
+		{Key: "bad last", Source: source, Args: `["a".repeat(1 << 17) + "\ud800"]`},
 		{Key: "both", Source: source, Args: `["\ufffd\ud800"]`},
 	})
-	if took := time.Since(start); took > 10*time.Second {
-		t.Errorf("linked in %v", took)
-	}
 	for name, w := range want {
 		if got[name] != w {
 			t.Errorf("%s: Node %.200s, Go %.200s", name, got[name], w)
@@ -96,21 +125,16 @@ func TestLinksRunLong(t *testing.T) {
 }
 
 // TestLinksRunManySegments: a rest value is linked in time linear in its
-// segments on both sides.
+// segments.
 func TestLinksRunManySegments(t *testing.T) {
 	pkg := load(t, runPackage)
-	const n = 500_000
-	start := time.Now()
-	want := goOutcome(run.LinkFiles, []any{slices.Repeat([]string{"a"}, n)})
-	tookGo := time.Since(start)
-	got := runJS(t, []jsCase{{
-		Key: "many", Source: emitProgram(t, pkg, funcDecl(t, pkg, "LinkFiles"), false, false), Args: `[Array(500000).fill("a")]`,
-	}})["many"]
-	took := time.Since(start)
-	t.Logf("Go %v, Node %v", tookGo, took-tookGo)
-	if took > 10*time.Second {
-		t.Errorf("linked in %v", took)
-	}
+	source := emitProgram(t, pkg, funcDecl(t, pkg, "LinkFiles"), false, false)
+	linearJS(t, source, 1<<14, map[string]string{"segments": `Array(n).fill("a")`})
+	// The outcome is compared at 500000 segments: an engine refuses a call
+	// with that many arguments, so a translation that spreads the values
+	// into one fails here.
+	want := goOutcome(run.LinkFiles, []any{slices.Repeat([]string{"a"}, 500000)})
+	got := runJS(t, []jsCase{{Key: "many", Source: source, Args: `[Array(500000).fill("a")]`}})["many"]
 	if got != want || strings.HasPrefix(want, "panic: ") {
 		t.Errorf("Node %.200s, Go %.200s", got, want)
 	}

@@ -40,9 +40,8 @@ func failTree(t *testing.T) http.Handler {
 // answered, under every Accept, as the page's navigation in place is
 // (docs/errorpage.md: "a view navigation gets the page as before"): the
 // error page of the failure's status, with its body (the render's token
-// aside) and every header alike but three that differ by design:
-// Cache-Control (every answer of the view navigation is no-store, the GET's
-// page private, no-cache), Vary (the GET's names Accept as well: only it
+// aside) and every header alike, Cache-Control: no-store among them, but two
+// that differ by design: Vary (the GET's names Accept as well: only it
 // decides by it) and X-Templstack-Page. The answer is also that of a view
 // navigation to a path that names no page of the same status. The document
 // GET of the page differs in what a document needs (the modulepreload links
@@ -76,16 +75,16 @@ func TestViewNavigationToFailAnswersAsNavigation(t *testing.T) {
 			if s != ns || b != nb || hd.Get(pageHeader) == "" || hd.Get(viewHeader) != "" {
 				t.Errorf("%s, view navigation Accept %q: %d %q %v\nnavigation in place: %d %q %v", path, accept, s, b, hd, ns, nb, nh)
 			}
-			if hd.Get("Cache-Control") != "no-store" || nh.Get("Cache-Control") != "private, no-cache" {
+			if hd.Get("Cache-Control") != "no-store" || nh.Get("Cache-Control") != "no-store" {
 				t.Errorf("%s, Accept %q, Cache-Control: view navigation %q, navigation in place %q", path, accept, hd.Get("Cache-Control"), nh.Get("Cache-Control"))
 			}
 			hd, nh := hd.Clone(), nh.Clone()
-			for _, name := range []string{"Cache-Control", "Vary", pageHeader} {
+			for _, name := range []string{"Vary", pageHeader} {
 				hd.Del(name)
 				nh.Del(name)
 			}
 			if !maps.EqualFunc(hd, nh, slices.Equal) {
-				t.Errorf("%s, Accept %q, headers differ beyond Cache-Control, Vary and %s:\n%v\n%v", path, accept, pageHeader, hd, nh)
+				t.Errorf("%s, Accept %q, headers differ beyond Vary and %s:\n%v\n%v", path, accept, pageHeader, hd, nh)
 			}
 		}
 	}

@@ -746,8 +746,8 @@ SHALL be an error at generation.
 An endpoint SHALL answer every method unless its directive lists methods, as
 `//templstack:handler GET POST`; another method SHALL get 405 with an `Allow`
 header naming the listed ones, and also `HEAD` when `GET` is listed, as the
-standard mux answers, and `Cache-Control: no-store` unless the route's chain
-set a `Cache-Control`. A handler that lists methods SHALL answer another
+standard mux answers, and `Cache-Control: no-store`, whatever the route's
+chain set. A handler that lists methods SHALL answer another
 method with that 405 whatever the path value, a value that does not decode
 included, where a path that names nothing answers 404: its pattern is shown,
 a documented difference. With a listed method such a value answers as a path
@@ -768,6 +768,10 @@ that names nothing.
 #### Scenario: A listed handler shows its pattern
 - **WHEN** `PUT /open/items/x1` and `PUT /open/items/1/nothing` ask a handler that lists `GET`, and `GET /open/items/x1` asks it with `Accept: */*`
 - **THEN** the first answers 405 with `Allow: GET, HEAD` and `no-store`, the second 404, and the third equals `GET /open/items/1/nothing` with `Accept: */*` in status, body and every header but `Date` (`internal/routes/handlertest` `TestListedMethodsShowThePattern`)
+
+#### Scenario: The 405 behind a public chain
+- **WHEN** a chain sets `Cache-Control: public, max-age=60` and `CDN-Cache-Control`, with and without a cookie, and the route handler then answers the mux's 405
+- **THEN** it is `no-store` without the CDN field (`ui` `TestRouteAnswerCache`)
 
 ### Requirement: Cross-origin protection of endpoints
 A handler that can be reached with a method other than `GET`, `HEAD` or
@@ -981,8 +985,8 @@ SHALL be accepted, since each page has its own layouts.
 A page URL requested with a method other than `GET` or `HEAD` SHALL answer
 405, even when a parameter would not parse, but for a `POST` whose `_form`
 names a registered form, which "Generated handler" serves. The 405 SHALL keep
-its `Allow` and carry `Cache-Control: no-store` unless the route's chain set
-one.
+its `Allow` and carry `Cache-Control: no-store`, whatever the route's chain
+set.
 
 #### Scenario: POST with a bad parameter
 - **WHEN** `POST /posts/abc` is requested for a page with an `int` parameter
@@ -991,6 +995,10 @@ one.
 #### Scenario: The 405 of a page is not stored
 - **WHEN** `PUT /` and `DELETE /` are requested
 - **THEN** each answer is 405 with an `Allow` and `Cache-Control: no-store` (`internal/routes/handlertest` `TestMethodNotAllowedIsNotStored`)
+
+#### Scenario: A page's 405 behind a public chain
+- **WHEN** a chain sets `Cache-Control: public, max-age=60` and `CDN-Cache-Control`, with and without a cookie, before a `POST` to a page
+- **THEN** the 405 is `no-store` without the CDN field (`ui` `TestRouteAnswerCache`)
 
 ### Requirement: Shape of rest and optional URLs
 A rest page SHALL NOT match a URL with an empty last segment (`/files/`), and
@@ -2114,7 +2122,8 @@ call for the same request SHALL write nothing and SHALL log one warning at
 WARN (`ui.ErrorPage: called again for a request it already answered`, with
 the request's path), so the first one's status and page stay, and what the
 middleware wrote before SHALL stay, the error page following it under the
-status already written.
+status already written. The answer is a failure of the framework,
+`no-store` whatever was set ("Every failure answer is no-store").
 Called by the stand-in of a test client past the guards (`test-helpers`),
 which replaces the directory's chain, it SHALL answer with the error page of
 the innermost directory with middleware at or above the page's directory, and
@@ -2170,7 +2179,7 @@ a real guard's call SHALL NOT be reached there.
 
 #### Scenario: A 503
 - **WHEN** a middleware answers with `ui.ErrorPage(w, r, 503)` on a document load, a navigation in place and a view navigation
-- **THEN** the answer is 503 with the error page, no `Retry-After`, and the page's `Cache-Control` (`private, no-cache`; `no-store` for a view navigation), and the error hook is told nothing (`ui` `TestErrorPage503Headers`)
+- **THEN** the answer is 503 with the error page, no `Retry-After`, and `Cache-Control: no-store` on each, and the error hook is told nothing (`ui` `TestErrorPage503Headers`)
 
 #### Scenario: After an outer AnswerWithPage
 - **WHEN** an outer middleware of the same chain called `ui.AnswerWithPage` and an inner one answers a view navigation with `ui.ErrorPage(w, r, 404)`
@@ -2257,7 +2266,7 @@ ran, SHALL be answered as without it.
 
 ### Requirement: A refused name answers as an unknown name
 A plain 404 the framework answers SHALL be `http.NotFound`'s, status, body
-(`404 page not found`) and headers: for a name nothing declares, a name a
+(`404 page not found`) and headers, with `Cache-Control: no-store` beside them: for a name nothing declares, a name a
 guard refuses with `ui.ErrorPage(w, r, 404)` where no page is read, a
 procedure, shard, stream or form that fails with `cx.Fail(404)` or
 `@ui.Fail(404)` at its endpoint, and a page data request or form post refused
@@ -2279,7 +2288,7 @@ hashed names are never cached").
 
 #### Scenario: A function fails with 404
 - **WHEN** a procedure fails with `cx.Fail(404)` or a shard renders `@ui.Fail(404)`
-- **THEN** the answer is byte for byte `http.NotFound`'s (`ui` `TestRefusedNameAnswersAsUnknown`, `TestAnswerFailureNotFound`)
+- **THEN** the answer is byte for byte the unknown name's, `http.NotFound`'s status, body and headers with `Cache-Control: no-store` (`ui` `TestRefusedNameAnswersAsUnknown`, `TestAnswerFailureNotFound`)
 
 #### Scenario: A resource fails with 404
 - **WHEN** a resource's function fails with `cx.Fail(404)` for one set
@@ -2490,8 +2499,8 @@ quoted parameter value ends the range, which the framework does not
 understand: `text/html;foo="a,b";q=0` names `text/html`. Any other request
 (none, as Go's `http.Client` and other programs send it, `*/*`, `text/*`,
 `application/json`, an empty header present, `q=0`) SHALL get the plain answer
-of the status with `Cache-Control: no-store`. Both forms SHALL
-carry `Vary: Accept`, added once, after a `Vary` the chain set, name by name
+of the status. Both forms SHALL carry `Cache-Control: no-store` and
+`Vary: Accept`, the latter added once, after a `Vary` the chain set, name by name
 without case, to every such request, also where there is no error page. One
 function SHALL decide it for every error answer, so a name a guard hides and a
 name nothing declares answer alike under every `Accept`: a guard's
@@ -2502,7 +2511,7 @@ request shaped as a view navigation (a `POST` with the request, data,
 navigation and frame headers) SHALL get the page; every other request (a
 `POST` that is not shaped as a view navigation, `PUT`, `DELETE`, `PATCH`,
 `OPTIONS`, any other method), at a path that names no page too, SHALL get the
-plain answer of the status with `Cache-Control: no-store` whatever its
+plain answer of the status, `no-store` too, whatever its
 `Accept` names, the same answer as without the header. A page that renders
 SHALL answer whatever `Accept` says, and carry no `Vary: Accept`.
 
@@ -2568,7 +2577,7 @@ SHALL answer whatever `Accept` says, and carry no `Vary: Accept`.
 
 #### Scenario: A view navigation to a page that ends in Fail
 - **WHEN** a view navigation (a `POST` with the request, data, navigation and frame headers) with no `Accept`, with `*/*` and with `text/html` is made to `/hidden/fail` and `/hidden/forbid`, pages whose functions end in `Fail(404)` and `Fail(403)`, behind a directory whose error page writes `hidden error STATUS`, and the runtime's navigation in place (`GET`, `Accept: text/html`, `X-Templstack-Navigate: 1`) asks the same two pages
-- **THEN** each view answer has the status of the failure (404, 403), the body of the navigation in place, which is the error page (`hidden error 404`, `hidden error 403`), `X-Templstack-Page` and no `X-Templstack-View`, and every header but `Cache-Control`, `Vary` and `X-Templstack-Page` equal to the navigation's; the view's `Cache-Control` is `no-store`, the navigation's `private, no-cache`; the document `GET` with `Accept: */*` answers the status as plain text with `Cache-Control: no-store` and no error page (`ui` `TestViewNavigationToFailAnswersAsNavigation`)
+- **THEN** each view answer has the status of the failure (404, 403), the body of the navigation in place, which is the error page (`hidden error 404`, `hidden error 403`), `X-Templstack-Page` and no `X-Templstack-View`, and every header but `Vary` and `X-Templstack-Page` equal to the navigation's, `Cache-Control: no-store` among them; the document `GET` with `Accept: */*` answers the status as plain text with `Cache-Control: no-store` and no error page (`ui` `TestViewNavigationToFailAnswersAsNavigation`)
 
 #### Scenario: Fail(404) answers as a path that names no page
 - **WHEN** a view navigation with `Accept: */*` is made to `/hidden/fail` and to `/hidden/nothing`, a path below it that names no page
@@ -2584,7 +2593,7 @@ SHALL answer whatever `Accept` says, and carry no `Vary: Accept`.
 
 #### Scenario: A GET with the headers of a view navigation
 - **WHEN** a `GET` of `/admin/nothing` carries the headers of a view navigation, with `Accept: text/html` and without `Accept`
-- **THEN** it is answered as a navigation in place: the first is 404 with `admin`'s error page, `Cache-Control: private, no-cache` and `Vary` of `Accept` and `X-Templstack-Navigate`, the second the plain 404 with `Cache-Control: no-store` and `Vary: Accept` (`ui` `TestGetWithViewNavigationHeadersFollowsAccept`)
+- **THEN** it is answered as a navigation in place: the first is 404 with `admin`'s error page, `Cache-Control: no-store` and `Vary` of `Accept` and `X-Templstack-Navigate`, the second the plain 404 with `Cache-Control: no-store` and `Vary: Accept` (`ui` `TestGetWithViewNavigationHeadersFollowsAccept`)
 
 ### Requirement: An error page of an example shows fixed words
 The error page of each example (`examples/layouts`, `examples/params`,
@@ -2844,3 +2853,112 @@ on.
 #### Scenario: Empty files at every name, in every directory
 - **WHEN** an empty file stands at each generated name in the root, a package of components, the links package, a plain package and its importer, and the command runs
 - **THEN** the run succeeds, each file it writes is as before and no other of the empty files is left (`cmd/templstack` `TestEmptyFilesStopNoRun`)
+
+### Requirement: Every failure answer is no-store
+Every answer with a status from 400 to 599 that the framework writes SHALL
+carry exactly one `Cache-Control` line, `no-store`, whatever a middleware of
+the chain or a handler around the framework's set, with a cookie or without,
+and SHALL carry no cache field a CDN obeys in place of `Cache-Control`:
+`Surrogate-Control`, `Edge-Control`, and `CDN-Cache-Control` and every other
+name ending `-Cache-Control`, whatever the case of the name. These are the
+framework's failures: the plain answer of a status; an error page; the page of
+`ui.NotFound`; the 422 of field errors, the page and the JSON; a refused
+request, body or destination; the 405 of a method an address does not take; the
+503 of an ended context; what `net/http`'s `ServeContent` refuses of a file, a
+runtime module, a `ui.Files` file or the service worker (a 412, a 416 or a
+500), gzip-compressed or not; `ui.ErrorPage`, for a request the framework does not
+serve too; and what is refused before any chain runs, by `ui.Hosts` and a
+redirect rule of `ui.Rules` too. A failure whose request read the session or
+that carries a flash SHALL be `no-store`, not `private, no-store`. A page's
+`private, no-cache` default is for a success: a failure does not carry it.
+
+The `Cache-Control` of a success (2xx), a redirect or other 3xx, a 304, and of
+a failure a middleware or an application's handler answers itself in a request
+the framework answered no failure, SHALL stay as set. A failure a middleware
+writes in place of one the framework wrote for the same request, under any
+status from 400 to 599, SHALL be `no-store` too; a success it writes in its
+place keeps what was set. `Expires`, `Vary` and every other header SHALL stay
+as set, and a header rule of `ui.Rules`, which can set no cache field, SHALL
+add its headers to a failure as to any answer.
+
+The rule SHALL hold as the header leaves the framework's writer of the request,
+not only when the framework writes the failure: a middleware's own writer may
+set a `Cache-Control` as the header leaves, or hold a header of its own and
+copy it over the chain's after the framework wrote, as `http.TimeoutHandler`
+does, and undoes nothing. A request the framework does not serve has no such
+writer: its header is set as the failure is written. A writer a middleware
+puts between may therefore still read the chain's headers on a failure.
+
+Two limits. A wrapper outside the framework's handler that replaces a failure
+of the framework with an answer of its own gets the header map the framework
+already changed, and sets its cache headers itself. The bare 400 that
+`net/http`'s `ServeMux`, in a generated handler, gives the request target `*`
+is not the framework's answer: it keeps what was set.
+
+#### Scenario: A failing page behind a public chain
+- **WHEN** a chain sets `Cache-Control: public, max-age=60`, `CDN-Cache-Control` and `Expires`, with no cookie, `ui.SetCookie`, a kept `ui.SetCookie`, `http.SetCookie` or `ui.EndSession`, and the page answers 500, `ui.Fail(403)` or is not found, with and without an error page, or a guard calls `ui.ErrorPage(w, r, 403)`, under `Accept: text/html` and `application/json`
+- **THEN** every answer carries `Cache-Control: no-store` alone, no `CDN-Cache-Control`, and `Expires` (`ui` `TestFailureNeverStored`)
+
+#### Scenario: A status a function chose
+- **WHEN** a procedure, a shard, a stream and a form's function behind such a chain call `cx.Fail(409)` or render `ui.Fail(409)`
+- **THEN** each 409 is `no-store` without the CDN field (`ui` `TestEndpointFailureNeverStored`)
+
+#### Scenario: A refused request of an endpoint
+- **WHEN** a procedure, shard, resource or stream request behind a public chain fails with a panic, a refused body, a body too large, a refused destination, refused events, a status outside the range or a refused attach
+- **THEN** each answer is `no-store`, with a cookie and without (`ui` `TestRefusedCallNeverStored`)
+
+#### Scenario: A refused form
+- **WHEN** a submission or an upload hook behind a public chain is answered 422 (the page and the JSON), 500, 414, 415, 400, 413 or 404
+- **THEN** each answer is `no-store`, with a cookie and without (`ui` `TestRefusedFormNeverStored`)
+
+#### Scenario: A refused GET and a lost request context
+- **WHEN** a page behind a public chain redirects to a destination too long or refused, a middleware hands the request on twice, or one hands it on with a context not derived from its own
+- **THEN** the 414 and each 500 are `no-store` (`ui` `TestRefusedGetNeverStored`)
+
+#### Scenario: Refused before any chain
+- **WHEN** a handler around the framework's sets `Cache-Control: public, max-age=60` and `CDN-Cache-Control` and the framework refuses an unknown name, another site, a request that is not the runtime's, another build, a body that is no JSON, a `GET` of an endpoint, a name of no file, a form of no name or of another content type, a host `ui.Hosts` does not admit, or a redirect rule's destination that is too long
+- **THEN** each answer is `no-store` without the CDN field (`ui` `TestRefusalBeforeTheChainNeverStored`)
+
+#### Scenario: The generated handler's own refusals
+- **WHEN** a handler around a tree sets `Cache-Control: private, max-age=5` before the 405 of a listed endpoint, of a page and of an endpoint of every method, and before the plain 404 of a path that names nothing, of a bad value and of a guard's refusal
+- **THEN** each carries `no-store` alone, and each 405 its `Allow` (`internal/routes/handlertest` `TestErrorAnswersAreNeverStored`)
+
+#### Scenario: Every line and every CDN field
+- **WHEN** a chain sets no `Cache-Control`, a public one, `private, max-age=60`, `Private, No-Store`, two lines with `No-Store` among them or `must-understand, no-store, max-age=60`, beside `CDN-Cache-Control`, also in lower case, `Cloudflare-CDN-Cache-Control`, `Surrogate-Control`, `Edge-Control` and `Expires`, before a 404 error page
+- **THEN** the answer carries the one line `no-store`, none of the CDN fields, `Expires`, and `Vary` naming `Accept` (`ui` `TestFailureForEveryCache`)
+
+#### Scenario: The header as it leaves
+- **WHEN** a middleware's writer sets `Cache-Control: public, max-age=60` as the header of a `ui.Fail(403)` leaves, or writes it under 410, or the chain is `http.TimeoutHandler` behind a public chain, or a middleware answers its own 403 in place of the failure
+- **THEN** each answer is `no-store` (`ui` `TestFailureNeverStoredAsTheHeaderLeaves`)
+
+#### Scenario: A success written in place of a failure
+- **WHEN** a middleware's writer sends the failure under 200 setting `public, max-age=60`, or the middleware records the failure and answers 200 itself
+- **THEN** the answer keeps `public, max-age=60` (`ui` `TestFailureNeverStoredAsTheHeaderLeaves`, `TestOwnAnswerKeepsItsCache`)
+
+#### Scenario: What keeps its own
+- **WHEN** a public chain, with and without a cookie, stands before a page that renders and before a middleware that answers 403 itself
+- **THEN** both keep `public, max-age=60`, while the page of `ui.NotFound` behind the same chain is `no-store` (`ui` `TestOwnAnswerKeepsItsCache`)
+
+#### Scenario: Redirects of a route handler
+- **WHEN** a chain sets `Cache-Control: public, max-age=60` and the route handler then answers the mux's 405, the mux's 307, the 308 to the other form of an address, or the 405 of a page's `POST`
+- **THEN** the two 405 are `no-store` without the CDN field, and the 307 and the 308 keep both (`ui` `TestRouteAnswerCache`)
+
+#### Scenario: A request the framework does not serve
+- **WHEN** a middleware around the handler sets `public, max-age=60` and calls `ui.ErrorPage(w, r, 403)`, with and without a cookie of its own
+- **THEN** the 403 is `no-store` (`ui` `TestUnservedErrorPageNeverStored`)
+
+#### Scenario: A file's refused precondition or range
+- **WHEN** a handler around a runtime module, a `ui.Files` file held in memory, a streamed one and the service worker sets `Cache-Control: public, max-age=60` and `CDN-Cache-Control`, and each is asked with `If-Match` of another ETag and a range past its end, with and without `Accept-Encoding: gzip`
+- **THEN** each 412 and 416 carries `Cache-Control: no-store` alone and no `CDN-Cache-Control` (`ui` `TestFileFailureNeverStored`)
+
+#### Scenario: A file sent keeps its headers
+- **WHEN** the same files are asked whole, with `Range: bytes=0-3` and with their ETag in `If-None-Match`
+- **THEN** each 200, 206 and 304 keeps the file's `Cache-Control` and the handler's `CDN-Cache-Control` (`ui` `TestFileFailureNeverStored`)
+
+#### Scenario: A guarded module's refused precondition
+- **WHEN** a view's chain hands the request on with a writer that sets `Cache-Control: public, max-age=60` as the header leaves, and the module is asked with `If-Match` of another ETag
+- **THEN** the 412 carries `Cache-Control: no-store` alone (`ui` `TestGuardedFileFailureNeverStored`)
+
+#### Scenario: A header rule on a failing path
+- **WHEN** a header rule sets `X-Robots-Tag` on a path whose page fails behind a public chain
+- **THEN** the 500 is `no-store` and carries `X-Robots-Tag` (`ui` `TestFailureBehindAPathRuleNeverStored`)

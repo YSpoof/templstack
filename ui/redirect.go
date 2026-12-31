@@ -114,12 +114,12 @@ func redirectAllowed(to string) bool {
 // refused for its length alone is a 414, unlogged (tooLong).
 func refuseRedirect(rw http.ResponseWriter, r *http.Request, to string, attrs ...any) {
 	if tooLong(to) {
-		http.Error(rw, "414 URI Too Long", http.StatusRequestURITooLong)
+		answerError(rw, r, "414 URI Too Long", http.StatusRequestURITooLong)
 		return
 	}
 	logFailure(r, requestFailure(r, fmt.Errorf("ui: redirect destination %q refused", to)), "ui: redirect destination refused",
 		append([]any{"method", r.Method, "path", r.URL.Path, "destination", to}, attrs...)...)
-	http.Error(rw, "500 internal server error", http.StatusInternalServerError)
+	answerError(rw, r, "500 internal server error", http.StatusInternalServerError)
 }
 
 // tooLong reports whether the destination rule refuses to for its length

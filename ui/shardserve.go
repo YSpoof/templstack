@@ -355,14 +355,14 @@ func serveShard(rw http.ResponseWriter, r *http.Request, protection *http.CrossO
 	}
 	sh := lookupShard(name)
 	if sh == nil || !servedHere(r.Context(), shardEndpoint.key, name) {
-		http.NotFound(rw, r)
+		answerNotFound(rw, r)
 		return
 	}
 	r.Body = http.MaxBytesReader(rw, r.Body, maxBody)
 	serveBehind(rw, r, chainOf(shardEndpoint.key, name), func(rw http.ResponseWriter, r *http.Request) {
 		in, err := sh.decodeRequest(r.Body)
 		if err != nil {
-			refuseBody(rw, err)
+			refuseBody(rw, r, err)
 			return
 		}
 		answerShard(rw, r, name, sh, in)
@@ -382,20 +382,20 @@ func answerShard(rw http.ResponseWriter, r *http.Request, name string, sh *shard
 	refuseFlash(r, "a shard rendered again")
 	a, err := renderShardAnswer(r, name, sh, in, r.Header.Get(digestHeader))
 	if errors.Is(err, errBadSent) {
-		http.Error(rw, "400 bad request: "+refusalText(err), http.StatusBadRequest)
+		answerError(rw, r, "400 bad request: "+refusalText(err), http.StatusBadRequest)
 		return
 	}
 	if errors.Is(err, render.ErrShardNesting) {
 		// The client named an instance too deep for the shards its content
 		// places; the page could not have rendered it. The rest of the
 		// error may come from the application, so it is not sent.
-		http.Error(rw, "400 bad request: "+render.ErrShardNesting.Error(), http.StatusBadRequest)
+		answerError(rw, r, "400 bad request: "+render.ErrShardNesting.Error(), http.StatusBadRequest)
 		return
 	}
 	if status, ok := errors.AsType[failStatus](err); ok {
 		// The status the application chose, not logged; no token, as
 		// for any failure.
-		answerFailure(rw, int(status))
+		answerFailure(rw, r, int(status))
 		return
 	}
 	if err != nil {

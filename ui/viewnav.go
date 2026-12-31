@@ -102,7 +102,7 @@ func serveViewNavigation(rw http.ResponseWriter, r *http.Request, page func(r *h
 	}
 	reads, err := bodyReads(rw, r)
 	if err != nil && !errors.Is(err, errNoReads) {
-		refuseBody(rw, err)
+		refuseBody(rw, r, err)
 		return
 	}
 	rw.Header().Set(pageHeader, currentBuild())

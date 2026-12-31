@@ -163,7 +163,7 @@ Experimental. What works, each with its guide and its example
 - Go 1.27 or later, and `github.com/a-h/templ`, the one dependency the framework
   chooses, which every application needs at run time. `go.mod` also lists
   `a-h/parse` (templ's parser) and `fsnotify` (the development loop's watcher).
-- `node` for the translation tests; Chrome for `scripts/e2e.sh`.
+- `node` 23.9 or later for the translation tests; Chrome for `scripts/e2e.sh`.
 - Linux with systemd, for the capped runner (`systemd-run --user`); see Checks.
 
 Cross-building an application for `windows/amd64` with `CGO_ENABLED=0` works;

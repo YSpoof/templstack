@@ -159,6 +159,15 @@ The answers, by request:
 | shard request | the status, its text, `no-store`, no token |
 | resource request | the status, its text, `no-store` |
 
+Every failure answer the framework writes, the error page included, is
+`Cache-Control: no-store`, whatever a middleware set, and carries no CDN cache
+field; to cache a not-found page, answer it from an endpoint of your own
+(`docs/middleware.md`, What a guard answers a navigation in place;
+`ui/failurecache_test.go`, `ui/failuremarks_test.go`,
+`ui/filefailure_test.go`). One answer is not the framework's: the bare 400 of
+`net/http`'s `ServeMux` to the request target `*` (`GET * HTTP/1.1`), which
+keeps what was set.
+
 HTTP asks for a `WWW-Authenticate` header with 401; browsers accept the status
 without it, and a handler around the program's can add it.
 
@@ -209,8 +218,7 @@ error once the request's context is done is logged at debug level, and no
 error page is tried for it: nothing is answered, or 503 when a deadline
 passed or a middleware of the chain cancelled its own context while the client
 is still there, as for a resource and a stream before its first frame: the 503
-goes through the framework's writer, with the cookies a 5xx keeps and
-`Cache-Control: no-store` whatever the chain set, and a middleware's cancel is
+goes through the framework's writer, with the cookies a 5xx keeps, and a middleware's cancel is
 logged as a warning with the path (what the chain writes after it does not
 change the status); a stream's function that outlives its limit after
 the client left is logged at debug level too), a stream the server's

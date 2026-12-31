@@ -15,7 +15,6 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"time"
 	"unicode/utf8"
 
 	"github.com/yspoof/templstack/internal/render"
@@ -147,7 +146,7 @@ func serviceWorker(next http.Handler, w Worker, t *link.Tree, name string) http.
 			return
 		}
 		if guard.wrong.Load() {
-			http.Error(rw, "500 internal server error", http.StatusInternalServerError)
+			answerError(rw, r, "500 internal server error", http.StatusInternalServerError)
 			return
 		}
 		// The navigation preload of a page of Network goes unused: the
@@ -194,7 +193,7 @@ func serviceWorker(next http.Handler, w Worker, t *link.Tree, name string) http.
 		}
 		if t != nil {
 			r = r.WithContext(context.WithValue(r.Context(), workerTreeKey{}, guard))
-			defer guard.recoverWrong(rw)
+			defer guard.recoverWrong(rw, r)
 		}
 		next.ServeHTTP(rw, r)
 	})
@@ -305,7 +304,7 @@ func serveWorkerScript(rw http.ResponseWriter, r *http.Request, file *asset, wor
 	if worker {
 		header.Set("Service-Worker-Allowed", "/")
 	}
-	http.ServeContent(rw, r, "", time.Time{}, file.open())
+	serveContent(rw, r, "", file.open())
 }
 
 // removerAsset is the removing worker, built once.
@@ -347,7 +346,7 @@ func checkWorkerTree(ctx context.Context, t *link.Tree) {
 // recoverWrong answers 500 for the request that met another tree's
 // handler, switches the wrapper off and logs it once; any other panic goes
 // on.
-func (g *workerGuard) recoverWrong(rw http.ResponseWriter) {
+func (g *workerGuard) recoverWrong(rw http.ResponseWriter, r *http.Request) {
 	v := recover()
 	if v == nil {
 		return
@@ -361,5 +360,5 @@ func (g *workerGuard) recoverWrong(rw http.ResponseWriter) {
 		slog.Error(fmt.Sprintf("ui: %s wraps the Handler() of route tree %s, not that of %s: its build module would publish another tree's files; every request through it now gets 500",
 			g.name, wrong.other.Spec.Path, g.tree.Spec.Path))
 	})
-	http.Error(rw, "500 internal server error", http.StatusInternalServerError)
+	answerError(rw, r, "500 internal server error", http.StatusInternalServerError)
 }

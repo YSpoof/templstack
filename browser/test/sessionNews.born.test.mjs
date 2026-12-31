@@ -3,11 +3,12 @@
 // and a failure of such an ask. None of it navigates the tab either.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { liveStreams } from "../live.js";
+import { joinLiveEvent, liveStreams } from "../live.js";
 import { serverAnswered } from "../stale.js";
-import { comment } from "./fakeDom.mjs";
-import { down, goes, start, stays } from "./followFake.mjs";
-import { connId, flush, line, tick } from "./liveFake.mjs";
+import { comment, h, on } from "./fakeDom.mjs";
+import { offline } from "./fakeNet.mjs";
+import { down, goes, name, none, part, start, stays, toLogin } from "./followFake.mjs";
+import { connId, flush, line, nextWait, shard, tick } from "./liveFake.mjs";
 import { page0, table, text } from "./resourceFake.mjs";
 import { answer, listen } from "./sessionNewsFake.mjs";
 import { releaseEach } from "./testStart.mjs";
@@ -196,4 +197,123 @@ test("a live resource that failed as news asked it is not followed when it asks 
     await online(page);
     assert.deepEqual(page.came(), want, `news ${news}`);
   }
+});
+
+// A page of a live shard and a restarting stream, attached: the shard's and
+// the stream's answers after the attach's are then.
+const streaming = async (t, then) => {
+  const button = h("button", on("click", "c.0", [["feed", "latest", "restart"]]));
+  const table = { c: [[(s) => async () => { await s.each(() => {}); }, ["p"]]] };
+  const attached = [200, "text/plain", "", "", { "X-Templstack-Attach": "attached" }];
+  const page = await start(t, { nodes: [button, ...part()], table, first: [attached, ...then] });
+  button.dispatch("click");
+  await flush();
+  assert.deepEqual(page.came(), stays, "the attach");
+  return page;
+};
+const staleAttach = [409, "text/plain", "", "", { "X-Templstack-Attach": "stale" }];
+
+// Another replica of the server holds the connection: it answers the attach
+// stale, and the next connection finds other generations.
+test("a stale attach of the stream news cut makes the connection again as news'", async (t) => {
+  const cuts = {
+    news: [async (page) => (await page.news(), await page.keep(), await page.frame(7)), [toLogin, staleAttach, null], stays],
+    "the server's reconnect": [async (page) => (await page.send("reconnect"), await page.keep()), [staleAttach, null], goes],
+  };
+  for (const [cut, [happen, then, want]] of Object.entries(cuts)) {
+    const page = await streaming(t, then);
+    await happen(page);
+    page.came();
+    const made = page.live.length;
+    await tick(1000);
+    assert.deepEqual([page.came(), page.live.length], [stays, made + 1], `${cut}: the stale attach`);
+    await page.keep();
+    assert.deepEqual(page.came(), stays, `${cut}: the attach again`);
+    await page.frame(99);
+    assert.deepEqual(page.came(), want, cut);
+    page.owner.dispose();
+  }
+});
+
+// The content news brings shows another live shard: the names change, and a
+// replica that does not hold the connection refuses their update.
+const nested = [200, "text/html", "<nested>"];
+const listing = async (t, happen, then = []) => {
+  const page = await streaming(t, [nested, ...then]);
+  page.doc.fragments.set("<nested>", () => [h("p", {}, "new"), ...shard("tool.other", "2", ["live=1"], [])]);
+  await happen(page);
+  page.came();
+  assert.equal(page.names.length, 1, "the update of the names");
+  return page;
+};
+const refused = async (page) => {
+  page.names[0].respond(409, "text/plain");
+  await flush();
+};
+// The replica that held the connection is gone, which the page's reader has
+// not heard yet: without the news the page loses the connection as well.
+const gone = {
+  "no answer": async (page) => (page.names[0].fail(offline()), await flush()),
+  "a proxy's 502": async (page) => (page.names[0].respond(502, "text/plain"), await flush()),
+};
+const byNews = async (page) => (await page.news(), await page.keep(), await page.frame(7));
+
+test("a connection made again for a refused update of the names is news' when the update was", async (t) => {
+  const causes = {
+    news: [byNews, refused, stays],
+    "a frame": [(page) => page.frame(8), refused, goes],
+    ...Object.fromEntries(Object.entries(gone).map(([how, fail]) => [`news, ${how}`, [byNews, fail, goes]])),
+    "news, and the page's own change meanwhile": [byNews, async (page) => {
+      joinLiveEvent({ owner: page.owner, loadFetch: page.fetch }, page.doc.documentElement, "app:bell");
+      await flush();
+      await refused(page);
+    }, goes],
+  };
+  for (const [cause, [happen, refuse, want]] of Object.entries(causes)) {
+    const page = await listing(t, happen);
+    const made = page.live.length;
+    await refuse(page);
+    assert.equal(page.live.length, made + 1, cause);
+    await page.keep([name, "tool.other"]);
+    assert.deepEqual(page.came(), none, `${cause}: the open`);
+    await page.frame(99);
+    assert.deepEqual(page.came(), want, cause);
+    page.owner.dispose();
+  }
+});
+
+test("a stream cut by a refused update of the names is followed unless the update was news'", async (t) => {
+  const attached = [200, "text/plain", "", "", { "X-Templstack-Attach": "attached" }];
+  const attachedByNews = async (page) => (await byNews(page), await tick(1000));
+  const causes = {
+    news: [attachedByNews, [attached], refused, stays],
+    "a frame": [(page) => page.frame(8), [], refused, goes],
+    ...Object.fromEntries(Object.entries(gone).map(([how, fail]) => [`news, ${how}`, [attachedByNews, [attached], fail, goes]])),
+  };
+  for (const [cause, [happen, then, refuse, want]] of Object.entries(causes)) {
+    const page = await listing(t, happen, then);
+    await refuse(page);
+    await page.keep([name, "tool.other"]);
+    page.came();
+    await tick(5000);
+    assert.deepEqual(page.came(), want, cause);
+    page.owner.dispose();
+  }
+});
+
+// A wrapper of the framework's handler sends the live request to the login.
+test("an HTTP redirect of the news' connection navigates nothing, and is tried again as after a loss", async (t) => {
+  const page = await start(t);
+  await page.news();
+  const waits = [];
+  for (let i = 0; i < 4; i++) {
+    page.live.at(-1).redirect();
+    await flush();
+    assert.equal(page.state(), "lost");
+    waits.push(await nextWait(page));
+  }
+  assert.deepEqual([waits, page.came()], [[1000, 2000, 4000, 8000], none]);
+  await page.keep();
+  await page.frame(99);
+  assert.deepEqual(page.came(), stays);
 });

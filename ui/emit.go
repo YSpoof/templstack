@@ -69,7 +69,7 @@ func writeEmits(rw http.ResponseWriter, r *http.Request, e emits, ep endpoint, n
 	}
 	if err != nil {
 		logFailure(r, Failure{Kind: ep.key, Name: name, Status: http.StatusInternalServerError, Err: err}, "ui: emitted events refused", ep.key, name, "reason", err.Error())
-		http.Error(rw, "500 internal server error", http.StatusInternalServerError)
+		answerError(rw, r, "500 internal server error", http.StatusInternalServerError)
 		return false
 	}
 	rw.Header().Set(emitHeader, value)

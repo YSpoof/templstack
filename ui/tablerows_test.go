@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -58,16 +59,18 @@ func tableRowsContent(keys rx.Signal[[]int]) templ.Component {
 }
 
 // Scenario "Rows captured by every row": 1000 rows answer in less than
-// 4 MB and 2 seconds, with the rows' value once.
+// 4 MB and 2 seconds of a processor, with the rows' value once.
 func TestTableRowsShard(t *testing.T) {
 	keys := make([]string, 1000)
 	for i := range keys {
 		keys[i] = `"` + strconv.Itoa(i+1) + `"`
 	}
 	body := `{"instance":"1","args":[[0,"[i]",[` + strings.Join(keys, ",") + `]]],"signals":{}}`
-	start := time.Now()
+	runtime.LockOSThread() // cpuTime is the thread's
+	defer runtime.UnlockOSThread()
+	start := cpuTime()
 	rw := postShard("uiTableRows.rows", body, nil)
-	took := time.Since(start)
+	took := cpuTime() - start
 	answer := rw.Body.String()
 	if rw.Code != http.StatusOK {
 		t.Fatalf("status %d: %.300s", rw.Code, answer)

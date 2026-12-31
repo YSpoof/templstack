@@ -262,7 +262,8 @@ visitor's name after a sign-in) gives another digest, and the body is replaced.
 Your job:
 - never write the token where a visitor's content can read it, and never serve
   one render to several visitors from a cache: they would share its token. Pages
-  carry `Cache-Control: private, no-cache` unless the application sets its own;
+  carry `Cache-Control: private, no-cache` unless the application sets its own,
+  and every failure answer the framework writes is `no-store`;
 - never let visitors supply `script` elements or their attributes;
 - keep sanitizing user HTML: the token stops forged markers, not scripts or other markup;
 - with a session cookie of your own, call `ui.SnapshotVisitor`, or a layout stays across a sign-out (`docs/layouts.md`, "The rule").

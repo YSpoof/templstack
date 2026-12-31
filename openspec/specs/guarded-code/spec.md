@@ -57,7 +57,9 @@ answers without handing the request on SHALL be sent as written, a redirect
 not translated, but with `Cache-Control: no-store` unless the chain set a
 `Cache-Control`, also when the chain writes nothing or only flushes: the
 address ends in `.js`, which a shared cache may keep by its name alone, and
-would answer the visitors the chain admits with one visitor's refusal. The
+would answer the visitors the chain admits with one visitor's refusal. An
+answer the chain makes with `ui.ErrorPage` is the framework's failure,
+`no-store` whatever the chain set ("Every failure answer is no-store" of `routing`). The
 same SHALL hold for a guarded view module. The writer the chain is given SHALL
 still be an `http.Flusher` and an `http.Hijacker`, as the one underneath. A
 name of no module of the handler's tree, or another tree's module, SHALL get

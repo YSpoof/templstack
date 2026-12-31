@@ -52,7 +52,7 @@ func refuseDevHost(rw http.ResponseWriter, r *http.Request) bool {
 	if _, err := netip.ParseAddr(host); err == nil || host == "localhost" || strings.HasSuffix(host, ".localhost") || slices.Contains(devHosts, host) {
 		return false
 	}
-	http.Error(rw, devHostRefused, http.StatusForbidden)
+	answerError(rw, r, devHostRefused, http.StatusForbidden)
 	return true
 }
 
@@ -73,7 +73,7 @@ var devPing = 15 * time.Second
 // browser learns of a restart.
 func serveDevEvents(rw http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		methodNotAllowed(rw, http.MethodGet)
+		methodNotAllowed(rw, r, http.MethodGet)
 		return
 	}
 	// Another site's page may not read the build identity or hold
@@ -81,12 +81,12 @@ func serveDevEvents(rw http.ResponseWriter, r *http.Request) {
 	// on plain-http hosts that are not loopback, but send Origin with a
 	// stream another origin opens.
 	if crossSite(r) || otherOrigin(r) {
-		crossSiteAnswer(rw)
+		crossSiteAnswer(rw, r)
 		return
 	}
 	flusher, ok := rw.(http.Flusher)
 	if !ok {
-		http.Error(rw, "500 streaming is not supported", http.StatusInternalServerError)
+		answerError(rw, r, "500 streaming is not supported", http.StatusInternalServerError)
 		return
 	}
 	// Registered before the first write, so a shutdown that begins right

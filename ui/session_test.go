@@ -207,7 +207,7 @@ func TestSessionPagesAreNotStored(t *testing.T) {
 		{"set by the application", sessionPage(reads), "public, max-age=600", "private, no-store"},
 		{"not read, set by the application", sessionPage(func(context.Context) error { return nil }), "public, max-age=600", "public, max-age=600"},
 		{"started", sessionPage(func(ctx context.Context) error { StartSession(ctx, 0); return nil }), "", "private, no-store"},
-		{"read by a failed render", sessionPage(func(ctx context.Context) error { Session(ctx); return errors.New("x") }), "", "private, no-store"},
+		{"read by a failed render", sessionPage(func(ctx context.Context) error { Session(ctx); return errors.New("x") }), "", "no-store"},
 		{"read and redirected", sessionPage(func(ctx context.Context) error {
 			Session(ctx)
 			return Redirect("/").Render(ctx, io.Discard)

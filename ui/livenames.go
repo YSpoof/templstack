@@ -38,7 +38,7 @@ func serveNames(rw http.ResponseWriter, r *http.Request, protection *http.CrossO
 	}
 	c := hub.claim(body.conn, body.session)
 	if c == nil {
-		refuseNames(rw)
+		refuseNames(rw, r)
 		return
 	}
 	checked := false
@@ -53,12 +53,12 @@ func serveNames(rw http.ResponseWriter, r *http.Request, protection *http.CrossO
 		// A chain started or ended a session: the connection belongs to
 		// the one the request carried, so the page connects again, with
 		// the session this answer leaves it.
-		refuseNames(rw)
+		refuseNames(rw, r)
 		return
 	}
 	checked = true
 	if !hub.rename(c, kept) {
-		refuseNames(rw)
+		refuseNames(rw, r)
 		return
 	}
 	rw.WriteHeader(http.StatusNoContent)
@@ -66,8 +66,8 @@ func serveNames(rw http.ResponseWriter, r *http.Request, protection *http.CrossO
 
 // refuseNames answers an update of a connection's names 409: the page
 // makes its connection again.
-func refuseNames(rw http.ResponseWriter) {
-	http.Error(rw, "409 conflict: the live connection's names cannot change in place", http.StatusConflict)
+func refuseNames(rw http.ResponseWriter, r *http.Request) {
+	answerError(rw, r, "409 conflict: the live connection's names cannot change in place", http.StatusConflict)
 }
 
 // claim returns the connection connID for an update of its names by a

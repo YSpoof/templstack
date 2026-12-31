@@ -81,7 +81,7 @@ func attachOf(r *http.Request) (conn string, id uint32, ok bool) {
 func serveAttached(rw http.ResponseWriter, r *http.Request, p *proc, name string, args []reflect.Value) {
 	connID, id, ok := attachOf(r)
 	if !ok || !p.stream.restart {
-		http.Error(rw, "400 bad request: "+attachHeader+" is CONN.ID, on a request of a stream declared with ui.Restart", http.StatusBadRequest)
+		answerError(rw, r, "400 bad request: "+attachHeader+" is CONN.ID, on a request of a stream declared with ui.Restart", http.StatusBadRequest)
 		return
 	}
 	// The values of the request, without its end: the stream outlives it.
@@ -89,7 +89,7 @@ func serveAttached(rw http.ResponseWriter, r *http.Request, p *proc, name string
 	c, refusal := hub.attach(connID, requestSession(r), id, cancel) // the cookie as it arrived
 	if refusal != "" {
 		cancel()
-		refuseAttach(rw, refusal)
+		refuseAttach(rw, r, refusal)
 		return
 	}
 	// The request is held until the stream begins, 15 s at most: the
@@ -99,7 +99,7 @@ func serveAttached(rw http.ResponseWriter, r *http.Request, p *proc, name string
 	_ = rc.SetWriteDeadline(time.Time{})
 	defer endDeadline(rc)
 	typ, _ := render.Descriptor(p.stream.send.In(0)) // checked at registration
-	sink := &attachedSink{rw: rw, w: c.w, id: id, typ: typ, begun: make(chan struct{})}
+	sink := &attachedSink{rw: rw, r: r, w: c.w, id: id, typ: typ, begun: make(chan struct{})}
 	// The function's request has the stream's context, which outlives the
 	// attach request's, as a direct stream's request does its own.
 	w := newStreamWriter(rw, r.WithContext(client), p, name, client, sink)
@@ -141,9 +141,9 @@ func serveAttached(rw http.ResponseWriter, r *http.Request, p *proc, name string
 }
 
 // refuseAttach answers an attach request 409 with refusal, stale or full.
-func refuseAttach(rw http.ResponseWriter, refusal string) {
+func refuseAttach(rw http.ResponseWriter, r *http.Request, refusal string) {
 	rw.Header().Set(attachHeader, refusal)
-	http.Error(rw, "409 conflict: the stream cannot attach to the live connection ("+refusal+")", http.StatusConflict)
+	answerError(rw, r, "409 conflict: the stream cannot attach to the live connection ("+refusal+")", http.StatusConflict)
 }
 
 // attachedSink writes an attached stream's frames on its connection's
@@ -152,6 +152,7 @@ func refuseAttach(rw http.ResponseWriter, refusal string) {
 // are the connection's.
 type attachedSink struct {
 	rw    http.ResponseWriter // the attach request's, answered when it begins
+	r     *http.Request       // the attach request
 	w     *liveWriter
 	id    uint32
 	typ   string
@@ -161,7 +162,7 @@ type attachedSink struct {
 func (s *attachedSink) begin() bool {
 	defer close(s.begun)
 	if !s.w.write(liveFrame(frameAttach, s.id, s.typ)) {
-		refuseAttach(s.rw, attachStale)
+		refuseAttach(s.rw, s.r, attachStale)
 		return false
 	}
 	s.rw.Header().Set(attachHeader, attachAttached)
@@ -188,7 +189,7 @@ func (s *attachedSink) write(frame []byte) bool { return s.w.write(append(frame,
 // client gone: the connection ended, the stream was detached, or the
 // request itself went away. A page that still reads makes its connection
 // again.
-func (s *attachedSink) gone() { refuseAttach(s.rw, attachStale) }
+func (s *attachedSink) gone() { refuseAttach(s.rw, s.r, attachStale) }
 
 // serveDetach serves POST detachPath, {"conn": CONN, "streams": [ID...]}:
 // the request checks of the live connection, no chain, a body of at most
@@ -215,7 +216,7 @@ func serveDetach(rw http.ResponseWriter, r *http.Request, protection *http.Cross
 		err = errors.New(`the body is {"conn": CONN, "streams": [ID...]}, at most 32 ids from 1 to 2^31-1`)
 	}
 	if err != nil {
-		refuseBody(rw, err)
+		refuseBody(rw, r, err)
 		return
 	}
 	hub.detach(body.Conn, body.Streams)

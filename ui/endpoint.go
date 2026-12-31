@@ -66,7 +66,7 @@ var (
 // proxy is otherwise hard to explain.
 func refuse(rw http.ResponseWriter, r *http.Request, e endpoint, name, reason string) {
 	e.logRefused(r, name, reason)
-	http.Error(rw, "403 forbidden: "+reason, http.StatusForbidden)
+	answerError(rw, r, "403 forbidden: "+reason, http.StatusForbidden)
 }
 
 // logRefused logs at debug level why the request r, of name, was refused.
@@ -93,16 +93,14 @@ func refuseCrossSite(rw http.ResponseWriter, r *http.Request, protection *http.C
 		return false
 	}
 	e.logRefused(r, name, reason)
-	crossSiteAnswer(rw)
+	crossSiteAnswer(rw, r)
 	return true
 }
 
 // crossSiteAnswer writes the one answer to a request refused as coming
-// from another site or origin: 403, "403 forbidden: cross-site request",
-// never stored.
-func crossSiteAnswer(rw http.ResponseWriter) {
-	rw.Header().Set("Cache-Control", "no-store")
-	http.Error(rw, "403 forbidden: cross-site request", http.StatusForbidden)
+// from another site or origin: 403, "403 forbidden: cross-site request".
+func crossSiteAnswer(rw http.ResponseWriter, r *http.Request) {
+	answerError(rw, r, "403 forbidden: cross-site request", http.StatusForbidden)
 }
 
 // failed answers a request whose function, called name, failed with err: 500
@@ -110,7 +108,7 @@ func crossSiteAnswer(rw http.ResponseWriter) {
 // in the log.
 func (e endpoint) failed(rw http.ResponseWriter, r *http.Request, name string, err error) {
 	e.logFailed(r, name, err)
-	http.Error(rw, "500 internal server error", http.StatusInternalServerError)
+	answerError(rw, r, "500 internal server error", http.StatusInternalServerError)
 }
 
 // logFailed logs the failure err of the function called name, a 500.
@@ -119,11 +117,10 @@ func (e endpoint) logFailed(r *http.Request, name string, err error) {
 }
 
 // methodNotAllowed answers 405 to a request whose method is not among
-// allow, never stored, as every error answer of the framework.
-func methodNotAllowed(rw http.ResponseWriter, allow string) {
+// allow.
+func methodNotAllowed(rw http.ResponseWriter, r *http.Request, allow string) {
 	rw.Header().Set("Allow", allow)
-	rw.Header().Set("Cache-Control", "no-store")
-	http.Error(rw, "405 method not allowed", http.StatusMethodNotAllowed)
+	answerError(rw, r, "405 method not allowed", http.StatusMethodNotAllowed)
 }
 
 // crossSite reports whether the browser marks r as coming from another
@@ -147,7 +144,7 @@ func checkPost(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 		return false
 	}
 	if r.Method != http.MethodPost {
-		methodNotAllowed(rw, http.MethodPost)
+		methodNotAllowed(rw, r, http.MethodPost)
 		return false
 	}
 	if !fromRuntime(rw, r, e, name) {
@@ -175,7 +172,7 @@ func fromRuntime(rw http.ResponseWriter, r *http.Request, e endpoint, name strin
 // whether it is.
 func jsonBody(rw http.ResponseWriter, r *http.Request) bool {
 	if media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || media != "application/json" {
-		http.Error(rw, "415 unsupported media type: application/json is required", http.StatusUnsupportedMediaType)
+		answerError(rw, r, "415 unsupported media type: application/json is required", http.StatusUnsupportedMediaType)
 		return false
 	}
 	return true
@@ -192,12 +189,12 @@ func readError(err error) error {
 
 // refuseBody answers a request whose body did not decode, for the reason
 // err: 413 when it was too large, 400 otherwise, with why (refusalText).
-func refuseBody(rw http.ResponseWriter, err error) {
+func refuseBody(rw http.ResponseWriter, r *http.Request, err error) {
 	if readError(err) != nil {
-		http.Error(rw, "413 request body too large", http.StatusRequestEntityTooLarge)
+		answerError(rw, r, "413 request body too large", http.StatusRequestEntityTooLarge)
 		return
 	}
-	http.Error(rw, "400 bad request: "+refusalText(err), http.StatusBadRequest)
+	answerError(rw, r, "400 bad request: "+refusalText(err), http.StatusBadRequest)
 }
 
 // errUnread is why a body that could not be read is refused.

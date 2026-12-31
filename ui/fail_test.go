@@ -56,7 +56,7 @@ func wantFailure(t *testing.T, what string, rec *httptest.ResponseRecorder, stat
 	if got := rec.Header().Get(pageHeader) != ""; got != header {
 		t.Errorf("%s: page header %v, want %v", what, got, header)
 	}
-	if rec.Header().Get("Location") != "" || rec.Header().Get(redirectHeader) != "" || rec.Header().Get("Cache-Control") != "private, no-cache" {
+	if rec.Header().Get("Location") != "" || rec.Header().Get(redirectHeader) != "" || rec.Header().Get("Cache-Control") != "no-store" {
 		t.Errorf("%s: headers %v", what, rec.Header())
 	}
 }

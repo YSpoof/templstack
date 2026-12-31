@@ -328,11 +328,11 @@ func TestDevModeRefusesOtherHosts(t *testing.T) {
 func TestDevEventsOutlastWriteTimeout(t *testing.T) {
 	setDev(t, true)
 	old := devPing
-	devPing = 50 * time.Millisecond
+	devPing = shortWriteTimeout / 5 // ten pings last twice the timeout
 	t.Cleanup(func() { devPing = old })
 	for _, h2 := range []bool{false, true} {
 		server := httptest.NewUnstartedServer(Assets())
-		server.Config.WriteTimeout = 150 * time.Millisecond
+		server.Config.WriteTimeout = shortWriteTimeout
 		server.EnableHTTP2 = h2
 		server.StartTLS()
 		req, _ := http.NewRequest(http.MethodGet, server.URL+devEventsPath, nil)

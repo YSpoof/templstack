@@ -46,7 +46,7 @@ func behind(m *link.Middleware, h http.Handler) http.Handler {
 			return
 		}
 		if m != nil && formElsewhere(r, m) {
-			http.NotFound(rw, r)
+			answerNotFound(rw, r)
 			return
 		}
 		if c, ok := r.Context().Value(screenedCacheKey{}).(*screenedCache); ok {

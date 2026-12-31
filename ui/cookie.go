@@ -97,8 +97,10 @@ type cookieWriter struct {
 // sendFlash chooses, and, for a request that read the session or a flash,
 // Cache-Control: private, no-store when the answer sets none: an
 // endpoint's or a middleware's answer of a session is no more for a shared
-// cache than a page is (sessionCache). An informational status (1xx) is
-// not the answer and sends none yet.
+// cache than a page is (sessionCache). The framework's own answer to a
+// failure is never stored (markFailure); its status tells it from what a
+// middleware answered with success in its place. An informational status
+// (1xx) is not the answer and sends none yet.
 func (w *cookieWriter) send(status int) {
 	if status < 200 {
 		return
@@ -120,6 +122,9 @@ func (w *cookieWriter) send(status int) {
 		}
 	}
 	sendFlash(w.Header(), status, flash, w.rec.PlainCookies())
+	if status >= 400 && failureOf(w.rec).Load() {
+		neverStore(w.Header())
+	}
 }
 
 // liveSessionHeader, "reconnect" on an answer that started a session or

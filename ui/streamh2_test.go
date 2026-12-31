@@ -13,10 +13,16 @@ import (
 // before they sent.
 var quietCancelled sync.Map
 
+// shortWriteTimeout is a server's WriteTimeout that a stream outlasts in a
+// test. It bounds the TLS handshake too (net/http), which a loaded machine
+// needs time for: too short, and the client gets EOF before any stream
+// starts.
+const shortWriteTimeout = 500 * time.Millisecond
+
 // quietGap is how long the quiet stream waits before each of its two
 // values: longer than streamWriteTimeout and the server's WriteTimeout in
 // TestStreamQuietOverHTTP2.
-const quietGap = 400 * time.Millisecond
+const quietGap = shortWriteTimeout * 3 / 2
 
 // setWriteTimeout gives streamWriteTimeout the value d until the test ends.
 func setWriteTimeout(t *testing.T, d time.Duration) {
@@ -48,16 +54,16 @@ var _ = NewStream1("uiStreamH2.quiet", func(cx *Cx, key string, send func(int) e
 // fires, a write under way or not, and the server's WriteTimeout arms one
 // when the stream opens.
 func TestStreamQuietOverHTTP2(t *testing.T) {
-	setWriteTimeout(t, 150*time.Millisecond)
+	setWriteTimeout(t, shortWriteTimeout)
 	cases := []struct {
 		name         string
 		proto        int
 		writeTimeout time.Duration
 	}{
 		{"http1", 1, 0},
-		{"http1WriteTimeout", 1, 150 * time.Millisecond},
+		{"http1WriteTimeout", 1, shortWriteTimeout},
 		{"http2", 2, 0},
-		{"http2WriteTimeout", 2, 150 * time.Millisecond},
+		{"http2WriteTimeout", 2, shortWriteTimeout},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

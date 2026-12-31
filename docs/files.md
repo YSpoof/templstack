@@ -95,6 +95,7 @@ not agree on, is never served, and `URL` panics on it.
 | a path outside the set's path | 404, `no-store` |
 | a method other than GET and HEAD | 405, `Allow: GET, HEAD` |
 | any request to a set whose hash pass failed | 500, `no-store` |
+| an `If-Match` of another ETag, a `Range` past the end | 412, 416, `no-store` |
 
 Every answer carries `X-Content-Type-Options: nosniff`; a 200 an `ETag` and
 no `Last-Modified`. `Content-Type` comes from a fixed table of extensions

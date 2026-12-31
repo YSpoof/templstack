@@ -94,7 +94,7 @@ func allowHosts(caller string, plain bool, next http.Handler, allow func(host st
 	}
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if r.Host == "" || !allow(string(asciiLower([]byte(r.Host)))) {
-			http.Error(rw, "403 forbidden: unknown host", http.StatusForbidden)
+			answerError(rw, r, "403 forbidden: unknown host", http.StatusForbidden)
 			return
 		}
 		next.ServeHTTP(rw, r.WithContext(context.WithValue(r.Context(), hostsKey{}, plain)))

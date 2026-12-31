@@ -157,7 +157,8 @@ func flashShown(ctx context.Context) (shown bool) {
 // the flash f (design decision 7): a 5xx or a failed render gets an empty
 // f from the record. An answer that carries a flash, or a flash cookie's
 // deletion, is one visitor's: it is answered Cache-Control: private,
-// no-store, whatever was set before, so no shared cache hands it to another.
+// no-store, whatever was set before, so no shared cache hands it to another; a
+// failure's no-store takes its place (markFailure).
 // plain is the form of the request's cookies (wireName).
 func sendFlash(h http.Header, status int, f render.FlashState, plain bool) {
 	wire := wireName(plain, flashCookie)

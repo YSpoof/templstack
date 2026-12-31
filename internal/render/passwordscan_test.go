@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 // scanInput is the input of the form f of these tests.
@@ -293,22 +292,26 @@ func TestPasswordInputsDeeperThanRead(t *testing.T) {
 }
 
 // The scan is linear in the page, also where raw text elements never closed
-// are markup to a browser, each in the one before: these 20 000 took a pass
-// over the rest of the page each.
+// are markup to a browser, each in the one before: each took a pass over the
+// rest of the page.
 func TestPasswordScanManyRawTexts(t *testing.T) {
-	many := strings.Repeat(`<title>`, 20_000) + `<p><input type="password" name="Pin">`
-	for what, page := range map[string]string{
-		"in an svg": `<svg>` + many, "in a page in doubt": formTag("g") + formTag("g") + many, "of a form": formTag("g") + `</form><svg>` + many,
-		"in a deep page": formTag("g") + `<b>` + strings.Repeat(`<div>`, 200_000) + many, "many in a deep page": formTag("g") + `<b>` + strings.Repeat(`<div>`, maxOpen-2) + strings.Repeat(`<span></span>`, 100_000) + many,
+	for what, before := range map[string]func(n int) string{
+		"in an svg":          func(int) string { return `<svg>` },
+		"in a page in doubt": func(int) string { return formTag("g") + formTag("g") },
+		"of a form":          func(int) string { return formTag("g") + `</form><svg>` },
+		"in a deep page":     func(n int) string { return formTag("g") + `<b>` + strings.Repeat(`<div>`, 10*n) },
+		"many in a deep page": func(n int) string {
+			return formTag("g") + `<b>` + strings.Repeat(`<div>`, maxOpen-2) + strings.Repeat(`<span></span>`, 5*n)
+		},
 	} {
-		rc, _, page := scanned(t, page)
-		start := time.Now()
-		rc.WithholdPasswords(page)
-		if took := time.Since(start); took > 2*time.Second {
-			t.Errorf("%s: scanned in %v", what, took)
-		}
-		if len(rc.outcomeMember()) > 0 {
-			t.Errorf("%s: the outcome travels", what)
-		}
+		linear(t, what, 1000, func(n int) func() {
+			rc, _, page := scanned(t, before(n)+strings.Repeat(`<title>`, n)+`<p><input type="password" name="Pin">`)
+			return func() {
+				rc.WithholdPasswords(page)
+				if len(rc.outcomeMember()) > 0 {
+					t.Errorf("%s: the outcome travels", what)
+				}
+			}
+		})
 	}
 }

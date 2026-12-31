@@ -63,6 +63,12 @@ export const streamFetch = () => {
         body: { getReader: () => reader },
       });
     };
+    // redirect answers with an HTTP redirect, as fetch hands it over: an
+    // opaque answer with redirect "manual", else no answer.
+    request.redirect = () => {
+      if (init.redirect !== "manual") return request.fail(new TypeError("Failed to fetch"));
+      answer.resolve({ type: "opaqueredirect", url: request.url, status: 0, ok: false, headers: { get: () => null }, body: null });
+    };
     init.signal?.addEventListener("abort", () => {
       request.aborted = true;
       answer.reject(abortError());

@@ -25,7 +25,8 @@ var staticAssets = sync.OnceValue(func() map[string]*asset {
 })
 
 // Every module is answered as http.ServeContent answers its bytes held in
-// memory: whole, HEAD, ranges and validators, status, headers and body.
+// memory: whole, HEAD, ranges and validators, status, headers and body, but
+// for the no-store of a range or a precondition it refuses.
 func TestEmbeddedAssetsAnswerAsHeldBytes(t *testing.T) {
 	for name, file := range embeddedModules() {
 		body, err := browser.Files.ReadFile(name)
@@ -64,6 +65,9 @@ func TestEmbeddedAssetsAnswerAsHeldBytes(t *testing.T) {
 			want.Header().Set("Vary", "Accept-Encoding")
 			want.Header().Set("ETag", etagOf(body))
 			http.ServeContent(want, r, name, time.Time{}, strings.NewReader(string(body)))
+			if want.Code >= 400 {
+				want.Header().Set("Cache-Control", "no-store")
+			}
 			if got.Code != want.Code || got.Body.String() != want.Body.String() || !maps.EqualFunc(got.Header(), want.Header(), func(a, b []string) bool {
 				return strings.Join(a, "\n") == strings.Join(b, "\n")
 			}) {

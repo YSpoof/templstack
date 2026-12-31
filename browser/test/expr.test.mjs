@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as $ from "../expr.js";
+import { linear } from "./linear.mjs";
 
 test("prefix, suffix and substring tests", () => {
   assert.equal($.hasPrefix("😀a", "😀"), true);
@@ -47,12 +48,14 @@ test("trimSpace removes Go's white space and keeps U+FEFF", () => {
 
 // A regular expression anchored at the end took 1.65 s for 40000 inner
 // spaces and grows with their square, about 40 s for 200000; the scan takes
-// under a millisecond. The bound leaves room for a slow machine.
-test("trimSpace is linear in the spaces inside the text", () => {
-  const inner = "a" + " ".repeat(200000) + "b";
-  const start = performance.now();
-  assert.equal($.trimSpace(" 　" + inner + "\u0085\t"), inner);
-  assert.ok(performance.now() - start < 1000, `took ${performance.now() - start} ms`);
+// under a millisecond.
+test("trimSpace is linear in the spaces inside the text", (t) => {
+  t.diagnostic(linear(4000, (n) => {
+    const inner = "a" + " ".repeat(n) + "b";
+    const text = " 　" + inner + "\u0085\t";
+    assert.equal($.trimSpace(text), inner);
+    return () => $.trimSpace(text);
+  }));
 });
 
 test("itoa", () => {

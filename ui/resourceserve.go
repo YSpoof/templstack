@@ -62,14 +62,14 @@ func serveResource(rw http.ResponseWriter, r *http.Request, protection *http.Cro
 	}
 	p := servedResource(r.Context(), name)
 	if p == nil {
-		http.NotFound(rw, r)
+		answerNotFound(rw, r)
 		return
 	}
 	r.Body = http.MaxBytesReader(rw, r.Body, maxBody) // the chain may read it too
 	serveResourceChain(rw, r, name, func(rw http.ResponseWriter, r *http.Request) bool {
 		reads, err := decodeSets(r.Body, p, name)
 		if err != nil {
-			refuseBody(rw, err)
+			refuseBody(rw, r, err)
 			return false
 		}
 		if items, _, ended := readItems(rw, r, reads); !ended {

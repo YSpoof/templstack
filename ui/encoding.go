@@ -122,8 +122,35 @@ func serveFile(rw http.ResponseWriter, r *http.Request, name string, file *asset
 	} else {
 		header.Set("ETag", sent.etag)
 	}
-	http.ServeContent(rw, r, name, time.Time{}, sent.open())
+	serveContent(rw, r, name, sent.open())
 }
+
+// serveContent is http.ServeContent without a time: every file of the
+// framework or of a set is answered through it, and what it refuses, a
+// precondition or a range, is never stored (fileWriter).
+func serveContent(rw http.ResponseWriter, r *http.Request, name string, content io.ReadSeeker) {
+	http.ServeContent(fileWriter{rw, r}, r, name, time.Time{}, content)
+}
+
+// fileWriter marks a failure http.ServeContent answers r with as its header
+// is written (markFailure): only the status tells one from the file.
+type fileWriter struct {
+	http.ResponseWriter
+	r *http.Request
+}
+
+func (w fileWriter) WriteHeader(status int) {
+	if status >= 400 {
+		markFailure(w.ResponseWriter, w.r)
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+// ReadFrom hands a streamed file to the writer underneath, which may send
+// it without a copy.
+func (w fileWriter) ReadFrom(src io.Reader) (int64, error) { return io.Copy(w.ResponseWriter, src) }
+
+func (w fileWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // gzipWriter adds Content-Encoding: gzip to a 200 or 206 answer as its
 // header is written: http.ServeContent sends no Content-Length when it sees
