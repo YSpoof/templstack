@@ -224,24 +224,32 @@ func twoWindows(t *testing.T, url, path string) (one, two *tab) {
 	return one, two
 }
 
-// lastWindow is the second of twoWindows, at /?from=mail, once the first is
-// closed and the server has seen its connection end: closing a window takes
-// a moment, in which it would still act.
-func lastWindow(t *testing.T, url string, log *requestLog) *tab {
-	t.Helper()
-	one, two := twoWindows(t, url, "/?from=mail")
-	one.close()
+// closeOther closes w, one of two windows, and waits until the server has
+// seen its connection end: closing a window takes a moment, in which it would
+// still act.
+func (w *tab) closeOther(log *requestLog) {
+	w.t.Helper()
+	w.close()
 	for start := time.Now(); ; time.Sleep(10 * time.Millisecond) {
 		log.mu.Lock()
 		open := len(log.lives)
 		log.mu.Unlock()
 		if open == 1 {
-			return two
+			return
 		}
 		if time.Since(start) > 10*time.Second {
-			t.Fatalf("%d live connections 10 s after a window closed, want the other's", open)
+			w.t.Fatalf("%d live connections 10 s after a window closed, want the other's", open)
 		}
 	}
+}
+
+// lastWindow is the second of twoWindows, at /?from=mail, once the first is
+// closed.
+func lastWindow(t *testing.T, url string, log *requestLog) *tab {
+	t.Helper()
+	one, two := twoWindows(t, url, "/?from=mail")
+	one.closeOther(log)
+	return two
 }
 
 // stays fails the test when w leaves its document, its address or ann's
@@ -339,6 +347,42 @@ func TestForgottenSessionLeadsToTheLogin(t *testing.T) {
 	two.leadsToLogin(log, from)
 	two.click(".ann")
 	two.waitFor(`location.pathname + location.search === "/?from=mail" && ` + shows("ann"))
+}
+
+// TestForgottenSessionAfterAnotherWindow: the window that signed in by the
+// plain form, whose first page took the mark of the change, hears another
+// window open a page of the same session. It asks its inbox again for that,
+// which counts as no news of another session: after a restart it goes to the
+// login by its own refresh, once, with the page to return to.
+func TestForgottenSessionAfterAnotherWindow(t *testing.T) {
+	srv, log := serve(t)
+	browser := startChrome(t)
+	one := browser.open(srv.URL+"/?from=mail", true)
+	one.click(".ann")
+	one.waitFor(`location.pathname + location.search === "/?from=mail" && ` + shows("ann") + " && " + connected)
+	if got := one.evaluate(`document.cookie`); got != `""` {
+		t.Fatalf("the first page left the mark: %s", got)
+	}
+	// Opened after the runtime's channel, so it hears each message after it.
+	one.evaluate(`(() => {
+		window.heard = [];
+		new BroadcastChannel("templstack:session").addEventListener("message", ({ data }) => heard.push(data[2].tag));
+	})()`)
+	from := len(log.all())
+	other := browser.open(srv.URL+"/", true)
+	other.waitFor(shows("ann") + " && " + connected)
+	one.waitFor(`heard.length > 0`)
+	if got := one.evaluate(`heard.length === 1 && heard[0] === document.querySelector("script[data-templstack-visitor]").dataset.templstackVisitor`); got != "true" {
+		t.Fatalf("the first window heard %s, want its own page's tag alone", one.evaluate(`heard`))
+	}
+	log.await(t, from, "POST /_templstack/live 200", "/?from=mail")
+	log.await(t, from, "POST /_templstack/shard/ownSession.inbox 200", "/?from=mail")
+	one.waitFor(connected)
+	other.closeOther(log)
+	members.Forget()
+	from = len(log.all())
+	srv.CloseClientConnections()
+	one.leadsToLogin(log, from)
 }
 
 // TestForgottenSessionAtARenewal: the sessions are forgotten while the

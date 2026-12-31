@@ -69,6 +69,12 @@ const paced = (act) => {
  * visitor ("" comes back at each sign-out, a session's tag never), nor on a
  * page from a shared cache, whose tag ("?") is no visitor's.
  *
+ * A document that starts and finds the mark of a change keeps its page's tag,
+ * mostly that of the session after the change. The page may have been asked
+ * for before it, though, and a change may keep the session and so the tag: the
+ * first equal tag has the page ask again, once, without counting as news for
+ * the gone signal. A page of no visitor knows none: "" says too little.
+ *
  * Shown again from the back-forward cache it knows none either: it missed the
  * news sent meanwhile, and a sign-in may lie in that gap, whose sign-out ("")
  * a page of no visitor would else ignore. The cost: on a site without sessions
@@ -78,16 +84,22 @@ export const openSessionNews = (document, view, { renew, forget }) => {
   if (!view) return;
   const own = readVisitor(document);
   let known = own !== null && tagForm.test(own) ? own : null;
+  let unsure = false; // the page may be older than the change whose mark it found
   const seen = new Set();
   const renewPaced = paced(renew);
-  // The gone signal knows of the news at once, whatever the wait and whatever
-  // the page asks with. A hidden tab holds no connection: renew only marks
-  // what it asks once shown, however often.
-  const act = () => {
-    sessionTold(document);
+  // A hidden tab holds no connection: renew only marks what it asks once
+  // shown, however often.
+  const askAnew = () => {
+    unsure = false;
     forget();
     if (get(document, "visibilityState") === "hidden") renew();
     else renewPaced();
+  };
+  // The gone signal knows of the news at once, whatever the wait and whatever
+  // the page asks with.
+  const act = () => {
+    sessionTold(document);
+    askAnew();
   };
 
   const channel = openTabChannel(view, "session", {
@@ -95,7 +107,10 @@ export const openSessionNews = (document, view, { renew, forget }) => {
       if (heard !== kind || !wellFormed(news) || seen.has(news.id)) return;
       seen.add(news.id);
       if (seen.size > seenIds) seen.delete(seen.values().next().value);
-      if (news.tag !== null && news.tag === known) return;
+      if (news.tag !== null && news.tag === known) {
+        if (unsure) askAnew();
+        return;
+      }
       known = news.tag || null;
       act();
     },
@@ -108,13 +123,17 @@ export const openSessionNews = (document, view, { renew, forget }) => {
       act();
     },
   });
+  const tell = (tag) => channel.post(kind, { id: newId(), tag });
   const changed = () => {
     known = null;
-    channel.post(kind, { id: newId(), tag: null });
+    tell(null);
   };
   onSessionChange(view, changed);
   // Two documents that start at once may both find the mark: a tab that
   // hears both acts on them paced.
-  if (takeSessionMark(document)) changed();
-  else if (known !== null) channel.post(kind, { id: newId(), tag: known });
+  if (takeSessionMark(document)) {
+    known ||= null;
+    unsure = true;
+    tell(null);
+  } else if (known !== null) tell(known);
 };

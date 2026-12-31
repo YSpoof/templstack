@@ -76,13 +76,89 @@ test("a document that finds the mark posts one message without a tag, in place o
   }
 });
 
-test("the document that found the mark knows no tag: that of the next document is news to it", async (t) => {
+// A page asked for before a change that keeps the session's id, as one of what
+// the session may see, took the mark: the page the change led to tells of the
+// tag both have. The page of the change itself cannot tell that it is no such
+// one: it asks once for nothing.
+test("the document that found the mark asks its live parts again for the first page of its own tag, once", async (t) => {
+  withClock(t);
+  for (const name of names) {
+    const browser = fakeBrowser();
+    browser.cookies.set(name, "1");
+    const page = await connected(browser, { tag: ann });
+    await open(browser, { nodes: still, tag: ann });
+    assert.deepEqual([page.forgets(), page.live[0].aborted, page.live.length], [1, true, 2], name);
+    assert.deepEqual(page.live[1].body, { shards: { "tool.cards": 0, "tool.log": 0 } });
+    await opened(page.live[1], ["tool.cards", "tool.log"]);
+    await tick(20_000);
+    const asked = page.asked().length;
+    await open(browser, { nodes: still, tag: ann });
+    await tick(20_000);
+    assert.deepEqual([page.forgets(), page.live.length, page.asked().length], [1, 2, asked], `${name}, a third page`);
+    await open(browser, { nodes: still, tag: bob });
+    assert.deepEqual([page.forgets(), page.live.length], [2, 3], `${name}, another visitor's`);
+    await open(browser, { nodes: still, tag: bob });
+    assert.equal(page.forgets(), 2, `${name}, another visitor's again`);
+  }
+});
+
+test("a document that found the mark and names no visitor knows no tag: the next such document is news to it", async (t) => {
+  withClock(t);
+  for (const tag of ["", "?", null]) {
+    const browser = fakeBrowser();
+    browser.cookies.set(host, "1");
+    const page = await connected(browser, { tag });
+    await open(browser, { nodes: still, tag: "" });
+    assert.deepEqual([page.forgets(), page.live.length], [1, 2], `${tag}`);
+  }
+});
+
+// Asked for before the change, started after it: its tag is the old one.
+test("a document of the old session that finds the mark takes the next document's tag as news, once", async (t) => {
+  withClock(t);
+  for (const [was, is] of [[ann, bob], [ann, ""], ["", ann]]) {
+    const browser = fakeBrowser();
+    browser.cookies.set(host, "1");
+    const page = await connected(browser, { tag: was });
+    await open(browser, { nodes: still, tag: is });
+    assert.deepEqual([page.forgets(), page.live.length], [1, 2], `${was} to ${is}`);
+    if (is === "") continue; // each page of no visitor is news
+    await open(browser, { nodes: still, tag: is });
+    assert.equal(page.forgets(), 1, `${was} to ${is}, again`);
+  }
+});
+
+test("two documents of one sign-in start at once: each asks its live parts again once", async (t) => {
   withClock(t);
   const browser = fakeBrowser();
+  const sent = listen(browser);
   browser.cookies.set(host, "1");
+  // The second's channel is open as the first takes the mark, just before
+  // the second looks for it.
+  const { cookies } = browser;
+  const read = cookies[Symbol.iterator];
+  let first = null;
+  cookies[Symbol.iterator] = function () {
+    cookies[Symbol.iterator] = read;
+    first = open(browser, { tag: ann });
+    return read.call(this);
+  };
+  const second = await open(browser, { tag: ann });
+  first = await first;
+  await flush();
+  assert.deepEqual([tags(sent), first.forgets(), second.forgets()], [[null, ann], 1, 1]);
+  await open(browser, { nodes: still, tag: ann });
+  assert.equal(first.forgets(), 1, "a third page");
+});
+
+test("the same account signs in again, its tag the same: the mark's news reaches the other tabs", async (t) => {
+  withClock(t);
+  const browser = fakeBrowser();
   const page = await connected(browser, { tag: ann });
-  await deliver(browser, news(ann));
-  assert.deepEqual([page.forgets(), page.live.length], [1, 2]);
+  await open(browser, { nodes: still, tag: ann });
+  assert.deepEqual([page.forgets(), page.live.length], [0, 1], "no mark");
+  const again = await marked(browser, { tag: ann });
+  assert.deepEqual([page.forgets(), page.live.length, again.forgets()], [1, 2, 0]);
 });
 
 test("a tab takes the mark's news as a header's: it drops its pages, connects again and asks every live part", async (t) => {

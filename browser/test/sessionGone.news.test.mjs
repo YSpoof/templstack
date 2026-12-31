@@ -10,7 +10,7 @@ import { fakeBrowser } from "./fakeTabs.mjs";
 import { name, part } from "./followFake.mjs";
 import { flush, line, setVisibility, shard, tick, withClock } from "./liveFake.mjs";
 import { gone, goneRefresh, refused, seen, signalled, start } from "./sessionGoneFake.mjs";
-import { answer, deliver, news, open } from "./sessionNewsFake.mjs";
+import { ann, answer, bob, deliver, news, open } from "./sessionNewsFake.mjs";
 import { releaseEach } from "./testStart.mjs";
 
 releaseEach();
@@ -141,6 +141,35 @@ test("a session change in an answer to an ask by news does not forget the news; 
     await page.answerLive([], goneRefresh);
     assert.deepEqual(seen(page), ["gone", want]);
   }
+});
+
+// The first page after a sign-in by a plain form finds the mark.
+test("the page that found the mark refreshes once after a restart, whatever pages of its visitor started since", async (t) => {
+  for (const [tag, want] of [[ann, 1], [bob, 0]]) {
+    const browser = fakeBrowser();
+    browser.cookies.set("__Host-templstack-news", "1");
+    const page = await start(t, { browser, tag: ann });
+    assert.equal(browser.cookies.size, 0, "taken");
+    await open(browser, { nodes: [h("p", {}, "x")], tag });
+    assert.equal(page.live.length, 2, "made again, for its own tag too");
+    await page.answerLive([name]);
+    for (const when of ["a restart", "another"]) {
+      await page.restart();
+      await page.answerLive([name], goneRefresh);
+      assert.deepEqual(seen(page), ["gone", want], `${tag}, ${when}`);
+    }
+  }
+});
+
+test("the page that found the mark hears its own tag while hidden: it refreshes for a session lost meanwhile", async (t) => {
+  const browser = fakeBrowser();
+  browser.cookies.set("__Host-templstack-news", "1");
+  const page = await start(t, { browser, tag: ann });
+  await setVisibility(page, "hidden");
+  await open(browser, { nodes: [h("p", {}, "x")], tag: ann });
+  await setVisibility(page, "visible");
+  await page.answerLive([name], goneRefresh);
+  assert.deepEqual([page.live.length, page.forgets(), ...seen(page)], [2, 1, "gone", 1]);
 });
 
 // The news counts from when it is heard, whatever acts on it, and when.

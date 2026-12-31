@@ -256,8 +256,11 @@ nobody touched never fetches itself because another tab signed out, so
 
 - after another tab's news of a session change, from the moment this tab hears
   it, whether or not the page has live parts. Coming back from the
-  back-forward cache counts as news, and so does, for a tab that told a change
-  itself (the first page after a plain sign-in), the next page another tab opens;
+  back-forward cache counts as news. So does the next page another tab opens,
+  for a tab told of a sign-in by a header (a procedure, a form in place) and
+  for the first page after a plain one that names no visitor. One that does
+  (`ui.SnapshotVisitor`) only asks its live parts again, once, for the next
+  page of its session: no news, though that one connection is held as below;
 - after the server's own `["reconnect"]` frame, which a sign-out in another
   tab may cause ahead of its news and which also ends every connection at its
   maximum age (`docs/liveshards.md`, Causes and retries).

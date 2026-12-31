@@ -18,8 +18,9 @@ const prepared = new WeakSet(); // tests
 
 // start opens a tab whose live shard is open; its answers are first, one by
 // one (null: none yet), then the guard's redirect. came() is how often it
-// asked and where it was taken since the last call.
-export const start = async (t, { nodes = part(), first = [], table } = {}) => {
+// asked and where it was taken since the last call. browser is the tab's, tag
+// its page's visitor (sessionNewsFake.mjs open).
+export const start = async (t, { nodes = part(), first = [], table, tag = null, browser = fakeBrowser() } = {}) => {
   if (!prepared.has(t)) {
     prepared.add(t);
     withClock(t);
@@ -28,8 +29,7 @@ export const start = async (t, { nodes = part(), first = [], table } = {}) => {
   const went = [];
   $.navigateWith({ go: async (to) => went.push(to), back: () => {} });
   t.after(() => $.navigateWith(null));
-  const browser = fakeBrowser();
-  const page = await open(browser, { nodes, table, answer: () => (first.length > 0 ? (first.shift() ?? undefined) : toLogin) });
+  const page = await open(browser, { nodes, tag, table, answer: () => (first.length > 0 ? (first.shift() ?? undefined) : toLogin) });
   const { shards, resources } = page.live[0].body;
   page.live[0].respond(200);
   page.live[0].send(line(["open", Object.keys(shards), [], 30_000, connId, ...(resources ? [Object.keys(resources)] : [])]));

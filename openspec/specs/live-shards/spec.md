@@ -1316,10 +1316,12 @@ own run, changed, among them.
 ### Requirement: What a tab does with another tab's news
 A tab SHALL ignore a message of another kind or shape, an id it has heard (it
 remembers the last 64 of the well-formed ones) and a tag equal to the one it
-knows. It knows at first its page's tag, `""` for a page that names no
-visitor, and none on a page a shared cache may keep or on a document that
-found the mark of a session change. News it takes with a
-visitor's tag makes that the known one. After taking news with the tag
+knows, but for the first such tag after its document found the mark of a session
+change ("A page that finds the mark tells the other tabs"). It knows at first its page's tag, `""` for a page that names no
+visitor, and none on a page a shared cache may keep. A document that found the
+mark of a session change knows its page's tag too, but none when its page names
+no visitor ("A page that finds the mark tells the other tabs"). News it takes
+with a visitor's tag makes that the known one. After taking news with the tag
 null or `""`, after a change the tab noticed itself and after a restore from the
 back-forward cache it knows none: every later tag is news, `""` too, until it
 takes a visitor's. A tab whose page names no visitor and that took no news
@@ -1807,7 +1809,18 @@ read its cookies SHALL be as one without the mark. An element of the page named
 ### Requirement: A page that finds the mark tells the other tabs
 A document that starts the runtime and finds the mark ("The mark of a session
 change") SHALL delete it and send exactly one message of news with the tag null
-in place of the one with its page's tag, and SHALL then know no tag. A page
+in place of the one with its page's tag. It SHALL then know the tag of the
+visitor its page names, and no tag when its page names none or a shared cache
+may keep it. The page may have been asked for before the change, and a change
+may keep the session and so its tag, so the first tag it hears that equals the
+kept one SHALL make it, once, drop the pages it fetched ahead and ask its live
+parts again, spaced as news is, but SHALL NOT count as another tab's news for
+the refresh of a page whose session is gone (capability `browser-runtime`, "A
+page told that its session is gone may fetch itself again"); the connection it
+makes is held as one made after the server's own `reconnect`. After that, or
+after any news it took, an equal tag is ignored; another tag, `""` or null is
+news as in any tab. The accepted cost is that a page rendered after the change
+asks once for nothing. A page
 shown again from the back-forward cache SHALL take the mark as a starting
 document does, send that message and then act as on news. A tab that hears it
 SHALL take it as news of an answer's header: drop the pages fetched ahead, make
@@ -1821,9 +1834,33 @@ on them spaced as any news is ("News is spaced and causes no news").
 - **WHEN** documents of a visitor's page, of a page of no visitor, of a shared cache's and of one that names no tag start with the mark, under each name, and another starts after each
 - **THEN** each sends one message with the tag null and deletes the mark, and the next one sends only its own tag (`browser/test/sessionNews.mark.test.mjs`: `a document that finds the mark posts one message without a tag, in place of its own tag's`)
 
+#### Scenario: It knows its own tag
+- **WHEN** a document of a visitor's page found the mark, under either name, and then two documents of the same visitor start, and two of another
+- **THEN** it drops its fetched pages, connects again and asks its live parts for the first, does nothing for the second, takes the third as news and ignores the fourth (`sessionNews.mark.test.mjs`: `the document that found the mark asks its live parts again for the first page of its own tag, once`)
+
 #### Scenario: It knows no tag
-- **WHEN** a document that found the mark hears the tag of its own page's visitor
-- **THEN** it takes it as news (`sessionNews.mark.test.mjs`: `the document that found the mark knows no tag: that of the next document is news to it`)
+- **WHEN** a document of a page that names no visitor, or of a shared cache's, found the mark, and then a document of no visitor starts
+- **THEN** it takes it as news (`sessionNews.mark.test.mjs`: `a document that found the mark and names no visitor knows no tag: the next such document is news to it`)
+
+#### Scenario: A document asked for before the change
+- **WHEN** a document whose page names the old session finds the mark, and then documents of the new one start
+- **THEN** it takes the first one's tag as news, and not that of a second of the same visitor (`sessionNews.mark.test.mjs`: `a document of the old session that finds the mark takes the next document's tag as news, once`)
+
+#### Scenario: Two documents of one sign-in
+- **WHEN** two documents of the same visitor start at once after a sign-in and one takes the mark before the other looks
+- **THEN** one message with the tag null and one with the visitor's tag are sent, each acts once, and the one that took the mark does nothing for a third (`sessionNews.mark.test.mjs`: `two documents of one sign-in start at once: each asks its live parts again once`)
+
+#### Scenario: The same tag before and after
+- **WHEN** a tab knows a visitor's tag and a document of the same tag starts without the mark, and then one with it
+- **THEN** the tab does nothing for the first and acts for the second (`sessionNews.mark.test.mjs`: `the same account signs in again, its tag the same: the mark's news reaches the other tabs`)
+
+#### Scenario: A restart after a plain sign-in
+- **WHEN** a page that found the mark is followed by a document of its visitor in another tab, its live connection is lost twice, and its guard answers `gone refresh` each time
+- **THEN** it asked its live parts again for the document and fetches itself again once, and not at all when the document was another visitor's (`browser/test/sessionGone.news.test.mjs`: `the page that found the mark refreshes once after a restart, whatever pages of its visitor started since`)
+
+#### Scenario: Its own tag while hidden
+- **WHEN** a page that found the mark is hidden, a document of its visitor starts in another tab, and as the page is shown its guard answers the live connection `gone refresh`
+- **THEN** it dropped its fetched pages once and fetches itself again once (`sessionGone.news.test.mjs`: `the page that found the mark hears its own tag while hidden: it refreshes for a session lost meanwhile`)
 
 #### Scenario: A tab that hears it
 - **WHEN** a tab with two live shards is open as a document of the same visitor starts with the mark
