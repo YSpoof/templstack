@@ -5,15 +5,17 @@
 //
 // A tab sends when an answer says the session changed (stale.js), and when a
 // document starts, whose own answer no script sees: then with the tag of the
-// visitor the page was rendered for. Nothing a tab hears makes it send.
+// visitor the page was rendered for, or without a tag when a plain net/http
+// handler left the mark of a change (sessionMark.js): two pages of no visitor
+// would ignore each other's tags. Nothing a tab hears makes it send.
 
 import { get } from "./dom.js";
 import { readVisitor } from "./ownScript.js";
+import { sessionTold } from "./sessionGone.js";
+import { kind, newId, takeSessionMark } from "./sessionMark.js";
 import { onSessionChange } from "./stale.js";
 import { openTabChannel } from "./tabChannel.js";
 
-/** kind is that of the messages, { id, tag }: a random id, and a tag or null. */
-const kind = "session";
 const idForm = /^[0-9a-f]{32}$/;
 /** tagForm is that of a visitor's tag (ui/snapshot.go), "" for a page that names none. */
 const tagForm = /^(?:[0-9a-f]{16})?$/;
@@ -27,8 +29,6 @@ const seenIds = 64;
  * may change its sessions often; each act asks every live part.
  */
 const pace = { first: 1000, max: 30_000, quiet: 60_000 };
-
-const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 const wellFormed = (news) => typeof news?.id === "string" && idForm.test(news.id) && (news.tag === null || (typeof news.tag === "string" && tagForm.test(news.tag)));
 
@@ -80,9 +80,11 @@ export const openSessionNews = (document, view, { renew, forget }) => {
   let known = own !== null && tagForm.test(own) ? own : null;
   const seen = new Set();
   const renewPaced = paced(renew);
-  // A hidden tab holds no connection: renew only marks what it asks once
-  // shown, however often.
+  // The gone signal knows of the news at once, whatever the wait and whatever
+  // the page asks with. A hidden tab holds no connection: renew only marks
+  // what it asks once shown, however often.
   const act = () => {
+    sessionTold(document);
     forget();
     if (get(document, "visibilityState") === "hidden") renew();
     else renewPaced();
@@ -98,14 +100,21 @@ export const openSessionNews = (document, view, { renew, forget }) => {
       act();
     },
     // What was sent while the page was in the back-forward cache is lost.
+    // No document started since a plain handler left its mark: this page
+    // is the one to tell of it.
     onRestore: () => {
+      if (takeSessionMark(document)) changed();
       known = null;
       act();
     },
   });
-  onSessionChange(view, () => {
+  const changed = () => {
     known = null;
     channel.post(kind, { id: newId(), tag: null });
-  });
-  if (known !== null) channel.post(kind, { id: newId(), tag: known });
+  };
+  onSessionChange(view, changed);
+  // Two documents that start at once may both find the mark: a tab that
+  // hears both acts on them paced.
+  if (takeSessionMark(document)) changed();
+  else if (known !== null) channel.post(kind, { id: newId(), tag: known });
 };

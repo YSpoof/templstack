@@ -66,7 +66,9 @@ Experimental. What works, each with its guide and its example
 - Staying on the page after a submission, and resetting a form:
   `docs/forms.md`; `forms`.
 - Flash messages: `docs/sessions.md`, `docs/forms.md`; `forms`.
-- Cookies and sessions: `docs/sessions.md`; `cookies`, `sessions`.
+- Cookies and sessions: `docs/sessions.md`; `cookies`, `sessions`. A session
+  cookie of the application's own, its changes and its end told to the open
+  tabs: `docs/ownsessions.md`; `own_session`.
 - Redirects, chosen statuses, the error hook: `docs/serveranswers.md`; `redirects`,
   `statuses`, `error_hook`.
 - Routing from files (layouts, error pages, groups, parameters, endpoints),
@@ -288,6 +290,8 @@ the generator, the race detector and the whole differential test.
   `docs/formrows.md`, `docs/formuploads.md`,
   `docs/sessions.md`: POST forms, their fields and controls, what the
   runtime does with a submission; cookies and sessions.
+- `docs/ownsessions.md`: a session cookie of the application's own, and what the
+  open tabs are told of it.
 - `docs/listeners.md`: several route trees on their own listeners, plain HTTP
   and host names.
 - `docs/streams.md`: streams that stay open and start again, on the page's

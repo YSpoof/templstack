@@ -24,7 +24,8 @@ func RequireAdmin(next http.Handler) http.Handler {
 
 That tree decides by a header any visitor can send, to stay small: it shows
 the order, not a guard. A real one reads the session (`docs/sessions.md`,
-"Guards belong in middleware").
+"Guards belong in middleware") and may tell an open page that its session is
+gone (`ui.SessionGone`, `docs/ownsessions.md`).
 
 A middleware that redirects writes a plain `http.Redirect(w, r, url,
 http.StatusSeeOther)`, as above, also for a navigation in place, a

@@ -273,10 +273,14 @@ export const listed = ["/a", "/b", "/c", "/docs/b"];
 
 /**
  * appEntries makes entries the way application code does, then goes back
- * to the first of them.
+ * to the first of them and lets what that popstate started run.
  */
-export const appEntries = async (history, ...paths) => {
-  for (const path of paths) history.pushState({ app: path }, "", path);
-  history.go(1 - paths.length);
-  await sleep(5);
+export const appEntries = async (window, ...paths) => {
+  for (const path of paths) window.history.pushState({ app: path }, "", path);
+  const { promise, resolve } = Promise.withResolvers();
+  window.addEventListener("popstate", resolve);
+  window.history.go(1 - paths.length);
+  await promise;
+  window.removeEventListener("popstate", resolve);
+  await settle();
 };

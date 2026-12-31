@@ -92,7 +92,7 @@ const goneStop = { key: "templstack.goneReloads", max: 1, noStorage: null, tooMa
  * records the reload: not without sessionStorage, not beyond stop.max within
  * a minute.
  */
-const mayReload = (view, stop) => {
+export const mayReload = (view, stop) => {
   const refuse = (message) => {
     if (message !== null) report(view, message);
     return false;
@@ -158,7 +158,7 @@ const decide = async (view, reload, stop = staleStop) => {
  * shown resolves once document is visible: a hidden page does not reload
  * in the background.
  */
-const shown = (document) => {
+export const shown = (document) => {
   const { promise, resolve } = Promise.withResolvers();
   const check = () => {
     if (get(document, "visibilityState") === "hidden") return;
@@ -218,13 +218,26 @@ export const onServerAnswer = (view, fn) => answerListeners.set(view, fn);
 /** livePath is the address of the live connection (liveConnection.js). */
 export const livePath = "/_templstack/live";
 
+/** ofLive reports whether response is the live connection's own answer. */
+export const ofLive = (response) => response.url?.endsWith(livePath) === true;
+
 /**
  * sessionChanged reports whether response says that its request started or
  * ended the session (X-Templstack-Live: reconnect, ui/cookie.go). On the
  * live connection's own answer the header tells of its checks: acting on it
  * would loop.
  */
-export const sessionChanged = (response) => response?.headers.get("X-Templstack-Live") === "reconnect" && !response.url?.endsWith(livePath);
+export const sessionChanged = (response) => response?.headers.get("X-Templstack-Live") === "reconnect" && !ofLive(response);
+
+/**
+ * sessionWord returns what a guard said of the session in response
+ * (ui.SessionGone): "gone", "gone refresh" when the page is to fetch itself
+ * again, or null; an answer of 500 or more knows nothing of the session.
+ */
+export const sessionWord = (response) => {
+  const word = response?.status < 500 ? response.headers.get("X-Templstack-Session") : null;
+  return word === "gone" || word === "gone refresh" ? word : null;
+};
 
 /**
  * The causes of a request, two bits: 1, its redirect is not followed
@@ -307,13 +320,31 @@ const sessionListeners = new WeakMap(); // window -> fn
  */
 export const onSessionChange = (view, fn) => sessionListeners.set(view, fn);
 
+const sessionAnswerListeners = new WeakMap(); // window -> fn
+
+/**
+ * onSessionAnswer sets the listener called as fn(response, mayRefresh) on each
+ * answer onServerAnswer tells of (sessionGone.js); mayRefresh whether the page
+ * may fetch itself again for it. Not for a request another tab's news led to,
+ * or a live connection made as the server ended the one before (unled), nor
+ * where the answer already leads elsewhere: a page's fetch, whose navigation
+ * goes where the guard says, or a redirect that is followed. The live
+ * connection's own is not.
+ */
+export const onSessionAnswer = (view, fn) => sessionAnswerListeners.set(view, fn);
+
+const redirects = (response) => response.status === 204 && response.headers.get("X-Templstack-Redirect") !== null && !ofLive(response);
+
 /**
  * serverAnswered tells view's listeners of response, a success when ok;
- * onSessionChange's not for one to a request byNews.
+ * onSessionChange's not for one to a request byNews. to is what it
+ * answers: a request of the page's "part"s, the fetch of a "page", or one
+ * "ahead" of a visit, whose guard says nothing of the page on screen.
  */
-export const serverAnswered = (view, response = null, ok = true, byNews = false, unled = false) => {
+export const serverAnswered = (view, response = null, ok = true, byNews = false, unled = false, to = "page") => {
   answerListeners.get(view)?.(response, ok, byNews, unled);
   if (!byNews && sessionListeners.has(view) && sessionChanged(response)) sessionListeners.get(view)();
+  if (to !== "ahead") sessionAnswerListeners.get(view)?.(response, to === "part" && !unled && !redirects(response));
 };
 
 /**
@@ -329,7 +360,7 @@ export const serverAnswered = (view, response = null, ok = true, byNews = false,
 export const staleFetch = (fetch, build, view, reload) => async (url, init = {}) => {
   if (build === null || view === null || init.headers?.["X-Templstack-Request"] !== "1") return fetch(url, init);
   const response = await fetch(url, { ...init, headers: { ...init.headers, [pageHeader]: build } });
-  serverAnswered(view, response, response.ok, init.byNews, init.unled);
+  serverAnswered(view, response, response.ok, init.byNews, init.unled, "part");
   if (!staleAnswer(response)) return response;
   const current = response.headers.get(pageHeader);
   if (current === build) return response;

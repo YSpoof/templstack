@@ -77,6 +77,8 @@ examples/morph  /{$}  github.com/yspoof/templstack/examples/morph.Filter  SSR+CS
 examples/navigation  /about  github.com/yspoof/templstack/examples/navigation.About  SSR+CSR
 examples/navigation  /{$}  github.com/yspoof/templstack/examples/navigation.Home  SSR+CSR
 examples/optimistic  /{$}  github.com/yspoof/templstack/examples/optimistic.Todos  SSR+CSR
+examples/own_session  /login  github.com/yspoof/templstack/examples/own_session.Login  SSR+CSR
+examples/own_session  /{$}  github.com/yspoof/templstack/examples/own_session/members.Index  SSR+CSR
 examples/own_worker  /{$}  github.com/yspoof/templstack/examples/own_worker.Home  SSR+CSR
 examples/page_head  /about  github.com/yspoof/templstack/examples/page_head.About  SSR+CSR
 examples/page_head  /team  github.com/yspoof/templstack/examples/page_head.Team  SSR+CSR
@@ -145,4 +147,4 @@ examples/universal  /{$}  github.com/yspoof/templstack/examples/universal.List  
 examples/uploads  /{$}  github.com/yspoof/templstack/examples/uploads.Page  SSR+CSR
 examples/url_state  /{$}  github.com/yspoof/templstack/examples/url_state.Search  SSR+CSR
 examples/window_events  /{$}  github.com/yspoof/templstack/examples/window_events.WindowEvents  SSR+CSR
-pages with a view: 147 of 156, navigable: 147
+pages with a view: 149 of 159, navigable: 149

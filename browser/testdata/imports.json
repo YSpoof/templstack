@@ -461,6 +461,7 @@
       "liveNames.js",
       "liveRetry.js",
       "procedure.js",
+      "sessionGone.js",
       "stale.js",
       "stream.js"
     ],
@@ -965,6 +966,7 @@
       "shardSend.js",
       "live.js",
       "stale.js",
+      "sessionGone.js",
       "sessionNews.js",
       "upload.js",
       "reactive.js",
@@ -991,12 +993,34 @@
       "workerRegister.js"
     ]
   },
+  "sessionGone.js": {
+    "static": [
+      "documentLoad.js",
+      "dom.js",
+      "expr.js",
+      "guard.js",
+      "stale.js"
+    ],
+    "dynamic": []
+  },
+  "sessionMark.js": {
+    "static": [],
+    "dynamic": []
+  },
   "sessionNews.js": {
     "static": [
       "dom.js",
       "ownScript.js",
+      "sessionGone.js",
+      "sessionMark.js",
       "stale.js",
       "tabChannel.js"
+    ],
+    "dynamic": []
+  },
+  "sessionNewsScript.js": {
+    "static": [
+      "sessionMark.js"
     ],
     "dynamic": []
   },

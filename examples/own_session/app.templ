@@ -1,0 +1,29 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// Layout is the document of every page. The runtime writes
+// data-templstack-session="gone" on the html element when a guard says that
+// the visitor's session is gone: the styles then show .gone and dim the
+// inbox, until a page is shown or the visitor has a session again.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<link rel="icon" href="data:,"/>
+			<style>
+				.gone { display: none; }
+				html[data-templstack-session="gone"] .gone { display: block; }
+				html[data-templstack-session="gone"] .inbox { opacity: 0.4; }
+			</style>
+			@ui.Scripts()
+		</head>
+		<body>
+			{ children... }
+		</body>
+	</html>
+}

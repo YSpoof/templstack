@@ -32,7 +32,7 @@ test("without a build back and forward are the browser's", async (t) => {
   console.error = (...args) => errors.push(args);
   t.after(() => (console.error = original));
   const { window, history, requests, path } = await setup(t, "/a", { build: null });
-  await appEntries(history, "/b", "/c");
+  await appEntries(window, "/b", "/c");
   assert.equal(path(), "/b");
   assert.deepEqual(requests, []);
   assert.deepEqual(window.loads, []);

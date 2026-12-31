@@ -50,7 +50,7 @@ func install(rw http.ResponseWriter, r *http.Request) (http.ResponseWriter, *htt
 	plain := plainPage(r)
 	rec := render.NewRequest(r, wireName(plain, sessionCookie), plain)
 	ctx := context.WithValue(render.WithRequest(r.Context(), rec), arrivedKey{}, r.Context())
-	return &cookieWriter{ResponseWriter: rw, rec: rec}, r.WithContext(ctx)
+	return &cookieWriter{ResponseWriter: rw, rec: rec, arrived: r}, r.WithContext(ctx)
 }
 
 // plainPage reports whether r comes from a plain HTTP page: in development
@@ -90,7 +90,8 @@ func sessionCache(h http.Header, r *http.Request) {
 // written.
 type cookieWriter struct {
 	http.ResponseWriter
-	rec *render.Request
+	rec     *render.Request
+	arrived *http.Request // the request as it arrived
 }
 
 // send adds the cookies to the header written with status, the flash as
@@ -110,6 +111,10 @@ func (w *cookieWriter) send(status int) {
 	}
 	cookies, flash := w.rec.Write(status < 500)
 	for _, c := range cookies {
+		if c.Name == newsCookie { // cx.SessionChanged
+			tellChanged(w, w.arrived, true)
+			continue
+		}
 		w.Header().Add("Set-Cookie", c.String())
 	}
 	if sessionChanged(w.rec, cookies) {
@@ -128,7 +133,8 @@ func (w *cookieWriter) send(status int) {
 }
 
 // liveSessionHeader, "reconnect" on an answer that started a session or
-// ended one, tells the page to make its live connection again: the server
+// ended one, or that SessionChanged named for an application's own
+// session, tells the page to make its live connection again: the server
 // keeps the audience (Audience) a connection started with. The other
 // connections of the session the request carried, in this process, are
 // told ["reconnect"].
@@ -257,10 +263,10 @@ func decodeCookie(raw string) (string, bool) {
 //
 // SetCookie panics, naming the cookie, for a name that is not an HTTP
 // token, that starts with __Host- or __Secure- in any case, or that is
-// reserved (session, flash), for a name (with the prefix of the mode) and
-// encoded value over 4000 bytes together, when the answer's header is
-// already written, and in a resource's function, which only reads. ctx is
-// as for Cookie.
+// reserved (session, flash, templstack-news), for a name (with the prefix
+// of the mode) and encoded value over 4000 bytes together, when the
+// answer's header is already written, and in a resource's function, which
+// only reads. ctx is as for Cookie.
 func SetCookie(ctx context.Context, name, value string, maxAge time.Duration) {
 	rec := writeRecord(ctx, "ui.SetCookie")
 	checkCookieName("ui.SetCookie", name)
@@ -273,8 +279,8 @@ func SetCookie(ctx context.Context, name, value string, maxAge time.Duration) {
 
 // checkCookieName panics, naming caller, for a name Cookie and SetCookie
 // refuse: not an HTTP token, a prefix the framework adds by mode, the
-// session's, whose token only Session reads, or the flash's, which only
-// Flash and Flashed use.
+// session's, whose token only Session reads, the flash's, which only Flash
+// and Flashed use, or the news mark's, which only SessionChanged sets.
 func checkCookieName(caller, name string) {
 	if problem := cookieNameProblem(name); problem != "" {
 		panic(caller + ": " + problem)
@@ -284,6 +290,8 @@ func checkCookieName(caller, name string) {
 		panic(fmt.Sprintf("%s: the cookie name %q is reserved for the session: use ui.StartSession, ui.Session and ui.EndSession", caller, name))
 	case flashCookie:
 		panic(fmt.Sprintf("%s: the cookie name %q is reserved for flash messages: use ui.Flash and ui.Flashed", caller, name))
+	case newsCookie:
+		panic(fmt.Sprintf("%s: the cookie name %q is reserved for the news of a session change: use ui.SessionChanged", caller, name))
 	}
 }
 

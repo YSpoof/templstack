@@ -97,7 +97,7 @@ export const createFetch = (document, build) => {
     const final = new URL(response.url || url);
     const page = response.headers.get("X-Templstack-Page");
     const redirect = response.headers.get(redirectHeader);
-    if (build !== null && page === build) serverAnswered(window, response);
+    if (build !== null && page === build) serverAnswered(window, response, true, false, false, priority === null ? "page" : "ahead");
     if (priority !== null && response.status === 204 && redirect === null) {
       throw Object.assign(new Error(`${url.href} is not fetched ahead`), { declined: true });
     }

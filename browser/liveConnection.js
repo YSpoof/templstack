@@ -10,7 +10,8 @@ import { keyOf, liveLimits } from "./liveFrames.js";
 import { sendNames, takeNames } from "./liveNames.js";
 import { askAgain, backoff, boundLimits, cappedWait, connIdForm, earlyGap, lasting, lostFirst, namesWait, refusals, retryAfter, shutdownSpread, silence } from "./liveRetry.js";
 import { post } from "./procedure.js";
-import { askedBy, follows, led, livePath, news, onServerAnswer, retold, sessionChanged, unled } from "./stale.js";
+import { serverRenews, unmark } from "./sessionGone.js";
+import { askedBy, follows, led, livePath, news, onServerAnswer, retold, sessionChanged, sessionWord, unled } from "./stale.js";
 import { streamLimits } from "./stream.js";
 
 /**
@@ -42,7 +43,7 @@ export const liveConnection = (doc, view, hub) => {
   const root = get(doc, "documentElement");
   let fetch = null;
   let dev = false;
-  let conn = null; // { controller, key, kept, resources, events, id, due, moves, firsts (madeFor), answered: the server answered, below 500 and to the end, pending: the { key, listed } of an update under way, or null }
+  let conn = null; // { controller, key, kept, resources, events, id, due, moves, firsts (madeFor), gone: a guard said the session is, answered: the server answered, below 500 and to the end, pending: the { key, listed } of an update under way, or null }
   let retry = null; // the timer of the next attempt
   let retryCause = null; // the cause of the end it follows
   let calm = null; // the timer of the second after an early attempt
@@ -237,7 +238,7 @@ export const liveConnection = (doc, view, hub) => {
 
   const connect = async (listed, key) => {
     const old = conn;
-    const mine = { controller: new AbortController(), key, kept: new Set(), resources: new Set(), events: new Set(), id: null, due: () => false, moves: false, firsts: new Set(), answered: false, pending: null };
+    const mine = { controller: new AbortController(), key, kept: new Set(), resources: new Set(), events: new Set(), id: null, due: () => false, moves: false, firsts: new Set(), gone: false, answered: false, pending: null };
     conn = mine;
     if (key !== revivedKey) revivedKey = null; // other names connect without news
     namesCause = news;
@@ -247,13 +248,16 @@ export const liveConnection = (doc, view, hub) => {
     let response;
     reached = false;
     try {
-      response = await post(unredirected, livePath, JSON.stringify(hub.bodyOf(listed, true)), mine.controller.signal);
+      // The server ends a connection itself (asked) also as another tab signs
+      // out, before that tab's news can arrive.
+      response = await post(askedBy(unredirected, madeByNews() || asked ? unled : led), livePath, JSON.stringify(hub.bodyOf(listed, true)), mine.controller.signal);
     } catch {
       if (conn === mine) ended(mine, "lost", true);
       return;
     }
     if (conn !== mine) return;
     reached = true;
+    mine.gone = sessionWord(response) !== null;
     const { status } = response;
     if (status === 200) {
       await read(mine, response, listed);
@@ -376,6 +380,8 @@ export const liveConnection = (doc, view, hub) => {
     if (kind !== "open" || rest.length !== (listed.resources.length > 0 ? 1 : 0) || typeof id !== "string" || !connIdForm.test(id)) throw new Error("no open frame");
     mine.id = id;
     if (keep(mine, kept, events, named, listed, rest[0])) return "refused";
+    // Beside a name a guard refused, one kept says nothing of the session.
+    if (mine.kept.size > 0 && !mine.gone) unmark(doc);
     show("open");
     const asks = asksAtOpen(mine);
     madeFor(mine);
@@ -477,6 +483,7 @@ export const liveConnection = (doc, view, hub) => {
     asked = cause === "reconnect";
     switch (cause) {
       case "reconnect":
+        serverRenews(doc);
         afterLoss = true; // only a failure of the new connection counts
         // At once, as a deploy hands its connections over; one right after
         // another, with no other end or frame after the open one between,

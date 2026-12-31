@@ -1,0 +1,35 @@
+package members
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Index is the page for /, behind Guard: the account's inbox, a live shard.
+// The account's name is in the shard, so it follows a sign-in as another
+// account in another tab. The layout's styles show .gone once the session
+// is gone.
+//
+//templstack:page
+templ Index() {
+	@ui.Head() {
+		<title>Inbox · Own session</title>
+	}
+	<h1>Inbox</h1>
+	<p class="gone">You are signed out. <a href="/login">Sign in</a></p>
+	<div class="inbox">
+		@Inbox.Component()
+	</div>
+	<button class="send" { on.Click(func() { send.Call() })... }>Send a message</button>
+	<form method="post" action="/logout">
+		<button class="signOut">Sign out</button>
+		<button class="switch" name="then" value="login">Use another account</button>
+	</form>
+}
+
+// Messages is the inbox's content.
+templ Messages() {
+	<p class="messages">{ accountOf(ctx) }: { strconv.Itoa(received(accountOf(ctx))) } messages</p>
+}

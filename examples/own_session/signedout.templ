@@ -1,0 +1,17 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// SignedOut is where the sign-out lands, public and without the runtime
+// (csr=false). ui.SessionNewsScript tells the other tabs of the sign-out,
+// which the runtime would do on any other page.
+//
+//templstack:page csr=false
+templ SignedOut() {
+	@ui.Head() {
+		<title>Signed out · Own session</title>
+	}
+	<h1>Signed out</h1>
+	<p><a href="/login">Sign in again</a></p>
+	@ui.SessionNewsScript()
+}

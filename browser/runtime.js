@@ -28,6 +28,7 @@ import { joinShard } from "./shardRefresh.js";
 import { shardSend } from "./shardSend.js";
 import { joinLive, renewLive } from "./live.js";
 import { bindingBy, led, reloadForGone, staleFetch } from "./stale.js";
+import { openSessionGone, sessionBack } from "./sessionGone.js";
 import { openSessionNews } from "./sessionNews.js";
 import { uploadFetch } from "./upload.js";
 import { createOwner } from "./reactive.js";
@@ -483,6 +484,7 @@ export const boot = async (document, load = loader(document)) => {
   // (a login, a logout).
   let forget = () => {};
   openSessionNews(document, view, { renew: () => renewLive(document), forget: () => forget() });
+  openSessionGone(document, view);
   const reload = async () => reloadPage() ?? (view.location.reload(), true);
   // The page list loads alongside; navigation waits for it on its own and
   // reports a failure.
@@ -564,6 +566,7 @@ export const boot = async (document, load = loader(document)) => {
           page = start(body, table, { token, dev, fetch, loadFetch });
         } else startPageRegion(document, region, token);
         stored();
+        sessionBack(document);
         if (carried !== null) applyCarried(page, carried);
       },
       patterns,

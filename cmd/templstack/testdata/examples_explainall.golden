@@ -186,6 +186,13 @@ pages with a view: 2 of 2; marked: 0 (todo: 0)
 route tree examples/optimistic
 /{$}  github.com/yspoof/templstack/examples/optimistic.Todos  SSR+CSR
 pages with a view: 1 of 1; marked: 0 (todo: 0)
+route tree examples/own_session
+/login  github.com/yspoof/templstack/examples/own_session.Login  SSR+CSR
+/signedout  github.com/yspoof/templstack/examples/own_session.SignedOut  SSR, csr=false: no runtime
+  csrFalse  csr=false: the page loads no runtime (at examples/own_session/signedout.templ:10:1)
+/{$}  github.com/yspoof/templstack/examples/own_session/members.Index  SSR+CSR
+pages with a view: 2 of 3; marked: 0 (todo: 0)
+  csrFalse  on 1 pages
 route tree examples/own_worker
 /{$}  github.com/yspoof/templstack/examples/own_worker.Home  SSR+CSR
 pages with a view: 1 of 1; marked: 0 (todo: 0)

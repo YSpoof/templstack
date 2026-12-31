@@ -240,7 +240,9 @@ function that returned, which stay with the kept value. A session ended by a
 check SHALL leave every item on the connection, the answer deleting the
 session cookie. What a chain hands on after its run ended (a
 `http.TimeoutHandler` past its deadline) SHALL be ignored. Header lines of a
-run other than `Set-Cookie` SHALL go nowhere.
+run other than `Set-Cookie` SHALL go nowhere, but for what a refusing live
+shard's run says of the session in `X-Templstack-Session` ("The live
+connection tells what a live shard's guard said of the session").
 
 #### Scenario: Middleware renews the session
 - **WHEN** a middleware calls `ui.StartSession` on every request it hands on and a page connects
@@ -455,12 +457,14 @@ again. Server events emitted while it is hidden SHALL NOT reach it.
 A page left for another document SHALL hold no live connection, so the
 connection does not keep it out of the back-forward cache; a page restored
 from it SHALL connect again. It heard no news of a session change while it
-was cached, so with a `BroadcastChannel` it SHALL act as on news ("What a tab
+was cached, and no document may have started since the change's mark was left,
+so with a `BroadcastChannel` it SHALL first take a mark there is ("A page that
+finds the mark tells the other tabs") and then act as on news ("What a tab
 does with another tab's news"): every live shard and live resource it shows
 asks again, moved or not. Without one it SHALL render what moved.
 
 #### Scenario: Restored page
-- **WHEN** a connected page is hidden into the back-forward cache and shown again from it
+- **WHEN** a connected page is hidden into the back-forward cache and shown again from it, with no mark of a session change
 - **THEN** a connection opens that lists every name with 0, so each live shard renders again, and the tab sends no news (`browser/test/sessionNews.test.mjs`: `a page shown from the back-forward cache acts as on news: it heard none`)
 
 #### Scenario: Restored page in Chrome
@@ -883,13 +887,18 @@ never wait for the connection.
 - **THEN** the connection ends with the cause `lost` and `ui.Emit` returned at once each time
 
 ### Requirement: Other connections of a changed session
-An answer that carries `X-Templstack-Live: reconnect`, unless it is a live
+An answer whose request started a session, or ended one the request carried
+("A changed session remakes the connection"), unless it is a live
 connection's own, SHALL write `["reconnect"]` to every open connection of
 this process whose connect carried the session the request carried, and
 end it. The server SHALL tell no other
 process: a connection there stays bounded by the maximum connection age,
 unless a tab of the same browser that noticed the change tells its tab
-("News of a session change between a browser's tabs").
+("News of a session change between a browser's tabs"). The header an
+application sets for a session of its own ("An application tells of its own
+session change", capability `sessions`) SHALL end no connection of the
+server, which knows no such session: the tab that gets the answer makes its
+connection again and tells the others.
 
 A connection SHALL count as one of the session its request's cookie carried
 from the request's arrival, before its body is read. When such an answer ends
@@ -1199,7 +1208,10 @@ whose answers are no news").
 A tab SHALL also send news as its document starts, with the tag of the
 visitor the page was rendered for ("Pages name their visitor", capability
 `snapshots`), since no script sees the answer of a document load; a page a
-shared cache may keep (tag `?`) SHALL send none then. A page without live
+shared cache may keep (tag `?`) SHALL send none then. A document that finds
+the mark of a session change SHALL send news with the tag null instead,
+whatever tag its page names ("A page that finds the mark tells the other
+tabs"). A page without live
 parts sends as any other.
 
 #### Scenario: A sign-in by an answer
@@ -1305,7 +1317,8 @@ own run, changed, among them.
 A tab SHALL ignore a message of another kind or shape, an id it has heard (it
 remembers the last 64 of the well-formed ones) and a tag equal to the one it
 knows. It knows at first its page's tag, `""` for a page that names no
-visitor, and none on a page a shared cache may keep. News it takes with a
+visitor, and none on a page a shared cache may keep or on a document that
+found the mark of a session change. News it takes with a
 visitor's tag makes that the known one. After taking news with the tag
 null or `""`, after a change the tab noticed itself and after a restore from the
 back-forward cache it knows none: every later tag is news, `""` too, until it
@@ -1744,3 +1757,227 @@ server's other frames; and the page fetched again for a procedure's
 #### Scenario: An HTTP redirect of the news' connection
 - **WHEN** the connection made for news is answered with an HTTP redirect four times, and then opens and frames a moved generation
 - **THEN** nothing navigates, at the redirects nor at the frame (`sessionNews.born.test.mjs`: `an HTTP redirect of the news' connection navigates nothing, and is tried again as after a loss`)
+
+### Requirement: The mark of a session change
+The mark of a session change SHALL be a cookie that script may read, named
+`__Host-templstack-news` or `templstack-news`, which the server sets for an
+answer no script sees ("An application tells of its own session change",
+capability `sessions`). A page SHALL take it by deleting
+each of the two names it finds, with `Path=/; Max-Age=0`, and `Secure` for the
+prefixed name, and SHALL have found a mark when a cookie of either name went.
+The mark SHALL count by its presence, whatever its value, also an empty one. A
+cookie that outlives its deletion, as one of another domain or path does,
+SHALL NOT count; a mark beside it that goes SHALL, also one of the same
+name. A document that may not
+read its cookies SHALL be as one without the mark. An element of the page named
+`cookie` SHALL NOT hide it.
+
+#### Scenario: Either name
+- **WHEN** a document that has the mark under one name or both, among other cookies, takes it, and takes it again
+- **THEN** it finds it once, deletes each name found with its own line and keeps the other cookies (`browser/test/sessionNews.mark.test.mjs`: `the mark is taken under each of its names, and nothing else is`)
+
+#### Scenario: The names the server sends
+- **WHEN** `ui.Assets` serves `sessionMark.js`
+- **THEN** it takes the mark under `templstack-news` and `__Host-templstack-news`, the names the server writes (`ui` `TestSessionNewsNamesInTheScript`)
+
+#### Scenario: Cookies that only look like it
+- **WHEN** the document's cookies have names with more before or after the mark's, `__Secure-templstack-news`, or a value that names it
+- **THEN** there is no mark and nothing is written (`sessionNews.mark.test.mjs`: `a cookie that only looks like the mark is none`)
+
+#### Scenario: Any value
+- **WHEN** the mark's value is empty, `0`, `2` or `a=b`
+- **THEN** it is found and deleted (`sessionNews.mark.test.mjs`: `the mark counts by its presence, whatever its value`)
+
+#### Scenario: A cookie that stays
+- **WHEN** a cookie of a mark's name outlives its deletion and a document of a visitor starts
+- **THEN** it is no mark and the document sends its page's tag (`sessionNews.mark.test.mjs`: `a mark that survives its deletion is none: another site's cookie of that name tells no tab at every start`)
+
+#### Scenario: A mark beside one that stays
+- **WHEN** a cookie outlives its deletion and a mark of either name, its own too, is set beside it
+- **THEN** the mark is found once and deleted, and the other cookie stays (`sessionNews.mark.test.mjs`: `a mark beside one that survives counts, under the same name too`)
+
+#### Scenario: Cookies refused
+- **WHEN** reading `document.cookie` throws as a document of a visitor starts
+- **THEN** it finds no mark, throws nothing and sends its page's tag (`sessionNews.mark.test.mjs`: `a document that may not read its cookies starts as one without the mark`)
+
+#### Scenario: An element named cookie
+- **WHEN** the document's `cookie` member is shadowed by an element of the page
+- **THEN** the mark is still found and deleted (`sessionNews.mark.test.mjs`: `an element of the page named cookie does not hide the mark`)
+
+### Requirement: A page that finds the mark tells the other tabs
+A document that starts the runtime and finds the mark ("The mark of a session
+change") SHALL delete it and send exactly one message of news with the tag null
+in place of the one with its page's tag, and SHALL then know no tag. A page
+shown again from the back-forward cache SHALL take the mark as a starting
+document does, send that message and then act as on news. A tab that hears it
+SHALL take it as news of an answer's header: drop the pages fetched ahead, make
+its live connection again and ask every live part, the redirects of those asks
+not followed ("What only another tab's news makes a tab ask never navigates
+it"), also on a page that names no visitor. Two documents that both find the
+mark before either deleted it SHALL both send, and a tab that hears both acts
+on them spaced as any news is ("News is spaced and causes no news").
+
+#### Scenario: One message without a tag
+- **WHEN** documents of a visitor's page, of a page of no visitor, of a shared cache's and of one that names no tag start with the mark, under each name, and another starts after each
+- **THEN** each sends one message with the tag null and deletes the mark, and the next one sends only its own tag (`browser/test/sessionNews.mark.test.mjs`: `a document that finds the mark posts one message without a tag, in place of its own tag's`)
+
+#### Scenario: It knows no tag
+- **WHEN** a document that found the mark hears the tag of its own page's visitor
+- **THEN** it takes it as news (`sessionNews.mark.test.mjs`: `the document that found the mark knows no tag: that of the next document is news to it`)
+
+#### Scenario: A tab that hears it
+- **WHEN** a tab with two live shards is open as a document of the same visitor starts with the mark
+- **THEN** it drops its fetched pages, makes the connection again listing both names with 0 and asks both (`sessionNews.mark.test.mjs`: `a tab takes the mark's news as a header's: it drops its pages, connects again and asks every live part`)
+
+#### Scenario: A guard redirects what it asks
+- **WHEN** a tab whose guard redirects to the login hears the mark's news and its ask is refused
+- **THEN** it does not navigate (`sessionNews.mark.test.mjs`: `the mark's news never navigates the tab that hears it`)
+
+#### Scenario: Pages of no visitor
+- **WHEN** two tabs of pages that name no visitor are open and a third such document starts with the mark
+- **THEN** both act, though the one's start told the other nothing (`sessionNews.mark.test.mjs`: `tabs whose pages name no visitor ignore each other's documents, and hear the mark's news`)
+
+#### Scenario: Two documents find it
+- **WHEN** two documents each find the mark while a third tab is open
+- **THEN** two messages with different ids are sent, the third tab acts at once and once more after the wait, and all go quiet (`sessionNews.mark.test.mjs`: `two documents that both find the mark both post: a tab that hears them acts at once and once more`)
+
+#### Scenario: Shown from the back-forward cache
+- **WHEN** a page is hidden into the back-forward cache, the mark is set, and the page is shown again
+- **THEN** it deletes the mark, sends one message with the tag null and connects again (`sessionNews.mark.test.mjs`: `a page shown from the back-forward cache takes the mark: no document started since the handler left it`)
+
+### Requirement: The script element of a page without the runtime
+`ui.SessionNewsScript()` SHALL return a component that writes `<script
+type="module" src="/_templstack/runtime-HASH/sessionNewsScript.js"></script>`,
+`HASH` naming the runtime's directory, with the attribute `nonce`, escaped,
+when the render's context has a nonce. In a shard's own answer, whose scripts
+never run, it SHALL write nothing. In a page the framework renders (`ui.Page`,
+as the generated handler serves) it SHALL write nothing once `ui.Scripts` was
+called or in the framework's document, unless the page is `csr=false`, which
+loads no runtime: there it SHALL write the element. In a render that holds
+nothing of the framework, as a plain handler's, it SHALL write the element,
+also beside a `ui.Scripts` of that page; the handler needs only `ui.Assets`
+mounted at `AssetsPath` for the files. Where the element stands on a page that
+loads the runtime, as one written before `ui.Scripts`, its script SHALL leave
+the mark to the runtime ("The script of a page without the runtime").
+
+#### Scenario: A plain handler
+- **WHEN** the component is rendered with an empty context, with a nonce and with a nonce holding a quote
+- **THEN** it writes the element, the first without `nonce`, the others with it, escaped (`ui` `TestSessionNewsScript`)
+
+#### Scenario: A shard's answer
+- **WHEN** the component is rendered in a shard's own render
+- **THEN** it writes nothing (`ui` `TestSessionNewsScript`)
+
+#### Scenario: Its files
+- **WHEN** `ui.Assets` is asked for `sessionNewsScript.js` and `sessionMark.js` of the runtime's directory
+- **THEN** each answers 200 as JavaScript, `Cache-Control: public, max-age=31536000, immutable` (`ui` `TestSessionNewsScriptServed`)
+
+#### Scenario: Beside the runtime
+- **WHEN** a page that renders the component is served under a layout that calls `ui.Scripts` and in the framework's document, and then as a `csr=false` page
+- **THEN** neither of the first two holds the element, and each `csr=false` one holds it once (`ui` `TestSessionNewsScriptBesideRuntime`)
+
+### Requirement: The script of a page without the runtime
+`sessionNewsScript.js` SHALL import no module of the runtime but the one that
+takes the mark. It SHALL look as it runs, and again each time its page is
+shown from the back-forward cache (`pageshow` with `persisted`), which does
+not run it again. Where the page has no script element of the runtime of its
+directory and finds the mark ("The mark of a session change"), it SHALL delete
+it, send one message on the channel `templstack:session` in the form of the
+runtime's, with the tag null ("News of a session change between a browser's
+tabs"), and close the channel, so that it keeps the page from no back-forward
+cache. Without the mark it SHALL send nothing and write no cookie. On a page
+that loads the runtime it SHALL leave the mark to the runtime. Without a
+`BroadcastChannel`, or when the browser refuses it, it SHALL still delete the
+mark and SHALL NOT throw, nor when the cookies are refused.
+
+#### Scenario: With the mark
+- **WHEN** the script runs on a page whose browser has the mark under either name
+- **THEN** it deletes it, keeps the other cookies, sends one message `[1, "session", {id, tag: null}]` and holds no channel open (`browser/test/sessionNewsScript.test.mjs`: `a page that finds the mark deletes it, posts one message without a tag and keeps no channel open`)
+
+#### Scenario: A tab that hears it
+- **WHEN** a tab with the runtime is open as the script runs with the mark
+- **THEN** it takes the message as news and connects again (`sessionNewsScript.test.mjs`: `a tab with the runtime takes the message as news`)
+
+#### Scenario: Without the mark
+- **WHEN** the script runs on a page whose browser has other cookies alone
+- **THEN** nothing is sent and no cookie is written (`sessionNewsScript.test.mjs`: `a page without the mark posts nothing`)
+
+#### Scenario: A page that loads the runtime
+- **WHEN** the script runs on a page that has the runtime's script element, with the mark set
+- **THEN** nothing is sent and the mark stays (`sessionNewsScript.test.mjs`: `a page that loads the runtime leaves the mark to it`)
+
+#### Scenario: No channel, or no cookies
+- **WHEN** `BroadcastChannel` is absent or throws, or `document.cookie` does
+- **THEN** nothing is sent and nothing throws (`sessionNewsScript.test.mjs`: `without a BroadcastChannel, or where the browser refuses it or the cookies, nothing is sent and nothing throws`)
+
+#### Scenario: Shown from the back-forward cache
+- **WHEN** the script ran without the mark, its page is hidden, the mark is set, and the page is shown, first as no page from the cache and then as one
+- **THEN** only the second time it deletes the mark, sends one message with the tag null and holds no channel open (`sessionNewsScript.test.mjs`: `a page shown from the back-forward cache looks again: the handler left the mark while it was away`)
+
+### Requirement: The live connection tells what a live shard's guard said of the session
+The answer to a live connection's request (the 200, also when other names are
+kept) and the answer to an update of its names (the 204, or the 409 of checks
+that started or ended a session) SHALL carry `X-Templstack-Session` when the
+chain run of a listed live shard refused it and set that header to `gone` or
+`gone refresh` (`ui.SessionGone`, capability `sessions`): `gone refresh` when
+any such run said so, else `gone`. The run of a server event or of a live
+resource, a run that handed the request on, a run that panicked or answered
+500 or above, a name the server does not know and any other value of the
+header SHALL contribute nothing.
+
+When another answer ended or replaced the connection's session while the
+checks ran, the answer SHALL NOT carry the header: the guards judged a
+session the browser no longer has, and the page connects again and is told
+then. A session ended after that, before the answer is sent, SHALL take the
+header off a connect that keeps no name, then answered without a frame, and
+off an update refused because its connection ended. A session the checks
+themselves ended SHALL NOT silence it. An update's answer SHALL also be
+without it when its connection is meanwhile to end for another cause, its
+queue of events full.
+
+This protects only a session of `ui.StartSession`, ended in the same process,
+on a connection that process holds: the framework SHALL drop nothing for a
+session cookie of the application's own, for a shard that polls or for a
+connection another process holds, so such a guard passes `refresh` only for a
+session it can tell expired or lost from one it signed out. A session that ends later still, or
+under a connect that keeps another name, MAY leave the header on the answer.
+
+#### Scenario: A refused live shard
+- **WHEN** a page connects and the guard of its live shard calls `ui.SessionGone` and answers 401 or a 303, alone or beside a public shard that is kept
+- **THEN** the 200 answer carries what the guard said (`ui` `TestSessionGoneLiveConnect`: `401`, `303`, `refresh`, `beside a kept shard`)
+
+#### Scenario: Two guards
+- **WHEN** of two refused live shards one says `gone` and the other `gone refresh`, in either order of the names
+- **THEN** the answer carries `gone refresh` (`ui` `TestSessionGoneLiveConnect`: `refresh first of two`, `refresh second of two`)
+
+#### Scenario: Runs that say nothing
+- **WHEN** the chain does not call `ui.SessionGone`, calls it and hands on, writes another value, panics or answers 500 after the call, or is that of a server event or a live resource, or the name is unknown
+- **THEN** the connection's answer carries no `X-Templstack-Session` (`ui` `TestSessionGoneLiveConnect`: `not said`, `handed on`, `another value`, `panic`, `500`, `event`, `resource`, `unknown name`)
+
+#### Scenario: The session replaced during a connect
+- **WHEN** another answer replaces the connection's session while its guard runs, and then the page connects again
+- **THEN** the first answer carries no header and the second `gone refresh` (`ui` `TestSessionGoneLiveSessionReplaced`)
+
+#### Scenario: A guard that writes nothing
+- **WHEN** the guard of a live shard calls `ui.SessionGone(w, true)` and returns without writing or handing on
+- **THEN** the shard is refused and the answer carries `gone refresh` (`ui` `TestSessionGoneLiveConnect`: `nothing written`)
+
+#### Scenario: A guard that ends the session at a connect
+- **WHEN** the guard ends the carried session, calls `ui.SessionGone(w, true)` and answers a 303
+- **THEN** the answer carries `gone refresh`, `X-Templstack-Live: reconnect` and the session cookie's deletion, with an open frame that keeps nothing and no frame after it (`ui` `TestSessionGoneLiveConnectEndsSession`)
+
+#### Scenario: The session replaced before the answer is sent
+- **WHEN** another answer replaces the session after the checks, when the header is already set, during a connect that keeps no name or an update
+- **THEN** the connect is answered 200 without a frame and the update 409, both without the header (`ui` `TestSessionGoneSessionReplacedLate`: `connect`, `names`)
+
+#### Scenario: An update of the names
+- **WHEN** an update adds a live shard whose guard refuses it and says `gone` or `gone refresh`, or says nothing, or adds only a server event whose guard says `gone refresh`
+- **THEN** the 204 carries the shard's guard's word, and nothing in the other two cases (`ui` `TestSessionGoneLiveNames`: `shard`, `shard, refresh`, `shard, not said`, `event`)
+
+#### Scenario: An update whose guard ends the session
+- **WHEN** an update's guard ends the connection's session, says `gone refresh` and answers a 303
+- **THEN** the update is answered 409 with `gone refresh` (`ui` `TestSessionGoneLiveNames`: `the guard ends the session`)
+
+#### Scenario: The session replaced during an update
+- **WHEN** another answer replaces the connection's session while an update's guard runs
+- **THEN** the update is answered 409 without the header (`ui` `TestSessionGoneLiveNames`: `another answer replaces the session`)

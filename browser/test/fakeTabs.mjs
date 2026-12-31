@@ -3,7 +3,7 @@
 // a BroadcastChannel hub and a lock manager. fakeBrowser() is the whole
 // surface; settle (taskEnd.mjs) waits for a delivery and for a lock's grant.
 import { runtimeUrl } from "../ownScript.js";
-import { h, makeDocument, withWindow } from "./fakeDom.mjs";
+import { Document, h, makeDocument, withWindow } from "./fakeDom.mjs";
 
 /**
  * createHub returns the origin's channels: classFor(tab) is the
@@ -143,12 +143,47 @@ const createLocks = () => {
 };
 
 /**
+ * createCookies returns the origin's cookies as scripts reach them: a Map of
+ * name to value, and written, each line a script wrote, in order. A write
+ * without Path=/, or of a __Host- name without Secure, changes nothing:
+ * the browser refuses it, or makes a cookie of another path. kept holds
+ * cookies of another domain or path: scripts read them beside the others,
+ * also one of a name the Map holds too, and no write here reaches them.
+ */
+const createCookies = () => {
+  const jar = Object.assign(new Map(), { written: [], kept: new Map() });
+  const write = (line) => {
+    jar.written.push(line);
+    const [pair, ...attributes] = line.split(";").map((part) => part.trim());
+    const [name, value] = [pair.slice(0, pair.indexOf("=")), pair.slice(pair.indexOf("=") + 1)];
+    if (!attributes.includes("Path=/") || (name.startsWith("__Host-") && !attributes.includes("Secure"))) return;
+    if (attributes.includes("Max-Age=0")) jar.delete(name);
+    else jar.set(name, value);
+  };
+  return { jar, read: () => [...jar.kept, ...jar].map(([name, value]) => `${name}=${value}`).join("; "), write };
+};
+
+const cookiesOf = new WeakMap(); // document -> { read, write } of its browser
+// On the prototype, as in browsers, where markup cannot shadow it.
+Object.defineProperty(Document.prototype, "cookie", {
+  configurable: true,
+  get() {
+    return cookiesOf.get(this)?.read() ?? "";
+  },
+  set(line) {
+    cookiesOf.get(this)?.write(line);
+  },
+});
+
+/**
  * fakeBrowser returns a browser whose tabs show pages of one origin.
  *
  * - channel: "works", "absent" (no window.BroadcastChannel) or "throws" (its
  *   constructor does, an opaque origin).
  * - locks: "works", "absent" (no navigator.locks, plain HTTP) or "refused"
  *   (each request rejects with a SecurityError, an opaque origin).
+ * - cookies: "works" or "refused" (document.cookie throws, a sandboxed
+ *   document).
  * - dev: whether the pages open() makes announce development mode.
  *
  * It has:
@@ -159,6 +194,7 @@ const createLocks = () => {
  *   not be read.
  * - steal(name): takes the lock of the full name as another script would,
  *   with steal; returns what gives it back.
+ * - cookies: the cookies of its documents (createCookies).
  *
  * A tab is { window, document, cached } with:
  *
@@ -173,7 +209,7 @@ const createLocks = () => {
  * - holdsBack(): how many open channels and lock requests, held or waiting,
  *   would keep the browser from caching the page.
  */
-export const fakeBrowser = ({ channel = "works", locks = "works", dev = false } = {}) => {
+export const fakeBrowser = ({ channel = "works", locks = "works", cookies = "works", dev = false } = {}) => {
   const hub = createHub();
   const manager = createLocks();
   const refused = () => new DOMException("the origin is opaque", "SecurityError");
@@ -193,10 +229,16 @@ export const fakeBrowser = ({ channel = "works", locks = "works", dev = false } 
     absent: () => ({}),
     refused: () => ({ locks: { request: () => Promise.reject(refused()) } }),
   };
+  const { jar, ...works } = createCookies();
+  const refuse = () => {
+    throw refused();
+  };
+  const cookieOf = { works, refused: { read: refuse, write: refuse } };
   const emptyPage = () => makeDocument(h("html", {}, h("head", {}, h("script", { src: runtimeUrl, ...(dev ? { "data-templstack-dev": "test" } : {}) })), h("body")));
 
   const open = (document = emptyPage()) => {
     const window = withWindow(document, "https://site.test/");
+    cookiesOf.set(document, cookieOf[cookies]);
     const tab = {
       window,
       document,
@@ -221,5 +263,5 @@ export const fakeBrowser = ({ channel = "works", locks = "works", dev = false } 
     return Object.assign(tab, { window: Object.assign(window, { document, navigator: locksOf[locks](tab) }, channelOf[channel](tab)) });
   };
 
-  return { open, deliver: (name, data, type) => hub.deliver(name, data, { type }), steal: manager.steal };
+  return { open, deliver: (name, data, type) => hub.deliver(name, data, { type }), steal: manager.steal, cookies: jar };
 };

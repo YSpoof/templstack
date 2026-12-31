@@ -237,7 +237,9 @@ globalThis.enc = enc;
 	if err != nil {
 		t.Fatalf("node is not installed or not on PATH; this test needs it and never skips: %v", err)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+	// Only to end a hung child: a starved machine may take minutes.
+	const limit = 3 * time.Minute
+	ctx, cancel := context.WithTimeout(t.Context(), limit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, node, "--input-type=module", "-")
 	cmd.Stdin = strings.NewReader(b.String())
@@ -245,6 +247,9 @@ globalThis.enc = enc;
 	cmd.Stderr = &stderr
 	stdout, err := cmd.Output()
 	if err != nil {
+		if ctx.Err() != nil {
+			t.Fatalf("the Node child did not end within %v: %v\n%s", limit, err, stderr.String())
+		}
 		t.Fatalf("node: %v\n%s", err, stderr.String())
 	}
 	results := map[string]string{}

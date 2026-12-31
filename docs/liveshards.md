@@ -382,9 +382,9 @@ ui.InvalidateFor(payment, event.AccountID)
   not live (ordinary shards, resources read once, the page's own markup);
   and in the tab that signed out itself, live parts whose generation did not
   move. No news is sent by a sign-out that lands on a page a shared cache
-  may keep or on one without the runtime, or without `BroadcastChannel`; a
-  session in the application's own cookie sends it only as a document
-  starts, and only with `ui.SnapshotVisitor`.
+  may keep or on one without the runtime, or without `BroadcastChannel`. A
+  session in the application's own cookie sends it with `ui.SessionChanged`,
+  also from a page without the runtime (`docs/ownsessions.md`).
 - Gaps that stay, each closed by the connection's maximum age, 11 minutes
   at most:
   - an application that starts a session on every request remakes the
@@ -392,9 +392,9 @@ ui.InvalidateFor(payment, event.AccountID)
     makes a new token, so the framework cannot tell it from a sign-in;
   - when the checks of one shard end the session at connect, the shards
     checked before it keep the old audience;
-  - a cookie written by middleware with `http.SetCookie` is not seen by the
-    framework, and no other change of audience (a role, an account switched
-    in the store) is either.
+  - a cookie written with `http.SetCookie` is not seen by the framework, and
+    no other change of audience (a role, an account switched in the store) is
+    either, unless `ui.SessionChanged` tells it (`docs/ownsessions.md`).
 - A shard keeps at most 100 000 generations of its audiences. When one more
   would be added, the shard drops them all and draws a new generation of
   its own, without a frame to the others: every page of that shard renders

@@ -403,8 +403,9 @@ A navigation SHALL copy the attributes of the destination's `html` element
 that differ to the current one and remove those the destination lacks,
 except attributes starting with `data-ts-` or `on` and the runtime's own
 marks, `data-templstack`, `data-templstack-pending`, `data-templstack-busy`,
-`data-templstack-live` and `data-templstack-navigation`, which SHALL be
-neither copied nor removed with them. Bindings on the `html` element SHALL NOT
+`data-templstack-live`, `data-templstack-session` and
+`data-templstack-navigation`, which SHALL be neither copied nor removed with
+them. Bindings on the `html` element SHALL NOT
 be supported.
 
 #### Scenario: Language attribute
@@ -422,6 +423,10 @@ be supported.
 #### Scenario: Unchanged attributes
 - **WHEN** both pages have `<html class="dark" onkeydown="k()">` and differ in `lang`
 - **THEN** of the pages' attributes the swap writes `lang` only, beside the runtime's `data-templstack-navigation`
+
+#### Scenario: The session mark during the swap
+- **WHEN** the current `html` element has `data-templstack-session="gone"` and the destination's lacks it, or only the destination's has it
+- **THEN** the swap neither removes it from the one nor copies it to the other (`browser/test/sessionGone.test.mjs`: `the swap of a navigation neither removes nor copies the mark`)
 
 ### Requirement: Same behavior with and without the Navigation API
 Every requirement of this capability SHALL hold in the same way whether the

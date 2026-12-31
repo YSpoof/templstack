@@ -81,6 +81,7 @@ Reading order for a newcomer:
 | [morph](morph) | a shard updated in place: focus and typed text kept, keyed rows with `data-templstack-key` | `docs/shardstate.md` |
 | [navigation](navigation) | links followed in place, `ui.Go`, `ui.Replace`, `ui.Back` (and `ui.BackOr`), `data-templstack-reload` | `docs/navigation.md`, `docs/redirects.md` |
 | [optimistic](optimistic) | `SetOptimistic`: the new state at once, the server's answer after it, the old state back after a failure | `docs/reactivity.md` |
+| [own_session](own_session) | a session cookie of the application's own, set and deleted by plain `net/http` handlers beside the route tree: `ui.SessionChanged` tells the browser's other tabs, `ui.SessionNewsScript` does from a page without the runtime, and a guard's `ui.SessionGone` marks an open page or leads it to the login after a restart | `docs/ownsessions.md` |
 | [own_worker](own_worker) | the application's own service worker: `serviceWorker.js` as `Source`, importing `version`, `buildFiles`, `publicFiles` | `docs/serviceworker.md` |
 | [page_head](page_head) | `ui.Head`: a title and a description per page | `docs/templates.md`, `docs/navigation.md` |
 | [page_modes](page_modes) | the modes of a page: SSR+CSR with `ui.Head`, a `Query` pager and an island; `csr=false` without the runtime; `ssr=false` rendered by the browser on its first load | `docs/pageviews.md` |
@@ -133,7 +134,8 @@ Copy the shape of `counter` (reactive), `procedures` (a server call),
 - `main.go`: the doc comment says what the example shows and how to
   regenerate; `main` takes `-addr` with the default `127.0.0.1:8080` and serves
   `Handler()`, wrapped only when the feature is the wrapper: `ui.Rules`
-  (`rules`), the tree's `ServiceWorker` (`service_worker`, `own_worker`) or
+  (`rules`), the tree's `ServiceWorker` (`service_worker`, `own_worker`), plain
+  handlers beside the tree (`own_session`) or
   `ui.Hosts` and `ui.PlainHTTP` (`listeners`), and `ui.Hosts` around a tool
   whose procedure stops the server (`live`).
 - `app.templ` holds the root of the route tree. As small as the feature

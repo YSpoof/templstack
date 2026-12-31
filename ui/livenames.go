@@ -26,7 +26,8 @@ const namesPath = livePath + "/names"
 // name's tree check and chain, as a connection's. 204: the connection
 // writes the names frame; 409: a connection unknown, ended, of another
 // session, or with an update under way, or checks that started or ended a
-// session, whose cookie the answer carries.
+// session, whose cookie the answer carries. Either carries what the guards
+// of refused live shards said of the session (tellGone).
 func serveNames(rw http.ResponseWriter, r *http.Request, protection *http.CrossOriginProtection) {
 	rw.Header().Set("Cache-Control", "no-store")
 	if !checkPost(rw, r, protection, liveEndpoint, "") {
@@ -47,8 +48,11 @@ func serveNames(rw http.ResponseWriter, r *http.Request, protection *http.CrossO
 			hub.unclaim(c)
 		}
 	}()
-	kept := keptNames(r, rw.Header(), body)
+	kept, gone := keptNames(r, rw.Header(), body)
 	kept.token = body.token
+	// On the 409 of checks that ended the session too: the page's next
+	// request carries none, so its guard would no longer say refresh.
+	tellGone(rw.Header(), c, gone)
 	if answerSession(r) != c.session {
 		// A chain started or ended a session: the connection belongs to
 		// the one the request carried, so the page connects again, with
@@ -58,6 +62,9 @@ func serveNames(rw http.ResponseWriter, r *http.Request, protection *http.CrossO
 	}
 	checked = true
 	if !hub.rename(c, kept) {
+		// The connection ended, maybe with its session: the page connects
+		// again and is told then (tellGone).
+		rw.Header().Del(sessionGoneHeader)
 		refuseNames(rw, r)
 		return
 	}

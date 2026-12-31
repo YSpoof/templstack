@@ -2,6 +2,7 @@
 
 Server code sets and reads cookies through package `ui`, with safe flags that
 are not options, and starts sessions whose data the application stores.
+For a session in a cookie of the application's own: `docs/ownsessions.md`.
 
 ## Cookies
 
@@ -91,12 +92,12 @@ script is deferred, so the page paints in the server's theme first.
   UTF-8 reads as `""`, as a missing one does.
 - A cookie set earlier in the same request is what `Cookie` returns, `""` once
   deleted. A name set twice in a request is sent once, with the last value.
-- `Cookie` refuses the names `SetCookie` refuses, `session` and `flash` among
-  them: the session's token is read only through `Session`, which gives its
-  id, and a flash only through `Flashed` (below).
+- `Cookie` refuses the names `SetCookie` refuses, `session`, `flash` and
+  `templstack-news` among them: the session's token is read only through
+  `Session`, which gives its id, and a flash only through `Flashed` (below).
 - Program errors panic, naming the cookie: a name that is not an HTTP token,
   one that starts with `__Host-` or `__Secure-` in any case, the reserved names
-  `session` and `flash`, a name (with its `__Host-` prefix) and encoded value over 4000
+  `session`, `flash` and `templstack-news`, a name (with its `__Host-` prefix) and encoded value over 4000
   bytes together (a browser drops it without a word; a value from a visitor is
   bounded before the call, `docs/securityforms.md`, "Cookies and sessions"), and a cookie set after the answer's header was written or the
   connection was taken over (`Hijack`, as a WebSocket upgrade does; the
@@ -156,7 +157,6 @@ not sent.
 
 A render that redirected keeps them (a preference set on the way out). A flash
 (below) is the one cookie not sent with every answer.
-Sign-in and sign-out are never pages: see "GET changes nothing" below.
 
 The generated route handler puts the request's record in its context before
 anything else, before the middleware too; `ui.Page` and `ui.Assets` do the same
@@ -281,7 +281,7 @@ Everything else a tab asks is followed, also in a tab nobody touches:
   server restart or a same-process sign-out can still lead a tab to the login;
 - what a later trigger or later code asks, which cannot be attributed:
   `on.Visible`, an interval, a timer, an `Effect` after its first `await`;
-- the page itself, fetched again for a procedure's `cx.RefreshPage`.
+- the page itself, fetched again for `cx.RefreshPage` or a guard's `ui.SessionGone(w, true)`.
 
 ### Guards belong in middleware
 

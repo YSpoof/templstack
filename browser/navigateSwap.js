@@ -20,8 +20,8 @@ export const pendingAttribute = "data-templstack-pending";
 /**
  * copiesAttribute reports whether a navigation copies the html element's
  * attribute name from the new page. data-templstack,
- * data-templstack-pending, data-templstack-busy, data-templstack-live and
- * data-templstack-navigation are the runtime's own marks and stay. data-templstack-stored is copied,
+ * data-templstack-pending, data-templstack-busy, data-templstack-live,
+ * data-templstack-session and data-templstack-navigation are the runtime's own marks and stay. data-templstack-stored is copied,
  * and so removed, on purpose: runtime.js sets it again once the new page is
  * bound, in the same task. Bindings on the html element are not supported: the element stays
  * across navigations, so its markers (data-ts-...) are neither copied nor
@@ -29,7 +29,7 @@ export const pendingAttribute = "data-templstack-pending";
  * is a Trusted Types sink; a page whose handlers differ loads as a document
  * (parsePage.js).
  */
-export const copiesAttribute = (name) => name !== "data-templstack" && name !== pendingAttribute && name !== busyAttribute && name !== navigationAttribute && name !== "data-templstack-live" && !name.startsWith("data-ts-") && !name.startsWith("on");
+export const copiesAttribute = (name) => name !== "data-templstack" && name !== pendingAttribute && name !== busyAttribute && name !== navigationAttribute && name !== "data-templstack-live" && name !== "data-templstack-session" && !name.startsWith("data-ts-") && !name.startsWith("on");
 
 /**
  * headMarker is the kind of the comments around the head region the server

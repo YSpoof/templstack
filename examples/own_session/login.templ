@@ -1,0 +1,24 @@
+package main
+
+import (
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Login is the sign-in page, public. Its form posts to the plain handler
+// login, with the page the guard sent the visitor from. There is no
+// password, as in a demonstration.
+//
+//templstack:page
+templ Login() {
+	{{ next := Query(ctx, "next", "") }}
+	@ui.Head() {
+		<title>Sign in · Own session</title>
+	}
+	<h1>Sign in</h1>
+	<form method="post" action="/login">
+		<input type="hidden" name="next" value={ next.Get() }/>
+		<button class="ann" name="account" value="ann">Sign in as ann</button>
+		<button class="bob" name="account" value="bob">Sign in as bob</button>
+	</form>
+}

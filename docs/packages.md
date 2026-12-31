@@ -122,7 +122,11 @@ digest.
   snapshots belong to under a session cookie of the application's own
   (`docs/security.md`); it also names the visitor for layouts that stay and
   for live values, so the name must differ per visitor and change at every
-  sign-in and sign-out (`docs/layouts.md`).
+  sign-in and sign-out (`docs/layouts.md`); for such a cookie
+  `SessionChanged(w, r)`, `Cx.SessionChanged` and the component
+  `SessionNewsScript`, which tell the browser's other tabs of a change, and
+  `SessionGone(w, refresh)`, a guard's word to the open page
+  (`docs/ownsessions.md`).
   Forms: `NewForm` with `FormOption` and its values `Refreshes`
   (`docs/singleflight.md`), `TimeLimit` (`docs/timelimits.md`), `UploadLimit`,
   `Sensitive` (fields never given back, `docs/forms.md`) and
