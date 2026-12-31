@@ -68,6 +68,11 @@ const paced = (act) => {
  * after a change that came without a tag, nor after news of a page of no
  * visitor ("" comes back at each sign-out, a session's tag never), nor on a
  * page from a shared cache, whose tag ("?") is no visitor's.
+ *
+ * Shown again from the back-forward cache it knows none either: it missed the
+ * news sent meanwhile, and a sign-in may lie in that gap, whose sign-out ("")
+ * a page of no visitor would else ignore. The cost: on a site without sessions
+ * such a tab acts on every later document start of another tab, paced.
  */
 export const openSessionNews = (document, view, { renew, forget }) => {
   if (!view) return;

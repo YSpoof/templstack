@@ -142,6 +142,54 @@ test("a page shown from the back-forward cache acts as on news: it heard none", 
   assert.deepEqual(sent, [], "its tag may be an old one");
 });
 
+// The sign-in's news is lost on the cached page: only a tab that knows no tag
+// takes the "" of the sign-out after it as news.
+test("a page of no visitor that missed a sign-in in the back-forward cache acts on the sign-out after it", async (t) => {
+  withClock(t);
+  const browser = fakeBrowser();
+  const page = await connected(browser, { tag: "" });
+  page.tab.pagehide();
+  await open(browser, { tag: bob });
+  assert.equal(page.forgets(), 0, "missed");
+  page.tab.pageshow();
+  await flush();
+  assert.deepEqual([page.forgets(), page.live.length], [1, 2]);
+  await opened(page.live[1], ["tool.cards", "tool.log"]);
+  await tick(5_000);
+  await open(browser, { tag: "" });
+  assert.deepEqual([page.forgets(), page.live.length], [2, 3]);
+});
+
+// The accepted cost of the rule above: tags alone do not tell the two apart.
+test("accepted cost: on a site without sessions a page shown from the back-forward cache acts on every later document of another tab, paced", async (t) => {
+  withClock(t);
+  const browser = fakeBrowser();
+  const page = await connected(browser, { tag: "" });
+  page.tab.pagehide();
+  page.tab.pageshow();
+  await flush();
+  await opened(page.live[1], ["tool.cards", "tool.log"]);
+  for (let i = 0; i < 3; i++) await open(browser, { tag: "" });
+  assert.deepEqual([page.forgets(), page.live.length], [4, 2], "the asks wait");
+  await tick(1_000);
+  assert.deepEqual([page.forgets(), page.live.length], [4, 3], "one for the three");
+});
+
+test("a page of no visitor that knew of a session before the back-forward cache acts on the sign-out after it", async (t) => {
+  withClock(t);
+  for (const how of ["heard", "its own answer"]) {
+    const browser = fakeBrowser();
+    const page = await connected(browser, { tag: "" });
+    if (how === "heard") await deliver(browser, news(bob));
+    else serverAnswered(page.view, answer());
+    page.tab.pagehide();
+    page.tab.pageshow();
+    const before = page.forgets();
+    await deliver(browser, news(""));
+    assert.equal(page.forgets(), before + 1, how);
+  }
+});
+
 test("malformed news and news heard before are ignored", async (t) => {
   withClock(t);
   const browser = fakeBrowser();

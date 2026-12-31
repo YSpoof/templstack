@@ -26,12 +26,13 @@ its value does not make the layout be rendered again on every navigation
   that ends while the page is hidden lasts until it shows. The stream starts
   anew with its arguments: what it sends first is the function's choice,
   not the values the page missed.
-- The restarts end, and so does the handler at `Each`, when the handler's
-  part of the page is released, a newer `Each` replaces it, the answer is a
-  redirect (followed), the function given to `Each` throws (an error of the
-  handler), or the answer is a 4xx other than 408 and 429 (the checks
-  refused it; a failure, with `templstack:error`). The statements after
-  `Each` of such a stream never run.
+- The restarts end, and so does the handler at `Each`, when the handler's part
+  of the page is released, a newer `Each` replaces it, the answer is a
+  redirect (followed, but not when another tab's session change ended the live
+  connection it rode or had an `Effect` start it: `docs/sessions.md`),
+  the function given to `Each` throws (an error of the handler), or the answer
+  is a 4xx other than 408 and 429 (the checks refused it; a failure, with
+  `templstack:error`). The statements after `Each` of such a stream never run.
 - Send a value at once. The answer's header leaves with the first frame,
   and until it arrives the page cannot tell an open stream from one still
   connecting: it keeps the busy mark and the last failure in `Failed()`

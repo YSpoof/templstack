@@ -6,6 +6,7 @@
 
 import { elementNode, get, listen, nextSibling, nodeType, ownerDocument, unlisten } from "./dom.js";
 import { backoff, finalStatus, readRetries, readWaits } from "./liveRetry.js";
+import { bindingCause, led, news } from "./stale.js";
 
 /**
  * lazyMargin is how near the viewport a lazy shard's fallback has to come.
@@ -81,16 +82,17 @@ const firstElement = (start, end) => {
 
 /**
  * shardTiming returns the schedule of one instance. words are its marker's
- * (readShardMarker); queue(byNews) asks for a request through the ordinary fetch,
- * quiet(byNews) for one that leaves navigation's prefetched pages (a load, a poll);
+ * (readShardMarker); queue(cause) asks for a request through the ordinary fetch,
+ * quiet(cause) for one that leaves navigation's prefetched pages (a load, a poll),
+ * cause being stale.js's;
  * wait(on) marks the instance pending while a change waits; idle()
  * reports whether no request is queued or under way. It gives back:
  * changed(), a signal argument changed; now(), a refresh; bound(), at the end
  * of binding; ended(ok, status, poll), the instance's latest request ended,
  * with its answer's status (0 for none) and X-Templstack-Poll (null for
- * none); pushed(done, again, byNews), a frame of a live shard, done called when the
+ * none); pushed(done, again, cause), a frame of a live shard, done called when the
  * request it caused ended or its answer is held (at once when it caused
- * none), again when one more is to follow the request under way; held(), the
+ * none), again(cause) when one more is to follow the request under way; held(), the
  * answer of the request under way waits (shardHold.js). label names the
  * instance in reports; underWay() reports a request under way and none
  * queued; resting() reports that the request under way waits to be sent
@@ -126,6 +128,8 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
    * poll waits for its end and a frame is followed once after it.
    */
   let owed = false;
+  let waitCause = news; // of all the wait's request carries
+  const joinWait = (cause) => (waitCause &= cause);
   /**
    * inFlight reports a request under way that is not waiting to be sent
    * again: its end schedules the next poll and sends a frame's follow-up.
@@ -135,10 +139,7 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
    * sendNow asks for a request that leaves after the frames that asked for
    * one more: it carries them.
    */
-  const sendNow = () => {
-    pushAfter = null;
-    queue();
-  };
+  const sendNow = (cause) => queue(takeAfter(cause));
   /**
    * sendWaiting sends a debounced wait's request, and the instance stays
    * pending throughout.
@@ -146,7 +147,7 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
   const sendWaiting = () => {
     clearTimeout(debounceTimer);
     debounceTimer = null;
-    sendNow();
+    sendNow(waitCause);
     wait(false);
   };
   /**
@@ -198,7 +199,10 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
   const ask = () => {
     if (debounceTimer === null) {
       if (idle()) quiet();
-    } else if (idle() || resting()) owed = true;
+    } else if (idle() || resting()) {
+      owed = true;
+      joinWait(led);
+    }
   };
   const poll = () => {
     pollTimer = null;
@@ -228,6 +232,17 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
    */
   let pushDone = null;
   let pushAfter = null;
+  let afterCause = news; // of pushAfter
+  /**
+   * takeAfter returns the cause of a request of cause that takes the place of
+   * the one more the frames asked for.
+   */
+  const takeAfter = (cause) => {
+    const both = cause & afterCause;
+    pushAfter = null;
+    afterCause = news;
+    return both;
+  };
   const endPush = () => {
     const done = pushDone;
     pushDone = null;
@@ -252,7 +267,7 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
   const loadContent = () => {
     stopObserving();
     polling = every !== undefined;
-    quiet(ctx.byNews === true);
+    quiet(ctx.cause ?? led);
   };
 
   /**
@@ -290,6 +305,7 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
       // nothing only when nothing else was folded into its wait: one owed
       // sends the waiting request after all.
       if (covered()) {
+        joinWait(bindingCause(start));
         if (owed) stopWaiting();
         else {
           endWait();
@@ -304,15 +320,19 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
       clearTimeout(debounceTimer);
       if (debounceTimer === null) {
         owed = false;
+        waitCause = news;
         wait(true);
       }
+      joinWait(bindingCause(start));
       debounceTimer = setTimeout(sendWaiting, debounce ?? 0);
     },
     now: () => {
       if (unseen()) return;
       refused = false;
+      const cause = bindingCause(start);
+      joinWait(cause);
       if (debounceTimer !== null) stopWaiting();
-      else sendNow();
+      else sendNow(cause);
     },
     /**
      * ride tells whether the instance sends its request inside a
@@ -335,12 +355,12 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
       }
     },
     held: endPush,
-    pushed: (done, again, byNews) => {
+    pushed: (done, again, cause) => {
       // Nothing seen to render again, or a request queued that carries the
       // latest values: nothing more to send.
       const queued = !idle() && !underWay();
       if (ctx.owner.disposed || unseen() || queued) {
-        if (queued) queue(byNews);
+        if (queued) queue(cause);
         done();
         return;
       }
@@ -348,24 +368,25 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
       // one more follows it, whatever the number of frames (a debounced
       // wait's request that replaces it carries them).
       if (inFlight()) {
-        if (pushAfter === null || !byNews) pushAfter = again; // the page's own cause stands
+        pushAfter = again;
+        afterCause &= cause;
         done();
         return;
       }
       // Else a debounced wait's request carries it, and owes it.
       if (debounceTimer !== null) {
         owed = true;
+        joinWait(cause);
         done();
         return;
       }
       // One that waits to be sent again carries nothing yet: the frame's
       // goes now, in its place, and also covers the one more an earlier
       // frame asked for.
-      pushAfter = null;
       endPush();
       pushDone = done;
       refused = false;
-      quiet(byNews);
+      quiet(takeAfter(cause));
     },
     ended: (ok, status = 0, poll = null) => {
       endPush();
@@ -377,8 +398,7 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
       // Read after endPush: the place it gave back may have gone to this
       // instance, whose request then carries the frames.
       const again = pushAfter;
-      pushAfter = null;
-      again?.();
+      again?.(takeAfter(news));
     },
   };
 };

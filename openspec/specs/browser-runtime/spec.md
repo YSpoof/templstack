@@ -898,12 +898,20 @@ or replaces it.
 - **THEN** the first request is aborted and its function gets no more values
 
 ### Requirement: Stream redirects and pending state
-A stream answered with a redirect SHALL be followed as a call's redirect.
+A stream answered with a redirect SHALL be followed as a call's redirect, but
+for one that another tab's news led to: a restarting stream whose live
+connection the news ended, with no loss, shutdown or hidden page since, or a
+stream an `Effect` starts while such an answer is put in place. Its redirect SHALL NOT be followed and the handler stops
+("What only another tab's news makes a tab ask never navigates it", capability `live-shards`).
 `Pending()` SHALL be `true` while a stream runs.
 
 #### Scenario: Redirect
 - **WHEN** a stream answers 204 with `X-Templstack-Redirect: /login`
 - **THEN** the runtime follows `/login` and the handler stops without a report
+
+#### Scenario: A stream news cut
+- **WHEN** news ended the live connection of a restarting stream and its next request is answered 204 with `X-Templstack-Redirect: /login`
+- **THEN** nothing navigates and the handler stops without a report (`browser/test/stream.attach.test.mjs`: `a stream whose redirect was not followed starts anew by the visitor, and follows then`)
 
 ### Requirement: Handler options at dispatch
 When an event fires, the runtime SHALL first apply the filters of the
@@ -2597,11 +2605,11 @@ it unflagged, as is the first attempt.
 
 #### Scenario: Which attaches are flagged
 - **WHEN** a restarting stream's attach is answered and its connection ends six ways: a `["reconnect"]` after an answer without `X-Templstack-Live`; after one with it, a `["reconnect"]`, then the same with the page hidden during the wait, or while the new connection opens; the page hidden at the end; a lost connection
-- **THEN** only the second case's next attach is flagged (`browser/test/stream.attach.test.mjs`: `an attach is marked as caused by news only after one that told of a session change`)
+- **THEN** only the second case's next attach is flagged (`browser/test/stream.attach.test.mjs`: `an attach is mute (its answer is no news of a session change) only after one that told of a change`)
 
 #### Scenario: The flag is of one attach
 - **WHEN** the flagged attach is answered without `X-Templstack-Live` and a `["reconnect"]` ends it
-- **THEN** the attach after it is not flagged (`stream.attach.test.mjs`: `an attach is marked as caused by news only after one that told of a session change`)
+- **THEN** the attach after it is not flagged (`stream.attach.test.mjs`: `an attach is mute (its answer is no news of a session change) only after one that told of a change`)
 
 #### Scenario: An attach that cuts itself off
 - **WHEN** each attach's answer says the session changed, in two tabs
@@ -2611,11 +2619,18 @@ it unflagged, as is the first attempt.
 An attempt SHALL read the stream directly, as before, when the live
 connection is capped (429, 503) or refused, or the attach is answered
 `full`; on `stale` it SHALL make the connection again and attach once more,
-and on a second `stale` read directly.
+and on a second `stale` read directly. When another tab's news
+ended the connection meanwhile, a `stale` or `full` answer SHALL end the
+attempt as that connection's planned end instead: the news makes the
+connection again, and the attempt that follows rides it.
 
 #### Scenario: Full server
 - **WHEN** the live connection is answered 503 and a restarting stream starts
 - **THEN** the stream's request carries no attach header and its values arrive in its own answer
+
+#### Scenario: Stale or full after news
+- **WHEN** news ended the connection of an attach that is then answered `stale` or `full`
+- **THEN** the stream makes no connection of its own and attaches again on the one the news made (`browser/test/stream.attach.test.mjs`: `an attach that news left without its connection is not followed, whatever its own answer`)
 
 ### Requirement: Kept style through the style object
 When a shard answer changes the `style` attribute of a kept element with a

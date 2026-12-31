@@ -6,10 +6,14 @@
 // the random part of a wait is 0.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
+import * as $ from "../expr.js";
+import { renewLive } from "../live.js";
+import { serverAnswered } from "../stale.js";
 import { captureErrors, start } from "./testStart.mjs";
 import { h, makeDocument, on, withWindow } from "./fakeDom.mjs";
 import { streamFetch } from "./fakeStream.mjs";
 import { connId, flush, line, openFrame, tick, withClock } from "./liveFake.mjs";
+import { answer as sessionAnswer } from "./sessionNewsFake.mjs";
 
 // The translated form of
 // `feed.Each(q.Get(), func(r string) { rows.Set(rows.Get() + "|" + r) }); done.Set(true)`.
@@ -37,7 +41,7 @@ const page = (t, entries = [["feed", "latest", "restart"]], { visible = true } =
   const buttons = entries.map((entry) => h("button", { ...on("click", "c.0", [[0, "t", "a"], [1, "t", ""], [2, "b", false], entry]) }));
   const html = h("html", {}, h("body", {}, ...buttons));
   const doc = makeDocument(html);
-  withWindow(doc);
+  const view = withWindow(doc);
   doc.visibilityState = visible ? "visible" : "hidden";
   const events = [];
   doc.addEventListener("templstack:error", (e) => events.push(e.detail));
@@ -50,6 +54,7 @@ const page = (t, entries = [["feed", "latest", "restart"]], { visible = true } =
     detaches,
     owner,
     doc,
+    view,
     rows: owner.signals.get("1"),
     click: (n = 0) => buttons[n].dispatch("click"),
   };
@@ -132,11 +137,11 @@ test("a planned end of the connection restarts the stream quietly", async (t) =>
   assert.deepEqual(p.errors, []);
 });
 
-// Requirement: an attach is caused by news (stale.js askedByNews) only when
+// Requirement: an attach is caused by news (byNews of its init, stale.js) only when
 // the attach before it answered that the session changed and a reconnect
 // ended it, and the page stayed shown since: the stream's own loop. A
 // reconnect alone is the server's too, at the connection's age.
-test("an attach is marked as caused by news only after one that told of a session change", async (t) => {
+test("an attach is mute (its answer is no news of a session change) only after one that told of a change", async (t) => {
   withClock(t);
   const changed = { "X-Templstack-Attach": "attached", "X-Templstack-Live": "reconnect" };
   const reconnect = (p) => p.live.at(-1).send(line(["reconnect"]));
@@ -187,6 +192,160 @@ test("an attach is marked as caused by news only after one that told of a sessio
     }
     p.owner.dispose();
   }
+});
+
+// Requirement: an attach, or a direct read, after another tab's news cut the
+// live connection navigates nothing: its redirect ends the stream where it is,
+// as one followed does, until the visitor starts it anew. Any other restart
+// follows.
+test("a stream's redirect is followed after any end but another tab's news", async (t) => {
+  withClock(t);
+  const went = [];
+  $.navigateWith({ go: async (to) => went.push(to), back: () => {} });
+  t.after(() => $.navigateWith(null));
+  const toLogin = (request) => request.respond(204, "", { "X-Templstack-Redirect": "/login" });
+  const send = (...frame) => (p) => p.live.at(-1).send(line(frame));
+  const told = { "X-Templstack-Attach": "attached", "X-Templstack-Live": "reconnect" };
+  const refused = (p) => p.live.at(-1).respond(403, "text/plain");
+  const cases = [
+    ["another tab's news", (p) => renewLive(p.doc), opens, []],
+    ["another tab's news, the connection refused", (p) => renewLive(p.doc), refused, []],
+    ["the server's reconnect", send("reconnect"), opens, ["/login"]],
+    ["a change its own attach told of", send("reconnect"), opens, ["/login"], told],
+    ["this tab's own session change", (p) => serverAnswered(p.view, sessionAnswer()), opens, ["/login"]],
+    ["another tab's news, then the page hidden and shown", async (p) => (renewLive(p.doc), await flush(), await setVisibility(p, "hidden"), setVisibility(p, "visible")), opens, ["/login"]],
+    ["a shutdown", send("shutdown"), opens, ["/login"]],
+    ["a loss", (p) => p.live.at(-1).failRead(new TypeError("network")), opens, ["/login"]],
+    ["a page hidden and shown", async (p) => (await setVisibility(p, "hidden"), setVisibility(p, "visible")), opens, ["/login"]],
+    ["its own end", send("end", 1), null, ["/login"]],
+    ["its own failure", send("fail", 1), null, ["/login"]],
+  ];
+  for (const [name, end, next, want, headers] of cases) {
+    const p = page(t);
+    p.click();
+    await flush();
+    await opens(p);
+    attached(p.streams[0], headers);
+    await flush();
+    await end(p);
+    await flush();
+    for (let i = 0; i < 20 && p.streams.length < 2; i++) {
+      const last = p.live.at(-1);
+      if (next !== null && !last.aborted && p.live.length > 1 && !last.answered) {
+        last.answered = true;
+        await next(p);
+        await flush();
+      }
+      await tick(500);
+    }
+    // A try that fails on the way is no other cause.
+    p.streams[1].respond(500, "text/plain");
+    await flush();
+    await tick(30_000);
+    assert.equal(p.streams[2].init.unled === true, want.length === 0, name);
+    toLogin(p.streams[2]);
+    await flush();
+    await tick(60_000);
+    assert.deepEqual([went, p.streams.length], [want, 3], name);
+    went.length = 0;
+    p.owner.dispose();
+  }
+});
+
+// The attach is still held, no value sent yet, as the news cuts the
+// connection: the server answers it stale, or with a failure.
+test("an attach that news left without its connection is not followed, whatever its own answer", async (t) => {
+  withClock(t);
+  const went = [];
+  $.navigateWith({ go: async (to) => went.push(to), back: () => {} });
+  t.after(() => $.navigateWith(null));
+  const answers = {
+    stale: (r) => r.respond(409, "text/plain", { "X-Templstack-Attach": "stale" }),
+    full: (r) => r.respond(409, "text/plain", { "X-Templstack-Attach": "full" }),
+    failed: (r) => r.respond(500, "text/plain"),
+    "no answer": (r) => r.fail(),
+  };
+  for (const [name, own, cut, want] of Object.entries(answers).flatMap(([name, own]) => [[name, own, (p) => renewLive(p.doc), []], [name, own, (p) => p.live.at(-1).send(line(["reconnect"])), ["/login"]]])) {
+    const p = page(t);
+    p.click();
+    await flush();
+    await opens(p);
+    cut(p);
+    await flush();
+    const made = p.live.length;
+    own(p.streams[0]);
+    await flush();
+    if (want.length === 0) assert.equal(p.live.length, made, `${name}: news makes the connection again itself`);
+    await opens(p);
+    await tick(1000);
+    p.streams[1].respond(204, "", { "X-Templstack-Redirect": "/login" });
+    await flush();
+    assert.deepEqual(went.splice(0), want, `${name}, ${want.length === 0 ? "news" : "the server's reconnect"}`);
+    p.owner.dispose();
+  }
+});
+
+// The stream waits to attach again as the page loses the connection, as it
+// would have without the news: a server restart leads it to the login.
+test("a stream that news cut is followed once the connection was lost meanwhile", async (t) => {
+  withClock(t);
+  const went = [];
+  $.navigateWith({ go: async (to) => went.push(to), back: () => {} });
+  t.after(() => $.navigateWith(null));
+  const again = async (p) => {
+    const made = p.live.length;
+    for (let i = 0; i < 20 && p.live.length === made; i++) await tick(500);
+    await opens(p);
+  };
+  const meanwhiles = {
+    "the connection opens": [opens, []],
+    "the attempt fails": [async (p) => (p.live.at(-1).fail(), await flush(), await again(p)), ["/login"]],
+    "the open one is cut": [async (p) => (await opens(p), p.live.at(-1).failRead(new TypeError("network")), await flush(), await again(p)), ["/login"]],
+    "the open one ends with the server": [async (p) => (await opens(p), p.live.at(-1).send(line(["shutdown"])), await flush(), await tick(0), await opens(p)), ["/login"]],
+    "the server is full": [async (p) => (p.live.at(-1).respond(503, "text/plain"), await flush()), []],
+  };
+  for (const [name, [meanwhile, want]] of Object.entries(meanwhiles)) {
+    const p = page(t);
+    p.click();
+    await flush();
+    await opens(p);
+    attached(p.streams[0]);
+    await flush();
+    renewLive(p.doc);
+    await flush();
+    await meanwhile(p);
+    for (let i = 0; i < 10 && p.streams.length < 2; i++) await tick(500);
+    p.streams[1].respond(204, "", { "X-Templstack-Redirect": "/login" });
+    await flush();
+    assert.deepEqual(went.splice(0), want, name);
+    p.owner.dispose();
+  }
+});
+
+test("a stream whose redirect was not followed starts anew by the visitor, and follows then", async (t) => {
+  withClock(t);
+  const went = [];
+  $.navigateWith({ go: async (to) => went.push(to), back: () => {} });
+  t.after(() => $.navigateWith(null));
+  const toLogin = (request) => request.respond(204, "", { "X-Templstack-Redirect": "/login" });
+  const p = page(t);
+  p.click();
+  await flush();
+  await opens(p);
+  attached(p.streams[0]);
+  await flush();
+  renewLive(p.doc);
+  await flush();
+  await opens(p);
+  await tick(1000);
+  toLogin(p.streams[1]);
+  await flush();
+  assert.deepEqual([went, p.events, p.errors], [[], [], []]);
+  p.click();
+  await flush();
+  toLogin(p.streams[2]);
+  await flush();
+  assert.deepEqual(went, ["/login"]);
 });
 
 // A lost connection fails the attempt as a cut stream: templstack:error

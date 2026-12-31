@@ -24,6 +24,7 @@ import { get } from "./dom.js";
 import { count, frameRequests, generation, liveLimits, knownGenerations } from "./liveFrames.js";
 import { liveConnection } from "./liveConnection.js";
 import { keepaliveTake, post } from "./procedure.js";
+import { bindingCause, led, news, retold, unled } from "./stale.js";
 import { shardState } from "./wire.js";
 
 /**
@@ -47,17 +48,18 @@ const registries = new WeakMap(); // document -> registry
 /**
  * joinLive adds a live instance of shard name, whose marker carried
  * generation gen, to the registry of its document, until ctx's owner is
- * released. pushed(done, again, byNews) renders it again for a frame and calls done
+ * released. pushed(done, again, cause) renders it again for a frame and calls done
  * when the request it caused ended or its answer is held (at once when it
- * sent none: its request is under way, and again() asks once more as that
- * ends). It returns the
+ * sent none: its request is under way, and again(cause) asks once more as
+ * that ends). It returns the
  * instance, { gen, failed }: gen the generation it holds, which a refresh
  * frame and a page swap (region.js) set; failed() the text its last request
- * failed with (what Failed() reads), "" for none.
+ * failed with (what Failed() reads), "" for none, failedBy() its cause
+ * (wire.js shardState).
  */
 export const joinLive = (ctx, start, name, gen, pushed) => {
   const state = shardState(name, ctx); // what the shard's Failed() reads
-  const instance = { start, name, gen, pushed, failed: () => state.failed() };
+  const instance = { start, name, gen, pushed, failed: () => state.failed(), failedBy: state.failedBy };
   registryOf(start)?.join(ctx, instance);
   return instance;
 };
@@ -93,25 +95,6 @@ export const joinLiveEvent = (ctx, el, name) => registryOf(el)?.listen(ctx, name
  * old session's. A page without live parts does nothing.
  */
 export const renewLive = (doc) => registries.get(doc)?.renew();
-
-/**
- * bindingNews runs bind, which puts an answer to a request byNews (stale.js
- * askedByNews) in place in node's document, or in node, a document: what the
- * live parts it brings ask to reach the current generation is by news too,
- * and so is what its bindings ask for (bindsNews).
- */
-export const bindingNews = (node, bind) => {
-  const registry = registries.get(documentOf(node));
-  if (registry === undefined) bind();
-  else registry.bindingNews(bind);
-};
-
-/**
- * bindsNews reports whether such an answer is being put in place in node's
- * document, the update its values cause included: a resource read first now
- * (resource.js get) is asked for by news.
- */
-export const bindsNews = (node) => registries.get(documentOf(node))?.bindsNews() ?? false;
 
 /**
  * liveStreams returns the live connection of doc for the restarting
@@ -153,13 +136,18 @@ const liveRegistry = (doc) => {
   let lingering = null; // the timer that keeps it after the last one
   const waiters = new Set(); // streams waiting for an open connection
 
+  let losses = 0; // ends of the connection, or of an attempt, that came without another tab's news
+
   /**
-   * cut ends every attached stream of the connection with cause.
+   * cut ends every attached stream of the connection with cause, and with
+   * stands(), whether no loss came since.
    */
   const cut = (cause) => {
+    if (cause === "lost" || cause === "shutdown" || cause === "hidden") losses++;
+    const at = losses;
     const ended = [...routes.values()];
     routes.clear();
-    for (const route of ended) route.ended(cause);
+    for (const route of ended) route.ended(cause, () => losses === at);
   };
 
   /**
@@ -223,18 +211,18 @@ const liveRegistry = (doc) => {
     catching.clear();
     for (const [member, gens] of due) {
       const known = gens.of(member.name);
-      if (connection.connected() && known !== undefined && known !== member.gen && (instances.has(member) || resources.has(member))) push(member, brought.has(member));
+      if (connection.connected() && known !== undefined && known !== member.gen && (instances.has(member) || resources.has(member))) push(member, brought.get(member) ?? led);
     }
   };
-  // The members the content of an answer byNews brought (bindingNews): their
-  // catch up is by news, and so is the first frame of their name, until a
-  // ping: a connection made meanwhile frames another generation at once.
-  let binding = false;
-  let updating = 0; // the answers byNews whose update is not over
-  const brought = new Set();
+  // The members an answer to a request that was not led brought (stale.js
+  // bindingBy), with its cause: that of their catch up too, and of the first
+  // frame of their name, until a ping: a connection made meanwhile frames
+  // another generation at once.
+  const brought = new Map();
   const note = (member) => {
-    if (binding) brought.add(member);
-    else brought.delete(member);
+    const cause = bindingCause(doc);
+    if (cause === led) brought.delete(member);
+    else brought.set(member, cause);
   };
 
   /**
@@ -328,7 +316,7 @@ const liveRegistry = (doc) => {
       connection.decide();
       return promise;
     },
-    remake: () => connection.remake(),
+    remake: () => connection.remake({ stale: true }),
   };
 
   /**
@@ -353,22 +341,27 @@ const liveRegistry = (doc) => {
    */
   const deliver = (mine, line) => {
     const [kind, name, field, ...rest] = Array.isArray(line) ? line : [];
-    if (kind === "ping") brought.clear();
+    if (kind === "ping") for (const firsts of [brought, mine.firsts]) firsts.clear();
     const [kept, of, gens] = kind === "refresh" ? [mine.kept, instances, current.shards] : [mine.resources, resources.keys(), current.resources];
     // A generation starts at 1: 0 is how a page lists a name it holds none
     // of, and a frame of it would pass for the one such a page holds.
     if ((kind === "refresh" || kind === "resource") && rest.length === 0 && kept.has(name) && Number.isSafeInteger(field) && field >= 1) {
-      const byNews = gens.renewing(name);
+      const renewing = gens.renewing(name);
       gens.framed(name, field);
       for (const member of of) {
         // A member that holds the generation already, its last request a
         // success (an answer ahead of its frame brought it), has nothing to
         // ask; but after news, whose session it was brought for is unknown.
         if (member.name !== name) continue;
-        const told = brought.delete(member) || byNews;
-        if (member.gen === field && !member.failed() && !byNews) continue;
+        const answers = mine.due(member) || (mine.moves && member.gen !== field) ? retold : news;
+        const first = mine.firsts.delete(member);
+        // The same generation asks for the failure alone.
+        const failedBy = member.gen === field ? member.failedBy() : led;
+        const cause = renewing ? answers : (brought.get(member) ?? (first ? unled : failedBy & unled));
+        brought.delete(member);
+        if (member.gen === field && !member.failed() && !renewing) continue;
         member.gen = field;
-        push(member, told);
+        push(member, cause);
       }
       return true;
     }
@@ -394,24 +387,12 @@ const liveRegistry = (doc) => {
     connection.use(ctx);
     ctx.owner.onDispose(() => {
       leave();
-      connection.decide(!binding);
+      connection.decide(bindingCause(doc));
     });
-    connection.decide(!binding);
+    connection.decide(bindingCause(doc));
   };
   return {
     streams,
-    bindingNews: (bind) => {
-      binding = true;
-      updating++;
-      try {
-        bind();
-      } finally {
-        binding = false;
-        // The update bind caused was queued before this (reactive.js flush).
-        queueMicrotask(() => updating--);
-      }
-    },
-    bindsNews: () => updating > 0,
     /**
      * renew is renewLive: the names are listed with 0, which the server
      * frames.

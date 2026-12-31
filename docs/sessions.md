@@ -253,6 +253,36 @@ shard request is sent and answered, when another tab tells of a sign-in or a
 sign-out (`docs/liveshards.md`, Audiences), and when the tab is shown again
 (`docs/navigation.md`).
 
+### What navigates a tab nobody touched
+
+A guard answers an anonymous request with a redirect to the login. When the
+visitor signs out in one tab, the live parts of the others ask again
+(`docs/liveshards.md`, Audiences) and get that answer. What another tab's
+session change makes a tab ask never navigates it: content and `Failed()` stay
+until the visitor acts, whose own request follows the redirect. Not followed:
+
+- an ask of a live shard or resource that only that news caused, and the
+  attach of a stream with `ui.Restart` whose live connection the news ended;
+- the first frame of a part, moved or not, on the connection made again for
+  the news, until its first ping, and all that opening one again asks that was
+  refused before the news;
+- what follows from those: a connection made again because such an answer
+  changed the session, and a part asked again because such an ask failed;
+- what is asked for while such an answer is put in place: a deferred or lazy
+  shard or a resource in its content, and what an `Effect` its values run
+  calls, starts or refreshes, or the shard whose argument it sets.
+
+Everything else a tab asks is followed, also in a tab nobody touches:
+
+- a part's own poll (`ui.Every`) or planned restart, and any other frame the
+  server sends for the part (`ui.Invalidate`);
+- any other ask or attach after a lost live connection (also lost after the
+  news), the server's own reconnect or this tab's own session change: so a
+  server restart or a same-process sign-out can still lead a tab to the login;
+- what a later trigger or later code asks, which cannot be attributed:
+  `on.Visible`, an interval, a timer, an `Effect` after its first `await`;
+- the page itself, fetched again for a procedure's `cx.RefreshPage`.
+
 ### Guards belong in middleware
 
 A guard written in a layout (`ui.Redirect`, `ui.Fail`) covers the pages it

@@ -6,6 +6,7 @@
 import { isShardName } from "./policy.js";
 import { followLive, forget, liveRefresh, maxSets, refresh, resourceStamp, settleAll, wanted } from "./resource.js";
 import { outcomeOf } from "./resourceAnswer.js";
+import { bindingCause, news } from "./stale.js";
 
 /**
  * resourceHeader names the resources a procedure's or form's answer
@@ -112,7 +113,7 @@ export const refreshResources = (ctx, names, rides = [], items = [], live = []) 
     if (gen !== undefined && state.live?.held === true) {
       // The frame held was of this generation; news asks whatever it is, as
       // the mutation may have read under the old session.
-      if (gen === state.gen && !state.live.byNews) Object.assign(state.live, { held: false, own: false });
+      if (gen === state.gen && !state.live.byNews) Object.assign(state.live, { held: false, cause: news });
     } else if (gen !== undefined) state.gen = gen;
     settleAll(state, list);
     for (const [entry] of list) skip.add(entry);
@@ -135,13 +136,13 @@ export const refreshResources = (ctx, names, rides = [], items = [], live = []) 
     // requests of a name at once.
     if (state.live?.sent != null) {
       followLive(state.live, asked);
-      state.live.own = true;
+      state.live.cause &= bindingCause(state.cache.root);
     } else {
-      if (held) Object.assign(state.live, { byNews: false, own: false });
+      if (held) Object.assign(state.live, { byNews: false, cause: news });
       refresh(state, asked);
     }
   }
-  for (const state of riding) if (takeHeld(state)) liveRefresh(state, () => {}, new Set(), !state.live.own);
+  for (const state of riding) if (takeHeld(state)) liveRefresh(state, () => {}, new Set(), state.live.cause);
 };
 
 /**

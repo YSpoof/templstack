@@ -449,6 +449,7 @@
       "liveFrames.js",
       "liveConnection.js",
       "procedure.js",
+      "stale.js",
       "wire.js"
     ],
     "dynamic": []
@@ -921,6 +922,7 @@
       "resourceAnswer.js",
       "shardMarker.js",
       "signalTable.js",
+      "stale.js",
       "wireValues.js"
     ],
     "dynamic": []
@@ -938,7 +940,8 @@
     "static": [
       "policy.js",
       "resource.js",
-      "resourceAnswer.js"
+      "resourceAnswer.js",
+      "stale.js"
     ],
     "dynamic": []
   },
@@ -1018,7 +1021,8 @@
   "shardRefresh.js": {
     "static": [
       "policy.js",
-      "shardDigest.js"
+      "shardDigest.js",
+      "stale.js"
     ],
     "dynamic": []
   },
@@ -1060,7 +1064,8 @@
   "shardTiming.js": {
     "static": [
       "dom.js",
-      "liveRetry.js"
+      "liveRetry.js",
+      "stale.js"
     ],
     "dynamic": []
   },
@@ -1110,7 +1115,8 @@
   "streamRestart.js": {
     "static": [
       "dom.js",
-      "liveRetry.js"
+      "liveRetry.js",
+      "stale.js"
     ],
     "dynamic": []
   },
@@ -1229,6 +1235,7 @@
       "reactiveReads.js",
       "refs.js",
       "shardRefresh.js",
+      "stale.js",
       "urlState.js",
       "storageState.js",
       "signalTable.js",

@@ -32,8 +32,12 @@ if [ -z "${GO_ONLY:-}" ]; then
 fi
 
 # Compiling may need more memory than running, so it gets its own cap.
-# `go test -run '^$'` builds every test binary and runs no test.
-CAP_MEM=4G CAP_TIMEOUT=600 scripts/capped.sh nice -n 3 sh -c \
+# `go test -run '^$'` builds every test binary and runs no test. Ten minutes
+# do on a warm build cache; a caller that allows more (the release check on a
+# busy machine with a cold cache) gets what it allows.
+build_timeout=600
+[ "${CAP_TIMEOUT:-0}" -gt "$build_timeout" ] && build_timeout=$CAP_TIMEOUT
+CAP_MEM=4G CAP_TIMEOUT=$build_timeout scripts/capped.sh nice -n 3 sh -c \
 	'go vet -p 4 $PKGS && go test -p 4 -run "^$" $PKGS >/dev/null'
 
 # The command's tests build and run small programs through the development

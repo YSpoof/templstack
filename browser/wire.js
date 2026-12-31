@@ -9,6 +9,7 @@ import { bookkeeping, computed, effect, signal, untracked } from "./reactive.js"
 import { readsAny, readsRuntimeState, readsUnrendered, runtimeState } from "./reactiveReads.js";
 import { decodeRef } from "./refs.js";
 import { refreshShards } from "./shardRefresh.js";
+import { led, news } from "./stale.js";
 import { bindSignal, followsAddress } from "./urlState.js";
 import { bindStorage, storageKinds, storedOf } from "./storageState.js";
 import { isIdentity, isReference, reportSkipped, tableEntry } from "./signalTable.js";
@@ -320,7 +321,9 @@ const decodeReactive = (entry, ctx, scope, declared) => {
  * decision 6 of add-pending-state): pending() is true while at least one
  * instance is busy, failed() holds the text of the last request that ended
  * in failure. An instance reports with busy(on), which counts it once while
- * it is busy, and ended(text), "" for a success. Like a procedure's, the
+ * it is busy, and ended(text, cause), "" for a success, of a request of cause
+ * (stale.js); failedBy() is that of the failures since the last success, news
+ * for none. Like a procedure's, the
  * state is the runtime's bookkeeping, not a read of the effect that writes
  * it.
  */
@@ -330,11 +333,16 @@ export const shardState = (name, ctx) => {
   const busy = runtimeState(signal(0)); // instances with a request queued or under way
   const failed = runtimeState(signal(""));
   const pending = computed(() => busy.get() > 0, `shard ${name}`);
+  let by = news;
   const state = {
     pending: () => pending.get(),
     failed: () => failed.get(),
     busy: (on) => bookkeeping(() => busy.set(busy.get() + (on ? 1 : -1))),
-    ended: (text) => bookkeeping(() => failed.set(text)),
+    failedBy: () => by,
+    ended: (text, cause = led) => {
+      by = text === "" ? news : by & cause;
+      bookkeeping(() => failed.set(text));
+    },
   };
   ctx.shards.set(name, state);
   return state;

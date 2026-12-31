@@ -3,9 +3,9 @@
 // tabs must go quiet all the same. Each test counts the news on the channel.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bindingNews, joinLive } from "../live.js";
+import { joinLive } from "../live.js";
 import { createOwner } from "../reactive.js";
-import { serverAnswered } from "../stale.js";
+import { bindingBy, news, serverAnswered } from "../stale.js";
 import { comment, h } from "./fakeDom.mjs";
 import { fakeBrowser } from "./fakeTabs.mjs";
 import { flush, shard, withClock } from "./liveFake.mjs";
@@ -115,11 +115,12 @@ test("an update of the live names that the page's own change shares with news is
     update.respond(204, "");
     live.at(-1).send(`${JSON.stringify(["names", Object.keys(update.body.shards), [], 30_000, update.body.token])}\n`);
     await flush();
+    assert.equal(update.init.unled === true, update.init.byNews === true);
     return update.init.byNews === true;
   };
   assert.equal(await byNews(() => join("tool.own")), false);
-  assert.equal(await byNews(() => bindingNews(doc, () => join("tool.told"))), true);
-  assert.equal(await byNews(() => bindingNews(doc, () => join("tool.told2")), () => join("tool.own2")), false);
+  assert.equal(await byNews(() => bindingBy(doc, news, () => join("tool.told"))), true);
+  assert.equal(await byNews(() => join("tool.own2"), () => bindingBy(doc, news, () => join("tool.told2"))), false);
   ctx.owner.dispose();
 });
 

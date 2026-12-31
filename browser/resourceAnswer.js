@@ -5,7 +5,7 @@
 
 import { failure, post, redirectOf } from "./procedure.js";
 import { reread } from "./shardTiming.js";
-import { askedByNews, refusalText } from "./stale.js";
+import { askedBy, refusalText } from "./stale.js";
 import { check, decodeTyped } from "./wireValues.js";
 
 const resourcePath = "/_templstack/resource/";
@@ -23,10 +23,10 @@ export const failed = (name, short, status, cause) => failure(name, short, short
  * timeout, once timer (policy.js limitTimer, which aborts signal) fired
  * before the answer was read whole. One that got no answer is sent again
  * while wanted(), a set of it still the latest of its entry and read
- * (reread). byNews: another tab's news caused it (stale.js askedByNews).
+ * (reread). cause is stale.js's.
  */
-export const answer = async (cache, name, sets, signal, wanted, timer, byNews) => {
-  const fetch = byNews ? askedByNews(cache.fetch) : cache.fetch;
+export const answer = async (cache, name, sets, signal, wanted, timer, cause) => {
+  const fetch = askedBy(cache.fetch, cause);
   const all = (error) => ({ items: sets.map(() => ({ error })) });
   // A timeout reports no status: the answer did not arrive whole.
   const lapsed = (short, status, error) => all(timer.fired() ? failed(name, "timeout", 0, error) : failed(name, short, status, error));

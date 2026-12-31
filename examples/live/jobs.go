@@ -52,6 +52,10 @@ func run(abort chan struct{}, step time.Duration) {
 		case <-time.After(step):
 		}
 		job.Lock()
+		if job.abort != abort || !job.running { // aborted since the wait ended
+			job.Unlock()
+			return
+		}
 		job.progress += 5
 		done := job.progress >= 100
 		job.running = !done

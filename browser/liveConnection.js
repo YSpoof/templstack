@@ -10,7 +10,7 @@ import { keyOf, liveLimits } from "./liveFrames.js";
 import { sendNames, takeNames } from "./liveNames.js";
 import { askAgain, backoff, boundLimits, cappedWait, connIdForm, earlyGap, lasting, lostFirst, namesWait, refusals, retryAfter, shutdownSpread, silence } from "./liveRetry.js";
 import { post } from "./procedure.js";
-import { askedByNews, livePath, onServerAnswer, sessionChanged } from "./stale.js";
+import { askedBy, follows, led, livePath, news, onServerAnswer, retold, sessionChanged, unled } from "./stale.js";
 import { streamLimits } from "./stream.js";
 
 /**
@@ -26,14 +26,15 @@ const utf8 = new TextEncoder();
  * liveConnection makes the connection of doc, whose window is view (null
  * for none). hub is the registry's side: names() and bodyOf(listed, all) the
  * names to list and the request body that lists them, members() and
- * push(member, byNews) the live members and their request, deliver(mine, line) the
- * frame of a member's name or of a stream (true when it was one),
- * cut(cause) the end of the attached streams, attachable(mine, { isCurrent, send }) what a
+ * push(member, cause) the live members and their request (stale.js),
+ * deliver(mine, line) the frame of a member's name or of a stream (true when it was one),
+ * cut(cause) the end of the attached streams ("news" when another tab's news
+ * ended an open connection), attachable(mine, { isCurrent, send }) what a
  * stream uses of the open connection mine, wanted() whether attached
- * streams want a connection, and settle(value) the answer to the streams
+ * streams want a connection, settle(value) the answer to the streams
  * waiting for one, and reportDrops(mine, listed) the names a development
- * page listed that the connection left out. It returns decide(own),
- * the decision after the names changed, own when news did not; connected(), whether a connection is
+ * page listed that the connection left out. It returns decide(cause), the
+ * decision after cause changed the names; connected(), whether a connection is
  * held; use(ctx), what a joining owner brings; remake(); and open(),
  * waiting() and lend(send) for the streams.
  */
@@ -41,7 +42,7 @@ export const liveConnection = (doc, view, hub) => {
   const root = get(doc, "documentElement");
   let fetch = null;
   let dev = false;
-  let conn = null; // { controller, key, kept, resources, events, id, pending: the { key, listed } of an update under way, or null }
+  let conn = null; // { controller, key, kept, resources, events, id, due, moves, firsts (madeFor), pending: the { key, listed } of an update under way, or null }
   let retry = null; // the timer of the next attempt
   let retryCause = null; // the cause of the end it follows
   let calm = null; // the timer of the second after an early attempt
@@ -54,8 +55,14 @@ export const liveConnection = (doc, view, hub) => {
   let reached = false; // the last attempt got an HTTP answer
   let warned = false; // a warning was written since the last open
   let remade = false; // the session changed since the last open (remake)
+  let own = false; // an answer here said so, or an attach was stale, and no attempt for news under way
   let renewed = false; // another tab said so: every member is to ask again
   let echoed = false; // the connection was made again for an answer to a request byNews
+  // Whether the attempts until the next open one exist only for another tab's
+  // news: it cut an open connection, or revived the refused one of the names of
+  // this key. An attempt it found under way or waited for is the page's own.
+  let cutByNews = false;
+  let revivedKey = null;
 
   const show = (state) => {
     if (root === null) return;
@@ -72,10 +79,11 @@ export const liveConnection = (doc, view, hub) => {
 
   /**
    * close ends the connection, or the wait for the next attempt, with
-   * cause.
+   * cause; the attached streams with cut.
    */
-  const close = (cause) => {
+  const close = (cause, cut = cause ?? "reconnect") => {
     echoed = false;
+    cutByNews = false;
     clearTimeout(retry);
     const had = conn !== null || retry !== null;
     retry = null;
@@ -83,7 +91,7 @@ export const liveConnection = (doc, view, hub) => {
     conn = null;
     old?.controller.abort();
     if (had) show(cause);
-    hub.cut(cause ?? "reconnect");
+    hub.cut(cut);
   };
 
   /**
@@ -108,18 +116,18 @@ export const liveConnection = (doc, view, hub) => {
    * (a proxy's error or cut), so the backoff stands. Any answer that says
    * the session changed makes the connection again.
    */
-  const answered = (response, ok, byNews) => {
-    if (sessionChanged(response)) remake({ echo: byNews });
+  const answered = (response, ok, byNews, forNews) => {
+    if (sessionChanged(response)) remake({ echo: byNews, forNews });
     if (ok && !reached) hurry();
   };
 
   /**
    * renewAll has the members that were to ask again for another session
-   * (remake) do so on their own: no connection opens soon that would frame
-   * them.
+   * (remake) do so on their own, by news: no connection opens soon that would
+   * frame them, and without the news none would ask.
    */
   const renewAll = () => {
-    if (renewed) for (const member of hub.members()) hub.push(member, true);
+    if (renewed) for (const member of hub.members()) hub.push(member, news);
     renewed = false;
   };
 
@@ -133,33 +141,41 @@ export const liveConnection = (doc, view, hub) => {
    * ask again: that answer may be the one that told. With everyMember,
    * whose generations the registry lists as 0 (live.js renew), the members
    * that get no frame for it (their name not kept, the server full) ask
-   * on their own.
+   * on their own. With stale, for an attach whose connection is gone, an
+   * attempt another tab's news made stays the news'. With forNews, for an
+   * answer to a request that news led to, so is the one it makes.
    */
-  const remake = ({ everyMember = false, echo = false } = {}) => {
+  const remake = ({ everyMember = false, echo = false, stale = false, forNews = everyMember } = {}) => {
     remade ||= !echo;
     renewed ||= everyMember;
+    if (!forNews && !echo) {
+      if (!stale) [cutByNews, revivedKey] = [false, null]; // from here on the attempts are this tab's
+      own ||= !cutByNews && revivedKey === null;
+    }
     const refused = refusedKey !== null;
+    if (refused && forNews) revivedKey = refusedKey;
     refusedKey = null;
     if (conn === null && !refused) {
       if (retry !== null && retryCause === "capped") renewAll();
       return;
     }
-    close("reconnect");
+    const cut = cutByNews || (forNews && conn !== null && conn.id !== null);
+    close("reconnect", forNews ? "news" : "reconnect");
+    cutByNews = cut;
     echoed = echo;
     decide();
   };
 
-  // ownNames is set when a change of the names since they were last sent was
-  // not caused by news (live.js bindingNews): their update is by news only
-  // when none was.
-  let ownNames = false;
+  // namesCause is the cause of all changes of the names since they were last
+  // sent (stale.js bindingBy): their update's.
+  let namesCause = news;
 
   // decide connects when the page should hold a connection and holds none
   // for its names, after the instances or the visibility changed; an open
   // connection changes its names in place (rename).
   let deciding = false;
-  const decide = (own = false) => {
-    ownNames ||= own;
+  const decide = (cause = news) => {
+    namesCause &= cause;
     if (deciding) return;
     deciding = true;
     queueMicrotask(() => {
@@ -181,7 +197,7 @@ export const liveConnection = (doc, view, hub) => {
       if (key === refusedKey) return;
       refusedKey = null;
       if (conn !== null ? conn.key === key : retry !== null) {
-        if (!conn?.pending) ownNames = false; // it holds them, or a new connection will
+        if (!conn?.pending) namesCause = news; // it holds them, or a new connection will
         return;
       }
       if (conn !== null && conn.id !== null) rename(conn, listed, key);
@@ -198,8 +214,8 @@ export const liveConnection = (doc, view, hub) => {
    */
   const rename = async (mine, listed, key) => {
     if (mine.pending !== null) return;
-    const send = ownNames ? fetch : askedByNews(fetch);
-    ownNames = false;
+    const send = askedBy(fetch, namesCause);
+    namesCause = news;
     const status = await sendNames(send, mine, { key, listed }, hub.bodyOf(listed, false), namesWait);
     if (status === 204 || conn !== mine || mine.controller.signal.aborted) return;
     if (status === 412) {
@@ -212,9 +228,10 @@ export const liveConnection = (doc, view, hub) => {
 
   const connect = async (listed, key) => {
     const old = conn;
-    const mine = { controller: new AbortController(), key, kept: new Set(), resources: new Set(), events: new Set(), id: null, pending: null };
+    const mine = { controller: new AbortController(), key, kept: new Set(), resources: new Set(), events: new Set(), id: null, due: () => false, moves: false, firsts: new Set(), pending: null };
     conn = mine;
-    ownNames = false;
+    if (key !== revivedKey) revivedKey = null; // other names connect without news
+    namesCause = news;
     old?.controller.abort();
     if (old !== null) hub.cut("reconnect");
     show("connecting");
@@ -247,6 +264,8 @@ export const liveConnection = (doc, view, hub) => {
    */
   const endForGood = (mine, key) => {
     echoed = false;
+    cutByNews = false;
+    revivedKey = null;
     if (conn === mine) conn = null;
     mine.controller.abort();
     refusedKey = key;
@@ -314,6 +333,23 @@ export const liveConnection = (doc, view, hub) => {
   };
 
   /**
+   * madeFor sets what of the connection mine, which opens, would ask without
+   * another tab's news, and is followed: due(member) whether member would as it
+   * opens, not for a failure of an ask by news; moves whether one would whose generation moved, listed as 0 now
+   * (live.js deliver). One made for the news alone would ask nothing: firsts
+   * are the members whose first frame, until a ping, is the news' too: it
+   * comes at once for another generation.
+   */
+  const madeFor = (mine) => {
+    if (cutByNews || revivedKey !== null) {
+      mine.firsts = new Set(hub.members());
+      return;
+    }
+    const every = own;
+    Object.assign(mine, { moves: true, due: (member) => follows(member.failedBy()) && (every ? member.failed() !== "" : askAgain(member.failed())) });
+  };
+
+  /**
    * open reads the first frame, ["open", [KEPT...], [EVENTS...], BOUND,
    * CONN], and [RESOURCES...] after it when the page listed resources:
    * "refused" when it keeps nothing, else null. Every member that failed
@@ -330,10 +366,11 @@ export const liveConnection = (doc, view, hub) => {
     if (keep(mine, kept, events, named, listed, rest[0])) return "refused";
     show("open");
     const asks = asksAtOpen(mine);
+    madeFor(mine);
     // The change that made the connection again was told already.
-    const byNews = renewed || remade || echoed;
-    [remade, renewed, echoed] = [false, false, false];
-    for (const member of hub.members()) if (asks(member)) hub.push(member, byNews);
+    const told = renewed || remade || echoed ? retold : led;
+    [remade, own, renewed, echoed, cutByNews, revivedKey] = [false, false, false, false, false, null];
+    for (const member of hub.members()) if (asks(member)) hub.push(member, mine.due(member) ? told : told | unled);
     // Every end of a connection aborts it.
     const lasted = setTimeout(() => (lostWaits = 0), lasting);
     mine.controller.signal.addEventListener("abort", () => clearTimeout(lasted));
@@ -445,9 +482,10 @@ export const liveConnection = (doc, view, hub) => {
           afterLoss = false;
           if (!warned) console.warn("templstack: the live connection is lost; the page connects again");
           warned = true;
-          for (const member of hub.members()) hub.push(member);
+          for (const member of hub.members()) hub.push(member, revivedKey === null ? led : news);
         }
         if (!failed) afterLoss = true;
+        cutByNews = false; // the page would have lost the one news cut as well
         // After a shutdown the pages of a restart spread their first
         // attempts; later ones wait as after a loss.
         if (cause === "shutdown") wait = Math.floor(Math.random() * shutdownSpread);
@@ -483,7 +521,7 @@ export const liveConnection = (doc, view, hub) => {
     hurry();
     if (conn === null || conn.id === null) return;
     for (const member of hub.members()) {
-      if (askAgain(member.failed())) hub.push(member);
+      if (askAgain(member.failed())) hub.push(member, member.failedBy() & unled);
     }
   };
   if (view !== null) {

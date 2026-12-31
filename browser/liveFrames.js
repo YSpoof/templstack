@@ -14,16 +14,16 @@ export const liveLimits = { liveNames: 64, liveLineBytes: 4096, liveRequests: 4 
 
 /**
  * frameRequests returns the queue of the requests caused by frames:
- * push(member, byNews) asks for member's request (its pushed(done, again, byNews):
- * done() gives its place back, again() asks for one more; byNews, another
- * tab's news of a session change asked: stale.js askedByNews), unqueue(member) takes it
- * out of those waiting for their turn.
+ * push(member, cause) asks for member's request (its pushed(done, again, cause):
+ * done() gives its place back, again(cause) asks for one more; cause is
+ * stale.js's, that of all pushes it stands for), unqueue(member) takes it out
+ * of those waiting for their turn.
  */
 export const frameRequests = () => {
   // Requests caused by frames: at most liveRequests under way, the others
   // waiting in document order.
   const waiting = [];
-  const told = new Set(); // those of them asked by news alone
+  const causes = new Map(); // of those waiting
   let running = 0;
   // A resource holds no place in the document: it asks first.
   const order = (a, b) => {
@@ -35,7 +35,8 @@ export const frameRequests = () => {
     waiting.sort(order);
     while (running < liveLimits.liveRequests && waiting.length > 0) {
       const instance = waiting.shift();
-      const byNews = told.delete(instance);
+      const cause = causes.get(instance);
+      causes.delete(instance);
       running++;
       let done = false;
       instance.pushed(
@@ -45,17 +46,17 @@ export const frameRequests = () => {
           running--;
           pump();
         },
-        () => push(instance, byNews),
-        byNews,
+        (next) => push(instance, next),
+        cause,
       );
     }
   };
-  const push = (instance, byNews = false) => {
+  const push = (instance, cause) => {
     if (waiting.includes(instance)) {
-      if (!byNews) told.delete(instance);
+      causes.set(instance, causes.get(instance) & cause);
       return;
     }
-    if (byNews) told.add(instance);
+    causes.set(instance, cause);
     waiting.push(instance);
     pump();
   };
@@ -63,7 +64,7 @@ export const frameRequests = () => {
    * unqueue takes member out of the requests waiting for their turn.
    */
   const unqueue = (member) => {
-    told.delete(member);
+    causes.delete(member);
     const at = waiting.indexOf(member);
     if (at >= 0) waiting.splice(at, 1);
   };

@@ -14,7 +14,9 @@ import (
 )
 
 // known starts a test from no job, not stopping, with short steps and
-// grace, and puts it all back at its end.
+// grace, and puts it all back at its end. The grace is longer than the
+// 100 ms between two refresh frames of a shard, so the frame of a stop
+// that has to wait for its turn still comes before the shutdown.
 func known(t *testing.T) {
 	t.Helper()
 	abortAll()
@@ -24,7 +26,7 @@ func known(t *testing.T) {
 	job.progress = 0
 	job.Unlock()
 	oldStep, oldGrace := step, grace
-	step, grace = 20*time.Millisecond, 100*time.Millisecond
+	step, grace = 20*time.Millisecond, 250*time.Millisecond
 	t.Cleanup(func() {
 		abortAll()
 		stopping.Store(false)
@@ -118,6 +120,17 @@ func TestTwoWindows(t *testing.T) {
 	}
 }
 
+// TestAbortedJob: a job aborted between its wait and its step takes the
+// step no more, or it would run again with nothing to run it, and the next
+// abort would close its channel twice.
+func TestAbortedJob(t *testing.T) {
+	known(t)
+	run(make(chan struct{}), 0) // no job runs: abortAll left it so
+	if running, progress := snapshot(); running || progress != 0 {
+		t.Errorf("running %v, progress %d after the abort", running, progress)
+	}
+}
+
 // TestStop: the stop button sends this page to /stopped, the card of
 // every other page redirects there, and after the grace every connection
 // gets ["shutdown"] and the server stops.
@@ -133,13 +146,21 @@ func TestStop(t *testing.T) {
 	if answer := c.Call(stop); answer.Redirect() != "/stopped" {
 		t.Fatalf("stop: %d %v", answer.Status, answer.Header)
 	}
-	if line := next(t, lines); !strings.HasPrefix(line, `["refresh","live.cards",`) {
+	const refresh = `["refresh","live.cards",`
+	line := next(t, lines)
+	if !strings.HasPrefix(line, refresh) {
 		t.Fatalf("frame %s", line)
 	}
 	if answer := c.Refresh(placed); answer.Redirect() != "/stopped" {
 		t.Errorf("the card of another page: %d %q", answer.Status, answer.Body)
 	}
-	if line := next(t, lines); line != `["shutdown"]` {
+	// The first refresh may be the one an earlier test's job was still
+	// owed: a call within 100 ms of a frame gets its own at the end of
+	// them. The one of the stop then follows it.
+	for strings.HasPrefix(line, refresh) {
+		line = next(t, lines)
+	}
+	if line != `["shutdown"]` {
 		t.Errorf("frame %s", line)
 	}
 	if elapsed := time.Since(started); elapsed < grace {

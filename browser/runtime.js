@@ -26,8 +26,8 @@ import { staticKept } from "./keep.js";
 import { parseHtml, shardArgument } from "./shardRequest.js";
 import { joinShard } from "./shardRefresh.js";
 import { shardSend } from "./shardSend.js";
-import { bindingNews, joinLive, renewLive } from "./live.js";
-import { reloadForGone, staleFetch } from "./stale.js";
+import { joinLive, renewLive } from "./live.js";
+import { bindingBy, led, reloadForGone, staleFetch } from "./stale.js";
 import { openSessionNews } from "./sessionNews.js";
 import { uploadFetch } from "./upload.js";
 import { createOwner } from "./reactive.js";
@@ -153,19 +153,19 @@ const bindShard = (start, spec, ctx) => {
    * request carried, which decide whose value wins for the scope's signals.
    * token is the one of the response's own render, from its X-Templstack-Token
    * header; null when there is none or it is empty. stamp is resourceStamp
-   * when the request was sent (resource.js); byNews, that another tab's news
-   * caused it (stale.js askedByNews). The old content's
+   * when the request was sent (resource.js); cause, what
+   * caused it (stale.js). The old content's
    * bindings stop before any node changes; the new content is morphed into
    * the old (morph.js), so elements that match are kept, and bound anew from
    * their new markers, all in this one task. The answer's signal table is
    * taken out of its nodes, never put on the page, and dropped once the new
    * content is bound.
    */
-  const replace = (html, sent, token, stamp, byNews) => {
+  const replace = (html, sent, token, stamp, cause) => {
     const doc = ctx.document ?? ownerDocument(start);
     const [signalTable, nodes] = takeTable(parseHtml(html, doc, parentNode(start)), token);
     try {
-      return show(nodes, signalTable, sent, token, () => dropTable(parseHtml(html, doc, parentNode(start)), token)[1], stamp, byNews);
+      return show(nodes, signalTable, sent, token, () => dropTable(parseHtml(html, doc, parentNode(start)), token)[1], stamp, cause);
     } finally {
       releaseTable(signalTable);
     }
@@ -179,7 +179,7 @@ const bindShard = (start, spec, ctx) => {
    * that its content is no longer the one its page was rendered with
    * (region.js).
    */
-  const show = (nodes, signalTable, sent, token, again, stamp, byNews = false) => {
+  const show = (nodes, signalTable, sent, token, again, stamp, cause = led) => {
     check(between(start, end) !== null, "its end comment was moved");
     kept?.replaced();
     repeatedReported = false;
@@ -198,7 +198,7 @@ const bindShard = (start, spec, ctx) => {
         // A signal the visitor changed while the request was under way keeps
         // its value; the bindings of the new content that read it write on
         // their first run where the server rendered another value (readsKept).
-        const answerCtx = { ...ctx, owner, redeclaration: fresh, token, signalTable, byNews };
+        const answerCtx = { ...ctx, owner, redeclaration: fresh, token, signalTable, cause };
         // The answer's resource results come first: its bindings read them.
         fillResources(answerCtx, signalTable, stamp);
         walk(nextSibling(start), end, answerCtx);
@@ -206,8 +206,7 @@ const bindShard = (start, spec, ctx) => {
         holdScoped(answerCtx, instance);
       },
     });
-    if (byNews) bindingNews(documentOf(start), put);
-    else put();
+    bindingBy(start, cause, put);
     // But the server also built content from the old value that no binding
     // covers: a branch, the rows of a loop, a nested shard's results. So the
     // shard asks again with the current values. A response in which nothing

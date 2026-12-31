@@ -14,7 +14,7 @@ import { runtimeState } from "./reactiveReads.js";
 import { callBody, envelopeOf, refreshesPage, refreshNames, releaseRides, ridersText, rideShards, settleRides } from "./shardRefresh.js";
 import { resourceStamp } from "./resource.js";
 import { dropUnobserved, readsText, refreshResources, releaseReads, resourceHeader, rideResources, takeLive } from "./resourceRides.js";
-import { refusalText } from "./stale.js";
+import { askedBy, bindingBy, bindingCause, follows, notFollowed, refusalText, unled } from "./stale.js";
 import { check, decodeTyped, encodeArgument } from "./wireValues.js";
 import { regionOwnerOf } from "./region.js";
 import { continued } from "./writer.js";
@@ -314,9 +314,9 @@ const sharedProcedure = (name, policy, restart, shards, resources, limit, ctx) =
               const rides = rideShards(ctx, shards, room);
               return { rides, reads: rideResources(ctx, resources, room - utf8.encode(`,"shards":${ridersText(rides)},"resources":[]`).length) };
             };
-      const send = (body, signal) => {
+      const send = (fetch, body, signal) => {
         dropUnobserved(ctx); // the call may change resource results nothing shows
-        return request(ctx.fetch, name, body, signal, lasting.has(owner), ride, limit);
+        return request(fetch, name, body, signal, lasting.has(owner), ride, limit);
       };
       return shared.run("procedure", args, owner, send, life);
     },
@@ -329,12 +329,12 @@ const sharedProcedure = (name, policy, restart, shards, resources, limit, ctx) =
      */
     each(args, fn, owner, life = owner) {
       const read = restart ? attachedRequest : streamRequest;
-      return shared.run("stream", args, owner, (body, signal, halted, own, opened, byNews) => read(ctx.fetch, name, body, AbortSignal.any([signal, own]), fn, halted, opened, documentOf(ctx.root), byNews), life);
+      return shared.run("stream", args, owner, (fetch, body, signal, halted, own, opened, causeNow) => read(fetch, name, body, AbortSignal.any([signal, own]), fn, halted, opened, documentOf(ctx.root), causeNow), life);
     },
     /**
      * run sends one call or stream read, kind "procedure" or "stream":
-     * send(body, signal, halted, own, opened, byNews) makes the request and returns
-     * the answer, { value, refresh, events } or { redirect, events }; signal
+     * send(fetch, body, signal, halted, own, opened, causeNow) makes the request and
+     * returns the answer, { value, refresh, events } or { redirect, events }; signal
      * is the page's (and the policy's), own a stream's alone, which aborts
      * with life (below); a stream calls opened once its answer is a
      * stream. A restarting stream sends again until it stops for good,
@@ -362,6 +362,10 @@ const sharedProcedure = (name, policy, restart, shards, resources, limit, ctx) =
       // value is delivered, and the release may fall in it). Its next call
       // then stops here.
       if (life.disposed) throw disposed(name);
+      // Made by an Effect while an answer to what another tab's news asked is
+      // put in place: its redirect is not followed, but its answer tells of a
+      // session change.
+      const cause = bindingCause(ctx.root) & unled;
       const own = kind === "stream" ? abortSignalOf(life) : null;
       // A dropped call throws here, before it counts as pending. The
       // request belongs to the page: releasing the caller's part of it (a
@@ -406,7 +410,8 @@ const sharedProcedure = (name, policy, restart, shards, resources, limit, ctx) =
         if (stop) throw stop;
         const answer = await (kind === "stream" && restart
           ? restarting({
-              attempt: (opened, byNews) => send(body, turn.signal, halted, own, opened, byNews),
+              attempt: (opened, causeNow) => send(ctx.fetch, body, turn.signal, halted, own, opened, causeNow),
+              unled: !follows(cause),
               halted,
               signal: AbortSignal.any([turn.signal, own]),
               doc: documentOf(ctx.root),
@@ -421,7 +426,7 @@ const sharedProcedure = (name, policy, restart, shards, resources, limit, ctx) =
               failed: (text) => bookkeeping(() => failed.set(text)),
               announce: (error) => announceFailure(ctx.root, kind, name, error.status ?? 0, error.short, owner),
             })
-          : send(body, turn.signal, halted, own));
+          : send(askedBy(ctx.fetch, cause), body, turn.signal, halted, own));
         // In a microtask: after the code that awaits the call wrote its
         // values, in the same update, and outside this call's success. A
         // refresh of the page renders every shard anew. The rides land
@@ -436,10 +441,10 @@ const sharedProcedure = (name, policy, restart, shards, resources, limit, ctx) =
         // The resources first: the shards' content, rendered after the
         // mutation ran, then fills the cache over the refresh (resource.js
         // fillResources), riders included.
-        queueMicrotask(() => {
+        queueMicrotask(() => bindingBy(ctx.root, cause, () => {
           refreshResources(ctx, resources, answer.reads ?? [], answer.items ?? [], answer.live ?? []);
           settleRides(ctx, answer.rides ?? [], refreshed, answer.shards ?? [], resourceStamp(ctx));
-        });
+        }));
         if (answer.refreshPage) queueMicrotask(refreshPage);
         // The answer's own effects, also for a handler that stops below; a
         // redirect's events are its destination's (below).
@@ -454,6 +459,12 @@ const sharedProcedure = (name, policy, restart, shards, resources, limit, ctx) =
         // visitor's destination and wait for this very handler.
         if (answer.redirect !== undefined && lasts) {
           bookkeeping(() => failed.set(""));
+          throw redirected(name, answer.redirect);
+        }
+        // Nor is one another tab's news led to (stale.js, streamRestart.js): the
+        // code that awaits stops here, until the visitor runs it anew.
+        if (answer.redirect !== undefined && (answer.unled ?? !follows(cause))) {
+          notFollowed(shared, `${kind} ${name}`, answer.redirect, ctx.dev);
           throw redirected(name, answer.redirect);
         }
         if (answer.redirect !== undefined) {

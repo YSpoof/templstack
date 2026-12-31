@@ -16,7 +16,7 @@ import { digestHeader, shardDigest, unchanged, withDigest } from "./shardDigest.
 import { sameAsShown, shardSwap } from "./transition.js";
 import { watchPress } from "./press.js";
 import { holdShard } from "./shardHold.js";
-import { askedByNews, refusalText } from "./stale.js";
+import { askedBy, bindingCause, follows, led, news, notFollowed, refusalText, unled } from "./stale.js";
 import { requestLife } from "./optimistic.js";
 import { afterBindings } from "./reactive.js";
 import { post, redirectOf, shardLimitProblems } from "./procedure.js";
@@ -29,7 +29,7 @@ const shardPath = "/_templstack/shard/";
 /**
  * shardSend sets up the requests of the instance of shard name between the
  * comments start and end, whose marker gave words and args, in ctx; label
- * names it in reports. replace(html, sent, token, stamp, byNews) shows an answer's content
+ * names it in reports. replace(html, sent, token, stamp, cause) shows an answer's content
  * and reports whether nothing was kept (runtime.js); elements() returns the
  * content's top-level elements. It returns queue(), which asks for one
  * request, the instance's timing (shardTiming.js) and ride().
@@ -57,11 +57,10 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
   };
   let queued = false;
   let loading = false; // the next request is a load or a poll (ctx.loadFetch)
-  // The next request, and the one under way, are caused by news of a session
-  // change alone (stale.js askedByNews): one other cause, and the answer may
-  // tell of a change of its own.
-  let byNews = false;
-  let toldUnderWay = false;
+  // The causes of the next request, news while none is queued, and of the one
+  // under way (stale.js).
+  let cause = news;
+  let causeUnderWay = news;
   let loadUnderWay = false; // the request under way is one, or a ride that took one over
   let waiting = false; // a debounced change waits for its request
   const overLimit = new Set(); // the limits reported since the last request that fit
@@ -162,9 +161,10 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     const load = loading || (through !== undefined && controller !== null && loadUnderWay);
     loading = false;
     // It takes the place of the one under way; a ride is the mutation's.
-    const told = through === undefined && byNews && (controller === null || toldUnderWay);
-    toldUnderWay = told;
-    byNews = false;
+    const mutation = through === undefined ? news : bindingCause(start) & unled;
+    const by = cause & mutation & (controller === null ? news : causeUnderWay);
+    causeUnderWay = by;
+    cause = news;
     if (ctx.owner.disposed) return;
     // A newer request carries newer values; the older answer is not wanted.
     // What it was sent with covers nothing more: set again below once this
@@ -187,7 +187,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       controller = null;
       loaded();
       update();
-      state.ended("too large");
+      state.ended("too large", by);
       failedNow();
       timing.ended(false);
       // Told once when the shard goes over, as the console report is: a
@@ -223,7 +223,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       // (reread); pending throughout, it fails only once that gives up.
       const attempt = () => {
         resting = null;
-        return post(withDigest(told ? askedByNews(fetch) : fetch, sent), shardPath + encodeURIComponent(name), text, mine.signal).catch((error) => {
+        return post(withDigest(askedBy(fetch, by), sent), shardPath + encodeURIComponent(name), text, mine.signal).catch((error) => {
           resting = mine;
           throw error;
         });
@@ -237,7 +237,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       status = response.status;
       if (response.status === 400 || response.status === 413) {
         if (superseded()) return;
-        state.ended((failed = `status ${response.status}`));
+        state.ended((failed = `status ${response.status}`), by);
         // Server and browser limits may drift apart: say it once, clearly.
         if (!refusedReported) console.error(`templstack: shard ${name} (instance ${instance}) refused by the server with status ${response.status}; its content stays as it is (its state may exceed a server limit)`);
         refusedReported = true;
@@ -250,6 +250,13 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
         // superseded answer is ignored, as any is. The shard stays pending
         // until the destination is shown or the page is left.
         if (superseded()) return;
+        // Another tab's news led to it: it ends as one whose destination was
+        // refused, the content and Failed() stay, and the next request asks
+        // anew.
+        if (!follows(by)) {
+          notFollowed(state, `shard ${name}`, to, ctx.dev);
+          return;
+        }
         // A refused destination was reported once; the same answer again
         // is not.
         if (to === refusedTo) return;
@@ -302,7 +309,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
           settled = mine;
           state.ended("");
           update();
-          const clean = replace(html, body.signals, token, landed() ?? stamp, told);
+          const clean = replace(html, body.signals, token, landed() ?? stamp, by);
           keeping?.claim(start, end, token);
           digest.applied(clean ? response : null, () => JSON.stringify(requestBody()));
           replaced = true;
@@ -322,7 +329,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       ok = true;
     } catch (error) {
       if (superseded()) return;
-      state.ended((failed = timer.fired() ? "timeout" : (error.short ?? "malformed response")));
+      state.ended((failed = timer.fired() ? "timeout" : (error.short ?? "malformed response")), by);
       console.error(`templstack: shard ${name} failed`, error);
     } finally {
       timer.clear();
@@ -372,13 +379,10 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       if (queued) requests.sent(send());
     },
   };
-  const queue = (told = false) => {
-    if (queued) {
-      byNews &&= told;
-      return;
-    }
+  const queue = (of = led) => {
+    cause &= of;
+    if (queued) return;
     queued = true;
-    byNews = told;
     update();
     afterBindings(sending);
   };
@@ -390,9 +394,9 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     end,
     words,
     queue,
-    quiet: (told = false) => {
+    quiet: (of) => {
       loading = true;
-      queue(told);
+      queue(of);
     },
     wait: (on) => {
       waiting = on;

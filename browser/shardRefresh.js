@@ -7,6 +7,7 @@
 
 import { isShardName } from "./policy.js";
 import { digestHeader, validDigest } from "./shardDigest.js";
+import { bindingBy, bindingCause } from "./stale.js";
 
 /**
  * maxRiders is how many instances one call or submission carries at most
@@ -156,6 +157,7 @@ export const settleRides = (ctx, rides, refreshed, entries, stamp) => {
     return;
   }
   const answered = new Set(rides.filter((ride) => ride.current()));
+  const cause = bindingCause(ctx.root); // of the mutation
   nextTask(() => {
     const done = new Set();
     for (const ride of rides) {
@@ -164,7 +166,7 @@ export const settleRides = (ctx, rides, refreshed, entries, stamp) => {
       else ride.release();
       if (entry !== undefined || (answered.has(ride) && !ride.current())) done.add(ride.member);
     }
-    refreshShards(ctx, refreshed, done);
+    bindingBy(ctx.root, cause, () => refreshShards(ctx, refreshed, done));
   });
 };
 

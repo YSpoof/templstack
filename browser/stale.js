@@ -3,7 +3,7 @@
 // X-Templstack-Page; the server answers one of another build with 412 and
 // its own build, and the page reloads, once.
 
-import { get, listen, unlisten } from "./dom.js";
+import { get, listen, ownerDocument, unlisten } from "./dom.js";
 import { documentLoadPending } from "./documentLoad.js";
 
 const pageHeader = "X-Templstack-Page";
@@ -208,10 +208,10 @@ export const reloadForGone = (document, reload) => {
 const answerListeners = new WeakMap(); // window -> fn
 
 /**
- * onServerAnswer sets the listener called as fn(response, ok, byNews) on each answer
+ * onServerAnswer sets the listener called as fn(response, ok, byNews, unled) on each answer
  * to a request of the runtime in view, ok for a 2xx one, and on each page of
- * its build fetched in place, ok whatever its status; byNews for one to a
- * request askedByNews marked.
+ * its build fetched in place, ok whatever its status; byNews and unled
+ * those of its request (askedBy).
  */
 export const onServerAnswer = (view, fn) => answerListeners.set(view, fn);
 
@@ -227,11 +227,77 @@ export const livePath = "/_templstack/live";
 export const sessionChanged = (response) => response?.headers.get("X-Templstack-Live") === "reconnect" && !response.url?.endsWith(livePath);
 
 /**
- * askedByNews returns fetch marking its requests as caused by a session
- * change every tab was told of (member byNews of their init), by another
- * tab's news or an answer here: their own answers are no news (staleFetch).
+ * The causes of a request, two bits: 1, its redirect is not followed
+ * (follows); 2, its answer is no news of a session change (muted). Of several
+ * causes a bit stands when all have it: they join with &, from news for none
+ * yet.
+ *
+ * - led: anything but the others: the visitor's act in this tab, a part's own
+ *   schedule, a frame the server sent, a lost live connection made again.
+ * - unled: it follows from another tab's news, but its answer may tell of a
+ *   change of its own.
+ * - retold: this tab's own session change, which every tab was told of.
+ * - news: another tab's news of a session change.
  */
-export const askedByNews = (fetch) => (url, init) => fetch(url, { ...init, byNews: true });
+export const [led, unled, retold, news] = [0, 1, 2, 3];
+
+/** follows reports whether the redirect of a request of cause navigates the page. */
+export const follows = (cause) => (cause & unled) === 0;
+
+/** muted reports whether the answer to a request of cause is no news of its own. */
+export const muted = (cause) => (cause & retold) !== 0;
+
+/**
+ * askedBy returns fetch marking its requests with cause, members byNews (its
+ * bit muted) and unled (not followed) of their init: staleFetch tells the
+ * listeners of their answers so.
+ */
+export const askedBy = (fetch, cause) => (cause === led ? fetch : (url, init) => fetch(url, { ...init, byNews: muted(cause), unled: !follows(cause) }));
+
+const bindings = new WeakMap(); // document -> the causes of the answers being put in place
+
+/**
+ * bindingBy runs bind, which puts an answer to a request of cause in place in
+ * node's document, or in node, a document: until the update its values make is
+ * over, bindingCause(node) gives that cause to what is asked for, by the
+ * content or by an Effect.
+ */
+export const bindingBy = (node, cause, bind) => {
+  if (cause === led) {
+    bind();
+    return;
+  }
+  const doc = ownerDocument(node) ?? node;
+  if (!bindings.has(doc)) bindings.set(doc, []);
+  const causes = bindings.get(doc);
+  causes.push(cause);
+  try {
+    bind();
+  } finally {
+    // The update bind caused was queued before this (reactive.js flush).
+    queueMicrotask(() => causes.splice(causes.indexOf(cause), 1));
+  }
+};
+
+/** bindingCause returns the cause of what is asked for in node's document now: led but in bindingBy. */
+export const bindingCause = (node) => {
+  const causes = (node !== null && bindings.get(ownerDocument(node) ?? node)) || [];
+  return causes.length === 0 ? led : causes.reduce((all, cause) => all & cause);
+};
+
+const unfollowed = new WeakSet(); // the parts a report named
+
+/**
+ * notFollowed reports, once per part and in development mode, that the
+ * redirect to to, the answer to a request another tab's news caused, was not
+ * followed (a guard sends an anonymous visitor to the login). part is an
+ * object that stands for the part of the page that asked, label its name.
+ */
+export const notFollowed = (part, label, to, dev) => {
+  if (!dev || unfollowed.has(part)) return;
+  unfollowed.add(part);
+  console.error(`templstack: ${label}: an answer asked for a navigation to ${to}, but a session change in another tab caused the request, not the visitor; not followed: the content stays`);
+};
 
 const sessionListeners = new WeakMap(); // window -> fn
 
@@ -245,8 +311,8 @@ export const onSessionChange = (view, fn) => sessionListeners.set(view, fn);
  * serverAnswered tells view's listeners of response, a success when ok;
  * onSessionChange's not for one to a request byNews.
  */
-export const serverAnswered = (view, response = null, ok = true, byNews = false) => {
-  answerListeners.get(view)?.(response, ok, byNews);
+export const serverAnswered = (view, response = null, ok = true, byNews = false, unled = false) => {
+  answerListeners.get(view)?.(response, ok, byNews, unled);
   if (!byNews && sessionListeners.has(view) && sessionChanged(response)) sessionListeners.get(view)();
 };
 
@@ -263,7 +329,7 @@ export const serverAnswered = (view, response = null, ok = true, byNews = false)
 export const staleFetch = (fetch, build, view, reload) => async (url, init = {}) => {
   if (build === null || view === null || init.headers?.["X-Templstack-Request"] !== "1") return fetch(url, init);
   const response = await fetch(url, { ...init, headers: { ...init.headers, [pageHeader]: build } });
-  serverAnswered(view, response, response.ok, init.byNews);
+  serverAnswered(view, response, response.ok, init.byNews, init.unled);
   if (!staleAnswer(response)) return response;
   const current = response.headers.get(pageHeader);
   if (current === build) return response;

@@ -22,12 +22,13 @@ import { announceFailure } from "./appEvents.js";
 import { countRequest, handOver } from "./busy.js";
 import { awaitRun } from "./device.js";
 import { isShardName, limitTimer, timeLimit, wordLimit } from "./policy.js";
-import { bindingNews, bindsNews, joinLiveResource, liveCatchUp } from "./live.js";
+import { joinLiveResource, liveCatchUp } from "./live.js";
 import { NotYet, bookkeeping, computed, signal, untracked, whenFlushed } from "./reactive.js";
 import { observed, runtimeState } from "./reactiveReads.js";
 import { answer, failed } from "./resourceAnswer.js";
 import { optionLimits } from "./shardMarker.js";
 import { keyOf, reportSkipped } from "./signalTable.js";
+import { bindingBy, bindingCause, follows, led, muted, news, notFollowed } from "./stale.js";
 import { check, decodeTyped, encodeArgument } from "./wireValues.js";
 
 /**
@@ -115,11 +116,13 @@ const stateOf = (cache, name) => {
     later: new Set(),
     calls,
     failed: runtimeState(signal("")),
+    failedBy: news, // the cause of the failures since the last success (stale.js)
     pending: computed(() => calls.get() > 0, `resource ${name}`),
     view: null,
     gen: null,
     live: null,
-    byNews: false, // the entries queued are asked for by news alone (liveRefresh)
+    cause: news, // of all the entries queued (stale.js)
+    dev: false, // development mode, from the first capture
   };
   cache.names.set(name, state);
   return state;
@@ -146,9 +149,9 @@ const count = (state, n) => bookkeeping(() => state.calls.set(state.calls.get() 
  * want queues entry for the next request of its name: now (a handler's
  * fetch, a refresh: once the update is over), else once the task is over
  * or after the debounce, restarted by each new want. A quiet want
- * (liveRefresh) does not count in Pending(); byNews: news asks (liveRefresh, bindsNews).
+ * (liveRefresh) does not count in Pending(); cause is stale.js's.
  */
-const want = (state, entry, now = false, quiet = false, byNews = false) => {
+const want = (state, entry, now = false, quiet = false, cause = bindingCause(state.cache.root)) => {
   if (state.cache.controller.signal.aborted) return;
   state.lost.delete(entry);
   entry.waiting = true;
@@ -156,7 +159,7 @@ const want = (state, entry, now = false, quiet = false, byNews = false) => {
     entry.counted = true;
     count(state, 1);
   }
-  state.byNews = byNews && (state.byNews || state.queued.size === 0);
+  state.cause = cause & (state.queued.size === 0 ? news : state.cause);
   state.queued.add(entry);
   if (now) {
     afterUpdate(state, "send");
@@ -274,8 +277,8 @@ const send = (state) => {
     else forget(state, entry);
   }
   state.queued.clear();
-  const { byNews } = state;
-  for (let i = 0; i < sets.length; i += maxSets) request(state, sets.slice(i, i + maxSets), byNews);
+  const { cause } = state;
+  for (let i = 0; i < sets.length; i += maxSets) request(state, sets.slice(i, i + maxSets), cause);
 };
 
 /**
@@ -283,11 +286,13 @@ const send = (state) => {
  * request of an entry still in the cache counts: an older one's answer, or
  * one for an entry a refresh asked for again, is ignored. A failure sets
  * Failed() of the name and announces templstack:error with kind resource;
- * the entries keep the value they had. A redirect is followed as a shard's.
+ * the entries keep the value they had. A redirect is followed as a shard's:
+ * not when another tab's news caused it (stale.js follows), unless a handler
+ * of another cause waits for a set of it.
  * The request has the name's time limit until its answer is read whole:
  * past it, it is aborted and fails "timeout" (resourceAnswer.js answer).
  */
-const request = async (state, sets, byNews) => {
+const request = async (state, sets, cause) => {
   const { cache, name } = state;
   const sent = sets.map((entry) => [entry, ++entry.version]);
   const current = ([entry, version]) => state.entries.get(entry.key) === entry && entry.version === version;
@@ -297,6 +302,8 @@ const request = async (state, sets, byNews) => {
   const both = AbortSignal.any([signal, timed.signal]);
   const timer = limitTimer({ signal: both, abort: () => timed.abort() }, state.limit);
   const done = countRequest(cache.root);
+  // by is the cause as the answer ends: a handler may wait for a set by now.
+  const by = () => (sent.some((s) => current(s) && s[0].waiters.some((waiter) => follows(waiter.cause))) ? led : cause);
   // A retry goes for the sets still the latest of their entry: one that
   // nothing shows or waits for any more leaves the cache first, as send
   // drops it, and is read anew when it is read again. The retry sends the
@@ -306,26 +313,27 @@ const request = async (state, sets, byNews) => {
     return sent.some(current);
   };
   try {
-    const outcome = await answer(cache, name, sets, both, retry, timer, byNews);
+    const outcome = await answer(cache, name, sets, both, retry, timer, cause);
     timer.clear();
     if (signal.aborted) return;
     if (outcome.redirect !== undefined) {
       // A superseded request's redirect is ignored, as a shard's.
       if (!sent.some(current)) return;
-      handOver(cache.root, done); // the navigation's mark takes over
-      await follow(outcome.redirect, { replace: true, external: true, redirect: true });
-      // A destination refused or loaded as a document: the sets end
-      // without a value, silently, as a shard's request.
+      if (!follows(by())) notFollowed(state, `resource ${name}`, outcome.redirect, state.dev);
+      else {
+        handOver(cache.root, done); // the navigation's mark takes over
+        await follow(outcome.redirect, { replace: true, external: true, redirect: true });
+      }
+      // A destination not followed, refused or loaded as a document: the
+      // sets end without a value, silently, as a shard's request.
       const stop = Object.assign(new Error(`resource ${name} redirected to ${outcome.redirect}`), { redirected: true });
       if (!signal.aborted) for (const s of sent) if (current(s)) fail(state, s[0], stop);
       return;
     }
-    const put = () => settleAll(state, sent.map(([entry], i) => [entry, outcome.items[i]]).filter((_, i) => current(sent[i])));
-    if (byNews) bindingNews(cache.root, put);
-    else put();
+    bindingBy(cache.root, cause, () => settleAll(state, sent.map(([entry], i) => [entry, outcome.items[i]]).filter((_, i) => current(sent[i])), by()));
   } catch (error) {
     // Nothing above should throw; if it does, no set is left waiting.
-    if (!signal.aborted) settleAll(state, sent.filter(current).map(([entry]) => [entry, { error: failed(name, "malformed response", 0, error) }]));
+    if (!signal.aborted) settleAll(state, sent.filter(current).map(([entry]) => [entry, { error: failed(name, "malformed response", 0, error) }]), by());
   } finally {
     timer.clear();
     done();
@@ -335,9 +343,9 @@ const request = async (state, sets, byNews) => {
 /**
  * settleAll ends the sets of settled, each [entry, item], item { value }
  * or { error }: values land, failures set Failed() of the name and
- * announce templstack:error, a success clears it.
+ * announce templstack:error, a success clears it. cause is the request's.
  */
-export const settleAll = (state, settled) => {
+export const settleAll = (state, settled, cause = led) => {
   let failure = null;
   let landed = false;
   for (const [entry, item] of settled) {
@@ -351,18 +359,22 @@ export const settleAll = (state, settled) => {
   }
   trim(state);
   if (failure !== null) {
+    state.failedBy &= cause;
     bookkeeping(() => state.failed.set(failure.short));
     announceFailure(state.cache.root, "resource", state.name, failure.status, failure.short);
-  } else if (landed) bookkeeping(() => state.failed.set(""));
+  } else if (landed) {
+    state.failedBy = news;
+    bookkeeping(() => state.failed.set(""));
+  }
 };
 
 /**
  * refresh asks again for every entry of state the page shows or a handler
  * waits for, now, but those of skip, and drops the others: an answer under
  * way for one is ignored. It returns the entries it asked for; quiet ones
- * do not count in Pending(); byNews is liveRefresh's.
+ * do not count in Pending(); cause is want's.
  */
-export const refresh = (state, skip = new Set(), quiet = false, byNews = false) => {
+export const refresh = (state, skip = new Set(), quiet = false, cause = undefined) => {
   state.refreshed = ++state.cache.refreshes;
   const asked = [];
   for (const entry of [...state.entries.values()]) {
@@ -372,7 +384,7 @@ export const refresh = (state, skip = new Set(), quiet = false, byNews = false) 
     }
     if (skip.has(entry)) continue;
     entry.version++;
-    want(state, entry, true, quiet, byNews);
+    want(state, entry, true, quiet, cause);
     asked.push(entry);
   }
   return asked;
@@ -384,8 +396,8 @@ export const refresh = (state, skip = new Set(), quiet = false, byNews = false) 
  * the entries the live refresh under way asked for, null for none; done,
  * what that refresh calls when they settled; again, null, or the entries
  * to skip in the refresh that follows it; held, whether one was asked for
- * while a mutation rides the name (liveRefresh); byNews and own, whether
- * news and whether another cause asked for the refresh held or following.
+ * while a mutation rides the name (liveRefresh); byNews, whether news asked
+ * for the refresh held or following, and cause, that of all its causes.
  */
 const liveOf = (state) => {
   state.live ??= {
@@ -399,14 +411,15 @@ const liveOf = (state) => {
         state.gen = gen;
       },
       failed: () => untracked(() => state.failed.get()),
-      pushed: (done, again, byNews) => liveRefresh(state, done, new Set(), byNews),
+      failedBy: () => state.failedBy,
+      pushed: (done, again, cause) => liveRefresh(state, done, new Set(), cause),
     },
     sent: null,
     done: null,
     again: null,
     held: false,
     byNews: false,
-    own: false,
+    cause: news,
   };
   return state.live;
 };
@@ -420,19 +433,18 @@ const liveOf = (state) => {
  * name waits for its answer, which may carry that generation
  * (refreshResources). done is called when the sets it asked for settled,
  * at once when it asked for none, follows one under way or waits, or when
- * the page was left. byNews: another tab's news of a session change asked
- * (stale.js askedByNews); the request is by news when every one it stands
- * for was.
+ * the page was left. cause is stale.js's; the request has that of all it
+ * stands for.
  */
-export const liveRefresh = (state, done, skip = new Set(), byNews = false) => {
+export const liveRefresh = (state, done, skip = new Set(), cause = led) => {
   // A page that was left asks nothing, and nothing of it settles any more.
   if (state.cache.controller.signal.aborted) {
     done();
     return;
   }
   const live = liveOf(state);
-  live.byNews ||= byNews;
-  live.own ||= !byNews;
+  live.byNews ||= muted(cause);
+  live.cause &= cause;
   if (state.riding > 0) {
     live.held = true;
     done();
@@ -443,8 +455,8 @@ export const liveRefresh = (state, done, skip = new Set(), byNews = false) => {
     done();
     return;
   }
-  const sent = refresh(state, skip, true, !live.own);
-  Object.assign(live, { byNews: false, own: false });
+  const sent = refresh(state, skip, true, live.cause);
+  Object.assign(live, { byNews: false, cause: news });
   if (sent.length === 0) {
     done();
     return;
@@ -472,7 +484,7 @@ const liveSettled = (state, entry) => {
   const { done, again } = live;
   Object.assign(live, { sent: null, done: null, again: null });
   if (again === null) done();
-  else liveRefresh(state, done, again, !live.own);
+  else liveRefresh(state, done, again, live.cause);
 };
 
 /**
@@ -545,7 +557,7 @@ export const resourceName = (entry) => readEntry(entry).name;
 export const resource = (captured, ctx) => {
   const { name, words, debounce, limit, live } = readEntry(captured);
   const state = stateOf(ctx.resources, name);
-  if (state.words === null) Object.assign(state, { words, debounce, limit });
+  if (state.words === null) Object.assign(state, { words, debounce, limit, dev: ctx.dev });
   check(state.words === words, () => `resource ${name} has the options ${JSON.stringify(state.words)} on this page, not ${JSON.stringify(words)}`);
   if (live && ctx.resources.fetch === ctx.loadFetch) joinLiveResource(ctx, ctx.resources.root, liveOf(state).member);
   state.view ??= {
@@ -554,9 +566,8 @@ export const resource = (captured, ctx) => {
       if (state.lost.size > 0) afterUpdate(state, "sweep");
       const value = entry.cell.get();
       if (value !== none) return value;
-      const byNews = bindsNews(state.cache.root);
-      if (state.queued.has(entry)) state.byNews &&= byNews; // one more cause of its request
-      if (!entry.waiting && !state.lost.has(entry)) want(state, entry, false, false, byNews);
+      if (state.queued.has(entry)) state.cause &= bindingCause(state.cache.root); // one more cause of its request
+      if (!entry.waiting && !state.lost.has(entry)) want(state, entry);
       throw new NotYet(() => force(state, entry.args));
     },
     fetch: (run, ...args) => {
@@ -566,7 +577,7 @@ export const resource = (captured, ctx) => {
       const value = peek(entry);
       if (value !== none && !entry.waiting) return awaitRun(run, Promise.resolve(value));
       const { promise, resolve, reject } = Promise.withResolvers();
-      entry.waiters.push({ resolve, reject });
+      entry.waiters.push({ resolve, reject, cause: bindingCause(state.cache.root) });
       // Asked for now, unless its request is under way already.
       if (!entry.waiting || state.queued.has(entry)) want(state, entry, true);
       return awaitRun(run, promise);
@@ -633,7 +644,7 @@ export const fillResources = (ctx, table, stamp = resourceStamp(ctx)) => {
     // another generation than the live connection knows current asks once
     // there, for every set (live.js liveCatchUp).
     if (liveCatchUp(ctx.resources.root, liveOf(state).member)) continue;
-    if (untracked(() => state.failed.get()) !== "") queueMicrotask(() => liveRefresh(state, () => {}, new Set(), ctx.byNews));
-    else if (held !== null && held !== gen) queueMicrotask(() => liveRefresh(state, () => {}, filled.get(state), ctx.byNews));
+    if (untracked(() => state.failed.get()) !== "") queueMicrotask(() => liveRefresh(state, () => {}, new Set(), ctx.cause));
+    else if (held !== null && held !== gen) queueMicrotask(() => liveRefresh(state, () => {}, filled.get(state), ctx.cause));
   }
 };

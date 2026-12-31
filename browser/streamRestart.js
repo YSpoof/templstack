@@ -5,6 +5,7 @@
 
 import { get, listen, unlisten } from "./dom.js";
 import { backoff, finalStatus } from "./liveRetry.js";
+import { led, retold, unled as newsLed } from "./stale.js";
 
 /**
  * restartTiming: the first wait and the ceiling it doubles up to, with a
@@ -64,13 +65,19 @@ const markWhileShown = (doc) => {
 };
 
 /**
- * restarting runs attempt(opened, byNews) until the stream stops for good, and
- * returns the answer of an attempt that redirects. attempt makes one
- * request; it calls opened when the answer is a stream; byNews() tells, as
- * it sends, that the attempt before it ended with an error byNews (its own
+ * restarting runs attempt(opened, causeNow) until the stream stops for good, and
+ * returns the answer of an attempt that redirects, with unled: whether it is
+ * not followed, as another tab's news led to it (stale.js): to the first
+ * attempt (unled), and none opened since, or to the end of the live connection
+ * the last open one rode (an error's cutByNews), while the page stayed shown and
+ * that function tells that no loss came since: either would have cut the stream
+ * without the news. attempt makes one
+ * request; it calls opened when the answer is a stream; causeNow() is, as
+ * it sends, its cause: not followed as above, and muted when
+ * the attempt before it ended with an error byNews (its own
  * answer told of a session change, which ended it: liveStreams.js) and the
  * page stayed shown since: this one's answer is then no news of a change
- * (stale.js askedByNews), or tabs would call each other in a loop. halted()
+ * (stale.js muted), or tabs would call each other in a loop. halted()
  * gives the stop error of an Each no longer wanted; signal aborts with it. busy is
  * the page's busy count of the Each, { on, off }; failed(text) sets
  * Failed(); announce(error) dispatches templstack:error, once for each run
@@ -84,15 +91,20 @@ const markWhileShown = (doc) => {
  * that stayed open restartTiming.openMs, else after the growing wait.
  */
 export const restarting = async (stream) => {
-  const byNews = markWhileShown(stream.doc);
+  const [byNews, cutByNews] = [markWhileShown(stream.doc), markWhileShown(stream.doc)];
   try {
-    return await run(stream, byNews);
+    return await run(stream, byNews, cutByNews);
   } finally {
     byNews.end();
+    cutByNews.end();
   }
 };
 
-const run = async ({ attempt, halted, signal, doc, busy, failed, announce }, byNews) => {
+const run = async ({ attempt, unled, halted, signal, doc, busy, failed, announce }, byNews, cutByNews) => {
+  let firstUnled = unled; // until an attempt opened
+  let stands = () => false; // of the error that set cutByNews
+  const notLed = () => firstUnled || (cutByNews.get() && stands());
+  const causeNow = () => (byNews.get() ? retold : led) | (notLed() ? newsLed : led);
   let n = 0;
   let quiet = false; // a failure of this run of failures was announced
   for (;;) {
@@ -102,14 +114,20 @@ const run = async ({ attempt, halted, signal, doc, busy, failed, announce }, byN
     try {
       const answer = await attempt(() => {
         openedAt = Date.now();
+        firstUnled = false;
+        cutByNews.set(false);
         busy.off();
         failed("");
         quiet = false;
-      }, byNews.get);
+      }, causeNow);
       byNews.set(false);
-      if (answer.redirect !== undefined) return answer;
+      if (answer.redirect !== undefined) return { ...answer, unled: notLed() };
     } catch (error) {
       byNews.set(error?.byNews === true);
+      if (error?.cutByNews !== undefined) {
+        cutByNews.set(true);
+        stands = error.cutByNews;
+      }
       if (error?.short === undefined || halted()) throw error;
       if (finalStatus(error.status)) throw Object.assign(error, { announced: quiet });
       down = error.serverEnded === true;

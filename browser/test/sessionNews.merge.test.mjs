@@ -1,13 +1,13 @@
-// Several causes of one request (sessionNews.causes.test.mjs): it is by news
-// (byNews of its init) only when every one is, whatever their order. A cause
-// of the tab's own makes its answer news.
+// Several causes of one request (stale.js, sessionNews.causes.test.mjs): what
+// each has stands for all, whatever their order, so it is muted (byNews of its
+// init) only when every one is. Any other makes its answer news.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { frameRequests } from "../liveFrames.js";
 import { joinLive, renewLive } from "../live.js";
 import { createOwner, effect } from "../reactive.js";
 import { liveRefresh, resource, resourceCache } from "../resource.js";
-import { serverAnswered } from "../stale.js";
+import { led, news, retold, serverAnswered, unled } from "../stale.js";
 import { comment, fakeFetch, h, makeDocument, testToken } from "./fakeDom.mjs";
 import { fakeBrowser } from "./fakeTabs.mjs";
 import { offline } from "./fakeNet.mjs";
@@ -18,7 +18,7 @@ import { releaseEach } from "./testStart.mjs";
 
 releaseEach();
 
-const [own, told] = [false, true];
+const [own, told] = [led, news];
 const orders = [
   [[told, told], true],
   [[told, own], false],
@@ -26,16 +26,16 @@ const orders = [
 ];
 const flags = (requests) => requests.map((r) => r.init.byNews === true);
 
-test("a member waiting for its turn asks by news only when every push was", () => {
-  for (const [pushes, want] of orders) {
+test("a member waiting for its turn asks for what all causes of its pushes have", () => {
+  for (const [pushes, want] of [[[told, told], told], [[told, own], own], [[own, told], own], [[told, unled], unled], [[unled, own], own], [[told, retold], retold], [[unled, retold], own]]) {
     const { push } = frameRequests();
     const asked = [];
-    const member = (name) => ({ name, start: null, pushed: (done, again, byNews) => asked.push([name, byNews, done]) });
-    for (let i = 0; i < 4; i++) push(member("busy"));
+    const member = (name) => ({ name, start: null, pushed: (done, again, cause) => asked.push([name, cause, done]) });
+    for (let i = 0; i < 4; i++) push(member("busy"), own);
     const waiting = member("waiting");
-    for (const byNews of pushes) push(waiting, byNews);
+    for (const cause of pushes) push(waiting, cause);
     asked[0][2]();
-    assert.deepEqual(asked.slice(4).map(([name, byNews]) => [name, byNews]), [["waiting", want]], String(pushes));
+    assert.deepEqual(asked.slice(4).map(([name, cause]) => [name, cause]), [["waiting", want]], String(pushes));
   }
 });
 
@@ -95,7 +95,7 @@ test("a frame that replaces a shard's request waiting to be sent again keeps its
     page.requests[0].fail(offline());
     await flush();
     await page.frame(frames[1]);
-    assert.deepEqual(flags(page.requests), [frames[0], want], String(frames));
+    assert.deepEqual(flags(page.requests), [frames[0] === told, want], String(frames));
   }
 });
 
@@ -148,7 +148,7 @@ test("sets of a live resource queued for one request ask by news only when every
     respond(net.requests[0], item("one"));
     await flush();
     for (const byNews of causes) {
-      if (byNews) liveRefresh(cache.names.get(rows), () => {}, new Set(), true);
+      if (byNews) liveRefresh(cache.names.get(rows), () => {}, new Set(), news);
       else view.refresh();
     }
     await flush();

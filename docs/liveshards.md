@@ -364,20 +364,20 @@ ui.InvalidateFor(payment, event.AccountID)
   one that carried it: it gets `["reconnect"]` right after its open frame,
   or, when its checks kept none of the names it listed, an answer that ends
   without a frame, which the page takes for a loss and connects again.
-- The browser's other tabs hear of the change from the tab that noticed it
+- The browser's other tabs hear of it from the tab that noticed
   (`browser/sessionNews.js`, over `BroadcastChannel`), on any replica, with a
-  session or none. A tab sends news for an answer with that header, and as a
-  document starts, with the visitor's tag, which a tab ignores only when it
-  is the last it knows: its page's or the last news'. After news without a
-  tag, or of no visitor, it knows none. On news a tab drops the pages it
-  fetched ahead, makes its connection again and asks every live shard and
-  live resource again, moved or not; on its own while the server is full or
-  refuses the connection. A hidden tab, or one in the back-forward cache,
-  does so when shown. The asks are spaced 1 s, doubling to 30 s, from 1 s
-  again after a quiet minute. No message comes of one, of an answer to what
-  news made a tab ask, or of an attach that a stream's last one caused: no loop
-  (but where every request starts a session, one round per spaced ask when its
-  answer feeds a shard's argument by an `Effect`, or its `on.Visible` asks).
+  session or none. A tab sends news for an answer with that header, and, with
+  the visitor's tag, as a document starts; it ignores only the last tag it
+  knows, its page's or the last news' (none after news without one or of no
+  visitor). On news a tab drops the pages it fetched ahead, makes its
+  connection again and asks every live shard and resource again, moved or not,
+  also when the server is full or refuses it; a hidden or back-forward cached
+  tab when shown. The asks are spaced 1 s, doubling to 30 s, from 1 s again
+  after a quiet minute. A redirect in the answer to one is not followed, unless
+  the tab would have asked without the news (`docs/sessions.md`, What navigates
+  a tab nobody touched). No such ask sends a message, nor an attach a stream's
+  last one caused; a call an `Effect` or `on.Visible` in its answer makes does,
+  if it changes the session: a round each where every request starts one.
 - What stays the old account's until the visitor acts, in every tab: what is
   not live (ordinary shards, resources read once, the page's own markup);
   and in the tab that signed out itself, live parts whose generation did not
