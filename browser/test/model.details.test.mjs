@@ -122,6 +122,27 @@ test("the server's open stands for a true signal; a false one closes the element
   assert.deepEqual([signals.get("0").get(), signals.get("1").get()], [true, false]);
 });
 
+// A signal the page's code cannot write (rx.Leader, tabState.js readOnly).
+test("a details element whose write is refused is put back, open or closed", async (t) => {
+  const errors = captureErrors(t);
+  for (const leads of [false, true]) {
+    const el = details({ ...(leads ? { open: "" } : {}), ...model([[0, "b", leads]]) });
+    const s = start(makeDocument(el), {}).signals.get("0");
+    const { set } = s;
+    let refused = 0;
+    s.set = () => refused++;
+    await tasks();
+    el.open = !leads; // the visitor clicks the summary
+    await tasks();
+    assert.deepEqual([el.open, s.get(), refused], [leads, leads, 1]);
+    set(!leads);
+    await settle();
+    await tasks();
+    assert.deepEqual([el.open, refused], [!leads, 1], "it still follows the signal");
+  }
+  assert.deepEqual(errors, []);
+});
+
 // The toggle the runtime's own write causes writes nothing, also when
 // several writes come before it.
 test("the runtime's own write sets nothing new: no loop", async () => {

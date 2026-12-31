@@ -11,3 +11,13 @@ templ Page() {
 	{{ p := playing.Use(ctx) }}
 	<p>{ p.Get() }</p>
 }
+
+var cart = rx.NewBroadcastState("storednojs:cart", 0)
+
+// Cart is Page over a Broadcast's handle.
+//
+//templstack:page csr=false
+templ Cart() {
+	{{ c := cart.Use(ctx) }}
+	<p>{ c.Get() }</p>
+}

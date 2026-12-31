@@ -1,0 +1,46 @@
+package view
+
+import . "github.com/yspoof/templstack/rx"
+
+// BroadcastRows is MemoryRows over a Broadcast signal: set in the browser,
+// its block renders as the server renders it with that value as initial
+// (steps_test.go).
+templ BroadcastRows(initial string) {
+	{{ playing := Broadcast(ctx, "playing", initial) }}
+	<ul>
+		if playing.Get() != "" {
+			for _, t := range []string{"t6", "t7", "<t&8>"} {
+				<li>
+					{ t }
+					if playing.Get() == t {
+						<b>playing</b>
+					}
+				</li>
+			}
+		}
+	</ul>
+}
+
+// LeaderPart shows a Leader signal: once the tab leads, its block renders as
+// the server renders LeadStatePart(true) (steps_test.go).
+templ LeaderPart() {
+	{{ leads := Leader(ctx, "player") }}
+	@leadPart(leads)
+}
+
+// LeadStatePart is LeaderPart over a State, which the server renders with
+// either value.
+templ LeadStatePart(initial bool) {
+	{{ leads := State(ctx, initial) }}
+	@leadPart(leads)
+}
+
+templ leadPart(leads Signal[bool]) {
+	<div>
+		if leads.Get() {
+			<b>This tab leads</b>
+		} else {
+			<i>Another tab leads</i>
+		}
+	</div>
+}

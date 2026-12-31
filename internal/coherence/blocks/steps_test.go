@@ -23,7 +23,8 @@ var stepDriver string
 // action is what a visitor does before the browser renders a block again:
 // kind "capture" sets the block's capture at (its parameter cAT in the
 // generated function), kind "model" types into the binding at of the last
-// render, in markup order; value is as the wire carries it.
+// render, in markup order; value is as the wire carries it. Kind "lead"
+// waits until the tab is granted the locks it asked for.
 type action struct {
 	Kind  string         `json:"kind"`
 	At    int            `json:"at"`
@@ -32,6 +33,7 @@ type action struct {
 
 func capture(at int, value string) action { return action{"capture", at, jsontext.Value(value)} }
 func model(at int, value string) action   { return action{"model", at, jsontext.Value(value)} }
+func lead() action                        { return action{"lead", 0, jsontext.Value("null")} }
 
 // step is one render of a block: the actions before it, none for the
 // first, and the server's render of the same values, whose block the
@@ -213,7 +215,22 @@ var stepCases = map[string][]step{
 		{do: []action{capture(0, `""`)}, server: view.MemoryRows("")},
 		{do: []action{capture(0, `"t7"`)}, server: view.MemoryRows("t7")},
 	},
-	// The same signal through kit's handle (cases_stored.templ), whose
+	// A Broadcast signal set in the browser (cases_tabs.templ), as Memory.
+	"BroadcastRows": {
+		{server: view.BroadcastRows("t7")},
+		{do: []action{capture(0, `"t6"`)}, server: view.BroadcastRows("t6")},
+		{do: []action{capture(0, `"<t&8>"`)}, server: view.BroadcastRows("<t&8>")},
+		{do: []action{capture(0, `""`)}, server: view.BroadcastRows("")},
+		{do: []action{capture(0, `"t7"`)}, server: view.BroadcastRows("t7")},
+	},
+	// A Leader signal (cases_tabs.templ): false in the browser's first
+	// render too, then true once the tab is granted the lock. The server
+	// never renders that, so its render of the same block over a State does.
+	"LeaderPart": {
+		{server: view.LeaderPart()},
+		{do: []action{lead()}, server: view.LeadStatePart(true)},
+	},
+	// The Memory signal through kit's handle (cases_stored.templ), whose
 	// initial is "t7": after a set, its block renders as the server renders
 	// the direct call with that value as initial.
 	"StoredRows": {

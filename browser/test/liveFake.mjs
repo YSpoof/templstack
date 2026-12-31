@@ -63,9 +63,10 @@ export const consoleOf = (t) => {
 /**
  * livePage binds a document of nodes; live requests and updates of their
  * names go to streamed fakes, shard requests are answered at once with
- * "<p>new</p>".
+ * "<p>new</p>". open shows the document in a window and returns it (a tab
+ * of fakeTabs.mjs, or a window of its own).
  */
-export const livePage = (nodes, { dev = false, visible = true, wrap = (f) => f, answer, table = {} } = {}) => {
+export const livePage = (nodes, { dev = false, visible = true, wrap = (f) => f, answer, table = {}, open = (doc) => withWindow(doc) } = {}) => {
   const live = streamFetch();
   const names = streamFetch();
   const net = fakeFetch(answer ?? (() => [200, "text/html", "<p>new</p>"]));
@@ -75,7 +76,7 @@ export const livePage = (nodes, { dev = false, visible = true, wrap = (f) => f, 
   };
   const fetch = wrap((url, init) => route(url).fetch(url, init));
   const doc = makeDocument(h("html", {}, ...nodes));
-  const view = withWindow(doc);
+  const view = open(doc);
   doc.visibilityState = visible ? "visible" : "hidden";
   doc.fragments.set("<p>new</p>", () => [h("p", {}, "new")]);
   const owner = start(doc, table, { fetch, loadFetch: fetch, dev });

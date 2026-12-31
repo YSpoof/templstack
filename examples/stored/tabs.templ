@@ -1,0 +1,24 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Tabs is the page for /tabs: a note every open tab shows and changes, a
+// Broadcast signal, and which tab leads, a Leader signal: one tab at a time
+// renders the part that works for all of them.
+//
+//templstack:page
+templ Tabs() {
+	{{ note := Broadcast(ctx, "stored:note", "Hello") }}
+	{{ leads := Leader(ctx, "stored:sync") }}
+	<h1>Tabs</h1>
+	<p>Every tab shows: <b class="note">{ note.Get() }</b></p>
+	<label>Note <input type="text" class="noteInput" { Bind(note)... }/></label>
+	<button type="button" class="clear" { on.Click(func() { note.Set("") })... }>Clear</button>
+	<p class="lead">@Text(If(leads.Get(), "This tab leads", "Another tab leads"))</p>
+	if leads.Get() {
+		<p class="work">Only this tab does the work of all.</p>
+	}
+}

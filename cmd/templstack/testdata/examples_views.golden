@@ -129,6 +129,7 @@ examples/statuses  /staff  github.com/yspoof/templstack/examples/statuses/staff.
 examples/statuses  /thing/{name}  github.com/yspoof/templstack/examples/statuses/thing.Thing  SSR+CSR
 examples/statuses  /{$}  github.com/yspoof/templstack/examples/statuses.Home  SSR+CSR
 examples/stored  /favorites  github.com/yspoof/templstack/examples/stored.Favorites  SSR+CSR
+examples/stored  /tabs  github.com/yspoof/templstack/examples/stored.Tabs  SSR+CSR
 examples/stored  /{$}  github.com/yspoof/templstack/examples/stored.Products  SSR+CSR
 examples/streams  /{$}  github.com/yspoof/templstack/examples/streams.Words  SSR+CSR
 examples/structure  /many  github.com/yspoof/templstack/examples/structure.Many  SSR+CSR
@@ -144,4 +145,4 @@ examples/universal  /{$}  github.com/yspoof/templstack/examples/universal.List  
 examples/uploads  /{$}  github.com/yspoof/templstack/examples/uploads.Page  SSR+CSR
 examples/url_state  /{$}  github.com/yspoof/templstack/examples/url_state.Search  SSR+CSR
 examples/window_events  /{$}  github.com/yspoof/templstack/examples/window_events.WindowEvents  SSR+CSR
-pages with a view: 146 of 155, navigable: 146
+pages with a view: 147 of 156, navigable: 147

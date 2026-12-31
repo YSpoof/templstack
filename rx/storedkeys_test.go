@@ -14,9 +14,10 @@ import (
 // the rule's limit, and the characters the rule names do not.
 func TestStoredConstructorKeyShapes(t *testing.T) {
 	constructors := map[string]func(key string){
-		"NewMemoryState":  func(key string) { rx.NewMemoryState(key, 0) },
-		"NewLocalState":   func(key string) { rx.NewLocalState(key, 0) },
-		"NewSessionState": func(key string) { rx.NewSessionState(key, 0) },
+		"NewMemoryState":    func(key string) { rx.NewMemoryState(key, 0) },
+		"NewLocalState":     func(key string) { rx.NewLocalState(key, 0) },
+		"NewSessionState":   func(key string) { rx.NewSessionState(key, 0) },
+		"NewBroadcastState": func(key string) { rx.NewBroadcastState(key, 0) },
 	}
 	bad := map[string]string{
 		"65 bytes":          "a" + strings.Repeat("b", 64),

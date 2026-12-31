@@ -376,14 +376,20 @@ const checkboxModel = (el, s, ctx) => {
  * (as a checkbox's click writes at once). shown is the state the runtime
  * last wrote or read: only a state that differs from it is the visitor's, so
  * an element that merely lags the signal (a click on a field of the signal
- * under way, an effect not yet flushed) writes nothing back.
+ * under way, an effect not yet flushed) writes nothing back. A signal that
+ * refuses the write (a leader's, tabState.js readOnly) does not change, so
+ * no effect puts the element back: read does, as a checkbox's click does
+ * (afterClick).
  */
 const detailsModel = (el, s, ctx) => {
   let shown = el.open;
   follow(el, "open", s, ctx, (v) => (shown = v));
+  const value = () => untracked(() => s.get());
   const read = () => {
     shown = el.open;
-    if (shown !== untracked(() => s.get())) input(s, shown, el);
+    if (shown === value()) return;
+    input(s, shown, el);
+    if (shown !== value()) el.open = shown = value();
   };
   listenOwned(el, ["toggle"], read, ctx.owner);
   ctx.owner.onDispose(() => {

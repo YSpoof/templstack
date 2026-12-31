@@ -111,9 +111,9 @@ export const viewSlots = (ctx, url = null) => {
     /** queryFlag is QueryFlag: whether the URL's query holds key. */
     queryFlag: (b, key, render = false, shared = false) => declare("b", readFlag(query, key), ["q", key, false, "flag", ...words(shared, render)]),
     /**
-     * stored is LocalStorage (kind l), SessionStorage (kind t) or Memory
-     * (kind m): the view renders initial, as the server does; the bind
-     * reads storage.
+     * stored is LocalStorage (kind l), SessionStorage (kind t), Memory
+     * (kind m), Broadcast (kind b) or Leader (kind e, its key the name): the
+     * view renders initial, as the server does; the bind reads storage.
      */
     stored(b, kind, key, typeText, initial) {
       if (!storageKinds.includes(kind) || !isStorageKey(key)) throw new Error(`storage signal ${JSON.stringify([kind, key])}`);
@@ -162,6 +162,9 @@ export const viewSlots = (ctx, url = null) => {
         const v = s.value();
         untracked(() => put(shared, v));
       }, `${storage ? "stored" : "shared"} ${binding[1]}`);
+      // After the two above, which have stopped then: code of the page that
+      // still runs leads no more, and the window's signal is left alone.
+      if (binding[0] === "e") ctx.owner.onDispose(() => put(s, false));
     }
   };
   return slots;

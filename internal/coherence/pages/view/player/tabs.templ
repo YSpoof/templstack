@@ -1,0 +1,33 @@
+package player
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// PageTabs reads a Broadcast signal its layout declares too and a Leader
+// signal, alone, in a derived label and in rows: its view renders the
+// initial and false, as the server does.
+//
+//templstack:page
+templ PageTabs() {
+	{{ shared := Broadcast(ctx, "shared", "t7") }}
+	{{ leads := Leader(ctx, "player") }}
+	{{ label := Derived(ctx, "shared: "+shared.Get()) }}
+	<p hidden?={ leads.Get() }>{ label.Get() }</p>
+	<p>@Text(If(leads.Get(), "leads", "follows"))</p>
+	if leads.Get() {
+		<p>this tab leads</p>
+	}
+	<ul>
+		for _, t := range []string{"t6", "t7", "<t&8>"} {
+			<li>
+				{ t }
+				if shared.Get() == t {
+					<b>shared</b>
+				}
+				<button type="button" { on.Click(func() { shared.Set(t) })... }>share</button>
+			</li>
+		}
+	</ul>
+}

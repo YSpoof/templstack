@@ -41,3 +41,14 @@ templ OtherTheme() {
 	{{ theme := LocalStorage(ctx, "storeddisagree:theme", "dark") }}
 	<p>{ theme.Get() }</p>
 }
+
+// Shared declares the key of a Broadcast's handle with another initial value,
+// and with the same one: an error for the first alone.
+//
+//templstack:page
+templ Shared() {
+	{{ used := kit.Cart.Use(ctx) }}
+	{{ cart := Broadcast(ctx, "storeddisagree:cart", 1) }}
+	{{ agrees := Broadcast(ctx, "storeddisagree:cart", 0) }}
+	<p>{ cart.Get() } { agrees.Get() } { used.Get() }</p>
+}

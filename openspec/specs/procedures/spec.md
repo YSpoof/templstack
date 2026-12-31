@@ -615,7 +615,9 @@ beyond what the answer holds without a hook.
 ### Requirement: Stream failures reach the error hook
 The error hook SHALL be told, after the answer ends, of every stream failure
 the framework logs, with kind `stream`, the stream's name and the status of
-the answer: 500 before the first frame, 200 once the answer is a stream that
+the answer: 500 before the first frame (503 for a direct stream's own error
+on an ended request, "A stream whose context ended before its first
+frame"), 200 once the answer is a stream that
 ends with `["fail"]`. It SHALL NOT be told of a stream whose client went
 away, a redirect or a chosen status before the first frame, or a refused
 stream request.
@@ -1018,7 +1020,13 @@ A middleware's cancel SHALL be warned and neither ended context told to the
 error hook, as for a page (`page-rendering`, "A page render that fails with
 its context ended"). This SHALL stand in place of a redirect, a status
 chosen with `cx.Fail` and an error the function returned; a panic is still a
-500. The stream's own limits do not end the request's context.
+500. An error of the function's own that this 503 stands in place of (one
+it returned that is not the context's and not the one `send` returned for
+the ended stream, or a status outside 400 to 599 given to `cx.Fail`) SHALL
+be told to the error hook with kind `stream`, the name and status 503. It
+SHALL NOT be told when the client went away. A redirect and a status chosen
+with `cx.Fail` SHALL NOT be told. The stream's own limits do not end the
+request's context.
 
 #### Scenario: A chain that ends the context it hands on
 - **WHEN** a stream's middleware sets a cookie inside `ui.OncePerRequest` and hands the request on with a context it cancelled, or one whose deadline passed, the client still reading, and the stream sends nothing
@@ -1027,3 +1035,15 @@ chosen with `cx.Fail` and an error the function returned; a panic is still a
 #### Scenario: Behind such a chain, a client that went away
 - **WHEN** the client's context is cancelled and the stream's middleware cancels its own too
 - **THEN** nothing is written, no cookie either, and no cancel is warned (`ui` `TestChainEndsItsContextClientGone`: `stream`)
+
+#### Scenario: A function's own error before the first frame
+- **WHEN** the stream's chain cancels the context it hands on, the client still there, and the function returns an error of its own, or calls `cx.Fail(302)`, before it sends
+- **THEN** the answer is 503 and the hook is told once with kind `stream`, the name, status 503 and that error (`ui` `TestEndedRequestToldOnEveryPath`: `stream`, `stream,_outside`)
+
+#### Scenario: What is not the function's own failure
+- **WHEN** on such a request the function calls `cx.Fail(403)` or `cx.Redirect`, or returns the context's error or the error of `send`
+- **THEN** the answer is 503 and the hook is not told (`ui` `TestEndedRequestToldOnEveryPath`: `stream,_chosen`, `stream,_redirect`, `stream,_the_context's`, `stream,_send's`)
+
+#### Scenario: An error of a stream whose client left
+- **WHEN** the client is gone, the stream's chain ends its context too and the function returns an error of its own
+- **THEN** nothing is written and the hook is not told (`ui` `TestEndedStreamClientGoneNotTold`)

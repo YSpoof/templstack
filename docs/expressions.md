@@ -180,7 +180,7 @@ through variables, the parameters of components and shards, a Go function that
 sets its parameter, and a field of a struct the same function fills. The error
 stands at the `Set`, or at the call of a Go function that sets its parameter.
 It follows the signal into the other packages of the module that hold templates
-too: a call that gives URL state, stored state or an argument of a shard to a
+too: a call that gives URL state, stored state, a leader signal or a shard's argument to a
 component or a function there that sets it is refused at that call, however many
 packages lie between, and so is a shard made of such a component; a call that
 gives a `State` is fine. A `SetOptimistic` is refused where it is written,

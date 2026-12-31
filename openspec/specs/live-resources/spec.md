@@ -132,7 +132,7 @@ A page's table SHALL hold, as member `l`, `[[NAME, GEN]...]`, the generation of 
 - **THEN** it holds the generation from before its reads, also when the layout reads another set during the render
 
 ### Requirement: A frame refreshes the shown sets once, quietly
-The browser SHALL list a live resource a page shows with the generation of its table (`0` when the table holds none); a frame `["resource", NAME, GEN]` SHALL make it send one ordinary `POST /_templstack/resource/NAME` with every set it shows. The refresh SHALL be quiet: `Pending()` SHALL not show it; a failure SHALL show in `Failed()` and keep the values. At most one request of a name SHALL run at a time: frames that arrive during a refresh under way SHALL cause one more request after it, and a mutation's refresh of the name (`ui.Refreshes`) SHALL follow it too, the newest request winning and a rider older than the frame's request dropped.
+The browser SHALL list a live resource a page shows with the generation of its table (`0` when the table holds none, and after another tab's news of a session change until the name's next frame, capability `live-shards`); a frame `["resource", NAME, GEN]` SHALL make it send one ordinary `POST /_templstack/resource/NAME` with every set it shows. The refresh SHALL be quiet: `Pending()` SHALL not show it; a failure SHALL show in `Failed()` and keep the values. At most one request of a name SHALL run at a time: frames that arrive during a refresh under way SHALL cause one more request after it, and a mutation's refresh of the name (`ui.Refreshes`) SHALL follow it too, the newest request winning and a rider older than the frame's request dropped.
 
 #### Scenario: One request for the shown sets
 - **WHEN** a page shows `queue.rows` for 1 and 2 at generation 5 and a resource frame arrives
@@ -239,7 +239,9 @@ fail the call and land nothing.
 A frame for a live resource that arrives while a call or a submission in
 place that rides the resource is under way SHALL wait for its answer, with
 no request meanwhile. The answer's generation SHALL settle it when it is the
-frame's; otherwise, once no mutation rides the name, the page SHALL ask once,
+frame's and no frame for another tab's news of a session change (capability
+`live-shards`) waits with it, since the mutation may have read under the old
+session; otherwise, once no mutation rides the name, the page SHALL ask once,
 quietly, for every set it shows, the landed ones too, with the name's
 refresh. A call that fails, and a submission that fails, SHALL release the frame:
 one quiet request. A frame that
@@ -260,6 +262,10 @@ arrives after riders without a generation landed SHALL ask once.
 #### Scenario: A form's submission
 - **WHEN** a frame arrives while a submission in place that rides the resource is under way, and the stay carries the frame's generation; and when it fails
 - **THEN** the stay settles the frame with no request, and the failure asks once
+
+#### Scenario: News during a call
+- **WHEN** a frame for another tab's news arrives while a call that rides `queue.rows` is under way, and the answer carries riders of that generation
+- **THEN** the riders land and one request then asks for every set shown (`browser/test/live.resource.test.mjs`: `another tab's news during a mutation: its riders, read under the old session, land, then the page asks`)
 
 #### Scenario: Two tabs
 - **WHEN** two tabs show a live resource and one clicks the button whose procedure invalidates and refreshes it
@@ -322,7 +328,8 @@ shard's answer, a page refresh) filled with another one, SHALL ask once,
 through the path of a resource frame, for every set shown, quietly. Nothing
 SHALL be asked while the connection is down or the generation is unknown. The
 member SHALL keep its render's generation, so a late frame of it asks
-nothing. A fill SHALL NOT overwrite the generation of a frame that waits for a
+nothing, unless it is the name's first since another tab's news of a session
+change (capability `live-shards`, "Asking every live part after news"). A fill SHALL NOT overwrite the generation of a frame that waits for a
 mutation's answer. A fill and the bindings that join with it SHALL compare
 once: one request per member per task.
 

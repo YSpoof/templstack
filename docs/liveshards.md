@@ -360,20 +360,36 @@ ui.InvalidateFor(payment, event.AccountID)
   browser with: the one its request's cookie carried, unless its checks
   started or ended one; such an answer, unless it is a connection's own, also ends
   every other connection of this process that carried the old session with
-  `["reconnect"]`, so the other tabs of the browser connect again at once.
-  A connection still sending its body or at its checks counts as one that
-  carried the old session: it gets `["reconnect"]` right after its open
-  frame, or, when its checks kept none of the names it listed, an answer
-  that ends without a frame, which the page takes for a loss and connects
-  again.
-  Gaps that stay, each closed by the connection's maximum age, 11 minutes
+  `["reconnect"]`. One still sending its body or at its checks counts as
+  one that carried it: it gets `["reconnect"]` right after its open frame,
+  or, when its checks kept none of the names it listed, an answer that ends
+  without a frame, which the page takes for a loss and connects again.
+- The browser's other tabs hear of the change from the tab that noticed it
+  (`browser/sessionNews.js`, over `BroadcastChannel`), on any replica, with a
+  session or none. A tab sends news for an answer with that header, and as a
+  document starts, with the visitor's tag, which a tab ignores only when it
+  is the last it knows: its page's or the last news'. After news without a
+  tag, or of no visitor, it knows none. On news a tab drops the pages it
+  fetched ahead, makes its connection again and asks every live shard and
+  live resource again, moved or not; on its own while the server is full or
+  refuses the connection. A hidden tab, or one in the back-forward cache,
+  does so when shown. The asks are spaced 1 s, doubling to 30 s, from 1 s
+  again after a quiet minute. No message comes of one, of an answer to what
+  news made a tab ask, or of an attach that a stream's last one caused: no loop
+  (but where every request starts a session, one round per spaced ask when its
+  answer feeds a shard's argument by an `Effect`, or its `on.Visible` asks).
+- What stays the old account's until the visitor acts, in every tab: what is
+  not live (ordinary shards, resources read once, the page's own markup);
+  and in the tab that signed out itself, live parts whose generation did not
+  move. No news is sent by a sign-out that lands on a page a shared cache
+  may keep or on one without the runtime, or without `BroadcastChannel`; a
+  session in the application's own cookie sends it only as a document
+  starts, and only with `ui.SnapshotVisitor`.
+- Gaps that stay, each closed by the connection's maximum age, 11 minutes
   at most:
-  - other tabs connected to another replica keep their connection until
-    their own next answer, and so do tabs of a visitor who had no session
-    cookie before signing in (they hold the audience of no one);
   - an application that starts a session on every request remakes the
-    connection after every answer: each start makes a new token, so the
-    framework cannot tell it from a sign-in;
+    connection after every answer, and its other tabs ask again: each start
+    makes a new token, so the framework cannot tell it from a sign-in;
   - when the checks of one shard end the session at connect, the shards
     checked before it keep the old audience;
   - a cookie written by middleware with `http.SetCookie` is not seen by the

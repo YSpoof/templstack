@@ -5,6 +5,7 @@
 // show it, Failed() does. The server's side is ui/resourceliveconn_test.go.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { renewLive } from "../live.js";
 import { createOwner } from "../reactive.js";
 import { resource, resourceCache } from "../resource.js";
 import { comment, fakeFetch, h, makeDocument, withWindow } from "./fakeDom.mjs";
@@ -240,6 +241,47 @@ test("the frame of the rider's generation before the rider lands: no request", a
   assert.deepEqual([p.resources().length, p.texts()], [0, ["ride1", "ride2", "idle", ""]]);
   await frame(p.live[0], 10);
   assert.equal(p.resources().length, 1, "a later change asks");
+});
+
+// duringNews opens a page whose mutation is under way, with riders, when
+// another tab's news comes and the frame of its generation, not moved.
+const duringNews = async (t) => {
+  const p = rowsPage(t);
+  await flush();
+  await openWith(p.live[0], [rows]);
+  p.click();
+  await flush();
+  renewLive(p.doc);
+  await flush();
+  await openWith(p.live[1], [rows]);
+  await frame(p.live[1], 5);
+  assert.equal(p.resources().length, 0, "held while the call is under way");
+  return p;
+};
+const asks = (p) => p.resources().map((r) => [r.body, r.init.byNews === true]);
+const both = [["1"], ["2"]];
+
+test("another tab's news during a mutation: its riders, read under the old session, land, then the page asks", async (t) => {
+  const p = await duringNews(t);
+  rode(p.calls()[0], 5);
+  await flush();
+  assert.deepEqual([asks(p), p.texts()[0]], [[[both, false]], "ride1"], "the mutation refreshes the name too");
+  respond(p.resources()[0], item("new1"), item("new2"));
+  await flush();
+  assert.deepEqual(p.texts(), ["new1", "new2", "idle", ""]);
+  await frame(p.live[1], 6);
+  assert.deepEqual(asks(p)[1], [both, false], "a later change is not the news'");
+});
+
+test("a request of the page's own while news is held is not the news', and does not use it up", async (t) => {
+  const p = await duringNews(t);
+  p.doc.documentElement.querySelectorAll("button")[1].dispatch("click"); // Refresh()
+  await flush();
+  respond(p.resources()[0], item("own1"), item("own2"));
+  await flush();
+  rode(p.calls()[0], 5);
+  await flush();
+  assert.deepEqual(asks(p), [[both, false], [both, false]]);
 });
 
 // Another change, or one during the riding reads: the rider lands, then

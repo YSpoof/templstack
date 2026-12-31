@@ -91,8 +91,9 @@ URL state, a signal whose value lives in the page URL's query (`Query`,
 ## Stored state
 
 A signal whose value lives in the browser's `localStorage` or
-`sessionStorage` (`LocalStorage`, `SessionStorage`) has its own page:
-`docs/storedstate.md`.
+`sessionStorage` (`LocalStorage`, `SessionStorage`) has its own page,
+`docs/storedstate.md`, which also covers the document's memory (`Memory`), a
+value every open tab shares (`Broadcast`) and one tab that leads (`Leader`).
 
 ## Resources
 

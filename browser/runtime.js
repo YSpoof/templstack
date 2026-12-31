@@ -26,8 +26,9 @@ import { staticKept } from "./keep.js";
 import { parseHtml, shardArgument } from "./shardRequest.js";
 import { joinShard } from "./shardRefresh.js";
 import { shardSend } from "./shardSend.js";
-import { joinLive } from "./live.js";
+import { bindingNews, joinLive, renewLive } from "./live.js";
 import { reloadForGone, staleFetch } from "./stale.js";
+import { openSessionNews } from "./sessionNews.js";
 import { uploadFetch } from "./upload.js";
 import { createOwner } from "./reactive.js";
 import { bind, holdScoped, own, redeclaration } from "./wire.js";
@@ -152,18 +153,19 @@ const bindShard = (start, spec, ctx) => {
    * request carried, which decide whose value wins for the scope's signals.
    * token is the one of the response's own render, from its X-Templstack-Token
    * header; null when there is none or it is empty. stamp is resourceStamp
-   * when the request was sent (resource.js). The old content's
+   * when the request was sent (resource.js); byNews, that another tab's news
+   * caused it (stale.js askedByNews). The old content's
    * bindings stop before any node changes; the new content is morphed into
    * the old (morph.js), so elements that match are kept, and bound anew from
    * their new markers, all in this one task. The answer's signal table is
    * taken out of its nodes, never put on the page, and dropped once the new
    * content is bound.
    */
-  const replace = (html, sent, token, stamp) => {
+  const replace = (html, sent, token, stamp, byNews) => {
     const doc = ctx.document ?? ownerDocument(start);
     const [signalTable, nodes] = takeTable(parseHtml(html, doc, parentNode(start)), token);
     try {
-      return show(nodes, signalTable, sent, token, () => dropTable(parseHtml(html, doc, parentNode(start)), token)[1], stamp);
+      return show(nodes, signalTable, sent, token, () => dropTable(parseHtml(html, doc, parentNode(start)), token)[1], stamp, byNews);
     } finally {
       releaseTable(signalTable);
     }
@@ -177,12 +179,12 @@ const bindShard = (start, spec, ctx) => {
    * that its content is no longer the one its page was rendered with
    * (region.js).
    */
-  const show = (nodes, signalTable, sent, token, again, stamp) => {
+  const show = (nodes, signalTable, sent, token, again, stamp, byNews = false) => {
     check(between(start, end) !== null, "its end comment was moved");
     kept?.replaced();
     repeatedReported = false;
     const fresh = redeclaration(instance, sent);
-    rerender({
+    const put = () => rerender({
       start,
       end,
       nodes,
@@ -196,7 +198,7 @@ const bindShard = (start, spec, ctx) => {
         // A signal the visitor changed while the request was under way keeps
         // its value; the bindings of the new content that read it write on
         // their first run where the server rendered another value (readsKept).
-        const answerCtx = { ...ctx, owner, redeclaration: fresh, token, signalTable };
+        const answerCtx = { ...ctx, owner, redeclaration: fresh, token, signalTable, byNews };
         // The answer's resource results come first: its bindings read them.
         fillResources(answerCtx, signalTable, stamp);
         walk(nextSibling(start), end, answerCtx);
@@ -204,6 +206,8 @@ const bindShard = (start, spec, ctx) => {
         holdScoped(answerCtx, instance);
       },
     });
+    if (byNews) bindingNews(documentOf(start), put);
+    else put();
     // But the server also built content from the old value that no binding
     // covers: a branch, the rows of a loop, a nested shard's results. So the
     // shard asks again with the current values. A response in which nothing
@@ -474,6 +478,12 @@ export const boot = async (document, load = loader(document)) => {
   // the browser's reload. So does a start-up module that fails to load, the
   // runtime of a deploy that upgraded the framework (reloadForGone), once.
   const view = get(document, "defaultView");
+  // Navigation's fetched pages are forgotten when a procedure call or a
+  // shard request is sent and again when it is answered, and at another
+  // tab's news of a session change: it may change what the server renders
+  // (a login, a logout).
+  let forget = () => {};
+  openSessionNews(document, view, { renew: () => renewLive(document), forget: () => forget() });
   const reload = async () => reloadPage() ?? (view.location.reload(), true);
   // The page list loads alongside; navigation waits for it on its own and
   // reports a failure.
@@ -511,10 +521,6 @@ export const boot = async (document, load = loader(document)) => {
   // the token, build and head digest are.
   const devIdentity = readDev(document);
   const dev = devIdentity !== null;
-  // Navigation's fetched pages are forgotten when a procedure call or a
-  // shard request is sent and again when it is answered: it may change what
-  // the server renders (a login, a logout).
-  let forget = () => {};
   // A multipart form's submission follows its upload (init.onProgress),
   // which only XMLHttpRequest reports (upload.js).
   const transport = (url, init) => (init?.onProgress ? uploadFetch : globalThis.fetch)(url, init);

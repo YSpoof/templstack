@@ -186,17 +186,18 @@ panicked: VALUE`, without `Panic` or `Stack`.
 
 | Told, with `Kind` | Status |
 | --- | --- |
-| `page`: a page, layout or Go page function errs or panics | 500 |
+| `page`: a page, layout or Go page function errs or panics | 500; 503 when that is the answer because the request's context ended (below) |
 | `error page`: an error page or its layouts err or panic | the status it was rendered for |
 | `procedure`: a panic, a result that does not encode, refused events | 500 |
 | `shard`: a shard rendered again (deferred, lazy, polled) errs or panics | 500 |
-| `resource`: a resource's function errs or panics at its endpoint (the request answers 200 with `[500]` for that set); one read in a render fails the page, kind `page` | 500 |
+| `resource`: a resource's function errs or panics at its endpoint (the request answers 200 with `[500]` for that set); one read in a render fails the page, kind `page` | 500; 503 as for a page |
 | `stream`: a panic before the first frame | 500 |
+| `stream`: its function returns an error of its own, or calls `cx.Fail` outside 400 to 599, before the first frame of its own answer, once a deadline passed or a middleware cancelled its own context, the client still there | 503 |
 | `stream`: any failure after the first frame, a broken limit, a function that outlives its limit while the client is there | 200, the answer ends with `["fail"]` |
 | `form`: a form's function panics, returns an error that is not a field error (or an `Invalid` naming no field), calls `cx.Fail` outside 400 to 599, redirects to a refused destination (`cx.Redirect("")` included) or emits refused events; `Name` is the form's name as given to `ui.NewForm`; a 422 is not told | 500 |
 | `form`: a handler before the page read the URL-encoded body, so the submission is refused before the function (`docs/forms.md`, "Where a form posts") | 400 |
 | `middleware`: a middleware hands the request on twice, or with a context not derived from its own | 500 (handed on twice: the first run's answer stands) |
-| the request's kind: a refused redirect destination (also a middleware's or a path rule's), `ui.Fail` or `cx.Fail` outside 400 to 599 | 500 |
+| the request's kind: a refused redirect destination (also a middleware's or a path rule's), `ui.Fail` or `cx.Fail` outside 400 to 599 | 500; for the `Fail` of a page or a resource, 503 as for a page on a request whose context ended |
 | `event`: a server event's middleware panics, or its audience's function fails, at a live connection's checks; `Name` is the event's name (a live shard's or resource's is told with kind `shard` or `resource`) | 500 |
 | `live`: a misuse of `ui.Invalidate`, `ui.InvalidateFor`, `ui.Emit` or `ui.EmitFor` (a shard or resource that is not live, an event not declared, a refused audience or detail), outside development mode and tests, once per mistake; `Name` is the shard's, resource's or event's name, `r` is nil (`docs/liveshards.md`, `docs/serverevents.md`) | 0 |
 
@@ -215,6 +216,18 @@ change the status); a stream's function that outlives its limit after
 the client left is logged at debug level too), a stream the server's
 shutdown ended (`["shutdown"]`, logged at debug level, also when its function
 outlives the grace), a panic in a middleware (net/http logs it).
+
+A page or a resource's endpoint whose function panics, or returns an error
+other than the context's, after a deadline passed or a middleware cancelled its
+own context is told, with the 503 the client is answered as `Status`; with 500
+when the client went away, which is answered nothing, and for a read that rides
+in a mutation's answer, which is sent without it. A read of a view navigation
+that failed before the page's render ended so is told with the 503 too. A
+stream's own error before its first frame is told with 503 only while the
+client is there; an attached stream (`X-Templstack-Attach`) that stopped with
+its request before it began answers 409 `stale` and is not told. A chosen status
+(`ui.Fail(403)`) on such a request is answered 503 and not told
+(`ui/endedfailure_test.go`).
 
 A navigation the browser renders (`docs/pageviews.md`) whose read fails tells
 the hook once, what the page's GET tells (kind `page`), not once per failed

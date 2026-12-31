@@ -136,7 +136,10 @@ var paths = []string{
 	// A Memory signal its layout declares too, with a derived label and
 	// rows that mark the track that plays (player/tracks.templ).
 	"/player/tracks",
-	// The same through a handle of another package, which the layout uses
+	// A Broadcast signal its layout declares too, and a Leader signal
+	// (player/tabs.templ).
+	"/player/tabs",
+	// A Memory signal through a handle of another package, which the layout uses
 	// too, and a read whose argument is a handle's value
 	// (stored/tracks.templ).
 	"/stored/tracks",

@@ -92,9 +92,10 @@ func answerFailure(rw http.ResponseWriter, status int) {
 // always cancels has every request answered so, and neither the log nor the
 // error hook has another word of it (logFailure). A deadline is no mistake.
 // The 503 is never kept, whatever the chain set: it may carry the visitor's
-// cookies.
-func answerContextDone(rw http.ResponseWriter, r *http.Request) {
-	if clientGone(r) {
+// cookies. gone is clientGone(r), which the caller reads once, for the
+// status told too (endedStatus): a client may leave in between.
+func answerContextDone(rw http.ResponseWriter, r *http.Request, gone bool) {
+	if gone {
 		return
 	}
 	if errors.Is(r.Context().Err(), context.Canceled) {
@@ -102,6 +103,17 @@ func answerContextDone(rw http.ResponseWriter, r *http.Request) {
 	}
 	rw.Header().Set("Cache-Control", "no-store")
 	http.Error(rw, "503 service unavailable", http.StatusServiceUnavailable)
+}
+
+// endedStatus returns the status the error hook is told for a failure of
+// the function of a page, a resource or a stream whose request's context ended: the
+// 503 answerContextDone answers, or 500 when the client is gone and is
+// answered nothing.
+func endedStatus(gone bool) int {
+	if gone {
+		return http.StatusInternalServerError
+	}
+	return http.StatusServiceUnavailable
 }
 
 // arrivedKey is the key of the request context that holds the context the

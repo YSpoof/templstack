@@ -1,0 +1,13 @@
+data.go:18:2: leads.Set writes a leader signal, the key "direct", which is read-only: the browser sets it when this tab leads; set a State instead
+page.templ:17:30: leads.Set writes a leader signal, the key "sync", which is read-only: the browser sets it when this tab leads; set a State instead
+page.templ:18:30: named.SetOptimistic writes a leader signal, a key not known at generation, which is read-only: the browser sets it when this tab leads; set a State instead
+page.templ:19:23: alias.Set writes a leader signal, the key "sync", which is read-only: the browser sets it when this tab leads; set a State instead
+page.templ:21:39: leads.Set writes a leader signal, the key "sync", which is read-only: the browser sets it when this tab leads; set a State instead
+page.templ:22:27: Bind(leads) writes a leader signal, the key "sync", which is read-only: the browser sets it when this tab leads; set a State instead
+page.templ:36:5: leads.Set writes a leader signal, the key "sync", which is read-only: the browser sets it when this tab leads; set a State instead
+page.templ:37:5: leads.SetOptimistic writes a leader signal, the key "sync", which is read-only: the browser sets it when this tab leads; set a State instead
+page.templ:38:5: clear(leads) writes a leader signal, the key "sync", which is read-only: the browser sets it when this tab leads; set a State instead (it sets s at data.go:13:33)
+page.templ:41:30: held.On.Set writes a leader signal, the key "sync", which is read-only: the browser sets it when this tab leads; set a State instead
+page.templ:46:5: on_.Set writes a leader signal, the key "sync" (declared at page.templ:35:14), which is read-only: the browser sets it when this tab leads; set a State instead
+page.templ:53:5: cart.Set writes stored state, the key "cart", while the template renders: the server has no store, so the render fails (a panic); set it in an event handler or an Effect, which run in the browser, or set a State instead
+page.templ:54:5: kept.Use(ctx).Set writes stored state, the key "kept", while the template renders: the server has no store, so the render fails (a panic); set it in an event handler or an Effect, which run in the browser, or set a State instead

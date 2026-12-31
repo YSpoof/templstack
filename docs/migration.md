@@ -74,8 +74,9 @@ generic components, procedures, streams, resources, forms and shards as handles 
 resource, form or shard their own package declares or another package exports, function values as arguments of
 function parameters, also of components (a pager taking `link func(page int) string`), a struct of values and
 components written at a component's call, the generated `links.X(…)` functions and functions with a variadic
-parameter, `SET.URL("constant")` of a file set (3.19), `Query`, `QueryFlag`, `LocalStorage`, `SessionStorage` and
-`Snapshot` at page level (not inside an `if`, `for` or `switch` over state, not in a shard), `ui.Head` at page level
+parameter, `SET.URL("constant")` of a file set (3.19), `Query`, `QueryFlag`, `LocalStorage`, `SessionStorage`,
+`Memory`, `Broadcast`, `Leader` and `Snapshot` at page level (not inside an `if`, `for` or `switch` over state, not
+in a shard), `ui.Head` at page level
 (3.11), shards placed with `Component`, `Defer`, `Lazy` at page level (3.16), a server event as the event of
 `on.Window(on.Event(ev, …))` (3.16), `Style`, handlers, `Bind`, `BindGroup`, `BindField`, `BindAt`, `ConfirmLeave`,
 `on.Leave`, `on.Flash`, `on.Failure`, forms (`f.Attrs()`, `f.Field(path)`, `f.ErrorFor(path)`, `f.Error`,
@@ -156,7 +157,8 @@ Each word is written once and only as `false`. `ssr=true`, both words together, 
 - `csr=false`: SSR only, no runtime script, no signal table. Allowed: resources, `Query` read by `Get`, plain forms,
   `ui.Head`, shards placed with `Component`. Errors, in the page and the components it calls (also of other
   packages of the module, at the call): `State`, `LiveState`, `Derived`, `LocalStorage`, `SessionStorage`,
-  `Snapshot`, `Effect`, `Keep`, `Ref`, `ConfirmLeave`, every `Bind*`, every `on.*`, a shard placed with `Defer` or
+  `Memory`, `Broadcast`, `Leader`, `Snapshot`, `Effect`, `Keep`, `Ref`, `ConfirmLeave`, every `Bind*`, every `on.*`,
+  a shard placed with `Defer` or
   `Lazy`, a shard declared with `Live`, `Every` or `Debounce`: `csr=false page: X needs the browser runtime, which
   this page does not load`. Also refused, since a handler in it would silently never run: a component of another
   module, one whose package does not generate, a shard whose declaration it cannot read, a Go function (not templ's

@@ -209,13 +209,15 @@ func readItems(rw http.ResponseWriter, r *http.Request, reads []resourceRead) (i
 		// Checked after each set, the last one too, before its outcome is
 		// written (answerContextDone).
 		if r.Context().Err() != nil {
+			gone := clientGone(r)
 			// A failure of the function's own (a panic, an error that is
 			// not the context's) is logged and told all the same, as a
-			// procedure's is; the context's own error is not (logFailure).
+			// procedure's is, with the status answered (endedStatus); the
+			// context's own error is not (logFailure).
 			if _, chosen := errors.AsType[failStatus](err); err != nil && !chosen {
-				resourceEndpoint.logFailed(r, name, err)
+				logFailure(r, Failure{Kind: resourceEndpoint.key, Name: name, Status: endedStatus(gone), Err: err}, "ui: resource failed", resourceEndpoint.key, name, "error", err)
 			}
-			answerContextDone(rw, r)
+			answerContextDone(rw, r, gone)
 			return nil, nil, true
 		}
 		if err == nil && cx.redirected {

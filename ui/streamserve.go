@@ -290,6 +290,9 @@ func (w *streamWriter) end(out streamOutcome) (abort any) {
 		log(streamStatus(w.started), err, "ui: stream failed", "error", err)
 		w.finish(frameFail, true)
 	case w.gone && !w.started:
+		if direct, ok := w.sink.(*directSink); ok {
+			direct.failed = w.ownFailure(result)
+		}
 		w.sink.gone()
 	case w.gone:
 		// Nobody reads the answer.
@@ -333,6 +336,29 @@ func (w *streamWriter) end(out streamOutcome) (abort any) {
 		w.finish(frameEnd, false)
 	}
 	return nil
+}
+
+// ownFailure returns the failure of a function that returned result once
+// its request's context had ended: the status cx.Fail does not take, or its
+// error; nil for a redirect, a chosen status and an error that says the
+// stream ended (the context's, or the one send returned for it).
+func (w *streamWriter) ownFailure(result reflect.Value) error {
+	if w.cx.redirected {
+		return nil
+	}
+	if err := w.cx.failure; err != nil {
+		if _, chosen := errors.AsType[failStatus](err); chosen {
+			return nil
+		}
+		return err
+	}
+	err, _ := result.Interface().(error)
+	for _, end := range []error{w.ctx.Err(), w.client.Err(), errStreamGone, errStreamShutdown} {
+		if errors.Is(err, end) {
+			return nil
+		}
+	}
+	return err
 }
 
 // outlived ends the answer of a function still running past its context's
@@ -492,6 +518,9 @@ type directSink struct {
 	rc   *http.ResponseController
 	r    *http.Request
 	name string
+	// failed is the function's own failure before a first frame, nil for
+	// none, of a request whose context ended (gone).
+	failed error
 	// unsupported is set once a writer without Flush or a write deadline
 	// was logged: once per stream.
 	unsupported bool
@@ -532,7 +561,16 @@ func (s *directSink) write(frame []byte) bool {
 	return true
 }
 
-func (s *directSink) gone() { answerContextDone(s.rw, s.r) }
+// gone answers 503 to a client still there and has the error hook told of
+// the function's own failure with it. A client that left is answered
+// nothing, and nothing is told: any client can leave.
+func (s *directSink) gone() {
+	gone := clientGone(s.r)
+	if s.failed != nil && !gone {
+		logFailure(s.r, Failure{Kind: "stream", Name: s.name, Status: endedStatus(gone), Err: s.failed}, "ui: stream failed", "stream", s.name, "error", s.failed)
+	}
+	answerContextDone(s.rw, s.r, gone)
+}
 
 // setDeadline sets the write deadline of the answer, or clears it for a
 // zero t. Not every writer supports a deadline: then the server's

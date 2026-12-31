@@ -102,6 +102,8 @@ Experimental. What works, each with its guide and its example
   `docs/reactivity.md`; `url_state`, `snapshots`.
 - State kept in the browser's storage (`LocalStorage`, `SessionStorage`):
   `docs/storedstate.md`; `stored`.
+- State every open tab shares (`Broadcast`), and one tab that leads
+  (`Leader`): `docs/storedstate.md`; `stored`, page `/tabs`.
 - Keep across navigation (`Keep()`): `docs/keptelements.md`; `keep_nav`.
 - Refreshing the page in place (`ui.RefreshPage`, `cx.RefreshPage`), what the
   visitor entered and the open dialogs kept: `docs/refresh.md`; `language`.
@@ -275,7 +277,8 @@ the generator, the race detector and the whole differential test.
 - `docs/format.md`: package `format`, the formatting with one text on both
   sides, and the standard calls mapped to exact twins.
 - `docs/urlstate.md`, `docs/urlstatewrites.md`, `docs/storedstate.md`: state in
-  the address; a write of a render key; state in the browser's storage.
+  the address; a write of a render key; state in the browser's storage, state
+  its tabs share, one tab that leads.
 - `docs/files.md`, `docs/directuploads.md`: the application's own files;
   uploads straight to object storage.
 - `docs/testing.md`: tests with `ui/uitest`.

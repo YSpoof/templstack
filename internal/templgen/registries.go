@@ -14,8 +14,8 @@ import (
 
 // Names of ui's registries: a program panics at start when two
 // declarations give one registry the same name. The keys of the handles
-// of storage signals (rx.NewMemoryState, NewLocalState, NewSessionState;
-// storedhandle.go), of URL state (NewQueryState, NewQueryFlagState) and of
+// of storage signals (rx.NewMemoryState, NewLocalState, NewSessionState,
+// NewBroadcastState; storedhandle.go), of URL state (NewQueryState, NewQueryFlagState) and of
 // snapshots (NewSnapshotState) are checked alike, a registry per kind: rx keeps no registry, and a key
 // of a kind is one signal, which one handle declares. Procedures, streams and
 // resources share one (ui/proc.go addProc); shards (ui/shard.go), forms

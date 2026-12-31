@@ -246,7 +246,7 @@ package of the module that wraps `ui.Head` (a `Title(text)`) works too.
 `Query` and `QueryFlag` at page level start from the destination URL's query,
 so a read whose argument is URL state stays known before rendering.
 A page signal (`Query`, `QueryFlag`, `LocalStorage`, `SessionStorage`,
-`Memory`, `Snapshot`) written where it is used
+`Memory`, `Broadcast`, `Leader`, `Snapshot`) written where it is used
 (`@Pager(Query(ctx, "page", 1))`, `{{ n := Query(ctx, "n", 1).Get() }}`) is
 declared by the view before its expression, as `{{ page := Query(ctx, "page",
 1) }}` is, one signal per call, where the page evaluates it once,
@@ -259,8 +259,10 @@ A declared `Query`, `QueryFlag` or `Snapshot` in a loop's body or a
 component's children stops the view too (the server refuses its key's
 second declaration): declare it before; one in a branch of `if` or `switch`
 is declared in that branch, and a storage signal keeps the view there.
-`LocalStorage`, `SessionStorage` and `Snapshot` render their initial, as the
-server does; the bind restores them. A shard placed with `Component`, `Defer`
+`LocalStorage`, `SessionStorage`, `Memory`, `Broadcast` and `Snapshot` render
+their initial, as the server does; the bind restores them, a `Broadcast` to
+the value this tab holds (another tab's answer comes later). A `Leader` renders
+false and turns true once this tab leads. A shard placed with `Component`, `Defer`
 or `Lazy` outside blocks is an island: the view writes its comments and its
 fallback, and the runtime loads it with one shard request after the bind (a
 `Component`'s content shows after that request; `browser/blockIsland.js`).

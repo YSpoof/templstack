@@ -1,8 +1,8 @@
 // Package rx is the vocabulary of templ files: signals (State, LiveState,
-// Query, QueryFlag, Snapshot, LocalStorage, SessionStorage, Memory), the
-// handles of those a package declares once for several templates
-// (QueryHandle, SnapshotHandle, StoredHandle), derived values, the markers
-// for reactive text and attributes (Text, Attr, Attrs, Class, Style), the
+// Query, QueryFlag, Snapshot, LocalStorage, SessionStorage, Memory,
+// Broadcast, Leader), the handles of those a package declares once for
+// several templates (QueryHandle, SnapshotHandle, StoredHandle), derived
+// values, the markers for reactive text and attributes (Text, Attr, Attrs, Class, Style), the
 // two-way bindings (Bind, BindAt, BindField, BindGroup, and OptionValue for
 // the options of a bound select), Effect, element references (Ref,
 // ElementByID), Keep, ConfirmLeave and Join, the helpers a reactive
@@ -135,16 +135,23 @@ func (s Signal[T]) Peek() T {
 }
 
 // Set replaces the current value. A storage signal (LocalStorage,
-// SessionStorage, Memory) refuses it on the server, which cannot write the
-// browser's storage, and so does URL state (Query, QueryFlag), whose address
-// a render cannot write: set either in an event handler or an Effect, and
-// render another value of URL state from a local. A shard, while it renders,
-// is refused a Set of a signal it received as an argument, whatever its kind:
-// a request for the shard alone cannot change the page's signal.
+// SessionStorage, Memory, Broadcast) refuses it on the server, which cannot
+// write the browser's storage, and so does URL state (Query, QueryFlag),
+// whose address a render cannot write: set either in an event handler or an
+// Effect, and render another value of URL state from a local. A Leader's
+// signal refuses it everywhere: the browser alone sets it. A shard, while it
+// renders, is refused a Set of a signal it received as an argument, whatever
+// its kind: a request for the shard alone cannot change the page's signal.
 func (s Signal[T]) Set(value T) {
 	s.refuseSet("Set")
-	if b := s.state.binding; len(b) == 2 && (b[0] == "l" || b[0] == "t" || b[0] == "m") {
-		panic(fmt.Sprintf("rx.Signal.Set: storage signal %q: the server cannot write the browser's storage; set it in an event handler or an Effect function, which run in the browser", b[1]))
+	if b := s.state.binding; len(b) == 2 {
+		const instead = "set it in an event handler or an Effect function, which run in the browser"
+		switch b[0] {
+		case "l", "t", "m":
+			panic(fmt.Sprintf("rx.Signal.Set: storage signal %q: the server cannot write the browser's storage; %s", b[1], instead))
+		case "b":
+			panic(fmt.Sprintf("rx.Signal.Set: broadcast signal %q: the server cannot set a signal the browser's tabs share; %s", b[1], instead))
+		}
 	}
 	s.state.value = value
 	s.state.rc.NoteSet(s.state.id) // the frame digest counts what shows it from now on
@@ -171,13 +178,17 @@ func (s Signal[T]) SetOptimistic(value T) {
 }
 
 // refuseSet panics for the method (Set, SetOptimistic) of a signal that no
-// render may set: URL state, and an argument of a shard that is rendering.
-// Handlers, which may, run in the browser.
+// render may set: URL state, a leader signal, which no code may, and an
+// argument of a shard that is rendering. Handlers, which may set the others,
+// run in the browser.
 func (s Signal[T]) refuseSet(method string) {
 	kind := reflect.TypeFor[T]().Kind()
 	local := render.SetLocal(reflect.Int <= kind && kind <= reflect.Float64)
 	if b := s.state.binding; len(b) > 1 && b[0] == "q" {
 		panic(fmt.Sprintf("rx.Signal.%s: URL state %q: a render cannot write the address, and a navigation in place to it would show another page than a load of it; %s, %s", method, b[1], local, render.SetRedirect))
+	}
+	if b := s.state.binding; len(b) > 1 && b[0] == "e" {
+		panic(fmt.Sprintf("rx.Signal.%s: the leader signal %q is the browser's alone: no code sets it", method, b[1]))
 	}
 	if shard, ok := s.state.rc.ArgumentOf(s.state.id); ok {
 		panic(fmt.Sprintf("rx.Signal.%s: an argument of the shard %q, set while the shard renders: a request for the shard alone cannot change the page's signal, and the two would show different values; %s, or set the signal in an event handler, or in the page before it places the shard", method, shard, local))

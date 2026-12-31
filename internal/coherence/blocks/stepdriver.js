@@ -9,7 +9,9 @@
 // signals, markers } or { error }; signals are [REF, ID] of each signal its
 // markers capture, in markup order, ID null for a signal the browser made;
 // markers are, per marker, the [ID, TYPE] of each, as the blocks driver
-// gives them (signalsMatch).
+// gives them (signalsMatch). Each case has a browser of its own, whose one
+// tab's window the page gets: its lock manager grants in a later microtask,
+// so no tab leads (rx.Leader) before the action "lead" waits for the grant.
 
 const { renderContext } = await import(urls.render);
 const { blockState } = await import(new URL("blockSlots.js", urls.render));
@@ -19,6 +21,8 @@ const { createOwner } = await import(urls.reactive);
 const { takeTable } = await import(urls.table);
 const { fillResources, resourceCache } = await import(urls.resource);
 const { comment, h, makeDocument } = await import(urls.dom);
+const { fakeBrowser } = await import(new URL("fakeTabs.mjs", urls.dom));
+const { setImmediate: laterTask } = await import("node:timers/promises");
 await import(urls.forms);
 await import(new URL("blockMarkers.js", urls.render));
 
@@ -41,7 +45,7 @@ for (const { region, steps } of plan) {
   try {
     const signals = new Map();
     const owner = createOwner(signals);
-    const ctx = { table, signals, owner, page: owner, token: region.token, procedures: new Map(), shards: new Map(), forms: new Map(), dev: false };
+    const ctx = { table, signals, owner, page: owner, token: region.token, procedures: new Map(), shards: new Map(), forms: new Map(), dev: false, view: fakeBrowser().open().window };
     // A page's block refers to the page's signals in its table.
     if (region.table) [ctx.signalTable] = takeTable([makeDocument(h("body", {}, comment(`ts= ${region.token} ${region.table}`)))], region.token);
     // A block that reads a resource finds the results the page's table
@@ -63,9 +67,12 @@ for (const { region, steps } of plan) {
     };
     render(region.states);
     for (const actions of steps) {
-      // An action sets a capture of the block, or types into the binding
-      // at index model of the last render.
-      for (const a of actions) set(a.kind === "capture" ? captures[a.at] : last.filter((m) => m.ref === "model")[a.at].entry.model[0], a.value);
+      // An action sets a capture of the block, types into the binding at
+      // index model of the last render, or waits for the lock.
+      for (const a of actions) {
+        if (a.kind === "lead") await laterTask();
+        else set(a.kind === "capture" ? captures[a.at] : last.filter((m) => m.ref === "model")[a.at].entry.model[0], a.value);
+      }
       render(null);
     }
   } catch (error) {

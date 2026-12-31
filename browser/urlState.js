@@ -168,10 +168,16 @@ export const bindSignal = (s, binding, ctx) => {
   return s;
 };
 
-/** plainSet holds the set of each signal watchWrites watches: what the runtime itself writes. */
+/** plainSet holds the set of each signal whose set was replaced (replaceSet): what the runtime itself writes. */
 const plainSet = new WeakMap();
 
-/** put gives s, a signal of URL state or any other, value as the runtime: a navigation's, a page's, no one's write. */
+/** replaceSet makes set take the writes of s by the page's code; put still writes s itself. */
+export const replaceSet = (s, set) => {
+  if (!plainSet.has(s)) plainSet.set(s, s.set);
+  s.set = set;
+};
+
+/** put gives s, a signal of URL state or any other, value as the runtime: a navigation's, a page's, another tab's, no one's write. */
 export const put = (s, value) => (plainSet.get(s) ?? s.set)(value);
 
 /**
@@ -182,14 +188,13 @@ export const put = (s, value) => (plainSet.get(s) ?? s.set)(value);
  */
 const watchWrites = (registry, key, entry, s) => {
   const { set } = s;
-  plainSet.set(s, set);
-  s.set = (next) => {
+  replaceSet(s, (next) => {
     const { typing, ...by } = writer();
     const moves = typing === null && entry.render && registry.keys.q.get(key) === entry;
     if (moves && registry.mover?.({ key, entry, signals: new Set([entry.signal, s]), next, ...by }) === true) return;
     if (!sameValue(untracked(() => settled(s)), next)) entry.by = typing;
     set(next);
-  };
+  });
 };
 
 /**

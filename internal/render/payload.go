@@ -23,7 +23,8 @@ var (
 	// BindingOf returns the binding member of signal c's entries (URL
 	// state: ["q", KEY, INITIAL], then its words flag, shared and render; a
 	// snapshot: ["s", KEY], then shared for a handle's; a storage signal:
-	// ["l", KEY], ["t", KEY] or ["m", KEY]), or nil.
+	// ["l", KEY], ["t", KEY], ["m", KEY], ["b", KEY] or ["e", NAME]), or
+	// nil.
 	BindingOf = func(c any) []any { return nil }
 	// ProcOf reports whether c is a procedure, and its name.
 	ProcOf = func(c any) (name string, ok bool) { return "", false }

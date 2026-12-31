@@ -24,6 +24,16 @@ var (
 			return storageGrid.Defer(rx.LocalStorage(ctx, "favs", []string{}), nil).Render(ctx, w)
 		})
 	})
+	// leaderNote takes a leader signal; leaderInner declares one inside a
+	// shard and places leaderNote with it.
+	leaderNote = NewShard1("uiStorageTest.leader", func(leads rx.Signal[bool]) templ.Component {
+		return text("<p>leader</p>")
+	})
+	leaderInner = NewShard0("uiStorageTest.leaderInner", func() templ.Component {
+		return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+			return leaderNote.Defer(rx.Leader(ctx, "sync"), nil).Render(ctx, w)
+		})
+	})
 	// storagePassed places the grid with the argument it was given.
 	storagePassed = NewShard1("uiStorageTest.passed", func(ids rx.Signal[[]string]) templ.Component {
 		return storageGrid.Defer(ids, nil)
@@ -43,9 +53,10 @@ func TestShardStorageArgument(t *testing.T) {
 	for _, declare := range []func(ctx context.Context) rx.Signal[[]string]{
 		func(ctx context.Context) rx.Signal[[]string] { return rx.SessionStorage(ctx, "favs", []string{}) },
 		func(ctx context.Context) rx.Signal[[]string] { return rx.Memory(ctx, "favs", []string{}) },
+		func(ctx context.Context) rx.Signal[[]string] { return rx.Broadcast(ctx, "favs", []string{}) },
 	} {
 		err := renderErr(func(ctx context.Context) templ.Component { return storageGrid.Component(declare(ctx)) })
-		if err == nil || !strings.Contains(err.Error(), `ui: shard "uiStorageTest.grid": argument 1 is a LocalStorage, SessionStorage or Memory signal, whose value only the browser knows; place the shard with Defer or Lazy`) {
+		if err == nil || !strings.Contains(err.Error(), `ui: shard "uiStorageTest.grid": argument 1 is a LocalStorage, SessionStorage, Memory, Broadcast or Leader signal, whose value only the browser knows; place the shard with Defer or Lazy`) {
 			t.Errorf("Component: %v", err)
 		}
 	}
@@ -56,6 +67,34 @@ func TestShardStorageArgument(t *testing.T) {
 		`<!--ts# uiStorageTest.grid 2 lazy [[0,"[t]",[],["l","favs"]]]--><!--/ts#-->`
 	if html != want {
 		t.Errorf("rendered\n%s\nwant\n%s", html, want)
+	}
+}
+
+// A Broadcast and a Leader signal are shard arguments as the storage signals
+// are: placed with Component, or declared inside a shard, they are refused;
+// Defer and Lazy carry the entry with its binding.
+func TestShardTabSignalArgument(t *testing.T) {
+	withTokens(t, false)
+	ctx := NewContext(context.Background())
+	shared, leads := rx.Broadcast(ctx, "favs", []string{}), rx.Leader(ctx, "sync")
+	html := renderIn(t, ctx, templ.Join(storageGrid.Defer(shared, nil), leaderNote.Lazy(leads, text("<i>wait</i>"))))
+	want := `<!--ts# uiStorageTest.grid 1 defer [[0,"[t]",[],["b","favs"]]]--><!--/ts#-->` +
+		`<!--ts# uiStorageTest.leader 2 lazy [[1,"b",false,["e","sync"]]]--><i>wait</i><!--/ts#-->`
+	if html != want {
+		t.Errorf("rendered\n%s\nwant\n%s", html, want)
+	}
+	for name, c := range map[string]struct {
+		place func(ctx context.Context) templ.Component
+		want  string
+	}{
+		"Component": {func(ctx context.Context) templ.Component { return leaderNote.Component(rx.Leader(ctx, "sync")) },
+			`ui: shard "uiStorageTest.leader": argument 1 is a LocalStorage, SessionStorage, Memory, Broadcast or Leader signal, whose value only the browser knows; place the shard with Defer or Lazy`},
+		"declared inside": {func(ctx context.Context) templ.Component { return leaderInner.Component() },
+			`argument 1 is a storage signal declared inside a shard; declare it outside every shard and pass it in`},
+	} {
+		if err := renderErr(c.place); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }
 

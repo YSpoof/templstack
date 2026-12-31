@@ -35,7 +35,7 @@ import (
 // stateConstructors those of URL state and of a snapshot (QueryHandle,
 // SnapshotHandle), which a layout and its pages share a key through.
 var (
-	storedConstructors = map[string]string{"NewMemoryState": "Memory", "NewLocalState": "LocalStorage", "NewSessionState": "SessionStorage"}
+	storedConstructors = map[string]string{"NewMemoryState": "Memory", "NewLocalState": "LocalStorage", "NewSessionState": "SessionStorage", "NewBroadcastState": "Broadcast"}
 	stateConstructors  = map[string]string{"NewQueryState": "Query", "NewQueryFlagState": "QueryFlag", "NewSnapshotState": "Snapshot"}
 )
 
@@ -51,13 +51,13 @@ const (
 	storedInitial  = "%s: the initial value of the handle at %s is not a constant or a literal built of constants, which a page's view writes as the server renders it: declare the handle with one, such as \"\", 0, false or []string{}, and set the value in an event handler or an Effect"
 	storedTarget   = "%s: in the declaration of the handle at %s, %s"
 	stateKeyRule   = "%s: the key %q of the handle at %s is not an ASCII letter followed by ASCII letters, digits, -, _ and ., at most 32 bytes"
-	stopStoredRead = "%s: the generator cannot read this handle's declaration: declare it once in this module, var NAME = rx.NewMemoryState(KEY, INITIAL) (or NewLocalState, NewSessionState), assigned nowhere else, and write {{ x := NAME.Use(ctx) }}"
+	stopStoredRead = "%s: the generator cannot read this handle's declaration: declare it once in this module, var NAME = rx.NewMemoryState(KEY, INITIAL) (or NewLocalState, NewSessionState, NewBroadcastState), assigned nowhere else, and write {{ x := NAME.Use(ctx) }}"
 	stopStateRead  = "%s: the generator cannot read this handle's declaration: declare it once in this module, var NAME = rx.NewQueryState(KEY, INITIAL) (or NewQueryFlagState(KEY), NewSnapshotState(KEY, INITIAL)), assigned nowhere else, and write {{ x := NAME.Use(ctx) }}"
 )
 
 // storedHandle is the handle that X.Use(ctx) uses, as its declaration
 // gives it: the direct call it lowers to (Memory, LocalStorage,
-// SessionStorage, Query, QueryFlag or Snapshot), its key, the JavaScript of
+// SessionStorage, Broadcast, Query, QueryFlag or Snapshot), its key, the JavaScript of
 // its key and initial value as a view writes a direct call's, its
 // constructor's call, its function as written and the variable that
 // declares it, PATH.NAME, which is its identity across packages; or the
@@ -227,10 +227,14 @@ func (bb *blockBuilder) storedDeclaration(obj types.Object, h *storedHandle, cal
 }
 
 // valueJS returns the JavaScript of the value of the page-level
-// declaration of obj (value): a handle's initial, from its declaration.
+// declaration of obj (value): a handle's initial, from its declaration, and
+// a Leader's.
 func (a *readArgs) valueJS(obj types.Object) (string, string) {
 	if h := a.bb.r.handleUse(a.decls[obj].Rhs[0]); h != nil {
 		return h.initial, h.stop + h.err
+	}
+	if rxCall(a.bb.r.pkg.Info, a.decls[obj].Rhs[0]) == "Leader" {
+		return leaderInitial, ""
 	}
 	return a.js(obj.Name(), a.value(obj))
 }
@@ -300,7 +304,7 @@ func (r *rewriter) placeOf(pos token.Pos) string {
 // the reference once one is seen.
 
 // storedDisagree: the direct call it lowers to (Memory, LocalStorage,
-// SessionStorage), the key, the place of the declaration it disagrees with.
+// SessionStorage, Broadcast), the key, the place of the declaration it disagrees with.
 const storedDisagree = "%s key %q declared here with another type or initial value than at %s; every declaration of a key must agree, in every page of the module"
 
 // storedDecl is a declaration of a storage key: its type and initial value

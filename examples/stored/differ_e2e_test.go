@@ -12,5 +12,5 @@ import (
 // after a server navigation and after one the browser renders, and after
 // one interaction (internal/differ).
 func TestDifferStored(t *testing.T) {
-	differ.Run(t, differ.Tree{Name: "stored", Handler: Handler, Pages: differ.Patterns("/favorites", "/{$}")})
+	differ.Run(t, differ.Tree{Name: "stored", Handler: Handler, Pages: differ.Patterns("/favorites", "/tabs", "/{$}")})
 }

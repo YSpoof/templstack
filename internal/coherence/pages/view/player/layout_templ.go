@@ -18,7 +18,8 @@ import templstackref "github.com/yspoof/templstack/rx/ref"
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
 // Layout is a player bar around its pages: the track that plays, a Memory
-// signal its pages declare under the same key.
+// signal its pages declare under the same key, and what the tabs share, a
+// Broadcast signal PageTabs declares too.
 //
 //templstack:layout
 func Layout() templ.Component {
@@ -40,6 +41,7 @@ func Layout() templ.Component {
 		templ_7745c5c3_Var1 := templ.GetChildren(ctx)
 		ctx = templ.ClearChildren(ctx)
 		playing := Memory(ctx, "playing", "t7")
+		shared := Broadcast(ctx, "shared", "t7")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<nav><b>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -48,7 +50,15 @@ func Layout() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</b> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</b> <i>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("93efcb53.1", shared.Get(), shared).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</i> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -56,11 +66,11 @@ func Layout() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<button type=\"button\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<button type=\"button\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "93efcb53.1", func() { playing.Set("") }, playing))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "93efcb53.2", func() { playing.Set("") }, playing))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -74,7 +84,7 @@ func Layout() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, ">stop</button></nav>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, ">stop</button></nav>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -90,6 +100,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of layout.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("93efcb53", "[[(playing) => playing.get(), [\"st\"]], [(playing) => () => { playing.set(\"\"); }, [\"st\"]]]")
-	templstackref.RegisterCaptures("93efcb53", [][]string{{"st"}, {"st"}})
+	templstackui.RegisterScript("93efcb53", "[[(playing) => playing.get(), [\"st\"]], [(shared) => shared.get(), [\"st\"]], [(playing) => () => { playing.set(\"\"); }, [\"st\"]]]")
+	templstackref.RegisterCaptures("93efcb53", [][]string{{"st"}, {"st"}, {"st"}})
 }

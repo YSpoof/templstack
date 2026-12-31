@@ -1867,8 +1867,8 @@ What the generator writes SHALL be the same with and without the reuse.
 
 ### Requirement: A marker's arguments are written in its call
 A marker of package `rx` or `on` (also inside `on.Window`) and a declaration
-with `Query`, `QueryFlag`, `Snapshot`, `LocalStorage`, `SessionStorage` or
-`Memory`, anywhere in a `.templ` file, its Go functions included, and a
+with `Query`, `QueryFlag`, `Snapshot`, `LocalStorage`, `SessionStorage`,
+`Memory`, `Broadcast` or `Leader`, anywhere in a `.templ` file, its Go functions included, and a
 `State` or `LiveState` in a template's body, at any depth, SHALL have its
 arguments written in the call: the generator reads them by their place. One
 fed there by the results of one call, as `Derived(pair(ctx))` or
@@ -1879,7 +1879,7 @@ it. The calls of a `.go` file, a `State` or `LiveState` in a Go function of a
 `.templ` file, and `If` SHALL be no error.
 
 #### Scenario: A marker fed by one call
-- **WHEN** a template, a page or not, writes `Derived`, `Attr`, `Attrs`, `Effect`, `Class`, `Style`, `ConfirmLeave`, `Keep`, `Bind`, `BindGroup`, `BindAt`, `BindField`, `on.Click`, `on.Interval`, `on.Visible`, `on.Window(on.KeyDown(...))`, `Query`, `QueryFlag`, `Snapshot`, `LocalStorage`, `SessionStorage` or `Memory` with the results of one call, also inside a block
+- **WHEN** a template, a page or not, writes `Derived`, `Attr`, `Attrs`, `Effect`, `Class`, `Style`, `ConfirmLeave`, `Keep`, `Bind`, `BindGroup`, `BindAt`, `BindField`, `on.Click`, `on.Interval`, `on.Visible`, `on.Window(on.KeyDown(...))`, `Query`, `QueryFlag`, `Snapshot`, `LocalStorage`, `SessionStorage`, `Memory`, `Broadcast` or `Leader` with the results of one call, also inside a block
 - **THEN** generation fails with `NAME takes its arguments written in the call` (`internal/templgen` `TestArgumentsFromOneCall`)
 
 #### Scenario: State fed by one call

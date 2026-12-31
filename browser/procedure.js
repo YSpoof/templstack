@@ -329,11 +329,11 @@ const sharedProcedure = (name, policy, restart, shards, resources, limit, ctx) =
      */
     each(args, fn, owner, life = owner) {
       const read = restart ? attachedRequest : streamRequest;
-      return shared.run("stream", args, owner, (body, signal, halted, own, opened) => read(ctx.fetch, name, body, AbortSignal.any([signal, own]), fn, halted, opened, documentOf(ctx.root)), life);
+      return shared.run("stream", args, owner, (body, signal, halted, own, opened, byNews) => read(ctx.fetch, name, body, AbortSignal.any([signal, own]), fn, halted, opened, documentOf(ctx.root), byNews), life);
     },
     /**
      * run sends one call or stream read, kind "procedure" or "stream":
-     * send(body, signal, halted, own, opened) makes the request and returns
+     * send(body, signal, halted, own, opened, byNews) makes the request and returns
      * the answer, { value, refresh, events } or { redirect, events }; signal
      * is the page's (and the policy's), own a stream's alone, which aborts
      * with life (below); a stream calls opened once its answer is a
@@ -406,7 +406,7 @@ const sharedProcedure = (name, policy, restart, shards, resources, limit, ctx) =
         if (stop) throw stop;
         const answer = await (kind === "stream" && restart
           ? restarting({
-              attempt: (opened) => send(body, turn.signal, halted, own, opened),
+              attempt: (opened, byNews) => send(body, turn.signal, halted, own, opened, byNews),
               halted,
               signal: AbortSignal.any([turn.signal, own]),
               doc: documentOf(ctx.root),

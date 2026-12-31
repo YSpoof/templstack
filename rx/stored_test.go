@@ -11,12 +11,13 @@ import (
 	"github.com/yspoof/templstack/rx/ref"
 )
 
-// sharedPlaying, sharedTheme and sharedSeen are handles as a package declares
+// sharedPlaying, sharedTheme, sharedSeen and sharedCart are handles as a package declares
 // them once.
 var (
 	sharedPlaying = rx.NewMemoryState("playing", "")
 	sharedTheme   = rx.NewLocalState("theme", "light")
 	sharedSeen    = rx.NewSessionState("seen", false)
+	sharedCart    = rx.NewBroadcastState("cart", 0)
 )
 
 // Use is the direct declaration of the handle's kind, key and initial: the
@@ -45,6 +46,11 @@ func TestStoredUseIsTheDirectCall(t *testing.T) {
 			func(ctx context.Context) any { return rx.SessionStorage(ctx, "seen", false) },
 			func(ctx context.Context) { rx.SessionStorage(ctx, "seen", true) },
 			`SessionStorage: key "seen" declared in this render with another type or initial value`},
+		{"Broadcast",
+			func(ctx context.Context) any { return sharedCart.Use(ctx) },
+			func(ctx context.Context) any { return rx.Broadcast(ctx, "cart", 0) },
+			func(ctx context.Context) { rx.Broadcast(ctx, "cart", 1) },
+			`Broadcast: key "cart" declared in this render with another type or initial value`},
 	} {
 		// entry is the marker's payload, without the render's own prefix.
 		entry := func(ctx context.Context, s any) string {

@@ -46,6 +46,8 @@ func TestNoRuntimeRefused(t *testing.T) {
 		"session.templ":   {"9:10: SessionStorage"},
 		"memory.templ":    {"9:10: Memory"},
 		"local.templ":     {"9:10: LocalStorage"},
+		"broadcast.templ": {"9:10: Broadcast"},
+		"leader.templ":    {"9:10: Leader"},
 		"snapshot.templ":  {"9:10: Snapshot"},
 		"effect.templ":    {"10:3: Effect"},
 		"ref.templ":       {"9:10: Ref"},

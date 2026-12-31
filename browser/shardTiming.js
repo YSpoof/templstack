@@ -81,14 +81,14 @@ const firstElement = (start, end) => {
 
 /**
  * shardTiming returns the schedule of one instance. words are its marker's
- * (readShardMarker); queue() asks for a request through the ordinary fetch,
- * quiet() for one that leaves navigation's prefetched pages (a load, a poll);
+ * (readShardMarker); queue(byNews) asks for a request through the ordinary fetch,
+ * quiet(byNews) for one that leaves navigation's prefetched pages (a load, a poll);
  * wait(on) marks the instance pending while a change waits; idle()
  * reports whether no request is queued or under way. It gives back:
  * changed(), a signal argument changed; now(), a refresh; bound(), at the end
  * of binding; ended(ok, status, poll), the instance's latest request ended,
  * with its answer's status (0 for none) and X-Templstack-Poll (null for
- * none); pushed(done, again), a frame of a live shard, done called when the
+ * none); pushed(done, again, byNews), a frame of a live shard, done called when the
  * request it caused ended or its answer is held (at once when it caused
  * none), again when one more is to follow the request under way; held(), the
  * answer of the request under way waits (shardHold.js). label names the
@@ -252,7 +252,7 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
   const loadContent = () => {
     stopObserving();
     polling = every !== undefined;
-    quiet();
+    quiet(ctx.byNews === true);
   };
 
   /**
@@ -335,10 +335,12 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
       }
     },
     held: endPush,
-    pushed: (done, again) => {
+    pushed: (done, again, byNews) => {
       // Nothing seen to render again, or a request queued that carries the
       // latest values: nothing more to send.
-      if (ctx.owner.disposed || unseen() || (!idle() && !underWay())) {
+      const queued = !idle() && !underWay();
+      if (ctx.owner.disposed || unseen() || queued) {
+        if (queued) queue(byNews);
         done();
         return;
       }
@@ -346,7 +348,7 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
       // one more follows it, whatever the number of frames (a debounced
       // wait's request that replaces it carries them).
       if (inFlight()) {
-        pushAfter = again;
+        if (pushAfter === null || !byNews) pushAfter = again; // the page's own cause stands
         done();
         return;
       }
@@ -363,7 +365,7 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
       endPush();
       pushDone = done;
       refused = false;
-      quiet();
+      quiet(byNews);
     },
     ended: (ok, status = 0, poll = null) => {
       endPush();

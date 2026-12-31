@@ -19,9 +19,9 @@ func TestSharedOptions(t *testing.T) {
 	}
 	readShared(t, "markers.json", &table)
 	// The server writes the bindings q (URL state), s (snapshots), l, t and
-	// m (storage, memory); the browser's test checks every row against the
-	// runtime.
-	for _, kind := range []string{"q", "s", "l", "t", "m"} {
+	// m (storage, memory), b (a signal the tabs share) and e (the leader's);
+	// the browser's test checks every row against the runtime.
+	for _, kind := range []string{"q", "s", "l", "t", "m", "b", "e"} {
 		if !slices.Contains(table.SignalBindings, sharedCase{Value: kind, Valid: true}) {
 			t.Errorf("signalBindings: the server writes %s, which the table does not accept", kind)
 		}

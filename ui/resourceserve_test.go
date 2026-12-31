@@ -210,11 +210,11 @@ func TestResourceEndpointDeadline(t *testing.T) {
 	}
 	// A function that panics there failed for a reason of its own: 503 as
 	// well, nothing of the panic in the answer, and the failure logged and
-	// told once, as a procedure's is.
+	// told once, as a procedure's is, with the status answered.
 	failures = recordFailuresAgain(t)
 	rw = postResource("uiResourceTest.how", `[["a"],["wait panic"],["b"]]`, nil)
 	if rw.Code != http.StatusServiceUnavailable || strings.Contains(rw.Body.String(), "secret") {
 		t.Errorf("a late panic: %d %q", rw.Code, rw.Body)
 	}
-	wantFailures(t, "a late panic", failures(), Failure{Kind: "resource", Name: "uiResourceTest.how", Status: 500})
+	wantFailures(t, "a late panic", failures(), Failure{Kind: "resource", Name: "uiResourceTest.how", Status: 503})
 }

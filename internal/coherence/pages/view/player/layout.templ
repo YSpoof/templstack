@@ -6,13 +6,16 @@ import (
 )
 
 // Layout is a player bar around its pages: the track that plays, a Memory
-// signal its pages declare under the same key.
+// signal its pages declare under the same key, and what the tabs share, a
+// Broadcast signal PageTabs declares too.
 //
 //templstack:layout
 templ Layout() {
 	{{ playing := Memory(ctx, "playing", "t7") }}
+	{{ shared := Broadcast(ctx, "shared", "t7") }}
 	<nav>
 		<b>{ playing.Get() }</b>
+		<i>{ shared.Get() }</i>
 		<button type="button" { on.Click(func() { playing.Set("") })... }>stop</button>
 	</nav>
 	{ children... }

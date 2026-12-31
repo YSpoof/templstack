@@ -8,7 +8,7 @@ import (
 )
 
 // StoredBytes is the longest JSON text a storage signal (rx.LocalStorage,
-// rx.SessionStorage) keeps under its key; browser/testdata/limits.json
+// rx.SessionStorage, rx.Memory, rx.Broadcast) keeps under its key; browser/testdata/limits.json
 // holds it for both sides. The browser counts UTF-16 code units, the
 // server bytes of UTF-8, which are never fewer: the stricter check.
 const StoredBytes = 65536
@@ -45,8 +45,8 @@ func StorageSignature(initial reflect.Value) (string, error) {
 }
 
 // DeclareStorage records that the render declares a storage signal of kind
-// ("l" localStorage, "t" sessionStorage, "m" the document's memory) under
-// key with signature sig
+// ("l" localStorage, "t" sessionStorage, "m" the document's memory, "b" the
+// origin's tabs, "e" the leader among them) under key with signature sig
 // (StorageSignature), and reports false when an earlier declaration of the
 // kind and key had another signature.
 func (rc *Context) DeclareStorage(kind, key, sig string) bool {

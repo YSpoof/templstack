@@ -57,7 +57,7 @@ func page(body, more string) string {
 func setLines(stderr string) []string {
 	var lines []string
 	for line := range strings.Lines(stderr) {
-		for _, end := range []string{" runs while", " writes URL", " writes stored", " sets an"} {
+		for _, end := range []string{" runs while", " writes URL", " writes stored", " writes a leader", " sets an"} {
 			if i := strings.Index(line, end); i >= 0 {
 				lines = append(lines, line[:i]+end[:strings.LastIndexByte(end, ' ')])
 			}
@@ -127,6 +127,10 @@ func TestSetStoredStateAbroad(t *testing.T) {
 		{"LocalStorage", "{{ l := LocalStorage(ctx, \"l\", false) }}|@kit.Tell(l)", "", "15:3: kit.Tell(l) writes"},
 		{"SessionStorage", "@kit.Tell(SessionStorage(ctx, \"l\", false))", "", "14:3: kit.Tell(SessionStorage(ctx, \"l\", false)) writes"},
 		{"Memory by a computed key", "{{ m := Memory(ctx, \"m:\"+ctx.Err().Error(), false) }}|@kit.Tell(m)", "", "15:3: kit.Tell(m) writes"},
+		{"Broadcast", "{{ b := Broadcast(ctx, \"b\", false) }}|@kit.Tell(b)", "", "15:3: kit.Tell(b) writes"},
+		{"Leader", "{{ l := Leader(ctx, \"l\") }}|@kit.Tell(l)", "", "15:3: kit.Tell(l) writes a"},
+		{"Leader through a component", "{{ l := Leader(ctx, \"l\") }}|@inner(l)", inner, "21:3: kit.Tell(o) writes a"},
+		{"Leader in a handler", "{{ l := Leader(ctx, \"l\") }}|<button { on.Click(func() { l.Set(true) })... }></button>", "", "16:30: l.Set writes a"},
 		{"a handle", "@kit.Tell(stored.Use(ctx))", stored, "14:3: kit.Tell(stored.Use(ctx)) writes"},
 		{"a function", "{{ m := Memory(ctx, \"m\", false) }}|{{ kit.Reset(m) }}", "", "15:5: kit.Reset(m) writes"},
 		{"through a component", "{{ m := Memory(ctx, \"m\", false) }}|@inner(m)", inner, "21:3: kit.Tell(o) writes"},

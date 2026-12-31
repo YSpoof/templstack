@@ -1,0 +1,106 @@
+// News of a session change between the open tabs of a browser: a sign-in or
+// a sign-out one tab notices reaches the others at once, whatever replica
+// each is connected to. The server tells only the connections of its own
+// process that carried the old session (ui/cookie.go).
+//
+// A tab sends when an answer says the session changed (stale.js), and when a
+// document starts, whose own answer no script sees: then with the tag of the
+// visitor the page was rendered for. Nothing a tab hears makes it send.
+
+import { get } from "./dom.js";
+import { readVisitor } from "./ownScript.js";
+import { onSessionChange } from "./stale.js";
+import { openTabChannel } from "./tabChannel.js";
+
+/** kind is that of the messages, { id, tag }: a random id, and a tag or null. */
+const kind = "session";
+const idForm = /^[0-9a-f]{32}$/;
+/** tagForm is that of a visitor's tag (ui/snapshot.go), "" for a page that names none. */
+const tagForm = /^(?:[0-9a-f]{16})?$/;
+/** seenIds is how many ids of news heard a tab remembers. */
+const seenIds = 64;
+
+/**
+ * pace are the waits between two acts on news, in milliseconds: the first,
+ * doubling up to max, from the first again after quiet without one: any
+ * script of the origin can send news, again and again, and an application
+ * may change its sessions often; each act asks every live part.
+ */
+const pace = { first: 1000, max: 30_000, quiet: 60_000 };
+
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+const wellFormed = (news) => typeof news?.id === "string" && idForm.test(news.id) && (news.tag === null || (typeof news.tag === "string" && tagForm.test(news.tag)));
+
+/**
+ * paced returns act held to pace: at once, or once when the wait since the
+ * last one is over, however often it was called meanwhile.
+ */
+const paced = (act) => {
+  let last = -Infinity;
+  let gap = 0;
+  let held = null; // the timer of the act held back
+  const run = () => {
+    held = null;
+    const now = Date.now();
+    gap = now - last >= pace.quiet ? pace.first : Math.min(gap * 2, pace.max);
+    last = now;
+    act();
+  };
+  return () => {
+    if (held !== null) return;
+    // The clock may have been set back: no wait is longer than gap.
+    const wait = Math.min(last + gap - Date.now(), gap);
+    if (wait > 0) held = setTimeout(run, wait);
+    else run();
+  };
+};
+
+/**
+ * openSessionNews sends and hears the session's news for the page of
+ * document, whose window is view, as it starts. renew() makes the live
+ * connection again and has every live part ask again (live.js renewLive),
+ * and does nothing on a page without live parts. forget() drops the pages
+ * fetched ahead, the old session's, at each news taken: no wait holds it.
+ *
+ * The tag of another tab's document is news when it is not the last one this
+ * tab knows: its page's, or that of the news it acted on last. It knows none
+ * after a change that came without a tag, nor after news of a page of no
+ * visitor ("" comes back at each sign-out, a session's tag never), nor on a
+ * page from a shared cache, whose tag ("?") is no visitor's.
+ */
+export const openSessionNews = (document, view, { renew, forget }) => {
+  if (!view) return;
+  const own = readVisitor(document);
+  let known = own !== null && tagForm.test(own) ? own : null;
+  const seen = new Set();
+  const renewPaced = paced(renew);
+  // A hidden tab holds no connection: renew only marks what it asks once
+  // shown, however often.
+  const act = () => {
+    forget();
+    if (get(document, "visibilityState") === "hidden") renew();
+    else renewPaced();
+  };
+
+  const channel = openTabChannel(view, "session", {
+    onMessage: (heard, news) => {
+      if (heard !== kind || !wellFormed(news) || seen.has(news.id)) return;
+      seen.add(news.id);
+      if (seen.size > seenIds) seen.delete(seen.values().next().value);
+      if (news.tag !== null && news.tag === known) return;
+      known = news.tag || null;
+      act();
+    },
+    // What was sent while the page was in the back-forward cache is lost.
+    onRestore: () => {
+      known = null;
+      act();
+    },
+  });
+  onSessionChange(view, () => {
+    known = null;
+    channel.post(kind, { id: newId(), tag: null });
+  });
+  if (known !== null) channel.post(kind, { id: newId(), tag: known });
+};

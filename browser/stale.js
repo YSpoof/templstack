@@ -208,16 +208,47 @@ export const reloadForGone = (document, reload) => {
 const answerListeners = new WeakMap(); // window -> fn
 
 /**
- * onServerAnswer sets the listener called as fn(response, ok) on each answer
+ * onServerAnswer sets the listener called as fn(response, ok, byNews) on each answer
  * to a request of the runtime in view, ok for a 2xx one, and on each page of
- * its build fetched in place, ok whatever its status.
+ * its build fetched in place, ok whatever its status; byNews for one to a
+ * request askedByNews marked.
  */
 export const onServerAnswer = (view, fn) => answerListeners.set(view, fn);
 
+/** livePath is the address of the live connection (liveConnection.js). */
+export const livePath = "/_templstack/live";
+
 /**
- * serverAnswered tells view's listener of response, a success when ok.
+ * sessionChanged reports whether response says that its request started or
+ * ended the session (X-Templstack-Live: reconnect, ui/cookie.go). On the
+ * live connection's own answer the header tells of its checks: acting on it
+ * would loop.
  */
-export const serverAnswered = (view, response = null, ok = true) => answerListeners.get(view)?.(response, ok);
+export const sessionChanged = (response) => response?.headers.get("X-Templstack-Live") === "reconnect" && !response.url?.endsWith(livePath);
+
+/**
+ * askedByNews returns fetch marking its requests as caused by a session
+ * change every tab was told of (member byNews of their init), by another
+ * tab's news or an answer here: their own answers are no news (staleFetch).
+ */
+export const askedByNews = (fetch) => (url, init) => fetch(url, { ...init, byNews: true });
+
+const sessionListeners = new WeakMap(); // window -> fn
+
+/**
+ * onSessionChange sets the listener called as fn() on each answer
+ * onServerAnswer tells of that says the session changed (sessionNews.js).
+ */
+export const onSessionChange = (view, fn) => sessionListeners.set(view, fn);
+
+/**
+ * serverAnswered tells view's listeners of response, a success when ok;
+ * onSessionChange's not for one to a request byNews.
+ */
+export const serverAnswered = (view, response = null, ok = true, byNews = false) => {
+  answerListeners.get(view)?.(response, ok, byNews);
+  if (!byNews && sessionListeners.has(view) && sessionChanged(response)) sessionListeners.get(view)();
+};
 
 /**
  * staleFetch wraps fetch for the runtime's requests of a page of build
@@ -232,7 +263,7 @@ export const serverAnswered = (view, response = null, ok = true) => answerListen
 export const staleFetch = (fetch, build, view, reload) => async (url, init = {}) => {
   if (build === null || view === null || init.headers?.["X-Templstack-Request"] !== "1") return fetch(url, init);
   const response = await fetch(url, { ...init, headers: { ...init.headers, [pageHeader]: build } });
-  serverAnswered(view, response, response.ok);
+  serverAnswered(view, response, response.ok, init.byNews);
   if (!staleAnswer(response)) return response;
   const current = response.headers.get(pageHeader);
   if (current === build) return response;

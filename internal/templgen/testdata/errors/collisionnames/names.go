@@ -24,6 +24,7 @@ type (
 	SnapshotHandle struct{}
 )
 
+func Broadcast()         {}
 func Derived()           {}
 func DetailOf()          {}
 func Dispatch()          {}
@@ -34,8 +35,10 @@ func Event()             {}
 func Format()            {}
 func If()                {}
 func Join()              {}
+func Leader()            {}
 func LiveState()         {}
 func LocalStorage()      {}
+func NewBroadcastState() {}
 func NewLocalState()     {}
 func NewMemoryState()    {}
 func NewQueryFlagState() {}

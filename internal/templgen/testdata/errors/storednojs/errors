@@ -1,1 +1,2 @@
 page.templ:11:10: csr=false page: playing.Use needs the browser runtime, which this page does not load
+page.templ:21:10: csr=false page: cart.Use needs the browser runtime, which this page does not load

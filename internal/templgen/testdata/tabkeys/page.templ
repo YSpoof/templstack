@@ -1,0 +1,22 @@
+package tabkeys
+
+import . "github.com/yspoof/templstack/rx"
+
+const named = "a b"
+
+// Keys declares Broadcast and Leader with constant keys outside the storage
+// key rule, then with keys the rule accepts or the render checks.
+//
+//templstack:page
+templ Keys(id string) {
+	{{ a := Broadcast(ctx, "", 0) }}
+	{{ b := Broadcast(ctx, named, 0) }}
+	{{ c := Broadcast(ctx, "Templstack:x", 0) }}
+	{{ d := Leader(ctx, "") }}
+	{{ e := Leader(ctx, "x"+" y") }}
+	{{ f := Leader(ctx, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") }}
+	{{ g := Leader(ctx, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") }}
+	{{ h := Leader(ctx, "lead:"+id) }}
+	{{ i := Broadcast(ctx, id, 0) }}
+	<p>{ a.Get() } { b.Get() } { c.Get() } { d.Get() } { e.Get() } { f.Get() } { g.Get() } { h.Get() } { i.Get() }</p>
+}

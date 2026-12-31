@@ -474,7 +474,10 @@ sets out (`null`). What the mutation's middleware stored, headers a read's
 chain sets and an answer it writes SHALL NOT cross over. A riding read
 has no client of its own: it answers no 503, and no `WARN` of a cancel
 (`page-rendering`, "A page render that fails with its context ended") is
-logged for it. The cookies the function set SHALL be seen by the reads.
+logged for it. A failure of the function's own in a riding read that ended
+its request SHALL be told to the error hook with kind `resource` and status
+500: the set is left out of an answer that is sent. The cookies the function
+set SHALL be seen by the reads.
 
 #### Scenario: One request
 - **WHEN** a call carries four sets of a declared resource and the function refreshes it
@@ -515,6 +518,10 @@ logged for it. The cookies the function set SHALL be seen by the reads.
 #### Scenario: A chain that cancels a riding read's context
 - **WHEN** a resource's middleware cancels the context it hands on and the read rides in a procedure's answer and in a form's
 - **THEN** the read runs once and is left out, the mutation's answer stands (200 `["t",""]`, 204) and no cancel is warned (`ui` `TestChainEndsItsContextOfARider`)
+
+#### Scenario: A riding read that fails on an ended context
+- **WHEN** a riding read's chain cancels the context it hands on and the read returns an error
+- **THEN** the mutation answers 200 and the hook is told once with kind `resource`, the name, status 500 and the function's error (`ui` `TestEndedRequestToldOnEveryPath`: `rider`)
 
 ### Requirement: The answer carries the items of the resources
 With at least one item, a call SHALL answer `{"result": RESULT, "shards":

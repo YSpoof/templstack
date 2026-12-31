@@ -34,6 +34,21 @@ func TestPages(t *testing.T) {
 	}
 }
 
+// TestTabs checks what the server renders of what the tabs share: the note's
+// initial value and no lead, each entry with its binding.
+func TestTabs(t *testing.T) {
+	answer := uitest.New(t, Handler()).Get("/tabs")
+	page := html.UnescapeString(answer.Body)
+	for _, want := range []string{`["b","stored:note"]`, `"b",false,["e","stored:sync"]]`, `value="Hello"`, `Another tab leads`} {
+		if answer.Status != http.StatusOK || !strings.Contains(page, want) {
+			t.Errorf("GET /tabs: status %d, lacks %s:\n%s", answer.Status, want, page)
+		}
+	}
+	if strings.Contains(page, `class="work"`) {
+		t.Errorf("GET /tabs: the server renders the leading tab's part:\n%s", page)
+	}
+}
+
 // TestGrid asks for the grid as the browser does, with the stored ids: an
 // unknown one is ignored, the order is the catalogue's.
 func TestGrid(t *testing.T) {

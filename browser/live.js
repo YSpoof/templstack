@@ -47,7 +47,7 @@ const registries = new WeakMap(); // document -> registry
 /**
  * joinLive adds a live instance of shard name, whose marker carried
  * generation gen, to the registry of its document, until ctx's owner is
- * released. pushed(done, again) renders it again for a frame and calls done
+ * released. pushed(done, again, byNews) renders it again for a frame and calls done
  * when the request it caused ended or its answer is held (at once when it
  * sent none: its request is under way, and again() asks once more as that
  * ends). It returns the
@@ -85,6 +85,33 @@ export const liveCatchUp = (node, member) => registryOf(node)?.catchUpResource(m
  * listens.
  */
 export const joinLiveEvent = (ctx, el, name) => registryOf(el)?.listen(ctx, name);
+
+/**
+ * renewLive makes the live connection of doc again for a session another
+ * tab changed, and has every live shard and live resource of the page ask
+ * again, once, though its generation did not move: what it shows may be the
+ * old session's. A page without live parts does nothing.
+ */
+export const renewLive = (doc) => registries.get(doc)?.renew();
+
+/**
+ * bindingNews runs bind, which puts an answer to a request byNews (stale.js
+ * askedByNews) in place in node's document, or in node, a document: what the
+ * live parts it brings ask to reach the current generation is by news too,
+ * and so is what its bindings ask for (bindsNews).
+ */
+export const bindingNews = (node, bind) => {
+  const registry = registries.get(documentOf(node));
+  if (registry === undefined) bind();
+  else registry.bindingNews(bind);
+};
+
+/**
+ * bindsNews reports whether such an answer is being put in place in node's
+ * document, the update its values cause included: a resource read first now
+ * (resource.js get) is asked for by news.
+ */
+export const bindsNews = (node) => registries.get(documentOf(node))?.bindsNews() ?? false;
 
 /**
  * liveStreams returns the live connection of doc for the restarting
@@ -159,9 +186,9 @@ const liveRegistry = (doc) => {
    * at connect, those of new names at an update (rename).
    */
   const bodyOf = (listed, all) => {
-    const gens = (names, of) => Object.fromEntries(names.map((name) => [name, generation(name, of)]));
-    const body = { shards: gens(listed.shards, [...instances]) };
-    if (listed.resources.length > 0) body.resources = gens(listed.resources, [...resources.keys()]);
+    const gens = (names, of, known) => Object.fromEntries(names.map((name) => [name, known.renewing(name) ? 0 : generation(name, of)]));
+    const body = { shards: gens(listed.shards, [...instances], current.shards) };
+    if (listed.resources.length > 0) body.resources = gens(listed.resources, [...resources.keys()], current.resources);
     if (listed.events.length > 0) body.events = listed.events;
     current.shards.listed(body.shards, all);
     current.resources.listed(body.resources ?? {}, all);
@@ -187,6 +214,7 @@ const liveRegistry = (doc) => {
    */
   const catching = new Map(); // member -> the known generations of its kind
   const catchUp = (member, gens) => {
+    note(member);
     if (catching.size === 0) queueMicrotask(caughtUp);
     catching.set(member, gens);
   };
@@ -195,8 +223,18 @@ const liveRegistry = (doc) => {
     catching.clear();
     for (const [member, gens] of due) {
       const known = gens.of(member.name);
-      if (connection.connected() && known !== undefined && known !== member.gen && (instances.has(member) || resources.has(member))) push(member);
+      if (connection.connected() && known !== undefined && known !== member.gen && (instances.has(member) || resources.has(member))) push(member, brought.has(member));
     }
+  };
+  // The members the content of an answer byNews brought (bindingNews): their
+  // catch up is by news, and so is the first frame of their name, until a
+  // ping: a connection made meanwhile frames another generation at once.
+  let binding = false;
+  let updating = 0; // the answers byNews whose update is not over
+  const brought = new Set();
+  const note = (member) => {
+    if (binding) brought.add(member);
+    else brought.delete(member);
   };
 
   /**
@@ -315,18 +353,22 @@ const liveRegistry = (doc) => {
    */
   const deliver = (mine, line) => {
     const [kind, name, field, ...rest] = Array.isArray(line) ? line : [];
+    if (kind === "ping") brought.clear();
     const [kept, of, gens] = kind === "refresh" ? [mine.kept, instances, current.shards] : [mine.resources, resources.keys(), current.resources];
     // A generation starts at 1: 0 is how a page lists a name it holds none
     // of, and a frame of it would pass for the one such a page holds.
     if ((kind === "refresh" || kind === "resource") && rest.length === 0 && kept.has(name) && Number.isSafeInteger(field) && field >= 1) {
+      const byNews = gens.renewing(name);
       gens.framed(name, field);
       for (const member of of) {
         // A member that holds the generation already, its last request a
         // success (an answer ahead of its frame brought it), has nothing to
-        // ask.
-        if (member.name !== name || (member.gen === field && !member.failed())) continue;
+        // ask; but after news, whose session it was brought for is unknown.
+        if (member.name !== name) continue;
+        const told = brought.delete(member) || byNews;
+        if (member.gen === field && !member.failed() && !byNews) continue;
         member.gen = field;
-        push(member);
+        push(member, told);
       }
       return true;
     }
@@ -352,16 +394,38 @@ const liveRegistry = (doc) => {
     connection.use(ctx);
     ctx.owner.onDispose(() => {
       leave();
-      connection.decide();
+      connection.decide(!binding);
     });
-    connection.decide();
+    connection.decide(!binding);
   };
   return {
     streams,
+    bindingNews: (bind) => {
+      binding = true;
+      updating++;
+      try {
+        bind();
+      } finally {
+        binding = false;
+        // The update bind caused was queued before this (reactive.js flush).
+        queueMicrotask(() => updating--);
+      }
+    },
+    bindsNews: () => updating > 0,
+    /**
+     * renew is renewLive: the names are listed with 0, which the server
+     * frames.
+     */
+    renew: () => {
+      current.shards.renew([...instances]);
+      current.resources.renew([...resources.keys()]);
+      connection.remake({ everyMember: true });
+    },
     join: (ctx, instance) => {
       instances.add(instance);
       joined(ctx, () => {
         instances.delete(instance);
+        brought.delete(instance);
         unqueue(instance);
       });
       catchUp(instance, current.shards);
@@ -369,11 +433,14 @@ const liveRegistry = (doc) => {
     joinResource: (ctx, member) => {
       const leave = count(resources, member);
       joined(ctx, () => {
-        if (leave()) unqueue(member);
+        if (!leave()) return;
+        brought.delete(member);
+        unqueue(member);
       });
       catchUp(member, current.resources);
     },
     catchUpResource: (member) => {
+      note(member);
       const known = current.resources.of(member.name);
       if (!connection.connected() || known === undefined || known === member.gen) return false;
       catchUp(member, current.resources);

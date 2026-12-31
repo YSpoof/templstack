@@ -4,8 +4,8 @@ import "context"
 
 // StoredHandle is a storage signal declared once, at package level, for
 // every layout, page and component that shares it: its kind, key and
-// initial value. NewMemoryState, NewLocalState and NewSessionState make
-// one:
+// initial value. NewMemoryState, NewLocalState, NewSessionState and
+// NewBroadcastState make one:
 //
 //	var Playing = rx.NewMemoryState("playing", "")
 //
@@ -34,6 +34,12 @@ func NewLocalState[T any](key string, initial T) StoredHandle[T] {
 // checked as NewMemoryState's.
 func NewSessionState[T any](key string, initial T) StoredHandle[T] {
 	return newStored("NewSessionState", "SessionStorage", "t", key, initial)
+}
+
+// NewBroadcastState returns the handle of Broadcast(ctx, key, initial),
+// checked as NewMemoryState's.
+func NewBroadcastState[T any](key string, initial T) StoredHandle[T] {
+	return newStored("NewBroadcastState", "Broadcast", "b", key, initial)
 }
 
 // newStored checks key and initial for the constructor ctor and returns the

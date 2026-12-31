@@ -234,7 +234,12 @@ that set's outcome is written: 503 through the framework's writer while the
 client is there (a middleware's deadline or its own cancel), with the
 cookies a 5xx answer carries and `Cache-Control: no-store`, and nothing for a client that went away
 ("A wrapper around the handler reaches every read" says which is which). A
-page data request and a view navigation SHALL end alike.
+page data request and a view navigation SHALL end alike. A failure of the
+function's own in the set after whose run the context is found done (a
+panic, an error that is not the context's, a status outside 400 to 599 given
+to `cx.Fail`) SHALL be told to the error hook with kind `resource`, the name
+and the status 503 while the client is there, and 500 when it went away; a
+chosen status SHALL NOT be told.
 
 #### Scenario: A deadline mid-batch
 - **WHEN** a middleware's deadline passes while the second of three sets runs, the client still there
@@ -259,6 +264,22 @@ page data request and a view navigation SHALL end alike.
 #### Scenario: Behind such a chain, a client that went away
 - **WHEN** the client's context is cancelled and the chain cancels its own too, on the same three paths
 - **THEN** nothing is written, no cookie either, and no cancel is warned (`ui` `TestChainEndsItsContextClientGone`)
+
+#### Scenario: A set that fails by itself on an ended context
+- **WHEN** a resource panics, or returns an error of its own, behind a chain that cancelled the context it handed on or whose deadline passed, once with the client still there and once with the client gone
+- **THEN** the hook is told once with kind `resource`, the name, the function's panic or error, and status 503 with the 503 answered, or status 500 with nothing written (`ui` `TestFailureOfAnEndedRequestToldAsAnswered`: `resource,_panic`, `resource,_error`)
+
+#### Scenario: A panic after the deadline
+- **WHEN** a set panics after the chain's deadline passed, between two other sets
+- **THEN** the answer is 503 without the panic's text, and the failure is told once with status 503 (`ui` `TestResourceEndpointDeadline`)
+
+#### Scenario: A page data request and a view navigation on an ended context
+- **WHEN** the read's chain cancels the context it hands on and the read returns an error, in a page data request and in a view navigation
+- **THEN** each answers 503 and the hook is told once with kind `resource` and status 503 (`ui` `TestEndedRequestToldOnEveryPath`: `page_data_request`, `view_navigation,_the_read's_chain`)
+
+#### Scenario: A chosen and a refused status on an ended context
+- **WHEN** a set of an endpoint request on such a chain calls `cx.Fail(403)`, and another's `cx.Fail(302)`
+- **THEN** both are answered 503; the 403 is not told, the 302 is told with kind `resource`, status 503 and an error naming the status (`ui` `TestEndedRequestToldOnEveryPath`: `resource,_chosen`, `resource,_outside`)
 
 ### Requirement: A page carries the results its browser reads
 A page render, and a shard's render again, SHALL write in its signal table

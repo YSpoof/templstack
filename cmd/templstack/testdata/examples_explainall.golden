@@ -306,8 +306,9 @@ pages with a view: 5 of 6; marked: 1 (todo: 0)
   goPage  on 1 pages
 route tree examples/stored
 /favorites  github.com/yspoof/templstack/examples/stored.Favorites  SSR+CSR
+/tabs  github.com/yspoof/templstack/examples/stored.Tabs  SSR+CSR
 /{$}  github.com/yspoof/templstack/examples/stored.Products  SSR+CSR
-pages with a view: 2 of 2; marked: 0 (todo: 0)
+pages with a view: 3 of 3; marked: 0 (todo: 0)
 route tree examples/streams
 /{$}  github.com/yspoof/templstack/examples/streams.Words  SSR+CSR
 pages with a view: 1 of 1; marked: 0 (todo: 0)

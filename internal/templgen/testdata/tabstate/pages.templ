@@ -1,0 +1,105 @@
+package tabstate
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/tabstate/kit"
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Shared declares Broadcast under a constant and a computed key, by the
+// direct call and by a handle, in the page and in a component it calls; a
+// handler and an Effect set it, a Derived and a block read it.
+//
+//templstack:page
+templ Shared(id string) {
+	{{ cart := Broadcast(ctx, "cart", 0) }}
+	{{ same := kit.Cart.Use(ctx) }}
+	{{ seen := Broadcast(ctx, "seen:"+id, false) }}
+	{{ twice := Derived(ctx, cart.Get()*2) }}
+	<p>{ twice.Get() } { same.Get() }</p>
+	<button type="button" { on.Click(func() { cart.Set(cart.Get() + 1); seen.SetOptimistic(true); seen.Set(true) })... }>add</button>
+	@Effect(cart.Get(), func(n int) { same.Set(n) })
+	if seen.Get() {
+		<p>seen</p>
+	}
+	@badge(Broadcast(ctx, "inline", 3))
+}
+
+templ badge(n Signal[int]) {
+	{{ cart := Broadcast(ctx, "cart", 0) }}
+	if cart.Get() > n.Get() {
+		<b>{ cart.Get() }</b>
+	}
+}
+
+// Leads declares Leader under a constant and a computed name: a block, an
+// Effect and a Derived read it, a read starts from it, a deferred shard and a
+// component take it.
+//
+//templstack:page
+templ Leads(id string) {
+	{{ leads := Leader(ctx, "sync") }}
+	{{ named := Leader(ctx, "sync:"+id) }}
+	{{ polls := State(ctx, 0) }}
+	{{ both := Derived(ctx, leads.Get() && named.Get()) }}
+	if leads.Get() {
+		<p>this tab leads</p>
+	}
+	@Effect(both.Get(), func(on bool) { polls.Set(polls.Get() + 1) })
+	for _, row := range rows.Get(ctx, leads.Get()) {
+		<p>{ row }</p>
+	}
+	@note.Defer(leads, nil)
+	@follower(Leader(ctx, "inline"))
+}
+
+templ follower(leads Signal[bool]) {
+	if !leads.Get() {
+		<p>another tab leads</p>
+	}
+}
+
+templ Note(leads Signal[bool]) {
+	<p>{ leads.Get() }</p>
+}
+
+// LateShared declares Broadcast inside a block, which renders again in the
+// browser: the page has no view.
+//
+//templstack:page
+templ LateShared() {
+	{{ open := State(ctx, false) }}
+	if open.Get() {
+		{{ late := Broadcast(ctx, "late", 0) }}
+		<p>{ late.Get() }</p>
+	}
+}
+
+// LateLeads is LateShared over Leader.
+//
+//templstack:page
+templ LateLeads() {
+	{{ open := State(ctx, false) }}
+	if open.Get() {
+		{{ late := Leader(ctx, "late") }}
+		<p>{ late.Get() }</p>
+	}
+}
+
+// PartlyShared calls Broadcast where the page evaluates it not exactly once.
+//
+//templstack:page
+templ PartlyShared(ids []string) {
+	for range ids {
+		@badge(Broadcast(ctx, "partly", 1))
+	}
+}
+
+// PartlyLeads is PartlyShared over Leader.
+//
+//templstack:page
+templ PartlyLeads(ids []string) {
+	for range ids {
+		@follower(Leader(ctx, "partly"))
+	}
+}

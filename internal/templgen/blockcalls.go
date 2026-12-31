@@ -19,8 +19,8 @@ import (
 
 // declaration writes {{ x := expr }}, or {{ x := F(...) }} of a function
 // of package rx that declares: State, LiveState, Derived, Ref, and in a
-// page's view Query, QueryFlag, LocalStorage, SessionStorage, Memory and
-// Snapshot, and the Use of a storage signal's handle (storedhandle.go).
+// page's view Query, QueryFlag, LocalStorage, SessionStorage, Memory,
+// Broadcast, Leader and Snapshot, and the Use of a storage signal's handle (storedhandle.go).
 // A function of package rx that computes a value (valueHelpers) declares
 // nothing: its x is a plain value, as any expression's. Any other {{ }} is
 // statements (blockstmts.go).
@@ -86,7 +86,7 @@ func (bb *blockBuilder) declaration(n *parser.GoCode) {
 		bb.derivedDeclaration(obj, ast.Unparen(a.Rhs[0]).(*ast.CallExpr), n.Expression.Range.From)
 	case "Ref":
 		bb.refDeclaration(obj, n.Expression.Range.From)
-	case "Query", "QueryFlag", "LocalStorage", "SessionStorage", "Memory", "Snapshot":
+	case "Query", "QueryFlag", "LocalStorage", "SessionStorage", "Memory", "Broadcast", "Leader", "Snapshot":
 		if !bb.page {
 			bb.fail(n.Expression.Range.From, fmt.Sprintf(stopDeclaredBlock, name))
 			return

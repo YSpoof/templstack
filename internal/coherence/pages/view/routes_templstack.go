@@ -312,6 +312,9 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		}
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_params__text__number.PageParams(templstackP1, templstackP2, templstackP3)))
 	}, nil)))
+	templstackPage(templstackMux, "GET /player/tabs", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_player.Layout(), templstackui.PageRegion(templstackr_player.PageTabs())))
+	}, nil)))
 	templstackPage(templstackMux, "GET /player/tracks", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_player.Layout(), templstackui.PageRegion(templstackr_player.PageTracks())))
 	}, nil)))
@@ -616,6 +619,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/otherstops",
 		"/packages",
 		"/params/{}/{}/{...}",
+		"/player/tabs",
 		"/player/tracks",
 		"/procedures",
 		"/query",
@@ -691,6 +695,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/packages":                 "github.com/yspoof/templstack/internal/coherence/pages/view.PackageComponents",
 		"/params/{s}/{n}":           "github.com/yspoof/templstack/internal/coherence/pages/view/params/text/number.PageParams",
 		"/params/{s}/{n}/{tags...}": "github.com/yspoof/templstack/internal/coherence/pages/view/params/text/number.PageParams",
+		"/player/tabs":              "github.com/yspoof/templstack/internal/coherence/pages/view/player.PageTabs",
 		"/player/tracks":            "github.com/yspoof/templstack/internal/coherence/pages/view/player.PageTracks",
 		"/procedures":               "github.com/yspoof/templstack/internal/coherence/pages/view.PageProcedures",
 		"/query":                    "github.com/yspoof/templstack/internal/coherence/pages/view.PageQuery",

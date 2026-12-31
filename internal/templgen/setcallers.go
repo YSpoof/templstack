@@ -15,9 +15,9 @@ import (
 // its exported components and Go functions set while they render
 // (Generator.paramSets), directly or through what they call. A call from
 // another package is then judged as one inside the package is, at the call:
-// URL state, stored state or an argument of a shard is refused there; a
-// parameter of the caller makes the caller one that sets it, judged at its own
-// calls. A run generates each package after those it imports, whatever order it
+// URL state, stored state, a leader signal or an argument of a shard is
+// refused there; a parameter of the caller makes the caller one that sets it,
+// judged at its own calls. A run generates each package after those it imports, whatever order it
 // is given them in, and Go has no import cycle: what a callee sets is known,
 // once and whole, before any caller is read.
 //

@@ -1317,7 +1317,10 @@ hook exactly once: the failure the fallback render fails on itself is told as
 the `GET` navigation tells it (`Kind: "page"`), not as the batch's read; a read
 that failed in the batch only (arguments the page does not read, a failure that
 does not come again, a read after the one the render stops at) SHALL be told
-after the render, as the batch's (`Kind: "resource"`). A page data request that
+after the render, as the batch's (`Kind: "resource"`). When that render
+ended with its context done, such a failure SHALL be told with the status of
+the answer in place of its own: 503 while the client is there, 500 when it
+went away. A page data request that
 no navigation follows SHALL tell the resource's own failure, once, with kind
 `resource`.
 
@@ -1332,6 +1335,10 @@ no navigation follows SHALL tell the resource's own failure, once, with kind
 #### Scenario: A page data request alone
 - **WHEN** a page data request reads a resource that returns an error or panics
 - **THEN** the answer is `200` and the hook is told once with kind `resource` (`ui` `TestPageDataWithoutNavigationTellsAFailedRead`)
+
+#### Scenario: A render that ends with its context after a failed read
+- **WHEN** a view navigation's read returns an error and the page's chain cancels the context of the render, the client still there
+- **THEN** the answer is 503 and the hook is told once with kind `resource` and status 503 (`ui` `TestEndedRequestToldOnEveryPath`: `view_navigation,_the_page's_chain`)
 
 ### Requirement: A view navigation asks a live resource's audience behind the resource's chain
 A view navigation SHALL read the generation of a live resource it was sent only
@@ -1625,7 +1632,7 @@ the click sends its own request.
 
 ### Requirement: A page signal written where it is used
 A page signal (`Query`, `QueryFlag`, `LocalStorage`, `SessionStorage`, `Memory`,
-`Snapshot`) written inside an expression at page level, where the page evaluates
+`Broadcast`, `Leader`, `Snapshot`) written inside an expression at page level, where the page evaluates
 it exactly once and unconditionally, SHALL be declared by the page's view under a
 generated name right before the statement that uses it, as a declaration
 `{{ x := Query(ctx, …) }}` would be, and the page SHALL keep its view. The name
@@ -1731,6 +1738,10 @@ declares with `true` are those the server's code marks with `RenderKey`.
 - **WHEN** a page reads `Query(ctx, "q", "").Get()` directly in a text, `QueryFlag(ctx, "off").Get()` in `disabled?={ ... }`, `Query(ctx, "desc", "").Get()` in the `content` of a `<meta>` in `ui.Head`, or `Query(ctx, "then", "").Get()` in `data-then={ ... }` of a conditional attribute's `Then`, and the same in its `Else`
 - **THEN** generation fails with `calling Query is not supported in a reactive expression` (`calling QueryFlag ...` for the flag) at each, five errors (`internal/templgen` `TestInlinePageSignalMorePositions`, `testdata/inlinequerytext`)
 
+#### Scenario: A broadcast and a leader signal
+- **WHEN** a page writes `@badge(Broadcast(ctx, "inline", 3))` and another `@follower(Leader(ctx, "inline"))`, and two pages write such a call in a loop's body
+- **THEN** the first two have views that declare `v_inline` with `b.stored("b", ...)` and `b.stored("e", ...)` before the call, and the other two stop with `calls NAME where the page evaluates it not exactly once ...` (`internal/templgen` `TestTabSignalViews`, `testdata/tabstate/tabstate.golden`: `Shared`, `Leads`, `PartlyShared`, `PartlyLeads`)
+
 ### Requirement: A declared page signal that repeats stops the view
 `Query`, `QueryFlag` and `Snapshot` declared with `{{ x := … }}` in the body of a
 loop or in the children of a component SHALL stop the page's view, as the same
@@ -1741,7 +1752,8 @@ more than once and the server refuses a key declared twice in one render
 it more than once (a loop's body, a component's children), and the server refuses
 a key declared twice: declare it before, {{ x := NAME(ctx, …) }}, and use x
 there`. A declaration in a branch of an `if` SHALL keep the view, declared in that
-branch, and a storage signal (`LocalStorage`, `SessionStorage`, `Memory`) in a
+branch, and a storage signal (`LocalStorage`, `SessionStorage`, `Memory`, `Broadcast`,
+`Leader`) in a
 loop's body SHALL keep it, its key being one signal.
 
 #### Scenario: Declared in a loop's body or a component's children

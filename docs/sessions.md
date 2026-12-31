@@ -249,8 +249,9 @@ an endpoint's or a middleware's own, gets `Cache-Control: private, no-store`
 when it sets none itself; one that sets its own keeps it.
 
 The runtime forgets the pages it fetched ahead when a procedure call or a
-shard request is sent and answered, and when the tab is shown again, which
-covers a sign-in or a sign-out in another tab (`docs/navigation.md`).
+shard request is sent and answered, when another tab tells of a sign-in or a
+sign-out (`docs/liveshards.md`, Audiences), and when the tab is shown again
+(`docs/navigation.md`).
 
 ### Guards belong in middleware
 

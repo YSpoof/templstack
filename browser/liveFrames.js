@@ -14,14 +14,16 @@ export const liveLimits = { liveNames: 64, liveLineBytes: 4096, liveRequests: 4 
 
 /**
  * frameRequests returns the queue of the requests caused by frames:
- * push(member) asks for member's request (its pushed(done, again): done()
- * gives its place back, again() asks for one more), unqueue(member) takes it
+ * push(member, byNews) asks for member's request (its pushed(done, again, byNews):
+ * done() gives its place back, again() asks for one more; byNews, another
+ * tab's news of a session change asked: stale.js askedByNews), unqueue(member) takes it
  * out of those waiting for their turn.
  */
 export const frameRequests = () => {
   // Requests caused by frames: at most liveRequests under way, the others
   // waiting in document order.
   const waiting = [];
+  const told = new Set(); // those of them asked by news alone
   let running = 0;
   // A resource holds no place in the document: it asks first.
   const order = (a, b) => {
@@ -33,6 +35,7 @@ export const frameRequests = () => {
     waiting.sort(order);
     while (running < liveLimits.liveRequests && waiting.length > 0) {
       const instance = waiting.shift();
+      const byNews = told.delete(instance);
       running++;
       let done = false;
       instance.pushed(
@@ -42,12 +45,17 @@ export const frameRequests = () => {
           running--;
           pump();
         },
-        () => push(instance),
+        () => push(instance, byNews),
+        byNews,
       );
     }
   };
-  const push = (instance) => {
-    if (waiting.includes(instance)) return;
+  const push = (instance, byNews = false) => {
+    if (waiting.includes(instance)) {
+      if (!byNews) told.delete(instance);
+      return;
+    }
+    if (byNews) told.add(instance);
     waiting.push(instance);
     pump();
   };
@@ -55,6 +63,7 @@ export const frameRequests = () => {
    * unqueue takes member out of the requests waiting for their turn.
    */
   const unqueue = (member) => {
+    told.delete(member);
     const at = waiting.indexOf(member);
     if (at >= 0) waiting.splice(at, 1);
   };
@@ -78,19 +87,29 @@ export const generation = (name, of) => {
  * that differ, makes the name unknown until the frame the server always
  * sends for it. It forgets the names no longer listed. framed(name, gen)
  * takes a frame's; of(name) returns the one known, or undefined.
+ * renew(members) notes that all members of their names are to ask again, for
+ * another tab's news of a session change, whatever generation an answer from
+ * before it brings; renewing(name) reports one of the names until its next
+ * frame.
  */
 export const knownGenerations = () => {
   const known = new Map(); // name -> generation
+  const renewed = new Set();
   return {
     listed: (gens, all) => {
-      for (const name of known.keys()) if (!Object.hasOwn(gens, name)) known.delete(name);
+      for (const names of [known, renewed]) for (const name of names.keys()) if (!Object.hasOwn(gens, name)) names.delete(name);
       for (const [name, gen] of Object.entries(gens)) {
         if (!all && known.has(name)) continue;
         if (gen === 0) known.delete(name);
         else known.set(name, gen);
       }
     },
-    framed: (name, gen) => known.set(name, gen),
+    framed: (name, gen) => {
+      known.set(name, gen);
+      renewed.delete(name);
+    },
+    renew: (members) => members.forEach((member) => renewed.add(member.name)),
+    renewing: (name) => renewed.has(name),
     of: (name) => known.get(name),
   };
 };

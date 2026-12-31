@@ -16,7 +16,7 @@ import { digestHeader, shardDigest, unchanged, withDigest } from "./shardDigest.
 import { sameAsShown, shardSwap } from "./transition.js";
 import { watchPress } from "./press.js";
 import { holdShard } from "./shardHold.js";
-import { refusalText } from "./stale.js";
+import { askedByNews, refusalText } from "./stale.js";
 import { requestLife } from "./optimistic.js";
 import { afterBindings } from "./reactive.js";
 import { post, redirectOf, shardLimitProblems } from "./procedure.js";
@@ -29,7 +29,7 @@ const shardPath = "/_templstack/shard/";
 /**
  * shardSend sets up the requests of the instance of shard name between the
  * comments start and end, whose marker gave words and args, in ctx; label
- * names it in reports. replace(html, sent, token, stamp) shows an answer's content
+ * names it in reports. replace(html, sent, token, stamp, byNews) shows an answer's content
  * and reports whether nothing was kept (runtime.js); elements() returns the
  * content's top-level elements. It returns queue(), which asks for one
  * request, the instance's timing (shardTiming.js) and ride().
@@ -57,6 +57,11 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
   };
   let queued = false;
   let loading = false; // the next request is a load or a poll (ctx.loadFetch)
+  // The next request, and the one under way, are caused by news of a session
+  // change alone (stale.js askedByNews): one other cause, and the answer may
+  // tell of a change of its own.
+  let byNews = false;
+  let toldUnderWay = false;
   let loadUnderWay = false; // the request under way is one, or a ride that took one over
   let waiting = false; // a debounced change waits for its request
   const overLimit = new Set(); // the limits reported since the last request that fit
@@ -156,6 +161,10 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     // for it: what it leaves to the instance goes out as one (finally).
     const load = loading || (through !== undefined && controller !== null && loadUnderWay);
     loading = false;
+    // It takes the place of the one under way; a ride is the mutation's.
+    const told = through === undefined && byNews && (controller === null || toldUnderWay);
+    toldUnderWay = told;
+    byNews = false;
     if (ctx.owner.disposed) return;
     // A newer request carries newer values; the older answer is not wanted.
     // What it was sent with covers nothing more: set again below once this
@@ -214,7 +223,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       // (reread); pending throughout, it fails only once that gives up.
       const attempt = () => {
         resting = null;
-        return post(withDigest(fetch, sent), shardPath + encodeURIComponent(name), text, mine.signal).catch((error) => {
+        return post(withDigest(told ? askedByNews(fetch) : fetch, sent), shardPath + encodeURIComponent(name), text, mine.signal).catch((error) => {
           resting = mine;
           throw error;
         });
@@ -293,7 +302,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
           settled = mine;
           state.ended("");
           update();
-          const clean = replace(html, body.signals, token, landed() ?? stamp);
+          const clean = replace(html, body.signals, token, landed() ?? stamp, told);
           keeping?.claim(start, end, token);
           digest.applied(clean ? response : null, () => JSON.stringify(requestBody()));
           replaced = true;
@@ -363,9 +372,13 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       if (queued) requests.sent(send());
     },
   };
-  const queue = () => {
-    if (queued) return;
+  const queue = (told = false) => {
+    if (queued) {
+      byNews &&= told;
+      return;
+    }
     queued = true;
+    byNews = told;
     update();
     afterBindings(sending);
   };
@@ -377,9 +390,9 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     end,
     words,
     queue,
-    quiet: () => {
+    quiet: (told = false) => {
       loading = true;
-      queue();
+      queue(told);
     },
     wait: (on) => {
       waiting = on;

@@ -78,6 +78,24 @@ codec's limits, and the application checks the rest (known ids, counts, never a
 price). Storage belongs to the browser profile, not to the account: clear at
 sign-out what should not stay.
 
+A `Broadcast` signal is in no storage, but it is no more private: any script of
+the origin, in any tab, reads what the tabs send each other and can send a
+value of its own. Never put a secret in one. A value received from another tab
+is checked against the signal's type, as a stored one is, and is dropped when it
+does not fit; what it says is still input. A forged message can also pin a
+value, so that later sets have no effect, until the open tabs close. Tabs open
+under two accounts share it: the origin decides, not the session. Signing out
+does not clear it: while a tab that holds it stays open, the next account in this
+browser gets the value. Set it back to its initial value in the handler that
+signs out; a sign-out by a plain link or form cannot. A `Memory` signal stays in
+its own tab, but there it too outlives a sign-out shown in place, until the
+document loads again: clear it the same way.
+
+A `Leader` signal is a convenience, not a guard: any script of the origin can
+take the lock it rests on, or steal it, and where the browser has no Web Locks
+(plain HTTP outside `localhost`) every tab leads. Never let it decide what a
+visitor may do or that something happens once: the server checks that.
+
 ## Service worker
 
 `docs/serviceworker.md` [`ui/serviceworker.go`, `browser/workerCache.js`,

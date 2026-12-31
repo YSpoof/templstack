@@ -94,6 +94,9 @@ func TestSetInAGoFunction(t *testing.T) {
 		{"a setter", "func reset(ctx context.Context) int { kit.Reset(QueryFlag(ctx, \"q\")); return 1 }\n", all, []string{"app/rows.go:11:39: kit.Reset(QueryFlag(ctx, \"q\")) writes"}},
 		{"its own Set", "func direct(ctx context.Context) int { q := QueryFlag(ctx, \"q\"); q.Set(true); return 1 }\n", []string{"kit", "app"}, []string{"app/rows.go:11:66: q.Set writes"}},
 		{"stored state", rows + "l := LocalStorage(ctx, \"l\", false); return lib.Sections(l) }\n", all, []string{"app/rows.go:11:95: lib.Sections(l) writes"}},
+		{"a broadcast signal", rows + "b := Broadcast(ctx, \"b\", false); return lib.Sections(b) }\n", all, []string{"app/rows.go:11:92: lib.Sections(b) writes"}},
+		{"a leader signal", rows + "l := Leader(ctx, \"l\"); return lib.Sections(l) }\n", all, []string{"app/rows.go:11:82: lib.Sections(l) writes a"}},
+		{"a leader signal a helper only a literal calls sets", "func later(ctx context.Context) func() { l := Leader(ctx, \"l\"); return func() { clear(l) } }\n\nfunc clear(on Signal[bool]) { on.Set(false) }\n", []string{"kit", "app"}, nil},
 		{"stored state set directly", "func direct(ctx context.Context) int { stored.Use(ctx).Set(true); return 1 }\n\nvar stored = NewMemoryState(\"m\", false)\n", []string{"kit", "app"}, []string{"app/rows.go:11:40: stored.Use(ctx).Set writes"}},
 		{"stored state a helper only a literal calls sets", "func later(ctx context.Context) func() { m := Memory(ctx, \"m\", false); return func() { clear(m) } }\n\nfunc clear(on Signal[bool]) { on.Set(false) }\n", []string{"kit", "app"}, nil},
 		{"a State", rows + "return own(State(ctx, false)) }\n" + own, []string{"kit", "app"}, nil},
@@ -112,7 +115,8 @@ func TestSetInAGoFunction(t *testing.T) {
 func TestSetURLStateNotJudged(t *testing.T) {
 	for name, state := range map[string]string{
 		"Query": "Query(ctx, \"q\", false)", "QueryFlag": "QueryFlag(ctx, \"q\")", "a handle": "flag.Use(ctx)",
-		"LocalStorage": "LocalStorage(ctx, \"q\", false)", "SessionStorage": "SessionStorage(ctx, \"q\", false)", "Memory": "Memory(ctx, \"q\", false)", "a stored handle": "kept.Use(ctx)",
+		"LocalStorage": "LocalStorage(ctx, \"q\", false)", "SessionStorage": "SessionStorage(ctx, \"q\", false)", "Memory": "Memory(ctx, \"q\", false)",
+		"Broadcast": "Broadcast(ctx, \"q\", false)", "Leader": "Leader(ctx, \"q\")", "a stored handle": "kept.Use(ctx)",
 		"a State": "State(ctx, false)", "a Snapshot": "Snapshot(ctx, \"q\", false)",
 	} {
 		t.Run(name, func(t *testing.T) {

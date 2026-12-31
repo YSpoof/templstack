@@ -32,8 +32,13 @@ type Failure struct {
 	// Name is the procedure's, shard's, stream's, resource's, form's or
 	// event's name; "" otherwise.
 	Name string
-	// Status is the status of the answer: 500; for an error page the status
-	// it was rendered for; 200 for a stream that ends with its fail frame;
+	// Status is the status of the answer: 500; 503 for a page's or
+	// resource's function, or a stream's before its first frame, that
+	// failed by itself once a deadline passed or
+	// a middleware cancelled its own context, with the client still there
+	// (500 when it went away: nothing is answered; and for a read that
+	// rides in a mutation's answer, which is sent without it); for an
+	// error page the status it was rendered for; 200 for a stream that ends with its fail frame;
 	// 400 for a URL-encoded submission whose body reads empty because a
 	// handler before the page parsed it, the application's mistake;
 	// for a panic of the function given to ProblemText the status of the

@@ -82,6 +82,8 @@ func fielded(s Signal[Row]) (Signal[Row], string)                  { return s, "
 		"LocalStorage":     {"{{ q := LocalStorage(triple(ctx)) }}\n\t<p>{ q.Get() }</p>", "LocalStorage"},
 		"Session":          {"{{ q := SessionStorage(triple(ctx)) }}\n\t<p>{ q.Get() }</p>", "SessionStorage"},
 		"Memory":           {"{{ q := Memory(triple(ctx)) }}\n\t<p>{ q.Get() }</p>", "Memory"},
+		"Broadcast":        {"{{ q := Broadcast(triple(ctx)) }}\n\t<p>{ q.Get() }</p>", "Broadcast"},
+		"Leader":           {"{{ q := Leader(pair(ctx)) }}\n\tif q.Get() {\n\t\t<p>x</p>\n\t}", "Leader"},
 		"State":            {"{{ q := State(pair(ctx)) }}\n\t<p>{ q.Get() }</p>", "State"},
 		"LiveState":        {"{{ q := LiveState(pair(ctx)) }}\n\t<p>{ q.Get() }</p>", "LiveState"},
 		"State nested":     {"{{ s := State(ctx, true) }}\n\tif s.Get() {\n\t\t{{ q := State(pair(ctx)) }}\n\t\t<p>{ q.Get() }</p>\n\t}", "State"},
@@ -146,6 +148,8 @@ func fielded(s Signal[Row]) (Signal[Row], string)                  { return s, "
 		"LocalStorage": {"LocalStorage(triple(ctx))", "LocalStorage", true},
 		"Session":      {"SessionStorage(triple(ctx))", "SessionStorage", true},
 		"Memory":       {"Memory(triple(ctx))", "Memory", true},
+		"Broadcast":    {"Broadcast(triple(ctx))", "Broadcast", true},
+		"Leader":       {"Leader(pair(ctx))", "Leader", true},
 	} {
 		made := "func made(ctx context.Context) any {\n\tv := " + c.call + "\n\treturn v\n}\n"
 		for place, sources := range map[string]map[string]string{

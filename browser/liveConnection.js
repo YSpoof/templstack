@@ -10,21 +10,15 @@ import { keyOf, liveLimits } from "./liveFrames.js";
 import { sendNames, takeNames } from "./liveNames.js";
 import { askAgain, backoff, boundLimits, cappedWait, connIdForm, earlyGap, lasting, lostFirst, namesWait, refusals, retryAfter, shutdownSpread, silence } from "./liveRetry.js";
 import { post } from "./procedure.js";
-import { onServerAnswer } from "./stale.js";
+import { askedByNews, livePath, onServerAnswer, sessionChanged } from "./stale.js";
 import { streamLimits } from "./stream.js";
 
-const livePath = "/_templstack/live";
 /**
  * valueLineBytes is the longest line of an attached stream's value: the
  * stream frame limit and the frame's envelope.
  */
 const valueLineBytes = streamLimits.frameBytes + 32;
 const stateAttribute = "data-templstack-live";
-/**
- * sessionHeader, "reconnect" on an answer whose request started or ended
- * the session, makes the connection again (remake).
- */
-const sessionHeader = "X-Templstack-Live";
 
 const utf8 = new TextEncoder();
 
@@ -32,14 +26,14 @@ const utf8 = new TextEncoder();
  * liveConnection makes the connection of doc, whose window is view (null
  * for none). hub is the registry's side: names() and bodyOf(listed, all) the
  * names to list and the request body that lists them, members() and
- * push(member) the live members and their request, deliver(mine, line) the
+ * push(member, byNews) the live members and their request, deliver(mine, line) the
  * frame of a member's name or of a stream (true when it was one),
  * cut(cause) the end of the attached streams, attachable(mine, { isCurrent, send }) what a
  * stream uses of the open connection mine, wanted() whether attached
  * streams want a connection, and settle(value) the answer to the streams
  * waiting for one, and reportDrops(mine, listed) the names a development
- * page listed that the connection left out. It returns decide(), the
- * decision after the names changed; connected(), whether a connection is
+ * page listed that the connection left out. It returns decide(own),
+ * the decision after the names changed, own when news did not; connected(), whether a connection is
  * held; use(ctx), what a joining owner brings; remake(); and open(),
  * waiting() and lend(send) for the streams.
  */
@@ -60,6 +54,8 @@ export const liveConnection = (doc, view, hub) => {
   let reached = false; // the last attempt got an HTTP answer
   let warned = false; // a warning was written since the last open
   let remade = false; // the session changed since the last open (remake)
+  let renewed = false; // another tab said so: every member is to ask again
+  let echoed = false; // the connection was made again for an answer to a request byNews
 
   const show = (state) => {
     if (root === null) return;
@@ -79,6 +75,7 @@ export const liveConnection = (doc, view, hub) => {
    * cause.
    */
   const close = (cause) => {
+    echoed = false;
     clearTimeout(retry);
     const had = conn !== null || retry !== null;
     retry = null;
@@ -111,11 +108,19 @@ export const liveConnection = (doc, view, hub) => {
    * (a proxy's error or cut), so the backoff stands. Any answer that says
    * the session changed makes the connection again.
    */
-  const answered = (response, ok) => {
-    // On the connection's own answer the header tells of its checks:
-    // acting on it would loop.
-    if (response?.headers.get(sessionHeader) === "reconnect" && !response.url?.endsWith(livePath)) remake();
+  const answered = (response, ok, byNews) => {
+    if (sessionChanged(response)) remake({ echo: byNews });
     if (ok && !reached) hurry();
+  };
+
+  /**
+   * renewAll has the members that were to ask again for another session
+   * (remake) do so on their own: no connection opens soon that would frame
+   * them.
+   */
+  const renewAll = () => {
+    if (renewed) for (const member of hub.members()) hub.push(member, true);
+    renewed = false;
   };
 
   /**
@@ -123,22 +128,38 @@ export const liveConnection = (doc, view, hub) => {
    * the session: the server keeps the audience a connection started with.
    * Names refused before are tried again, and the first open after it asks
    * every failed member again. A hidden page, or one waiting after a loss,
-   * connects with the new session anyway when it does.
+   * connects with the new session anyway when it does. An echo, the change
+   * told by the answer to a request byNews, has no member with an answer
+   * ask again: that answer may be the one that told. With everyMember,
+   * whose generations the registry lists as 0 (live.js renew), the members
+   * that get no frame for it (their name not kept, the server full) ask
+   * on their own.
    */
-  const remake = () => {
-    remade = true;
+  const remake = ({ everyMember = false, echo = false } = {}) => {
+    remade ||= !echo;
+    renewed ||= everyMember;
     const refused = refusedKey !== null;
     refusedKey = null;
-    if (conn === null && !refused) return;
+    if (conn === null && !refused) {
+      if (retry !== null && retryCause === "capped") renewAll();
+      return;
+    }
     close("reconnect");
+    echoed = echo;
     decide();
   };
+
+  // ownNames is set when a change of the names since they were last sent was
+  // not caused by news (live.js bindingNews): their update is by news only
+  // when none was.
+  let ownNames = false;
 
   // decide connects when the page should hold a connection and holds none
   // for its names, after the instances or the visibility changed; an open
   // connection changes its names in place (rename).
   let deciding = false;
-  const decide = () => {
+  const decide = (own = false) => {
+    ownNames ||= own;
     if (deciding) return;
     deciding = true;
     queueMicrotask(() => {
@@ -159,7 +180,10 @@ export const liveConnection = (doc, view, hub) => {
       const key = keyOf(listed);
       if (key === refusedKey) return;
       refusedKey = null;
-      if (conn !== null ? conn.key === key : retry !== null) return;
+      if (conn !== null ? conn.key === key : retry !== null) {
+        if (!conn?.pending) ownNames = false; // it holds them, or a new connection will
+        return;
+      }
       if (conn !== null && conn.id !== null) rename(conn, listed, key);
       else connect(listed, key);
     });
@@ -174,7 +198,9 @@ export const liveConnection = (doc, view, hub) => {
    */
   const rename = async (mine, listed, key) => {
     if (mine.pending !== null) return;
-    const status = await sendNames(fetch, mine, { key, listed }, hub.bodyOf(listed, false), namesWait);
+    const send = ownNames ? fetch : askedByNews(fetch);
+    ownNames = false;
+    const status = await sendNames(send, mine, { key, listed }, hub.bodyOf(listed, false), namesWait);
     if (status === 204 || conn !== mine || mine.controller.signal.aborted) return;
     if (status === 412) {
       endForGood(mine, key);
@@ -188,6 +214,7 @@ export const liveConnection = (doc, view, hub) => {
     const old = conn;
     const mine = { controller: new AbortController(), key, kept: new Set(), resources: new Set(), events: new Set(), id: null, pending: null };
     conn = mine;
+    ownNames = false;
     old?.controller.abort();
     if (old !== null) hub.cut("reconnect");
     show("connecting");
@@ -219,6 +246,7 @@ export const liveConnection = (doc, view, hub) => {
    * settles; a page the visitor kept asks no more.
    */
   const endForGood = (mine, key) => {
+    echoed = false;
     if (conn === mine) conn = null;
     mine.controller.abort();
     refusedKey = key;
@@ -274,6 +302,18 @@ export const liveConnection = (doc, view, hub) => {
   };
 
   /**
+   * asksAtOpen returns whether a member asks again as the connection mine
+   * opens. When every one is to (remake), those of a name kept do for the
+   * frame of its generation 0.
+   */
+  const asksAtOpen = (mine) => {
+    if (renewed) return (member) => !(member.start === null ? mine.resources : mine.kept).has(member.name);
+    if (remade) return (member) => member.failed() !== "";
+    if (echoed) return (member) => member.failed() === "network";
+    return (member) => askAgain(member.failed());
+  };
+
+  /**
    * open reads the first frame, ["open", [KEPT...], [EVENTS...], BOUND,
    * CONN], and [RESOURCES...] after it when the page listed resources:
    * "refused" when it keeps nothing, else null. Every member that failed
@@ -281,7 +321,7 @@ export const liveConnection = (doc, view, hub) => {
    * kept running sends no frame for what failed
    * while the connection was lost. The first open after the session
    * changed (remake) asks every failed member again, a final status too:
-   * the visitor is someone else now.
+   * the visitor is someone else now (asksAtOpen).
    */
   const open = (mine, line, listed) => {
     const [kind, kept, events, named, id, ...rest] = Array.isArray(line) ? line : [];
@@ -289,12 +329,11 @@ export const liveConnection = (doc, view, hub) => {
     mine.id = id;
     if (keep(mine, kept, events, named, listed, rest[0])) return "refused";
     show("open");
-    const everyFailed = remade;
-    remade = false;
-    for (const member of hub.members()) {
-      const failed = member.failed();
-      if (everyFailed ? failed !== "" : askAgain(failed)) hub.push(member);
-    }
+    const asks = asksAtOpen(mine);
+    // The change that made the connection again was told already.
+    const byNews = renewed || remade || echoed;
+    [remade, renewed, echoed] = [false, false, false];
+    for (const member of hub.members()) if (asks(member)) hub.push(member, byNews);
     // Every end of a connection aborts it.
     const lasted = setTimeout(() => (lostWaits = 0), lasting);
     mine.controller.signal.addEventListener("abort", () => clearTimeout(lasted));
@@ -364,6 +403,7 @@ export const liveConnection = (doc, view, hub) => {
    */
   const refuse = (mine, reason) => {
     endForGood(mine, mine.key);
+    renewAll();
     console.error(`templstack: the live connection was refused (${reason}); the page's live shards are not refreshed by the server`);
   };
 
@@ -372,6 +412,7 @@ export const liveConnection = (doc, view, hub) => {
    * failed marks an attempt that never opened.
    */
   const ended = (mine, cause, failed, after = null) => {
+    echoed = false;
     if (conn === mine) conn = null;
     mine.controller.abort();
     show(cause);
@@ -394,6 +435,7 @@ export const liveConnection = (doc, view, hub) => {
         if (!warned) console.warn("templstack: the server holds the most live connections; the page connects again later");
         warned = true;
         wait = after ?? backoff(cappedWait, cappedWaits++);
+        renewAll();
         break;
       default: // lost, shutdown
         if (failed && afterLoss) {

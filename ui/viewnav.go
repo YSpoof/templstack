@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -136,10 +137,12 @@ func serveViewNavigation(rw http.ResponseWriter, r *http.Request, page func(r *h
 
 // heldFailures records the reads the fallback render of a view
 // navigation failed on itself (renderReadFailed), by resource: a failure
-// carries its resource's name, not its arguments.
+// carries its resource's name, not its arguments; and how that render
+// ended with its context (renderEnded).
 type heldFailures struct {
 	mu     sync.Mutex
 	failed map[string]int
+	ended  int // the status told for a failure then, 0 for a render that did not
 }
 
 // heldFailuresKey is the key of the context of a fallback render that
@@ -153,7 +156,8 @@ type heldFailuresKey struct{}
 // that render ran, has the hook told, after the render's, of each held
 // failure the render did not fail on again (one by one, by resource): a
 // read that failed in the batch only, or after the one the render stopped
-// at, is told as the batch would have told it. Every failure is told once.
+// at, is told as the batch would have told it, but with the status answered
+// when the render ended with its context. Every failure is told once.
 func holdReadFailures(r *http.Request) (*http.Request, func()) {
 	fs, _ := r.Context().Value(failuresKey{}).(*failures)
 	if fs == nil {
@@ -177,6 +181,7 @@ func holdReadFailures(r *http.Request) (*http.Request, func()) {
 			if again {
 				h.failed[it.f.Name]--
 			}
+			it.f.Status = cmp.Or(h.ended, it.f.Status)
 			h.mu.Unlock()
 			if !again && !fs.add(it.r, it.f) {
 				tell(it.r, it.f)
@@ -192,6 +197,17 @@ func renderReadFailed(ctx context.Context, name string) {
 	if h, ok := ctx.Value(heldFailuresKey{}).(*heldFailures); ok {
 		h.mu.Lock()
 		h.failed[name]++
+		h.mu.Unlock()
+	}
+}
+
+// renderEnded records that the render of ctx failed with its context ended,
+// which a failure is told of with status, when that render is a view
+// navigation's fallback (holdReadFailures).
+func renderEnded(ctx context.Context, status int) {
+	if h, ok := ctx.Value(heldFailuresKey{}).(*heldFailures); ok {
+		h.mu.Lock()
+		h.ended = status
 		h.mu.Unlock()
 	}
 }

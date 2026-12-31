@@ -48,10 +48,30 @@ const pause = (ms, doc, signal) => {
 };
 
 /**
- * restarting runs attempt(opened) until the stream stops for good, and
+ * markWhileShown returns a mark that hiding doc clears: { get, set, end },
+ * end once it is of no more use. It is never set on a hidden page.
+ */
+const markWhileShown = (doc) => {
+  let marked = false;
+  const hidden = () => doc !== null && get(doc, "visibilityState") === "hidden";
+  const changed = () => (marked &&= !hidden());
+  if (doc !== null) listen(doc, "visibilitychange", changed);
+  return {
+    get: () => marked,
+    set: (on) => (marked = on && !hidden()),
+    end: () => doc !== null && unlisten(doc, "visibilitychange", changed),
+  };
+};
+
+/**
+ * restarting runs attempt(opened, byNews) until the stream stops for good, and
  * returns the answer of an attempt that redirects. attempt makes one
- * request; it calls opened when the answer is a stream. halted() gives the
- * stop error of an Each no longer wanted; signal aborts with it. busy is
+ * request; it calls opened when the answer is a stream; byNews() tells, as
+ * it sends, that the attempt before it ended with an error byNews (its own
+ * answer told of a session change, which ended it: liveStreams.js) and the
+ * page stayed shown since: this one's answer is then no news of a change
+ * (stale.js askedByNews), or tabs would call each other in a loop. halted()
+ * gives the stop error of an Each no longer wanted; signal aborts with it. busy is
  * the page's busy count of the Each, { on, off }; failed(text) sets
  * Failed(); announce(error) dispatches templstack:error, once for each run
  * of failed attempts. A failure that stops for good is thrown, marked
@@ -63,7 +83,16 @@ const pause = (ms, doc, signal) => {
  * which it starts again once the page is shown: at once after an attempt
  * that stayed open restartTiming.openMs, else after the growing wait.
  */
-export const restarting = async ({ attempt, halted, signal, doc, busy, failed, announce }) => {
+export const restarting = async (stream) => {
+  const byNews = markWhileShown(stream.doc);
+  try {
+    return await run(stream, byNews);
+  } finally {
+    byNews.end();
+  }
+};
+
+const run = async ({ attempt, halted, signal, doc, busy, failed, announce }, byNews) => {
   let n = 0;
   let quiet = false; // a failure of this run of failures was announced
   for (;;) {
@@ -76,9 +105,11 @@ export const restarting = async ({ attempt, halted, signal, doc, busy, failed, a
         busy.off();
         failed("");
         quiet = false;
-      });
+      }, byNews.get);
+      byNews.set(false);
       if (answer.redirect !== undefined) return answer;
     } catch (error) {
+      byNews.set(error?.byNews === true);
       if (error?.short === undefined || halted()) throw error;
       if (finalStatus(error.status)) throw Object.assign(error, { announced: quiet });
       down = error.serverEnded === true;

@@ -16,6 +16,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/yspoof/templstack/browser/e2e/uncaught"
 )
 
 // flashWatch runs in every document of a tab before the page's scripts:
@@ -148,6 +150,7 @@ type browserSession struct {
 type tab struct {
 	*browserSession
 	target, session string
+	check           func() // checkUncaught, once
 }
 
 func (b *browserSession) send(session, method string, params map[string]any) (jsontext.Value, error) {
@@ -263,13 +266,33 @@ func (w *tab) front() {
 	w.waitFor(`document.visibilityState === "visible"`)
 }
 
+// checkUncaught fails the test for each error the tab's documents did not
+// catch, once the tasks waiting in the page have run.
+func (w *tab) checkUncaught() {
+	w.t.Helper()
+	w.evaluate(`(() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 0); return promise; })()`)
+	var found []string
+	if err := json.Unmarshal([]byte(w.evaluate(`globalThis.e2eUncaught ?? []`)), &found); err != nil {
+		w.t.Fatal(err)
+	}
+	uncaught.Check(w.t, found)
+}
+
+// close closes the tab, as its visitor does.
+func (w *tab) close() {
+	w.t.Helper()
+	w.check()
+	w.must("", "Target.closeTarget", map[string]any{"targetId": w.target})
+}
+
 func quote(s string) string {
 	data, _ := json.Marshal(s)
 	return string(data)
 }
 
 // open opens url in a new window and attaches to it, waiting for the
-// runtime when ready is set.
+// runtime when ready is set. An error its documents do not catch fails the
+// test, at the test's end or when close closes the tab.
 func (b *browserSession) open(url string, ready bool) *tab {
 	b.t.Helper()
 	var created struct {
@@ -282,6 +305,9 @@ func (b *browserSession) open(url string, ready bool) *tab {
 	json.Unmarshal(b.must("", "Target.attachToTarget", map[string]any{"targetId": created.TargetID, "flatten": true}), &attached)
 	w := &tab{browserSession: b, target: created.TargetID, session: attached.SessionID}
 	w.call("Page.enable", map[string]any{})
+	w.call("Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": uncaught.Script})
+	w.check = sync.OnceFunc(w.checkUncaught)
+	b.t.Cleanup(w.check)
 	if url != "about:blank" {
 		w.call("Page.navigate", map[string]any{"url": url})
 	}

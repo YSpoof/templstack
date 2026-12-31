@@ -160,7 +160,8 @@ visitor asked to save data. `data-templstack-preload="off"` on a link or any
 ancestor turns every prefetch off, the press's included (on `html` or `body`:
 for the whole page); a `hover` below it does not turn it on again. A procedure
 call or shard request empties the fetched pages and views' data, when sent and when answered,
-and so does the tab shown again (`visibilitychange`): a sign-in or sign-out,
+and so do another tab's news of a sign-in or sign-out (`docs/liveshards.md`,
+Audiences) and the tab shown again (`visibilitychange`): a sign-in or sign-out,
 here or in another tab, is never hidden by a page fetched before it
 (`docs/sessions.md`), but for the destination of a navigation under way,
 whose copy it keeps: a leave handler's call (`docs/leaving.md`).

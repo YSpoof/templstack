@@ -181,7 +181,8 @@ digest.
   (`docs/reactivity.md`); `LocalStorage` and `SessionStorage`, state kept in the
   browser's storage (`docs/storedstate.md`);
   `Memory`, client-only state a layout and its pages share until the document loads again (`docs/storedstate.md`);
-  `NewMemoryState`, `NewLocalState` and `NewSessionState`, a `StoredHandle` of one of the three declared once at package level, whose `Use(ctx)` is the direct call (`docs/storedstate.md`, "State a layout and its pages share");
+  `Broadcast`, one value for every open tab of the origin, and `Leader`, true in one tab for each name (`docs/storedstate.md`, "State every tab shares", "One tab leads");
+  `NewMemoryState`, `NewLocalState`, `NewSessionState` and `NewBroadcastState`, a `StoredHandle` of a storage signal other than `Leader` declared once at package level, whose `Use(ctx)` is the direct call (`docs/storedstate.md`, "State a layout and its pages share");
   `NewQueryState`, `NewQueryFlagState` and `NewSnapshotState`, a `QueryHandle` or a `SnapshotHandle` declared once at package level, through whose `Use(ctx)` a layout and its pages share one key of URL state or of a snapshot (`docs/urlstate.md`, "One key for a layout and its pages");
   `Keep`, an element that keeps the visitor's version, in a shard or in a
   block's rows (`docs/shardstate.md`, `docs/scripts.md` "What a block keeps

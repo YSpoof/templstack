@@ -271,7 +271,8 @@ The page check SHALL give a `csr=false` page no view and the verdict stop
 `csr=false: the page loads no runtime`. The generator SHALL report, as an
 error at its call, each construct of the page and of the components it calls,
 each followed once, that only the runtime makes work: `State`, `LiveState`,
-`Derived`, `LocalStorage`, `SessionStorage`, `Snapshot`, `Effect`, `Keep`,
+`Derived`, `LocalStorage`, `SessionStorage`, `Memory`, `Broadcast`, `Leader`,
+`Snapshot`, `Effect`, `Keep`,
 `Ref`, `ConfirmLeave`, `Bind`, `BindGroup`, `BindAt` and `BindField` of
 package `rx`, any function of package `on`, a shard placed with `Defer` or
 `Lazy`, and a shard declared with `ui.Live`, `ui.Every` or `ui.Debounce` placed
@@ -330,6 +331,10 @@ layouts SHALL not be checked.
 #### Scenario: What a Go function returns
 - **WHEN** a `csr=false` page calls Go functions that return `rx.Signal[int]`, `templ.Attributer` (also made by a function value), `templ.Attributes` and `templ.Component`, one that returns a string, and places a shard built by a function call and one declared with spread options
 - **THEN** each of those but the string is an error at its call with the message above naming the function and the type, each shard with `csr=false page: the options of the shard built cannot be read here: declare it as var built = ui.NewShardN(NAME, fn, options…) so a page without the runtime can be checked`, and the string function is no error
+
+#### Scenario: Broadcast and Leader
+- **WHEN** a `csr=false` page declares `Broadcast`, and another `Leader`
+- **THEN** generation fails at each with `csr=false page: Broadcast needs the browser runtime, which this page does not load`, and the same for `Leader` (`internal/templgen` `TestNoRuntimeRefused`, `testdata/gapsnojs/refused/broadcast.templ`, `leader.templ`)
 
 ### Requirement: A page does not write the document
 The generator SHALL report, as an error at the element, each `<!DOCTYPE>`

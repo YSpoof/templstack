@@ -132,6 +132,63 @@ test("a planned end of the connection restarts the stream quietly", async (t) =>
   assert.deepEqual(p.errors, []);
 });
 
+// Requirement: an attach is caused by news (stale.js askedByNews) only when
+// the attach before it answered that the session changed and a reconnect
+// ended it, and the page stayed shown since: the stream's own loop. A
+// reconnect alone is the server's too, at the connection's age.
+test("an attach is marked as caused by news only after one that told of a session change", async (t) => {
+  withClock(t);
+  const changed = { "X-Templstack-Attach": "attached", "X-Templstack-Live": "reconnect" };
+  const reconnect = (p) => p.live.at(-1).send(line(["reconnect"]));
+  const hide = async (p) => {
+    await setVisibility(p, "hidden");
+    await setVisibility(p, "visible");
+  };
+  // until opens each new connection until p asked for n streams.
+  const until = async (p, n) => {
+    for (let i = 0; i < 20 && p.streams.length < n; i++) {
+      const last = p.live.at(-1);
+      if (!last.aborted && !last.answered) {
+        last.answered = true;
+        await opens(p);
+      }
+      await tick(500);
+    }
+  };
+  const cases = [
+    ["a reconnect alone", undefined, reconnect, [], false],
+    ["after a change", changed, reconnect, [], true],
+    ["hidden during the wait", changed, reconnect, [hide], false],
+    ["hidden while the connection opens", changed, reconnect, [() => tick(1000), hide], false],
+    ["hidden at the end", changed, hide, [], false],
+    ["lost", changed, (p) => p.live.at(-1).failRead(new TypeError("network")), [], false],
+  ];
+  for (const [name, headers, end, meanwhile, want] of cases) {
+    const p = page(t);
+    p.click();
+    await flush();
+    await opens(p);
+    p.live[0].answered = true;
+    attached(p.streams[0], headers);
+    await flush();
+    await end(p);
+    await flush();
+    for (const step of meanwhile) await step(p);
+    await until(p, 2);
+    assert.deepEqual(p.streams.map((r) => r.init.byNews === true), [false, want], name);
+    // The mark is of that attach alone.
+    if (want) {
+      attached(p.streams[1]);
+      await flush();
+      reconnect(p);
+      await flush();
+      await until(p, 3);
+      assert.equal(p.streams[2].init.byNews === true, false, "after an answer without the header");
+    }
+    p.owner.dispose();
+  }
+});
+
 // A lost connection fails the attempt as a cut stream: templstack:error
 // once, and the next attempt after the wait.
 test("a lost connection fails the attached stream as cut off", async (t) => {

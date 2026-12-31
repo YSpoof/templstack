@@ -22,6 +22,7 @@ import (
 //	const v_all = $.queryFlag(b, "all");
 //	const v_n = $.query(b, "n", "i", (1n), true); // a render key (renderkeys.go)
 //	const v_theme = b.stored("l", "theme", "t", ("light"));
+//	const v_leads = b.stored("e", "sync", "b", (false)); // Leader: no initial
 //	const v_draft = b.snapshot("draft", "t", (""));
 //
 // A Query starts from the destination URL's query, as the server's does; a
@@ -32,7 +33,7 @@ import (
 // throws there.
 
 // stopDeclaredBlock: Query, QueryFlag, LocalStorage, SessionStorage,
-// Memory and Snapshot inside a block; %s is the function.
+// Memory, Broadcast, Leader and Snapshot inside a block; %s is the function.
 const stopDeclaredBlock = "declares %s inside a block, which renders again in the browser: declare it at page level"
 
 // stopDeclaredRepeated: Query, QueryFlag and Snapshot declared in a loop's
@@ -42,8 +43,9 @@ const stopDeclaredBlock = "declares %s inside a block, which renders again in th
 const stopDeclaredRepeated = "declares %s where the page may evaluate it more than once (a loop's body, a component's children), and the server refuses a key declared twice: declare it before, {{ x := %s(ctx, …) }}, and use x there"
 
 // pageSignals are the rx functions a page's view declares as page state
-// bound to the URL, to storage, to the document's memory or to a snapshot.
-var pageSignals = []string{"Query", "QueryFlag", "LocalStorage", "SessionStorage", "Memory", "Snapshot"}
+// bound to the URL, to storage, to the document's memory, to the origin's tabs
+// or to a snapshot.
+var pageSignals = []string{"Query", "QueryFlag", "LocalStorage", "SessionStorage", "Memory", "Broadcast", "Leader", "Snapshot"}
 
 // pageSignal returns the JavaScript of the declaration of the page signal
 // that call of name declares, after "const v_x = ".
@@ -58,7 +60,10 @@ func (bb *blockBuilder) pageSignal(name string, call *ast.CallExpr) string {
 		return "$.queryFlag(b, " + key + render + ")"
 	}
 	typ := transpile.Quote(signalType(bb.r.pkg.Info.TypeOf(call)))
-	initial, _ := bb.js(call.Args[2], true)
+	initial := leaderInitial
+	if name != "Leader" {
+		initial, _ = bb.js(call.Args[2], true)
+	}
 	switch name {
 	case "Query":
 		bb.allow("urlState")
@@ -105,7 +110,11 @@ func (bb *blockBuilder) stateDeclaration(obj types.Object, h *storedHandle, call
 
 // storageKinds are the kinds of the storage signals, as a view writes
 // them, by the rx function that declares one.
-var storageKinds = map[string]string{"LocalStorage": `"l"`, "SessionStorage": `"t"`, "Memory": `"m"`}
+var storageKinds = map[string]string{"LocalStorage": `"l"`, "SessionStorage": `"t"`, "Memory": `"m"`, "Broadcast": `"b"`, "Leader": `"e"`}
+
+// leaderInitial is the JavaScript of the value of a Leader, which takes no
+// initial one, until the browser sets it.
+const leaderInitial = "(false)"
 
 // signalType returns the type text of the value of a signal of type t.
 func signalType(t types.Type) string {

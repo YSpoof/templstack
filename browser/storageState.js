@@ -2,7 +2,9 @@
 // and SessionStorage keep their value in the browser's storage, as the JSON
 // text of the wire encoding under the key given; Memory keeps that text in
 // the window's memory alone, until the document loads again
-// (memory-state-shared-by-a-document). Every declaration of one
+// (memory-state-shared-by-a-document); Broadcast is Memory shared by the
+// open tabs, and Leader a bool the browser alone sets, true in one of them
+// (tabState.js). Every declaration of one
 // area and key in a page is one signal, read while the page is bound: the
 // declaration's own signal (decodeSignal's, in ctx.signals) keeps the
 // server's initial value, and storedOf maps it to the page's storage
@@ -17,21 +19,26 @@ import { own, signalInfo } from "./wire.js";
 import { check, decodeValue, encodeValue, storedNumbers } from "./wireValues.js";
 import { signal } from "./reactive.js";
 import { storedState } from "./reactiveReads.js";
+import { leaderSignal, readOnly, shareValue } from "./tabState.js";
 import { reportOnce } from "./urlState.js";
 
 /**
  * storedBytes is the longest JSON text kept under a key of a storage area,
- * in UTF-16 code units (testdata/limits.json); memory has no limit.
+ * in UTF-16 code units (testdata/limits.json), and the longest one sent to
+ * the other tabs (tabState.js); memory has no limit.
  */
 export const storedBytes = 65536;
 
 /**
  * storageKinds are the kinds of a signal entry's binding member that name a
- * storage area: l localStorage, t sessionStorage, m the window's memory
+ * storage area: l localStorage, t sessionStorage, m the window's memory, b
+ * memory the open tabs share, e whether this tab leads, by name
  * (testdata/markers.json, signalBindings).
  */
-export const storageKinds = ["l", "t", "m"];
+export const storageKinds = ["l", "t", "m", "b", "e"];
 const areaNames = { l: "localStorage", t: "sessionStorage" };
+/** inStorage reports whether area is the browser's, with its quota, not the window's memory. */
+const inStorage = (area) => Object.hasOwn(areaNames, area);
 
 /**
  * isStorageKey reports whether key may name a storage signal: an ASCII
@@ -84,7 +91,8 @@ const areaOf = (view, area) => {
  * readText returns the text under entry's key in its area, or null: in
  * memory also for text set by a declaration of another type.
  */
-const readText = (view, { area, key, typeText }) => {
+const readText = (view, { area, key, typeText, shared }) => {
+  if (area === "b") return shared.text();
   const memory = memoryOf(view);
   if (area === "m") {
     const kept = memory.m.get(key);
@@ -103,7 +111,11 @@ const readText = (view, { area, key, typeText }) => {
  * writeText stores text under entry's key in its area, or removes the key
  * for null; memory keeps the entry's type with it.
  */
-const writeText = (view, { area, key, typeText }, text) => {
+const writeText = (view, { area, key, typeText, shared }, text) => {
+  if (area === "b") {
+    shared.share(text);
+    return;
+  }
   const memory = memoryOf(view);
   if (area === "m") {
     memory.m.set(key, { typeText, text });
@@ -127,9 +139,11 @@ const writeText = (view, { area, key, typeText }, text) => {
  * registries holds per page (ctx.top, the whole page's owner, also inside
  * the page region, else ctx.page) its storage signals, "AREA KEY" ->
  * entry, and the problems reported once. An entry is { area, key, signal,
- * type, typeText, initial, initialText, lastText, held }: lastText is the
- * text storage holds as last read or written, held the value last read or
- * written, which the write back skips.
+ * type, typeText, initial, initialText, lastText, held, shared }: lastText
+ * is the text storage holds as last read or written, held the value last
+ * read or written, which the write back skips, shared the part of the page
+ * in a value of the open tabs (tabState.js shareValue). A leader's signal is
+ * the window's: its entry has neither text nor value.
  */
 const registries = new WeakMap();
 
@@ -140,7 +154,7 @@ const registries = new WeakMap();
  */
 const apply = (entry, text) => {
   let value = entry.initial;
-  if (text !== null && (text.length <= storedBytes || entry.area === "m")) {
+  if (text !== null && (text.length <= storedBytes || !inStorage(entry.area))) {
     try {
       value = decodeValue(entry.type, storedNumbers(entry.type, JSON.parse(text)));
     } catch {
@@ -167,13 +181,14 @@ const write = (view, registry, entry, value) => {
   // Memory is the window's own, as any signal's value: no quota to protect.
   // It keeps the current value once set: another page of the document may
   // declare the key with another initial value.
-  const inMemory = entry.area === "m";
+  const inMemory = !inStorage(entry.area);
   if (!inMemory && text.length > storedBytes) {
     reportOnce(registry.reported, `storage ${JSON.stringify(entry.key)} not written: its text is longer than ${storedBytes} characters`);
     return;
   }
-  writeText(view, entry, text === entry.initialText && !inMemory ? null : text);
+  // First: a shared value may be refused, which applies the one held again.
   entry.lastText = text;
+  writeText(view, entry, text === entry.initialText && !inMemory ? null : text);
 };
 
 /**
@@ -211,7 +226,7 @@ const registryOf = (ctx) => {
     },
     pageshow: (e) => {
       if (!e.persisted) return;
-      for (const entry of registry.entries.values()) apply(entry, readText(view, entry));
+      for (const entry of registry.entries.values()) if (entry.area !== "e") apply(entry, readText(view, entry));
     },
   };
   for (const [type, listener] of Object.entries(listeners)) {
@@ -222,13 +237,36 @@ const registryOf = (ctx) => {
 };
 
 /**
+ * openEntry gives entry, of the first declaration of its area and key in
+ * ctx's page, its signal: a leader's is the window's, any other is read from
+ * storage and writes its changes back.
+ */
+const openEntry = (registry, entry, ctx) => {
+  const view = ctx.view ?? noWindow;
+  if (entry.area === "e") {
+    entry.signal = storedState(leaderSignal(view, entry.key, ctx.page));
+    return;
+  }
+  const page = pageOf(ctx);
+  if (entry.area === "b") {
+    entry.shared = shareValue(view, entry.key, entry.typeText, (text) => apply(entry, text));
+    page.onDispose(entry.shared.leave);
+  }
+  entry.signal = storedState(signal(apply(entry, readText(view, entry))));
+  // The real value, never a guess (an optimistic layer); the first run
+  // reads the held value and writes nothing.
+  own({ ...ctx, owner: page }, () => write(view, registry, entry, entry.signal.value()), `storage ${entry.key}`);
+};
+
+/**
  * bindStorage binds the declaration s of a storage signal, whose entry's
  * binding member is [KIND, KEY]: the first declaration of the area and key
  * in the page reads storage and creates the page's storage signal, which
  * writes its changes back; later ones of the same type and initial value
  * map to it (storedOf). A malformed binding, or a declaration that
  * disagrees, is reported once, and s works in memory from its initial
- * value. It returns s.
+ * value. A leader is a bool that starts false, and s itself, which a page
+ * the browser renders shows, is read-only too. It returns s.
  */
 export const bindStorage = (s, binding, ctx) => {
   const registry = registryOf(ctx);
@@ -236,20 +274,22 @@ export const bindStorage = (s, binding, ctx) => {
   try {
     check(Array.isArray(binding) && binding.length === 2 && storageKinds.includes(area) && isStorageKey(key), `malformed binding ${JSON.stringify(binding)}`);
     const info = signalInfo.get(s);
+    check(area !== "e" || (info.typeText === "b" && info.initial === false), `leader ${key} of type ${info.typeText}, initial ${JSON.stringify(info.initial)}`);
     const initialText = JSON.stringify(info.initial);
     const name = `${area} ${key}`;
     let entry = registry.entries.get(name);
     if (entry === undefined) {
-      const view = ctx.view ?? noWindow;
       entry = { area, key, type: info.type, typeText: info.typeText, initial: decodeValue(info.type, info.initial), initialText };
-      entry.signal = storedState(signal(apply(entry, readText(view, entry))));
+      openEntry(registry, entry, ctx);
       signalInfo.set(entry.signal, { ...info });
       registry.entries.set(name, entry);
-      // The real value, never a guess (an optimistic layer); the first run
-      // reads the held value and writes nothing.
-      own({ ...ctx, owner: pageOf(ctx) }, () => write(view, registry, entry, entry.signal.value()), `storage ${key}`);
     }
     check(entry.typeText === info.typeText && entry.initialText === initialText, `storage ${key} declared with another type or initial value`);
+    if (area === "e") {
+      // Each page that declares it keeps the lead, not the first alone.
+      leaderSignal(ctx.view ?? noWindow, key, ctx.page);
+      readOnly(ctx.view ?? noWindow, s, key);
+    }
     storedOf.set(s, entry.signal);
   } catch (error) {
     reportOnce(registry.reported, `storage binding ${JSON.stringify(key ?? null)} skipped`, error);

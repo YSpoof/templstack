@@ -44,9 +44,48 @@ func Memory[T any](ctx context.Context, key string, initial T) Signal[T] {
 	return storage(ctx, "Memory", "m", key, initial)
 }
 
-// storage declares a storage signal for fn of kind ("l", "t", "m"): the key
-// rule, the type and size of initial, the agreement of the render's
-// declarations of key, and the binding [kind, key].
+// Broadcast is Memory shared by every open tab of the origin, for state that
+// all of them show, such as a cart's count: {{ cart := Broadcast(ctx, "cart",
+// 0) }}. The server renders initial, and only the browser sets it: in an
+// event handler or an Effect; the other tabs then show the new value too. A
+// tab opened later takes the value the open tabs hold. No storage
+// keeps it: the value lasts while a tab that declared it stays open, and a
+// document load in the only such tab starts from initial. key follows
+// LocalStorage's rule, and is none of a storage kind's or of Memory's. It
+// may be declared anywhere (page, layout, component, shard content); every
+// declaration of one key in a page is one signal in the
+// browser, and they must agree on type and initial value. A shard that takes
+// it as an argument is placed with Defer or Lazy. In a browser without
+// BroadcastChannel the value stays in its tab. Never keep a secret in one:
+// any script of the origin reads it.
+func Broadcast[T any](ctx context.Context, key string, initial T) Signal[T] {
+	return storage(ctx, "Broadcast", "b", key, initial)
+}
+
+// Leader returns a signal that is true in one open tab of the origin for each
+// name (the aim, not a guarantee: see the end), for what only one tab should
+// do, such as playing a sound: {{ leads := Leader(ctx, "player") }}. The
+// server renders false, and the browser alone sets it: true once this tab
+// leads, for as long as a page on screen declares the name; then another tab
+// does. A hidden tab may lead, and a hidden page runs no interval, poll or
+// live connection: it is not for work that must go on while the leading tab is
+// out of sight. No code sets it: on the server Set and SetOptimistic panic,
+// `templstack generate` refuses them, and a Bind, on one it sees declared, and
+// the browser refuses a write, reports it once and keeps the value. name
+// follows LocalStorage's key rule, and names nothing but a leader. It may be
+// declared anywhere (page, layout, component, shard content); every
+// declaration of one name in a page is one signal in the browser. A shard that
+// takes it as an argument is placed with Defer or Lazy. A tab in the
+// back-forward cache does not lead. In a browser without Web Locks, which need
+// HTTPS or localhost, every tab leads; another script of the origin can take
+// the lock, and a tab the browser froze may keep it.
+func Leader(ctx context.Context, name string) Signal[bool] {
+	return storage(ctx, "Leader", "e", name, false)
+}
+
+// storage declares a storage signal for fn of kind ("l", "t", "m", "b",
+// "e"): the key rule, the type and size of initial, the agreement of the
+// render's declarations of key, and the binding [kind, key].
 func storage[T any](ctx context.Context, fn, kind, key string, initial T) Signal[T] {
 	sig := storageSignature(fn, key, initial)
 	// Not State: the value is the browser's alone, so the signal is neither

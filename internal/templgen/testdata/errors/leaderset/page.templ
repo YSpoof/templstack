@@ -1,0 +1,56 @@
+package leaderset
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Handled sets leader signals in handlers and an Effect, and binds one:
+// refused, though the browser runs them.
+//
+//templstack:page
+templ Handled(id string) {
+	{{ leads := Leader(ctx, "sync") }}
+	{{ named := Leader(ctx, "sync:"+id) }}
+	{{ alias := leads }}
+	{{ shown := State(ctx, false) }}
+	<button { on.Click(func() { leads.Set(true) })... }>lead</button>
+	<button { on.Click(func() { named.SetOptimistic(true); shown.Set(leads.Get()) })... }>guess</button>
+	{{ later := func() { alias.Set(false) } }}
+	<button { on.Click(later)... }>stop</button>
+	@Effect(shown.Get(), func(on bool) { leads.Set(on) })
+	<input type="checkbox" { Bind(leads)... }/>
+	<input type="checkbox" { Bind(shown)... }/>
+	@passed(leads)
+}
+
+// passed cannot tell which signal it is given: the runtime refuses it.
+templ passed(on_ Signal[bool]) {
+	<button { on.Click(func() { on_.Set(true) })... }>set</button>
+}
+
+// Rendering sets them while it renders, itself and through what it calls:
+// each is one error, the same.
+templ Rendering() {
+	{{ leads := Leader(ctx, "sync") }}
+	{{ leads.Set(true) }}
+	{{ leads.SetOptimistic(true) }}
+	{{ clear(leads) }}
+	@sets(leads)
+	{{ held := props{On: leads} }}
+	<button { on.Click(func() { held.On.Set(true) })... }>held</button>
+	<p>{ direct(ctx) }</p>
+}
+
+templ sets(on_ Signal[bool]) {
+	{{ on_.Set(false) }}
+}
+
+// Shares sets a Broadcast while it renders: refused as Memory is; a handler
+// may.
+templ Shares() {
+	{{ cart := Broadcast(ctx, "cart", 0) }}
+	{{ cart.Set(1) }}
+	{{ kept.Use(ctx).Set("x") }}
+	<button { on.Click(func() { cart.Set(2) })... }>add</button>
+}

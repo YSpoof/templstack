@@ -1,6 +1,6 @@
 // Command stored shows storage signals: favourites kept in the browser's
-// localStorage, a heart on every card, and a tip dismissed for the tab in
-// sessionStorage. Regenerate its Go with
+// localStorage, a heart on every card, a tip dismissed for the tab in
+// sessionStorage, and a note the open tabs share. Regenerate its Go with
 //
 //	go run ./cmd/templstack generate examples/stored
 package main

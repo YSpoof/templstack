@@ -19,8 +19,10 @@ import (
 //     address does not follow it, so a document load would show the value
 //     written and a navigation in place to the same address, after which the
 //     browser sets each signal to the address's value, another;
-//   - an error on stored state (LocalStorage, SessionStorage, Memory, a
-//     handle's Use): the server has no store, and panics;
+//   - an error on stored state (LocalStorage, SessionStorage, Memory,
+//     Broadcast, a handle's Use): the server has no store, and panics;
+//   - an error on a leader signal (Leader), which no code sets, in a handler
+//     too (leaderset.go);
 //   - an error for a SetOptimistic of any signal, which the server refuses;
 //   - an error on an argument of a shard, whatever its kind, in the shard: a
 //     request for the shard alone cannot change the page's signal;
@@ -28,7 +30,8 @@ import (
 //     may import, whose callers may give any of these, unless the run follows
 //     them (setcallers.go).
 //
-// A handler and an Effect's function run in the browser and may set them all.
+// A handler and an Effect's function run in the browser and may set them all,
+// but a leader signal.
 //
 // What runs is the code of the package's templates, of its Go functions and of
 // the literals that make a shard (read), the function literals it calls, and
@@ -56,7 +59,7 @@ const (
 	setStored   = "%s writes stored state, %s%s, while the template renders: the server has no store, so the render fails (a panic); set it in an event handler or an Effect, which run in the browser, or set a State instead"
 	setGuess    = "%s sets an optimistic value while the template renders: only the browser shows one, so the render fails (a panic); call it in an event handler's or an Effect's own function"
 	setArgument = "%s sets an argument of the shard %s while the shard renders: a request for the shard alone cannot change the page's signal, and the two would show different values; %s, or set the signal in an event handler, or in the page before it places the shard"
-	setExported = "%s runs while the template renders, on a parameter of %s, which other packages may call: a caller that gives URL state, stored state or an argument of a shard fails the render (a panic); %s, " + render.SetRedirect + ", or unexport the component if only this package uses it; not said when other packages generated in the same run call it and each of their calls is checked"
+	setExported = "%s runs while the template renders, on a parameter of %s, which other packages may call: a caller that gives URL state, stored state, a leader signal or an argument of a shard fails the render (a panic); %s, " + render.SetRedirect + ", or unexport the component if only this package uses it; not said when other packages generated in the same run call it and each of their calls is checked"
 	setDeclared = " (declared at %s)"
 	setByFunc   = " (it sets %s at %s)"
 )
@@ -91,6 +94,7 @@ type renderSetter struct {
 	// (done) goes through.
 	sets        map[*types.Var][]paramSet
 	done        map[*ast.FuncDecl]bool
+	leaders     map[*ast.CallExpr]bool // refused as writing a leader signal
 	errs, warns ErrorList
 }
 
@@ -104,7 +108,7 @@ func renderSets(rs []*rewriter) (errs, warns ErrorList) {
 		pass:  &implicitPass{info: rs[0].pkg.Info, lits: map[types.Object]*ast.FuncLit{}},
 		given: map[any][]ast.Expr{}, unknown: map[any]bool{}, shards: map[types.Object]string{}, exported: map[types.Object]exportedParam{},
 		passed: map[types.Object][]ast.Expr{}, passedBy: map[types.Object]*types.Func{}, passers: map[*types.Func]bool{},
-		sets: map[*types.Var][]paramSet{}, done: map[*ast.FuncDecl]bool{}}
+		sets: map[*types.Var][]paramSet{}, done: map[*ast.FuncDecl]bool{}, leaders: map[*ast.CallExpr]bool{}}
 	roots := s.read()
 	for _, root := range roots {
 		s.running(root, nil, map[*ast.FuncLit]bool{}, func(call, use *ast.CallExpr) {
@@ -127,6 +131,7 @@ func renderSets(rs []*rewriter) (errs, warns ErrorList) {
 		})
 	}
 	s.callsAbroad()
+	s.leaderSets()
 	s.keepFunctions()
 	return s.errs, s.warns
 }
@@ -147,13 +152,12 @@ func (s *renderSetter) judge(root ast.Node, call *ast.CallExpr, x ast.Expr, name
 		e.Msg += msg + tail // after what an unmapped place says
 		return e
 	}
-	declared := ""
-	if d := o.declared; d != nil && (d.Pos() < root.Pos() || d.Pos() >= root.End()) {
-		declared = fmt.Sprintf(setDeclared, s.r.where(d.Pos()))
-	}
+	declared := s.declaredAt(root, o.declared)
 	written := s.write(call)
 	guess := written != nil && written.Sel.Name == "SetOptimistic"
 	switch {
+	case o.declared != nil && isLeader(s.pkg.Info, o.declared):
+		s.refuseLeader(root, call, o.declared, name, tail)
 	case o.stored != "" && !guess:
 		s.errs = append(s.errs, at(fmt.Sprintf(setStored, name, o.stored, declared)))
 	case o.declared != nil && o.stored == "":
@@ -165,6 +169,15 @@ func (s *renderSetter) judge(root ast.Node, call *ast.CallExpr, x ast.Expr, name
 	case len(o.exported) > 0:
 		s.setsExported(o.exported, place, func(component string) Error { return at(fmt.Sprintf(setExported, name, component, local)) })
 	}
+}
+
+// declaredAt says where call d declares a signal (setDeclared) when that is
+// outside root, the function of the call that sets it, else "".
+func (s *renderSetter) declaredAt(root ast.Node, d *ast.CallExpr) string {
+	if d == nil || root.Pos() <= d.Pos() && d.Pos() < root.End() {
+		return ""
+	}
+	return fmt.Sprintf(setDeclared, s.r.where(d.Pos()))
 }
 
 // setOrigin is what a signal may be: a key of URL state or of stored state
@@ -266,8 +279,8 @@ func (s *renderSetter) key(call *ast.CallExpr) (string, bool) {
 }
 
 // storedKey names the key of the stored state that call declares, by
-// LocalStorage, SessionStorage, Memory or a handle's Use, as a message does:
-// a computed key, or that of a handle the generator cannot read, is not known.
+// LocalStorage, SessionStorage, Memory, Broadcast, Leader or a handle's Use,
+// as a message does: a computed key, or that of a handle the generator cannot read, is not known.
 // It is "" for any other call.
 func (s *renderSetter) storedKey(call *ast.CallExpr) string {
 	const unknown = "a key not known at generation"

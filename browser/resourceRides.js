@@ -110,7 +110,9 @@ export const refreshResources = (ctx, names, rides = [], items = [], live = []) 
   for (const [state, list] of landed) {
     const gen = gens.get(state.name);
     if (gen !== undefined && state.live?.held === true) {
-      if (gen === state.gen) state.live.held = false; // the frame held was of this generation
+      // The frame held was of this generation; news asks whatever it is, as
+      // the mutation may have read under the old session.
+      if (gen === state.gen && !state.live.byNews) Object.assign(state.live, { held: false, own: false });
     } else if (gen !== undefined) state.gen = gen;
     settleAll(state, list);
     for (const [entry] of list) skip.add(entry);
@@ -127,13 +129,19 @@ export const refreshResources = (ctx, names, rides = [], items = [], live = []) 
   for (const name of names) {
     const state = ctx.resources.names.get(name);
     if (state === undefined) continue;
-    const asked = takeHeld(state) ? new Set() : skip;
+    const held = takeHeld(state);
+    const asked = held ? new Set() : skip;
     // A live refresh under way is followed by one more, after it: never two
     // requests of a name at once.
-    if (state.live?.sent != null) followLive(state.live, asked);
-    else refresh(state, asked);
+    if (state.live?.sent != null) {
+      followLive(state.live, asked);
+      state.live.own = true;
+    } else {
+      if (held) Object.assign(state.live, { byNews: false, own: false });
+      refresh(state, asked);
+    }
   }
-  for (const state of riding) if (takeHeld(state)) liveRefresh(state, () => {});
+  for (const state of riding) if (takeHeld(state)) liveRefresh(state, () => {}, new Set(), !state.live.own);
 };
 
 /**

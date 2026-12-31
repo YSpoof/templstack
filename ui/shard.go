@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"slices"
 	"sync"
 
 	"github.com/a-h/templ"
@@ -284,19 +285,20 @@ func shardPayload(ctx context.Context, args []any) (string, error) {
 }
 
 // storageArguments refuses a storage signal (rx.LocalStorage,
-// rx.SessionStorage, rx.Memory) among a shard's args unless the shard is
-// deferred: the server renders its initial value, and only the browser's
-// request carries the stored one. One declared inside a shard is refused too: in
-// that shard's render again Defer renders like Component. A signal rebuilt
-// from a request has no binding and carries the browser's value.
+// rx.SessionStorage, rx.Memory, rx.Broadcast, rx.Leader) among a shard's
+// args unless the shard is deferred: the server renders its initial value,
+// and only the browser's request carries the browser's. One declared inside
+// a shard is refused too: in that shard's render again Defer renders like
+// Component. A signal rebuilt from a request has no binding and carries the
+// browser's value.
 func storageArguments(args []any, deferred bool) error {
 	for i, a := range args {
 		binding := render.BindingOf(a)
-		if len(binding) == 0 || (binding[0] != "l" && binding[0] != "t" && binding[0] != "m") {
+		if len(binding) == 0 || !slices.Contains([]any{"l", "t", "m", "b", "e"}, binding[0]) {
 			continue
 		}
 		if !deferred {
-			return fmt.Errorf("argument %d is a LocalStorage, SessionStorage or Memory signal, whose value only the browser knows; place the shard with Defer or Lazy", i+1)
+			return fmt.Errorf("argument %d is a LocalStorage, SessionStorage, Memory, Broadcast or Leader signal, whose value only the browser knows; place the shard with Defer or Lazy", i+1)
 		}
 		if id, _, _ := render.SignalOf(a); id.InShard() {
 			return fmt.Errorf("argument %d is a storage signal declared inside a shard; declare it outside every shard and pass it in", i+1)

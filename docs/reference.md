@@ -51,7 +51,7 @@ explains them. Every entry was checked against the code.
 | `data-templstack-preload` | `hover`, `visible` or `off`: prefetch; without it a link is fetched on press, `off` stops that too; `docs/navigation.md` |
 | `data-templstack-navigation` | set by the runtime on the `html` element for every swap of a navigation in place, with or without a view transition: `forward` or `back`, and `same` beside it on the path already shown; removed after the first frame (200 ms without one) or when the transition has finished; `docs/transitions.md`, "Without a view transition" |
 | `data-templstack-pending` | set by the runtime: on the link being followed in place, and on the `html` element once a navigation in place has lasted 200 ms; `docs/navigation.md` |
-| `data-templstack-stored` | set by the runtime on the `html` element once a page is bound, after it read storage signals (`LocalStorage`, `SessionStorage`): CSS hides until then what would show the server's initial value; `docs/storedstate.md` |
+| `data-templstack-stored` | set by the runtime on the `html` element once a page is bound, after it read storage signals (`LocalStorage`, `SessionStorage`): CSS hides until then what would show the server's initial value; it does not wait for another tab's value of a `Broadcast` or for a `Leader`; `docs/storedstate.md` |
 | `data-templstack-busy` | set by the runtime on the `html` element once procedure calls, streams, shard or resource requests or form submissions have been under way without a break for 200 ms, removed when none is; not for a shard's poll (`Every`) or live refresh, a live connection, or the first load of a deferred or lazy shard, nor for a navigation in place (`data-templstack-pending`); see below |
 | `data-templstack-current` | `exact`, `prefix` or `off` on a link or ancestor: how links to the page on screen get `aria-current`; `docs/currentlinks.md` |
 | `aria-current="page"` | set by the runtime on links to the page on screen (a link with a query only where the address holds its pairs), unless the link has `aria-current` already; `docs/currentlinks.md` |
@@ -457,7 +457,7 @@ are in `docs/packages.md`. Each line names the guide that explains the name.
 | a lazy shard's distance from the viewport when it loads | 200 px |
 | URL state: a value, the write delay | 1024 bytes (`browser/testdata/limits.json`), 300 ms |
 | snapshots: a record, records per tab | 65 536 characters, 50 (`browser/testdata/limits.json`) |
-| storage signals: the JSON text of a key | 65 536 characters (`browser/testdata/limits.json`) |
+| storage signals: the JSON text of a key | 65 536 characters (`browser/testdata/limits.json`); of a `Memory`, only its initial value |
 
 The numbers of the rows for the request body and for elements, nesting, signals and the type descriptor are those of `browser/testdata/limits.json`; the single-flight rows' are those of `browser/testdata/procedures.json`.
 

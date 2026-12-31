@@ -307,9 +307,11 @@ shard. A `State` the shard declares itself may be set.
 
 ## Storage signals as arguments
 
-A shard that takes a `LocalStorage` or `SessionStorage` signal is placed with
-`Defer` or `Lazy`, whose first request carries the stored value;
-`Component` fails the render (`docs/storedstate.md`).
+A shard that takes a `LocalStorage`, `SessionStorage`, `Memory`, `Broadcast` or
+`Leader` signal is placed with `Defer` or `Lazy`, whose first request carries
+the value this tab holds; a `Broadcast` value that another tab answers with, and
+the lead, come later and ask again. `Component` fails the render, as the server
+knows only the initial value (`docs/storedstate.md`).
 
 ## Optimistic values and shards
 

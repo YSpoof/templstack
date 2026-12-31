@@ -395,7 +395,7 @@ func (a *readArgs) argument(name string, e ast.Expr) (string, string) {
 // marked needed.
 func (a *readArgs) check(name string, e ast.Expr) (why string) {
 	if e == nil {
-		return "" // a handle's initial, a constant (valueJS)
+		return "" // a handle's initial or a Leader's, a constant (valueJS)
 	}
 	info := a.bb.r.pkg.Info
 	ast.Inspect(e, func(n ast.Node) bool {
@@ -453,10 +453,11 @@ func (a *readArgs) local(name string, obj types.Object) string {
 // value returns the value of the page-level declaration of obj: its
 // expression, or what the first render of state depends on: its initial,
 // and a page signal's key and initial; nil for a handle's Use, whose
-// initial is a constant of its declaration.
+// initial is a constant of its declaration, and for a Leader, whose first
+// value is false.
 func (a *readArgs) value(obj types.Object) ast.Expr {
 	d := a.decls[obj]
-	if useType(a.bb.r.pkg.Info, d.Rhs[0]) != "" {
+	if info := a.bb.r.pkg.Info; useType(info, d.Rhs[0]) != "" || rxCall(info, d.Rhs[0]) == "Leader" {
 		return nil
 	}
 	if stateDecl(a.bb.r.pkg.Info, d) {

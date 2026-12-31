@@ -485,6 +485,7 @@
     "static": [
       "live.js",
       "procedure.js",
+      "stale.js",
       "stream.js",
       "wireValues.js"
     ],
@@ -961,6 +962,7 @@
       "shardSend.js",
       "live.js",
       "stale.js",
+      "sessionNews.js",
       "upload.js",
       "reactive.js",
       "wire.js",
@@ -985,6 +987,15 @@
       "dev.js",
       "workerRegister.js"
     ]
+  },
+  "sessionNews.js": {
+    "static": [
+      "dom.js",
+      "ownScript.js",
+      "stale.js",
+      "tabChannel.js"
+    ],
+    "dynamic": []
   },
   "shardDigest.js": {
     "static": [],
@@ -1082,6 +1093,7 @@
       "wireValues.js",
       "reactive.js",
       "reactiveReads.js",
+      "tabState.js",
       "urlState.js"
     ],
     "dynamic": []
@@ -1105,6 +1117,30 @@
   "style.js": {
     "static": [
       "dom.js"
+    ],
+    "dynamic": []
+  },
+  "tabChannel.js": {
+    "static": [
+      "ownScript.js",
+      "urlState.js"
+    ],
+    "dynamic": []
+  },
+  "tabLock.js": {
+    "static": [
+      "tabChannel.js"
+    ],
+    "dynamic": []
+  },
+  "tabState.js": {
+    "static": [
+      "reactive.js",
+      "storageState.js",
+      "tabChannel.js",
+      "tabLock.js",
+      "urlState.js",
+      "wireValues.js"
     ],
     "dynamic": []
   },

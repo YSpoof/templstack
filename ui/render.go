@@ -109,7 +109,13 @@ func answerPage(rw http.ResponseWriter, r *http.Request, page func(r *http.Reque
 		return
 	}
 	if err != nil {
-		status := http.StatusInternalServerError
+		status, told := http.StatusInternalServerError, http.StatusInternalServerError
+		// Read once: the error hook is told the status answered below.
+		ended := r.Context().Err() != nil
+		gone := ended && clientGone(r)
+		if ended {
+			told = endedStatus(gone)
+		}
 		chosen, failed := errors.AsType[failStatus](err)
 		switch {
 		case errors.Is(err, errNoPage):
@@ -117,7 +123,7 @@ func answerPage(rw http.ResponseWriter, r *http.Request, page func(r *http.Reque
 		case failed:
 			status = int(chosen)
 		default:
-			logFailure(r, Failure{Kind: "page", Status: status, Err: err}, "ui: page render failed",
+			logFailure(r, Failure{Kind: "page", Status: told, Err: err}, "ui: page render failed",
 				"method", r.Method, "path", r.URL.Path, "error", err)
 		}
 		// One decision with a path that names no page (answerStatus),
@@ -126,8 +132,9 @@ func answerPage(rw http.ResponseWriter, r *http.Request, page func(r *http.Reque
 		// A render that ended with its context done failed because of it:
 		// answered as a resource's read is (answerContextDone), with no
 		// error page, whose render would end with the context too.
-		if r.Context().Err() != nil {
-			answerContextDone(rw, r)
+		if ended {
+			renderEnded(r.Context(), told)
+			answerContextDone(rw, r, gone)
 			return
 		}
 		if !shown {

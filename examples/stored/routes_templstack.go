@@ -150,6 +150,9 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackPage(templstackMux, "GET /favorites", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(Favorites()))
 	}, nil)))
+	templstackPage(templstackMux, "GET /tabs", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Tabs()))
+	}, nil)))
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(Products()))
 	}, nil)))
@@ -297,10 +300,12 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 	Pages: []string{
 		"/",
 		"/favorites",
+		"/tabs",
 	},
 	Imports: []string{},
 	Views: map[string]string{
 		"/favorites": "github.com/yspoof/templstack/examples/stored.Favorites",
+		"/tabs":      "github.com/yspoof/templstack/examples/stored.Tabs",
 		"/{$}":       "github.com/yspoof/templstack/examples/stored.Products",
 	},
 })

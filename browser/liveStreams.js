@@ -7,6 +7,7 @@
 
 import { liveStreams } from "./live.js";
 import { failure } from "./procedure.js";
+import { askedByNews, sessionChanged } from "./stale.js";
 import { serverShutDown, streamCut, streamFailed, streamPost, streamRead, streamRedirect, streamRequest } from "./stream.js";
 import { check, decodeValue, parseValueType } from "./wireValues.js";
 
@@ -20,23 +21,26 @@ const attachHeader = "X-Templstack-Attach";
  * ["end", ID]. It resolves { value: undefined, events: [] } or { redirect,
  * events: [] }, and rejects with a failure; a connection that ends rejects
  * with a failure marked planned (reconnect, hidden: restart at once,
- * quietly), serverEnded (shutdown) or plain (lost: "the stream was cut
- * off"). It reads the stream directly when doc has no window, when the
+ * quietly; byNews too when a reconnect followed the attach's own answer
+ * that told of a session change), serverEnded (shutdown) or plain (lost:
+ * "the stream was cut off"). It reads the stream directly when doc has no window, when the
  * connection cannot open (a loss or a full server it waits after, a
  * refusal), when the attach is answered full, or stale twice (the first
  * stale makes the connection again). A stream reading directly no longer
- * wants the connection.
+ * wants the connection. byNews() tells whether a request sent now is caused
+ * by news (streamRestart.js).
  */
-export const attachedRequest = async (fetch, name, body, signal, fn, halted, opened, doc) => {
+export const attachedRequest = async (fetch, name, body, signal, fn, halted, opened, doc, byNews = () => false) => {
   const live = doc === null ? null : liveStreams(doc);
-  const direct = () => streamRequest(fetch, name, body, signal, fn, halted, opened);
+  const send = (url, init) => (byNews() ? askedByNews(fetch) : fetch)(url, init);
+  const direct = () => streamRequest(send, name, body, signal, fn, halted, opened);
   if (live === null) return direct();
   const release = live.want(fetch);
   try {
     for (let stale = 0; ; ) {
       const conn = await live.opened(signal);
       if (conn === null) break;
-      const answer = await attach(conn, fetch, name, body, signal, fn, halted, opened);
+      const answer = await attach(conn, send, name, body, signal, fn, halted, opened);
       if (answer === "stale" && stale++ === 0) {
         live.remake();
         continue;
@@ -65,10 +69,12 @@ const attach = async (conn, fetch, name, body, signal, fn, halted, opened) => {
     route.stop(halted() ?? signal.reason);
   };
   signal.addEventListener("abort", stopped);
+  let changed = false; // the answer told of a session change
   let refused = false; // answered without the stream: nothing to stop there
   try {
     const response = await streamPost(fetch, name, body, signal, { [attachHeader]: `${conn.id}.${id}` });
     const { status } = response;
+    changed = sessionChanged(response);
     refused = status !== 200;
     const state = response.headers.get(attachHeader);
     if (status === 409 && (state === "stale" || state === "full")) return state;
@@ -79,6 +85,7 @@ const attach = async (conn, fetch, name, body, signal, fn, halted, opened) => {
     // The attach answer's status, as a direct stream's answer's.
     return await streamRead(route.done, status);
   } catch (error) {
+    if (changed && error?.reconnect === true) error.byNews = true;
     // A stream that may run on the server, and did not end there, is
     // stopped there, once.
     if (!refused && !route.over() && !signal.aborted) conn.detach(id);
@@ -100,7 +107,7 @@ const endOf = (name, cause) => {
     case "lost":
       return streamCut(name);
     default: // reconnect, hidden, refused: the connection's planned end
-      return Object.assign(failure(name, "the live connection ended", "stream failed"), { planned: true });
+      return Object.assign(failure(name, "the live connection ended", "stream failed"), { planned: true, reconnect: cause === "reconnect" });
   }
 };
 

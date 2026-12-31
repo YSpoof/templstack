@@ -26,10 +26,21 @@ plain JSON array of ids. "Play p3" in the player bar sets a `Memory` signal:
 "Favourites" shows it from its first paint; a reload starts again from
 nothing, and no storage holds it.
 
+"Tabs" shows a note that every open tab shares, a `Broadcast` signal: open the
+page in two windows and type in one; the other follows. A tab opened later
+asks the open ones and shows their note, not the initial one. No storage holds
+it: with the last tab closed, the note is gone.
+
+The same page says which tab leads, a `Leader` signal: true in one tab at a
+time, for what only one tab should do, and only that tab renders the last
+line. Close it and another tab leads. The lead needs HTTPS or localhost, for
+the browser's locks; elsewhere every tab leads.
+
 - `app.templ`: the layout, with the style that hides the hearts and the tip
   until the runtime has read storage (`html:not([data-templstack-stored])`),
   the tip, `Heart` and the listing.
 - `favorites.templ`: the favourites page, the grid's fallback and the grid.
+- `tabs.templ`: the note the tabs share, and the tab that leads.
 - `products.go`: the catalogue and `catalogue`, the resource the listing
   reads (so the browser renders it as the server does), the shard, the
   procedure, and `has`,
@@ -39,7 +50,9 @@ nothing, and no storage holds it.
   the procedure's checks.
 - `stored_e2e_test.go`: Chrome with two tabs, storage seeded before the page
   loads, and storage blocked; `memory_e2e_test.go`: the player's `Memory`
-  signal on a page reached by a navigation in place.
+  signal on a page reached by a navigation in place; `tabs_e2e_test.go`: the
+  shared note and the lead over two and three tabs, a reload, a closed tab and
+  the back-forward cache.
 
 The stored ids are the visitor's input wherever the server receives them:
 the grid and the procedure ignore unknown ids and count each once. Read
