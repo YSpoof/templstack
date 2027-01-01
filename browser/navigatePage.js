@@ -20,7 +20,7 @@ import { applyUrl, behind, dropWrites, firstAddress, flushWrites, noteLive, rest
 import { entryAddress, onlyUrlState, withoutUrlState } from "./urlQuery.js";
 import { holdKept, keepReport, keptAcross, leaveKept } from "./keepPage.js";
 import { focusOutside, pageRegion, placeable, refocusKept, swapPage, swapRegion } from "./navigateSwap.js";
-import { createRefresh } from "./navigateRefresh.js";
+import { createRefresh, keepsFor } from "./navigateRefresh.js";
 import { createWritten } from "./navigateWritten.js";
 import { flushPending } from "./waitingWrites.js";
 import { inPart } from "./press.js";
@@ -62,8 +62,8 @@ export const remember = (map, key, value) => {
  * driver names the driver in the templstack:navigate event.
  * startPage(body, token, refresh, region) binds the new body element after a
  * swap, or the page region alone (body null) when region, what swapRegion
- * placed, is not null; refresh is true for a refresh of the page with the
- * values the visitor changed. patterns is a promise of the page list
+ * placed, is not null; refresh is true for a refresh that keeps the values
+ * the visitor changed. patterns is a promise of the page list
  * (pages.js); it loads once per document. views is a promise of the pages
  * whose navigation renders them in the browser (pages.js views), null for
  * none; importView(name) imports a module beside the runtime (a view's, or
@@ -279,8 +279,8 @@ export const createPages = (document, startPage, driver, patterns, { views: view
 
   /**
    * show puts a prepared destination on screen: the swap, the binding, then
-   * after(swap) (the driver's scroll; swap is "page" or "body", what was
-   * replaced), inside a view transition when the page opted in (transition.js; add-view-transitions): of type forward or back,
+   * after(swap, keeps) (the driver's scroll; swap is "page" or "body", what was
+   * replaced; keeps, whether a refresh or a render after a write keeps what was entered: keepsFor), inside a view transition when the page opted in (transition.js; add-view-transitions): of type forward or back,
    * also same when address has the path of the page on screen (current.js
    * samePath), decided by decidedBy (the link or form, else the html element), skipped
    * with skip (the browser animated the traversal). A navigation
@@ -296,7 +296,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * is, for a render after a write of a render key (navigateWritten.js), in
    * the same history entry, the address of the values the signals had when
    * it was asked for: the visitor goes on typing, so what ran ahead of them
-   * stays, and is written next (urlState.js noteLive). With move it is a
+   * stays, and is written next (urlState.js noteLive), but in a page of another visitor. With move it is a
    * move (navigateMove.js), which keeps no snapshot, as a link.
    */
   const show = ({ next, url, head, token, address, status, visitor = null, frame = null, region = null, view = null }, { type = "forward", decidedBy = null, skip = false, superseded = () => false, enter = () => {}, refresh = false, written: asked = null, move = false } = {}, after = () => {}) => {
@@ -305,13 +305,14 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     const report = keepReport(dev);
     // A kept element is the visitor's: a page of another visitor shows its own.
     const pairs = visitor === shownVisitor ? keptAcross(document, next, token, report, region) : [];
+    const keeps = (refresh || asked !== null) && keepsFor(shownVisitor, visitor);
     // Read before the swap, which moves shownAddress: not location, which
     // the Navigation API and a traversal move before the page is shown.
     const same = samePath(address, shownAddress);
     const swap = (finished) => {
       if (superseded()) return;
       enter();
-      if (asked === null && !refresh) rendering.left();
+      if (!keeps) rendering.left();
       // A page of another visitor drops the records of the last one.
       shownVisitor = visitor;
       adoptVisitor(document, visitor);
@@ -321,8 +322,8 @@ export const createPages = (document, startPage, driver, patterns, { views: view
       if (shownToken === undefined) shownToken = readToken(document);
       // A field about to go makes its waiting write (Lazy, Debounce) first.
       const part = region?.live ?? null;
-      if (asked !== null) flushPending(document, (el) => inPart(part, el));
-      const live = asked === null ? [] : noteLive(document, asked, move);
+      if (keeps && asked !== null) flushPending(document, (el) => inPart(part, el));
+      const live = !keeps || asked === null ? [] : noteLive(document, asked, move);
       const keep = refresh || region === null ? null : keepOf(address); // the State a render key's change keeps (regionState.js)
       let unmark;
       try {
@@ -340,7 +341,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
           showing(document, address.href, () => {
             // A region the browser rendered binds with its prepared
             // context, and the table its render filled the cache from.
-            islands(() => startPage(null, token, refresh, { ...placed, keep, ...(view === null ? {} : { signalTable: view.prepared.signalTable, view }) }));
+            islands(() => startPage(null, token, refresh && keeps, { ...placed, keep, ...(view === null ? {} : { signalTable: view.prepared.signalTable, view }) }));
             restoreKept(document, keep);
             if (view !== null) views.check(view, address);
             markLinks(document);
@@ -352,7 +353,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
         } else {
           const body = swapPage(document, next, shownToken, token, report, pairs);
           if (driver === "history") leaveKept(document); // the browser resets focus under the Navigation API
-          showing(document, address.href, () => startPage(body, token, refresh));
+          showing(document, address.href, () => startPage(body, token, refresh && keeps));
         }
         restoreLive(document, live);
         shownToken = token;
@@ -362,7 +363,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
         shownRender = view === null ? "server" : "browser";
         shownStatus = status;
         frameParts?.then((parts) => parts?.shown(next));
-        after(region === null ? "body" : "page");
+        after(region === null ? "body" : "page", keeps);
       } finally {
         end();
         unmark?.(finished);
@@ -492,6 +493,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     },
     partOf: (page) => (page === null ? regionOf(document) : (page.region?.live ?? null)),
     keepOf,
+    keeps: (page) => keepsFor(shownVisitor, page.visitor),
     show,
     shown: (url) => nameShown(url),
     renewed: () => entry.renewed(),

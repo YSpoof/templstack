@@ -13,6 +13,17 @@ import { prepareLimit } from "./navigatePending.js";
 import { limitTimer } from "./policy.js";
 
 /**
+ * keepsFor reports whether a refresh, or the render after a write of a
+ * render key (navigateWritten.js), keeps what was entered, opened and
+ * focused on a page of the visitor tag from in the new page, of tag to
+ * (ownScript.js readVisitor): the same visitor's, or, entered while the page
+ * named none (""), the one's who signed in since. A page a shared cache may
+ * keep ("?") counts as a visitor of its own, as for the kept elements; one
+ * whose tag cannot be read (null) takes nothing, as from the snapshots.
+ */
+export const keepsFor = (from, to) => to !== null && (from === to || from === "");
+
+/**
  * createRefresh returns the refresh of the page of document for
  * createPages, which hands it its own steps: busy() whether a navigation is
  * under way, active() whether pages are shown in place, begin and end of
@@ -28,7 +39,8 @@ export const createRefresh = (document, { busy, active, begin, end, fetchPage, p
    * (add-refresh-page): no history entry, address or scroll change, no
    * leave guard or leave event, no view transition, what the visitor
    * entered, the open dialogs and popovers, the focus and the scroll
-   * position kept (carry.js, carryView.js). Waiting writes of the focused
+   * position kept (carry.js, carryView.js); in a page of another visitor the
+   * scroll position alone (keepsFor). Waiting writes of the focused
    * Lazy or Debounce field and of URL state are made first. The page is
    * fetched, never taken from the fetched pages, which are forgotten. A
    * redirect answer goes to its destination through the driver's go, as a
@@ -73,10 +85,10 @@ export const createRefresh = (document, { busy, active, begin, end, fetchPage, p
       // A microtask later: the new page's mount handlers ran up to their
       // first awaited call (triggers.js); a dialog one of them opened by then
       // is left alone.
-      show({ ...parsed, address }, { skip: true, refresh: true }, (swap) =>
+      show({ ...parsed, address }, { skip: true, refresh: true }, (swap, keeps) =>
         queueMicrotask(() =>
           whenFlushed(() => {
-            restoreView(document, view);
+            restoreView(document, view, keeps);
             announce(address, swap, true);
           }),
         ),

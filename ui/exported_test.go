@@ -43,6 +43,7 @@ var exported = []string{
 	"Emit",
 	"EmitFor",
 	"EndSession",
+	"EndSessions",
 	"ErrorPage",
 	"Event",
 	"Every",

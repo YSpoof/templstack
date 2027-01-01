@@ -36,7 +36,8 @@ import { changedAt, flushWrites, writtenBy } from "./urlState.js";
  * else null; move(url), which writes that address, and place(url), which
  * gives it to the history entry as its page is shown; partOf(page) the part
  * of the page that page replaces, or, for null, the part any render
- * replaces; keepOf(url) what noteKeep notes for it; show, shown(url) which
+ * replaces; keepOf(url) what noteKeep notes for it; keeps(page) whether
+ * page takes what was entered (keepsFor); show, shown(url) which
  * names the entry's page to the driver, announce, reload,
  * loadDocument(url), which replaces the document, the driver's go, and dev;
  * renewed() gives the entry the record of the page a move showed in it
@@ -45,7 +46,7 @@ import { changedAt, flushWrites, writtenBy } from "./urlState.js";
  * replaces the page: a move written on it, after the navigation began, is
  * not the next page's.
  */
-export const createWritten = (document, { busy, navigating, active, decided, begin, end, mayLeave, prepare, prepareLeaving, depart, address, rendered, behind, samePage, move: writeAddress, place, partOf, keepOf, show, shown, renewed, announce, reload, loadDocument, go, dev }) => {
+export const createWritten = (document, { busy, navigating, active, decided, begin, end, mayLeave, prepare, prepareLeaving, depart, address, rendered, behind, samePage, move: writeAddress, place, partOf, keepOf, keeps, show, shown, renewed, announce, reload, loadDocument, go, dev }) => {
   const hold = createHold(document, dev, () => moves.choosing(), (ended) => retry(ended));
   const loops = loopBrake(document, () => written());
   let asked = null; // the timer of the render asked for
@@ -162,7 +163,7 @@ export const createWritten = (document, { busy, navigating, active, decided, beg
    * render shows the page on screen again for the address to: the one a
    * field wrote (move null), or the one move goes to. No history entry or
    * scroll change, no view transition; what was typed into URL state since
-   * stays (navigatePage.js show). A redirect to another address of the page
+   * stays (navigatePage.js show), but in a page of another visitor. A redirect to another address of the page
    * is rendered in its place, one to another page is a navigation to it. An
    * answer that meets work under way in the part it replaces is kept until
    * that ends (renderHold.js wait). One that is not the visitor's move is
@@ -209,10 +210,13 @@ export const createWritten = (document, { busy, navigating, active, decided, beg
         own.signal.throwIfAborted();
       }
     };
-    /** lossOf waits until page can be shown and returns what that would lose, as { lost, still }; lost null for nothing. */
+    /** lossOf waits until page can be shown and returns what that would lose, as { lost, still }; lost null for nothing. A page of another visitor loses what another page would. */
     const lossOf = async (page) => {
       await idle(partOf(page));
-      const still = () => (visitor ? null : hold.comingLoss(partOf(page), page, keepOf(url), typed));
+      const still = () => {
+        if (visitor) return null;
+        return keeps(page) ? hold.comingLoss(partOf(page), page, keepOf(url), typed) : hold.lossByLeaving(partOf(page), typed);
+      };
       return { lost: still(), still };
     };
     let swapping = false;
@@ -250,7 +254,7 @@ export const createWritten = (document, { busy, navigating, active, decided, beg
       current = null; // from here nothing stops it
       failing = false;
       const view = noteView(document, { writing: typed ?? new Set(), entered: !visitor });
-      show({ ...page, address: url }, { skip: true, written: move === null ? to : move.base, move: move !== null, enter: () => move !== null && place(url) }, (swapped) => {
+      show({ ...page, address: url }, { skip: true, written: move === null ? to : move.base, move: move !== null, enter: () => move !== null && place(url) }, (swapped, kept) => {
         shown(url);
         if (move !== null) renewed();
         // A microtask later: the new page's mount handlers ran up to their
@@ -258,7 +262,7 @@ export const createWritten = (document, { busy, navigating, active, decided, beg
         // then is left alone.
         queueMicrotask(() =>
           whenFlushed(() => {
-            restoreView(document, view);
+            restoreView(document, view, kept);
             announce(url, swapped, true);
           }),
         );

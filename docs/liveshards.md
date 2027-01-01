@@ -163,7 +163,7 @@ one JSON array per line:
 | `["resource", "queue.rows", 9]` | a live resource and its new generation; the open and names frames then end with the live resources kept, `[..., "k3J9…", ["queue.rows"]]`, when the body listed `resources` |
 | `["attach", 3, "{Pos:i}"]`, `["value", 3, {"Pos":"1"}]`, `["end", 3]`, `["fail", 3]` | the frames of a restarting stream the page attached as id 3: its type once, then each value without it, then its end (`docs/streams.md`) |
 | `["ping"]` | every 15 s, whatever other frames were written |
-| `["reconnect"]` | at the maximum age, 10 min plus up to a tenth, or when the session the connection's request carried was ended or started anew, also while its body was arriving or its checks ran (then right after the open frame); the server closes |
+| `["reconnect"]` | at the maximum age, 10 min plus up to a tenth, or when the session the connection's request carried, or one its checks started, was ended (also by `ui.EndSessions` from another request) or started anew, also while its body was arriving or its checks ran (then right after the open frame); the server closes |
 | `["shutdown"]` | when `http.Server.Shutdown` starts; the server closes |
 
 Every frame is an array whose first element is its kind. A shard's frames
@@ -293,11 +293,11 @@ shard endpoint does not tell the same visitor. A panic in one name's chain
 is logged and told to the error hook (kind `shard`), that name is left out,
 and the others are served.
 
-Access that ends during a connection (a sign-out, a revoked role) is bounded
-by the maximum age: frames of a name kept at connect may arrive until the
-next planned reconnection, after at most 11 minutes. A frame never carries
-content: the shard request it causes passes the middleware again, which
-refuses a signed-out visitor (`ui/live_test.go`, `TestLiveSignOut`).
+Access that ends during a connection (a revoked role) is bounded by the
+maximum age, at most 11 minutes: frames of a name kept at connect may arrive
+until then. The end of a `ui.StartSession` session, by a sign-out or by
+`ui.EndSessions`, ends its connections to this process at once. A frame never has
+content: its shard request passes the middleware (`ui/live_test.go`, `TestLiveSignOut`).
 
 The chain runs of one connect are the runs of one HTTP request
 (`docs/middlewareruns.md`, How often a middleware runs): they share its record,

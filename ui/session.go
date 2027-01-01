@@ -49,7 +49,11 @@ func StartSession(ctx context.Context, maxAge time.Duration) string {
 	_, _ = rand.Read(b) // never fails
 	token := tokenEncoding.EncodeToString(b)
 	setCookie(rec, "ui.StartSession", wireName(rec.PlainCookies(), sessionCookie), token, maxAge)
-	return sessionID(rec.PlainCookies(), token)
+	id := sessionID(rec.PlainCookies(), token)
+	if c, ok := ctx.Value(checkedConnKey{}).(*liveConn); ok {
+		hub.started(c, id)
+	}
+	return id
 }
 
 // Session returns the id of the session of the request ctx belongs to: the
@@ -101,6 +105,44 @@ func EndSession(ctx context.Context) {
 	rec := writeRecord(ctx, "ui.EndSession")
 	rec.ReadSession()
 	setCookie(rec, "ui.EndSession", wireName(rec.PlainCookies(), sessionCookie), "", -1)
+}
+
+// EndSessions ends the live connections of the sessions ids, those of every
+// page that is open with one, for a session that ends in another request
+// than its visitor's own: a back-channel logout of an identity provider, an
+// administrator who removes a member, a job that expires sessions. An id is
+// what StartSession and Session return, as the application stored it.
+//
+// It ends connections only. It deletes no cookie, as the visitor's browser
+// asked nothing, and not the session: that is the application's. Delete the
+// session from the store first, then call it:
+//
+//	store.Delete(ids...)
+//	ui.EndSessions(ids...)
+//
+// Each page connects again at once, and its guards run again. They refuse a
+// session the store no longer has; in the other order they may still find
+// it, and the new connection stays. A guard that calls SessionGone marks the
+// page as signed out: pass refresh false there for a session the application
+// ended itself, as for a sign-out, or a single sign-on provider could sign
+// the person in again in every open tab.
+//
+// Call it from any goroutine, inside a request or outside. An empty id, one
+// without a connection and one given twice do no harm. It never waits for a
+// page. It reaches the pages connected to this process: with several
+// replicas, call it in each, as InvalidateFor. It knows only sessions of
+// StartSession, none in a cookie of the application's own.
+//
+// A stream attached to a connection ends with it. One read in its own
+// answer does not: a stream without Restart, or a restarting one that could
+// not attach. It goes on sending to the ended session until its Duration
+// (StreamLimits), 5 minutes by default, or without end under NoLimit. Where
+// that matters, its function looks the session up in the store between
+// values, by the id Session returned at its start.
+func EndSessions(ids ...string) {
+	for _, id := range ids {
+		hub.sessionEnded(id)
+	}
 }
 
 // sessionID returns the id of a session token, in the plain cookie form

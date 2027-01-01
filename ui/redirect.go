@@ -200,10 +200,16 @@ func Replace(to string) { browserOnly("ui.Replace") }
 // A control with a two-way binding (Bind, BindField, BindAt, BindGroup) and
 // an id keeps the value the visitor gave it when the new page has a control
 // with that id and the same kind of binding, and the server rendered the
-// same value for it as before; focus and selection return by id. State
-// that handlers set is not kept. No history entry is added, the address and
-// the scroll position stay, the leave guard is not asked. A page that
-// cannot be shown in place loads as a document, after the leave guard asks.
+// same value for it as before; focus and selection return by id. All this
+// only where the new page is the same visitor's, by the name SnapshotVisitor
+// gave or the session of StartSession, or the page before named no visitor
+// (typed while signed out, then signed in): in another visitor's page, or
+// after a session started anew for the same person, only the scroll stays.
+// An application with a session cookie of its own calls SnapshotVisitor, or
+// its visitors are not told apart (docs/refresh.md). State that handlers set
+// is not kept. No history entry is added, the address and the scroll
+// position stay, the leave guard is not asked. A page that cannot be
+// shown in place loads as a document, after the leave guard asks.
 // A procedure or a form's function calls cx.RefreshPage instead. It panics
 // on the server.
 func RefreshPage() { browserOnly("ui.RefreshPage") }

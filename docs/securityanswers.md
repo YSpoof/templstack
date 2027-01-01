@@ -71,6 +71,48 @@ their own requests are admitted to, and the page would receive those
 events. Keep the id out of logs: the `X-Templstack-Attach` request header
 carries it.
 
+### A session ended from another request
+
+A back-channel logout of an identity provider, an administrator who removes a
+member and a job that expires sessions end a session without a request of its
+visitor. The live connections it opened would stay until their maximum age,
+11 minutes. `ui.EndSessions` ends them at once:
+
+```go
+store.Delete(ids...)   // first the application's own rows
+ui.EndSessions(ids...) // then the connections
+```
+
+- An id is what `ui.StartSession` and `ui.Session` return, as stored with the
+  row; not the cookie's token.
+- Each page gets `["reconnect"]` and connects again, and its guards run again.
+  In the other order they may still find the row, and the new connection stays.
+- A guard that calls `ui.SessionGone` passes `false` for a session the
+  application ended itself (`docs/ownsessions.md`, When to pass refresh).
+- It deletes no cookie and no row: what refuses the visitor is the guard, which
+  no longer finds the session.
+- It reaches this process only. With several replicas, send the ids over the
+  application's bus and call it in each, as for `ui.InvalidateFor`
+  (`docs/liveshards.md`, Audiences).
+- It ends the streams attached to those connections with them, no other. A
+  stream read in its own answer (one without `ui.Restart`, or a restarting one
+  whose connection could not open or refused it: `docs/streams.md`) goes on
+  sending to the ended session for its `Duration`, 5 minutes by default,
+  without end under `ui.NoLimit`. Where that matters, its function takes
+  `ui.Session(cx)` at the start, looks that id up in the store between values,
+  and returns when the session is gone.
+
+It cannot reach a page signed in with a cookie of the application's own
+(`docs/ownsessions.md`): the framework knows no session of its connection, and
+no call from another request ends it. There, delete the row and call
+`ui.InvalidateFor` for a live shard with `ui.Audience` that the page shows, with
+the account as the audience: each open page of the account asks for the shard
+again, and the guard refuses the ended session and can call `ui.SessionGone`.
+A page without a live shard of that audience hears nothing.
+The connection itself, with the names it kept, stays until it is made again, at
+its maximum age at the latest: until then it still gets the server events of its
+audience, so send nothing in a detail that the ended session must not see.
+
 ## Pages of this application
 
 The runtime follows a link in place only when the fetched response carries

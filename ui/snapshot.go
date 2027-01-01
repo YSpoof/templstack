@@ -37,9 +37,15 @@ const visitorDomain = "templstack snapshot\x00"
 // The name also decides what a layout kept on screen may keep
 // (docs/layouts.md): it must differ for every visitor and change at every
 // sign-in and sign-out, or one visitor's layout live shards, live state
-// and signals stay on screen for the next on a shared browser. With the
-// framework's sessions call nothing: the name replaces the session's
-// visitor, which development mode reports. A constant name is right only
+// and signals stay on screen for the next on a shared browser. And it
+// decides whether a refresh of the page (RefreshPage) or the render after a
+// write of a render key keeps what was typed, the open dialogs and the
+// focus: only under the same name, or from a page that named no one
+// (docs/refresh.md). With the framework's sessions call nothing: the name
+// replaces the session's visitor, which development mode reports; the
+// exception is an application that starts a session anew for the same
+// person (a renewal) and wants what they typed kept: it gives a random
+// value made at sign-in and copied to each new session. A constant name is right only
 // for an application with no accounts at all.
 //
 // ctx is as for Cookie. It panics in a resource's function, which only

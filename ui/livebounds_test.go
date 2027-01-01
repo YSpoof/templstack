@@ -3,7 +3,9 @@ package ui
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -27,7 +29,7 @@ var (
 			return err
 		}
 		panic(http.ErrAbortHandler)
-	}, Restart)
+	}, StreamLimits{Duration: abortLimit}, Restart)
 	_ = NewStream0("uiBoundsTest.silent", func(cx *Cx, send func(int) error) error {
 		time.Sleep(400 * time.Millisecond) // past the server's WriteTimeout
 		return send(1)
@@ -112,4 +114,54 @@ func TestAttachAbortAfterStart(t *testing.T) {
 			t.Errorf("%s, want %s", line, want)
 		}
 	}
+}
+
+// abortLimit is the duration of uiBoundsTest.abort: long enough that a
+// loaded machine sends the value of the test in real time before it, and
+// below the 15 s of the stream's ping.
+const abortLimit = 10 * time.Second
+
+// slowAnswer is the writer of an attach request whose 200 is under way
+// until the stream's limit is over and its handler waits for nothing but
+// the function's outcome.
+type slowAnswer struct{ *httptest.ResponseRecorder }
+
+func (a slowAnswer) WriteHeader(status int) {
+	a.ResponseRecorder.WriteHeader(status)
+	time.Sleep(abortLimit)
+	synctest.Wait()
+}
+
+// Point 5, in the order that once cut the attach request: its handler has
+// the function's outcome before it saw that the stream began. The panic is
+// told on the connection all the same, and not raised again on a request
+// that was answered 200 attached.
+func TestAttachAbortSeenBeforeStart(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c, frames := hubConn(""), httptest.NewRecorder()
+		defer hub.release(c)
+		c.w.rw, c.w.rc = frames, http.NewResponseController(frames)
+		r := httptest.NewRequest(http.MethodPost, streamPath+"uiBoundsTest.abort", strings.NewReader("[]"))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("X-Templstack-Request", "1")
+		r.Header.Set("Sec-Fetch-Site", "same-origin")
+		r.Header.Set(attachHeader, c.id+".2")
+		answer := httptest.NewRecorder()
+		func() {
+			defer func() {
+				if v := recover(); v != nil {
+					t.Errorf("the attach request's handler panicked: %v", v)
+				}
+			}()
+			newStreamHandler().ServeHTTP(slowAnswer{answer}, r)
+		}()
+		synctest.Wait()
+		wantAttach(t, "attach", answer.Result(), http.StatusOK, attachAttached)
+		if got, want := frames.Body.String(), `["attach",2,"i"]`+"\n"+`["value",2,"1"]`+"\n"+`["fail",2]`+"\n"; got != want {
+			t.Errorf("frames %q, want %q", got, want)
+		}
+		if n := streamsOf(c.id); n != 0 {
+			t.Errorf("the connection holds %d streams", n)
+		}
+	})
 }

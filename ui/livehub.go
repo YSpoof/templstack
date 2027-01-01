@@ -77,13 +77,15 @@ type liveListeners struct {
 	audiences map[string]map[*liveConn]struct{}
 }
 
-// liveConn is a connection's side of the registry: its id, the session
-// its request carried, its writer and attached streams, the names marked
+// liveConn is a connection's side of the registry: its id, its session and
+// those whose end ends it, its writer and attached streams, the names marked
 // since it last wrote, the frames of server events queued, the cause it is
 // to end with, and a one-slot channel that wakes its goroutine.
 type liveConn struct {
 	id        string                        // 22 characters of base64url, 16 random bytes
-	session   string                        // the id of the session its request carried, "" for none
+	session   string                        // the id of the session its answer left the browser with, before open the one its request carried, "" for none
+	bound     []string                      // the sessions whose end ends it: the one its request carried and those its checks started
+	released  bool                          // it left the hub: nothing lists it again
 	listed    int                           // the names its request listed, kept or not
 	w         *liveWriter                   // where its frames go, attached streams' too
 	streams   map[uint32]context.CancelFunc // the attached streams, each with what stops it
@@ -344,8 +346,9 @@ func (c *liveConn) send(frame []byte) bool {
 }
 
 // sessionEnded ends with ["reconnect"] every connection whose request
-// carried the session id, which an answer just started anew or ended: the
-// audience and the access each kept were the old session's. "" ends none.
+// carried the session id or whose checks started it, which an answer just
+// started anew or ended, or EndSessions named: the audience and the access
+// each kept were the old session's. "" ends none.
 func (h *liveHub) sessionEnded(id string) {
 	if id == "" {
 		return
@@ -386,7 +389,8 @@ func (h *liveHub) release(c *liveConn) {
 	for name, audience := range c.events {
 		h.dropEvent(c, name, audience)
 	}
-	h.unbindSession(c)
+	h.unbindSessions(c)
+	c.released = true
 	for _, name := range c.names {
 		h.dropName(c, name, c.audiences[name])
 	}
@@ -485,45 +489,44 @@ func (h *liveHub) begin(session string) *liveConn {
 	c := &liveConn{session: session, streams: map[uint32]context.CancelFunc{}, pending: map[string]bool{}, wake: make(chan struct{}, 1)}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.bindSession(c)
+	h.bindSession(c, session)
 	return c
 }
 
-// bindSession lists c under the session it carries, none for "". The
-// caller holds mu.
-func (h *liveHub) bindSession(c *liveConn) {
-	if c.session == "" {
+// bindSession lists c under the session id too, until its release; none
+// for "". The caller holds mu.
+func (h *liveHub) bindSession(c *liveConn, id string) {
+	if id == "" || slices.Contains(c.bound, id) {
 		return
 	}
-	if h.bySession[c.session] == nil {
-		h.bySession[c.session] = map[*liveConn]struct{}{}
+	c.bound = append(c.bound, id)
+	if h.bySession[id] == nil {
+		h.bySession[id] = map[*liveConn]struct{}{}
 	}
-	h.bySession[c.session][c] = struct{}{}
+	h.bySession[id][c] = struct{}{}
 }
 
-// unbindSession ends c's listing under its session. The caller holds mu.
-func (h *liveHub) unbindSession(c *liveConn) {
-	if set := h.bySession[c.session]; set != nil {
-		delete(set, c)
-		if len(set) == 0 {
-			delete(h.bySession, c.session)
+// unbindSessions ends c's listing under its sessions. The caller holds mu.
+func (h *liveHub) unbindSessions(c *liveConn) {
+	for _, id := range c.bound {
+		delete(h.bySession[id], c)
+		if len(h.bySession[id]) == 0 {
+			delete(h.bySession, id)
 		}
 	}
 }
 
 // open registers c, which begin made before the checks, with what it kept,
 // k, under a new random id and the session of k, the one its answer leaves
-// the browser with; the shards whose generation for their audience moved
-// since the page saw it are marked at once, so they follow the open frame.
+// the browser with; the end of the one its request carried still ends it.
+// The shards whose generation for their audience moved since the page saw
+// it are marked at once, so they follow the open frame.
 func (h *liveHub) open(c *liveConn, k liveKept) {
 	kept, audiences := k.names, k.audiences
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if c.session != k.session {
-		h.unbindSession(c)
-		c.session = k.session
-		h.bindSession(c)
-	}
+	c.session = k.session
+	h.bindSession(c, k.session)
 	c.listed, c.w, c.names, c.audiences, c.events, c.withResources = k.listed, k.w, slices.Sorted(maps.Keys(kept)), audiences, k.events, k.withResources
 	for c.id == "" || h.byID[c.id] != nil {
 		c.id = newConnID()

@@ -137,6 +137,14 @@ is not carried, whatever its `id`: the field of the next record has the same
 one. So on a page with a form beside a filter,
 bind the fields to `State`s the rules below keep.
 
+All this only in a page of the same visitor, or when the page left named none,
+as for a refresh (`docs/refresh.md`). Where the session changed meanwhile, in
+another tab, and the answer is another visitor's page, it is as another page:
+it shows what the server renders for the address, the scroll kept, and nothing
+typed since, no dialog and no focus goes into it. Where typed text, or a
+script's move, would lose something entered for it that the address does not
+hold, the page on screen stays instead; a visitor's move discards it.
+
 The field in use is found again by its `id`, else by the signal it is bound to,
 else by its `name` in its form, else by its handlers, where it is the only one
 of its kind, and keeps the focus and the selection. A number field shows what

@@ -31,7 +31,31 @@ the scroll position stay, the leave guard is not asked, `templstack:leave` is
 not dispatched and no view transition runs; `templstack:navigate` fires with
 `refresh: true`.
 
-What is kept: what the visitor entered into a control with a two-way binding
+Something is kept only in a page of the same visitor, or when the page left
+named none (typed while signed out, then signed in): the visitor's tag
+(`data-templstack-visitor`, `docs/layouts.md`) decides. In another visitor's
+page, the session changed in another tab or ended meanwhile, only the scroll
+is, so what one visitor typed is not put into another's form. The tag stands for
+a session or a name, not for a person, so mind three cases:
+
+- An application with a session cookie of its own that never calls
+  `ui.SnapshotVisitor` has no tag on any page. The rule cannot tell its
+  visitors apart, and everything is kept, also in another visitor's page: call
+  `ui.SnapshotVisitor` (`docs/securitystorage.md`, "Snapshots").
+- With `ui.StartSession` the tag comes from the session, not the account. A new
+  session for the same person (a renewal, a change of privileges:
+  `docs/sessions.md`) changes it, so a refresh after that drops their typed
+  text, open dialog and focus. An application that renews names the visitor
+  with `ui.SnapshotVisitor` by a value that survives the renewal: a random one
+  made at sign-in and copied to the new session, never a user id. Development
+  mode reports once that this name replaces the session's: here that is meant.
+- A switch of tenant that keeps the session's id keeps everything: start a new
+  session, or name the visitor per tenant.
+
+On a shared computer, text typed into a signed-out page goes into the page of
+whoever signs in next.
+
+What is kept, then: what the visitor entered into a control with a two-way binding
 (`Bind`, `BindField`, `BindAt`, `BindGroup`, a `details` bound to a bool) that
 has an `id`, when the new page has a control with that `id` and the same kind
 of binding, and the server rendered the same value for it as before. Give such
@@ -40,12 +64,12 @@ controls an `id`; a row's control takes one from the row's key
 server keeps each value on its own row. A write a `Lazy` or `Debounce` field
 still holds back is made first, also one typed while the page was fetched.
 An open `<dialog>` or a shown popover whose `id` no other element has stays
-open: the new page's element with that `id` and tag is opened the same way
+open, in a page of the same visitor or when the page left named none: the new page's element with that `id` and tag is opened the same way
 (`showModal`, `show`, `showPopover`; in document order, firing the browser's
 `toggle`, no `close`), unless the new page's code opened it or the new page
 does not render it (under a `hidden` element or in a closed `<details>`).
-Focus and selection return to the element with the same `id`, also in that
-dialog (the render after a write of a render key also finds a field without
+Focus and selection return, under the same condition, to the element with the
+same `id`, also in that dialog (the render after a write of a render key also finds a field without
 one: `docs/urlstatewrites.md`, "Writing a render key"). Of auto popovers that are not nested in the document, only the last
 stays: reopened, they have no invoker. A dialog's `on.Toggle` handler runs
 when the refresh opens it again, so one that calls a procedure which
@@ -67,6 +91,8 @@ that no longer has the option, keep the server's value.
 
 Not kept, the server's value shows instead:
 
+- anything but the scroll, in another visitor's page: also after a renewal of
+  the session that changes the tag, though the person is the same;
 - a control without an `id`, or without a binding;
 - a control the server rendered another value for: the server changed it on
   purpose;

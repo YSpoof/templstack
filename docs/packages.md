@@ -118,7 +118,8 @@ digest.
   its directory's error page (`docs/middleware.md`).
   Cookies and sessions: `Cookie`, `SetCookie`, `StartSession`, `Session`,
   `EndSession`, on the `ctx` of a component or a `*ui.Cx`, which is a
-  `context.Context` (`docs/sessions.md`); `SnapshotVisitor`, the visitor
+  `context.Context` (`docs/sessions.md`); `EndSessions(ids...)`, for sessions
+  ended from another request (`docs/securityanswers.md`); `SnapshotVisitor`, the visitor
   snapshots belong to under a session cookie of the application's own
   (`docs/security.md`); it also names the visitor for layouts that stay and
   for live values, so the name must differ per visitor and change at every

@@ -281,9 +281,15 @@ const enteredIn = (document, writing) => {
 /**
  * restoreView puts back on the page of document what noteView noted: the
  * open dialogs and popovers first, since showModal moves the focus, then the
- * focus, then the scroll.
+ * focus, then the scroll; the scroll alone without keeps, in a page of
+ * another visitor (navigateRefresh.js keepsFor).
  */
-export const restoreView = (document, note) => {
+export const restoreView = (document, note, keeps = true) => {
+  if (keeps) reenter(document, note);
+  rescroll(document, note.scroll);
+};
+
+const reenter = (document, note) => {
   reopen(document, note.open);
   for (const { find, name, value } of note.entered ?? []) {
     const el = find();
@@ -292,5 +298,4 @@ export const restoreView = (document, note) => {
     else set(el, "value", value);
   }
   refocus(document, note.focus);
-  rescroll(document, note.scroll);
 };

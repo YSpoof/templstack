@@ -62,12 +62,13 @@ const extraOf = (box, more = () => ({})) => (path) => {
  * fail answers 500 without a page, redirect answers with a redirect to it, or
  * to what it gives as a function of the path; page gives a path's text (page of the region fake);
  * at is the address it opens at, /a by default; first is the page there ("flash /a": with a flash), patterns the page
- * list. It returns the page with what the tests read: signals(), the registry,
+ * list; visitor the tag of its visitor, which layout.visitor changes for the
+ * pages after it. It returns the page with what the tests read: signals(), the registry,
  * signal(key), box(), typed(key, value), a write of a field, act(fn), what
  * a click of the visitor's runs,
  * wait(ms), address(), paths(), entries(), events and state.
  */
-export const open = async (t, driver, { box = "none", first = "/a", at = "/a", patterns, more, dev = false } = {}) => {
+export const open = async (t, driver, { box = "none", first = "/a", at = "/a", patterns, more, dev = false, visitor = null } = {}) => {
   clock(t, { apis: ["setTimeout", "Date"] });
   const state = { hold: false, fail: false, redirect: null, page: (path) => path };
   const extra = extraOf(box, more);
@@ -82,11 +83,11 @@ export const open = async (t, driver, { box = "none", first = "/a", at = "/a", p
   };
   let s;
   let owner = null;
-  if (driver === "history") s = await setupHistory(t, { dev, holdCalls: true, extra, parts, at, first, answer: (path, r) => answer(r) ?? null, patterns });
+  if (driver === "history") s = await setupHistory(t, { dev, visitor, holdCalls: true, extra, parts, at, first, answer: (path, r) => answer(r) ?? null, patterns });
   else {
     log.length = 0;
-    Object.assign(layout, { dev, extra, parts });
-    t.after(() => Object.assign(layout, { dev: false, extra: null, parts: null }));
+    Object.assign(layout, { dev, visitor, extra, parts });
+    t.after(() => Object.assign(layout, { dev: false, visitor: null, extra: null, parts: null }));
     s = await setupApi(t, {
       ...(patterns === undefined ? {} : { patterns }),
       pageOf: (path) => page(path === at && s === undefined ? first : path),

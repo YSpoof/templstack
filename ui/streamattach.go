@@ -122,22 +122,34 @@ func serveAttached(rw http.ResponseWriter, r *http.Request, p *proc, name string
 	if began {
 		go func() {
 			defer ended()
-			if out, ok, _ := w.wait(done, nil); ok && w.end(out) != nil {
-				// http.ErrAbortHandler: no answer to abort any more; the
-				// page that reads the connection is told it failed.
-				w.mu.Lock()
-				w.finish(frameFail, false)
-				w.mu.Unlock()
+			if out, ok, _ := w.wait(done, nil); ok {
+				w.endAttached(out) // begun: nothing to raise again
 			}
 		}()
 		return
 	}
+	// The stream may have begun all the same: wait may report the outcome when
+	// it finds both.
 	defer ended()
 	if ok {
-		if abort := w.end(out); abort != nil {
+		if abort := w.endAttached(out); abort != nil {
 			panic(abort)
 		}
 	}
+}
+
+// endAttached is end for an attached stream. Once the stream began, its
+// request is answered and http.ErrAbortHandler has no answer to abort: the
+// page that reads the connection is told it failed, and nil is returned.
+func (w *streamWriter) endAttached(out streamOutcome) (abort any) {
+	abort = w.end(out)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if abort == nil || !w.started {
+		return abort
+	}
+	w.finish(frameFail, false)
+	return nil
 }
 
 // refuseAttach answers an attach request 409 with refusal, stale or full.

@@ -233,7 +233,8 @@ func signOut(ctx context.Context) {
   renew. A middleware that renews a session or refreshes an access token may
   run more than once in one request; do it once with `ui.OncePerRequest`
   (`docs/middlewareruns.md`, "How often a middleware runs").
-- Sign-out everywhere: delete every id of the user from the store.
+- Sign-out everywhere: delete every id of the user from the store, then call
+  `ui.EndSessions(ids...)`, which ends their live connections (`docs/securityanswers.md`).
 - Data that needs no server state (a theme) goes in a plain cookie.
 
 ### Pages of a signed-in visitor
@@ -563,8 +564,7 @@ The security rules for cookies and sessions; all other rules are in
   from `ui.Secret` ("Flash messages"), so another service on the same host
   name cannot forge a message: a value the program did not write is not
   shown. A value the program wrote is accepted for the flash's life of 60
-  seconds only; within
-  that minute a neighbouring service that obtains a fresh flash from the
+  seconds only; within that minute a neighbouring service that obtains a fresh flash from the
   application (any message it made the application show, also one with text
   it chose) can still plant it in another visitor's browser. Give each listener its own
   host name. Other cookies an application sets with `ui.SetCookie` are not

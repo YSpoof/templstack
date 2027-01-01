@@ -67,6 +67,23 @@ const (
 // in Unix nanoseconds: one warning a minute at most.
 var liveCappedLogged atomic.Int64
 
+// checkedConnKey is the key of the request context of a connection's checks
+// that holds the connection, which StartSession there tells of the session
+// it starts (liveHub.started).
+type checkedConnKey struct{}
+
+// started lists c, a connection at its checks, under the session id too,
+// which a chain of them started: the end of that session (EndSessions) ends
+// c from then on, before open makes the session c's. A chain's goroutine
+// may call it late, after c's release: it then lists nothing.
+func (h *liveHub) started(c *liveConn, id string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !c.released {
+		h.bindSession(c, id)
+	}
+}
+
 // serveLive serves a live connection. The order of the checks is the
 // design's: the request checks of a shard request, then the total count,
 // before the body is read and before any middleware runs, so a flood
@@ -108,7 +125,8 @@ func serveLive(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 	// Every chain runs here, before the header goes out with the first
 	// frame: the cookies they set go with it. The connection belongs to
 	// the session the answer leaves the browser with.
-	kept, gone := keptNames(r, rw.Header(), body)
+	checks := r.WithContext(context.WithValue(r.Context(), checkedConnKey{}, conn))
+	kept, gone := keptNames(checks, rw.Header(), body)
 	kept.listed, kept.w, kept.session = len(body.shards)+len(body.resources)+len(body.events), w, answerSession(r)
 	hub.open(conn, kept)
 	tellGone(rw.Header(), conn, gone)
