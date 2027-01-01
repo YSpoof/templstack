@@ -249,8 +249,9 @@ var feed = ui.NewStream1("app.feed", func(cx *ui.Cx, q string, send func(Row) er
   and the request is over; only the goroutine of a function that ignores
   `cx` (blocked in I/O without the context, or looping past `send`'s error)
   runs on. So watch `cx`: pass it to the I/O the function waits on.
-- A returned error, a panic or a broken limit ends the stream as failed: the
-  browser sees `stream failed`, the log has the details. Before the first
+- A returned error, a panic, a function that ends its goroutine
+  (`runtime.Goexit`, which `t.FailNow` calls) or a broken limit ends the
+  stream as failed: the browser sees `stream failed`, the log has the details. Before the first
   value a stream answers as a call: `cx.Redirect` redirects, a panic is a
   500. After it, `cx.Redirect` is refused and logged, and the stream fails.
   `cx.Emit`, `cx.Refresh` (of a shard or a resource) and `cx.RefreshPage`

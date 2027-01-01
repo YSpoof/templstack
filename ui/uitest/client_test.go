@@ -137,6 +137,25 @@ func TestRequestHeaders(t *testing.T) {
 	}
 }
 
+// A client's requests name no visitor's page, so none is refused as another
+// visitor's; ViewNavigate alone sends the tag of the page it is given.
+func TestNoVisitorTag(t *testing.T) {
+	s := newSpy()
+	c := New(t, s)
+	for name, send := range map[string]func(){
+		"Call":     func() { c.Call(fixture.Greet, "Ada") },
+		"Stream":   func() { c.Stream(fixture.Ticks, 1) },
+		"Submit":   func() { c.Submit("/signup", fixture.SignUp, url.Values{"Name": {"linus"}}, InPlace()) },
+		"Resource": func() { c.Resource(fixture.Posts, 1) },
+		"Navigate": func() { c.Navigate("/") },
+	} {
+		send()
+		if got := s.last().Header.Values("X-Templstack-Visitor"); got != nil {
+			t.Errorf("%s: X-Templstack-Visitor %q", name, got)
+		}
+	}
+}
+
 // Requirement "Cookies between requests", in both modes: a session started
 // by a call reaches the next page, its __Host- cookie outside development
 // mode, and its deletion; a planted cookie; another visitor carries none.

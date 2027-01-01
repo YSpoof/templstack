@@ -86,6 +86,12 @@ var errorHook atomic.Pointer[func(*http.Request, Failure)]
 // requests at the same time. A panic in hook is recovered and logged, and
 // not reported to hook.
 //
+// hook returns: one that ends its goroutine (runtime.Goexit, which t.FailNow
+// calls) ends the request's, so net/http closes the connection, what it still
+// buffers of the answer unsent (a short one whole, such as the 500 of a stream
+// that failed before its first frame), and the request's later failures are
+// not told.
+//
 // Three exceptions: a failure behind a middleware that handed on a context
 // not derived from its own is told before its 500 is written; a failure
 // logged after the report ran (by a handler still running inside

@@ -201,7 +201,7 @@ panicked: VALUE`, without `Panic` or `Stack`.
 | `procedure`: a panic, a result that does not encode, refused events | 500 |
 | `shard`: a shard rendered again (deferred, lazy, polled) errs or panics | 500 |
 | `resource`: a resource's function errs or panics at its endpoint (the request answers 200 with `[500]` for that set); one read in a render fails the page, kind `page` | 500; 503 as for a page |
-| `stream`: a panic before the first frame | 500 |
+| `stream`: a panic, or `runtime.Goexit`, before the first frame | 500 |
 | `stream`: its function returns an error of its own, or calls `cx.Fail` outside 400 to 599, before the first frame of its own answer, once a deadline passed or a middleware cancelled its own context, the client still there | 503 |
 | `stream`: any failure after the first frame, a broken limit, a function that outlives its limit while the client is there | 200, the answer ends with `["fail"]` |
 | `form`: a form's function panics, returns an error that is not a field error (or an `Invalid` naming no field), calls `cx.Fail` outside 400 to 599, redirects to a refused destination (`cx.Redirect("")` included) or emits refused events; `Name` is the form's name as given to `ui.NewForm`; a 422 is not told | 500 |

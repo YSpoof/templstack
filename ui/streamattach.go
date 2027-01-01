@@ -122,9 +122,23 @@ func serveAttached(rw http.ResponseWriter, r *http.Request, p *proc, name string
 	if began {
 		go func() {
 			defer ended()
+			// The failure is logged and told here, before the last frame: a
+			// log handler or a response writer that panics, or an error hook
+			// that ends the goroutine (runtime.Goexit), ends neither the
+			// program nor the page's wait for that frame.
+			finished := false
+			defer func() {
+				if v := recover(); v != nil {
+					w.reportPanic(v)
+				}
+				if !finished {
+					w.failLast()
+				}
+			}()
 			if out, ok, _ := w.wait(done, nil); ok {
 				w.endAttached(out) // begun: nothing to raise again
 			}
+			finished = true
 		}()
 		return
 	}
@@ -150,6 +164,19 @@ func (w *streamWriter) endAttached(out streamOutcome) (abort any) {
 	}
 	w.finish(frameFail, false)
 	return nil
+}
+
+// failLast writes ["fail"] of a begun stream whose end was cut short. The
+// writer may be what panicked, and panic again: then the page gets no frame.
+func (w *streamWriter) failLast() {
+	defer func() {
+		if v := recover(); v != nil {
+			w.reportPanic(v)
+		}
+	}()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.finish(frameFail, false)
 }
 
 // refuseAttach answers an attach request 409 with refusal, stale or full.

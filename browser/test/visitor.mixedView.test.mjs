@@ -24,6 +24,7 @@ test("a view navigation from a page with another visitor's content names no fram
   visitorAnswered(s.window, ann, new Response(null), { content: true, moved: false });
   assert.equal(visitorMixed(s.window), true);
   assert.deepEqual(await go("to/a"), ["", true, false]);
+  assert.equal(pageRequest(s).init.headers["X-Templstack-Visitor"], "", "a locked page is of no visitor it could name");
 });
 
 for (const [what, from, now, want] of [

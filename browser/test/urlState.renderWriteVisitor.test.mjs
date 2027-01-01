@@ -78,6 +78,15 @@ for (const driver of ["history", "api"]) {
     });
   }
 
+  // A locked page holds another visitor's content: its own visitor's page takes nothing of it.
+  test(`${driver}: typed text, from a locked page of alice to one of alice: only the address and the scroll stay`, async (t) => {
+    const lock = (s) => visitorAnswered(s.window, "alice", new Response(null), { content: true, moved: false });
+    const s = await during(t, { from: "alice", to: "alice", act: typed, meanwhile: (s) => (ahead(s), lock(s)) });
+    assert.deepEqual([shown(s.doc), view(s)], ["0 false a 1", fresh]);
+    await s.wait(5000);
+    assert.deepEqual([s.address(), s.paths()], ["/a?q=a", ["/a?q=a"]]);
+  });
+
   test(`${driver}: a visitor's move shown as another visitor's page takes nothing along`, async (t) => {
     const s = await during(t, { path: "/a?page=2", act: (s) => s.act(() => s.signal("page").set(2n)), meanwhile: ahead });
     assert.deepEqual([shown(s.doc), view(s)], ["0 false  2", { ...fresh, box: "", keys: ["", ""] }]);

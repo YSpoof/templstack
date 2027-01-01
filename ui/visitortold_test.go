@@ -439,3 +439,17 @@ func TestVisitorToldBesideARide(t *testing.T) {
 		wantNewTag(t, c.name, rw.Result().Header, c.want)
 	}
 }
+
+// A native 3xx, which the script follows without reading it, tells nothing of
+// a renewal to the request of a part of the page: as a handler outside a route
+// tree answers it.
+func TestVisitorNotToldByANative3xx(t *testing.T) {
+	setDev(t, false)
+	for status, want := range map[int]string{http.StatusOK: "session", http.StatusSeeOther: ""} {
+		r := httptest.NewRequest(http.MethodPost, "/", nil)
+		r.Header.Set(requestHeader, "1")
+		arriving(plantedToken, wantTag(sessionID(false, plantedToken)))(r)
+		rw := serveRecorded(r, renews(answers(status)).ServeHTTP)
+		wantNewTag(t, http.StatusText(status), rw.Result().Header, want)
+	}
+}

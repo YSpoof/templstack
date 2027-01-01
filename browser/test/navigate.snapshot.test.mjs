@@ -199,6 +199,21 @@ for (const [driver, setup] of [["history", history], ["api", api]]) {
     assert.deepEqual([s.doc.body.getAttribute("class"), s.draft()], ["/a", ""]);
   });
 
+  // What was typed beside another visitor's content is nobody's to get back.
+  test(`${driver}: a page with another visitor's content stores no draft, hidden or left`, async (t) => {
+    const s = await setup(t);
+    const answered = (asked, headers, content) => visitorAnswered(s.window, asked, new Response(null, { headers }), { content, moved: true });
+    const record = () => s.items.getItem(`templstack:snapshot:${s.startKey}`);
+    answered("", { "X-Templstack-Visitor": "va" }, false);
+    answered("va", {}, true);
+    s.first.set("typed");
+    s.window.fire("pagehide", { persisted: false });
+    assert.equal(record(), null);
+    await s.toB();
+    await settle();
+    assert.equal(record(), null);
+  });
+
   // The page of no one became va's by an answer, and stayed.
   for (const [to, want] of [["va", "A's draft"], ["", ""], ["vb", ""]]) {
     test(`${driver}: a draft of a page that became a visitor's comes back ${want === "" ? `to no page of "${to}"` : "to that one's page"}`, async (t) => {

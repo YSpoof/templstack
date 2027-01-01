@@ -475,3 +475,71 @@ func TestLiveNamesVisitorConflict(t *testing.T) {
 		wantGone(t, name, res.Header, c.want)
 	}
 }
+
+// The live connection and an update of its names are several items' chains at
+// once: where none of them names the visitor, a named page is warned of
+// neither.
+func TestVisitorLiveNotWarned(t *testing.T) {
+	setDev(t, true)
+	uncheckedWarned.Clear()
+	logged := captureCallLog(t)
+	server := liveServer(t)
+	named := func(r *http.Request) { r.Host = "localhost"; sentTag(wantNameTag("a"))(r) }
+	_, id := openRaw(t, server, namesBody("", []string{"uiNamesTest.old"}), named)
+	if res := postNames(t, server, namesBody(id, []string{"uiNamesTest.new"}), named); res.StatusCode != http.StatusNoContent {
+		t.Fatalf("names: %d", res.StatusCode)
+	}
+	if got := logged.String(); strings.Contains(got, "its middleware names none") {
+		t.Errorf("warned: %s", got)
+	}
+}
+
+// A session of another visitor's page that ends while the live connection's
+// request is checked: the mark goes where the answer tells the page only to
+// connect again, and stays where the connection is answered with what it kept.
+func TestLiveVisitorMarkOfAnEndedSession(t *testing.T) {
+	setDev(t, false)
+	token := tokenFrom("V")
+	edit := arriving(token, wantTag(sessionID(false, otherToken)))
+	var during func(w http.ResponseWriter, r *http.Request)
+	var refuses bool
+	withChain(t, "uiVisitorTest.shard", func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+			if during != nil {
+				during(rw, r)
+			}
+			if refuses {
+				answer401(rw, r)
+				return
+			}
+			next.ServeHTTP(rw, r)
+		})
+	})
+	end := func(http.ResponseWriter, *http.Request) { EndSessions(sessionID(false, token)) }
+	server := liveServer(t)
+
+	during, refuses = end, true
+	c := connect(t, server, liveBody("uiVisitorTest.shard"), edit)
+	wantGone(t, "ended, nothing kept", c.res.Header, "")
+	if line := c.next(t, 5*time.Second); line != "" {
+		t.Errorf("ended, nothing kept: %q, want no frame", line)
+	}
+
+	during, refuses = end, false
+	c, _ = openRaw(t, server, liveBody("uiVisitorTest.shard"), edit)
+	wantGone(t, "ended, kept", c.res.Header, "changed")
+	wantReconnect(t, "ended, kept", c)
+
+	during = SessionChanged
+	c, _ = openRaw(t, server, liveBody("uiVisitorTest.shard"), edit)
+	wantGone(t, "SessionChanged", c.res.Header, "changed")
+
+	during = nil
+	_, id := openRaw(t, server, namesBody("", []string{"uiNamesTest.old"}), withSession(token))
+	during = end
+	res := postNames(t, server, namesBody(id, []string{"uiVisitorTest.shard"}), edit)
+	if res.StatusCode != http.StatusConflict {
+		t.Errorf("names, ended: %d, want 409", res.StatusCode)
+	}
+	wantGone(t, "names, ended", res.Header, "")
+}

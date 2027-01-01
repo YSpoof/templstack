@@ -2,12 +2,12 @@ package ui
 
 import (
 	"context"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
 	"reflect"
 	"strings"
 	"sync"
@@ -76,6 +76,7 @@ var (
 	errStreamClosed   = errors.New("the stream has ended")
 	errStreamGone     = errors.New("the client went away")
 	errStreamShutdown = errors.New("the server is shutting down")
+	errStreamGoexit   = errors.New("the function neither returned nor panicked with a value: it ended its goroutine (runtime.Goexit, which t.FailNow calls), or called panic(nil) under GODEBUG=panicnil=1")
 )
 
 func newStreamHandler() http.Handler { return newStreamHandlerWith(crossOrigin) }
@@ -214,7 +215,8 @@ func runStream(rw http.ResponseWriter, r *http.Request, p *proc, name string, ar
 // run runs the stream's function with args in a goroutine and returns the
 // channel of its outcome. The function runs in a goroutine, so the handler
 // can end the answer when the function outlives its limit, ignoring its
-// context.
+// context. A function that ends the goroutine (runtime.Goexit) failed, as
+// one that panics; a panic of its own defers meanwhile is its failure.
 func (w *streamWriter) run(p *proc, args []reflect.Value) <-chan streamOutcome {
 	send := reflect.MakeFunc(p.stream.send, func(in []reflect.Value) []reflect.Value {
 		err := w.send(in[0])
@@ -222,10 +224,10 @@ func (w *streamWriter) run(p *proc, args []reflect.Value) <-chan streamOutcome {
 	})
 	done := make(chan streamOutcome, 1)
 	go func() {
-		var out streamOutcome
+		out := streamOutcome{err: errStreamGoexit} // until the function returns or panics
 		defer func() {
 			if v := recover(); v != nil {
-				out = streamOutcome{abort: v} // runProc re-panics only http.ErrAbortHandler
+				out = streamOutcome{abort: v} // recoverPanic re-panics only http.ErrAbortHandler
 			}
 			// Closed as soon as the function returned: send fails, no ping
 			// is written after the handler returned, and a shutdown that
@@ -235,7 +237,9 @@ func (w *streamWriter) run(p *proc, args []reflect.Value) <-chan streamOutcome {
 			w.mu.Unlock()
 			done <- out
 		}()
-		out.result, out.err = runProc(w.cx, p, append(args, send))
+		// Into out itself: after runtime.Goexit nothing returns.
+		defer recoverPanic(&out.err)
+		out.result, out.err = callProc(w.cx, p, append(args, send)), nil
 	}()
 	return done
 }
@@ -286,7 +290,8 @@ func (w *streamWriter) end(out streamOutcome) (abort any) {
 	}
 	switch {
 	case err != nil:
-		// The panic's message may hold server details: it stays in the log.
+		// A panic, or runtime.Goexit. The panic's message may hold server
+		// details: it stays in the log.
 		log(streamStatus(w.started), err, "ui: stream failed", "error", err)
 		w.finish(frameFail, true)
 	case w.gone && !w.started:
@@ -445,16 +450,46 @@ func (w *streamWriter) timeOver() string {
 
 // ping writes ["ping"] on a stream that stayed streamPing without a frame,
 // while it is still served. An attached stream writes none, as its
-// connection pings, but begins: its held request is answered.
+// connection pings, but begins: its held request is answered. It runs on the
+// timer's goroutine: a response writer that panics ends the stream failed.
 func (w *streamWriter) ping() {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.closed || w.gone || w.closing || w.problem != "" || w.client.Err() != nil {
-		return
-	}
-	if frame, _ := w.sink.frame(framePing, nil); frame != nil || !w.started {
-		w.write(frame)
-	}
+	// finished tells a return from a writer that ended the goroutine
+	// (runtime.Goexit) or panicked with nil, which recover does not show.
+	finished := false
+	defer func() {
+		v := recover()
+		if finished && v == nil {
+			return
+		}
+		if v == nil {
+			v = errStreamGoexit
+		}
+		w.reportPanic(v)
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		w.breaks("a ping panicked")
+	}()
+	func() {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		if w.closed || w.gone || w.closing || w.problem != "" || w.client.Err() != nil {
+			return
+		}
+		if frame, _ := w.sink.frame(framePing, nil); frame != nil || !w.started {
+			w.write(frame)
+		}
+	}()
+	finished = true
+}
+
+// reportPanic says v, a panic of the application's code (a log handler, a
+// middleware's response writer) recovered on a goroutine of the stream
+// outside its function, in one line on the standard error: the log may be
+// what panicked.
+func (w *streamWriter) reportPanic(v any) {
+	// A value whose own text panics must not end the program here either.
+	defer func() { _ = recover() }()
+	fmt.Fprintf(os.Stderr, "ui: stream goroutine panicked outside the stream's function: stream=%s error=%q\n", w.name, &panicError{value: v, stack: stack()})
 }
 
 // shutDown ends the stream because its server shuts down: send fails and
@@ -508,85 +543,4 @@ func (w *streamWriter) finish(kind string, panicked bool) {
 	}
 	frame, _ := w.sink.frame(kind, nil)
 	w.write(frame)
-}
-
-// directSink writes a stream's frames in its own answer: the header with
-// the first frame, then a line per frame, ["value", TYPE, VALUE] for a
-// value.
-type directSink struct {
-	rw   http.ResponseWriter
-	rc   *http.ResponseController
-	r    *http.Request
-	name string
-	// failed is the function's own failure before a first frame, nil for
-	// none, of a request whose context ended (gone).
-	failed error
-	// unsupported is set once a writer without Flush or a write deadline
-	// was logged: once per stream.
-	unsupported bool
-}
-
-func (s *directSink) begin() bool {
-	h := s.rw.Header()
-	h.Set("Content-Type", "application/x-ndjson")
-	h.Set("X-Content-Type-Options", "nosniff")
-	// nginx and other proxies would deliver the stream at its end.
-	h.Set("X-Accel-Buffering", "no")
-	s.rw.WriteHeader(http.StatusOK)
-	return true
-}
-
-func (s *directSink) frame(kind string, typed []any) ([]byte, error) {
-	if kind == frameValue {
-		return json.Marshal([]any{frameValue, typed[0], typed[1]})
-	}
-	return json.Marshal([]string{kind})
-}
-
-func (s *directSink) write(frame []byte) bool {
-	// Cleared after the write: on HTTP/2 a deadline is a timer that resets
-	// the stream when it fires, a write under way or not, so a stream quiet
-	// for longer would be cut.
-	s.setDeadline(time.Now().Add(writeTimeout()))
-	defer s.setDeadline(time.Time{})
-	if _, err := s.rw.Write(append(frame, '\n')); err != nil {
-		return false
-	}
-	switch err := s.rc.Flush(); {
-	case errors.Is(err, http.ErrNotSupported):
-		s.notSupported("Flush; the frames arrive at the end")
-	case err != nil:
-		return false
-	}
-	return true
-}
-
-// gone answers 503 to a client still there and has the error hook told of
-// the function's own failure with it. A client that left is answered
-// nothing, and nothing is told: any client can leave.
-func (s *directSink) gone() {
-	gone := clientGone(s.r)
-	if s.failed != nil && !gone {
-		logFailure(s.r, Failure{Kind: "stream", Name: s.name, Status: endedStatus(gone), Err: s.failed}, "ui: stream failed", "stream", s.name, "error", s.failed)
-	}
-	answerContextDone(s.rw, s.r, gone)
-}
-
-// setDeadline sets the write deadline of the answer, or clears it for a
-// zero t. Not every writer supports a deadline: then the server's
-// WriteTimeout stays in force.
-func (s *directSink) setDeadline(t time.Time) {
-	if err := s.rc.SetWriteDeadline(t); err != nil {
-		s.notSupported("a write deadline; the server's WriteTimeout stays in force")
-	}
-}
-
-// notSupported says once per stream, at debug level, what the response
-// writer lacks: a wrapper without Unwrap, or a server without deadlines.
-func (s *directSink) notSupported(what string) {
-	if s.unsupported {
-		return
-	}
-	s.unsupported = true
-	slog.DebugContext(s.r.Context(), "ui: the stream's response writer has no "+what, "stream", s.name)
 }

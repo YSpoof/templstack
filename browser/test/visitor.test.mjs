@@ -198,6 +198,14 @@ test("gone and changed: the last word counts", async (t) => {
   assert.deepEqual(p.moves, []);
 });
 
+test("a tag taken ends a guard's gone too", async (t) => {
+  const p = await page(t);
+  await p.answer(await p.ask("resource"), [401, "text/plain", "no", "", gone]);
+  assert.equal(p.mark(), "gone");
+  await p.answer(await p.ask("call"), [200, "application/json", '["i","1"]', "", gives(renewed)]);
+  assert.deepEqual([p.mark(), sent(await p.ask("call"))], [null, renewed]);
+});
+
 test("changed takes back the refresh a hidden page waits with", async (t) => {
   for (const [last, want] of [[{}, ["refresh"]], [changed, []]]) {
     const p = await page(t);

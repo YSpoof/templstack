@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import * as $ from "../expr.js";
 import { sessionBack } from "../sessionGone.js";
 import { visitorShown } from "../visitor.js";
+import { flush } from "./liveFake.mjs";
 import { releaseEach } from "./testStart.mjs";
 import { ann, bob, booted, changed, gives, gone, markup, page, reconnect, renewed, sent } from "./visitorFake.mjs";
 
@@ -65,6 +66,33 @@ test("a guard's word on a locked page stays as more frames come over the live co
   await p.event();
   assert.equal(p.mark(), "gone");
 });
+
+// The answers of the reads that bring nothing to show lock the page too: the
+// names of its live connection, and the abort of the uploads it began.
+const namesAnswered = async (p, headers) => {
+  (await p.rename()).respond(204, "", headers);
+  await flush();
+};
+const abortAnswered = async (p, headers) => {
+  const begin = await p.ask("form");
+  const begun = { token: "begun", partSize: 4, parts: 1, urls: ["https://store.test/1"], header: {}, collect: "", signs: true, failed: "no" };
+  await p.answer(begin, [200, "application/json", JSON.stringify(begun)]);
+  p.view.dispatchEvent({ type: "pagehide" });
+  await flush();
+  assert.equal(new URL(p.requests.at(-1).url).searchParams.get("_upload"), "abort");
+  await p.answer(p.requests.at(-1), [204, "", "", "", headers]);
+};
+
+for (const [what, options, answered] of [["a names update", {}, namesAnswered], ["an upload abort", { form: "direct" }, abortAnswered]]) {
+  test(`a marked answer to ${what} locks the page`, async (t) => {
+    for (const [headers, want] of [[{}, [1, null]], [changed, [0, "changed"]]]) {
+      const p = await page(t, options);
+      await p.open();
+      await answered(p, headers);
+      assert.deepEqual([await p.act("call"), p.mark()], want);
+    }
+  });
+}
 
 test("another visitor's part that answers a request of an older tag locks the page with the mark", async (t) => {
   const p = await page(t);

@@ -57,9 +57,12 @@ func TestLiveIdleConnectionEnds(t *testing.T) {
 	if n := liveConns(); n != before {
 		t.Errorf("%d connections counted, want %d", n, before)
 	}
+	// A tick long enough that a loaded machine attaches the stream before the
+	// first one: at 100 ms the connection ended as idle first, now and then.
+	withLiveTimes(t, time.Second, time.Hour)
 	busy, id := openRaw(t, server, `{"shards":{}}`, nil)
 	wantAttach(t, "attach", attachTo(t, server, "uiAttachTest.hold", `["busy"]`, id+".1", nil), http.StatusOK, attachAttached)
-	for range 4 {
+	for range 2 {
 		if line := busy.next(t, 2*time.Second); line == `["reconnect"]` || line == "" {
 			t.Fatalf("a connection with an attached stream ended: %q", line)
 		}

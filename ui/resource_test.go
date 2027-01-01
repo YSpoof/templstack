@@ -104,6 +104,9 @@ var (
 		"ui.Flash":                    func(cx *Cx) { Flash(cx, "info", "x") },
 		"ui.StartSession":             func(cx *Cx) { StartSession(cx, 0) },
 		"ui.EndSession":               func(cx *Cx) { EndSession(cx) },
+		// Without a session too, the panic is that a resource only reads,
+		// not that there is none to renew.
+		"ui.RenewSession": func(cx *Cx) { RenewSession(cx, 0) },
 		// Reading the flash consumes it: the answer deletes its cookie.
 		"ui.Flashed": func(cx *Cx) { Flashed(cx) },
 		// The visitor's tag is the page's: inline it would change it.

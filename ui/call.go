@@ -118,7 +118,13 @@ func callResult(cx *Cx, p *proc, args []reflect.Value) ([]byte, error) {
 // that holds the stack.
 func runProc(cx *Cx, p *proc, args []reflect.Value) (result reflect.Value, err error) {
 	defer recoverPanic(&err)
-	return p.fn.Call(append([]reflect.Value{reflect.ValueOf(cx)}, args...))[0], nil
+	return callProc(cx, p, args), nil
+}
+
+// callProc calls the function of p, a procedure or a stream, and returns
+// its result.
+func callProc(cx *Cx, p *proc, args []reflect.Value) reflect.Value {
+	return p.fn.Call(append([]reflect.Value{reflect.ValueOf(cx)}, args...))[0]
 }
 
 // recoverPanic, deferred, turns a panic into *err, an error that holds the
