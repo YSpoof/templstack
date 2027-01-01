@@ -52,7 +52,7 @@ func serveCall(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 	if d.resources != nil {
 		in = entered(r)
 	}
-	serveChecked(rw, r, procEndpoint, name, func(body io.Reader) (http.HandlerFunc, error) {
+	serveChecked(rw, r, procEndpoint, p, name, func(body io.Reader) (http.HandlerFunc, error) {
 		args, riders, reads, err := decodeCall(body, p.params, d)
 		return func(rw http.ResponseWriter, r *http.Request) { runCall(rw, r, in, p, name, args, riders, reads) }, err
 	})

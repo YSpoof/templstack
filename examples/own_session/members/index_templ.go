@@ -22,7 +22,8 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 // Index is the page for /, behind Guard: the account's inbox, a live shard.
 // The account's name is in the shard, so it follows a sign-in as another
 // account in another tab. The layout's styles show .gone once the session
-// is gone.
+// is gone, and .changed once it is another visitor's: what send asks is then
+// refused, until the visitor has the page fetched again.
 //
 //templstack:page
 func Index() templ.Component {
@@ -69,15 +70,7 @@ func Index() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Inbox</h1><p class=\"gone\">You are signed out. <a href=\"/login\">Sign in</a></p><div class=\"inbox\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = Inbox.Component().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Inbox</h1><p class=\"gone\">You are signed out. <a href=\"/login\">Sign in</a></p><p class=\"changed\">Someone signed in anew in this browser: this page sends no more messages. ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -85,11 +78,11 @@ func Index() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<button class=\"send\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<button class=\"refresh\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "7b64f60f.0", func() { send.Call() }, send))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "7b64f60f.0", func() { ui.RefreshPage() }))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -103,7 +96,41 @@ func Index() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, ">Send a message</button><form method=\"post\" action=\"/logout\"><button class=\"signOut\">Sign out</button> <button class=\"switch\" name=\"then\" value=\"login\">Use another account</button></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, ">Show the page again</button></p><div class=\"inbox\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = Inbox.Component().Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<button class=\"send\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "7b64f60f.1", func() { send.Call() }, send))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, ">Send a message</button><form method=\"post\" action=\"/logout\"><button class=\"signOut\">Sign out</button> <button class=\"switch\" name=\"then\" value=\"login\">Use another account</button></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -129,7 +156,7 @@ func Messages() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<p class=\"messages\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<p class=\"messages\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -138,13 +165,13 @@ func Messages() templ.Component {
 		templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(accountOf(ctx))
 		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/own_session/members/index.templ`, Line: 34, Col: 37}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/own_session/members/index.templ`, Line: 39, Col: 37}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, ": ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, ": ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -153,13 +180,13 @@ func Messages() templ.Component {
 		templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(strconv.Itoa(received(accountOf(ctx))))
 		templstackref.VaryOut(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/own_session/members/index.templ`, Line: 34, Col: 81}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/own_session/members/index.templ`, Line: 39, Col: 81}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, " messages</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, " messages</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -171,7 +198,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of index.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("7b64f60f", "[[(send) => async () => { (await send.call()); }, [\"p\"]]]")
-	templstackref.RegisterCaptures("7b64f60f", [][]string{{"p"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/own_session/members.Index", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Inbox \\u00b7 Own session</title>\";\n    hd.push([\"title\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Inbox</h1><p class=\\\"gone\\\">You are signed out. <a href=\\\"/login\\\">Sign in</a></p><div class=\\\"inbox\\\">\";\no += b.island(\"component\", [\"ownSession.inbox\", \"live\"], [], null);\no += \"</div><button class=\\\"send\\\"\";\no += b.on(\"e\", \"click\", \"7b64f60f.0\", [c0]);\no += \">Send a message</button><form method=\\\"post\\\" action=\\\"/logout\\\"><button class=\\\"signOut\\\">Sign out</button> <button class=\\\"switch\\\" name=\\\"then\\\" value=\\\"login\\\">Use another account</button></form>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"send"}, func() []any { return []any{send} })
+	templstackui.RegisterScript("7b64f60f", "[[() => () => { $.refreshPage(); }, []], [(send) => async () => { (await send.call()); }, [\"p\"]]]")
+	templstackref.RegisterCaptures("7b64f60f", [][]string{{}, {"p"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/own_session/members.Index", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Inbox \\u00b7 Own session</title>\";\n    hd.push([\"title\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Inbox</h1><p class=\\\"gone\\\">You are signed out. <a href=\\\"/login\\\">Sign in</a></p><p class=\\\"changed\\\">Someone signed in anew in this browser: this page sends no more messages. <button class=\\\"refresh\\\"\";\no += b.on(\"e\", \"click\", \"7b64f60f.0\", []);\no += \">Show the page again</button></p><div class=\\\"inbox\\\">\";\no += b.island(\"component\", [\"ownSession.inbox\", \"live\"], [], null);\no += \"</div><button class=\\\"send\\\"\";\no += b.on(\"e\", \"click\", \"7b64f60f.1\", [c0]);\no += \">Send a message</button><form method=\\\"post\\\" action=\\\"/logout\\\"><button class=\\\"signOut\\\">Sign out</button> <button class=\\\"switch\\\" name=\\\"then\\\" value=\\\"login\\\">Use another account</button></form>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"send"}, func() []any { return []any{send} })
 }

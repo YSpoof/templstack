@@ -160,7 +160,7 @@ test("the runtime's limits are the shared table's", () => {
 // against the same file.
 test("the runtime's protocol names are the shared table's", () => {
   const protocol = table("protocol.json");
-  assert.deepEqual(Object.keys(protocol).sort(), ["attributes", "failures", "headMarker", "headers", "regionMarker", "stale", "transitionTypes"]);
+  assert.deepEqual(Object.keys(protocol).sort(), ["attributes", "failures", "headMarker", "headers", "regionMarker", "stale", "transitionTypes", "visitor"]);
   assert.equal(headMarker, protocol.headMarker, "the kind of the head region's marker comments");
   assert.equal(regionMarker, protocol.regionMarker, "the kind of the page region's marker comments");
   const names = new Set([...protocol.headers, ...protocol.attributes]);

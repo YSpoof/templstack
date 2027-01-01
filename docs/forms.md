@@ -152,7 +152,8 @@ func failedText(code string) string {
   there; a template that writes `value={ v.Password }` then writes `""`.
 - `f.Pending()` and `f.Failed()` work as for procedures: a submission in
   place under way; why the last one failed (`status 500`, `network`, `too
-  large`, `malformed response`, `redirect refused`), a code for the template
+  large`, `malformed response`, `redirect refused`, `visitor changed` for a page
+  of another visitor, sent or not: `docs/visitorcheck.md`), a code for the template
   to map, as `failedText` above does, not a sentence for the visitor. The
   field errors the framework writes, and the 413 of a submission over the
   form's limits (`ui.FormTooLarge`), are worded by `ui.ProblemText`

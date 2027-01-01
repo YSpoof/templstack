@@ -190,7 +190,8 @@ func (c *Client) NavigateFrom(from *Answer, path string) *Answer {
 // Do sends r with its method, path, query, headers and body, made a
 // request to the client's origin (an HTTPS request to localhost for New),
 // for what no other helper sends: a refused or a forged request, a header
-// of the framework. The client's Header goes under r's headers; the
+// of the framework, such as the visitor's tag of a page, X-Templstack-Visitor,
+// which no helper sends but ViewNavigate (docs/visitorcheck.md). The client's Header goes under r's headers; the
 // cookies of the client are added unless r has a Cookie header, and the
 // cookies of the answer are kept. No other header is added, no Accept
 // either: a request without one gets the plain error answer, as a

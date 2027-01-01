@@ -11,17 +11,19 @@ import { whenFlushed } from "./reactive.js";
 import { brake } from "./refreshBrake.js";
 import { prepareLimit } from "./navigatePending.js";
 import { limitTimer } from "./policy.js";
+import { visitorNow, visitorSame } from "./visitor.js";
 
 /**
  * keepsFor reports whether a refresh, or the render after a write of a
  * render key (navigateWritten.js), keeps what was entered, opened and
- * focused on a page of the visitor tag from in the new page, of tag to
- * (ownScript.js readVisitor): the same visitor's, or, entered while the page
- * named none (""), the one's who signed in since. A page a shared cache may
- * keep ("?") counts as a visitor of its own, as for the kept elements; one
- * whose tag cannot be read (null) takes nothing, as from the snapshots.
+ * focused on the page in view in the new page, of tag to (ownScript.js
+ * readVisitor): the same visitor's (visitor.js visitorSame), or, entered
+ * while the page was no one's (""), the one's who signed in since. A page a
+ * shared cache may keep ("?") counts as a visitor of its own, as for the kept
+ * elements; one whose tag cannot be read (null) takes nothing, as from the
+ * snapshots.
  */
-export const keepsFor = (from, to) => to !== null && (from === to || from === "");
+export const keepsFor = (view, to) => to !== null && (visitorNow(view) === "" || visitorSame(view, to));
 
 /**
  * createRefresh returns the refresh of the page of document for

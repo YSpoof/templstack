@@ -5,7 +5,7 @@
 
 import { failure, post, redirectOf } from "./procedure.js";
 import { reread } from "./shardTiming.js";
-import { askedBy, refusalText } from "./stale.js";
+import { askedBy, reading, refusalText } from "./stale.js";
 import { check, decodeTyped } from "./wireValues.js";
 
 const resourcePath = "/_templstack/resource/";
@@ -26,7 +26,7 @@ export const failed = (name, short, status, cause) => failure(name, short, short
  * (reread). cause is stale.js's.
  */
 export const answer = async (cache, name, sets, signal, wanted, timer, cause) => {
-  const fetch = askedBy(cache.fetch, cause);
+  const fetch = askedBy(reading(cache.fetch), cause);
   const all = (error) => ({ items: sets.map(() => ({ error })) });
   // A timeout reports no status: the answer did not arrive whole.
   const lapsed = (short, status, error) => all(timer.fired() ? failed(name, "timeout", 0, error) : failed(name, short, status, error));

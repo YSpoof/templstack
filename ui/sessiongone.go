@@ -30,14 +30,19 @@ const (
 //		return
 //	}
 //
-// It is the guard's word: the framework never sets the header by itself,
-// from a status or a redirect. The answer to a page's live connection, and
-// to a change of its names, carries it when the guard of a live shard the
+// It is the guard's word: the framework never says it by itself, from a
+// status or a redirect; its own value of the header, changed, says that the
+// page is of another visitor (docs/visitorcheck.md), and one of a guard
+// stands before it: so a guard that calls SessionGone refuses the request. One
+// that hands a read on hides the word that keeps the page from acting with
+// another visitor's content. The answer to a page's live connection, and to a change
+// of its names, carries it when the guard of a live shard the
 // page shows refused with it. The guard of a server event or of a resource
 // says nothing there: those name data, not a part of the page. A live shard
 // is placed only on a page whose request passed the shard's own guard, so
 // its refusal is one of the page; a page may listen to an event whose guard
-// it never passed. The runtime then marks the page as signed out, and with
+// it never passed. For the guard's word the runtime marks the page as signed
+// out (data-templstack-session="gone"; "changed" for the framework's), and with
 // refresh fetches the page again, so its guard can lead to the login.
 //
 // Pass refresh only when the browser still sent a session and the server

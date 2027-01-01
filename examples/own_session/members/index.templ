@@ -10,7 +10,8 @@ import (
 // Index is the page for /, behind Guard: the account's inbox, a live shard.
 // The account's name is in the shard, so it follows a sign-in as another
 // account in another tab. The layout's styles show .gone once the session
-// is gone.
+// is gone, and .changed once it is another visitor's: what send asks is then
+// refused, until the visitor has the page fetched again.
 //
 //templstack:page
 templ Index() {
@@ -19,6 +20,10 @@ templ Index() {
 	}
 	<h1>Inbox</h1>
 	<p class="gone">You are signed out. <a href="/login">Sign in</a></p>
+	<p class="changed">
+		Someone signed in anew in this browser: this page sends no more messages.
+		<button class="refresh" { on.Click(func() { ui.RefreshPage() })... }>Show the page again</button>
+	</p>
 	<div class="inbox">
 		@Inbox.Component()
 	</div>

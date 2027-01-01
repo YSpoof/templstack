@@ -1963,7 +1963,9 @@ resource, a run that handed the request on, a run that panicked or answered
 header SHALL contribute nothing.
 
 When another answer ended or replaced the connection's session while the
-checks ran, the answer SHALL NOT carry the header: the guards judged a
+checks ran, the answer SHALL NOT carry the guards' word (it may carry the
+`changed` of capability `sessions`, "A read of another visitor's page is served
+and marked"): the guards judged a
 session the browser no longer has, and the page connects again and is told
 then. A session ended after that, before the answer is sent, SHALL take the
 header off a connect that keeps no name, then answered without a frame, and
@@ -2073,3 +2075,33 @@ session cookie of its own, which has no session the server knows.
 #### Scenario: A session started in the connection's own checks
 - **WHEN** a chain of a live connection's checks starts a session and that id is passed to `ui.EndSessions`, in the chain itself or from another goroutine after the connection opened, or the carried id is passed after it opened under the new one
 - **THEN** the connection gets `["reconnect"]` and ends; a session started after the connection was released binds nothing (`ui` `TestEndSessionsStartedInChain`, `TestEndSessionsStartedAfterRelease`)
+
+### Requirement: Another visitor's live connection locks the page when it brings content
+Where the answer to a live connection's request says `changed`, the page SHALL
+be marked, and before the first `event` or `value` frame read over that
+connection is delivered it SHALL count as holding another visitor's content
+(capability `browser-runtime`, "A page with another visitor's content sends no
+act"). The frame that
+locks the page SHALL mark it `changed`, in place of a guard's `gone`; a later
+frame SHALL leave the mark as it is. The answer alone SHALL NOT lock the page: the other frames carry no
+content, and the requests they cause are answered and marked themselves. The
+answer to an update of the connection's names is a part's answer, and a marked
+one locks the page. A
+connection of the page's own visitor, and one asked for before a page of another
+tag was shown, SHALL lock nothing.
+
+#### Scenario: The answer alone
+- **WHEN** the connection is made again for another visitor while a renewal of the page's session is under way, and no frame follows
+- **THEN** the page takes the renewal's tag, acts on and loses the mark (`browser/test/visitor.mixed.test.mjs`: `a live connection of another visitor: its answer alone locks nothing`)
+
+#### Scenario: An event or a value
+- **WHEN** such a connection brings a server event or a stream's value, before or after the renewal's answer
+- **THEN** it is delivered, the page sends no act and keeps its old tag (`visitor.mixed.test.mjs`: `a live connection of another visitor: its first event frame locks the page, before and after a renewal`, `... value frame ...`)
+
+#### Scenario: The page's own, or an old one
+- **WHEN** the connection is the page's own visitor's, or was marked before a page of another tag was shown
+- **THEN** its frames lock nothing (`visitor.mixed.test.mjs`: `a live connection of the page's own visitor locks nothing, nor one from before another visitor's page`)
+
+#### Scenario: A guard's word after the lock
+- **WHEN** a guard says `gone` on the locked page and another event comes
+- **THEN** the mark stays `gone` (`visitor.mixed.test.mjs`: `a guard's word on a locked page stays as more frames come over the live connection`)

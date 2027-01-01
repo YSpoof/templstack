@@ -1,0 +1,20 @@
+# Tasks
+
+- [x] 1.1 A visitor's tag tells its kind (`ui` `TestVisitorTagKinds`)
+- [x] 1.2 The comparison of a page's tag with its request's visitor (`ui` `TestOtherVisitor`, `testActVisitor`)
+- [x] 1.3 Acts refused, reads marked, a guard's word standing (`ui` `TestVisitorNamedByTheChain`, `TestVisitorGuardsWordWins`, `TestVisitorRefusalOnTheWire`, `TestVisitorSharedAnswer`, `TestLiveNamesVisitor`, `TestLiveNamesVisitorConflict`, `TestVisitorDocumentPost`, `TestDirectHookVisitor`)
+- [x] 1.4 Development names the items not checked (`ui` `TestVisitorUncheckedWarning`)
+- [x] 2.1 `ui.RenewSession` (`ui` `TestRenewSession`, `TestRenewSessionStartedInTheRequest`)
+- [x] 2.2 The tag told to a part of a page (`ui` `TestVisitorTold`, `TestVisitorToldByEveryKind`, `TestVisitorNeverAdoptsAnother`, `TestVisitorToldByAGuard`, `TestVisitorToldToNoOther`, `TestVisitorToldBesideARide`)
+- [x] 2.3 A renewal told to a page fetch (`ui` `TestVisitorRenewedByAPageFetch`, `TestVisitorNotRenewedByAPageFetch`)
+- [x] 2.4 Server and runtime together (`ui` `TestVisitorNamesInTheRuntime` and the `TestVisitorJoin...` tests)
+- [x] 2.5 Each kind of request on the server (`ui` `TestCallVisitor`, `TestStreamVisitor`, `TestFormVisitor`, `TestShardVisitor`, `TestResourceVisitor`, `TestRestartVisitor`, `TestLiveConnectVisitor`)
+- [x] 3.1 The header on every request, adoption, the mark, the failure (`browser/test/visitor.test.mjs`)
+- [x] 3.2 No more tags once the session may be another's (`browser/test/visitor.another.test.mjs`)
+- [x] 3.3 A page with another visitor's content: no act, frames, replaced whole (`browser/test/visitor.mixed.test.mjs`)
+- [x] 3.4 Reads marked, everything else refused by a locked page (`browser/test/visitor.reads.test.mjs`)
+- [x] 3.5 What a swap carries keeps tag and lock (`browser/test/visitor.kept.test.mjs`)
+- [x] 3.6 The visitor the page is of by now: layouts, kept elements, views, refresh, render after a write, snapshots (`browser/test/visitor.now.test.mjs`, `visitor.mixedView.test.mjs`, `navigate.refreshVisitor.test.mjs`, `urlState.renderWriteVisitor.test.mjs`, `navigate.snapshot.test.mjs`)
+- [x] 4.2 A locked page replaced whole, and typed text after a sign-in that stays, in Chrome (`browser/e2e/visitor`: `TestVisitorLockedPageReplacedWhole`, `TestVisitorTypedAfterASignInThatStays`)
+- [x] 4.1 The cases in Chrome (`browser/e2e/visitor`: `TestVisitorReadMarks`, `TestVisitorSignInStays`, `TestVisitorRenewedByAnAct`, `TestVisitorRenewedByAPrefetch`, `TestVisitorRenewedUndeclared`, `TestVisitorSignedInAgain`, `TestVisitorActRefused`, `TestVisitorSwappedByMiddleware`, `TestVisitorSwappedInPlace`, `TestVisitorRenewedAfterASwap`)
+- [x] 5.1 `docs/visitorcheck.md` and the pages it touches, the doc comments in `ui`, `examples/own_session`

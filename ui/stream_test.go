@@ -435,3 +435,10 @@ func TestStreamCapture(t *testing.T) {
 		t.Errorf("frameBytes: the table %d, the server %d", table.StreamLimits.FrameBytes, maxFrameBytes)
 	}
 }
+
+// A stream without Restart of another visitor's page is refused, as a call.
+func TestStreamVisitor(t *testing.T) {
+	testActVisitor(t, `["1"]`, `[`, countRuns, func(body string, edit func(r *http.Request)) *httptest.ResponseRecorder {
+		return postRuntime(Assets(), streamPath+"uiVisitorTest.stream", body, edit)
+	})
+}

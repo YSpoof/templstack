@@ -191,8 +191,11 @@ the page.
 Every page SHALL name its visitor on the framework's script element
 (`data-templstack-visitor`): the first 16 hexadecimal digits of the SHA-256 of
 a fixed prefix and the session's id, or of the name `ui.SnapshotVisitor` gave,
-absent without either. Reading the session for it SHALL NOT change the
-answer's headers.
+absent without either. The digest's first bit SHALL be cleared for a session's
+id and set for a name, so the first digit, 0 to 7 or 8 to f, tells which of the
+two a tag is compared with (capability `sessions`, "A request of a page is
+compared with its request's visitor"). Reading the session for it SHALL NOT
+change the answer's headers.
 
 #### Scenario: Page a shared cache may keep
 - **WHEN** the application set `Cache-Control: public, max-age=600` before the page's handler and the request carries a session cookie
@@ -210,14 +213,25 @@ answer's headers.
 - **WHEN** in development mode a render has both a name `ui.SnapshotVisitor` gave and the framework's session
 - **THEN** the log reports once that the name replaces the session's visitor
 
+#### Scenario: A session's tag and a name's
+- **WHEN** the same text is taken as a session's id and as a name
+- **THEN** the two tags differ in the first digit alone, 0 to 7 for the session and 8 to f for the name (`ui` `TestVisitorTagKinds`)
+
 ### Requirement: Snapshots belong to one visitor
-Each record SHALL carry the tag of the page that stored it and SHALL be
-restored only into a page of the same tag; a page of another tag, shown in
-place or loaded as a document, SHALL drop every record at once.
+Each record SHALL carry the tag the page that stored it is of by then, the one
+it sends: adopted from an answer or else the one it was rendered with. It SHALL
+be restored only into a page of that tag; a page of another person, shown in
+place or loaded as a document, SHALL drop every record at once (capability
+`client-navigation`, "No page swap for another visitor", says which page shown
+in place is the same person's).
 
 #### Scenario: Another visitor in the tab
 - **WHEN** visitor A types a draft, signs out, visitor B signs in in the same tab and goes back to the entry
 - **THEN** B's page shows the server's value and A's records are gone from the storage
+
+#### Scenario: A page that became a visitor's
+- **WHEN** someone signed in on a page of no one that stayed, typed a draft, and goes to another page and back
+- **THEN** the draft comes back to a page of theirs and to no other (`browser/test/navigate.snapshot.test.mjs`: `history: a draft of a page that became a visitor's comes back to that one's page`, `history: a draft of a page that became a visitor's comes back to no page of ""`, `history: a draft of a page that became a visitor's comes back to no page of "vb"`, and `api: ...`)
 
 ### Requirement: Storage of snapshots
 Snapshots SHALL be kept in the tab's session storage, one record per history
@@ -260,8 +274,11 @@ A directory's middleware MAY call `ui.SnapshotVisitor` for every request it
 runs on, outside a page's render too: on the resource endpoint, in a page data
 request, in a view navigation and on the riders of a procedure's and a form's
 answer it SHALL not panic and the answer SHALL be that of the same request
-without the call (status, header with no `Set-Cookie`, body). A view navigation
-SHALL name the visitor the page on screen was rendered for, so the frame
+without the call (status, header with no `Set-Cookie`, body), but for what the
+visitor check says of a request whose page names another visitor (capability
+`sessions`). What the chain of a riding read names SHALL NOT replace the
+request's visitor. A view navigation
+SHALL name the visitor the page on screen is of by now, so the frame
 matches, and one sent from a page of another visitor SHALL be answered as the
 page's `GET` navigation. At a live connect the chain SHALL return and leave the
 open frame as it is. In a wrapper around `Handler()`, which runs before the
@@ -355,3 +372,13 @@ the server" states: the entry's record is dropped on reload.
 #### Scenario: In Chrome, in both navigation modes and after a reload
 - **WHEN** the layout's note box is bound to the snapshot handle `note`, the list and about pages show it, and in each of the two modes (the browser renders the navigation, then the server does) `a` is typed in the box on the list page, the visitor follows the link to About and back to List in place, and then to About, types `b`, goes Back, Forward, and reloads
 - **THEN** the page reached shows `a` and the box holds `a`, Back shows `a` in the list's text and the box, Forward shows `b` in the about page's text and the box, and the reload shows an empty text and an empty box, with no console error (`examples/page_modes` `TestSharedSnapshotInTheBrowser`, build tag `e2e`)
+
+### Requirement: A page with another visitor's content stores no snapshot
+While the page on screen holds another visitor's content (capability
+`browser-runtime`, "A page with another visitor's content sends no act"),
+leaving it and hiding the document SHALL store no record, and SHALL remove the
+record of its entry.
+
+#### Scenario: Leaving such a page
+- **WHEN** a page that got another visitor's content is left by a navigation in place
+- **THEN** its entry has no record

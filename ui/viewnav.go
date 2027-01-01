@@ -50,8 +50,14 @@ const (
 	// script element's data-templstack-frame), "" for none.
 	frameHeader = "X-Templstack-Frame"
 	// visitorHeader carries the visitor's tag of the page on screen (its
-	// data-templstack-visitor), "" for none.
+	// data-templstack-visitor), "" for none: on a view navigation, compared
+	// with the rendered page's, and on every other request of the runtime for
+	// a part of the page, compared with the request's visitor (otherVisitor).
+	// On an answer it is the tag the page sends from then on (tellVisitor).
 	visitorHeader = "X-Templstack-Visitor"
+	// visitorFromHeader carries, on an answer to a page fetch that renewed
+	// the session, the tag of the one the request carried (tellVisitor).
+	visitorFromHeader = "X-Templstack-Visitor-From"
 	// viewHeader, 1, marks the answer that is a frame document.
 	viewHeader = "X-Templstack-View"
 )

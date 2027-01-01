@@ -562,3 +562,35 @@ func TestDirectAbort(t *testing.T) {
 		t.Errorf("another form's token: %d %v", rw.Code, directLog.aborted)
 	}
 }
+
+// The upload hooks that write, begin, sign and complete, are refused for
+// another visitor's page, as its submission is; abort, which only frees what
+// the page's own sealed token names, runs and is marked.
+func TestDirectHookVisitor(t *testing.T) {
+	resetDirect()
+	token := begun(t, "Cover", "a.png", 3).Token
+	for word, c := range map[string]struct {
+		body string
+		runs func() int
+	}{
+		"begin":    {`{"field":"Cover","name":"a.png","type":"image/png","size":3}`, func() int { return len(directLog.begun) }},
+		"sign":     {`{"token":"` + token + `","parts":[1]}`, func() int { return len(directLog.signed) }},
+		"complete": {`{"token":"` + token + `","tags":["a"]}`, func() int { return len(directLog.completed) }},
+	} {
+		t.Run(word, func(t *testing.T) {
+			testActVisitor(t, c.body, `{`, c.runs, func(body string, edit func(r *http.Request)) *httptest.ResponseRecorder {
+				return hook(word, body, edit)
+			})
+		})
+	}
+	t.Run("abort", func(t *testing.T) {
+		testReadVisitor(t, http.StatusNoContent, func(edit func(r *http.Request)) (int, http.Header) {
+			directLog.aborted = nil
+			rw := hook("abort", `{"tokens":["`+token+`","`+token+`x"]}`, edit)
+			if len(directLog.aborted) != 1 || directLog.aborted[0] != "ref:a.png" {
+				t.Errorf("aborted %q", directLog.aborted)
+			}
+			return rw.Code, rw.Result().Header
+		})
+	})
+}

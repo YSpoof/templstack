@@ -458,3 +458,11 @@ func TestFormChoiceThatMustBeMade(t *testing.T) {
 		t.Errorf("the function got %v, want false", purchaseSeen)
 	}
 }
+
+// A submission of another visitor's page is refused before its body is
+// decoded.
+func TestFormVisitor(t *testing.T) {
+	testActVisitor(t, "N=1", "N=%zz", countRuns, func(body string, edit func(r *http.Request)) *httptest.ResponseRecorder {
+		return submit(visitorPage, "/?_form=uiVisitorTest.form", body, true, edit)
+	})
+}

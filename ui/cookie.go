@@ -92,6 +92,7 @@ type cookieWriter struct {
 	http.ResponseWriter
 	rec     *render.Request
 	arrived *http.Request // the request as it arrived
+	told    bool          // tellVisitor ran: once, for the header sent
 }
 
 // send adds the cookies to the header written with status, the flash as
@@ -100,8 +101,9 @@ type cookieWriter struct {
 // endpoint's or a middleware's answer of a session is no more for a shared
 // cache than a page is (sessionCache). The framework's own answer to a
 // failure is never stored (markFailure); its status tells it from what a
-// middleware answered with success in its place. An informational status
-// (1xx) is not the answer and sends none yet.
+// middleware answered with success in its place. An answer that changed the
+// visitor of its own page tells it the new tag (tellVisitor). An
+// informational status (1xx) is not the answer and sends none yet.
 func (w *cookieWriter) send(status int) {
 	if status < 200 {
 		return
@@ -125,6 +127,10 @@ func (w *cookieWriter) send(status int) {
 		if w.rec.Path() != livePath {
 			hub.sessionEnded(incomingSession(w.rec))
 		}
+	}
+	if !w.told {
+		w.told = true
+		tellVisitor(w.Header(), w.arrived, w.rec, status)
 	}
 	sendFlash(w.Header(), status, flash, w.rec.PlainCookies())
 	if status >= 400 && failureOf(w.rec).Load() {

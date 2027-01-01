@@ -25,7 +25,7 @@ type failureRow struct {
 	// header the answer does not carry.
 	Headers map[string]*string `json:"headers"`
 	// Failed is what the runtime's Failed() shows for the answer, given
-	// for the stale answer only (browser/stale.js).
+	// for the stale answer and another visitor's only (browser/stale.js).
 	Failed string `json:"failed"`
 }
 
@@ -63,6 +63,8 @@ func TestSharedFailureAnswers(t *testing.T) {
 		Attributes   []string `json:"attributes"`
 		// Checked by TestStaleSharedAnswer.
 		Stale failureRow `json:"stale"`
+		// Checked by TestVisitorSharedAnswer.
+		Visitor failureRow `json:"visitor"`
 		// Read by the runtime's tests only (browser/transition.js).
 		TransitionTypes []string `json:"transitionTypes"`
 

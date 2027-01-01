@@ -129,7 +129,11 @@ func sessionOf(r *http.Request) (id sessionID, sent bool) {
 
 // VisitorOf returns a name of the visitor of r for ui.SnapshotVisitor: the id
 // of the session r carries, random and new at each sign-in, or "" without one
-// known here.
+// known here. A page acts only for the name it was rendered with. The id will
+// do because no session here is renewed; an application that gives a session a
+// new token while its visitor stays signed in keeps a random value of the
+// sign-in in the session's row, copies it to the new one and returns that, or
+// the other open tabs are refused after each renewal.
 func VisitorOf(r *http.Request) string {
 	id, _ := sessionOf(r)
 	store.Lock()

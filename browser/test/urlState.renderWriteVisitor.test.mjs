@@ -9,6 +9,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { queryWriteDelay, queryWriteGap } from "../urlState.js";
+import { visitorAnswered } from "../visitor.js";
 import { h, on } from "./fakeDom.mjs";
 import { shown } from "./keepStatePages.mjs";
 import { layout, settle } from "./navigateRegionFake.mjs";
@@ -25,10 +26,11 @@ const more = () => ({
 });
 
 for (const driver of ["history", "api"]) {
-  /** during has act write a render key of the page of the visitor tag from, runs meanwhile, answers with the page at path of the tag to, and runs late as that is parsed, in the task that shows it. */
-  const during = async (t, { from = "alice", to = "bob", box = "id", path = "/a?q=a", act, meanwhile = () => {}, late = () => {} }) => {
+  /** during has act write a render key of the page of the visitor tag from, which took the tag adopted from an answer (null: none), runs meanwhile, answers with the page at path of the tag to, and runs late as that is parsed, in the task that shows it. */
+  const during = async (t, { from = "alice", adopted = null, to = "bob", box = "id", path = "/a?q=a", act, meanwhile = () => {}, late = () => {} }) => {
     let parsing = () => {};
     const s = await open(t, driver, { box, more: () => (parsing(), more()), visitor: from });
+    if (adopted !== null) visitorAnswered(s.window, from ?? "", new Response(null, { headers: { "X-Templstack-Visitor": adopted } }), { content: false, moved: true });
     const body = s.doc.body;
     s.state.hold = true;
     act(s);
@@ -65,9 +67,9 @@ for (const driver of ["history", "api"]) {
   const kept = { box: "ab", keys: ["ab", "y"], open: [true, true], focused: true, scroll: 300 };
   const fresh = { box: "a", keys: ["a", ""], open: [false, false], focused: false, scroll: 300 };
 
-  for (const [from, to, want] of [["alice", "alice", kept], [null, null, kept], [null, "alice", kept], ["alice", "bob", fresh], ["alice", null, fresh]]) {
-    test(`${driver}: typed text, from a page of ${from} to one of ${to}: what ran ahead, is open and focused ${want === kept ? "stays" : "goes"}`, async (t) => {
-      const s = await during(t, { from, to, act: typed, meanwhile: ahead });
+  for (const [from, to, want, adopted = null] of [["alice", "alice", kept], [null, null, kept], [null, "alice", kept], ["alice", "bob", fresh], ["alice", null, fresh], [null, "alice", kept, "alice"], [null, "bob", fresh, "alice"], ["alice", "alice2", kept, "alice2"], ["alice", "alice", kept, "alice2"]]) {
+    test(`${driver}: typed text, from a page of ${from}${adopted === null ? "" : `, by now of ${adopted},`} to one of ${to}: what ran ahead, is open and focused ${want === kept ? "stays" : "goes"}`, async (t) => {
+      const s = await during(t, { from, adopted, to, act: typed, meanwhile: ahead });
       assert.equal(shown(s.doc), "0 false a 1", "the page of the address written");
       assert.deepEqual(view(s), want);
       if (want === kept) return;

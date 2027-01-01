@@ -10,8 +10,8 @@ import { keyOf, liveLimits } from "./liveFrames.js";
 import { sendNames, takeNames } from "./liveNames.js";
 import { askAgain, backoff, boundLimits, cappedWait, connIdForm, earlyGap, lasting, lostFirst, namesWait, refusals, retryAfter, shutdownSpread, silence } from "./liveRetry.js";
 import { post } from "./procedure.js";
-import { serverRenewed, serverRenews, unmark } from "./sessionGone.js";
-import { askedBy, follows, led, livePath, news, onServerAnswer, retold, sessionChanged, sessionWord, unled } from "./stale.js";
+import { otherFrame, serverRenewed, serverRenews, unmark } from "./sessionGone.js";
+import { askedBy, follows, led, livePath, news, onServerAnswer, reading, retold, sessionChanged, sessionWord, unled } from "./stale.js";
 import { streamLimits } from "./stream.js";
 
 /**
@@ -20,6 +20,9 @@ import { streamLimits } from "./stream.js";
  */
 const valueLineBytes = streamLimits.frameBytes + 32;
 const stateAttribute = "data-templstack-live";
+
+/** contentKinds are the frames that bring what the server gives one visitor. */
+const contentKinds = new Set(["event", "value"]);
 
 const utf8 = new TextEncoder();
 
@@ -43,7 +46,7 @@ export const liveConnection = (doc, view, hub) => {
   const root = get(doc, "documentElement");
   let fetch = null;
   let dev = false;
-  let conn = null; // { controller, key, kept, resources, events, id, due, moves, firsts (madeFor), gone: a guard said the session is, answered: the server answered, below 500 and to the end, pending: the { key, listed } of an update under way, or null }
+  let conn = null; // { controller, key, kept, resources, events, id, due, moves, firsts (madeFor), gone: a guard said the session is, other: its answer when marked changed (sessionGone.js otherFrame), or null, answered: the server answered, below 500 and to the end, pending: the { key, listed } of an update under way, or null }
   let retry = null; // the timer of the next attempt
   let retryCause = null; // the cause of the end it follows
   let calm = null; // the timer of the second after an early attempt
@@ -238,7 +241,7 @@ export const liveConnection = (doc, view, hub) => {
 
   const connect = async (listed, key) => {
     const old = conn;
-    const mine = { controller: new AbortController(), key, kept: new Set(), resources: new Set(), events: new Set(), id: null, due: () => false, moves: false, firsts: new Set(), gone: false, answered: false, pending: null };
+    const mine = { controller: new AbortController(), key, kept: new Set(), resources: new Set(), events: new Set(), id: null, due: () => false, moves: false, firsts: new Set(), gone: false, other: null, answered: false, pending: null };
     conn = mine;
     if (key !== revivedKey) revivedKey = null; // other names connect without news
     namesCause = news;
@@ -257,7 +260,9 @@ export const liveConnection = (doc, view, hub) => {
     }
     if (conn !== mine) return;
     reached = true;
-    mine.gone = sessionWord(response) !== null;
+    const word = sessionWord(response);
+    mine.gone = word !== null;
+    if (word === "changed") mine.other = response;
     const { status } = response;
     if (status === 200) {
       await read(mine, response, listed);
@@ -450,6 +455,7 @@ export const liveConnection = (doc, view, hub) => {
       const update = takeNames(mine, line);
       return update === null ? "reconnect" : renamed(mine, update, line);
     }
+    if (mine.other !== null && contentKinds.has(kind)) otherFrame(doc, mine.other);
     if (hub.deliver(mine, line)) return null;
     if (line.length === 1 && kind === "ping") return null;
     if (line.length === 1 && (kind === "reconnect" || kind === "shutdown")) return kind;
@@ -566,7 +572,7 @@ export const liveConnection = (doc, view, hub) => {
      * requests and the dev flag.
      */
     use: (ctx) => {
-      fetch = ctx.loadFetch;
+      fetch = reading(ctx.loadFetch);
       dev = ctx.dev;
     },
     remake,
@@ -581,7 +587,8 @@ export const liveConnection = (doc, view, hub) => {
      */
     waiting: () => retry !== null || refusedKey !== null,
     /**
-     * lend takes send, the fetch of a stream's requests, when none is held.
+     * lend takes send, the fetch of a restarting stream's requests, reads
+     * too, when none is held.
      */
     lend: (send) => {
       fetch ??= send;

@@ -168,6 +168,7 @@ before that, so it cannot use these functions; it reads the cookie from
 
 ```go
 func StartSession(ctx context.Context, maxAge time.Duration) (id string)
+func RenewSession(ctx context.Context, maxAge time.Duration) (id string)
 func Session(ctx context.Context) (id string)
 func EndSession(ctx context.Context)
 ```
@@ -184,7 +185,9 @@ network is no session of a TLS listener (`TestPlainHTTPSessionID`).
 - `StartSession(ctx, maxAge)` makes a new token, sets the cookie for `maxAge`
   (0: until the browser closes) and returns the new id. It never keeps a token
   the request carried, so a token planted before a sign-in (session fixation)
-  signs no one in.
+  signs no one in. Over a session it stands for another person's sign-in.
+- `RenewSession(ctx, maxAge)` does the same for the person of the session the request
+  carried, whose page goes on with the new one; it panics when `Session` is `""` (`docs/visitorcheck.md`).
 - `Session(ctx)` returns the id of the session started in this request, `""`
   after `EndSession` in it, else the id of the request's cookie, else `""`. A
   cookie that is not a token gives `""`. It does not look the id up: the
@@ -202,12 +205,10 @@ id; a shard rendered again reads its own request's cookie.
 
 ### The application's store
 
-`examples/sessions/store.go`
-keeps sessions in memory, bounded in size.
-That is a stand-in: a real application keeps them in its database. The
-example's store holds at most 1000 sessions and forgets the one that ends
-first when full, so anyone who signs in repeatedly can push other visitors'
-sessions out, and a restart signs everyone out.
+`examples/sessions/store.go` keeps sessions in memory: a stand-in, a real
+application keeps them in its database. It holds at most 1000 and forgets the
+one that ends first when full, so anyone who signs in repeatedly can push other
+visitors' sessions out, and a restart signs everyone out.
 
 ```go
 func signIn(ctx context.Context, name string) {
@@ -226,13 +227,12 @@ func signOut(ctx context.Context) {
 }
 ```
 
-- Rotation: a sign-in, or a change of privileges, starts a new session and
-  deletes the old id.
-- Expiry: the cookie's `Max-Age` bounds it in the browser; the store holds and
-  checks the real expiry. There is no sliding renewal: start a new session to
-  renew. A middleware that renews a session or refreshes an access token may
-  run more than once in one request; do it once with `ui.OncePerRequest`
-  (`docs/middlewareruns.md`, "How often a middleware runs").
+- Rotation: a sign-in starts a new session and deletes the old id; a change of privileges renews
+  it (`ui.RenewSession`): copy the data to the new id, and let the old one live a minute longer.
+- Expiry: the cookie's `Max-Age` bounds it in the browser; the store holds and checks the real one.
+  Nothing renews by itself: call `ui.RenewSession`, and name the visitor, or the other open tabs are
+  refused (`docs/visitorcheck.md`). A middleware that renews a session or refreshes an access token may run
+  more than once in one request: use `ui.OncePerRequest` (`docs/middlewareruns.md`, "How often a middleware runs").
 - Sign-out everywhere: delete every id of the user from the store, then call
   `ui.EndSessions(ids...)`, which ends their live connections (`docs/securityanswers.md`).
 - Data that needs no server state (a theme) goes in a plain cookie.
@@ -249,10 +249,10 @@ pages keep `private, no-cache`, or what the application set. Any other answer wh
 an endpoint's or a middleware's own, gets `Cache-Control: private, no-store`
 when it sets none itself; one that sets its own keeps it.
 
+A page left open acts only for the session it was rendered with (`docs/visitorcheck.md`).
 The runtime forgets the pages it fetched ahead when a procedure call or a
 shard request is sent and answered, when another tab tells of a sign-in or a
-sign-out (`docs/liveshards.md`, Audiences), and when the tab is shown again
-(`docs/navigation.md`).
+sign-out (`docs/liveshards.md`, Audiences), and when the tab is shown again (`docs/navigation.md`).
 
 ### What navigates a tab nobody touched
 

@@ -15,6 +15,7 @@ import { sessionTold } from "./sessionGone.js";
 import { kind, newId, takeSessionMark } from "./sessionMark.js";
 import { onSessionChange } from "./stale.js";
 import { openTabChannel } from "./tabChannel.js";
+import { onVisitorAdopted } from "./visitor.js";
 
 const idForm = /^[0-9a-f]{32}$/;
 /** tagForm is that of a visitor's tag (ui/snapshot.go), "" for a page that names none. */
@@ -65,7 +66,9 @@ const paced = (act) => {
  *
  * The tag of another tab's document is news when it is not the last one this
  * tab knows: its page's, or that of the news it acted on last. It knows none
- * after a change that came without a tag, nor after news of a page of no
+ * after a change that came without a tag, nor once its page took the tag of
+ * an answer (visitor.js), which a name's comes with and no word of a change
+ * (ui.SnapshotVisitor without cx.SessionChanged), nor after news of a page of no
  * visitor ("" comes back at each sign-out, a session's tag never), nor on a
  * page from a shared cache, whose tag ("?") is no visitor's.
  *
@@ -129,6 +132,7 @@ export const openSessionNews = (document, view, { renew, forget }) => {
     tell(null);
   };
   onSessionChange(view, changed);
+  onVisitorAdopted(view, () => (known = null));
   // Two documents that start at once may both find the mark: a tab that
   // hears both acts on them paced.
   if (takeSessionMark(document)) {

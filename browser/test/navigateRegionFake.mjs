@@ -19,6 +19,7 @@
 import { settle as aTurn } from "./taskEnd.mjs";
 import { install } from "../navigate.js";
 import { runtimeUrl } from "../ownScript.js";
+import { visitorShown } from "../visitor.js";
 import { applyCarried, carriedValues } from "../carry.js";
 import { start as startRuntime, startPageRegion } from "../runtime.js";
 import { asPage, comment, fakeFetch, h, makeDocument, on, testBuild, withToken } from "./fakeDom.mjs";
@@ -204,6 +205,7 @@ export const setup = async (t, options = {}) => {
   for (const who of ["in", "out"]) doc.fragments.set(`menu ${who}`, () => menuContent(who).map((node) => withToken(node, "SHARDTOKENSHARDTOKENSHARD2")));
   doc.defaultView = window;
   window.document = doc;
+  visitorShown(doc); // as the runtime's boot
   // A call answers with a redirect to /b and an event, or not at all with
   // holdCalls.
   const answer = (r) => {

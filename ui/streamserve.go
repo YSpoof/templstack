@@ -101,7 +101,7 @@ func serveStream(rw http.ResponseWriter, r *http.Request, protection *http.Cross
 		answerNotFound(rw, r)
 		return
 	}
-	serveChecked(rw, r, streamEndpoint, name, func(body io.Reader) (http.HandlerFunc, error) {
+	serveChecked(rw, r, streamEndpoint, p, name, func(body io.Reader) (http.HandlerFunc, error) {
 		args, _, _, err := decodeCall(body, p.params, declared{})
 		return func(rw http.ResponseWriter, r *http.Request) {
 			if _, attach := r.Header[attachHeader]; attach {

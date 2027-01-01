@@ -43,15 +43,26 @@ const visitorDomain = "templstack snapshot\x00"
 // focus: only under the same name, or from a page that named no one
 // (docs/refresh.md). With the framework's sessions call nothing: the name
 // replaces the session's visitor, which development mode reports; the
-// exception is an application that starts a session anew for the same
-// person (a renewal) and wants what they typed kept: it gives a random
-// value made at sign-in and copied to each new session. A constant name is right only
-// for an application with no accounts at all.
+// exception is an application that renews the session of the same person
+// (RenewSession) and wants what they typed kept: it gives a random value
+// made at sign-in and copied to each new session. A constant name is right
+// only for an application with no accounts at all.
+//
+// A page also acts only for the name it was rendered with: once the
+// middleware of a procedure, form or stream gives another, it is refused
+// (412, refuseVisitor). So give one same name on every chain; an item whose
+// chain gives no name is not checked, such as a procedure of a package
+// outside the route tree, which development mode reports. An application
+// that renews its sessions gives a random value kept across the renewal, or
+// its other open tabs are refused after it.
 //
 // ctx is as for Cookie. It panics in a resource's function, which only
 // reads.
 func SnapshotVisitor(ctx context.Context, id string) {
-	writeRecord(ctx, "ui.SnapshotVisitor").SetVisitor(id)
+	rec := writeRecord(ctx, "ui.SnapshotVisitor")
+	if ctx.Value(ridingKey{}) == nil {
+		rec.SetVisitor(id)
+	}
 }
 
 // unknownVisitor is the tag of a page a shared cache may keep: the runtime
@@ -86,9 +97,8 @@ func shareable(ctx context.Context) bool {
 }
 
 // visitorAttribute returns ` data-templstack-visitor="TAG"` for the script
-// element of a page render, TAG the first 16 hexadecimal digits of the
-// SHA-256 of visitorDomain and the visitor's name: the one SnapshotVisitor
-// gave, else the id of the request's session as Session sees it at this
+// element of a page render, TAG the tag (tagOf) of the visitor's name: the
+// one SnapshotVisitor gave, else the id of the request's session as Session sees it at this
 // point of the render; "" when there is none or outside a render;
 // unknownVisitor on a page a shared cache may keep (shareable), whatever the
 // session, so no visitor's tag is served to others. It does not mark the
@@ -126,10 +136,23 @@ func visitorTag(ctx context.Context) string {
 	if !named {
 		id = currentSession(rec)
 	}
+	return tagOf(id, named)
+}
+
+// tagOf returns the tag of the visitor id, "" for none: the first 16
+// hexadecimal digits of the SHA-256 of visitorDomain and id, the first bit
+// set for a name SnapshotVisitor gave (named) and cleared for the id of the
+// framework's session. So the first digit, 8 to f or 0 to 7, tells which
+// one a tag is compared with (otherVisitor).
+func tagOf(id string, named bool) string {
 	if id == "" {
 		return ""
 	}
 	sum := sha256.Sum256([]byte(visitorDomain + id))
+	sum[0] &= 0x7f
+	if named {
+		sum[0] |= 0x80
+	}
 	return hex.EncodeToString(sum[:8])
 }
 

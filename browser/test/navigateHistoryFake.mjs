@@ -6,6 +6,7 @@ import { settle as aTurn } from "./taskEnd.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { install } from "../navigate.js";
 import { runtimeUrl } from "../ownScript.js";
+import { visitorShown } from "../visitor.js";
 import { asPage, fakeFetch, h, makeDocument, testBuild } from "./fakeDom.mjs";
 
 export const origin = "https://site.test";
@@ -217,6 +218,7 @@ export const setup = async (t, path = "/a", { answer = (r) => [200, "text/html",
   if (head === null) doc.querySelector("script").removeAttribute("data-templstack-head");
   doc.defaultView = window;
   window.document = doc;
+  visitorShown(doc); // as the runtime's boot
   const { fetch, requests } = fakeFetch(asPage(answer));
   const originals = { fetch: globalThis.fetch, DOMParser: globalThis.DOMParser };
   globalThis.fetch = fetch;

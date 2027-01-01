@@ -16,7 +16,7 @@ import (
 // what the guard says of a missing session.
 
 const (
-	goneHeader = "X-Templstack-Session" // ui.SessionGone
+	goneHeader = "X-Templstack-Session" // ui.SessionGone, and the framework's "changed"
 	liveHeader = "X-Templstack-Live"    // ui.SessionChanged, to the runtime
 	news       = "__Host-templstack-news"
 	cookie     = "__Host-sid" // the application's own, over TLS
@@ -24,6 +24,9 @@ const (
 
 // visitorTag matches the visitor's tag on the runtime's script element.
 var visitorTag = regexp.MustCompile(` data-templstack-visitor="([^"]*)"`)
+
+// messages matches the inbox's text.
+var messages = regexp.MustCompile(`(ann|bob): [0-9]+ messages`)
 
 // post posts values to path as a form of the application's own pages does,
 // with header added.
@@ -224,6 +227,60 @@ func TestVisitorTag(t *testing.T) {
 	for name, c := range map[string]*uitest.Client{"no session": uitest.New(t, App()), "an unknown session": c} {
 		if got := tag(c, "/login"); got != "" {
 			t.Errorf("%s: the login names %q", name, got)
+		}
+	}
+}
+
+// TestPageOfAnotherVisitor: ann's page, still open after bob signed in from
+// another tab of the browser, no longer acts: its message is refused before
+// the function runs, so bob gets none. Its inbox is bob's, and says that the
+// page is of another visitor. ann's own page and bob's act, and a client that
+// names no page, as one of uitest, is not checked. The page holds the text and
+// the button that the layout's styles show for it.
+func TestPageOfAnotherVisitor(t *testing.T) {
+	members.Forget()
+	c := signedIn(t, "ann")
+	anns := c.Get("/")
+	// send calls the page's procedure as the runtime does, naming the visitor
+	// of page.
+	send := func(page *uitest.Answer) *uitest.Answer {
+		found := visitorTag.FindStringSubmatch(page.Body)
+		if found == nil {
+			t.Fatalf("the page names no visitor:\n%s", page.Body)
+		}
+		r := httptest.NewRequest(http.MethodPost, "/_templstack/call/ownSession.send", strings.NewReader("[]"))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Sec-Fetch-Site", "same-origin")
+		r.Header.Set("X-Templstack-Request", "1")
+		r.Header.Set("X-Templstack-Visitor", found[1])
+		return c.Do(r)
+	}
+	inbox := func() string { return messages.FindString(c.Get("/").Clean()) }
+
+	before := inbox()
+	if answer := send(anns); answer.Status != http.StatusOK || inbox() == before {
+		t.Fatalf("ann's own page: %d %q, the inbox %q after %q", answer.Status, answer.Body, inbox(), before)
+	}
+	if answer := post(c, "/login", url.Values{"account": {"bob"}}, nil); answer.Status != http.StatusSeeOther {
+		t.Fatalf("sign in as bob: %d", answer.Status)
+	}
+	before = inbox()
+	if !strings.HasPrefix(before, "bob: ") {
+		t.Fatalf("bob's inbox: %q", before)
+	}
+	answer := send(anns)
+	if answer.Status != http.StatusPreconditionFailed || answer.Header.Get(goneHeader) != "changed" {
+		t.Errorf("ann's page as bob: %d, %s: %q", answer.Status, goneHeader, answer.Header.Get(goneHeader))
+	}
+	if got := inbox(); got != before {
+		t.Errorf("the refused message arrived: %q after %q", got, before)
+	}
+	if answer := send(c.Get("/")); answer.Status != http.StatusOK || answer.Header.Get(goneHeader) != "" || inbox() == before {
+		t.Errorf("bob's own page: %d %q, the inbox %q", answer.Status, answer.Header.Get(goneHeader), inbox())
+	}
+	for _, want := range []string{`<p class="changed">`, `<button class="refresh"`, `html[data-templstack-session="changed"] .changed { display: block; }`} {
+		if !strings.Contains(anns.Body, want) {
+			t.Errorf("the page has no %s", want)
 		}
 	}
 }

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { runtimeUrl } from "../ownScript.js";
 import { boot } from "../runtime.js";
 import { serverAnswered } from "../stale.js";
+import { visitorAnswered, visitorShown } from "../visitor.js";
 import { comment, h, makeDocument, testToken, withToken } from "./fakeDom.mjs";
 import { fakeBrowser } from "./fakeTabs.mjs";
 import { cards, connId, flush, line, opened, setVisibility, shard, tick, withClock } from "./liveFake.mjs";
@@ -158,6 +159,22 @@ test("a page of no visitor that missed a sign-in in the back-forward cache acts 
   await tick(5_000);
   await open(browser, { tag: "" });
   assert.deepEqual([page.forgets(), page.live.length], [2, 3]);
+});
+
+// An application that names its visitor itself (ui.SnapshotVisitor) and signs
+// in in place without cx.SessionChanged: its answer gives the tag alone.
+test("a page of no visitor that took a tag from an answer acts on the sign-out after it", async (t) => {
+  withClock(t);
+  const browser = fakeBrowser();
+  const [page, other] = [await connected(browser, { tag: "" }), await connected(browser, { tag: "" })];
+  const sent = listen(browser);
+  visitorShown(page.doc);
+  visitorAnswered(page.view, "", new Response(null, { headers: { "X-Templstack-Visitor": bob } }), { content: false, moved: false });
+  await flush();
+  assert.deepEqual([page.forgets(), page.live.length, sent], [0, 1, []], "the tag alone asks for nothing");
+  await open(browser, { tag: "" });
+  assert.deepEqual([page.forgets(), page.live.length], [1, 2]);
+  assert.deepEqual([other.forgets(), other.live.length], [0, 1], "still no one's");
 });
 
 // The accepted cost of the rule above: tags alone do not tell the two apart.

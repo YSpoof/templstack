@@ -116,14 +116,15 @@ digest.
   Failures with a status from 400 to 599: `Fail`, `Cx.Fail` (`docs/serveranswers.md`,
   `docs/errorpage.md`); `ErrorPage(w, r, status)`, a middleware's answer with
   its directory's error page (`docs/middleware.md`).
-  Cookies and sessions: `Cookie`, `SetCookie`, `StartSession`, `Session`,
-  `EndSession`, on the `ctx` of a component or a `*ui.Cx`, which is a
+  Cookies and sessions: `Cookie`, `SetCookie`, `StartSession`,
+  `RenewSession` (for the same person), `Session`, `EndSession`, on the `ctx` of a component or a `*ui.Cx`, which is a
   `context.Context` (`docs/sessions.md`); `EndSessions(ids...)`, for sessions
   ended from another request (`docs/securityanswers.md`); `SnapshotVisitor`, the visitor
   snapshots belong to under a session cookie of the application's own
   (`docs/security.md`); it also names the visitor for layouts that stay and
   for live values, so the name must differ per visitor and change at every
-  sign-in and sign-out (`docs/layouts.md`); for such a cookie
+  sign-in and sign-out (`docs/layouts.md`), and by it an old page of another
+  visitor is refused (`docs/visitorcheck.md`); for such a cookie
   `SessionChanged(w, r)`, `Cx.SessionChanged` and the component
   `SessionNewsScript`, which tell the browser's other tabs of a change, and
   `SessionGone(w, refresh)`, a guard's word to the open page

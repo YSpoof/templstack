@@ -348,3 +348,11 @@ func TestShardInstanceTooDeep(t *testing.T) {
 		t.Errorf("eight levels without a nested shard: status %d, body %q", rw.Code, rw.Body)
 	}
 }
+
+// A shard of another visitor's page is rendered and marked.
+func TestShardVisitor(t *testing.T) {
+	testReadVisitor(t, http.StatusOK, func(edit func(r *http.Request)) (int, http.Header) {
+		rw := postRuntime(Assets(), shardPath+"uiVisitorTest.shard", `{"instance":"1","args":[],"signals":{}}`, edit)
+		return rw.Code, rw.Result().Header
+	})
+}

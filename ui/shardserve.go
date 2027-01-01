@@ -360,6 +360,7 @@ func serveShard(rw http.ResponseWriter, r *http.Request, protection *http.CrossO
 	}
 	r.Body = http.MaxBytesReader(rw, r.Body, maxBody)
 	serveBehind(rw, r, chainOf(shardEndpoint.key, name), func(rw http.ResponseWriter, r *http.Request) {
+		markVisitor(rw, r, shardEndpoint, name)
 		in, err := sh.decodeRequest(r.Body)
 		if err != nil {
 			refuseBody(rw, r, err)

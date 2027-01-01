@@ -306,7 +306,8 @@
     "static": [
       "formExchange.js",
       "procedure.js",
-      "policy.js"
+      "policy.js",
+      "stale.js"
     ],
     "dynamic": []
   },
@@ -586,6 +587,7 @@
       "region.js",
       "resource.js",
       "stale.js",
+      "visitor.js",
       "dom.js"
     ],
     "dynamic": []
@@ -628,6 +630,7 @@
       "expr.js",
       "prefetch.js",
       "snapshot.js",
+      "visitor.js",
       "urlState.js",
       "urlQuery.js",
       "keepPage.js",
@@ -679,7 +682,8 @@
       "reactive.js",
       "refreshBrake.js",
       "navigatePending.js",
-      "policy.js"
+      "policy.js",
+      "visitor.js"
     ],
     "dynamic": []
   },
@@ -712,12 +716,14 @@
   "navigateView.js": {
     "static": [
       "code.js",
+      "dom.js",
       "navigateRules.js",
       "signalTable.js",
       "region.js",
       "wire.js",
       "wireValues.js",
       "navigateFetch.js",
+      "visitor.js",
       "blockNavigate.js",
       "resource.js",
       "block.js",
@@ -968,6 +974,7 @@
       "stale.js",
       "sessionGone.js",
       "sessionNews.js",
+      "visitor.js",
       "upload.js",
       "reactive.js",
       "wire.js",
@@ -999,7 +1006,8 @@
       "dom.js",
       "expr.js",
       "guard.js",
-      "stale.js"
+      "stale.js",
+      "visitor.js"
     ],
     "dynamic": []
   },
@@ -1014,7 +1022,8 @@
       "sessionGone.js",
       "sessionMark.js",
       "stale.js",
-      "tabChannel.js"
+      "tabChannel.js",
+      "visitor.js"
     ],
     "dynamic": []
   },
@@ -1112,7 +1121,8 @@
   "stale.js": {
     "static": [
       "dom.js",
-      "documentLoad.js"
+      "documentLoad.js",
+      "visitor.js"
     ],
     "dynamic": []
   },
@@ -1238,6 +1248,13 @@
       "dom.js",
       "expr.js",
       "navigateSwap.js"
+    ],
+    "dynamic": []
+  },
+  "visitor.js": {
+    "static": [
+      "dom.js",
+      "ownScript.js"
     ],
     "dynamic": []
   },

@@ -192,7 +192,9 @@ view renders it in the browser, writes those words in its table (member
 are the default writes nothing. The submission then ends as one with field errors: `Failed()` is
 `""` and no `templstack:error` is sent. Any other answer of a hook (a 500,
 a 403, a 404, another build's 412) fails the submission with `Failed()`
-`status N` (`stale page` for a 412) and `templstack:error`, the field
+`status N` (`stale page` for that 412, `visitor changed` for the one of another
+visitor's page, which sends no hook but `abort` once it got the other's content:
+`docs/visitorcheck.md`) and `templstack:error`, the field
 empty; a redirect (a 3xx, such as a proxy's to a sign-in page) with
 `redirect refused` and status 0; the uploads begun are aborted. A missing collected header also
 logs a console error naming the CORS fix. That text, `needs JavaScript to
@@ -225,7 +227,8 @@ four hooks 400, `X-Templstack-Request: 1` 403, `application/json` 415);
 then the name (404 for an unknown form, a form without `Direct`, or one the
 page's middleware does not cover, as for a submission), so a malformed hook
 request tells no form's name; then the page's middleware and its page
-function (404), then the body, bounded at 1 MiB from the checks on (413),
+function (404), then the page's visitor (412, but for `abort`, which only frees
+what the page began: `docs/visitorcheck.md`), then the body, bounded at 1 MiB from the checks on (413),
 decoded strictly (400 for an unknown member).
 `begin` answers 400, before `Begin`, for a field that is no stored file
 field, an empty name or one with `/` or NUL, a type over 255 bytes or not

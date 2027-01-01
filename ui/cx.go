@@ -79,6 +79,10 @@ const KeepValues StayOption = 1
 // returned is a failure as without Stay. Outside a form's function, in a
 // procedure or a stream, or with another option than KeepValues, it
 // panics.
+//
+// A function that signs in another person than the page's, or switches the
+// tenant, calls Redirect instead, or RefreshPage beside Stay: the acts of a
+// page that only stays are refused from then on (docs/visitorcheck.md).
 func (cx *Cx) Stay(options ...StayOption) {
 	cx.writes("cx.Stay")
 	if !cx.form {

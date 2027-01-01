@@ -412,3 +412,67 @@ func TestSessionEndAlwaysSent(t *testing.T) {
 		}
 	}
 }
+
+// RenewSession is StartSession over the session that arrived: another token
+// and id, its cookie and expiry. Without one there is nothing to renew.
+func TestRenewSession(t *testing.T) {
+	setDev(t, false)
+	rw := serveRecorded(requestOf(plantedToken), func(rw http.ResponseWriter, r *http.Request) {
+		old := Session(r.Context())
+		id := RenewSession(r.Context(), 30*24*time.Hour)
+		if id == old || id != Session(r.Context()) || !hexID.MatchString(id) {
+			t.Errorf("id %q after %q, Session %q", id, old, Session(r.Context()))
+		}
+		mustPanic(t, "negative maxAge", func() { RenewSession(r.Context(), -1) }, "ui.RenewSession: maxAge is negative")
+		rw.WriteHeader(http.StatusOK)
+	})
+	if got := setCookies(rw); len(got) != 1 || !tokenCookie.MatchString(got[0]) || strings.Contains(got[0], plantedToken) {
+		t.Errorf("Set-Cookie %q", got)
+	}
+	for name, c := range map[string]struct {
+		token string
+		act   func(ctx context.Context)
+	}{
+		"no session":                        {"", func(context.Context) {}},
+		"a cookie that is none":             {"short", func(context.Context) {}},
+		"ended in this request":             {plantedToken, EndSession},
+		"started and ended in this request": {"", func(ctx context.Context) { StartSession(ctx, 0); EndSession(ctx) }},
+	} {
+		serveRecorded(requestOf(c.token), func(_ http.ResponseWriter, r *http.Request) {
+			c.act(r.Context())
+			mustPanic(t, name, func() { RenewSession(r.Context(), time.Hour) }, "ui.RenewSession: the request has no session to renew")
+		})
+	}
+}
+
+// A first visit: one middleware starts a session, a later one renews what
+// Session returns. It is served, and the page of no one is told the last one's
+// tag, as for the sign-in alone; a page of another session is told nothing.
+func TestRenewSessionStartedInTheRequest(t *testing.T) {
+	setDev(t, false)
+	renewing := acting(func(ctx context.Context) {
+		if Session(ctx) != "" {
+			RenewSession(ctx, time.Hour)
+		}
+	})
+	withItemChain(t, procEndpoint.key, "uiVisitorTest.proc", swaps, renewing)
+	for name, c := range map[string]struct{ sent, want string }{
+		"a page of no one":       {"", "session"},
+		"another session's page": {wantTag("another"), ""},
+	} {
+		rw := postRuntime(Assets(), callPath+"uiVisitorTest.proc", `["1"]`, arriving("", c.sent))
+		if want := map[bool]int{true: http.StatusOK, false: http.StatusPreconditionFailed}[c.sent == ""]; rw.Code != want {
+			t.Errorf("%s: %d %q, want %d", name, rw.Code, rw.Body, want)
+		}
+		wantNewTag(t, name, rw.Result().Header, c.want)
+	}
+}
+
+// requestOf is a request of the session of token, "" for none.
+func requestOf(token string) *http.Request {
+	r := httptest.NewRequest(http.MethodPost, "/", nil)
+	if token != "" {
+		withSession(token)(r)
+	}
+	return r
+}

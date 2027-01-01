@@ -23,8 +23,9 @@ of session.
 Two more things the framework does for its own session only: call
 `ui.SnapshotVisitor(ctx, id)` in a root middleware, for the public pages too,
 with the session's hash, `""` for none known, so that one visitor's snapshots and
-layouts never reach the next (`docs/securitystorage.md`, `docs/layouts.md`), and
-set `Cache-Control: private, no-store` before `next` (`docs/middleware.md`). A
+layouts never reach the next (`docs/securitystorage.md`, `docs/layouts.md`) and
+an old page does not act for the next (`docs/visitorcheck.md`), and set
+`Cache-Control: private, no-store` before `next` (`docs/middleware.md`). A
 page that names its visitor so tells it to the other tabs as it starts, which
 covers many changes; `ui.SessionChanged` covers them all, also from a page
 without the runtime.
@@ -220,6 +221,9 @@ cookie of the application's own.
 - A session store that fails: that is a 503 and says nothing about the session.
   The page ignores the word on an answer from 500 up, but do not send it.
 - A visitor who is signed in but may not see this page: a 403.
+- A request the guard hands on: a guard that calls it must refuse. The word takes
+  the place of the framework's `changed`, by which a page that gets another
+  visitor's content stops acting (`docs/visitorcheck.md`).
 
 ## What a page sees
 
@@ -230,6 +234,12 @@ The runtime writes an attribute on the `html` element, for styles:
 html[data-templstack-session="gone"] .signedOut { display: block; }
 html[data-templstack-session="gone"] .inbox { opacity: 0.4; }
 ```
+
+The attribute has a second value, `changed`: the session is another visitor's
+than the one the page was rendered for, and what the page asks to do is refused
+until it is refreshed; once it got the other's content it does not even ask. The
+framework says it, not the guard, for a page whose visitor is named; the last word of the two counts (`docs/visitorcheck.md`). The
+rest of this section is of `gone`.
 
 The page learns it only from the header, on an answer below 500 to a request of
 the runtime: a live connection, a shard, a procedure, a navigation. No status
@@ -299,7 +309,7 @@ For a tab nobody touches, with the guard above, which redirects only pages:
 | What happened | The attribute | The tab |
 | --- | --- | --- |
 | a sign-out in another tab, `SessionGone(w, false)` | set | stays |
-| a sign-in in another tab, also as another account | removed, as a live shard is kept again | stays; its live parts show the new account |
+| a sign-in in another tab, also as another account | `changed` where the visitor is named, else removed, as a live shard is kept again | stays; its live parts show the new account, and its acts are refused until it is refreshed (`docs/visitorcheck.md`) |
 | the server lost the session: the live connection broke, as in a restart, and it or a shard's own retry meets the guard with no news heard and no reconnect frame still waiting for its open, `SessionGone(w, true)` | set | fetches itself and goes to the login, once |
 | the session expired, noticed as a hidden tab is shown and connects again, or by a poll (`ui.Every`), with no news heard and no reconnect frame, `SessionGone(w, true)` | set | the same |
 | the session expired, noticed as the server renews the connection (every 10 to 11 minutes), `SessionGone(w, true)` | set | stays until the visitor acts and something asks again |

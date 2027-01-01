@@ -254,7 +254,8 @@ var formEndpoint = endpoint{refused: "ui: form submission refused", key: "form"}
 
 // serveForm serves the submission r to a page whose function is page: the
 // checks, unless formPost ran them, the page function (404 for a path that
-// names no page), the body's type (415), the body (413, 400), the form's function and the answer.
+// names no page), the visitor of the page it came from (412,
+// refuseVisitor), the body's type (415), the body (413, 400), the form's function and the answer.
 // For a failure of a document submission it answers nothing and returns
 // the request to render the page again with, which carries the outcome:
 // the page then renders with status 422.
@@ -299,6 +300,14 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 	}
 	if !named && !namesPage(r, page) {
 		return r, false // the 404 page, as for the path's GET
+	}
+	// An abort changes nothing of the visitor it runs for: it frees the
+	// upload a token the server sealed names, which the page that began it
+	// holds. Refused, the upload would stay in the store.
+	if query.Get(uploadQuery) == "abort" {
+		markVisitor(rw, r, formEndpoint, name)
+	} else if refuseVisitor(rw, r, formEndpoint, name) {
+		return nil, true
 	}
 	if query.Has(uploadQuery) {
 		serveDirect(rw, r, f, name)

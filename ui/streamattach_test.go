@@ -513,3 +513,23 @@ func TestAttachInBubble(t *testing.T) {
 		}
 	})
 }
+
+// A restarting stream of another visitor's page is served and marked, in
+// its own answer and attached to the page's live connection.
+func TestRestartVisitor(t *testing.T) {
+	server := liveServer(t)
+	t.Run("direct", func(t *testing.T) {
+		testReadVisitor(t, http.StatusOK, func(edit func(r *http.Request)) (int, http.Header) {
+			rw := postRuntime(Assets(), streamPath+"uiVisitorTest.restart", `["1"]`, edit)
+			return rw.Code, rw.Result().Header
+		})
+	})
+	t.Run("attached", func(t *testing.T) {
+		testReadVisitor(t, http.StatusOK, func(edit func(r *http.Request)) (int, http.Header) {
+			_, id := openRaw(t, server, `{"shards":{}}`, withSession(plantedToken))
+			res := attachTo(t, server, "uiVisitorTest.restart", `["1"]`, id+".1", edit)
+			wantAttach(t, "attach", res, http.StatusOK, attachAttached)
+			return res.StatusCode, res.Header
+		})
+	})
+}

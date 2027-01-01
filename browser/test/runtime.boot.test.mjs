@@ -251,7 +251,7 @@ test("an upload goes through XMLHttpRequest with the build header, between the f
   assert.equal(sent.length, 1);
   assert.equal(sent[0].method, "POST");
   assert.equal(sent[0].url, "https://site.test/?_form=upload");
-  assert.deepEqual(sent[0].headers, { "X-Templstack-Request": "1", "X-Templstack-Page": "b1" });
+  assert.deepEqual(sent[0].headers, { "X-Templstack-Request": "1", "X-Templstack-Page": "b1", "X-Templstack-Visitor": "" });
   assert.deepEqual(forgotten, [doc], "when sent");
   Object.assign(sent[0], { status: 422, responseURL: sent[0].url, response: new TextEncoder().encode('{"errors":{}}').buffer });
   sent[0].listeners.load();

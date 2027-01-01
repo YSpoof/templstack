@@ -13,6 +13,7 @@ import { bindingOf } from "../model.js";
 import { runtimeUrl } from "../ownScript.js";
 import { boot } from "../runtime.js";
 import { serverAnswered } from "../stale.js";
+import { visitorAnswered, visitorSent } from "../visitor.js";
 import { fakeFetch, h, testBuild, testToken, withToken } from "./fakeDom.mjs";
 import "./fakeDomExtra.mjs"; // dialogs, the scroll, a control's form
 import { everyPage, fakeWindow, page as pageOf, pageHeader } from "./navigateHistoryFake.mjs";
@@ -135,6 +136,31 @@ for (const [name, from, to, want] of [
 ]) {
   test(`refresh: ${name}`, async (t) => {
     const s = await page(t, from);
+    assert.deepEqual(await s.refreshed(to), want);
+  });
+}
+
+// The visitor the page is of by now, not the one it was rendered for: a page
+// of no one whose visitor signed in and that stayed took alice's tag from the
+// answer, and one of alice's whose session was renewed the new one: a page on
+// its way since before that is still hers.
+const adopts = (tag) => ({ headers: { "X-Templstack-Visitor": tag }, moved: true });
+for (const [name, from, answer, to, want] of [
+  ["a page of no one that became alice's, to bob's", null, adopts("alice"), "bob", fresh],
+  ["a page of no one that became alice's, to hers", null, adopts("alice"), "alice", kept],
+  ["a page of no one that became alice's, to one of no one", null, adopts("alice"), null, fresh],
+  ["a page of alice's whose session was renewed, to hers", "alice", adopts("alice2"), "alice2", kept],
+  ["a page of alice's whose session was renewed, to one rendered before that", "alice", adopts("alice2"), "alice", kept],
+  ["a page of no one that became alice's, then renewed, to one rendered before that", null, [adopts("alice"), adopts("alice2")], "alice", kept],
+  ["a page of no one that became alice's, then renewed, to one of no one", null, [adopts("alice"), adopts("alice2")], null, fresh],
+  ["a page of alice's whose session was renewed, to bob's", "alice", adopts("alice2"), "bob", fresh],
+  ["a page of alice's where bob's session started in place, to bob's", "alice", { moved: true }, "bob", fresh],
+  ["a locked page of alice's, to hers", "alice", { content: true }, "alice", fresh],
+  ["a locked page of alice's, to bob's", "alice", { content: true }, "bob", fresh],
+]) {
+  test(`refresh: ${name}: ${want === kept ? "kept" : "the server's values"}`, async (t) => {
+    const s = await page(t, from);
+    for (const { headers, content = false, moved = false } of [answer].flat()) visitorAnswered(s.window, visitorSent(s.window), new Response(null, { headers }), { content, moved });
     assert.deepEqual(await s.refreshed(to), want);
   });
 }

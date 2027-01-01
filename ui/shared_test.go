@@ -155,6 +155,8 @@ func TestSharedProtocolNames(t *testing.T) {
 		Failures []failureRow `json:"failures"`
 		// Checked by TestStaleSharedAnswer.
 		Stale failureRow `json:"stale"`
+		// Checked by TestVisitorSharedAnswer.
+		Visitor failureRow `json:"visitor"`
 		// Read by the runtime's tests only (browser/transition.js).
 		TransitionTypes []string `json:"transitionTypes"`
 	}

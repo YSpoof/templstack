@@ -59,6 +59,11 @@ func formResourceRiders(list []string, declared []string) ([]resourceRead, error
 // request its riding reads' endpoint requests are built from.
 type formEnteredKey struct{}
 
+// ridingKey is the key of the context of the riding reads' runs: their
+// chains name the visitor of the request as it arrived (SnapshotVisitor),
+// after the function that may have given the answer's, which stays.
+type ridingKey struct{}
+
 // nullItem is the item of a read that rides in no answer.
 var nullItem = jsontext.Value("null")
 
@@ -86,7 +91,7 @@ func rideResources(r, in *http.Request, cx *Cx, reads []resourceRead) (items []j
 	defer cancel()
 	defer context.AfterFunc(r.Context(), cancel)()
 	// What a run writes goes nowhere: one whose context ends answers nothing.
-	in = in.WithContext(context.WithValue(ctx, arrivedKey{}, noClient))
+	in = in.WithContext(context.WithValue(context.WithValue(ctx, arrivedKey{}, noClient), ridingKey{}, true))
 	items = make([]jsontext.Value, len(reads))
 	carried := false
 	for _, name := range namesOf(reads) {

@@ -14,7 +14,9 @@ import "github.com/yspoof/templstack/ui"
 // Layout is the document of every page. The runtime writes
 // data-templstack-session="gone" on the html element when a guard says that
 // the visitor's session is gone: the styles then show .gone and dim the
-// inbox, until a page is shown or the visitor has a session again.
+// inbox, until a page is shown or the visitor has a session again. It writes
+// "changed" when the session is another visitor's than the one the page was
+// rendered for (Visitor names it): the styles then show .changed.
 //
 //templstack:layout
 func Layout() templ.Component {
@@ -35,7 +37,7 @@ func Layout() templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		templ_7745c5c3_Var1 := templ.GetChildren(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><link rel=\"icon\" href=\"data:,\"><style>\n\t\t\t\t.gone { display: none; }\n\t\t\t\thtml[data-templstack-session=\"gone\"] .gone { display: block; }\n\t\t\t\thtml[data-templstack-session=\"gone\"] .inbox { opacity: 0.4; }\n\t\t\t</style>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><link rel=\"icon\" href=\"data:,\"><style>\n\t\t\t\t.gone { display: none; }\n\t\t\t\thtml[data-templstack-session=\"gone\"] .gone { display: block; }\n\t\t\t\thtml[data-templstack-session=\"gone\"] .inbox { opacity: 0.4; }\n\t\t\t\t.changed { display: none; }\n\t\t\t\thtml[data-templstack-session=\"changed\"] .changed { display: block; }\n\t\t\t</style>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

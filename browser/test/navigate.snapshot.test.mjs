@@ -5,6 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bound, h } from "./fakeDom.mjs";
+import { visitorAnswered } from "../visitor.js";
 import { start } from "./testStart.mjs";
 import { settle, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { link, setup as setupApi } from "./navigateApiFake.mjs";
@@ -197,6 +198,29 @@ for (const [driver, setup] of [["history", history], ["api", api]]) {
     await settle();
     assert.deepEqual([s.doc.body.getAttribute("class"), s.draft()], ["/a", ""]);
   });
+
+  // The page of no one became va's by an answer, and stayed.
+  for (const [to, want] of [["va", "A's draft"], ["", ""], ["vb", ""]]) {
+    test(`${driver}: a draft of a page that became a visitor's comes back ${want === "" ? `to no page of "${to}"` : "to that one's page"}`, async (t) => {
+      const s = await setup(t);
+      visitorAnswered(s.window, "", new Response(null, { headers: { "X-Templstack-Visitor": "va" } }), { content: false, moved: true });
+      s.first.set("A's draft");
+      const parse = globalThis.DOMParser;
+      t.after(() => (globalThis.DOMParser = parse));
+      globalThis.DOMParser = class {
+        parseFromString(text) {
+          const doc = new parse().parseFromString(text);
+          doc.querySelector("script")?.setAttribute("data-templstack-visitor", to);
+          return doc;
+        }
+      };
+      await s.toB();
+      await settle();
+      await s.back();
+      await settle();
+      assert.deepEqual([s.doc.body.getAttribute("class"), s.draft()], ["/a", want]);
+    });
+  }
 
   test(`${driver}: a document of another visitor restores nothing and drops the records`, async (t) => {
     const items = storage();

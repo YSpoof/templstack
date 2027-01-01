@@ -346,7 +346,7 @@ ui.InvalidateFor(payment, event.AccountID)
   shard's content does. `ui.Audience` given twice, or with a nil function,
   panics when the program starts, as `ui.Reconnect` does.
 - Sign-in and sign-out: a connection keeps the audience it was made with.
-  An answer whose request started a session (`ui.StartSession`), or ended
+  An answer whose request started a session (`ui.StartSession`, `ui.RenewSession`), or ended
   one the request carried (`ui.EndSession`), carries `X-Templstack-Live:
   reconnect`, whatever its status. On an answer to a request of the runtime
   (a procedure, a form submitted in place, a shard) or on a page fetched by
@@ -380,9 +380,9 @@ ui.InvalidateFor(payment, event.AccountID)
   if it changes the session: a round each where every request starts one.
 - What stays the old account's until the visitor acts, in every tab: what is
   not live (ordinary shards, resources read once, the page's own markup);
-  and in the tab that signed out itself, live parts whose generation did not
-  move. No news is sent by a sign-out that lands on a page a shared cache
-  may keep or on one without the runtime, or without `BroadcastChannel`. A
+  and in the tab that itself signed out, or in, and stayed in place, live parts
+  whose generation did not move. No news is sent by a sign-out that lands on a
+  page a shared cache may keep or without the runtime, or without `BroadcastChannel`. A
   session in the application's own cookie sends it with `ui.SessionChanged`,
   also from a page without the runtime (`docs/ownsessions.md`).
 - Gaps that stay, each closed by the connection's maximum age, 11 minutes

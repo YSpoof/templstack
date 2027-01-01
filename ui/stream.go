@@ -66,7 +66,10 @@ func (restart) streamOption() {}
 // answer's header leaves with the first frame, and until it arrives the
 // page shows the stream as connecting (busy, and its last failure). It
 // cannot be combined with Queue, whose later Each would wait for it
-// forever.
+// forever. A page rendered for another visitor than the one signed in is
+// served such a stream, and marked, where one without Restart is refused
+// (412): its function only reads, and never writes by the ids of its
+// arguments (docs/visitorcheck.md).
 const Restart restart = true
 
 // The defaults of StreamLimits. maxFrameBytes is the shared table's

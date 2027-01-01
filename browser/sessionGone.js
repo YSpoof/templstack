@@ -7,15 +7,22 @@
 // address to return to. Nothing else says it: no 401, no refused connection,
 // no news of another tab.
 //
+// The same header says "changed" when the session is another visitor's than
+// the one the page was rendered for (visitor.js): the server's own word, on a
+// refused act and on the answer to a read. It only marks the page, as
+// data-templstack-session="changed": what to do with what was entered is for
+// the visitor to say. Of the two words the last one counts.
+//
 // The refresh is for a session the server lost or expired. A tab nobody
 // touched never navigates because another tab signed out: after news of one,
 // answers only mark the page (sessionTold).
 
 import { documentLoadPending } from "./documentLoad.js";
-import { get, listen, removeAttribute, setAttribute, watch } from "./dom.js";
+import { get, getAttribute, listen, removeAttribute, setAttribute, watch } from "./dom.js";
 import { refreshPage } from "./expr.js";
 import { guardMessage } from "./guard.js";
 import { mayReload, ofLive, onSessionAnswer, sessionChanged, sessionWord, shown } from "./stale.js";
+import { onVisitorAdopted, visitorBrought, visitorMixed, visitorOutdated } from "./visitor.js";
 
 /**
  * refreshStop allows one refresh a minute in this tab, across its documents:
@@ -76,24 +83,46 @@ export const serverRenews = (document) => {
 export const serverRenewed = (document) => renewing.delete(document);
 
 /**
- * unmark takes the mark from document, and drops the refresh that waits: a
- * live shard was kept again, or the session changed. The news stays known: a
- * public shard kept says nothing of the session. A navigation's copy of the
- * html element's attributes leaves the mark alone (navigateSwap.js
- * copiesAttribute).
+ * clear takes the mark from document, and drops the refresh that waits; a page
+ * with another visitor's content is marked "changed" instead. A navigation's
+ * copy of the html element's attributes leaves the mark alone
+ * (navigateSwap.js copiesAttribute).
  */
-export const unmark = (document) => {
+const clear = (document) => {
   due.delete(document);
   const root = get(document, "documentElement");
-  if (root !== null) removeAttribute(root, "data-templstack-session");
+  if (root === null) return;
+  if (visitorMixed(get(document, "defaultView"))) setAttribute(root, "data-templstack-session", "changed");
+  else removeAttribute(root, "data-templstack-session");
 };
 
-/** sessionBack is unmark for a page shown, which also forgets the news. */
+/**
+ * unmark is clear but for "changed": a live shard was kept again, or the
+ * session changed, and the page is still another visitor's. The news stays
+ * known: a public shard kept says nothing of the session.
+ */
+export const unmark = (document) => {
+  const root = get(document, "documentElement");
+  if (root === null || getAttribute(root, "data-templstack-session") !== "changed") clear(document);
+};
+
+/**
+ * otherFrame says that the live connection that response, an answer marked
+ * changed, opened brings content to document: a server event's detail, a
+ * stream's value, which may come before the answer to its attach. The other
+ * frames bring none: what they have the page ask says itself whose it is.
+ * A guard's word that came since the page was locked stays.
+ */
+export const otherFrame = (document, response) => {
+  if (visitorBrought(get(document, "defaultView"), response)) unmark(document);
+};
+
+/** sessionBack is clear for a page shown, which also forgets the news. */
 export const sessionBack = (document) => {
   liveMarks.delete(document);
   untouched.delete(document);
   renewing.delete(document);
-  unmark(document);
+  clear(document);
 };
 
 /**
@@ -112,13 +141,19 @@ const refreshOnce = async (document, view) => {
 
 /**
  * openSessionGone hears the guards' word for the page of document, whose
- * window is view, as it starts.
+ * window is view, as it starts. forget() drops the pages fetched ahead as the
+ * page takes another tag: each was rendered for the one before, so its own
+ * acts would be refused.
  */
-export const openSessionGone = (document, view) => {
+export const openSessionGone = (document, view, { forget = () => {} } = {}) => {
   if (!view) return;
   watch(document, acts, (event) => event.isTrusted === true && untouched.delete(document), { passive: true });
   // Shown again from the back-forward cache, the page learns anew.
-  const restored = (event) => event.persisted && unmark(document);
+  const restored = (event) => event.persisted && clear(document);
+  onVisitorAdopted(view, () => {
+    clear(document); // the page acts for the session's visitor again
+    forget();
+  });
   onSessionAnswer(view, (response, mayRefresh) => {
     if (sessionChanged(response)) unmark(document);
     const live = ofLive(response);
@@ -127,10 +162,14 @@ export const openSessionGone = (document, view) => {
     // shards alone: what a stream or a poll asks next may follow from it too.
     if (live && !mayRefresh) untouched.add(document);
     const word = sessionWord(response);
-    if (word === null) return;
+    if (word === null || (word === "changed" && visitorOutdated(response))) return;
     const root = get(document, "documentElement");
-    if (root !== null) setAttribute(root, "data-templstack-session", "gone");
+    if (root !== null) setAttribute(root, "data-templstack-session", word === "changed" ? word : "gone");
     listen(view, "pageshow", restored); // the same listener: added once
+    if (word === "changed") {
+      due.delete(document); // a refresh that waits was for the word before
+      return;
+    }
     // Gone, it is as good as the news: a later attempt only marks too.
     if (live && (!mayRefresh || renewing.has(document))) sessionTold(document);
     if (word === "gone refresh" && mayRefresh && !(live ? liveMarks : untouched).has(document)) refreshOnce(document, view);

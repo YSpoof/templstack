@@ -5,6 +5,7 @@
 import { setImmediate as settle } from "node:timers/promises";
 import { install } from "../navigate.js";
 import { runtimeUrl } from "../ownScript.js";
+import { visitorShown } from "../visitor.js";
 import { asPage, fakeFetch, h, makeDocument, testBuild } from "./fakeDom.mjs";
 
 export const origin = "https://site.test";
@@ -421,6 +422,7 @@ export const setup = async (t, { path = "/a", precommit = true, sourceElement = 
   if (build === null) doc.querySelector("script").removeAttribute("data-templstack-build");
   doc.defaultView = window;
   window.document = doc;
+  visitorShown(doc); // as the runtime's boot
   const { fetch, requests } = fakeFetch(asPage(answer ?? ((r) => [200, "text/html", pageText(new URL(r.url).pathname)])), { ignoreAbort });
   const originals = { fetch: globalThis.fetch, DOMParser: globalThis.DOMParser, warn: console.warn };
   globalThis.fetch = fetch;

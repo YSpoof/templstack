@@ -137,8 +137,8 @@ is not carried, whatever its `id`: the field of the next record has the same
 one. So on a page with a form beside a filter,
 bind the fields to `State`s the rules below keep.
 
-All this only in a page of the same visitor, or when the page left named none,
-as for a refresh (`docs/refresh.md`). Where the session changed meanwhile, in
+All this only in a page of the visitor the page on screen is of by now, or when
+it is still no one's, as for a refresh (`docs/refresh.md`). Where the session changed meanwhile, in
 another tab, and the answer is another visitor's page, it is as another page:
 it shows what the server renders for the address, the scroll kept, and nothing
 typed since, no dialog and no focus goes into it. Where typed text, or a

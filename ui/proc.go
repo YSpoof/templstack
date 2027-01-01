@@ -244,7 +244,8 @@ func lookupEntry(name string) *proc {
 func (p Proc0[R]) Pending() bool { return false }
 
 // Failed returns the error message of the last failed call, or the empty
-// string. The browser gives it its meaning; on the server it is always
+// string; "visitor changed" says that the page is of another visitor than
+// the one signed in (docs/visitorcheck.md). The browser gives it its meaning; on the server it is always
 // empty.
 func (p Proc0[R]) Failed() string { return "" }
 

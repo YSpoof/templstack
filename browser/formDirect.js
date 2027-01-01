@@ -8,6 +8,7 @@
 import { answerOf } from "./formExchange.js";
 import { keepaliveTake } from "./procedure.js";
 import { cappedLimit, limitTimer, noTimeLimit, timeLimit } from "./policy.js";
+import { reading } from "./stale.js";
 
 /**
  * directLimits are the runtime's limits of direct uploads; the tests
@@ -169,7 +170,7 @@ export const uploadDirect = async ({ entries, fields, url, hookLimit = timeLimit
     const timer = limitTimer({ signal: both, abort: () => timed.abort() }, lasting ? noTimeLimit : hookLimit);
     try {
       const response = await timer.bound(
-        ctx.fetch(hookUrl(word), {
+        (lasting ? reading(ctx.fetch) : ctx.fetch)(hookUrl(word), {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-Templstack-Request": "1" },
           body: JSON.stringify(body),

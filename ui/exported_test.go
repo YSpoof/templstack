@@ -129,6 +129,7 @@ var exported = []string{
 	"Refreshable",
 	"Refreshes",
 	"RegisterPages",
+	"RenewSession",
 	"Replace",
 	"Request",
 	"Resource0",

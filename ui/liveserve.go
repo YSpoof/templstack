@@ -130,6 +130,7 @@ func serveLive(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 	kept.listed, kept.w, kept.session = len(body.shards)+len(body.resources)+len(body.events), w, answerSession(r)
 	hub.open(conn, kept)
 	tellGone(rw.Header(), conn, gone)
+	markVisitor(rw, r, liveEndpoint, "")
 	// Registered before the first write, so a shutdown that begins right
 	// after it still ends the connection.
 	shutdown := shutdownOf(r)

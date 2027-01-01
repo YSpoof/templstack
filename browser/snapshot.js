@@ -326,7 +326,8 @@ const takeTraversal = (document, url) => {
  * (navigatePage.js). Its values are stored when the page is left in place
  * (store) or the document is hidden; a page shown by back or forward, in
  * place or as a document, gets them back; a reload drops them. visitor()
- * is the tag of the visitor the page on screen was rendered for.
+ * is the tag of the visitor the page on screen is of by now (visitor.js
+ * visitorNow).
  *
  * - key() is the entry's key, null for none; forget() names none, for a
  *   page a document load replaces; moved(url) gives the entry the address

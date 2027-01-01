@@ -171,8 +171,9 @@ follows (`examples/runtime_events`):
 - `templstack:error` when a request of the runtime failed and its `Failed()`
   was set to a non-empty text. `detail: { kind, name, status, reason }`:
   `kind` is `procedure`, `stream`, `shard`, `resource` or `form`; `reason` is the text
-  `Failed()` shows; `status` is the answer's HTTP status as a number once
-  its headers arrived, also when reading its body failed and `reason` is
+  `Failed()` shows (`visitor changed`, with the status 412, for an act of
+  another visitor's page, also one that was not sent: `docs/visitorcheck.md`); `status` is the answer's
+  HTTP status as a number once its headers arrived, also when reading its body failed and `reason` is
   `network`; it is 0 when no answer arrived (no connection, a `timeout`
   whatever arrived before it, `docs/timelimits.md`; a request
   refused in the browser as `too large`, fired when a shard first goes over

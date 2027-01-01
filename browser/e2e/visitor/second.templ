@@ -1,0 +1,14 @@
+package visitor
+
+import "github.com/yspoof/templstack/ui"
+
+// Second is the page for /second, which the link of Home fetches ahead.
+//
+//templstack:page
+templ Second() {
+	@ui.Head() {
+		<title>Second</title>
+	}
+	<h1>Second</h1>
+	@Rename()
+}

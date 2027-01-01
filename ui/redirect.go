@@ -206,7 +206,9 @@ func Replace(to string) { browserOnly("ui.Replace") }
 // (typed while signed out, then signed in): in another visitor's page, or
 // after a session started anew for the same person, only the scroll stays.
 // An application with a session cookie of its own calls SnapshotVisitor, or
-// its visitors are not told apart (docs/refresh.md). State that handlers set
+// its visitors are not told apart (docs/refresh.md). It is also the way out
+// of a page whose acts are refused, as another visitor signed in
+// (docs/visitorcheck.md). State that handlers set
 // is not kept. No history entry is added, the address and the scroll
 // position stay, the leave guard is not asked. A page that cannot be
 // shown in place loads as a document, after the leave guard asks.

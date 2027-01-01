@@ -442,7 +442,8 @@ chain does not include the chain of the form's directory, answered before any
 middleware of that page runs [`ui/formplace_test.go`:
 `TestFormNameBehindAnotherPage`]; (3) the declaration's chain, where a guard
 refuses (`ui.ErrorPage(w, r, 404)`, a 401, a redirect), for a form the page's
-chain, which includes it; (4) what depends on
+chain, which includes it; then an act of another visitor's page is refused (412,
+`docs/visitorcheck.md`); (4) what depends on
 the declaration: a form's own body type (415: multipart for a form with a
 file field, URL-encoded for another), the body's size and arguments (413,
 400), an upload hook's tokens (400), the function. The body is bounded before

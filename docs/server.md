@@ -74,8 +74,10 @@ call and the failure goes to the browser's console, without the panic message.
 way. `p.Failed()` is a short text for the most recent failed call (never the
 panic message): `status N` (a non-2xx answer, 400 and 413 included),
 `network` (no answer arrived), `timeout` (no answer within the call's time
-limit, 30 s by default: [timelimits.md](timelimits.md)) or `malformed response`
-(an answer that is not a procedure's result); it is cleared when a call
+limit, 30 s by default: [timelimits.md](timelimits.md)), `malformed response`
+(an answer that is not a procedure's result) or `visitor changed` (the page is of
+another visitor, and sends no call once it got the other's content:
+[visitorcheck.md](visitorcheck.md)); it is cleared when a call
 succeeds and stays visible while a retry is under way. On the server they are `false` and empty. A template reads
 them like state (`examples/procedures/app.templ`):
 
@@ -380,6 +382,7 @@ struct with a string and an `[]int`.
 | 404 | an unknown procedure name: `404 page not found`, the body `cx.Fail(404)` and a guard's `ui.ErrorPage(w, r, 404)` give too |
 | 405 | not `POST` |
 | 412 | the page that made the call is of another build than the server's; the page reloads once (`docs/deploying.md`) |
+| 412, with `X-Templstack-Session: changed` | the page that made the call was rendered for another visitor than the one signed in; the function does not run and the page stays; once the page got the other's content its calls fail the same way without a request (`docs/visitorcheck.md`) |
 | 413 | a body over 1 MiB |
 | 415 | not `application/json` |
 | 500 | the function panicked; no detail is sent, the stack goes to the server's log |
@@ -406,7 +409,7 @@ a visitor types and submits; a procedure for a button that does something.
 `*ui.Cx` is a `context.Context`, that of the call's request, so a procedure
 reads and sets cookies and the session with it: `ui.Cookie(cx, "theme")`,
 `ui.SetCookie(cx, "theme", "dark", 0)`, `ui.Session(cx)`,
-`ui.StartSession(cx, maxAge)`, `ui.EndSession(cx)`. The cookies go out with the
+`ui.StartSession(cx, maxAge)`, `ui.RenewSession(cx, maxAge)`, `ui.EndSession(cx)`. The cookies go out with the
 call's answer, its redirect answer too, and are dropped when it answers 500
 (`docs/sessions.md`).
 
@@ -477,7 +480,8 @@ Order: the site and the origin (403, the one answer to a request from
 elsewhere, before anything else), the method (405), `X-Templstack-Request`
 (403), the build (412) and the content type (415) come first, for any name, so
 the middleware never sees a forged request and a malformed request tells no
-name; then the name (404); then the middleware; then the body (413, 400) and
+name; then the name (404); then the middleware; then the page's visitor (412,
+`docs/visitorcheck.md`); then the body (413, 400) and
 the function, so a refusal decodes nothing (`docs/security.md`). `cx.Context()` and
 `cx.Request()` are those the middleware handed on, with the values it put there
 with `context.WithValue`. The middleware of a chain is built once, on its

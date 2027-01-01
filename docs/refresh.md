@@ -31,11 +31,18 @@ the scroll position stay, the leave guard is not asked, `templstack:leave` is
 not dispatched and no view transition runs; `templstack:navigate` fires with
 `refresh: true`.
 
-Something is kept only in a page of the same visitor, or when the page left
-named none (typed while signed out, then signed in): the visitor's tag
-(`data-templstack-visitor`, `docs/layouts.md`) decides. In another visitor's
+Something is kept only in a page of the same visitor, or when the page left is
+still no one's (typed while signed out, then signed in elsewhere): the visitor's
+tag decides. It is the one the page on screen sends now: the one it was rendered
+with (`data-templstack-visitor`, `docs/layouts.md`), until a sign-in that stays
+on the page or a renewal gives it another (`docs/visitorcheck.md`). So what A
+typed after signing in on a page rendered for no one is kept in A's page and
+never put into B's. In another visitor's
 page, the session changed in another tab or ended meanwhile, only the scroll
-is, so what one visitor typed is not put into another's form. The tag stands for
+is, so what one visitor typed is not put into another's form. A page whose
+session became another visitor's is refused what it asks to do and offers this
+refresh itself, and one that got the other's content is replaced whole, with
+nothing typed kept, whoever is signed in by then: `docs/visitorcheck.md`. The tag stands for
 a session or a name, not for a person, so mind three cases:
 
 - An application with a session cookie of its own that never calls
@@ -43,12 +50,15 @@ a session or a name, not for a person, so mind three cases:
   visitors apart, and everything is kept, also in another visitor's page: call
   `ui.SnapshotVisitor` (`docs/securitystorage.md`, "Snapshots").
 - With `ui.StartSession` the tag comes from the session, not the account. A new
-  session for the same person (a renewal, a change of privileges:
-  `docs/sessions.md`) changes it, so a refresh after that drops their typed
-  text, open dialog and focus. An application that renews names the visitor
-  with `ui.SnapshotVisitor` by a value that survives the renewal: a random one
-  made at sign-in and copied to the new session, never a user id. Development
-  mode reports once that this name replaces the session's: here that is meant.
+  session over another stands for another person (`docs/sessions.md`), so a
+  refresh after that drops the typed text, the open dialog and the focus. After
+  `ui.RenewSession`, for the same person, the page that asked keeps them; the
+  other open tabs drop them, and so does that page when the answer that renews
+  refreshes it too (`cx.RefreshPage`). An application that renews names
+  the visitor with `ui.SnapshotVisitor` by a value that survives the renewal: a
+  random one made at sign-in and copied to the new session, never a user id.
+  Development mode reports once that this name replaces the session's: here that
+  is meant.
 - A switch of tenant that keeps the session's id keeps everything: start a new
   session, or name the visitor per tenant.
 
@@ -92,7 +102,7 @@ that no longer has the option, keep the server's value.
 Not kept, the server's value shows instead:
 
 - anything but the scroll, in another visitor's page: also after a renewal of
-  the session that changes the tag, though the person is the same;
+  the session that the page was not told of, though the person is the same;
 - a control without an `id`, or without a binding;
 - a control the server rendered another value for: the server changed it on
   purpose;

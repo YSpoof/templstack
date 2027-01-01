@@ -48,8 +48,9 @@ hand, keeps nothing.
   document (another head or build, not a page, an HTTP redirect, a network
   failure), on a reload, or by a navigation superseded before its swap. A
   page restored from the back-forward cache is the whole old document anyway.
-  An element is also not carried into a page rendered for another visitor (a
-  sign-in or sign-out shown in place): that page shows its own element, which
+  An element is also not carried into a page rendered for another visitor than
+  the page left is of by now (a sign-in or sign-out shown in place), nor into the
+  first page after a sign-in that stayed on the page (`docs/visitorcheck.md`): that page shows its own element, which
   starts again.
 - An element kept inside a shard's content is kept when the shard is placed
   with `Component`. The server writes that content into its page, so a

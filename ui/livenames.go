@@ -27,7 +27,8 @@ const namesPath = livePath + "/names"
 // writes the names frame; 409: a connection unknown, ended, of another
 // session, or with an update under way, or checks that started or ended a
 // session, whose cookie the answer carries. Either carries what the guards
-// of refused live shards said of the session (tellGone).
+// of refused live shards said of the session (tellGone), or that the page is
+// of another visitor (markVisitor).
 func serveNames(rw http.ResponseWriter, r *http.Request, protection *http.CrossOriginProtection) {
 	rw.Header().Set("Cache-Control", "no-store")
 	if !checkPost(rw, r, protection, liveEndpoint, "") {
@@ -53,6 +54,7 @@ func serveNames(rw http.ResponseWriter, r *http.Request, protection *http.CrossO
 	// On the 409 of checks that ended the session too: the page's next
 	// request carries none, so its guard would no longer say refresh.
 	tellGone(rw.Header(), c, gone)
+	markVisitor(rw, r, liveEndpoint, "")
 	if answerSession(r) != c.session {
 		// A chain started or ended a session: the connection belongs to
 		// the one the request carried, so the page connects again, with

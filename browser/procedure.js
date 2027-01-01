@@ -14,7 +14,7 @@ import { runtimeState } from "./reactiveReads.js";
 import { callBody, envelopeOf, refreshesPage, refreshNames, releaseRides, ridersText, rideShards, settleRides } from "./shardRefresh.js";
 import { resourceStamp } from "./resource.js";
 import { dropUnobserved, readsText, refreshResources, releaseReads, resourceHeader, rideResources, takeLive } from "./resourceRides.js";
-import { askedBy, bindingBy, bindingCause, follows, notFollowed, refusalText, unled } from "./stale.js";
+import { askedBy, bindingBy, bindingCause, follows, notFollowed, reading, refusalText, unled } from "./stale.js";
 import { check, decodeTyped, encodeArgument } from "./wireValues.js";
 import { regionOwnerOf } from "./region.js";
 import { continued } from "./writer.js";
@@ -410,7 +410,7 @@ const sharedProcedure = (name, policy, restart, shards, resources, limit, ctx) =
         if (stop) throw stop;
         const answer = await (kind === "stream" && restart
           ? restarting({
-              attempt: (opened, causeNow) => send(ctx.fetch, body, turn.signal, halted, own, opened, causeNow),
+              attempt: (opened, causeNow) => send(reading(ctx.fetch), body, turn.signal, halted, own, opened, causeNow),
               unled: !follows(cause),
               halted,
               signal: AbortSignal.any([turn.signal, own]),

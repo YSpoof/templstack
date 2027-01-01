@@ -67,10 +67,11 @@ when all hold, checked after its code modules loaded and the head and build
 checks passed:
 
 - the destination announces the frame digest of the layouts on screen;
-- it was rendered for the visitor the page on screen was
-  (`data-templstack-visitor`, the visitor's tag): another visitor's page
-  replaces the body, so one visitor's layout state, handlers and connections
-  never reach another's page;
+- it was rendered for the visitor the page on screen is of now
+  (`data-templstack-visitor`, the visitor's tag, or the one a renewal gave the
+  page since: `docs/visitorcheck.md`): another visitor's page, and the first one
+  after a sign-in that stayed on the page, replaces the body, so one visitor's
+  layout state, handlers and connections never reach another's page;
 - both pages hold exactly one region whose two comments are siblings, the
   start first, where any content stays.
 
@@ -149,6 +150,11 @@ the middleware, is right only for an application with no accounts at all:
 it has no visitor data to keep apart, and its snapshots are kept per tab
 as before. In development mode a render with both a name and the
 framework's session is reported once.
+
+The same name decides whether an open page may still act, so give one same name
+on every chain of the tree. An application that renews its sessions, also with
+`ui.RenewSession`, gives a random value made at sign-in and kept across the
+renewal, or its other open tabs are refused after it (`docs/visitorcheck.md`).
 
 A layout that renders differently in any way (another nav item, a text read
 from the session, an `aria-current` it computed from the path, a signal's

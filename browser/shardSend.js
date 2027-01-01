@@ -16,7 +16,7 @@ import { digestHeader, shardDigest, unchanged, withDigest } from "./shardDigest.
 import { sameAsShown, shardSwap } from "./transition.js";
 import { watchPress } from "./press.js";
 import { holdShard } from "./shardHold.js";
-import { askedBy, bindingCause, follows, led, news, notFollowed, refusalText, unled } from "./stale.js";
+import { askedBy, bindingCause, follows, led, news, notFollowed, reading, refusalText, unled } from "./stale.js";
 import { requestLife } from "./optimistic.js";
 import { afterBindings } from "./reactive.js";
 import { post, redirectOf, shardLimitProblems } from "./procedure.js";
@@ -223,7 +223,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       // (reread); pending throughout, it fails only once that gives up.
       const attempt = () => {
         resting = null;
-        return post(withDigest(askedBy(fetch, by), sent), shardPath + encodeURIComponent(name), text, mine.signal).catch((error) => {
+        return post(withDigest(askedBy(reading(fetch), by), sent), shardPath + encodeURIComponent(name), text, mine.signal).catch((error) => {
           resting = mine;
           throw error;
         });

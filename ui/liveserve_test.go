@@ -483,3 +483,16 @@ func TestLiveServeSlowChainCounts(t *testing.T) {
 	// The slow connection ends before the count is put back.
 	waitFor(t, 5*time.Second, "the slow connection ended", func() bool { return liveConns() == liveMaxConns-1 })
 }
+
+// A live connection of another visitor's page is opened, its names kept as
+// their guards say, and marked.
+func TestLiveConnectVisitor(t *testing.T) {
+	server := liveServer(t)
+	testReadVisitor(t, http.StatusOK, func(edit func(r *http.Request)) (int, http.Header) {
+		c := connect(t, server, liveBody("uiLiveTest.public"), edit)
+		if line := c.next(t, 5*time.Second); !strings.HasPrefix(line, `["open",["uiLiveTest.public"],`) {
+			t.Errorf("open frame %s", line)
+		}
+		return c.res.StatusCode, c.res.Header
+	})
+}

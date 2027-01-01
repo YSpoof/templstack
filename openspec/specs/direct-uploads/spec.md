@@ -608,7 +608,9 @@ A hook of `begin`, `sign` or `complete` that is answered SHALL keep its
 outcome, however long it took within its limit: a 400 SHALL be the field error
 of its file as "Failed uploads" says; a 422 SHALL show the errors it carries
 (the `sign`'s the field error of its file) and abort the uploads begun; a 412
-SHALL fail the submission with `Failed()` `stale page`; any other status
+SHALL fail the submission with `Failed()` `stale page`, or `visitor changed` for
+the refusal of another visitor's page (capability `browser-runtime`, "A refused
+act fails as visitor changed"); any other status
 `status N`; a 2xx whose body is no JSON object, or lacks what the hook
 answers, `malformed response`, each as a failed submission with
 `templstack:error`. A redirect (a 3xx, such as an authentication proxy's to a
@@ -638,6 +640,10 @@ reads its answer.
 #### Scenario: A 400 and a 422 of begin
 - **WHEN** the `begin` is answered 400, and in another submission 422 with errors
 - **THEN** the first is the field's error and the second shows its errors, with the uploads begun aborted (`browser` `form.direct.test.mjs`: `a begin 400 is the field's error`, `a begin 422 shows its errors and aborts the uploads begun`, `a complete 422 shows its errors`)
+
+#### Scenario: A hook of another visitor's page
+- **WHEN** a hook is refused because the page is of another visitor
+- **THEN** `Failed()` is `visitor changed` (`browser/test/visitor.test.mjs`: `a refused upload hook fails as visitor changed, and nothing else happens`)
 
 ### Requirement: A form's direct uploads declare how long their hooks wait
 `ui.DirectUpload` SHALL take an optional `HookLimit time.Duration`: how long the
@@ -775,3 +781,19 @@ for that field, and the page SHALL render.
 #### Scenario: A panic in the function
 - **WHEN** the function panics while a page words `formsDirect`, whose input has two stored file fields
 - **THEN** `OnError` was told failures of kind `form` and name `formsDirect` with status 0, one for each field, and the member holds no entry for it (`ui` `TestUploadTextsPanicIsTheWordedForms`, `TestFormUploadTexts`)
+
+### Requirement: The hooks of another visitor's page
+The `begin`, `sign` and `complete` hooks of another visitor's page SHALL be
+refused as every act is (capability `sessions`, "An act of another visitor's
+page is refused"), before their body is read. The `abort` hook SHALL run, and
+its answer SHALL carry `X-Templstack-Session: changed`: it frees only an upload
+a token the server sealed names, which the page that began it holds, and
+refused it would stay in the store.
+
+#### Scenario: The hooks that write
+- **WHEN** `begin`, `sign` or `complete` is sent from another visitor's page, with a good body and with one that does not decode
+- **THEN** each is answered the 412 of the refusal and no hook runs (`ui` `TestDirectHookVisitor`)
+
+#### Scenario: Abort
+- **WHEN** `abort` is sent from another visitor's page
+- **THEN** it runs, is answered 204 and marked (`ui` `TestDirectHookVisitor`: `abort`)

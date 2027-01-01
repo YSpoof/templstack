@@ -266,7 +266,7 @@ Your job:
   and every failure answer the framework writes is `no-store`;
 - never let visitors supply `script` elements or their attributes;
 - keep sanitizing user HTML: the token stops forged markers, not scripts or other markup;
-- with a session cookie of your own, call `ui.SnapshotVisitor`, or a layout stays across a sign-out (`docs/layouts.md`, "The rule").
+- with a session cookie of your own, call `ui.SnapshotVisitor`, or a layout stays across a sign-out (`docs/layouts.md`, "The rule") and an old page acts for the next account (`docs/visitorcheck.md`).
 
 A page that announces no token binds nothing: the browser no longer reads the
 older marker form without a token [`browser/bind.js`: `markerBody`].
@@ -498,6 +498,26 @@ default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img
   builds (`sessionStorage`): neither a cache that keeps serving the old page
   nor a load balancer that alternates servers of two builds during a rolling
   deploy can make it reload in a loop; then its requests fail.
+
+## Requests of another visitor's page
+
+`docs/visitorcheck.md` [`ui/visitorcheck.go`, `browser/visitor.js`].
+
+- A procedure call, a form in place, an upload hook or a one-shot stream of a
+  page rendered for another visitor than the one signed in is answered 412,
+  after the middleware and before anything is decoded or run. A shard, a
+  resource, a restarting stream and the live connection are served with the
+  rights of who is signed in, and marked. A page that got another visitor's
+  content so sends no act at all, and the next page shown replaces it whole.
+- It guards visitors against their own old page and is no access control: a
+  request without the header is served.
+- Your job: guards, and the check of each record in the function, as before; with
+  a session cookie of your own, `ui.SnapshotVisitor` with one same name on every
+  chain; `ui.RenewSession` for the same person only, never for who signs in or for
+  an identity from elsewhere (a proxy's header) not compared with the session's: the
+  old page would act for the new person. `ui.StartSession` over a session is another
+  person's: end such a function with a redirect or `cx.RefreshPage`. A guard that
+  calls `ui.SessionGone` refuses the request, never hands it on.
 
 ## Service worker
 

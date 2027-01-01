@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import { hover } from "./navigateHistoryFake.mjs";
 import { layout } from "./navigateRegionFake.mjs";
 import { settle, setup, text, viewRegion } from "./navigateViewFake.mjs";
+import { visitorSent, visitorShown } from "../visitor.js";
 
 const prefetching = (r) => r.init.headers["X-Templstack-Prefetch"] === "1";
 const refusals = {
@@ -44,6 +45,18 @@ for (const [name, refusal] of Object.entries(refusals)) {
     assert.deepEqual([s.methods(), s.renders], [["POST /a", "GET /a", "GET /b"], ["server", "server"]]);
   });
 }
+
+test("a prefetch refused by a guard whose chain renewed the session gives the page its tag", async (t) => {
+  const [ann, renewed, bob] = ["1".repeat(16), "2".repeat(16), "4".repeat(16)];
+  for (const [from, want] of [[ann, renewed], [bob, ann]]) {
+    const headers = { "X-Templstack-Page": null, "X-Templstack-Visitor": renewed, "X-Templstack-Visitor-From": from };
+    const s = await setup(t, { post: () => [403, "text/plain", "no", "", headers] });
+    visitorShown(s.doc, ann);
+    s.doc.body.setAttribute("data-templstack-preload", "hover");
+    await hover(s.doc, "to/a");
+    assert.deepEqual([s.methods(), visitorSent(s.window)], [["POST /a"], want]);
+  }
+});
 
 test("the region gone while the view's module loads: nothing is fetched ahead, the click goes to the server in place", async (t) => {
   const original = console.error;

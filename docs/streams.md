@@ -33,6 +33,10 @@ its value does not make the layout be rendered again on every navigation
   the function given to `Each` throws (an error of the handler), or the answer
   is a 4xx other than 408 and 429 (the checks refused it; a failure, with
   `templstack:error`). The statements after `Each` of such a stream never run.
+- A page of another visitor than the one signed in is refused a stream without
+  `ui.Restart` (412), and does not ask for it once it got the other's content; one
+  with it is served and the page marked (`docs/visitorcheck.md`). So a restarting stream must not write by the ids of
+  its arguments.
 - Send a value at once. The answer's header leaves with the first frame,
   and until it arrives the page cannot tell an open stream from one still
   connecting: it keeps the busy mark and the last failure in `Failed()`

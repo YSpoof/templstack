@@ -261,7 +261,9 @@ one in raw HTML.
 
 A browser's runtime also sends `X-Templstack-Page`, the build of its page.
 The helpers but `ViewNavigate` never do: in one process the build is always
-the current one, so no request of theirs is answered 412. `ViewNavigate`
+the current one, so no request of theirs is answered 412. Nor do they send
+`X-Templstack-Visitor`, the visitor's tag of a page, so none is checked against
+it (`docs/visitorcheck.md`). `ViewNavigate`
 sends the build its page on screen announces (`docs/testingfeatures.md`, "Resources"), and with
 `NavigateFrom` its head digest in `X-Templstack-Head`, none for a page that
 announces none (`csr=false`), as the runtime does.
@@ -353,6 +355,12 @@ body, makes it a request to the client's origin (HTTPS to `localhost` for
 `New`), puts `c.Header` under `r`'s headers and adds the client's cookies
 unless `r` has a `Cookie` header. It adds no other header. `Do` and `Body`
 depend on the wire format.
+
+To test that an old page of another visitor is refused, take the tag from the
+page's `Body` (`data-templstack-visitor="TAG"`), sign in as another visitor with
+the same client, and send the call with `X-Templstack-Visitor: TAG`: 412, with
+`X-Templstack-Session: changed` (`TestPageOfAnotherVisitor`,
+`examples/own_session/own_session_test.go`).
 
 ## Forged requests
 

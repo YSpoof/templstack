@@ -428,7 +428,8 @@ func (f Form[T]) ErrorFor(path string) templ.Attributes {
 func (f Form[T]) Pending() bool { return false }
 
 // Failed returns the reason the last submission in place failed (status
-// 500, network, timeout), or "". The browser gives it its meaning; on the
+// 500, network, timeout, visitor changed for a page of another visitor than
+// the one signed in), or "". The browser gives it its meaning; on the
 // server it is always empty.
 func (f Form[T]) Failed() string { return "" }
 

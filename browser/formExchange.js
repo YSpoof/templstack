@@ -6,7 +6,7 @@
 import { envelopeOf, refreshesPage, refreshNames } from "./shardRefresh.js";
 import { resourceHeader, takeLive } from "./resourceRides.js";
 import { mediaType } from "./shardRequest.js";
-import { staleAnswer, staleText } from "./stale.js";
+import { refusalText } from "./stale.js";
 import { parseOutcome } from "./signalTable.js";
 import { formLimits, isErrorKey } from "./formMarker.js";
 
@@ -154,8 +154,6 @@ export const answerOf = async (response) => {
     }
     throw short("malformed response");
   }
-  // A page of another build the visitor kept (add-build-check).
-  if (staleAnswer(response)) throw short(staleText);
-  if (!response.ok) throw short(`status ${response.status}`);
+  if (!response.ok) throw short(refusalText(response));
   throw short("malformed response");
 };

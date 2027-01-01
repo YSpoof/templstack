@@ -218,3 +218,11 @@ func TestResourceEndpointDeadline(t *testing.T) {
 	}
 	wantFailures(t, "a late panic", failures(), Failure{Kind: "resource", Name: "uiResourceTest.how", Status: 503})
 }
+
+// A resource of another visitor's page is read and marked.
+func TestResourceVisitor(t *testing.T) {
+	testReadVisitor(t, http.StatusOK, func(edit func(r *http.Request)) (int, http.Header) {
+		rw := postRuntime(Assets(), resourcePath+"uiVisitorTest.resource", `[["1"]]`, edit)
+		return rw.Code, rw.Result().Header
+	})
+}

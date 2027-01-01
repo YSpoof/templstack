@@ -392,3 +392,10 @@ func TestCallBehindProxy(t *testing.T) {
 		t.Error("TrustOrigin accepted a malformed origin")
 	}
 }
+
+// A call of another visitor's page is refused before its body is decoded.
+func TestCallVisitor(t *testing.T) {
+	testActVisitor(t, `["1"]`, `[`, countRuns, func(body string, edit func(r *http.Request)) *httptest.ResponseRecorder {
+		return postCallTo(Assets(), "uiVisitorTest.proc", body, edit)
+	})
+}

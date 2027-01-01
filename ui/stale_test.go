@@ -48,6 +48,8 @@ func TestStaleSharedAnswer(t *testing.T) {
 		Attributes   []string     `json:"attributes"`
 		Failures     []failureRow `json:"failures"`
 		Stale        failureRow   `json:"stale"`
+		// Checked by TestVisitorSharedAnswer.
+		Visitor failureRow `json:"visitor"`
 		// Read by the runtime's tests only.
 		TransitionTypes []string `json:"transitionTypes"`
 	}

@@ -73,9 +73,10 @@ const scan = (find, body, report, verified) => {
  * for carryKept. The page on screen's marks count when they were verified
  * as it was bound; the destination's when they carry nextToken. With
  * region, { live, coming }, the page regions of both (region.js), only the
- * elements of the regions count: the layouts stay as they are.
+ * elements of the regions count: the layouts stay as they are. copied() is
+ * called for each element of the list form: what it took is in no pair.
  */
-export const keptAcross = (document, next, nextToken, report, region = null) => {
+export const keptAcross = (document, next, nextToken, report, region = null, copied = () => {}) => {
   const shown = get(document, "body");
   const coming = get(next, "body");
   for (const doc of [document, next]) {
@@ -84,7 +85,7 @@ export const keptAcross = (document, next, nextToken, report, region = null) => 
     }
   }
   if (shown === null || coming === null) return [];
-  return pairKept(keptOn(document, region?.live ?? null, report), keptIn(coming, region?.coming ?? null, nextToken, report), next, report);
+  return pairKept(keptOn(document, region?.live ?? null, report), keptIn(coming, region?.coming ?? null, nextToken, report), next, report, copied);
 };
 
 /**
@@ -109,9 +110,10 @@ const keptIn = (body, range, token, report) => scan(elementsIn(body, range), bod
  * of there (keptIn) whose key an element of here (keptOn) has, it copies
  * the kept attributes of the list form, or, for the whole form on both
  * sides, puts a placeholder comment of doc, the destination's document, in
- * the destination element's place. It returns those pairs, for carryKept.
+ * the destination element's place. It returns those pairs, for carryKept;
+ * copied() is called for each of the list form.
  */
-const pairKept = (here, there, doc, report) => {
+const pairKept = (here, there, doc, report, copied = () => {}) => {
   const pairs = [];
   for (const [key, element] of there) {
     // The page on screen's element must be a verified kept element too, in
@@ -124,6 +126,7 @@ const pairKept = (here, there, doc, report) => {
     }
     if (!keepsWhole(element)) {
       copyKept(old, element, keptNames(element, (name) => report("ignoredName", `data-templstack-keep lists ${name}, which it does not keep; it keeps class, hidden, open, aria-* and data-*`)));
+      copied();
       continue;
     }
     if (!keepsWhole(old)) continue; // a list on the page left

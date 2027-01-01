@@ -5,7 +5,9 @@ import "github.com/yspoof/templstack/ui"
 // Layout is the document of every page. The runtime writes
 // data-templstack-session="gone" on the html element when a guard says that
 // the visitor's session is gone: the styles then show .gone and dim the
-// inbox, until a page is shown or the visitor has a session again.
+// inbox, until a page is shown or the visitor has a session again. It writes
+// "changed" when the session is another visitor's than the one the page was
+// rendered for (Visitor names it): the styles then show .changed.
 //
 //templstack:layout
 templ Layout() {
@@ -19,6 +21,8 @@ templ Layout() {
 				.gone { display: none; }
 				html[data-templstack-session="gone"] .gone { display: block; }
 				html[data-templstack-session="gone"] .inbox { opacity: 0.4; }
+				.changed { display: none; }
+				html[data-templstack-session="changed"] .changed { display: block; }
 			</style>
 			@ui.Scripts()
 		</head>

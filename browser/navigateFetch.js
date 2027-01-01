@@ -6,6 +6,7 @@ import { readHead } from "./ownScript.js";
 import { regionOf } from "./region.js";
 import { resourceStamp } from "./resource.js";
 import { serverAnswered } from "./stale.js";
+import { visitorRenewed } from "./visitor.js";
 import { get } from "./dom.js";
 
 /**
@@ -97,6 +98,7 @@ export const createFetch = (document, build) => {
     const final = new URL(response.url || url);
     const page = response.headers.get("X-Templstack-Page");
     const redirect = response.headers.get(redirectHeader);
+    visitorRenewed(window, response); // whatever it is: a declined prefetch names no build
     if (build !== null && page === build) serverAnswered(window, response, true, false, false, priority === null ? "page" : "ahead");
     if (priority !== null && response.status === 204 && redirect === null) {
       throw Object.assign(new Error(`${url.href} is not fetched ahead`), { declined: true });

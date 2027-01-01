@@ -2374,9 +2374,13 @@ its own rules: it carries fields by `id`, finds the focus by `id` alone and wait
 for nothing that the render after a write waits for.
 
 A page takes what was entered on the page it replaces by the rule of a refresh
-(capability `client-navigation`, "What a refresh keeps"): both of the same
-visitor tag, or the page replaced naming no visitor; `?` is a visitor of its
-own, and a page whose tag cannot be read takes nothing. Everything above is for
+(capability `client-navigation`, "What a refresh keeps"): the arriving page of
+the visitor tag the page replaced is of by now, or the page replaced still no
+one's; `?` is a visitor of its
+own, and a page whose tag cannot be read takes nothing. From a page that holds
+another visitor's content (capability `browser-runtime`, "A page with another
+visitor's content sends no act") no page takes anything: it counts as another
+visitor's. Everything above is for
 such a page. A render into any other page, another visitor's, SHALL keep the
 address, which holds the written key, and the scroll position alone, and SHALL
 show what the server renders for the address, with stored values as the storage
@@ -2488,6 +2492,10 @@ on screen; a visitor's move SHALL show the page and discard it.
 #### Scenario: A move written as the page is shown
 - **WHEN** a key is set as the answer of typed text is parsed, the answer being of the same visitor, or of another
 - **THEN** for the same visitor the move is made, and for another it is dropped with the page it was written on (`browser/test/urlState.renderWriteVisitor.test.mjs`: `history: a move written as a page of alice is shown is made`, `history: a move written as a page of bob is shown is dropped`, and `api: ...`)
+
+#### Scenario: The visitor the page is of by now
+- **WHEN** typed text renders a page that took a tag from an answer: one of no one, now alice's, into alice's or bob's page, or alice's with a renewed session into hers
+- **THEN** only a page of the tag it sends by then takes it (`browser/test/urlState.renderWriteVisitor.test.mjs`: `history: typed text, from a page of null, by now of alice, to one of alice: what ran ahead, is open and focused stays`, `history: typed text, from a page of null, by now of alice, to one of bob: what ran ahead, is open and focused goes`, `history: typed text, from a page of alice, by now of alice2, to one of alice2: what ran ahead, is open and focused stays`, and `api: ...`)
 
 ### Requirement: A render waits for what is under way in the part it replaces
 A render after a write SHALL wait, without a limit of its own, while the part of

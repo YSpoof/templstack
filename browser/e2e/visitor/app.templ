@@ -1,0 +1,102 @@
+package visitor
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Layout is the document of every page, with a part of its own that says who
+// is signed in: a navigation between two pages of one visitor keeps it.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<header>
+				<span id="badge">
+					@badge.Component()
+				</span>
+				<button id="ask" { on.Click(func() { badge.Refresh() })... }>Who is it?</button>
+			</header>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home is the page for /: a button and a form that write to client 5, whom
+// the live and the polling shard say is signed in, and what changes the
+// session.
+//
+//templstack:page
+templ Home() {
+	{{ name := State(ctx, "") }}
+	{{ isRenewed := State(ctx, "") }}
+	{{ became := State(ctx, "") }}
+	@ui.Head() {
+		<title>Client</title>
+	}
+	<p id="who">
+		@who.Component()
+	</p>
+	<p id="polled">
+		@polled.Component()
+	</p>
+	@Rename()
+	<form id="save" { save.Attrs()... }>
+		<input type="hidden" name="ID" value={ strconv.Itoa(clientID) }/>
+		<input id="name" type="text" name="Name" { Bind(name)... }/>
+		<button id="saveButton">Save</button>
+		<span id="saveFailed">{ save.Failed() }</span>
+	</form>
+	<p>
+		<button id="renew" { on.Click(func() { isRenewed.Set(renew.Call()) })... }>Renew</button>
+		<span id="renewed">{ isRenewed.Get() }</span>
+		<button id="become" { on.Click(func() { became.Set(become.Call("bob")) })... }>Become bob</button>
+		<span id="became">{ became.Get() }</span>
+		<button id="signOut" { on.Click(func() { signOut.Call() })... }>Sign out</button>
+		<button id="refresh" { on.Click(func() { ui.RefreshPage() })... }>Refresh</button>
+	</p>
+	<form { signIn.Attrs()... }>
+		<button id="ann" name="Account" value="ann">Sign in as ann</button>
+		<button id="bob" name="Account" value="bob">Sign in as bob</button>
+	</form>
+	<form { signInHere.Attrs()... }>
+		<button id="annHere" name="Account" value="ann">Sign in as ann and stay</button>
+	</form>
+	<p><a id="toSecond" href="/second" data-templstack-preload="hover">Second</a></p>
+}
+
+// Rename is the button that writes to client 5.
+templ Rename() {
+	{{ renamed := State(ctx, "") }}
+	<p>
+		<button id="rename" { on.Click(func() { renamed.Set(rename.Call(clientID)) })... }>Rename</button>
+		<span id="renamed">{ renamed.Get() }</span>
+		<span id="renameFailed">{ rename.Failed() }</span>
+	</p>
+}
+
+// Badge is the content of the layout's shard.
+templ Badge() {
+	{ accountOf(ctx) }
+}
+
+// Who is the live shard's content.
+templ Who() {
+	{ accountOf(ctx) }
+}
+
+// Polled is the polling shard's content.
+templ Polled() {
+	{ accountOf(ctx) }
+}

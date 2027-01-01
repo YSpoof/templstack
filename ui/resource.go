@@ -68,7 +68,7 @@ type Resource3[A, B, C, T Value] struct {
 // page shows, never a record with fields the visitor must not see.
 //
 // fn only reads: cx.Emit, cx.Refresh, cx.RefreshPage, cx.Stay,
-// ui.SetCookie, ui.Flash, ui.Flashed, ui.StartSession, ui.EndSession and
+// ui.SetCookie, ui.Flash, ui.Flashed, ui.StartSession, ui.RenewSession, ui.EndSession and
 // ui.SnapshotVisitor panic in it, naming the resource. A returned error is a failure, logged, with status
 // 500; cx.Fail chooses a status, and cx.Redirect a redirect, as in a
 // procedure. cx.Request is the page's request when a render reads the

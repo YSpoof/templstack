@@ -30,6 +30,7 @@ import { joinLive, renewLive } from "./live.js";
 import { bindingBy, led, reloadForGone, staleFetch } from "./stale.js";
 import { openSessionGone, sessionBack } from "./sessionGone.js";
 import { openSessionNews } from "./sessionNews.js";
+import { visitorShown } from "./visitor.js";
 import { uploadFetch } from "./upload.js";
 import { createOwner } from "./reactive.js";
 import { bind, holdScoped, own, redeclaration } from "./wire.js";
@@ -479,12 +480,13 @@ export const boot = async (document, load = loader(document)) => {
   // runtime of a deploy that upgraded the framework (reloadForGone), once.
   const view = get(document, "defaultView");
   // Navigation's fetched pages are forgotten when a procedure call or a
-  // shard request is sent and again when it is answered, and at another
-  // tab's news of a session change: it may change what the server renders
-  // (a login, a logout).
+  // shard request is sent and again when it is answered, at another tab's
+  // news of a session change, and when the page takes another tag (visitor.js):
+  // it may change what the server renders (a login, a logout).
   let forget = () => {};
   openSessionNews(document, view, { renew: () => renewLive(document), forget: () => forget() });
-  openSessionGone(document, view);
+  openSessionGone(document, view, { forget: () => forget() });
+  visitorShown(document);
   const reload = async () => reloadPage() ?? (view.location.reload(), true);
   // The page list loads alongside; navigation waits for it on its own and
   // reports a failure.

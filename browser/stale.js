@@ -5,8 +5,11 @@
 
 import { get, listen, ownerDocument, unlisten } from "./dom.js";
 import { documentLoadPending } from "./documentLoad.js";
+import { visitorAnswered, visitorHeader, visitorMixed, visitorSent } from "./visitor.js";
 
 const pageHeader = "X-Templstack-Page";
+const sessionHeader = "X-Templstack-Session";
+const sessionWords = ["gone", "gone refresh", "changed"];
 
 /**
  * staleText is what x.Failed() shows for a request of a stale page the
@@ -15,17 +18,37 @@ const pageHeader = "X-Templstack-Page";
 export const staleText = "stale page";
 
 /**
+ * visitorText is what x.Failed() shows for an act the server refused because
+ * the page was rendered for another visitor than the session's
+ * (browser/testdata/protocol.json, visitor.failed).
+ */
+export const visitorText = "visitor changed";
+
+/**
+ * otherVisitor reports the server's refusal of an act of another visitor's
+ * page: 412 with the word "changed". Where a guard that handed the act on said
+ * "gone", that word is the answer's, and nothing tells the refusal from a 412
+ * the application chose: it fails with its status, and the page does what the
+ * guard asked (sessionGone.js).
+ */
+const otherVisitor = (response) => response.status === 412 && response.headers.get(sessionHeader) === "changed";
+
+/**
  * staleAnswer reports the server's answer to a request of another build:
  * 412 naming the server's build. A 412 an application chose (cx.Fail)
- * names none.
+ * names none, and the refusal of another visitor's page is none.
  */
-export const staleAnswer = (response) => response.status === 412 && response.headers.get(pageHeader) !== null;
+export const staleAnswer = (response) => response.status === 412 && response.headers.get(pageHeader) !== null && !otherVisitor(response);
 
 /**
  * refusalText is what x.Failed() shows for an answer that is not a
- * success: staleText for a stale page's, else "status N".
+ * success: staleText for a stale page's, visitorText for another visitor's,
+ * else "status N".
  */
-export const refusalText = (response) => (staleAnswer(response) ? staleText : `status ${response.status}`);
+export const refusalText = (response) => {
+  if (staleAnswer(response)) return staleText;
+  return otherVisitor(response) ? visitorText : `status ${response.status}`;
+};
 
 /**
  * reloadWindow is how long a reload counts for a loop stop (staleStop,
@@ -230,14 +253,34 @@ export const ofLive = (response) => response.url?.endsWith(livePath) === true;
 export const sessionChanged = (response) => response?.headers.get("X-Templstack-Live") === "reconnect" && !ofLive(response);
 
 /**
- * sessionWord returns what a guard said of the session in response
- * (ui.SessionGone): "gone", "gone refresh" when the page is to fetch itself
- * again, or null; an answer of 500 or more knows nothing of the session.
+ * sessionWord returns what response says of the session: a guard's "gone"
+ * (ui.SessionGone), or "gone refresh" when the page is to fetch itself again;
+ * the framework's "changed" when it is another visitor's than the one the
+ * request names (visitor.js); or null. An answer of 500 or more knows nothing
+ * of the session.
  */
 export const sessionWord = (response) => {
-  const word = response?.status < 500 ? response.headers.get("X-Templstack-Session") : null;
-  return word === "gone" || word === "gone refresh" ? word : null;
+  const word = response?.status < 500 ? response.headers.get(sessionHeader) : null;
+  return sessionWords.includes(word) ? word : null;
 };
+
+/**
+ * bringsOther reports whether response, the answer to a request of a part,
+ * brought another visitor's content: a read says so. Not a refused act, which
+ * brings nothing, nor the live connection's answer, whose frames do
+ * (sessionGone.js otherFrame).
+ */
+const bringsOther = (response) => response.ok && !ofLive(response) && sessionWord(response) === "changed";
+
+/**
+ * reading returns fetch marking its requests as reads, member reads of their
+ * init: a shard's, a resource's, the live connection's own, a restarting
+ * stream's, the abort of uploads begun. The server serves those of another
+ * visitor's page, and marks the answer. Any other request is an act, one
+ * nobody marked too: staleFetch sends none for a page with another visitor's
+ * content. The fetch of a page does not go through staleFetch.
+ */
+export const reading = (fetch) => (url, init) => fetch(url, { ...init, reads: true });
 
 /**
  * The causes of a request, two bits: 1, its redirect is not followed
@@ -349,17 +392,26 @@ export const serverAnswered = (view, response = null, ok = true, byNews = false,
 
 /**
  * staleFetch wraps fetch for the runtime's requests of a page of build
- * (null: none announced, nothing added): such a request carries the build.
+ * (null: none announced, nothing added): such a request carries the build,
+ * and the tag of the visitor the page acts for (visitor.js).
  * Its 412 answer naming another build reloads the page through reload(),
  * which resolves to false when the visitor kept the page at a leave guard's
  * question; the request then never settles, so the code waiting on it does
  * not go on and no failure shows before the page goes. A kept stale page is
  * asked once: its requests then fail, as staleText. view is the page's
  * window; each answer tells its listener (onServerAnswer).
+ * An act (what reading did not mark) of a page with another visitor's
+ * content is not sent: its answer is the server's refusal, made here. The
+ * server cannot tell: an application's name for its visitor is the same after
+ * a renewal.
  */
 export const staleFetch = (fetch, build, view, reload) => async (url, init = {}) => {
   if (build === null || view === null || init.headers?.["X-Templstack-Request"] !== "1") return fetch(url, init);
-  const response = await fetch(url, { ...init, headers: { ...init.headers, [pageHeader]: build } });
+  if (!init.reads && visitorMixed(view)) return new Response(null, { status: 412, headers: { [sessionHeader]: "changed" } });
+  const visitor = visitorSent(view);
+  const headers = { ...init.headers, [pageHeader]: build, ...(visitor === null ? {} : { [visitorHeader]: visitor }) };
+  const response = await fetch(url, { ...init, headers });
+  visitorAnswered(view, visitor, response, { content: bringsOther(response), moved: sessionChanged(response) });
   serverAnswered(view, response, response.ok, init.byNews, init.unled, "part");
   if (!staleAnswer(response)) return response;
   const current = response.headers.get(pageHeader);

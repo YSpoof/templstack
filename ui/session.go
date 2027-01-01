@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"sync"
 	"time"
 
 	"github.com/yspoof/templstack/internal/render"
@@ -35,20 +36,91 @@ var tokenEncoding = base64.RawURLEncoding.Strict()
 // session's data and expiry. It never keeps a token the request carried,
 // so a token an attacker planted signs no one in. A session the request had
 // stays in the application's store: delete it, by the id Session returned
-// before the call, on a sign-in. Starting again renews the expiry. Over
-// plain HTTP behind PlainHTTP the digest is of the token marked plain, so
-// the id is not the secure form's. ctx is as for Cookie. A negative maxAge
-// panics, and so does a call in a resource's function, which only reads.
+// before the call, on a sign-in. Over plain HTTP behind PlainHTTP the digest
+// is of the token marked plain, so the id is not the secure form's. ctx is as
+// for Cookie. A negative maxAge panics, and so does a call in a resource's
+// function, which only reads.
+//
+// Over a session the request carried it counts as another person's sign-in:
+// an act of a page of the old session is refused from then on (412), until the
+// page is refreshed or left, this one's too. So a function that signs someone
+// in on a page of another ends with Cx.Redirect or Cx.RefreshPage. For the same
+// person, a renewal or a change of privileges, call RenewSession. A middleware
+// that starts one over another session has the act it ran for refused as well.
 func StartSession(ctx context.Context, maxAge time.Duration) string {
-	rec := writeRecord(ctx, "ui.StartSession")
+	return startSession(ctx, "ui.StartSession", maxAge)
+}
+
+// RenewSession is StartSession for the person whose session the request
+// carried: a new id and a new expiry, for a sliding expiry or at a change of
+// privileges. It is the application's word that the person is the same: the
+// page that sent the request goes on with the new session, where StartSession
+// has its acts refused. Never call it for who signs in or switches tenant, or
+// for an identity that came from elsewhere, as a proxy's header, without
+// comparing it with the session's: the old page would act for the new person
+// (docs/visitorcheck.md). Call it only when Session gives an id, one the
+// application's store knows:
+//
+//	old := ui.Session(ctx)
+//	if data, ok := store.Get(old); ok && data.Renew() {
+//		store.Put(ui.RenewSession(ctx, 12*time.Hour), data)
+//		store.Expire(old, time.Minute)
+//	}
+//
+// Copy the data to the new id and let the old one live a little longer, rather
+// than move it: the browser may have sent other requests with the old cookie,
+// which would find no one signed in.
+//
+// The browser's other open tabs are not told: their acts are refused until
+// they are refreshed, unless the application names the visitor (SnapshotVisitor).
+//
+// It panics when Session gives "": the request carried no session, or ended it,
+// and none was started since. There is none to renew then: call StartSession. A
+// session StartSession started in the same request, as by a middleware on a
+// first visit, it replaces as StartSession would: that stays a sign-in, no
+// renewal. The rest is as for StartSession.
+func RenewSession(ctx context.Context, maxAge time.Duration) string {
+	rec := writeRecord(ctx, "ui.RenewSession")
+	old := currentSession(rec)
+	if old == "" {
+		panic("ui.RenewSession: the request has no session to renew; start one with ui.StartSession")
+	}
+	same := old == incomingSession(rec) || renewals(rec).has(old)
+	id := startSession(ctx, "ui.RenewSession", maxAge)
+	if same {
+		renewals(rec).ids.Store(id, true)
+	}
+	return id
+}
+
+// renewed holds the ids RenewSession gave in a request to the session it
+// carried or to one of them: sessions of the person the request arrived with.
+type renewed struct{ ids sync.Map }
+
+// renewedKey keys the renewed of a request's record (Once).
+type renewedKey struct{}
+
+func renewals(rec *render.Request) *renewed {
+	v, _ := rec.Once(renewedKey{}, func() any { return new(renewed) })
+	return v.(*renewed)
+}
+
+func (r *renewed) has(id string) bool {
+	_, ok := r.ids.Load(id)
+	return ok
+}
+
+// startSession is StartSession for the call named caller.
+func startSession(ctx context.Context, caller string, maxAge time.Duration) string {
+	rec := writeRecord(ctx, caller)
 	if maxAge < 0 {
-		panic("ui.StartSession: maxAge is negative; end a session with ui.EndSession")
+		panic(caller + ": maxAge is negative; end a session with ui.EndSession")
 	}
 	rec.ReadSession()
 	b := make([]byte, tokenBytes)
 	_, _ = rand.Read(b) // never fails
 	token := tokenEncoding.EncodeToString(b)
-	setCookie(rec, "ui.StartSession", wireName(rec.PlainCookies(), sessionCookie), token, maxAge)
+	setCookie(rec, caller, wireName(rec.PlainCookies(), sessionCookie), token, maxAge)
 	id := sessionID(rec.PlainCookies(), token)
 	if c, ok := ctx.Value(checkedConnKey{}).(*liveConn); ok {
 		hub.started(c, id)

@@ -18,8 +18,9 @@ element `data-templstack-visitor`, a tag of its visitor: the first 16
 hexadecimal digits of the SHA-256 of a fixed prefix and the session's id
 (itself the SHA-256 of the session's token), absent without a session. It is
 not a secret and neither the token nor the id can be derived from it; it
-changes with `StartSession` and `EndSession`. Each record carries the tag of
-the page that stored it and is restored only into a page of the same tag; a
+changes with `StartSession`, `RenewSession` and `EndSession`. Each record carries the tag of
+the visitor the page that stored it was of by then (a sign-in that stays, or a
+renewal, changes it: `docs/visitorcheck.md`) and is restored only into a page of the same tag; a
 page of another tag, shown in place or loaded as a document, drops every
 record at once, so a draft typed before a sign-out never reaches the next
 visitor of the tab. The tag does not mark the session read: a page answers
@@ -57,6 +58,12 @@ ended only in the store (it expired, "sign out everywhere") leaves the cookie
 and so the tag as they were. A guard that finds the session's id unknown calls
 `ui.EndSession(ctx)`, which deletes the cookie and changes the tag, or
 `ui.SnapshotVisitor(ctx, "")` for a cookie of the application's own.
+
+The tag also decides whether a page may still act: a procedure, a form in place
+or an upload of a page whose tag is not the signed-in visitor's is refused
+(`docs/visitorcheck.md`). An application that renews its sessions therefore gives
+`ui.SnapshotVisitor` a random value made at sign-in and kept across the renewal,
+not the session's id.
 
 Never bind a password field to a snapshot: the generator does not refuse it,
 and the value would sit in the tab's storage.

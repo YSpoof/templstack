@@ -6,7 +6,7 @@
 // is navigatePending.js's. The drivers (navigateApi.js, navigateHistory.js)
 // decide when this runs and keep the history.
 
-import { readBuild, readDev, readFlashed, readFrame, readHead, readToken, readVisitor } from "./ownScript.js";
+import { readBuild, readDev, readFlashed, readFrame, readHead, readToken } from "./ownScript.js";
 import { parseReady } from "./parsePage.js";
 import { markLinks, samePath, showing } from "./current.js";
 import { addressForms } from "./formMarker.js";
@@ -16,6 +16,7 @@ import { between } from "./rerender.js";
 import { navigateWith } from "./expr.js";
 import { createPrefetch } from "./prefetch.js";
 import { adoptVisitor, createEntry, markTraversal } from "./snapshot.js";
+import { visitorNow, visitorShown, visitorStays } from "./visitor.js";
 import { applyUrl, behind, dropWrites, firstAddress, flushWrites, noteLive, restoreLive, setAddressWriter, stateKeys } from "./urlState.js";
 import { entryAddress, onlyUrlState, withoutUrlState } from "./urlQuery.js";
 import { holdKept, keepReport, keptAcross, leaveKept } from "./keepPage.js";
@@ -177,7 +178,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
         if (build === null || !namesViews(pages, named)) return;
         // pages.js, loaded already: whether the tree's addresses end in a slash.
         const [{ createViews }, { slash, csr }] = await Promise.all([import("./navigateView.js"), importView("pages.js")]);
-        const shown = () => ({ frame: shownFrame, visitor: shownVisitor, head: shownHead });
+        const shown = () => ({ frame: stays(visitorNow(window)) ? shownFrame : null, visitor: visitorNow(window), head: shownHead }); // no frame: the whole page is the answer
         views = createViews(document, { list: pages, views: named, slash: slash === true, csr, build, shown, pageStamp, readAnswer, regionSwap, importView, dev });
       })
       .catch((error) => console.error("templstack: navigations render no page in the browser", error));
@@ -200,7 +201,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * regionSwap returns the page regions of the page on screen and of next,
    * { live, coming, stamp, visitor }, when next is shown by replacing the
    * region alone: it announces the frame digest of the layouts on screen,
-   * it was rendered for the visitor the page on screen was (the layouts'
+   * it was rendered for the visitor the page on screen is of (the layouts'
    * state, handlers and connections are that visitor's; visitor is its
    * tag), and both pages have one well-formed region. Otherwise null: the
    * body is swapped. stamp is the resource stamp of the page's fetch, which
@@ -208,8 +209,8 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    */
   const regionSwap = ({ next, token, frame, visitor = null }, stamp) => {
     const region = regionOf(document);
-    if (dev && region !== null && frame !== null && frame !== shownFrame && visitor === shownVisitor) frameParts.then((parts) => parts?.explain(next));
-    if (region === null || frame === null || frame !== shownFrame || visitor !== shownVisitor) return null;
+    if (dev && region !== null && frame !== null && frame !== shownFrame && stays(visitor)) frameParts.then((parts) => parts?.explain(next));
+    if (region === null || frame === null || frame !== shownFrame || !stays(visitor)) return null;
     const coming = pageRegion(next, token);
     return coming === null ? null : { live: { start: region.start, end: region.end }, coming, stamp, visitor };
   };
@@ -304,8 +305,9 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     regionScroll.leave(entry.key(), shownFrame, region !== null); // also by a body swap: a later traversal into it may be a page swap
     const report = keepReport(dev);
     // A kept element is the visitor's: a page of another visitor shows its own.
-    const pairs = visitor === shownVisitor ? keptAcross(document, next, token, report, region) : [];
-    const keeps = (refresh || asked !== null) && keepsFor(shownVisitor, visitor);
+    let copied = false; // an attribute kept
+    const pairs = stays(visitor) ? keptAcross(document, next, token, report, region, () => (copied = true)) : [];
+    const keeps = (refresh || asked !== null) && keepsFor(window, visitor);
     // Read before the swap, which moves shownAddress: not location, which
     // the Navigation API and a traversal move before the page is shown.
     const same = samePath(address, shownAddress);
@@ -314,8 +316,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
       enter();
       if (!keeps) rendering.left();
       // A page of another visitor drops the records of the last one.
-      shownVisitor = visitor;
-      adoptVisitor(document, visitor);
+      if (!stays(visitor)) adoptVisitor(document, visitor);
       // The old links are gone; a pending trigger must not keep one alive.
       resetPrefetch();
       shownHead = head;
@@ -352,6 +353,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
           });
         } else {
           const body = swapPage(document, next, shownToken, token, report, pairs);
+          visitorShown(document, visitor, copied || pairs.length > 0 || keeps); // what left called for its own, a change as it was removed too
           if (driver === "history") leaveKept(document); // the browser resets focus under the Navigation API
           showing(document, address.href, () => startPage(body, token, refresh && keeps));
         }
@@ -493,7 +495,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     },
     partOf: (page) => (page === null ? regionOf(document) : (page.region?.live ?? null)),
     keepOf,
-    keeps: (page) => keepsFor(shownVisitor, page.visitor),
+    keeps: (page) => keepsFor(window, page.visitor),
     show,
     shown: (url) => nameShown(url),
     renewed: () => entry.renewed(),
@@ -554,11 +556,11 @@ export const createPages = (document, startPage, driver, patterns, { views: view
   const stateOnly = (url) => onlyUrlState(url, new URL(location.href), keys());
   const pageOf = (url) => withoutUrlState(url, keys());
   // Snapshots (add-snapshots): the history entry of the page on screen,
-  // which the driver names (snapshot.js createEntry). shownVisitor is the
-  // tag of the visitor the page on screen was rendered for, which its
-  // records carry.
-  let shownVisitor = readVisitor(document);
-  const entry = createEntry(document, build, () => shownVisitor);
+  // which the driver names (snapshot.js createEntry). Its records carry the
+  // tag of the visitor the page is of by now. stays(visitor) is whether its
+  // layouts and kept elements stay for a page of visitor (visitor.js).
+  const stays = (visitor) => visitorStays(window, visitor);
+  const entry = createEntry(document, build, () => visitorNow(window) ?? null);
 
   let placeAddress; // the driver's write of the address (writer)
   let moveAddress; // it, for a page that stays on screen

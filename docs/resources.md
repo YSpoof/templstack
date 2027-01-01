@@ -80,7 +80,7 @@ of the page function cheap.
 A returned error is a failure, logged, status 500. `cx.Fail(status)` chooses
 a status, `cx.Redirect(to)` redirects, as in a procedure. A resource only
 reads: `cx.Emit`, `cx.Refresh`, `cx.RefreshPage`, `cx.Stay`, `ui.SetCookie`,
-`ui.Flash`, `ui.Flashed`, `ui.StartSession`, `ui.EndSession` and
+`ui.Flash`, `ui.Flashed`, `ui.StartSession`, `ui.RenewSession`, `ui.EndSession` and
 `ui.SnapshotVisitor` panic in its function, whether it runs inline in a render
 or at an endpoint; the resource's directory middleware may call them (it runs
 before the function's read-only context exists). Reading cookies and the

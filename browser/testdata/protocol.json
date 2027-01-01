@@ -22,7 +22,8 @@
   "X-Templstack-Token",
   "X-Templstack-Values",
   "X-Templstack-View",
-  "X-Templstack-Visitor"
+  "X-Templstack-Visitor",
+  "X-Templstack-Visitor-From"
  ],
  "headMarker": "ts^",
  "regionMarker": "ts&",
@@ -32,6 +33,13 @@
   "body": "412 precondition failed: the page is of another build; reload it\n",
   "headers": {"Cache-Control": "no-store", "X-Templstack-Page": "BUILD"},
   "failed": "stale page"
+ },
+ "visitor": {
+  "status": 412,
+  "type": "text/plain; charset=utf-8",
+  "body": "412 precondition failed: the page is of another visitor; reload it\n",
+  "headers": {"Cache-Control": "no-store", "X-Templstack-Session": "changed", "X-Templstack-Page": null},
+  "failed": "visitor changed"
  },
  "attributes": [
   "data-templstack",

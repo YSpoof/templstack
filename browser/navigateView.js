@@ -14,12 +14,14 @@
 // it.
 
 import { loadCode } from "./code.js";
+import { get } from "./dom.js";
 import { destinationForm, formless, matchesPage, segments } from "./navigateRules.js";
 import { isCodeName, setOf } from "./signalTable.js";
 import { regionOf } from "./region.js";
 import { lookup } from "./wire.js";
 import { check, decodeValue, encodeArgument, isIntText } from "./wireValues.js";
 import { navigateHeaders } from "./navigateFetch.js";
+import { visitorRenewed } from "./visitor.js";
 import { renderView } from "./blockNavigate.js";
 import { resourceName } from "./resource.js";
 import { markup, pageComments } from "./block.js";
@@ -208,7 +210,8 @@ const readsOf = ({ reads, types, params: kinds, handles }, params, query) => {
  *
  * A failure after the request marks the route of its pattern for the
  * server and reports it in development; a miss of a read refreshed
- * meanwhile, or a network error, sends that navigation alone there. Each
+ * meanwhile, a page on screen that became another's (a sign-in), or a network
+ * error, sends that navigation alone there. Each
  * throws an error marked viewFailed, on which navigatePage.js prepares the
  * same navigation by the server.
  */
@@ -395,6 +398,7 @@ export const createViews = (document, { list, views, slash = false, csr = [], bu
     }
     const declined = priority !== null && response.status === 204;
     if (!declined && response.type !== "opaqueredirect" && response.headers.get("X-Templstack-Page") !== build) {
+      visitorRenewed(get(document, "defaultView"), response); // as readAnswer does
       response.body?.cancel()?.catch(() => {});
       throw (priority === null ? fail : dropped)(view.pattern, `was refused (${response.status})`);
     }
@@ -434,7 +438,8 @@ export const createViews = (document, { list, views, slash = false, csr = [], bu
     const region = regionSwap({ ...parsed, view }, page.stamp);
     const drop = () => view.shown || view.prepared.owner.dispose();
     if (region === null || signal?.aborted) drop();
-    if (region === null) throw fail(pattern, "has another frame than the page on screen");
+    // Asked for the visitor or the frame that was on screen then: this navigation alone.
+    if (region === null) throw (fresh(page) ? fail : serverOnce)(pattern, "has another frame than the page on screen");
     signal?.addEventListener("abort", drop, { once: true });
     return { ...parsed, view, region };
   };
