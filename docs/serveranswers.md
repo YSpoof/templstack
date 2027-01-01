@@ -57,8 +57,9 @@ var signInProc = ui.NewProc3("sessions.signIn", func(cx *ui.Cx, name, given, nex
 
 In the browser the call then rejects with an error named `redirected`: the
 handler stops at the call, nothing is reported and `Failed()` stays as it was;
-`Pending()` stays true until the destination is shown. The browser goes there
-adding a history entry (`docs/redirects.md`).
+`Pending()` stays true until the destination is shown, or until the navigation
+that took its place ends. The browser goes there adding a history entry
+(`docs/redirects.md`, with the limit for a link the browser follows itself).
 
 The answers, by request:
 

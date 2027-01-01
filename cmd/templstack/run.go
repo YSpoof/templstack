@@ -217,6 +217,7 @@ func (c *command) generateAll(ctx context.Context, roots []string) (written []st
 // that failed.
 func (c *command) generateOnly(ctx context.Context, roots []string) (dirs []string, g *graph, results map[string]map[string][]byte, failed map[string]bool) {
 	dirs = c.packageDirs(roots)
+	c.warnOrphans(dirs) // first: what fails below may follow from it
 	links, linkImports := c.treeLinks(dirs)
 	for dir := range links {
 		if !slices.Contains(dirs, dir) {
@@ -275,8 +276,16 @@ func (c *command) treeLinks(dirs []string) (links map[string][]byte, imports map
 func (c *command) generate(ctx context.Context, g *graph, links map[string][]byte) (results map[string]map[string][]byte, failed map[string]bool) {
 	results, failed = map[string]map[string][]byte{}, map[string]bool{}
 	for _, dir := range g.order {
+		if linkedRoot(dir) {
+			failed[dir] = true // packageDirs told; a tree around it fails with it
+		}
+	}
+	for _, dir := range g.order {
 		if ctx.Err() != nil {
 			break
+		}
+		if failed[dir] {
+			continue
 		}
 		// The root package is checked with the route handler, which reads
 		// every template of its tree: after a failure in the tree, it would
@@ -407,11 +416,12 @@ func (c *command) repeated(kind, dir, told string) bool {
 }
 
 // packageDirs returns every directory under roots that holds a template, a
-// generated file or a route handler, sorted and without duplicates. A root
-// inside a route tree stands for the whole tree, whose handler depends on
-// all of it; a walk stops at a directory with a go.mod of its own.
+// generated file, a route handler or a linked app.templ, sorted and without
+// duplicates. A root inside a route tree stands for the whole tree, whose
+// handler depends on all of it; a walk stops at a directory with a go.mod
+// of its own.
 func (c *command) packageDirs(roots []string) []string {
-	dirs := map[string]bool{}
+	dirs, linked := map[string]bool{}, map[string]bool{} // linked: told, for roots that overlap
 	for _, root := range roots {
 		if !filepath.IsAbs(root) {
 			root = filepath.Join(c.wd, root)
@@ -438,9 +448,12 @@ func (c *command) packageDirs(roots []string) []string {
 				// not a directory to walk (WalkDir does not enter it). A
 				// linked app.templ would still make its directory the root
 				// of a route tree (isRoot), one that gets no handler and
-				// whose pages nothing checks: refused.
-				if d.Name() == templgen.RootFile {
-					c.fail(fmt.Errorf("%s is a symbolic link, and links are not read: its route tree would get no handler and its pages no check; make it a file", c.rel(path)))
+				// whose pages nothing checks: refused. The directory is
+				// listed even with nothing else in it, so that generate
+				// fails it, and with it a tree around it.
+				if dir := filepath.Dir(path); d.Name() == templgen.RootFile && !linked[dir] {
+					c.fail(fmt.Errorf(linkedRootFile, c.rel(path)))
+					linked[dir], dirs[dir] = true, true
 				}
 				return nil
 			case !d.IsDir() && (strings.HasSuffix(d.Name(), templgen.TemplateExt) || templgen.IsOutput(d.Name()) || d.Name() == routes.FileName ||
@@ -469,9 +482,15 @@ func treeRoot(dir string) string {
 	}
 }
 
-func isRoot(dir string) bool {
-	_, err := os.Stat(filepath.Join(dir, templgen.RootFile))
-	return err == nil
+func isRoot(dir string) bool { return templgen.IsRoot(dir) }
+
+// linkedRootFile refuses an app.templ, %s, that is a symbolic link.
+const linkedRootFile = "%s is a symbolic link, and links are not read: its route tree would get no handler and its pages no check; make it a file"
+
+// linkedRoot reports whether the app.templ of dir is a symbolic link.
+func linkedRoot(dir string) bool {
+	info, err := os.Lstat(filepath.Join(dir, templgen.RootFile))
+	return err == nil && info.Mode()&fs.ModeSymlink != 0
 }
 
 // rel returns dir relative to the working directory, for messages: a

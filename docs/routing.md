@@ -13,6 +13,9 @@ segment. Directories named `testdata`, `vendor` or `node_modules`, or starting
 with `.` or `_`, are ignored. A directory with no Go or `.templ` files adds its
 segment but is not a package.
 
+A page with no `app.templ` in its directory or above it in its module belongs to
+no route tree: `templstack generate` warns at it (`docs/dev.md`).
+
 A page's URL is its directory's URL plus the file name without its last
 extension, so a dotted name keeps its dots (`golden/dotted`: `todos.json.go`
 serves `/todos.json`, `feed.xml.go` serves `/feed.xml`, `about.v2.templ` serves

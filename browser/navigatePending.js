@@ -220,6 +220,13 @@ export const createPending = (document, { dev, prefetch, stopRefresh, preparePag
   // The limits' timers of the preparations under way (bounded): a page
   // restored from the back-forward cache (end) drops them.
   const limits = new Set();
+  let idled = null; // the resolvers of idle's promise, until end
+  /**
+   * idle returns a promise that resolves once the navigation under way, or
+   * the last of those that take its place, ended: shown, failed, refused or
+   * stopped (end); at once without one.
+   */
+  const idle = async () => leave !== null && (idled ??= Promise.withResolvers()).promise;
   /**
    * typed makes the waiting writes (Lazy, Debounce) and reports whether there
    * was one: the focused field's, or that of a field a press took the focus
@@ -304,6 +311,8 @@ export const createPending = (document, { dev, prefetch, stopRefresh, preparePag
     if (pendingLink !== null) clearMark(pendingLink, pendingAttribute, "");
     pendingLink = null;
     clearMark(get(document, "documentElement"), pendingAttribute, "");
+    idled?.resolve();
+    idled = null;
     ended();
   };
   // A page restored from the back-forward cache shows no navigation under
@@ -374,5 +383,5 @@ export const createPending = (document, { dev, prefetch, stopRefresh, preparePag
     return true;
   };
 
-  return { prepare, depart, begin, end, typedFirst, typing: () => typing, busy: () => leave !== null, mayGo, unbegun, mayLeave, reload };
+  return { prepare, depart, begin, end, typedFirst, typing: () => typing, busy: () => leave !== null, idle, mayGo, unbegun, mayLeave, reload };
 };

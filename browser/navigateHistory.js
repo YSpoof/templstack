@@ -267,7 +267,8 @@ export const installHistory = (document, startPage, patterns, options) => {
     else return navigate(url, null, position, replacing, link);
   };
 
-  // skip is true when the browser animated the traversal itself.
+  // skip is true when the browser animated the traversal itself. It resolves
+  // to whether its own page was shown.
   const navigate = async (url, key = null, position = undefined, replacing = false, link = null, index = undefined, skip = false) => {
     const traversal = key !== null;
     controller?.abort();
@@ -317,7 +318,7 @@ export const installHistory = (document, startPage, patterns, options) => {
       // followed, else html). A navigation superseded by then changes
       // nothing.
       const type = index !== undefined && index < shownIndex ? "back" : "forward";
-      let replaced = "body";
+      let replaced = null; // what the swap replaced, once it ran
       const swapped = pages.show(prepared, { type, decidedBy: link, skip, superseded: () => own.signal.aborted, enter }, (swap) => {
         replaced = swap;
         shownKey = key;
@@ -335,22 +336,24 @@ export const installHistory = (document, startPage, patterns, options) => {
       });
       if (swapped) {
         await swapped;
-        if (own.signal.aborted) return;
+        if (own.signal.aborted) return replaced !== null;
       }
       pages.announce(address, replaced);
+      return true;
     } catch (error) {
       // A newer navigation took over; it decides what is shown.
-      if (own.signal.aborted) return;
+      if (own.signal.aborted) return false;
       own.abort(); // what is still preparing (a limit passed) stops
       pages.end();
       if (error.refused) {
         // Already reported. A back or forward has moved the address: the
         // entry's page is loaded so that the address and the page agree.
         if (key !== null) pages.loadDocument(null, false, key);
-        return;
+        return false;
       }
       console.warn("templstack: loading the page instead", error);
       pages.loadDocument(error.target ?? url, entered || replacing, traversal ? key : null);
+      return false;
     } finally {
       if (controller === own) controller = null;
     }

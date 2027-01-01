@@ -175,7 +175,7 @@ func routeRoot(dir string) string {
 func routeRoots(dir string) []string {
 	var roots []string
 	for d := dir; ; d = filepath.Dir(d) {
-		if exists(filepath.Join(d, RootFile)) {
+		if IsRoot(d) {
 			roots = append(roots, d)
 		}
 		if IsModuleRoot(d) || filepath.Dir(d) == d {

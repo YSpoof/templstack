@@ -47,8 +47,16 @@ tenth the last destination loads as a document, where the browser's own limit
 applies. A prefetched destination whose answer is a redirect keeps that answer
 for 30 seconds and one click, and its destination is not fetched ahead: a hover
 then a click cost one request for the link. A procedure call that redirects
-keeps `Pending()` true until the destination is shown or its document load
-starts (`docs/serveranswers.md`).
+keeps `Pending()` true until the destination is shown or, loaded as a document,
+until the page is left. When another navigation takes the redirect's place first
+(a link, another part's redirect, a back), `Pending()` stays true until that one
+ends: its page shown, its document load left the page, refused, or stopped. The
+events of the redirect (`cx.Emit`) are dropped then. A form's submission, a
+shard and a resource whose answer redirects follow the same rule. One limit,
+with the Navigation API: a navigation the browser handles itself (a link to
+another site or to a page the runtime does not list, a form sent as a document,
+a back or forward to another document) takes the redirect's place outside the
+runtime, and `Pending()` is false at once, while the page is still on screen.
 
 Browser code navigates from an event handler or the function of an `Effect`
 (`examples/navigation/app.templ` and `about.templ`):

@@ -268,8 +268,12 @@ nobody touched never fetches itself because another tab signed out, so
 Both last until the visitor acts on the page (a key, a pointer, a click, an
 input) or a page is shown by a navigation or a refresh. The live connection's own
 answers only mark until such a page is shown, whatever the visitor does, after
-news and once the connection made after such a frame was told that the session is
-gone. An attribute that goes in between does not end this.
+news and once a connection made after such a frame was told that the session is
+gone. After the frame they only mark until the connection opens again, however
+many attempts that takes, or such a page is shown; opened with no guard's word,
+it refreshes again for a session lost later. So a server that restarts between
+the frame and that open leaves the page marked. An attribute that goes in between
+does not end this.
 
 It also only sets the attribute when:
 
@@ -296,7 +300,7 @@ For a tab nobody touches, with the guard above, which redirects only pages:
 | --- | --- | --- |
 | a sign-out in another tab, `SessionGone(w, false)` | set | stays |
 | a sign-in in another tab, also as another account | removed, as a live shard is kept again | stays; its live parts show the new account |
-| the server lost the session: the live connection broke, as in a restart, and it or a shard's own retry meets the guard with no news heard, `SessionGone(w, true)` | set | fetches itself and goes to the login, once |
+| the server lost the session: the live connection broke, as in a restart, and it or a shard's own retry meets the guard with no news heard and no reconnect frame still waiting for its open, `SessionGone(w, true)` | set | fetches itself and goes to the login, once |
 | the session expired, noticed as a hidden tab is shown and connects again, or by a poll (`ui.Every`), with no news heard and no reconnect frame, `SessionGone(w, true)` | set | the same |
 | the session expired, noticed as the server renews the connection (every 10 to 11 minutes), `SessionGone(w, true)` | set | stays until the visitor acts and something asks again |
 | any of these but the sign-in, `SessionGone(w, false)` | set | stays |

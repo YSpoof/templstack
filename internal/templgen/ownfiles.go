@@ -28,7 +28,7 @@ func included(path string) bool {
 	case slices.Contains(ownNames, name) && emptyFile(path):
 		return false
 	case name == routes.FileName:
-		return exists(filepath.Join(filepath.Dir(path), RootFile)) || !hasHeader(path, routes.Header)
+		return IsRoot(filepath.Dir(path)) || !hasHeader(path, routes.Header)
 	case name == routes.LinksFileName:
 		return !hasHeader(path, routes.Header) || isLinksPackage(filepath.Dir(path))
 	case name == FormsFile:

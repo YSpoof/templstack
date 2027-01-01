@@ -49,3 +49,11 @@ func ImportPath(dir string) (string, error) {
 func IsModuleRoot(dir string) bool {
 	return exists(filepath.Join(dir, "go.mod"))
 }
+
+// IsRoot reports whether dir is the root of a route tree: it holds RootFile,
+// also as a link, to nothing too, which the command refuses. Every question
+// for a root asks here, so that no two answers differ.
+func IsRoot(dir string) bool {
+	_, err := os.Lstat(filepath.Join(dir, RootFile))
+	return err == nil
+}

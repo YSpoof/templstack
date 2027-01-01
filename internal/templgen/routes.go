@@ -383,7 +383,7 @@ func routesSource(root string) (*routes.Output, error) {
 		if rel == "." {
 			dir.Rel, dir.ImportPath = "", module
 		}
-		dir.Root = exists(filepath.Join(path, RootFile))
+		dir.Root = IsRoot(path)
 		dir.Files, err = routeFiles(fset, path, &errs)
 		if err != nil || len(dir.Files) == 0 {
 			return err

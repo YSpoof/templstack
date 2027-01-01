@@ -34,6 +34,12 @@ const due = new WeakSet(); // documents whose refresh waits until they are shown
 const liveMarks = new WeakSet();
 const untouched = new WeakSet();
 /**
+ * renewing are the documents whose connection the server ended and that has
+ * not opened again since: its answers only mark. A set of its own, as the open
+ * that ends this hold must not end that of news (liveMarks).
+ */
+const renewing = new WeakSet();
+/**
  * acts are the events of a visitor that acts on the page. Not change: input
  * comes before it, and a browser fires one, trusted, for an edited field that
  * an update removes.
@@ -55,9 +61,19 @@ export const sessionTold = (document) => {
  * serverRenews says that the server ended document's live connection to have
  * it made again, which a sign-out in another tab does ahead of its news:
  * from this moment, before the new connection is answered or when it fails,
- * what the page's parts ask only marks, until the visitor acts.
+ * what the page's parts ask only marks, until the visitor acts, and so do the
+ * live connection's answers, until it opens (serverRenewed).
  */
-export const serverRenews = (document) => untouched.add(document);
+export const serverRenews = (document) => {
+  untouched.add(document);
+  renewing.add(document);
+};
+
+/**
+ * serverRenewed says that document's live connection opened, no guard saying
+ * that the session is gone: one lost later is for the tab to find again.
+ */
+export const serverRenewed = (document) => renewing.delete(document);
 
 /**
  * unmark takes the mark from document, and drops the refresh that waits: a
@@ -76,6 +92,7 @@ export const unmark = (document) => {
 export const sessionBack = (document) => {
   liveMarks.delete(document);
   untouched.delete(document);
+  renewing.delete(document);
   unmark(document);
 };
 
@@ -115,7 +132,7 @@ export const openSessionGone = (document, view) => {
     if (root !== null) setAttribute(root, "data-templstack-session", "gone");
     listen(view, "pageshow", restored); // the same listener: added once
     // Gone, it is as good as the news: a later attempt only marks too.
-    if (live && !mayRefresh) sessionTold(document);
+    if (live && (!mayRefresh || renewing.has(document))) sessionTold(document);
     if (word === "gone refresh" && mayRefresh && !(live ? liveMarks : untouched).has(document)) refreshOnce(document, view);
   });
 };

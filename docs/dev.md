@@ -48,6 +48,15 @@ the walk are not read, and an `app.templ` that is a symbolic link is an error
 (exit status 1): its directory would be the root of a route tree that gets no
 handler and whose pages nothing checks; make it a file.
 
+A page in a directory with no `app.templ` in it or above it in its module
+belongs to no route tree, and no generated `Handler()` serves it: `generate`
+warns at the page, and the exit status does not change. In the directory whose
+URL is `/`, add `app.templ` with the root layout, or rename the template of the
+page of `/` (`index.templ`) to `app.templ`; an `app.templ` with a page beside
+an `index.templ` with one is an error, since both are `/`. A page the program
+mounts itself with `ui.Page` needs no `//templstack:page`: remove the mark, and
+the warning goes.
+
 What `generate` prints (and `templstack daisyui`) comes from the tree, which may
 be someone else's: names of files, the reason after `//templstack:server`,
 patterns of `.gitignore` and compiler messages. Every control character in it

@@ -268,7 +268,9 @@ func TestFreshLoad(t *testing.T) {
 			resetDraft()
 			srv := httptest.NewServer(Handler())
 			defer srv.Close()
-			b := startBrowser(t, 80*time.Second)
+			// The limit ends a browser that hangs: a loaded machine took more
+			// than the 80 seconds it was, and lost its browser mid-test.
+			b := startBrowser(t, 5*time.Minute)
 			fresh := b.isolated(t)
 			for _, page := range freshPages {
 				t.Run(page.name, func(t *testing.T) {

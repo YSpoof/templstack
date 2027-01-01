@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/yspoof/templstack/internal/styles"
+	"github.com/yspoof/templstack/internal/templgen"
 )
 
 // runDaisyui vendors daisyUI into the route tree around args[0] (default
@@ -41,6 +42,9 @@ func runDaisyui(ctx context.Context, args []string, wd string, stdout, stderr io
 	root := treeRoot(dir)
 	if root == "" {
 		return fail("%s is not in a route tree: no app.templ in it or above it", c.rel(dir))
+	}
+	if linkedRoot(root) {
+		return fail(linkedRootFile, c.rel(filepath.Join(root, templgen.RootFile)))
 	}
 	entry := filepath.Join(root, styles.Entry)
 	content, err := readRegular(entry) // not a named pipe, which would never end

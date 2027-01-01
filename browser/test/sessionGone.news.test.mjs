@@ -6,9 +6,10 @@ import assert from "node:assert/strict";
 import { sessionBack } from "../sessionGone.js";
 import { serverAnswered } from "../stale.js";
 import { h, on } from "./fakeDom.mjs";
+import { offline } from "./fakeNet.mjs";
 import { fakeBrowser } from "./fakeTabs.mjs";
 import { name, part } from "./followFake.mjs";
-import { flush, line, setVisibility, shard, tick, withClock } from "./liveFake.mjs";
+import { flush, line, nextWait, opened, setVisibility, shard, tick, withClock } from "./liveFake.mjs";
 import { gone, goneRefresh, refused, seen, signalled, start } from "./sessionGoneFake.mjs";
 import { ann, answer, bob, deliver, news, open } from "./sessionNewsFake.mjs";
 import { releaseEach } from "./testStart.mjs";
@@ -252,6 +253,135 @@ test("a renewal that says nothing is gone leaves the live connection its refresh
   await page.restart();
   await page.answerLive([], goneRefresh);
   assert.deepEqual(seen(page), ["gone", 1]);
+});
+
+// Until the live connection opens again, its retries are held as well.
+const down503 = async (page) => {
+  page.live.at(-1).respond(503, "text/plain");
+  await flush();
+};
+
+test("the server's reconnect frame, then a connect it does not open: the retry refreshes nothing, nor one after it", async (t) => {
+  const ways = {
+    "no answer": [(page) => page.fail()],
+    "no answer, twice": [(page) => page.fail(), (page) => page.fail()],
+    "a busy server": [down503],
+  };
+  for (const [way, attempts] of Object.entries(ways)) {
+    const page = await start(t, { first: [refused(goneRefresh)] });
+    await page.send("reconnect");
+    for (const attempt of attempts) {
+      await attempt(page);
+      await page.again();
+    }
+    await page.answerLive([name], goneRefresh);
+    assert.deepEqual([page.live.length, ...seen(page)], [2 + attempts.length, "gone", 0], way);
+    await page.restart();
+    await page.answerLive([], goneRefresh);
+    assert.deepEqual(seen(page), ["gone", 0], `${way}, then a loss`);
+  }
+});
+
+test("the retry that opens and says nothing is gone, or a page shown, ends the hold of the server's reconnect frame", async (t) => {
+  const ways = {
+    "an open": async (page) => {
+      await page.answerLive([name]);
+      await page.restart();
+    },
+    "a page shown": (page) => sessionBack(page.doc),
+  };
+  for (const [way, happen] of Object.entries(ways)) {
+    const page = await start(t, { first: [refused({})] });
+    await page.send("reconnect");
+    await page.fail();
+    await page.again();
+    await happen(page);
+    await page.answerLive([], goneRefresh);
+    assert.deepEqual(seen(page), ["gone", 1], way);
+  }
+});
+
+test("a page with a server event alone: the retry that opens ends the hold too, though it keeps no shard", async (t) => {
+  withClock(t);
+  const event = "player:toast";
+  const nodes = [h("div", { "data-ts-ae.0": `w ${event}/server []` })];
+  const page = signalled(await open(fakeBrowser(), { nodes, table: { ae: [[() => () => {}, ""]] } }));
+  const live = () => page.live.at(-1);
+  assert.deepEqual(live().body, { shards: {}, events: [event] });
+  await opened(live(), [], [event]);
+  live().send(line(["reconnect"]));
+  await flush();
+  live().fail(offline());
+  await flush();
+  await nextWait(page);
+  await opened(live(), [], [event]);
+  assert.equal(page.state(), "open");
+  live().failRead(new TypeError("network"));
+  await flush();
+  await nextWait(page);
+  live().respond(401, "text/plain", goneRefresh);
+  await flush();
+  assert.deepEqual([page.live.length, ...seen(page)], [4, "gone", 1]);
+});
+
+test("the server's reconnect frame, then a refused open, or the page hidden and shown: neither ends the hold", async (t) => {
+  const ways = {
+    "a refused open": async (page) => {
+      await page.again();
+      await page.answerLive([]);
+      assert.equal(page.state(), "refused");
+      // The session changes in this tab: refused names are tried again.
+      serverAnswered(page.view, answer(), true, false, false, "part");
+      await flush();
+    },
+    "hidden and shown": later["hidden and shown"],
+  };
+  for (const [way, happen] of Object.entries(ways)) {
+    const page = await start(t, { first: [refused({})] });
+    await page.send("reconnect");
+    await page.fail();
+    const made = page.live.length;
+    await happen(page);
+    assert.equal(page.live.length, made + (way === "a refused open" ? 2 : 1), way);
+    await page.answerLive([name], goneRefresh);
+    assert.deepEqual(seen(page), ["gone", 0], way);
+  }
+});
+
+test("a page shown while the connect after the server's reconnect frame is under way: that answer only marks", async (t) => {
+  const page = await start(t);
+  await page.send("reconnect");
+  sessionBack(page.doc);
+  await page.answerLive([name], goneRefresh);
+  assert.deepEqual([page.live.length, ...seen(page)], [2, "gone", 0]);
+});
+
+test("news before or during the hold of the server's reconnect frame outlasts the open that ends it", async (t) => {
+  const ways = {
+    "before the frame": async (page) => {
+      await page.news();
+      await page.answerLive([name]);
+      await page.send("reconnect");
+    },
+    "before the connect is answered": async (page) => {
+      await page.send("reconnect");
+      await page.news();
+    },
+    "after it failed": async (page) => {
+      await page.send("reconnect");
+      await page.fail();
+      await page.news();
+      await page.again();
+    },
+  };
+  for (const [way, happen] of Object.entries(ways)) {
+    const page = await start(t, { first: Array(3).fill(refused({})) });
+    await happen(page);
+    await page.answerLive([name]);
+    await page.restart();
+    await page.answerLive([], goneRefresh);
+    assert.deepEqual(seen(page), ["gone", 0], way);
+  }
 });
 
 // What an act of the visitor frees.

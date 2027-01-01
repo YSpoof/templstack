@@ -426,17 +426,19 @@ export const bindForm = (el, value, ctx) => {
         return;
       }
       // Pending until the destination is shown or, loaded as a document,
-      // until the page is left (follow).
+      // until the page is left (follow), or until the navigation that took
+      // its place ended (navigatePage.js go).
       const here = withoutHash(get(get(el, "ownerDocument"), "defaultView").location);
       const region = regionOwnerOf(ctx); // a form in a layout: the region it leaves
       handOver(el, done); // the navigation's mark takes over
       const shown = await follow(answer.go, { replace: new URL(answer.go, here).href === here, external: true, redirect: true });
       // The events are for the destination: shown in place, it released
-      // this page. A document load, a destination that failed to load or a
-      // navigation another one superseded leaves this page on screen, whose
-      // handlers must not get them, as for a procedure's redirect.
+      // this page. A document load or a destination that failed to load
+      // leaves this page on screen, and a superseding navigation shows
+      // another: their handlers must not get them, as for a procedure's
+      // redirect.
       if (shown === false) failure = ["redirect refused", response.status];
-      else if (shown !== "document" && (ctx.page.disposed || region?.disposed === true)) emitOn(ctx.view, events);
+      else if (!["document", "superseded"].includes(shown) && (ctx.page.disposed || region?.disposed === true)) emitOn(ctx.view, events);
     } catch (error) {
       // A submission cancelled or released is no failure; one past its
       // time limit is, with no status: its answer did not arrive whole.

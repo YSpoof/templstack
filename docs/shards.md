@@ -251,7 +251,8 @@ A shard variable reads its request state like a procedure
 the answer for the latest values is shown, the request fails or is refused, or
 the instance's part of the page is released. A request that supersedes another
 keeps it true, and so does the follow-up request after a kept value; a redirect
-answer keeps it true until the destination is shown or its load starts.
+answer keeps it true until the destination is shown, its document load leaves
+the page, or the navigation that took its place ends (`docs/redirects.md`).
 `results.Failed()` holds the text of the last request that ended in failure:
 `status N` (a non-2xx answer, 400 and 413 included), `network`, `malformed
 response` (an answer that is not HTML), `timeout` (no answer read whole, with

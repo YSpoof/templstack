@@ -488,11 +488,11 @@ limiter, a metric) is one per chain, not per route or request.
 A redirect the middleware answers (`http.Redirect`, any 3xx with `Location`)
 becomes the procedure's redirect answer above: 204 with
 `X-Templstack-Redirect`, and the browser follows it as it follows
-`cx.Redirect`, `Pending()` held until the destination shows. The destination
-rule applies; a refused destination answers 500 and is logged, one refused for
-its length alone 414, unlogged. Cookies the
-middleware set, with `ui.SetCookie` or `http.SetCookie`, go out with that
-answer (`docs/sessions.md`). Another refusal,
+`cx.Redirect`, `Pending()` held until the destination shows or the navigation
+that took its place ends (`docs/redirects.md`). The destination rule applies; a
+refused destination answers 500 and is logged, one refused for its length alone
+414, unlogged. Cookies the middleware set, with `ui.SetCookie` or
+`http.SetCookie`, go out with that answer (`docs/sessions.md`). Another refusal,
 such as 401 or 403, is a failed call (`Failed()`). A page fetched for navigation
 in place gets the same treatment, with the page header; a document load gets
 the middleware's answer as written.

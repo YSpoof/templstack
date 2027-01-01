@@ -22,6 +22,9 @@ const expire = () =>
     body: "",
   }).then((response) => response.status === 204);
 
+// shardAnswers counts the shard requests answered so far.
+const shardAnswers = () => performance.getEntriesByType("resource").filter((entry) => entry.name.includes("/_templstack/shard/")).length;
+
 export default async () => {
   const start = history.length;
   const entries = () => history.length - start;
@@ -38,15 +41,22 @@ export default async () => {
   seen.who = text(".admin-who");
   await click("#admin .purge");
   seen.purged = await untilFetched(() => text("#admin .result") === "purged by ada");
+  // The count in the stats follows its signal in the browser, ahead of the
+  // shard's request: that one must be answered before the session ends, or
+  // its redirect races the procedure's below.
+  const answered = shardAnswers();
   await click("#admin .refresh");
-  seen.refreshed = await untilFetched(() => text("#admin .stats") === "Stats for ada, refreshed 1 times.");
+  seen.refreshed = await untilFetched(() => shardAnswers() > answered && text("#admin .stats") === "Stats for ada, refreshed 1 times.");
 
   // The session ends; a procedure click lands on the sign-in page, the
-  // button disabled while the call and the navigation are under way.
+  // button disabled while the call and the navigation are under way: the
+  // button of the page left still is, since nothing updates it after. Released
+  // any earlier, it would have been enabled again.
   seen.expired = await expire();
-  await click("#admin .purge");
-  seen.pendingHeld = one("#admin .purge").disabled;
+  const purge = one("#admin .purge");
+  purge.click();
   seen.procedureGuard = await at("/signin?next=%2Fadmin", "#signin");
+  seen.pendingHeld = purge.disabled && !purge.isConnected;
 
   // Again, and a shard update after the session ended: the sign-in page
   // replaces the entry of /admin.

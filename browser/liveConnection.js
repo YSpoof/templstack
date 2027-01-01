@@ -10,7 +10,7 @@ import { keyOf, liveLimits } from "./liveFrames.js";
 import { sendNames, takeNames } from "./liveNames.js";
 import { askAgain, backoff, boundLimits, cappedWait, connIdForm, earlyGap, lasting, lostFirst, namesWait, refusals, retryAfter, shutdownSpread, silence } from "./liveRetry.js";
 import { post } from "./procedure.js";
-import { serverRenews, unmark } from "./sessionGone.js";
+import { serverRenewed, serverRenews, unmark } from "./sessionGone.js";
 import { askedBy, follows, led, livePath, news, onServerAnswer, retold, sessionChanged, sessionWord, unled } from "./stale.js";
 import { streamLimits } from "./stream.js";
 
@@ -381,7 +381,10 @@ export const liveConnection = (doc, view, hub) => {
     mine.id = id;
     if (keep(mine, kept, events, named, listed, rest[0])) return "refused";
     // Beside a name a guard refused, one kept says nothing of the session.
-    if (mine.kept.size > 0 && !mine.gone) unmark(doc);
+    if (!mine.gone) {
+      serverRenewed(doc);
+      if (mine.kept.size > 0) unmark(doc);
+    }
     show("open");
     const asks = asksAtOpen(mine);
     madeFor(mine);

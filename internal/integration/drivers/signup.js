@@ -4,7 +4,7 @@
 // the typed values kept, pending during the hop, a double click sending
 // once, the redirect followed in place.
 
-import { at, one, seen, text, type, untilFetched, wait } from "./lib.js";
+import { at, one, seen, text, type, untilFetched } from "./lib.js";
 
 const field = (name) => `#signup input[name="${name}"]`;
 
@@ -22,7 +22,9 @@ export default async () => {
   one(field("Name")).focus();
   one("#signup .submit").click();
   one("#signup .submit").click();
-  await wait(0);
+  // A microtask, not a timer: the bindings have updated and no answer can
+  // have arrived.
+  await null;
   seen.pendingDuringHop = one("#signup .submit").disabled;
   seen.errorsInPlace = await untilFetched(() => text("#signup .city-error") === "is required" && text("#signup .terms-error") === "must be accepted");
   seen.focus = document.activeElement?.getAttribute("name");

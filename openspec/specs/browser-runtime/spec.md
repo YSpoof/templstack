@@ -817,8 +817,10 @@ on the page's window, in order, as a custom event that does not bubble, with
 the detail text. For a 200 answer it SHALL do so after the result decoded,
 after the call's pending state and policy turn ended, and before the call
 resolves; for a redirect answer after the destination is shown in place. It
-SHALL dispatch none for another status, and none for a call that was dropped,
-replaced or whose page part was released.
+SHALL dispatch none for another status, none for a redirect whose own page
+was not shown because another navigation took its place ("A redirect whose
+place another navigation takes", capability `procedures`), and none for a
+call that was dropped, replaced or whose page part was released.
 
 #### Scenario: Before the handler resumes
 - **WHEN** a handler runs `n.Set(save.Call(1))` and the answer emits `app:toast`
@@ -835,6 +837,10 @@ replaced or whose page part was released.
 #### Scenario: Failed call
 - **WHEN** an answer with status 500 carries the header
 - **THEN** no event is dispatched
+
+#### Scenario: Another navigation's page
+- **WHEN** a call is answered with a redirect and an event, and another navigation's page is shown in place of the redirect's
+- **THEN** no event is dispatched (`browser/test/redirectSuperseded.test.mjs`: `<driver>, procedure: the page of the navigation that took its place gets none of its events`, `history, procedure: a page shown while the redirect's waits in its view transition gets none of its events`)
 
 ### Requirement: The emit header is checked
 The runtime SHALL accept the header only when its value is at most 4096
@@ -905,7 +911,9 @@ the server refused, with no loss, shutdown or hidden page since (an attempt
 for the news that the server answered below 500 is no loss), or a
 stream an `Effect` starts while such an answer is put in place. Its redirect SHALL NOT be followed and the handler stops
 ("What only another tab's news makes a tab ask never navigates it", capability `live-shards`).
-`Pending()` SHALL be `true` while a stream runs.
+`Pending()` SHALL be `true` while a stream runs and, after a followed
+redirect, as long as after a call's ("Redirected calls in the browser",
+capability `procedures`).
 
 #### Scenario: Redirect
 - **WHEN** a stream answers 204 with `X-Templstack-Redirect: /login`
@@ -3915,9 +3923,17 @@ tab signed out, so:
    trusted `keydown`, `pointerdown`, `click` or `input`, not `change`.
 4. From the moment the server ends the live connection with `reconnect`, the
    answers other than the live connection's SHALL be held as in 3, before the
-   next connect is answered and when it fails. That connect SHALL only mark,
-   and if it says "gone" it SHALL count as news. A later attempt of the live
-   connection, after that connect failed without saying "gone", MAY refresh.
+   next connect is answered and when it fails. The live connection's own
+   answers SHALL only mark until it opens again, however many attempts that
+   takes, or until a page is shown; an act of the visitor does not end this.
+   One that says "gone" SHALL count as news. An open that keeps a name of the
+   page (a shard, a resource or an event), or that a page without names makes
+   for its streams, and whose answer does not say "gone", SHALL end this hold
+   of the live connection's answers, and not that of news heard before the
+   frame or since. A refused open, which keeps none of the names listed, SHALL
+   NOT end it, nor SHALL hiding the page and showing it again. Note: a page
+   shown while the first connect after the frame is under way does not free the
+   answer to that connect, which only marks.
 5. A live shard kept, an answer that says the session changed and a
    back-forward cache return SHALL remove the attribute but not the memory of
    the news; a page shown SHALL clear both.
@@ -3927,17 +3943,20 @@ tab signed out, so:
    NOT be asked), a document load is under way or there is no
    `sessionStorage`.
 
-The page still refreshes on a connect after a real loss, with no news and no
-renewed connection that said "gone" since it was shown (a server restart), and
+The page still refreshes on a connect after a real loss, with no news, no
+renewed connection that said "gone" since it was shown and no renewal that
+waits for its open (a server restart), and
 on the answer to a shard, a poll or a stream with no news and no renewed
 connection since the visitor's last act or since it was shown.
 
 The page only marks: on any ask, poll, stream or live retry after news in an
 untouched tab; on live answers after news, also once the visitor acted; on an
-expiry found as the server renews the connection; on a page fetch; and on a
-followed redirect. An answer that arrives before the news is heard, or before
-the answer of a renewed connection, MAY still refresh: with a session cookie
-of its own, the application's guard is what tells signed out from expired.
+expiry found as the server renews the connection, one by a server that lost
+its sessions between the `reconnect` frame and the next open included; on a
+page fetch; and on a followed redirect. An answer that arrives before the news
+is heard, with no renewal that holds it, MAY still refresh: with a session
+cookie of its own, the application's guard is what tells signed out from
+expired.
 
 #### Scenario: A server restart
 - **WHEN** the reconnect after a loss is answered `gone refresh`
@@ -4014,6 +4033,30 @@ of its own, the application's guard is what tells signed out from expired.
 #### Scenario: Asked before the renewed connection is answered
 - **WHEN** after the server's `reconnect` a part is answered `gone refresh` while the connect is unanswered, or after it failed, and again after the visitor acts
 - **THEN** the first answer only marks and the second fetches the page again (`browser/test/sessionGone.news.test.mjs`: `the server's reconnect frame holds what the parts ask at once: before its connect is answered, or when it fails`)
+
+#### Scenario: A renewed connection that does not open at once
+- **WHEN** after the server's `reconnect` the connect gets no answer, once or twice, or a 503, and the retry is answered `gone refresh`, as is one after a later loss
+- **THEN** the page is marked and never fetched again (`browser/test/sessionGone.news.test.mjs`: `the server's reconnect frame, then a connect it does not open: the retry refreshes nothing, nor one after it`)
+
+#### Scenario: What ends the hold of a renewal
+- **WHEN** after the server's `reconnect` the connect gets no answer, the retry opens and says nothing of the session, or instead a page is shown, and the next connect says `gone refresh`
+- **THEN** the page is fetched again (`browser/test/sessionGone.news.test.mjs`: `the retry that opens and says nothing is gone, or a page shown, ends the hold of the server's reconnect frame`)
+
+#### Scenario: An open that keeps no shard
+- **WHEN** a page that listens to a server event alone gets the server's `reconnect`, the connect gets no answer, the retry opens with the event kept and says nothing of the session, and the connect after a loss says `gone refresh`
+- **THEN** the page is fetched again (`browser/test/sessionGone.news.test.mjs`: `a page with a server event alone: the retry that opens ends the hold too, though it keeps no shard`)
+
+#### Scenario: What does not end the hold of a renewal
+- **WHEN** after the server's `reconnect` the connect gets no answer, then the retry's open keeps no name and the session changes in this tab, or instead the page is hidden and shown, and the next connect says `gone refresh`
+- **THEN** the page is marked and not fetched again (`browser/test/sessionGone.news.test.mjs`: `the server's reconnect frame, then a refused open, or the page hidden and shown: neither ends the hold`)
+
+#### Scenario: A page shown while the renewed connection is under way
+- **WHEN** a page is shown between the server's `reconnect` and the answer to the next connect, which says `gone refresh`
+- **THEN** the page is marked and not fetched again (`browser/test/sessionGone.news.test.mjs`: `a page shown while the connect after the server's reconnect frame is under way: that answer only marks`)
+
+#### Scenario: News outlasts the hold of a renewal
+- **WHEN** news arrives before the server's `reconnect`, before the next connect is answered or after it failed, the connection opens with nothing said of the session, and the connect after a loss says `gone refresh`
+- **THEN** the page is not fetched again (`browser/test/sessionGone.news.test.mjs`: `news before or during the hold of the server's reconnect frame outlasts the open that ends it`)
 
 #### Scenario: A renewal that says nothing
 - **WHEN** the connect after the server's `reconnect` says nothing of the session, and the connect after a later loss says `gone refresh`

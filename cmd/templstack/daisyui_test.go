@@ -151,6 +151,29 @@ func TestDaisyuiRefuses(t *testing.T) {
 	}
 }
 
+// A root whose app.templ is a link, to a template or to nothing, is refused
+// as templstack generate refuses it, before any download.
+func TestDaisyuiLinkedRootFile(t *testing.T) {
+	requests := daisyServer(t, "")
+	for _, target := range []string{"nowhere", "posts/post.templ"} {
+		tree := styledTree(t)
+		link := filepath.Join(tree, "app.templ")
+		if err := os.Remove(link); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+		status, stdout, stderr := runDaisy(t, tree)
+		if status != 1 || stdout != "" || !strings.HasPrefix(stderr, "templstack daisyui: app.templ is a symbolic link, and links are not read") {
+			t.Errorf("%s: status %d, standard output %q, standard error %q", target, status, stdout, stderr)
+		}
+	}
+	if n := requests.Load(); n != 0 {
+		t.Errorf("%d requests, want none", n)
+	}
+}
+
 func TestDaisyuiUsageLine(t *testing.T) {
 	status, stderr := runIn(t, ".", "unknown")
 	if status != 2 || !strings.Contains(stderr, "templstack daisyui [directory]") || !strings.Contains(stderr, "TEMPLSTACK_TAILWIND, TEMPLSTACK_TAILWIND_SHA256 (see docs/styles.md)") {

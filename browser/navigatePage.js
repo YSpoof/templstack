@@ -262,7 +262,7 @@ export const createPages = (document, startPage, driver, patterns, { views: view
 
   // The navigation under way: its marks, leave and guard questions, and
   // prepare, which is preparePage with the leave's wait (navigatePending.js).
-  const { prepare, depart, begin, end, typedFirst, typing, busy, mayGo, unbegun, mayLeave, reload } = createPending(document, {
+  const { prepare, depart, begin, end, typedFirst, typing, busy, idle, mayGo, unbegun, mayLeave, reload } = createPending(document, {
     dev,
     prefetch,
     stopRefresh: (url, move) => {
@@ -512,6 +512,8 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * when it was refused or the visitor kept the page at a guard's question;
    * a redirect (redirect true) is never asked, and never a change of URL
    * state alone: it answers a mutation, so the driver fetches its destination.
+   * One whose own page was not shown is "superseded", once none is under way:
+   * the History driver tells, else rendered, which is new with each page.
    */
   let go;
   const serve = (inPlace, backIfAny) => {
@@ -525,8 +527,10 @@ export const createPages = (document, startPage, driver, patterns, { views: view
       flushWrites(document);
       if (!mayGo(found.url, redirect, found.inPlace ? "inPlace" : "document")) return false;
       if (!found.inPlace) return loadDocument(found.url, replace);
-      await inPlace(found.url, replace, redirect);
+      const was = rendered;
+      const shown = (await inPlace(found.url, replace, redirect)) ?? rendered !== was;
       unbegun();
+      if (redirect && !shown) return idle().then(() => "superseded");
     };
     navigateWith({ go, back: () => window.history.back(), backIfAny, reload, refresh: () => refreshing.refresh(go), scrollToFragment });
   };

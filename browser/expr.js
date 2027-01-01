@@ -260,7 +260,8 @@ let navigation = null;
  * external, redirect }), which returns a promise that resolves once the
  * destination is shown or its document load has started, to false when the
  * destination was refused, or the visitor kept the page at a leave guard's
- * question, back(), backIfAny(), which goes back when the page's session
+ * question, and to "superseded" for a redirect whose page was not
+ * shown, once the navigation that took its place ended, back(), backIfAny(), which goes back when the page's session
  * has an earlier entry and reports whether it did, reload({ ask }), which
  * reloads the page as a document after the guard's question (none with ask
  * false) and returns whether it goes, refresh(), which fetches the page on screen again and swaps it

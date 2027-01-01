@@ -34,9 +34,12 @@ export default async () => {
   // button stays disabled while the submission and the navigation are under
   // way, and one entry is added.
   await type("#signin .password", "secret");
-  await click("#signin .submit");
-  seen.disabledWhilePending = one("#signin .submit").disabled;
+  const submit = one("#signin .submit");
+  submit.click();
   seen.signedIn = await at("/account", "#account");
+  // The button of the page left keeps what it last showed: released before
+  // the destination was shown, it would have been enabled again.
+  seen.disabledWhilePending = submit.disabled && !submit.isConnected;
   seen.fetchedAgain = accountFetches() === 2;
   seen.who = text(".who");
   seen.signedInEntries = entries();
