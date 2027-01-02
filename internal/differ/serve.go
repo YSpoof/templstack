@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui"
 )
 
@@ -150,7 +151,7 @@ func startServer(t *testing.T, mode string, limit time.Duration) (*server, error
 		go func() { command.Wait(); close(done) }()
 		select {
 		case <-done:
-		case <-time.After(5 * time.Second):
+		case <-time.After(testscale.Limit(5 * time.Second)):
 			cancel() // kills the child this test started
 			<-done
 		}

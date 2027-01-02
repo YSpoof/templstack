@@ -48,7 +48,7 @@ templ Fields[T any](f ui.Form[T], c *Col) {
 	}
 }
 `
-			dir, err := os.MkdirTemp("testdata", "cutoff")
+			dir, err := os.MkdirTemp("testdata", "tmpcutoff")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -57,7 +57,7 @@ templ Fields[T any](f ui.Form[T], c *Col) {
 				t.Fatal(err)
 			}
 			abs, _ := filepath.Abs(dir)
-			_, _, err = New().Package(abs)
+			_, _, err = sharedNew().Package(abs)
 			reported := err != nil && strings.Contains(err.Error(), `In has no field "Nope"`)
 			switch {
 			case err != nil && !reported:

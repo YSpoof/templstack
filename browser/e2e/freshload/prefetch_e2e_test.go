@@ -3,6 +3,7 @@
 package freshload
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/yspoof/templstack/internal/render"
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui"
 )
 
@@ -79,7 +81,7 @@ func TestPrefetchSendsTheViewsRequest(t *testing.T) {
 		t.Fatalf("the link: %v %v", at, err)
 	}
 	page.mouse(t, "mouseMoved", at[0], at[1])
-	for start := time.Now(); len(requests.list()) == 0 && time.Since(start) < 5*time.Second; time.Sleep(25 * time.Millisecond) {
+	for start := time.Now(); len(requests.list()) == 0 && time.Since(start) < testscale.Limit(5*time.Second); time.Sleep(25 * time.Millisecond) {
 	}
 	time.Sleep(200 * time.Millisecond)
 	want := []string{"POST /wizard prefetch"}
@@ -92,7 +94,7 @@ func TestPrefetchSendsTheViewsRequest(t *testing.T) {
 	page.mouse(t, "mousePressed", at[0], at[1])
 	page.mouse(t, "mouseReleased", at[0], at[1])
 	var rendered string
-	if err := page.evaluate(t, `(() => { setTimeout(() => navigated.reject(new Error("no templstack:navigate within 5 seconds")), 5000); return navigated.promise; })()`, &rendered); err != nil {
+	if err := page.evaluate(t, fmt.Sprintf(`(() => { setTimeout(() => navigated.reject(new Error("no templstack:navigate within %[1]d ms")), %[1]d); return navigated.promise; })()`, testscale.Limit(5*time.Second).Milliseconds()), &rendered); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(200 * time.Millisecond)

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/gen"
 )
@@ -330,9 +331,10 @@ func regionScrollerOpen(t *testing.T, hide bool) (*cdp, string) {
 func regionScrollerReady(t *testing.T, c *cdp, path string) {
 	t.Helper()
 	time.Sleep(50 * time.Millisecond) // the old page may still say ready
+	limit := testscale.Limit(20 * time.Second)
 	for start := time.Now(); c.evaluate(`document.documentElement?.dataset.templstack === "ready" && location.pathname === `+strconv.Quote(path)) != "true"; {
-		if time.Since(start) > 20*time.Second {
-			t.Fatalf("%s: the runtime was not ready after 20 seconds", path)
+		if time.Since(start) > limit {
+			t.Fatalf("%s: the runtime was not ready after %v", path, limit)
 		}
 		time.Sleep(25 * time.Millisecond)
 	}

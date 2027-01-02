@@ -174,7 +174,7 @@ templ shows(s Signal[string]) {
 	<p>{ s.Get() }</p>
 }
 `
-	dir, err := os.MkdirTemp("testdata", "inlinekey")
+	dir, err := os.MkdirTemp("testdata", "tmpinlinekey")
 	if err != nil {
 		t.Fatal(err)
 	}

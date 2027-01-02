@@ -94,12 +94,11 @@ func TestBlockConstructsCovered(t *testing.T) {
 	}
 }
 
-// generateSource generates a package of the one template file name with the
-// source src, in a directory under testdata that goes with the test, and
-// returns the directory, the generated files and the warnings.
-func generateSource(t *testing.T, name, src string) (string, map[string][]byte, ErrorList) {
+// sourceDir writes the one template file name with the source src into a
+// directory under testdata that goes with the test, and returns it.
+func sourceDir(t *testing.T, name, src string) string {
 	t.Helper()
-	dir, err := os.MkdirTemp("testdata", "blocksource")
+	dir, err := os.MkdirTemp("testdata", "tmpblocksource")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,8 +106,16 @@ func generateSource(t *testing.T, name, src string) (string, map[string][]byte, 
 	if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o666); err != nil {
 		t.Fatal(err)
 	}
+	return dir
+}
+
+// generateSource generates the package of sourceDir and returns the directory,
+// the generated files and the warnings.
+func generateSource(t *testing.T, name, src string) (string, map[string][]byte, ErrorList) {
+	t.Helper()
+	dir := sourceDir(t, name, src)
 	abs, _ := filepath.Abs(dir)
-	files, warnings, err := New().Package(abs)
+	files, warnings, err := sharedNew().Package(abs)
 	if err != nil {
 		t.Fatal(err)
 	}

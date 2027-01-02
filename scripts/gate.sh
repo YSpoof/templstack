@@ -14,8 +14,9 @@
 #         bears the name too)
 #
 # GATE_LOGS is the directory of the logs (default .templstack/gate). The caps
-# of capped.sh apply (CAP_CPU, CAP_TIMEOUT: here 3600 s for each command but
-# the builds of test.sh and e2e.sh, which keep their 600 s).
+# of capped.sh apply (CAP_CPU, CAP_TIMEOUT: here 3600 s for each command, the
+# builds of test.sh and e2e.sh included). A package's own limit is a part of
+# the time cap, so a slow machine is given more time with CAP_TIMEOUT alone.
 set -eu
 cd "$(dirname "$0")/.."
 logs=${GATE_LOGS:-.templstack/gate}
@@ -24,6 +25,13 @@ export CAP_TIMEOUT="${CAP_TIMEOUT:-3600}"
 # The steps choose their own packages: what the caller's shell holds for
 # scripts/test.sh and scripts/e2e.sh must not narrow the check.
 unset PKGS GO_ONLY E2E_P
+# go test's limit for each package, a part of the time cap: 40 and 50 minutes
+# of the default hour. go test counts it from the package's start and names a
+# package that hangs, with its goroutines; the cap counts from the command's
+# start and ends it without a word. So a hang is named only in a package that
+# started in the first third (short) or sixth (long) of the cap.
+short="-timeout=$((CAP_TIMEOUT * 2 / 3))s"
+long="-timeout=$((CAP_TIMEOUT * 5 / 6))s"
 
 gen() {
 	CAP_MEM=4G scripts/capped.sh go run ./cmd/templstack generate ./examples internal/integration \
@@ -65,10 +73,10 @@ for step in "$@"; do
 	code=0
 	case $step in
 	gen) gen ;;
-	test) scripts/test.sh -count=1 -timeout=40m ;;
-	race) GO_ONLY=1 PKGS="./ui/... ./rx/... ./internal/render/..." scripts/test.sh -race -count=1 -timeout=50m ;;
-	e2e) scripts/e2e.sh -skip Differ -count=1 -timeout=50m ;;
-	diff) TEMPLSTACK_DIFF=1 E2E_P=2 PKGS=$(differPackages) scripts/e2e.sh -run Differ -count=1 -timeout=40m -v ;;
+	test) scripts/test.sh -count=1 "$short" ;;
+	race) GO_ONLY=1 PKGS="./ui/... ./rx/... ./internal/render/..." scripts/test.sh -race -count=1 "$long" ;;
+	e2e) scripts/e2e.sh -skip Differ -count=1 "$long" ;;
+	diff) TEMPLSTACK_DIFF=1 E2E_P=2 PKGS=$(differPackages) scripts/e2e.sh -run Differ -count=1 "$short" -v ;;
 	esac >"$logs/$step.log" 2>&1 || code=$?
 	[ "$code" -eq 0 ] || failed=1
 	echo "$step=$code $(($(date +%s) - begin))s"

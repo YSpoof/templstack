@@ -57,7 +57,7 @@ var (
 // the whole Go, the warnings and the views' stops, and the error.
 func foldedPackage(t *testing.T, name, src string) (script, code, said string, err error) {
 	t.Helper()
-	dir, err := os.MkdirTemp("testdata", "blocksource")
+	dir, err := os.MkdirTemp("testdata", "tmpblocksource")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func foldedPackage(t *testing.T, name, src string) (script, code, said string, e
 			t.Fatal(err)
 		}
 	}
-	g := NewRun()
+	g := sharedRun()
 	files, warnings, err := g.Package(dir)
 	for _, w := range warnings {
 		said += w.Error() + "\n"

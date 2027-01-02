@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui"
 )
 
@@ -46,10 +47,11 @@ const notesShown = `[document.getElementById("note").value, document.getElementB
 var notesWant = []string{"\nfirst line", "second"}
 
 // followTo follows a link to a path in place and resolves to who rendered
-// the page (templstack:navigate's render); %q is the path.
+// the page (templstack:navigate's render); %d is how long it waits for that,
+// in milliseconds, and %q the path.
 const followTo = `(() => {
 	const { promise, resolve } = Promise.withResolvers();
-	const giveUp = setTimeout(() => resolve("timed out"), 20000);
+	const giveUp = setTimeout(() => resolve("timed out"), %d);
 	document.addEventListener("templstack:navigate", (event) => { clearTimeout(giveUp); resolve(event.detail.render); }, { once: true });
 	const link = document.createElement("a");
 	link.href = %q;
@@ -59,16 +61,18 @@ const followTo = `(() => {
 	return promise;
 })()`
 
-// waitTrue polls expression in the tab until it is true, 20 seconds at most.
+// waitTrue polls expression in the tab until it is true, 20 seconds
+// (testscale) at most.
 func waitTrue(t *testing.T, c *tab, expression string) {
 	t.Helper()
+	limit := testscale.Limit(20 * time.Second)
 	for start := time.Now(); ; time.Sleep(25 * time.Millisecond) {
 		var done bool
 		if err := c.evaluate(t, expression, &done); err == nil && done {
 			return
 		}
-		if time.Since(start) > 20*time.Second {
-			t.Fatalf("not true after 20 seconds: %s", expression)
+		if time.Since(start) > limit {
+			t.Fatalf("not true after %v: %s", limit, expression)
 		}
 	}
 }
@@ -259,7 +263,7 @@ func TestSelectShowsTheLastSelected(t *testing.T) {
 		c.waitViews(t)
 		var render string
 		for _, path := range []string{"/choose", "/edit", "/choose"} {
-			if err := c.evaluate(t, fmt.Sprintf(followTo, path), &render); err != nil {
+			if err := c.evaluate(t, fmt.Sprintf(followTo, testscale.Limit(20*time.Second).Milliseconds(), path), &render); err != nil {
 				t.Fatal(err)
 			}
 			c.waitViews(t, path)

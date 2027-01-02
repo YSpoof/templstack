@@ -51,8 +51,11 @@ case " $* " in
 esac
 # go test's own limit per package (10 minutes unless told) follows the time
 # cap, so a busy machine gets the time CAP_TIMEOUT gives it; a -timeout among
-# the flags wins.
+# the flags wins. It is nine tenths of the cap: go test counts it from the
+# package's start and names a package that hangs, while the cap counts from
+# the run's start and ends it without a word, so a hang is named only in a
+# package that started in the first tenth of the cap.
 export CAP_TIMEOUT="${CAP_TIMEOUT:-420}"
 # $PKGS is split on purpose: it may hold several patterns.
 # shellcheck disable=SC2086
-CAP_MEM="${CAP_MEM:-$run_mem}" scripts/capped.sh nice -n 5 go test -p 4 -timeout "${CAP_TIMEOUT}s" "$@" $PKGS
+CAP_MEM="${CAP_MEM:-$run_mem}" scripts/capped.sh nice -n 5 go test -p 4 -timeout "$((CAP_TIMEOUT * 9 / 10))s" "$@" $PKGS

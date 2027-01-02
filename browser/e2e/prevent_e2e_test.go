@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/gen"
 )
@@ -104,7 +105,7 @@ func TestConditionalPreventInTheBrowser(t *testing.T) {
 		}
 
 		enter() // the list is closed: Enter submits
-		for i := 0; submits.Load() == 0 && i < 100; i++ {
+		for i := 0; submits.Load() == 0 && i < int(testscale.Limit(2*time.Second)/(20*time.Millisecond)); i++ {
 			time.Sleep(20 * time.Millisecond)
 		}
 		if n := submits.Load(); n != 1 {
@@ -122,10 +123,10 @@ func TestConditionalPreventInTheBrowser(t *testing.T) {
 			// The handler has run when the wheel turn has been handled, however
 			// slow the machine; what the page did not do by then, it has 500 ms
 			// more to do wrongly.
-			for i := 0; i < 500 && page.evaluate(`document.querySelector("#count").textContent`) != `"1"`; i++ {
+			for i := 0; i < int(testscale.Limit(10*time.Second)/(20*time.Millisecond)) && page.evaluate(`document.querySelector("#count").textContent`) != `"1"`; i++ {
 				time.Sleep(20 * time.Millisecond)
 			}
-			for i := 0; c.scrolled && i < 250 && page.evaluate(`scrollY > 0`) != "true"; i++ {
+			for i := 0; c.scrolled && i < int(testscale.Limit(5*time.Second)/(20*time.Millisecond)) && page.evaluate(`scrollY > 0`) != "true"; i++ {
 				time.Sleep(20 * time.Millisecond)
 			}
 			time.Sleep(500 * time.Millisecond)

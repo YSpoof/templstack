@@ -17,6 +17,7 @@ import (
 	"github.com/a-h/templ"
 
 	"github.com/yspoof/templstack/internal/render"
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/rx/ref"
 	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/gen"
@@ -41,13 +42,13 @@ type formShardInput struct{ Title string }
 var (
 	// formShardGate holds the form's answer until the driver reported that
 	// it sampled the shard's new content; formShardHeld tells whether it
-	// gave up after 10 seconds instead.
+	// gave up after 10 seconds (testscale) instead.
 	formShardGate atomic.Pointer[chan struct{}]
 	formShardHeld atomic.Bool
 	formShardSave = ui.NewForm("e2eFormShard.save", func(cx *ui.Cx, in formShardInput) error {
 		select {
 		case <-*formShardGate.Load():
-		case <-time.After(10 * time.Second):
+		case <-time.After(testscale.Limit(10 * time.Second)):
 			formShardHeld.Store(true)
 		}
 		cx.Stay()
@@ -127,6 +128,6 @@ func TestFormPendingInShardRenderedAgain(t *testing.T) {
 		t.Errorf("saw %v\nwant %v", seen, want)
 	}
 	if formShardHeld.Load() {
-		t.Error("the driver did not report its samples within 10 seconds")
+		t.Errorf("the driver did not report its samples within %v", testscale.Limit(10*time.Second))
 	}
 }

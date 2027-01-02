@@ -13,11 +13,13 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // guard bounds every wait of these tests; it is a failure deadline, not a
 // clock the loop sees.
-const guard = 5 * time.Second
+var guard = testscale.Limit(5 * time.Second)
 
 // fakeEffects records each effect on calls. Tests queue errors for the
 // next generate, build or start, a hold that blocks the next build until it

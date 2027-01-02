@@ -2,11 +2,14 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os/exec"
 	"path"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/yspoof/templstack/internal/templgen"
@@ -43,15 +46,30 @@ func TestFixtureRootsComplete(t *testing.T) {
 	}
 }
 
-// plainRun is what the tests read of the in-memory run over one root
-// without collecting stops: the pages that break the universal rule, each
-// as its file and classes, the generated files, the render keys by
-// component (templgen.Generator.RenderKeys), and the failure.
-type plainRun struct {
-	violations []string
-	results    map[string]map[string][]byte
-	renderKeys map[string][]templgen.RenderKey
-	failure    string
+// rootRun is what the tests read of the in-memory run over one root: the
+// pages that break the universal rule, each as its file and classes, the
+// generated files, the render keys by component
+// (templgen.Generator.RenderKeys), and the failure, which is a panic's when
+// panicked. It keeps no command: a command holds its generator, with every
+// package it loaded. A run that collects stops keeps the differences of its
+// files from those of the run that does not, and neither files nor keys.
+type rootRun struct {
+	violations  []string
+	results     map[string]map[string][]byte
+	renderKeys  map[string][]templgen.RenderKey
+	failure     string
+	panicked    bool
+	differences []string
+}
+
+// runOver returns the run over root with the generator gen.
+func runOver(gen *templgen.Generator, root string) rootRun {
+	c, _, results, failure := inMemoryWith(gen, root)
+	run := rootRun{results: results, failure: failure}
+	if c != nil {
+		run.violations, run.renderKeys = violationLines(c), c.gen.RenderKeys()
+	}
+	return run
 }
 
 // violationLines returns the pages of c that break the universal rule.
@@ -63,27 +81,89 @@ func violationLines(c *command) []string {
 	return lines
 }
 
-// fixtureRuns holds the plain run of each root, made once for the tests
-// that read it (a run type-checks the root's packages). It keeps no
-// command: a command holds its generator, with every package it loaded.
-var fixtureRuns = map[string]plainRun{}
+// fillers is the number of runs a runCache makes at once: two, since the
+// tests have two cores (scripts/capped.sh) and every run type-checks the
+// module's packages itself, in a memory cap of 1 GiB that this package
+// shares with the three that are tested beside it (scripts/test.sh).
+const fillers = 2
 
-// plainOf returns the plain run over root, made once.
-func plainOf(root string) plainRun {
-	if run, ok := fixtureRuns[root]; ok {
-		return run
+// runCache holds the run over each root, made once.
+type runCache struct {
+	mu   sync.Mutex
+	runs map[string]rootRun
+}
+
+// fixtureRuns are the runs that collect no stops, for the tests that read
+// them (a run type-checks the root's packages).
+var fixtureRuns runCache
+
+// fill makes the runs over those of roots that have none yet with run,
+// which it calls on several goroutines, once for each root.
+func (c *runCache) fill(roots []string, run func(root string) rootRun) {
+	missing := make(chan string, len(roots))
+	c.mu.Lock()
+	if c.runs == nil {
+		c.runs = map[string]rootRun{}
 	}
-	c, _, results, failure := inMemory(root)
-	run := plainRun{results: results, failure: failure}
-	if c != nil {
-		run.violations, run.renderKeys = violationLines(c), c.gen.RenderKeys()
+	for i, root := range roots {
+		if _, made := c.runs[root]; !made && !slices.Contains(roots[:i], root) {
+			missing <- root
+		}
 	}
-	fixtureRuns[root] = run
-	return run
+	c.mu.Unlock()
+	close(missing)
+	var wg sync.WaitGroup
+	for range fillers {
+		wg.Go(func() {
+			for root := range missing {
+				made := recovered(root, run)
+				c.mu.Lock()
+				c.runs[root] = made
+				c.mu.Unlock()
+			}
+		})
+	}
+	wg.Wait()
+}
+
+// recovered returns run(root), or a panic in it as the root's failure: one
+// outside the test's goroutine would end the test binary.
+func recovered(root string, run func(root string) rootRun) (made rootRun) {
+	defer func() {
+		if p := recover(); p != nil {
+			made = rootRun{failure: fmt.Sprintf("%s: panic: %v\n%s", root, p, debug.Stack()), panicked: true}
+		}
+	}()
+	return run(root)
+}
+
+// of fills c for roots and returns their runs in the order of roots. A run
+// that panicked fails the test here, so callers pass over it.
+func (c *runCache) of(t testing.TB, roots []string, run func(root string) rootRun) []rootRun {
+	t.Helper()
+	c.fill(roots, run)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	runs := make([]rootRun, len(roots))
+	for i, root := range roots {
+		if runs[i] = c.runs[root]; runs[i].panicked {
+			t.Error(runs[i].failure)
+		}
+	}
+	return runs
+}
+
+// plainRuns returns the runs over roots that collect no stops, in the order
+// of roots, each made once for all tests.
+func plainRuns(t *testing.T, roots []string) []rootRun {
+	t.Helper()
+	return fixtureRuns.of(t, roots, func(root string) rootRun { return runOver(templgen.NewRun(), root) })
 }
 
 // fixtureAndGeneratorRoots returns fixtureRoots and the generator's
-// fixtures (internal/templgen/testdata/*).
+// fixtures (internal/templgen/testdata/*). It leaves out the trees named
+// tmp*: the generator's tests, which run at the same time, make and remove
+// them, and one of them may be half written or gone when it is read.
 func fixtureAndGeneratorRoots(t *testing.T) []string {
 	fixtures, err := filepath.Glob("../../internal/templgen/testdata/*")
 	if err != nil {
@@ -91,6 +171,9 @@ func fixtureAndGeneratorRoots(t *testing.T) []string {
 	}
 	roots := slices.Clone(fixtureRoots)
 	for _, f := range fixtures {
+		if strings.HasPrefix(filepath.Base(f), "tmp") {
+			continue
+		}
 		roots = append(roots, strings.TrimPrefix(filepath.ToSlash(f), "../../"))
 	}
 	return roots
@@ -103,10 +186,12 @@ func fixtureAndGeneratorRoots(t *testing.T) []string {
 func TestRepositoryUniversal(t *testing.T) {
 	c, _, _ := repository(t)
 	lines := violationLines(c)
-	for _, root := range fixtureRoots {
-		run := plainOf(root)
+	for i, run := range plainRuns(t, fixtureRoots) {
+		if run.panicked {
+			continue
+		}
 		if run.failure != "" {
-			t.Fatalf("%s: %s", root, run.failure)
+			t.Fatalf("%s: %s", fixtureRoots[i], run.failure)
 		}
 		lines = append(lines, run.violations...)
 	}
@@ -133,35 +218,61 @@ func TestCollectingChangesNothing(t *testing.T) {
 		t.Fatal(failure)
 	}
 	sameResults(t, "examples, internal/integration", collected, results)
-	for _, root := range fixtureAndGeneratorRoots(t) {
-		plain := plainOf(root)
+	roots := fixtureAndGeneratorRoots(t)
+	plain := plainRuns(t, roots)
+	collecting := new(runCache).of(t, roots, func(root string) rootRun {
 		gen := templgen.NewRun()
 		gen.CollectStops()
 		_, _, collected, failure := inMemoryWith(gen, root)
-		if failure != plain.failure {
-			t.Errorf("%s: failure %q, without collecting %q", root, failure, plain.failure)
+		want := plain[slices.Index(roots, root)].results
+		return rootRun{failure: failure, differences: differences(root, collected, want)}
+	})
+	for i, run := range collecting {
+		if run.panicked || plain[i].panicked {
+			continue
 		}
-		sameResults(t, root, collected, plain.results)
+		if run.failure != plain[i].failure {
+			t.Errorf("%s: failure %q, without collecting %q", roots[i], run.failure, plain[i].failure)
+		}
+		reportDifferences(t, roots[i], run.differences, plain[i].results)
 	}
 }
 
 // sameResults reports a file of got that differs from want's.
 func sameResults(t *testing.T, what string, got, want map[string]map[string][]byte) {
 	t.Helper()
+	reportDifferences(t, what, differences(what, got, want), want)
+}
+
+// reportDifferences fails the test for each of lines, the differences from
+// want, and logs how many files want has.
+func reportDifferences(t *testing.T, what string, lines []string, want map[string]map[string][]byte) {
+	t.Helper()
+	for _, line := range lines {
+		t.Error(line)
+	}
 	n := 0
+	for _, files := range want {
+		n += len(files)
+	}
+	t.Logf("%s: %d files", what, n)
+}
+
+// differences returns a line for each file of got that differs from want's.
+func differences(what string, got, want map[string]map[string][]byte) []string {
+	var lines []string
 	for dir, files := range want {
 		for name, content := range files {
-			n++
 			if !bytes.Equal(got[dir][name], content) {
-				t.Errorf("%s: %s differs when collecting", what, filepath.Join(dir, name))
+				lines = append(lines, fmt.Sprintf("%s: %s differs", what, filepath.Join(dir, name)))
 			}
 		}
 		if len(got[dir]) != len(files) {
-			t.Errorf("%s: %s: %d files, %d without collecting", what, dir, len(got[dir]), len(files))
+			lines = append(lines, fmt.Sprintf("%s: %s: %d files, want %d", what, dir, len(got[dir]), len(files)))
 		}
 	}
 	if len(got) != len(want) {
-		t.Errorf("%s: %d directories, %d without collecting", what, len(got), len(want))
+		lines = append(lines, fmt.Sprintf("%s: %d directories, want %d", what, len(got), len(want)))
 	}
-	t.Logf("%s: %d files", what, n)
+	return lines
 }

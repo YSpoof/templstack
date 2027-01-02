@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/yspoof/templstack/internal/routes"
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // The trees of TestPageMatchAgreesWithTheHandler and the program that
@@ -254,7 +255,7 @@ func startProgram(t *testing.T, scratch string, hosts []string) string {
 
 	// The build cache may be cold; the bound leaves the test script's cap
 	// room for the run.
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testscale.Limit(90*time.Second))
 	defer cancel()
 	bin := filepath.Join(scratch, "prog")
 	build := exec.CommandContext(ctx, "go", "build", "-o", bin, ".")
@@ -287,7 +288,7 @@ func startProgram(t *testing.T, scratch string, hosts []string) string {
 			t.Fatal("the program printed no address")
 		}
 		return a
-	case <-time.After(30 * time.Second):
+	case <-time.After(testscale.Limit(30 * time.Second)):
 		t.Fatal("the program did not start")
 		return ""
 	}
@@ -322,12 +323,12 @@ func ask(t *testing.T, addr, host, target string) reply {
 // classifies the answer.
 func askOnce(t *testing.T, addr, host, target string) reply {
 	t.Helper()
-	conn, err := net.DialTimeout("tcp", addr, 5*time.Second)
+	conn, err := net.DialTimeout("tcp", addr, testscale.Limit(5*time.Second))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+	_ = conn.SetDeadline(time.Now().Add(testscale.Limit(10 * time.Second)))
 	if _, err := fmt.Fprintf(conn, "GET %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n", target, host); err != nil {
 		t.Fatal(err)
 	}

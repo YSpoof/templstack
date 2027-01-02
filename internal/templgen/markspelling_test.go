@@ -138,7 +138,7 @@ func TestMisspelledMarksOutsideATree(t *testing.T) {
 		t.Run(name, func(t *testing.T) { // tempModule changes the directory
 			files := map[string]string{"kit/kit.templ": "package kit\n\n" + badge}
 			files["kit/"+c.file] = c.content
-			_, _, err := NewRun().Package(filepath.Join(tempModule(t, files), "kit"))
+			_, _, err := sharedRun().Package(filepath.Join(tempModule(t, files), "kit"))
 			if c.want == nil {
 				if err != nil {
 					t.Error(err)

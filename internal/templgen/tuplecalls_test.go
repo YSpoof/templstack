@@ -181,7 +181,7 @@ const dotRx = "import . \"github.com/yspoof/templstack/rx\"\n\n"
 // directory that goes with the test, and returns its error.
 func generateFiles(t *testing.T, sources map[string]string) error {
 	t.Helper()
-	dir, err := os.MkdirTemp("testdata", "tuplecalls")
+	dir, err := os.MkdirTemp("testdata", "tmptuplecalls")
 	if err != nil {
 		t.Fatal(err)
 	}

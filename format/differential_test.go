@@ -17,6 +17,8 @@ import (
 	"testing"
 	"time"
 	"unicode/utf8"
+
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // perCall is the number of generated cases of each call.
@@ -90,7 +92,7 @@ func runCheck(t *testing.T, plan []byte) []string {
 	if err != nil {
 		t.Fatalf("node is not installed or not on PATH; the differential needs it and never skips: %v", err)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 120*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), testscale.Limit(120*time.Second))
 	defer cancel()
 	cmd := exec.CommandContext(ctx, node, "../browser/test/formatCheck.mjs")
 	cmd.Stdin = bytes.NewReader(plan)

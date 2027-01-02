@@ -121,8 +121,8 @@ templ inner(a templ.Attributes, on1 bool, mode string, n Signal[int]) {
 				t.Errorf("block: built %v, warnings %v, want the stop of a declared shadow root", built, warnings)
 			}
 
-			g := New()
-			dir, _, _ := generateSource(t, "page.templ", fmt.Sprintf(view, element))
+			g := sharedNew()
+			dir := sourceDir(t, "page.templ", fmt.Sprintf(view, element))
 			if _, _, err := g.Package(dir); err != nil {
 				t.Fatal(err)
 			}

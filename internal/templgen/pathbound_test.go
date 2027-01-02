@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // A component that passes a field of a pointer field on to itself makes a
@@ -72,7 +74,7 @@ templ Fields[T any](f ui.Form[T], c *Col) {
 `,
 	} {
 		t.Run(name, func(t *testing.T) {
-			dir, err := os.MkdirTemp("testdata", "recurse")
+			dir, err := os.MkdirTemp("testdata", "tmprecurse")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -91,7 +93,7 @@ templ Fields[T any](f ui.Form[T], c *Col) {
 				if err != nil {
 					t.Fatal(err)
 				}
-			case <-time.After(20 * time.Second):
+			case <-time.After(testscale.Limit(20 * time.Second)):
 				t.Fatal("the generation does not end")
 			}
 		})

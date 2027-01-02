@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/gen"
 )
@@ -61,7 +62,7 @@ func TestSnapshotsInTheBrowser(t *testing.T) {
 			mux.Handle("/e2e/driver.js", jsScript(snapshotsDriver))
 			mux.Handle("/e2e/hide.js", jsScript(hideNavigationAPI))
 			// After /e2e/hold, the next fetch of /other in place waits until
-			// the browser aborts it, or 5 seconds: held says how it ended.
+			// the browser aborts it, or 5 seconds (testscale): held says how it ended.
 			var hold atomic.Bool
 			held := make(chan string, 1)
 			mux.HandleFunc("/e2e/hold", func(w http.ResponseWriter, r *http.Request) { hold.Store(true) })
@@ -91,7 +92,7 @@ func TestSnapshotsInTheBrowser(t *testing.T) {
 					case <-r.Context().Done():
 						held <- "aborted"
 						return
-					case <-time.After(5 * time.Second):
+					case <-time.After(testscale.Limit(5 * time.Second)):
 						held <- "answered"
 					}
 				}

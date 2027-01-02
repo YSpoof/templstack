@@ -37,17 +37,30 @@ func TestFused(t *testing.T) {
 	if missing := missingV3(); missing != "" {
 		t.Skip("cannot run GOAMD64=v3 code here: " + missing)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
-	defer cancel()
+	// The child compiles the standard library again, which takes as long as
+	// a loaded machine gives it: five minutes were not enough on one. Its
+	// limit is this test's own, less the time to report what the child wrote:
+	// thirty seconds, or a quarter of what is left when that is less.
+	ctx := t.Context()
+	if deadline, ok := t.Deadline(); ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, deadline.Add(-min(30*time.Second, time.Until(deadline)/4)))
+		defer cancel()
+	}
 	// Few parallel compilations: the first run builds the standard
 	// library again for v3, under the memory cap of scripts/test.sh.
 	command := exec.CommandContext(ctx, "go", "test", "-p", "2", "-count=1", "-run", "^TestFused$", "-v", ".")
 	command.Env = append(os.Environ(), "GOAMD64=v3", fusedChild+"=1")
+	// The compilers a stopped `go test` leaves behind hold its output open.
+	command.WaitDelay = 5 * time.Second
 	out, err := command.CombinedOutput()
 	if bytes.Contains(out, []byte("microarchitecture support")) {
 		// Go's start-up check refused the v3 build: a feature is hidden,
 		// as a virtual machine may do, though the flags list it.
 		t.Skip("cannot run GOAMD64=v3 code here: " + strings.TrimSpace(string(out)))
+	}
+	if ctx.Err() != nil {
+		t.Fatalf("this test's time limit ended the GOAMD64=v3 run before it was done: %v\n%s", err, out)
 	}
 	if err != nil {
 		t.Fatalf("the GOAMD64=v3 run failed: %v\n%s", err, out)

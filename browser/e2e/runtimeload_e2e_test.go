@@ -17,6 +17,7 @@ import (
 	"github.com/a-h/templ"
 
 	"github.com/yspoof/templstack/browser/e2e/uncaught"
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui"
 )
 
@@ -88,12 +89,12 @@ func TestRuntimeLoadRecovery(t *testing.T) {
 			}
 			c, stop := loadPage(t, server.URL+"/", time.Minute)
 			defer stop()
-			for start := time.Now(); documents.Load() < 2 && time.Since(start) < 15*time.Second; {
+			for start := time.Now(); documents.Load() < 2 && time.Since(start) < testscale.Limit(15*time.Second); {
 				time.Sleep(25 * time.Millisecond)
 			}
 			// The second document may still be loading, and the first one
 			// still on screen, or replaced under the question.
-			for start := time.Now(); time.Since(start) < 15*time.Second; time.Sleep(50 * time.Millisecond) {
+			for start := time.Now(); time.Since(start) < testscale.Limit(15*time.Second); time.Sleep(50 * time.Millisecond) {
 				raw, refused := c.ask("Runtime.evaluate", map[string]any{"expression": `performance.getEntriesByType("navigation")[0].type + " " + document.readyState`})
 				if refused != "" && refused != replaced {
 					t.Fatalf("Runtime.evaluate: %s", refused)

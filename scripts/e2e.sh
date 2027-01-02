@@ -25,7 +25,12 @@ set -eu
 cd "$(dirname "$0")/.."
 PKGS="${PKGS:-./examples/... ./browser/... ./internal/integration/... ./internal/browsercases/... ./internal/differ/...}"
 
-CAP_MEM=4G CAP_TIMEOUT=600 scripts/capped.sh nice -n 3 \
+# Ten minutes do for the build on a warm build cache; a caller that allows
+# more (the release check on a busy machine) gets what it allows, as in
+# test.sh.
+build_timeout=600
+[ "${CAP_TIMEOUT:-0}" -gt "$build_timeout" ] && build_timeout=$CAP_TIMEOUT
+CAP_MEM=4G CAP_TIMEOUT=$build_timeout scripts/capped.sh nice -n 3 \
 	go test -p 4 -tags e2e -run '^$' $PKGS >/dev/null
 
 CAP_MEM=3G CAP_TASKS=1024 CAP_TIMEOUT="${CAP_TIMEOUT:-300}" scripts/capped.sh env -u DBUS_SESSION_BUS_ADDRESS \

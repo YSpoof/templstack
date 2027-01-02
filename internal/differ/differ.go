@@ -29,6 +29,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // Page is a page of a tree whose view navigates: its route pattern as
@@ -106,7 +108,7 @@ func Run(t *testing.T, tree Tree) {
 // view of that tree's list lacks.
 func scoutTree(t *testing.T, tree Tree) *scout {
 	t.Helper()
-	srv, err := startServer(t, "browser", 30*time.Minute)
+	srv, err := startServer(t, "browser", testscale.Limit(30*time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}

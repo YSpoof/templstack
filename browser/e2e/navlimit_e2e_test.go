@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui"
 )
 
@@ -77,8 +78,10 @@ func navLimitProbe(c *cdp, expression string) (value string, ok bool) {
 	return result.Result.Value, true
 }
 
-// navLimitUntil polls check every 250 ms until it holds or limit passed.
+// navLimitUntil polls check every 250 ms until it holds or limit, which
+// testscale lengthens, passed.
 func navLimitUntil(limit time.Duration, check func() bool) bool {
+	limit = testscale.Limit(limit)
 	for start := time.Now(); time.Since(start) < limit; time.Sleep(250 * time.Millisecond) {
 		if check() {
 			return true
@@ -161,7 +164,7 @@ func TestNavigationLimitLoadsDocumentInTheBrowser(t *testing.T) {
 				return ok && strings.HasSuffix(name, "/b") && c.ready()
 			})
 			if !loaded {
-				t.Fatal("no document load of /b within 40 s")
+				t.Fatalf("no document load of /b within %v", testscale.Limit(40*time.Second))
 			}
 			if elapsed := time.Since(start); elapsed < 29*time.Second {
 				t.Errorf("/b loaded as a document after %v, before the limit", elapsed)

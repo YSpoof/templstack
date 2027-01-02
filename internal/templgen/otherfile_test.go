@@ -57,7 +57,7 @@ func registered(src []byte, shift map[string]int) []string {
 // plus the extra files; it returns the directory's absolute path.
 func copyPackage(t *testing.T, rename func(string) string, extra map[string]string) string {
 	t.Helper()
-	dir, err := os.MkdirTemp("testdata", "othercomponents")
+	dir, err := os.MkdirTemp("testdata", "tmpothercomponents")
 	if err != nil {
 		t.Fatal(err)
 	}

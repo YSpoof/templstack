@@ -2,8 +2,6 @@ package templgen
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -32,15 +30,7 @@ func TestBlockResultsAsArguments(t *testing.T) {
 // returns the error.
 func generateError(t *testing.T, name, src string) error {
 	t.Helper()
-	dir, err := os.MkdirTemp("testdata", "blocksource")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.RemoveAll(dir) })
-	if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o666); err != nil {
-		t.Fatal(err)
-	}
-	_, _, err = New().Package(dir)
+	_, _, err := sharedNew().Package(sourceDir(t, name, src))
 	return err
 }
 

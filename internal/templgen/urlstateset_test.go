@@ -50,9 +50,13 @@ func TestRenderSetWarnings(t *testing.T) {
 // Functions that call one another many times over are each read once: a chain
 // of 24 that each call the next twice, and a pair that call each other, end
 // within the limit, and what they set is refused with the same words on every
-// run (testdata/errors/urlstatesetdeep/errors, TestErrors).
+// run (testdata/errors/urlstatesetdeep/errors, TestErrors). The limit only
+// tells that from reading a function at each call of it, and measures no
+// speed: a generate took about a tenth of a second on a loaded machine, and
+// over seven minutes without the memory of what was read, the chain having 16
+// million paths.
 func TestRenderSetReadsAFunctionOnce(t *testing.T) {
-	const dir, limit = "testdata/errors/urlstatesetdeep", 2 * time.Second
+	const dir = "testdata/errors/urlstatesetdeep"
 	g := templgen.New()
 	if _, _, err := g.Package("testdata/renderset"); err != nil { // loads what the packages import
 		t.Fatal(err)
@@ -66,6 +70,10 @@ func TestRenderSetReadsAFunctionOnce(t *testing.T) {
 		return err.Error()
 	}
 	go func() { done <- generate() }()
+	limit := 30 * time.Second
+	if deadline, ok := t.Deadline(); ok {
+		limit = min(limit, time.Until(deadline)/2)
+	}
 	var first string
 	select {
 	case first = <-done:

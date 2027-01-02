@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui"
 )
 
@@ -51,9 +52,9 @@ func navigate(c *cdp, selector, condition, render string) {
 	}
 }
 
-// waitSeen waits up to 5 seconds for the server to have counted want runs
-// of the handlers of Hooks since base, then 300 milliseconds more, and
-// fails unless the counts are want exactly.
+// waitSeen waits up to 5 seconds (testscale) for the server to have counted
+// want runs of the handlers of Hooks since base, then 300 milliseconds more,
+// and fails unless the counts are want exactly.
 func waitSeen(t *testing.T, base, want map[string]int, what string) {
 	t.Helper()
 	got := func() map[string]int {
@@ -66,7 +67,7 @@ func waitSeen(t *testing.T, base, want map[string]int, what string) {
 		}
 		return out
 	}
-	for start := time.Now(); !maps.Equal(got(), want) && time.Since(start) < 5*time.Second; {
+	for start := time.Now(); !maps.Equal(got(), want) && time.Since(start) < testscale.Limit(5*time.Second); {
 		time.Sleep(25 * time.Millisecond)
 	}
 	time.Sleep(300 * time.Millisecond)

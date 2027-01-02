@@ -35,13 +35,17 @@ const (
 func kitTree(t *testing.T, files map[string]string) string {
 	t.Helper()
 	dir := copyTree(t)
-	module := importPathOf(t, dir)
+	writeFiles(t, dir, kitFiles(importPathOf(t, dir), files))
+	return dir
+}
+
+// kitFiles are the files of a tree of kitTree with the import path module.
+func kitFiles(module string, files map[string]string) map[string]string {
 	all := map[string]string{"kit/kit.templ": kitSet}
 	for name, content := range files {
 		all[name] = strings.NewReplacer("%KIT", `"`+module+`/kit"`, "%MOD", module).Replace(content)
 	}
-	writeFiles(t, dir, all)
-	return dir
+	return all
 }
 
 // page is a template file of the package app: body in Page, given a struct
@@ -73,6 +77,7 @@ func TestSetJudgedCalls(t *testing.T) {
 	const sections = "\nfunc sections(p Signal[bool]) []templ.Component { return []templ.Component{kit.Tell(p)} }\n"
 	const helper = "\nfunc made(ctx context.Context) Signal[bool] { return State(ctx, false) }\n"
 	const two = "\nfunc pair(s Signal[bool]) (Signal[bool], error) { return s, nil }\n"
+	var rows []setRow
 	for _, c := range []struct {
 		name, body, more string
 		tell             bool // the warning of Tell stands
@@ -94,24 +99,20 @@ func TestSetJudgedCalls(t *testing.T) {
 		{"not followed through a function", "for _, c := range sections(all[0]) {|@c|}", sections, true},
 		{"a function nobody calls", "", sections, true},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			src := page(c.body+"|@kit.Theme{}.Tell(s)", c.more)
-			if c.more == sections {
-				src = strings.Replace(src, "import (\n", "import (\n\t\"github.com/a-h/templ\"\n", 1)
-			}
-			if c.more == helper {
-				src = strings.Replace(src, "import (\n", "import (\n\t\"context\"\n", 1)
-			}
-			status, stderr := runIn(t, kitTree(t, map[string]string{"app/app.templ": src}), "generate", "app", "kit")
-			got, want := strings.Join(setLines(stderr), "\n"), ""
-			if c.tell {
-				want = tellWarns
-			}
-			if status != 0 || got != want {
-				t.Errorf("status %d, sets\n%s\nwant\n%s\nstandard error\n%s", status, got, want, stderr)
-			}
-		})
+		src := page(c.body+"|@kit.Theme{}.Tell(s)", c.more)
+		if c.more == sections {
+			src = strings.Replace(src, "import (\n", "import (\n\t\"github.com/a-h/templ\"\n", 1)
+		}
+		if c.more == helper {
+			src = strings.Replace(src, "import (\n", "import (\n\t\"context\"\n", 1)
+		}
+		row := setRow{name: c.name, files: map[string]string{"app/app.templ": src}, dirs: []string{"app", "kit"}}
+		if c.tell {
+			row.want = []string{tellWarns}
+		}
+		rows = append(rows, row)
 	}
+	checkSetRows(t, rows)
 }
 
 // Stored state given to a component or a function of another package that sets
@@ -123,6 +124,7 @@ func TestSetStoredStateAbroad(t *testing.T) {
 	const stored = "\nvar stored = NewLocalState(\"stored\", false)\n"
 	const inner = "\ntempl inner(o Signal[bool]) {\n\t@kit.Tell(o)\n}\n"
 	const both = "\nfunc both(o Signal[bool]) (templ.Component, error) { return kit.Tell(o), nil }\n"
+	var rows []setRow
 	for _, c := range []struct{ name, body, more, want string }{
 		{"LocalStorage", "{{ l := LocalStorage(ctx, \"l\", false) }}|@kit.Tell(l)", "", "15:3: kit.Tell(l) writes"},
 		{"SessionStorage", "@kit.Tell(SessionStorage(ctx, \"l\", false))", "", "14:3: kit.Tell(SessionStorage(ctx, \"l\", false)) writes"},
@@ -140,25 +142,22 @@ func TestSetStoredStateAbroad(t *testing.T) {
 		// Not followed: the server's panic covers it.
 		{"what a function returns", "{{ made(ctx).Set(true) }}", "\nfunc made(ctx context.Context) Signal[bool] { return Memory(ctx, \"m\", false) }\n", ""},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			src := page(c.body+"|@kit.Tell(s)|@kit.Theme{}.Tell(s)", c.more)
-			for name, path := range map[string]string{"context.": "context", "templ.": "github.com/a-h/templ", "on.": "github.com/yspoof/templstack/on"} {
-				if strings.Contains(strings.ReplaceAll(c.body+c.more, "|", " "), name) {
-					src = strings.Replace(src, "import (\n", "import (\n\t\""+path+"\"\n", 1)
-				}
+		src := page(c.body+"|@kit.Tell(s)|@kit.Theme{}.Tell(s)", c.more)
+		for name, path := range map[string]string{"context.": "context", "templ.": "github.com/a-h/templ", "on.": "github.com/yspoof/templstack/on"} {
+			if strings.Contains(strings.ReplaceAll(c.body+c.more, "|", " "), name) {
+				src = strings.Replace(src, "import (\n", "import (\n\t\""+path+"\"\n", 1)
 			}
-			var want []string
-			if c.want != "" {
-				want = []string{"app/app.templ:" + c.want}
-			}
-			checkSets(t, kitTree(t, map[string]string{"app/app.templ": src}), want, "app", "kit")
-		})
+		}
+		row := setRow{name: c.name, files: map[string]string{"app/app.templ": src}, dirs: []string{"app", "kit"}}
+		if c.want != "" {
+			row.want = []string{"app/app.templ:" + c.want}
+		}
+		rows = append(rows, row)
 	}
-	t.Run("an optimistic value", func(t *testing.T) {
-		kit := strings.Replace(kitSet, "open.Set(true)", "open.SetOptimistic(true)", 1)
-		dir := kitTree(t, map[string]string{"kit/kit.templ": kit, "app/app.templ": page("@kit.Tell(s)|@kit.Theme{}.Tell(s)", "")})
-		checkSets(t, dir, []string{"kit/kit.templ:6:5: open.SetOptimistic sets"}, "kit", "app")
-	})
+	kit := strings.Replace(kitSet, "open.Set(true)", "open.SetOptimistic(true)", 1)
+	checkSetRows(t, append(rows, setRow{name: "an optimistic value",
+		files: map[string]string{"kit/kit.templ": kit, "app/app.templ": page("@kit.Tell(s)|@kit.Theme{}.Tell(s)", "")},
+		dirs:  []string{"kit", "app"}, want: []string{"kit/kit.templ:6:5: open.SetOptimistic sets"}}))
 }
 
 // A component that is a method of a type of another package is a setter as

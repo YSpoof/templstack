@@ -158,11 +158,15 @@ func TestMarkRenderKeysNoteOnce(t *testing.T) {
 func TestRenderKeysAsListed(t *testing.T) {
 	c, _, results := repository(t)
 	n := checkRenderKeysListed(t, "examples, internal/integration", results, c.gen.RenderKeys())
-	for _, root := range fixtureAndGeneratorRoots(t) {
-		if run := plainOf(root); run.failure == "" {
-			n += checkRenderKeysListed(t, root, run.results, run.renderKeys)
+	roots := fixtureAndGeneratorRoots(t)
+	for i, run := range plainRuns(t, roots) {
+		if run.panicked {
+			continue
+		}
+		if run.failure == "" {
+			n += checkRenderKeysListed(t, roots[i], run.results, run.renderKeys)
 		} else {
-			t.Logf("%s: not generated alone: %.120s", root, run.failure)
+			t.Logf("%s: not generated alone: %.120s", roots[i], run.failure)
 		}
 	}
 	if n == 0 {

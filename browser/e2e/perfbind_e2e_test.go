@@ -36,6 +36,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/gen"
 )
@@ -210,9 +211,10 @@ func perfOpen(t *testing.T, c *cdp, url string) {
 	t.Helper()
 	c.call("Page.navigate", map[string]any{"url": url})
 	time.Sleep(50 * time.Millisecond) // the old page may still say ready
+	limit := testscale.Limit(20 * time.Second)
 	for start := time.Now(); c.evaluate(`document.documentElement?.dataset.templstack === "ready" && location.href === `+strconv.Quote(url)) != "true"; {
-		if time.Since(start) > 20*time.Second {
-			t.Fatalf("%s: the runtime was not ready after 20 seconds: %s", url, c.notReady())
+		if time.Since(start) > limit {
+			t.Fatalf("%s: the runtime was not ready after %v: %s", url, limit, c.notReady())
 		}
 		time.Sleep(25 * time.Millisecond)
 	}

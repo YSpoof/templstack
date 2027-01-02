@@ -100,7 +100,7 @@ templ Counter() {
 // the mode lead to the page check (pagecheck.go): its own State, and the
 // State of the component it calls twice, once, at its own place.
 func TestNoRuntimeMarkedPackageOnce(t *testing.T) {
-	dir, err := os.MkdirTemp("testdata", "blocksource")
+	dir, err := os.MkdirTemp("testdata", "tmpblocksource")
 	if err != nil {
 		t.Fatal(err)
 	}

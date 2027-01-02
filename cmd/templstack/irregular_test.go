@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // pipeAt makes a named pipe at path, which blocks whoever opens it for
@@ -46,7 +48,7 @@ func TestWritePhaseReadsNoPipe(t *testing.T) {
 	}()
 	select {
 	case <-done:
-	case <-time.After(10 * time.Second):
+	case <-time.After(testscale.Limit(10 * time.Second)):
 		t.Fatal("the write phase waits for a named pipe")
 	}
 	if c.failed {
@@ -61,7 +63,7 @@ func TestWritePhaseReadsNoPipe(t *testing.T) {
 }
 
 // generateWithin runs templstack generate in dir and fails the test when
-// it has not returned after a minute.
+// it has not returned after a minute (testscale).
 func generateWithin(t *testing.T, dir string) (status int, stderr string) {
 	t.Helper()
 	done := make(chan struct{})
@@ -71,7 +73,7 @@ func generateWithin(t *testing.T, dir string) (status int, stderr string) {
 	}()
 	select {
 	case <-done:
-	case <-time.After(time.Minute):
+	case <-time.After(testscale.Limit(time.Minute)):
 		t.Fatal("templstack generate hangs: it reads something that is no file")
 	}
 	return status, stderr
@@ -116,7 +118,7 @@ func TestDaisyuiEntryIsAPipe(t *testing.T) {
 	}()
 	select {
 	case <-done:
-	case <-time.After(10 * time.Second):
+	case <-time.After(testscale.Limit(10 * time.Second)):
 		t.Fatal("templstack daisyui waits for a named pipe")
 	}
 	if want := "templstack daisyui: styles/app.css is not a regular file\n"; status != 1 || stdout != "" || stderr != want {

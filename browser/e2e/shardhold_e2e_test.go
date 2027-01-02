@@ -7,13 +7,17 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"os"
+	"path"
 	"strconv"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/a-h/templ"
 
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui"
 )
 
@@ -65,8 +69,36 @@ func TestShardHoldInTheBrowser(t *testing.T) {
 		shardHoldTicker.Component(),
 		rawHTML(func(ctx context.Context) string { return `</div></body></html>` }),
 	)
+	// The runtime ends a hold by itself at holdLimit, and a press at
+	// pressLimit. The page gets both as a day, past any wait that testscale
+	// lengthens: only a release applies a held update.
+	raised := map[string]string{}
+	for name, limit := range map[string]string{"shardHold.js": "holdLimit = 5000", "press.js": "pressLimit = 10_000"} {
+		source, err := os.ReadFile("../" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		constant, _, _ := strings.Cut(limit, " = ")
+		edited := strings.Replace(string(source), limit, constant+" = 86_400_000", 1)
+		if edited == string(source) {
+			t.Fatalf("%s: no %q to raise", name, limit)
+		}
+		raised[name] = edited
+	}
+	// By file name: ui.Scripts loads the runtime from a directory named by
+	// its content.
+	var served sync.Map
+	assets := ui.Assets()
 	mux := http.NewServeMux()
-	mux.Handle(ui.AssetsPath, ui.Assets())
+	mux.HandleFunc(ui.AssetsPath, func(w http.ResponseWriter, r *http.Request) {
+		name := path.Base(r.URL.Path)
+		if edited, ok := raised[name]; ok {
+			served.Store(name, true)
+			jsScript(edited)(w, r)
+			return
+		}
+		assets.ServeHTTP(w, r)
+	})
 	mux.Handle("/events.js", jsScript(string(events)))
 	mux.Handle("/e2e/recorder.js", jsScript(shardHoldRecorder))
 	mux.Handle("GET /{$}", ui.Page(func(r *http.Request) templ.Component { return page }))
@@ -75,6 +107,11 @@ func TestShardHoldInTheBrowser(t *testing.T) {
 
 	c, stop := openPage(t, srv.URL+"/")
 	defer stop()
+	for name := range raised {
+		if _, ok := served.Load(name); !ok {
+			t.Fatalf("the page did not load %s with its limit raised", name)
+		}
+	}
 	read := func(expression string, into any) {
 		if err := json.Unmarshal([]byte(c.evaluate(expression)), into); err != nil {
 			t.Fatal(err)
@@ -86,6 +123,7 @@ func TestShardHoldInTheBrowser(t *testing.T) {
 		c.call("Input.dispatchMouseEvent", map[string]any{"type": kind, "x": box.X, "y": box.Y, "button": button, "modifiers": modifiers, "clickCount": 1})
 	}
 	until := func(check string, limit time.Duration) bool {
+		limit = testscale.Limit(limit)
 		for start := time.Now(); c.evaluate(check) != "true"; time.Sleep(25 * time.Millisecond) {
 			if time.Since(start) > limit {
 				return false

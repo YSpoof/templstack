@@ -5,10 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
-
-	"github.com/yspoof/templstack/internal/gosrc"
 )
 
 // literalHead starts the sources of TestLiteralPasswords.
@@ -153,10 +150,6 @@ func TestLiteralPasswordOfUnnamedTypeBuilds(t *testing.T) {
 	}
 }
 
-// literalLoader returns the loader the runs of generateLiteralFiles share, as
-// NewRun sets it up.
-var literalLoader = sync.OnceValue(func() *gosrc.Loader { return NewRun().loader })
-
 // generateLiteral generates src as lit.templ of a package of its own and
 // returns the files, the warnings and the notes about password inputs.
 func generateLiteral(t *testing.T, src string) (map[string][]byte, ErrorList, ErrorList) {
@@ -166,11 +159,10 @@ func generateLiteral(t *testing.T, src string) (map[string][]byte, ErrorList, Er
 
 // generateLiteralFiles is generateLiteral for the files sources of a
 // package, lit.templ among them. Each package has a run of its own, which
-// shares with the others only the loader, and so the imported packages,
-// type-checked once: none of these packages imports another or is provided.
+// shares with others only the loader (sharedRun).
 func generateLiteralFiles(t *testing.T, sources map[string]string) (map[string][]byte, ErrorList, ErrorList) {
 	t.Helper()
-	dir, err := os.MkdirTemp("testdata", "literal")
+	dir, err := os.MkdirTemp("testdata", "tmpliteral")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,8 +173,7 @@ func generateLiteralFiles(t *testing.T, sources map[string]string) (map[string][
 		}
 	}
 	abs, _ := filepath.Abs(dir)
-	g := NewRun()
-	g.loader = literalLoader()
+	g := sharedRun()
 	files, warnings, err := g.Package(abs)
 	if err != nil {
 		_, page, _ := strings.Cut(sources["lit.templ"], "templ page()")

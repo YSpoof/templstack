@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/gen"
 )
@@ -92,12 +93,13 @@ func boundKeptServer(t *testing.T, hold <-chan struct{}) string {
 	return loggedServer(t, mux).URL
 }
 
-// boundKeptWait waits for done, up to 20 seconds.
+// boundKeptWait waits for done, up to 20 seconds (testscale).
 func boundKeptWait(t *testing.T, what string, done func() bool) {
 	t.Helper()
+	limit := testscale.Limit(20 * time.Second)
 	for start := time.Now(); !done(); time.Sleep(25 * time.Millisecond) {
-		if time.Since(start) > 20*time.Second {
-			t.Fatalf("%s: not after 20 seconds", what)
+		if time.Since(start) > limit {
+			t.Fatalf("%s: not after %v", what, limit)
 		}
 	}
 }

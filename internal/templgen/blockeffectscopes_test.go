@@ -195,13 +195,13 @@ func generatePair(t *testing.T, kit, page string) (kitGo, pageGo string) {
 // page's warnings too.
 func generateWarned(t *testing.T, kit, page string) (kitGo, pageGo string, warnings []string) {
 	t.Helper()
-	root, err := os.MkdirTemp("testdata", "effectscopes")
+	root, err := os.MkdirTemp("testdata", "tmpeffectscopes")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(root) })
 	page = strings.Replace(page, `"KIT"`, strconv.Quote("github.com/yspoof/templstack/internal/templgen/"+filepath.ToSlash(root)+"/kit"), 1)
-	g := NewRun()
+	g := sharedRun()
 	generate := func(name, src string) (string, []string) {
 		dir := filepath.Join(root, name)
 		if err := os.Mkdir(dir, 0o777); err != nil {
@@ -377,7 +377,7 @@ templ List() {
 	if len(warnings) != 1 || !strings.Contains(warnings[0].Msg, stopShardBlock) || strings.Contains(string(files["page_templ.go"]), "BlockOpen(") {
 		t.Errorf("warnings %v, want one that the block %s, and no block", warnings, stopShardBlock)
 	}
-	dir, err := os.MkdirTemp("testdata", "stalevalue")
+	dir, err := os.MkdirTemp("testdata", "tmpstalevalue")
 	if err != nil {
 		t.Fatal(err)
 	}

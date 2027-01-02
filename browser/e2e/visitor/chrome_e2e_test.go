@@ -16,6 +16,7 @@ import (
 
 	"github.com/yspoof/templstack/browser/e2e/uncaught"
 	"github.com/yspoof/templstack/internal/chrometest"
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // request is one request of the browser and what its answer said.
@@ -162,18 +163,19 @@ func (w *window) evaluate(expression string) string {
 	return w.pipe.Evaluate(w.t, w.session, expression)
 }
 
-// waitFor waits up to 10 s for condition, through the load of another
-// document.
+// waitFor waits up to 10 s (testscale) for condition, through the load of
+// another document.
 func (w *window) waitFor(condition string) {
 	w.t.Helper()
 	check := `(() => { try { return Boolean(` + condition + `); } catch { return false; } })()`
+	limit := testscale.Limit(10 * time.Second)
 	for start := time.Now(); ; time.Sleep(25 * time.Millisecond) {
 		result, err := w.pipe.Ask(w.session, "Runtime.evaluate", map[string]any{"expression": check, "returnByValue": true})
 		if err == nil && strings.Contains(string(result), `"value":true`) {
 			return
 		}
-		if time.Since(start) > 10*time.Second {
-			w.t.Fatalf("waited 10 s for %s (%v)", condition, err)
+		if time.Since(start) > limit {
+			w.t.Fatalf("waited %v for %s (%v)", limit, condition, err)
 		}
 	}
 }
@@ -247,14 +249,15 @@ func (w *window) await(from int, part string) request {
 
 func (w *window) awaitThat(from int, what string, is func(request) bool) request {
 	w.t.Helper()
-	for start := time.Now(); time.Since(start) < 10*time.Second; time.Sleep(10 * time.Millisecond) {
+	limit := testscale.Limit(10 * time.Second)
+	for start := time.Now(); time.Since(start) < limit; time.Sleep(10 * time.Millisecond) {
 		for _, r := range w.log.since(from) {
 			if r.page == w.address && is(r) {
 				return r
 			}
 		}
 	}
-	w.t.Fatalf("waited 10 s for a request of the window: %s", what)
+	w.t.Fatalf("waited %v for a request of the window: %s", limit, what)
 	return request{}
 }
 
@@ -269,7 +272,8 @@ func (w *window) tag() string {
 func (w *window) settle() {
 	w.t.Helper()
 	from, polls := w.log.len(), 0
-	for start := time.Now(); time.Since(start) < 15*time.Second; time.Sleep(10 * time.Millisecond) {
+	limit := testscale.Limit(15 * time.Second)
+	for start := time.Now(); time.Since(start) < limit; time.Sleep(10 * time.Millisecond) {
 		polls = 0
 		for _, r := range w.log.since(from) {
 			if r.page == w.address && strings.Contains(r.line, "shard/visitor.polled") {
@@ -280,7 +284,7 @@ func (w *window) settle() {
 			return
 		}
 	}
-	w.t.Fatalf("the window polled %d times in 15 s, want 2", polls)
+	w.t.Fatalf("the window polled %d times in %v, want 2", polls, limit)
 }
 
 // stayed fails the test unless the window, since watch gave from, showed

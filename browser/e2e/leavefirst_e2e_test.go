@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/gen"
 )
@@ -206,12 +207,13 @@ func leaveFirstRun(t *testing.T, c *cdp, mode, id, text string) string {
 	return shown
 }
 
-// waitFor polls done every 25 ms for up to 10 seconds; a timeout reports the
-// server's log.
+// waitFor polls done every 25 ms for up to 10 seconds (testscale); a timeout
+// reports the server's log.
 func waitFor(t *testing.T, what string, done func() bool) {
 	t.Helper()
+	polls := int(testscale.Limit(10*time.Second) / (25 * time.Millisecond))
 	for i := 0; !done(); i++ {
-		if i == 400 {
+		if i == polls {
 			firstMu.Lock()
 			defer firstMu.Unlock()
 			t.Fatalf("timed out waiting for %s; the server's log: %q", what, firstLog)

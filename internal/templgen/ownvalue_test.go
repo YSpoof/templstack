@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 const ownValueSource = `package own
@@ -67,7 +69,7 @@ func TestOwnValueWithReferencesInBlock(t *testing.T) {
 		}
 		return strconv.Quote((&url.URL{Scheme: "file", Path: abs}).String())
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), testscale.Limit(time.Minute))
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "node", "--input-type=module", "-")
 	cmd.Stdin = strings.NewReader(fmt.Sprintf(ownValueProgram, module("expr.js"), module("formRender.js"), module("blockRender.js"), table))

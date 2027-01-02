@@ -8,6 +8,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // TestDevLoop runs templstack dev on a two-file application and checks what
@@ -83,7 +85,7 @@ func TestDevLoop(t *testing.T) {
 		if status != 0 {
 			t.Errorf("status %d after the cancellation, want 0", status)
 		}
-	case <-time.After(30 * time.Second):
+	case <-time.After(testscale.Limit(30 * time.Second)):
 		t.Fatal("the loop did not stop after the cancellation")
 	}
 	d.waitFor("the program is stopped with the loop", func() bool { return !alive(third) })
@@ -207,31 +209,27 @@ func TestDevErrorsKeepServing(t *testing.T) {
 	}
 }
 
-// An interrupt delivered as a signal. The command is built, started
-// as a child in a process group of its own, and sent SIGINT by its recorded
-// pid, as Ctrl-C would reach it: it exits 0 and the program it started is
-// gone.
+// An interrupt delivered as a signal. The command, the test binary running
+// main (TestMain), is started as a child in a process group of its own, and
+// sent SIGINT by its recorded pid, as Ctrl-C would reach it: it exits 0 and
+// the program it started is gone.
 func TestDevInterruptSignal(t *testing.T) {
 	dir := scratch(t)
 	writeFiles(t, dir, map[string]string{"main.go": listenMain, "page.templ": tinyTemplate("v1")})
-	bin := filepath.Join(dir, "templstack-test-binary")
-	build := exec.Command("go", "build", "-o", bin, "github.com/yspoof/templstack/cmd/templstack")
-	var buildOut syncBuffer
-	build.Stdout, build.Stderr = &buildOut, &buildOut
-	began := time.Now()
-	if err := runCapped(build, 5*time.Minute); err != nil {
-		t.Fatalf("building the command: %v\n%s", err, buildOut.String())
+	bin, err := filepath.Abs(os.Args[0]) // cmd.Dir is another directory
+	if err != nil {
+		t.Fatal(err)
 	}
-	t.Logf("built the command in %v", time.Since(began))
 
 	cmd := exec.Command(bin, "dev")
+	cmd.Env = append(os.Environ(), commandEnv+"=1")
 	cmd.Dir = dir
 	var stdout, stderr syncBuffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // its own group: the test's signals do not reach it
 	// The program the command starts inherits the output pipes; Wait must
 	// not wait for them to close when the command is gone.
-	cmd.WaitDelay = 2 * time.Second
+	cmd.WaitDelay = testscale.Limit(2 * time.Second)
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -249,12 +247,19 @@ func TestDevInterruptSignal(t *testing.T) {
 			syscall.Kill(pid, syscall.SIGKILL)
 			select {
 			case <-exited:
-			case <-time.After(10 * time.Second):
+			case <-time.After(testscale.Limit(10 * time.Second)):
 			}
 		}
 	})
 
-	if !within(60*time.Second, func() bool {
+	// The first generation, the program's build and its start take what the
+	// machine gives them (a cold build cache under the race detector, a
+	// loaded server): five minutes, or half of what is left to this test.
+	start := 5 * time.Minute
+	if deadline, ok := t.Deadline(); ok {
+		start = min(start, time.Until(deadline)/2)
+	}
+	if !within(start, func() bool {
 		s := lastStart(stdout.String())
 		child = s.pid
 		return s.page == "<p>v1</p>"
@@ -269,10 +274,10 @@ func TestDevInterruptSignal(t *testing.T) {
 		if err != nil {
 			t.Errorf("the command exited with %v after SIGINT, want status 0\nstderr:\n%s", err, stderr.String())
 		}
-	case <-time.After(30 * time.Second):
+	case <-time.After(testscale.Limit(30 * time.Second)):
 		t.Fatalf("the command did not exit after SIGINT\nstderr:\n%s", stderr.String())
 	}
-	if !within(10*time.Second, func() bool { return !alive(child) }) {
+	if !within(testscale.Limit(10*time.Second), func() bool { return !alive(child) }) {
 		t.Errorf("the program (pid %d) is still running after the command exited", child)
 	}
 }

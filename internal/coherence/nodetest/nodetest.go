@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // modules are the browser's modules a driver imports, by the name it has in
@@ -39,7 +41,7 @@ func Run(t testing.TB, source string) (lines []string, stderr string) {
 	if err != nil {
 		t.Fatalf("node is not installed; the coherence suite needs it and never skips: %v", err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testscale.Limit(120*time.Second))
 	defer cancel()
 	cmd := exec.CommandContext(ctx, node, "--input-type=module", "-")
 	cmd.Stdin = strings.NewReader("const urls = " + string(urlsJSON) + ";\nconst $ = await import(urls.expr);\n" + source)

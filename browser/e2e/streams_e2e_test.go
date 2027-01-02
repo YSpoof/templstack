@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/gen"
 )
@@ -53,7 +54,7 @@ var _ = ui.NewStream0("e2eStreams.feed", func(cx *ui.Cx, send func(string) error
 	select {
 	case <-cx.Context().Done():
 		streamAborted.Store(true)
-	case <-time.After(5 * time.Second):
+	case <-time.After(testscale.Limit(5 * time.Second)):
 	}
 	if err := send("late"); err != nil {
 		streamSendFailed.Store(true)
@@ -84,9 +85,9 @@ func streamsServer() http.Handler {
 	mux.Handle("/e2e/recorder.js", jsScript(recorder))
 	mux.Handle("/e2e/streams.js", jsScript(streamsDriver))
 	// The driver asks whether the server saw the stream end; the answer
-	// waits up to three seconds for it, here, not in the browser.
+	// waits up to three seconds (testscale) for it, here, not in the browser.
 	mux.HandleFunc("/e2e/streamAborted", func(w http.ResponseWriter, r *http.Request) {
-		for i := 0; i < 300 && !streamSendFailed.Load(); i++ {
+		for i := 0; i < int(testscale.Limit(3*time.Second)/(10*time.Millisecond)) && !streamSendFailed.Load(); i++ {
 			time.Sleep(10 * time.Millisecond)
 		}
 		w.Write([]byte(strconv.FormatBool(streamAborted.Load() && streamSendFailed.Load())))

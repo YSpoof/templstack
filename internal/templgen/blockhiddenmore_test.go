@@ -191,7 +191,7 @@ const staleKit = "github.com/yspoof/templstack/internal/templgen/testdata/foreig
 // returns the generator and the error of the generation.
 func generateStale(t *testing.T, src string) (*Generator, map[string][]byte, error) {
 	t.Helper()
-	dir, err := os.MkdirTemp("testdata", "stalemore")
+	dir, err := os.MkdirTemp("testdata", "tmpstalemore")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func generateStale(t *testing.T, src string) (*Generator, map[string][]byte, err
 	if err := os.WriteFile(filepath.Join(dir, "page.templ"), []byte(src), 0o666); err != nil {
 		t.Fatal(err)
 	}
-	g := New()
+	g := sharedNew()
 	files, _, err := g.Package(dir)
 	return g, files, err
 }

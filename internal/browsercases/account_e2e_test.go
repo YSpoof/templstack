@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/yspoof/templstack/internal/browsercases/account"
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui"
 )
 
@@ -63,7 +64,7 @@ func TestLayoutFormFollowsTheAddress(t *testing.T) {
 
 				c.click("#native")
 				posted := ""
-				for start := time.Now(); posted == "" && time.Since(start) < 10*time.Second; posted = account.TakePosted() {
+				for start := time.Now(); posted == "" && time.Since(start) < testscale.Limit(10*time.Second); posted = account.TakePosted() {
 					time.Sleep(25 * time.Millisecond)
 				}
 				if got, want := posted, "/account/other?x=1&y=%22&note=ab&_form=account.signOut"; got != want {

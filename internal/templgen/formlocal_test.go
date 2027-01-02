@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // localSource is a template whose block reads a form's values twice: through
@@ -71,7 +73,7 @@ func TestValuesHeldInALocal(t *testing.T) {
 		"const [[block]] = " + table + ";\n" +
 		`const form = { outcome: () => ({ input: { Name: "ann" } }) };` + "\n" +
 		`process.stdout.write(block({ get: () => true }, "initial", form)({ esc: String }));`
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), testscale.Limit(time.Minute))
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "node", "--input-type=module", "-")
 	cmd.Stdin = strings.NewReader(program)

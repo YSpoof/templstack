@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/yspoof/templstack/internal/chrometest"
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // What the browser cases ask of the page through the DevTools Protocol.
@@ -74,14 +75,16 @@ func (c *cdp) evaluate(expression string) string {
 	return c.pipe.Evaluate(c.t, c.session, expression)
 }
 
-// waitFor waits up to limit for condition, an expression, to be true,
-// through the load of another document, polling by elapsed time.
+// waitFor waits up to limit, which testscale lengthens, for condition, an
+// expression, to be true, through the load of another document, polling by
+// elapsed time.
 func (c *cdp) waitFor(condition string, limit ...time.Duration) {
 	c.t.Helper()
 	wait := 10 * time.Second
 	if len(limit) > 0 {
 		wait = limit[0]
 	}
+	wait = testscale.Limit(wait)
 	check := `(() => { try { return Boolean(` + condition + `); } catch { return false; } })()`
 	for start := time.Now(); ; {
 		result, err := c.try("Runtime.evaluate", map[string]any{"expression": check, "returnByValue": true})
@@ -97,17 +100,18 @@ func (c *cdp) waitFor(condition string, limit ...time.Duration) {
 
 // waitReady waits for the runtime as the drivers' e2eReady of package
 // browser does (browser/e2e/navigate_e2e_test.go), which this package cannot
-// reach: up to 20 seconds by elapsed time, for <html
+// reach: up to 20 seconds (testscale) by elapsed time, for <html
 // data-templstack="ready">, which the runtime sets after its dynamic
 // imports load; on timeout it reports the scripts the page loaded, each
 // with its status when that is not 200: 0 for a network error (a module
 // whose body broke off has no entry at all).
 func (c *cdp) waitReady() {
 	c.t.Helper()
+	limit := testscale.Limit(20 * time.Second)
 	for start := time.Now(); c.evaluate(`document.documentElement?.dataset.templstack === "ready"`) != "true"; {
-		if time.Since(start) > 20*time.Second {
+		if time.Since(start) > limit {
 			scripts := c.evaluate(`performance.getEntriesByType("resource").filter((e) => new URL(e.name).pathname.endsWith(".js")).map((e) => new URL(e.name).pathname + (e.responseStatus === 200 ? "" : "(" + e.responseStatus + ")")).join(" ")`)
-			c.t.Fatalf("the runtime was not ready after 20 seconds; scripts loaded: %s", scripts)
+			c.t.Fatalf("the runtime was not ready after %v; scripts loaded: %s", limit, scripts)
 		}
 		time.Sleep(25 * time.Millisecond)
 	}

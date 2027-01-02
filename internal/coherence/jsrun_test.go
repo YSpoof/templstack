@@ -13,15 +13,17 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 //go:embed driver.js
 var driver string
 
-const (
-	nodeTimeout = 90 * time.Second
-	outputLimit = 64 << 20
-)
+const outputLimit = 64 << 20
+
+// nodeTimeout bounds one run of node; testscale lengthens it.
+var nodeTimeout = testscale.Limit(90 * time.Second)
 
 // planCase is one case as the JavaScript driver sees it.
 type planCase struct {

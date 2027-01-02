@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // slotsSource is a template whose block is %s, beside components with State,
@@ -180,7 +182,7 @@ func runSlots(t *testing.T, table, keys, names, block string) [2]rendered {
 		}
 		return strconv.Quote((&url.URL{Scheme: "file", Path: abs}).String())
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), testscale.Limit(time.Minute))
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "node", "--input-type=module", "-")
 	cmd.Stdin = strings.NewReader(fmt.Sprintf(slotsProgram, module("expr.js"), module("blockRender.js"), table, keys, names, block))

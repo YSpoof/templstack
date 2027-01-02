@@ -17,6 +17,7 @@ import (
 	"github.com/a-h/templ"
 
 	"github.com/yspoof/templstack/internal/render"
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/gen"
 	"github.com/yspoof/templstack/ui/uitest"
@@ -40,7 +41,7 @@ var _ = ui.NewProc0("e2eCap.hang", func(cx *ui.Cx) int {
 	select {
 	case <-cx.Context().Done():
 		capCancelled.Store(true)
-	case <-time.After(10 * time.Second):
+	case <-time.After(testscale.Limit(10 * time.Second)):
 	}
 	return 1
 })

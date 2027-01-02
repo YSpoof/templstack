@@ -7,10 +7,12 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // gateLimit is how long a gate holds an answer for the driver.
-const gateLimit = 10 * time.Second
+var gateLimit = testscale.Limit(10 * time.Second)
 
 // A gate holds a server's answer until the driver has seen what must come
 // before it and opens the gate with a request: a fixed delay could end

@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // first returns what the middleware does when it does do once, with the
@@ -144,8 +146,8 @@ func TestVisitorRenewedAfterASwap(t *testing.T) {
 	})
 	select {
 	case <-held:
-	case <-time.After(10 * time.Second):
-		t.Fatal("waited 10 s for the poll that renews")
+	case <-time.After(testscale.Limit(10 * time.Second)):
+		t.Fatalf("waited %v for the poll that renews", testscale.Limit(10*time.Second))
 	}
 	one.click("#become")
 	one.waitFor(text("#became", "bob"))
@@ -158,8 +160,8 @@ func TestVisitorRenewedAfterASwap(t *testing.T) {
 	}
 	// The page has the answer once it polls again.
 	for start := time.Now(); later.came.Load() == 0; time.Sleep(10 * time.Millisecond) {
-		if time.Since(start) > 10*time.Second {
-			t.Fatal("waited 10 s for the poll after the one that renews")
+		if limit := testscale.Limit(10 * time.Second); time.Since(start) > limit {
+			t.Fatalf("waited %v for the poll after the one that renews", limit)
 		}
 	}
 	one.waitFor(text("#polled", "ann") + ` && ` + text("#became", "bob"))

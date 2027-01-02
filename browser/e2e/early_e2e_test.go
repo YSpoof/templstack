@@ -18,6 +18,7 @@ import (
 
 	"github.com/a-h/templ"
 
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/rx/ref"
 	"github.com/yspoof/templstack/ui"
 )
@@ -90,7 +91,7 @@ func earlyPage(mode, name, to string) templ.Component {
 
 // earlyGate holds the navigation module of a run that submits early: it
 // opens once the form's function ran and its destination was requested, or
-// fails the run after 10 seconds.
+// fails the run after 10 seconds (testscale).
 type earlyGate struct {
 	mu         sync.Mutex
 	ran, asked bool
@@ -130,7 +131,7 @@ func (g *earlyGate) wait() {
 	}
 	select {
 	case <-open:
-	case <-time.After(10 * time.Second):
+	case <-time.After(testscale.Limit(10 * time.Second)):
 		g.mu.Lock()
 		g.timedOut = true
 		g.mu.Unlock()
@@ -205,7 +206,7 @@ func TestEarlySubmitInTheBrowser(t *testing.T) {
 			mux, gate := earlyServer(true)
 			seen := realTimeResult(t, mux, "/early/"+mode+"/form")
 			if gate.held() {
-				t.Error("navigate.js was held 10 seconds: the function did not run or its destination was not requested")
+				t.Errorf("navigate.js was held %v: the function did not run or its destination was not requested", testscale.Limit(10*time.Second))
 			}
 			want := map[string]any{"path": "/early/" + mode + "/done", "document": true, "runs": 1.0, "readyAtSubmit": "none", "errors": []any{}}
 			if !reflect.DeepEqual(seen, want) {

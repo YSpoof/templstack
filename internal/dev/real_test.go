@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // TestRealLoop runs Run with the real watcher, build and process on a
@@ -59,7 +61,7 @@ func TestRealLoop(t *testing.T) {
 			if err != nil {
 				t.Errorf("Run returned %v", err)
 			}
-		case <-time.After(30 * time.Second):
+		case <-time.After(testscale.Limit(30 * time.Second)):
 			t.Error("Run did not return after the cancellation")
 		}
 	}
@@ -70,14 +72,14 @@ func TestRealLoop(t *testing.T) {
 		}
 	})
 
-	page := waitPage(t, "http://"+appAddr+"/", "version one", time.Minute)
+	page := waitPage(t, "http://"+appAddr+"/", "version one", testscale.Limit(time.Minute))
 	if !strings.Contains(page, "TEMPLSTACK_DEV=[1]") || !strings.Contains(page, "TEMPL_DEV_MODE=[]") {
 		t.Errorf("environment of the application:\n%s", page)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "version.go"), []byte("package main\n\nconst version = \"version two\"\n"), 0o666); err != nil {
 		t.Fatal(err)
 	}
-	waitPage(t, "http://"+appAddr+"/", "version two", time.Minute)
+	waitPage(t, "http://"+appAddr+"/", "version two", testscale.Limit(time.Minute))
 
 	stop()
 	if conn, err := net.DialTimeout("tcp", appAddr, time.Second); err == nil {
@@ -172,7 +174,7 @@ func freeAddr(t *testing.T) string {
 // waitPage fetches url until its body holds want, and returns the body.
 func waitPage(t *testing.T, url, want string, limit time.Duration) string {
 	t.Helper()
-	client := &http.Client{Timeout: 5 * time.Second, Transport: transport}
+	client := &http.Client{Timeout: testscale.Limit(5 * time.Second), Transport: transport}
 	deadline := time.Now().Add(limit)
 	var last string
 	for time.Now().Before(deadline) {

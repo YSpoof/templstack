@@ -4,13 +4,14 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"os/exec"
 	"regexp"
 	"slices"
 	"strconv"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // tinyMain is the application of TestDevLoop: it renders its template once,
@@ -151,7 +152,7 @@ func startDev(t *testing.T, dir string, args ...string) *devRun {
 		cancel()
 		select {
 		case <-d.done:
-		case <-time.After(30 * time.Second):
+		case <-time.After(testscale.Limit(30 * time.Second)):
 		}
 		for _, pid := range d.pids {
 			if alive(pid) {
@@ -166,7 +167,7 @@ func startDev(t *testing.T, dir string, args ...string) *devRun {
 // does not hold.
 func (d *devRun) waitFor(what string, check func() bool) {
 	d.t.Helper()
-	const wait = 90 * time.Second // a build under the test cap is slow
+	wait := testscale.Limit(90 * time.Second) // a build under the test cap is slow
 	if !within(wait, check) {
 		d.t.Fatalf("%s: not within %v\nstdout:\n%s\nstderr:\n%s", what, wait, d.stdout.String(), d.stderr.String())
 	}
@@ -193,7 +194,7 @@ func (d *devRun) page(want string) start {
 
 // get fetches /ping from the application at addr.
 func get(addr string) (string, error) {
-	client := http.Client{Timeout: 5 * time.Second}
+	client := http.Client{Timeout: testscale.Limit(5 * time.Second)}
 	res, err := client.Get("http://" + addr + "/ping")
 	if err != nil {
 		return "", err
@@ -207,21 +208,4 @@ func get(addr string) (string, error) {
 func waitGone(t *testing.T, d *devRun, pid int) {
 	t.Helper()
 	d.waitFor("process "+strconv.Itoa(pid)+" is gone", func() bool { return !alive(pid) })
-}
-
-// runCapped runs cmd and waits at most d.
-func runCapped(cmd *exec.Cmd, d time.Duration) error {
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	result := make(chan error, 1)
-	go func() { result <- cmd.Wait() }()
-	select {
-	case err := <-result:
-		return err
-	case <-time.After(d):
-		cmd.Process.Kill() // the process this test started
-		<-result
-		return context.DeadlineExceeded
-	}
 }

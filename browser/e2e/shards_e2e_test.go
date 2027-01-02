@@ -20,6 +20,7 @@ import (
 	"github.com/a-h/templ"
 
 	"github.com/yspoof/templstack/internal/render"
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/rx"
 	"github.com/yspoof/templstack/rx/ref"
 	"github.com/yspoof/templstack/ui"
@@ -486,7 +487,7 @@ func TestShardsInTheBrowser(t *testing.T) {
 			c.call("Input.dispatchKeyEvent", map[string]any{"type": kind, "key": "Tab", "code": "Tab", "windowsVirtualKeyCode": 9, "nativeVirtualKeyCode": 9})
 		}
 		shown := ""
-		for i := 0; i < 200 && shown != `"go 1 date"`; i++ {
+		for i := 0; i < int(testscale.Limit(5*time.Second)/(25*time.Millisecond)) && shown != `"go 1 date"`; i++ {
 			time.Sleep(25 * time.Millisecond)
 			shown = c.evaluate(`document.querySelector("#oneTask")?.textContent ?? ""`)
 		}

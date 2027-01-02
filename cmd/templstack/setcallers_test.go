@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/yspoof/templstack/internal/render"
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 const setCallersTree = "testdata/setcallers"
@@ -123,7 +124,8 @@ func TestSetCallersFailedRun(t *testing.T) {
 // with 24 functions that call the next twice, the last those of the next
 // package, ends, and the first call is refused.
 func TestSetCallersReadOnce(t *testing.T) {
-	const packages, limit = 4, 60 * time.Second
+	const packages = 4
+	limit := testscale.Limit(60 * time.Second)
 	dir := copyTree(t)
 	module := importPathOf(t, dir)
 	files, roots := map[string]string{}, []string{"generate"}

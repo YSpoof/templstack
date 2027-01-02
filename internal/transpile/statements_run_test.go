@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/yspoof/templstack/internal/gosrc"
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/internal/transpile"
 	"github.com/yspoof/templstack/internal/transpile/testdata/run"
 )
@@ -238,7 +239,7 @@ globalThis.enc = enc;
 		t.Fatalf("node is not installed or not on PATH; this test needs it and never skips: %v", err)
 	}
 	// Only to end a hung child: a starved machine may take minutes.
-	const limit = 3 * time.Minute
+	limit := testscale.Limit(3 * time.Minute)
 	ctx, cancel := context.WithTimeout(t.Context(), limit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, node, "--input-type=module", "-")

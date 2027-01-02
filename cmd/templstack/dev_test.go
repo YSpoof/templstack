@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 func TestDevUsage(t *testing.T) {
@@ -39,7 +41,7 @@ func TestDevGenerateErrorKeepsLooping(t *testing.T) {
 		if status != 0 {
 			t.Errorf("status %d after the cancellation, want 0", status)
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(testscale.Limit(10 * time.Second)):
 		t.Fatal("the loop did not stop after the cancellation")
 	}
 }
@@ -56,7 +58,7 @@ func TestDevRefusesDirectories(t *testing.T) {
 		{filepath.Join(parent, "vendor"), "a directory named vendor is not watched; run in a directory with another name\n"},
 		{file, "dev: watching " + file + ": not a directory\n"},
 	} {
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		ctx, cancel := context.WithTimeout(context.Background(), testscale.Limit(time.Minute))
 		var stdout, stderr syncBuffer
 		status := run(ctx, []string{"dev"}, c.dir, &stdout, &stderr)
 		cancel()

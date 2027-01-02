@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/gen"
 )
@@ -192,9 +193,10 @@ func TestLeaveOnceOnSecondClickInTheBrowser(t *testing.T) {
 		t.Fatalf("during the wait: page and leaves = %s, want \"one 1\"", got)
 	}
 	click() // during the wait
+	limit := testscale.Limit(10 * time.Second)
 	for i := 0; c.evaluate(`document.querySelector("main")?.id`) != `"two"`; i++ {
-		if i == 400 {
-			t.Fatal("page two was not shown within 10 seconds")
+		if i == int(limit/(25*time.Millisecond)) {
+			t.Fatalf("page two was not shown within %v", limit)
 		}
 		time.Sleep(25 * time.Millisecond)
 	}

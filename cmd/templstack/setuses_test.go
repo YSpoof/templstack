@@ -48,20 +48,18 @@ func checkSets(t *testing.T, dir string, want []string, args ...string) {
 	t.Helper()
 	status, stderr := runIn(t, dir, append([]string{"generate"}, args...)...)
 	wanted, failed := strings.Join(want, "\n"), 0
-	for _, line := range want {
-		if !strings.Contains(line, "warning: ") {
-			failed = 1
-		}
+	if fails(want) {
+		failed = 1
 	}
 	if got := strings.Join(setLines(stderr), "\n"); status != failed || got != wanted {
 		t.Errorf("status %d, sets\n%s\nwant\n%s\nstandard error\n%s", status, got, wanted, stderr)
 	}
 }
 
-// goApp is a tree with kit, lib and the package app: its page gives kit's
-// setters and lib's a State, and body stands in a Go file, from line 11 on.
-// Neither names lib when body does not.
-func goApp(t *testing.T, body string) string {
+// goApp are the files of a tree (kitFiles) with lib and the package app: its
+// page gives kit's setters and lib's a State, and body stands in a Go file,
+// from line 11 on. Neither names lib when body does not.
+func goApp(body string) map[string]string {
 	head, src := "package app\n\nimport (\n", page("@kit.Tell(s)|@kit.Theme{}.Tell(s)", "")
 	for _, line := range []string{"\"context\"", "\"github.com/a-h/templ\"", "\"%MOD/lib\"", "%KIT", ". \"github.com/yspoof/templstack/rx\""} {
 		if name := strings.Trim(line[strings.LastIndex(line, "/")+1:], "\"%"); name == "rx" || strings.Contains(body, strings.ToLower(name)+".") {
@@ -72,7 +70,7 @@ func goApp(t *testing.T, body string) string {
 	if strings.Contains(body, "lib.") {
 		src = strings.Replace(page("@kit.Theme{}.Tell(s)|@lib.Wrap(s)", ""), "import (\n", "import (\n\t\"%MOD/lib\"\n", 1)
 	}
-	return kitTree(t, map[string]string{"lib/lib.templ": libSet, "app/rows.go": head + ")\n\n" + body, "app/app.templ": src})
+	return map[string]string{"lib/lib.templ": libSet, "app/rows.go": head + ")\n\n" + body, "app/app.templ": src}
 }
 
 // A Go function that returns no component runs while a template renders as
@@ -83,6 +81,7 @@ func TestSetInAGoFunction(t *testing.T) {
 	const own = "func own(p Signal[bool]) []templ.Component { return []templ.Component{kit.Tell(p)} }\n"
 	const rows = "func rows(ctx context.Context) []templ.Component { "
 	all := []string{"kit", "lib", "app"}
+	var table []setRow
 	for _, c := range []struct {
 		name, body string
 		dirs, want []string
@@ -103,31 +102,30 @@ func TestSetInAGoFunction(t *testing.T) {
 		{"a helper only a literal calls", "func later(ctx context.Context) func() { q := QueryFlag(ctx, \"q\"); return func() { clear(q) } }\n\nfunc clear(on Signal[bool]) { on.Set(false) }\n", []string{"kit", "app"}, nil},
 		{"a literal returned", "func later(ctx context.Context) func() { q := QueryFlag(ctx, \"q\"); return func() { kit.Reset(q) } }\n", []string{"kit", "app"}, nil},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			checkSets(t, goApp(t, c.body), c.want, c.dirs...)
-		})
+		table = append(table, setRow{name: c.name, files: goApp(c.body), dirs: c.dirs, want: c.want})
 	}
+	checkSetRows(t, table)
 }
 
 // URL state or stored state given to a setter where the generator does not refuse it, in a
 // literal that nothing it follows calls, is no checked call: the warning
 // stands, whatever declares the state.
 func TestSetURLStateNotJudged(t *testing.T) {
+	var rows []setRow
 	for name, state := range map[string]string{
 		"Query": "Query(ctx, \"q\", false)", "QueryFlag": "QueryFlag(ctx, \"q\")", "a handle": "flag.Use(ctx)",
 		"LocalStorage": "LocalStorage(ctx, \"q\", false)", "SessionStorage": "SessionStorage(ctx, \"q\", false)", "Memory": "Memory(ctx, \"q\", false)",
 		"Broadcast": "Broadcast(ctx, \"q\", false)", "Leader": "Leader(ctx, \"q\")", "a stored handle": "kept.Use(ctx)",
 		"a State": "State(ctx, false)", "a Snapshot": "Snapshot(ctx, \"q\", false)",
 	} {
-		t.Run(name, func(t *testing.T) {
-			body := "var made = map[string]func(context.Context) []templ.Component{\"a\": func(ctx context.Context) []templ.Component { return lib.Sections(" + state + ") }}\n\nvar flag = NewQueryFlagState(\"q\")\n\nvar kept = NewLocalState(\"q\", false)\n"
-			var want []string
-			if !strings.HasPrefix(name, "a S") {
-				want = []string{tellWarns}
-			}
-			checkSets(t, goApp(t, body), want, "kit", "lib", "app")
-		})
+		body := "var made = map[string]func(context.Context) []templ.Component{\"a\": func(ctx context.Context) []templ.Component { return lib.Sections(" + state + ") }}\n\nvar flag = NewQueryFlagState(\"q\")\n\nvar kept = NewLocalState(\"q\", false)\n"
+		row := setRow{name: name, files: goApp(body), dirs: []string{"kit", "lib", "app"}}
+		if !strings.HasPrefix(name, "a S") {
+			row.want = []string{tellWarns}
+		}
+		rows = append(rows, row)
 	}
+	checkSetRows(t, rows)
 }
 
 // A setter, or a function of the package that gives its parameter to one,
@@ -136,6 +134,7 @@ func TestSetURLStateNotJudged(t *testing.T) {
 func TestSetHeldAsAValue(t *testing.T) {
 	const inner = "\ntempl inner(o Signal[bool]) {\n\t@kit.Tell(o)\n}\n"
 	const given = "\nfunc both(o Signal[bool]) (templ.Component, error) { return kit.Tell(o), nil }\n"
+	var rows []setRow
 	for _, c := range []struct {
 		name, body, more string
 		tell             bool
@@ -147,23 +146,19 @@ func TestSetHeldAsAValue(t *testing.T) {
 		{"a function that gives it on", "{{ f := both }}|{{ c, _ := both(s) }}|@c|{{ d, _ := f(q) }}|@d", given, true},
 		{"called in parentheses", "@(kit.Tell)(s)|@(inner)(s)", inner, false},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			src := page(c.body+"|@kit.Theme{}.Tell(s)", c.more)
-			if strings.Contains(c.more, "templ.Component") {
-				src = strings.Replace(src, "import (\n", "import (\n\t\"github.com/a-h/templ\"\n", 1)
-			}
-			var want []string
-			if c.tell {
-				want = []string{tellWarns}
-			}
-			checkSets(t, kitTree(t, map[string]string{"app/app.templ": src}), want, "kit", "app")
-		})
+		src := page(c.body+"|@kit.Theme{}.Tell(s)", c.more)
+		if strings.Contains(c.more, "templ.Component") {
+			src = strings.Replace(src, "import (\n", "import (\n\t\"github.com/a-h/templ\"\n", 1)
+		}
+		row := setRow{name: c.name, files: map[string]string{"app/app.templ": src}, dirs: []string{"kit", "app"}}
+		if c.tell {
+			row.want = []string{tellWarns}
+		}
+		rows = append(rows, row)
 	}
-	t.Run("in its own package", func(t *testing.T) {
-		kit := kitSet + "\nvar Held = Tell\n"
-		dir := kitTree(t, map[string]string{"kit/kit.templ": kit, "app/app.templ": page("@kit.Tell(s)|@kit.Theme{}.Tell(s)|@kit.Held(q)", "")})
-		checkSets(t, dir, []string{tellWarns}, "kit", "app")
-	})
+	checkSetRows(t, append(rows, setRow{name: "in its own package",
+		files: map[string]string{"kit/kit.templ": kitSet + "\nvar Held = Tell\n", "app/app.templ": page("@kit.Tell(s)|@kit.Theme{}.Tell(s)|@kit.Held(q)", "")},
+		dirs:  []string{"kit", "app"}, want: []string{tellWarns}}))
 }
 
 // A shard of an instance of a generic component is one of the component: of
@@ -181,6 +176,7 @@ func TestSetShardOfAnInstance(t *testing.T) {
 // The same of a variable that a loop sets.
 func TestSetFieldOfAReassignedStruct(t *testing.T) {
 	const two = "\nfunc pair(p props) (props, error) { return p, nil }\n"
+	var rows []setRow
 	for _, c := range []struct {
 		name, body, more string
 		tell             bool
@@ -194,20 +190,19 @@ func TestSetFieldOfAReassignedStruct(t *testing.T) {
 		{"a loop over signals", "@rows(ctx, nil)|@kit.Tell(s)", "\nfunc rows(ctx context.Context, all []Signal[bool]) templ.Component { o := State(ctx, false); for _, o = range all { }; return kit.Tell(o) }\n", true},
 		{"another literal", "{{ p := props{Open: s} }}|{{ if s.Get() {|p = props{Open: State(ctx, true)}|} }}|@kit.Tell(p.Open)", "", false},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			src := strings.Replace(page(c.body+"|@kit.Theme{}.Tell(s)", c.more), "props struct{ Open Signal[bool] }", "props struct{ Open Signal[bool]; On bool }", 1)
-			for _, path := range []string{"context", "github.com/a-h/templ"} {
-				if strings.Contains(c.more, filepath.Base(path)+".") {
-					src = strings.Replace(src, "import (\n", "import (\n\t\""+path+"\"\n", 1)
-				}
+		src := strings.Replace(page(c.body+"|@kit.Theme{}.Tell(s)", c.more), "props struct{ Open Signal[bool] }", "props struct{ Open Signal[bool]; On bool }", 1)
+		for _, path := range []string{"context", "github.com/a-h/templ"} {
+			if strings.Contains(c.more, filepath.Base(path)+".") {
+				src = strings.Replace(src, "import (\n", "import (\n\t\""+path+"\"\n", 1)
 			}
-			var want []string
-			if c.tell {
-				want = []string{tellWarns}
-			}
-			checkSets(t, kitTree(t, map[string]string{"app/app.templ": src}), want, "kit", "app")
-		})
+		}
+		row := setRow{name: c.name, files: map[string]string{"app/app.templ": src}, dirs: []string{"kit", "app"}}
+		if c.tell {
+			row.want = []string{tellWarns}
+		}
+		rows = append(rows, row)
 	}
+	checkSetRows(t, rows)
 }
 
 // Calls in a package of the module that the run was not given, which it
@@ -226,11 +221,13 @@ func TestSetCallersAsideDoNotCount(t *testing.T) {
 // package takes the setter's warning on itself, and keeps it while a call of
 // its own is not checked.
 func TestSetExportedPasserKeepsItsWarning(t *testing.T) {
+	var rows []setRow
 	for signal, want := range map[string][]string{"all[0]": {wrapWarns}, "s": nil} {
 		app := strings.Replace(page("@lib.Wrap("+signal+")|@kit.Theme{}.Tell(s)", ""), "import (\n", "import (\n\t\"%MOD/lib\"\n", 1)
-		dir := kitTree(t, map[string]string{"lib/lib.templ": wrapSet, "app/app.templ": app})
-		checkSets(t, dir, want, "kit", "lib", "app")
+		rows = append(rows, setRow{name: signal, files: map[string]string{"lib/lib.templ": wrapSet, "app/app.templ": app},
+			dirs: []string{"kit", "lib", "app"}, want: want})
 	}
+	checkSetRows(t, rows)
 }
 
 // One Set that several exported components lead to is judged for each: URL
@@ -238,6 +235,7 @@ func TestSetExportedPasserKeepsItsWarning(t *testing.T) {
 // names the first whose calls are not all checked, goes only with the last.
 func TestSetThroughSeveralComponents(t *testing.T) {
 	const several = "package several\n\nimport . \"github.com/yspoof/templstack/rx\"\n\ntempl One(p Signal[bool]) {\n\t@inner(p)\n}\n\ntempl Two(p Signal[bool]) {\n\t@inner(p)\n}\n\ntempl inner(p Signal[bool]) {\n\t{{ p.Set(true) }}\n}\n\ntempl Plain() {\n\t<p></p>\n}\n"
+	var rows []setRow
 	for _, c := range []struct {
 		name, body, names string
 		want              []string
@@ -248,20 +246,20 @@ func TestSetThroughSeveralComponents(t *testing.T) {
 		{"both checked", "@several.One(s)|@several.Two(s)", "", nil},
 		{"URL state", "@several.One(q)|@several.Two(q)", "", []string{"app/app.templ:14:3: several.One(q) writes", "app/app.templ:15:3: several.Two(q) writes"}},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			src := strings.Replace(page(c.body, ""), "%KIT", "\"%MOD/several\"", 1)
-			dir := kitTree(t, map[string]string{"several/several.templ": several, "app/app.templ": src})
-			checkSets(t, dir, c.want, "several", "app")
-			if _, stderr := runIn(t, dir, "generate", "several", "app"); c.names != "" && !strings.Contains(stderr, "on a parameter of "+c.names+",") {
-				t.Errorf("the warning does not name %s:\n%s", c.names, stderr)
-			}
-		})
+		src := strings.Replace(page(c.body, ""), "%KIT", "\"%MOD/several\"", 1)
+		row := setRow{name: c.name, files: map[string]string{"several/several.templ": several, "app/app.templ": src}, dirs: []string{"several", "app"}, want: c.want}
+		if c.names != "" {
+			row.says = "on a parameter of " + c.names + ","
+		}
+		rows = append(rows, row)
 	}
+	checkSetRows(t, rows)
 }
 
-// modules is a fresh tree with the module kit (kitSet) and, for each of apps,
-// a module of that name whose page gives kit's Tell the signal named.
-func modules(t *testing.T, apps map[string]string) string {
+// modules is a fresh tree with the module kit (kitSet), generated, and a
+// function that adds to it, for the test given, a module for each of apps, by
+// name, whose page gives kit's Tell the signal named.
+func modules(t *testing.T) (dir string, add func(t *testing.T, apps map[string]string)) {
 	t.Helper()
 	root, err := filepath.Abs("../..")
 	if err != nil {
@@ -274,18 +272,18 @@ func modules(t *testing.T, apps map[string]string) string {
 	mod := func(name, more string) string {
 		return "module example.org/" + name + "\n\ngo 1.27\n\nrequire (\n\tgithub.com/a-h/templ v0.3.1118\n\tgithub.com/yspoof/templstack v0.0.0\n" + more + ")\n\nreplace (\n\tgithub.com/yspoof/templstack => " + root + "\n\texample.org/kit => ../kit\n)\n"
 	}
-	files := map[string]string{"kit/go.mod": mod("kit", ""), "kit/go.sum": string(sum), "kit/kit.templ": kitSet}
-	for app, signal := range apps {
-		files[app+"/go.mod"], files[app+"/go.sum"] = mod(app, "\texample.org/kit v0.0.0\n"), string(sum)
-		files[app+"/app.templ"] = strings.ReplaceAll(page("@kit.Tell("+signal+")", ""), "%KIT", `"example.org/kit"`)
-	}
-	dir := copyTree(t)
-	writeFiles(t, dir, files)
-	for app := range apps {
-		t.Chdir(filepath.Join(dir, app)) // the go command resolves kit from here
-	}
+	dir = copyTree(t)
+	writeFiles(t, dir, map[string]string{"kit/go.mod": mod("kit", ""), "kit/go.sum": string(sum), "kit/kit.templ": kitSet})
 	generateOK(t, filepath.Join(dir, "kit"))
-	return dir
+	return dir, func(t *testing.T, apps map[string]string) {
+		t.Helper()
+		for app, signal := range apps {
+			t.Cleanup(func() { os.RemoveAll(filepath.Join(dir, app)) }) // the next row's tree holds its own alone
+			writeFiles(t, filepath.Join(dir, app), map[string]string{"go.mod": mod(app, "\texample.org/kit v0.0.0\n"), "go.sum": string(sum),
+				"app.templ": strings.ReplaceAll(page("@kit.Tell("+signal+")", ""), "%KIT", `"example.org/kit"`)})
+			t.Chdir(filepath.Join(dir, app)) // the go command resolves kit from here
+		}
+	}
 }
 
 // The order a run reads its packages in follows their directories' names and
@@ -295,6 +293,7 @@ func modules(t *testing.T, apps map[string]string) string {
 // URL state neither, and is no checked call: the callee's warning stands, also
 // beside a checked one read later. A call read after is judged.
 func TestSetCallersTwoModules(t *testing.T) {
+	dir, add := modules(t)
 	for _, c := range []struct {
 		name string
 		apps map[string]string
@@ -311,7 +310,8 @@ func TestSetCallersTwoModules(t *testing.T) {
 			for app := range c.apps {
 				args = append(args, app)
 			}
-			checkSets(t, modules(t, c.apps), c.want, args...)
+			add(t, c.apps)
+			checkSets(t, dir, c.want, args...)
 		})
 	}
 }

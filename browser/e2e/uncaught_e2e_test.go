@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/yspoof/templstack/browser/e2e/uncaught"
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // uncaughtServer serves a page that throws in a timer, rejects a promise
@@ -58,7 +59,7 @@ func TestUncaughtErrorsAreSeen(t *testing.T) {
 		defer srv.Close()
 		c, stop := loadPage(t, srv.URL+"/", time.Minute)
 		defer stop()
-		for start := time.Now(); c.evaluate(`location.pathname`) != `"/next"` && time.Since(start) < 10*time.Second; {
+		for start := time.Now(); c.evaluate(`location.pathname`) != `"/next"` && time.Since(start) < testscale.Limit(10*time.Second); {
 			time.Sleep(25 * time.Millisecond)
 		}
 	})
@@ -90,7 +91,7 @@ func TestUncaughtErrorsOverTheBackForwardCache(t *testing.T) {
 	until := func(what, check string) {
 		t.Helper()
 		if !navLimitUntil(10*time.Second, func() bool { got, ok := navLimitProbe(c, `String(`+check+`)`); return ok && got == "true" }) {
-			t.Fatalf("%s: not within 10 seconds", what)
+			t.Fatalf("%s: not within %v", what, testscale.Limit(10*time.Second))
 		}
 	}
 	throw := func(message string) {

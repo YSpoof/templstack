@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/yspoof/templstack/internal/chrometest"
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // Script is a classic script that runs before any other of its document. It
@@ -190,7 +191,7 @@ func CheckPage(t testing.TB, pipe *chrometest.Pipe, session string) {
 			return
 		}
 		var refused chrometest.Refused
-		if err != nil && !errors.As(err, &refused) || time.Since(start) > 5*time.Second {
+		if err != nil && !errors.As(err, &refused) || time.Since(start) > testscale.Limit(5*time.Second) {
 			t.Errorf("the page's uncaught errors are unknown: %v", err)
 			return
 		}

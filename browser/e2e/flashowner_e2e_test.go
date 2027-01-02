@@ -16,6 +16,7 @@ import (
 	"github.com/a-h/templ"
 
 	"github.com/yspoof/templstack/internal/render"
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/rx/ref"
 	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/gen"
@@ -39,13 +40,13 @@ const flashOwnerExpressions = `[` +
 var (
 	// flashOwnerGate holds the procedure's answer until the driver saw the
 	// shard rendered again; flashOwnerHeld tells whether it gave up after
-	// 10 seconds instead.
+	// 10 seconds (testscale) instead.
 	flashOwnerGate atomic.Pointer[chan struct{}]
 	flashOwnerHeld atomic.Bool
 	flashOwnerSave = ui.NewProc0("e2eFlashOwner.save", func(cx *ui.Cx) int {
 		select {
 		case <-*flashOwnerGate.Load():
-		case <-time.After(10 * time.Second):
+		case <-time.After(testscale.Limit(10 * time.Second)):
 			flashOwnerHeld.Store(true)
 		}
 		ui.Flash(cx, "success", "Saved")
@@ -120,6 +121,6 @@ func TestFlashOfHandlerReleasedByRender(t *testing.T) {
 		t.Errorf("saw %v\nwant %v", seen, want)
 	}
 	if flashOwnerHeld.Load() {
-		t.Error("the driver did not report the render within 10 seconds")
+		t.Errorf("the driver did not report the render within %v", testscale.Limit(10*time.Second))
 	}
 }

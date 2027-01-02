@@ -18,6 +18,7 @@ import (
 
 	"github.com/a-h/templ"
 
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/rx/ref"
 	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/gen"
@@ -48,7 +49,7 @@ var (
 			case <-ctx.Done():
 				limitsShardCancelled.Add(1)
 				return ctx.Err()
-			case <-time.After(5 * time.Second):
+			case <-time.After(testscale.Limit(5 * time.Second)):
 			}
 			_, err := w.Write([]byte(`<p id="content">late</p>`))
 			return err
@@ -61,7 +62,7 @@ var (
 			select {
 			case <-cx.Context().Done():
 				limitsFormCancelled.Add(1)
-			case <-time.After(5 * time.Second):
+			case <-time.After(testscale.Limit(5 * time.Second)):
 			}
 		}
 		cx.Stay()

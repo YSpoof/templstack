@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // Functions of the application that end their goroutine with
@@ -57,7 +59,7 @@ func inChild(t *testing.T, body func(t *testing.T), env ...string) (out string, 
 		body(t)
 		return "", false
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), testscale.Limit(time.Minute))
 	defer cancel()
 	child := exec.CommandContext(ctx, os.Args[0], "-test.run=^"+t.Name()+"$", "-test.v")
 	child.Env = append(append(os.Environ(), goexitChild+"=1"), env...)

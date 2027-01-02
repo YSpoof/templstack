@@ -51,7 +51,7 @@ func TestBindAtPassedAsAttributes(t *testing.T) {
 		"templ.Attributes": "cannot use BindAt(lines, 1, \"Note\") (value of interface type templ.Attributer) as templ.Attributes value in argument to Wrap",
 	} {
 		t.Run(param, func(t *testing.T) {
-			dir, err := os.MkdirTemp("testdata", "wrap")
+			dir, err := os.MkdirTemp("testdata", "tmpwrap")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -78,7 +78,7 @@ templ Wrap(attrs ` + param + `) {
 				t.Fatal(err)
 			}
 			abs, _ := filepath.Abs(dir)
-			_, _, err = New().Package(abs)
+			_, _, err = sharedNew().Package(abs)
 			if err == nil || !strings.Contains(err.Error(), "wrap.templ:12:8: "+want) {
 				t.Errorf("error %v, want %q at wrap.templ:12:8", err, want)
 			}

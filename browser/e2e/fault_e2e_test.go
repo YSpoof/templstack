@@ -12,6 +12,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // TestRuntimeFault shows what a test that waits for the runtime reports
@@ -22,7 +24,8 @@ import (
 //	TEMPLSTACK_FAULT=reset,drop,500,slow scripts/e2e.sh -run TestRuntimeFault
 //
 // reset closes the connection without an answer, drop closes it in the
-// middle of the body, 500 answers an error, slow answers after 25 seconds.
+// middle of the body, 500 answers an error, slow answers 5 seconds after the
+// wait for the runtime (20 seconds, testscale) has ended.
 // netchange adds a network interface with an address, as starting a Docker
 // container does, when the module is first asked for, and answers it 100
 // ms later: Chrome fails the requests waiting for a connection with
@@ -80,7 +83,7 @@ func faulty(t *testing.T, kind, module string, next http.Handler) http.Handler {
 			time.Sleep(100 * time.Millisecond)
 			next.ServeHTTP(w, r)
 		case "slow":
-			time.Sleep(25 * time.Second)
+			time.Sleep(testscale.Limit(20*time.Second) + 5*time.Second) // outlasts the ready wait
 			next.ServeHTTP(w, r)
 		default:
 			next.ServeHTTP(w, r)

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/gen"
 )
@@ -82,7 +83,7 @@ func TestTriggersInTheBrowser(t *testing.T) {
 
 // realTimeResult serves mux, opens path in headless Chrome running in real
 // time, so the page renders frames, and returns what its driver posts to
-// /e2e/result, as JSON, 30 seconds at most. An uncaught error the test does
+// /e2e/result, as JSON, 30 seconds (testscale) at most. An uncaught error the test does
 // not expect fails it (loadPage).
 func realTimeResult(t *testing.T, mux *http.ServeMux, path string, flags ...string) map[string]any {
 	t.Helper()
@@ -108,8 +109,8 @@ func realTimeResult(t *testing.T, mux *http.ServeMux, path string, flags ...stri
 		}
 		t.Logf("the driver saw %s", body)
 		return seen
-	case <-time.After(30 * time.Second):
-		t.Fatal("the driver posted no result within 30 seconds")
+	case <-time.After(testscale.Limit(30 * time.Second)):
+		t.Fatalf("the driver posted no result within %v", testscale.Limit(30*time.Second))
 		return nil
 	}
 }

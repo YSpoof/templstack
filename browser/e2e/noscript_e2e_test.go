@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui"
 )
 
@@ -61,7 +62,7 @@ func TestBodyNoscriptInTheBrowser(t *testing.T) {
 	// way: the page is read in evaluations of their own.
 	c.evaluate(`window.inPlace = true; setTimeout(() => document.querySelector("#go").click()); true`)
 	for i := 0; c.evaluate(`document.readyState === "complete" && !!document.querySelector("#to")`) != "true"; i++ {
-		if i == 200 {
+		if i == int(testscale.Limit(5*time.Second)/(25*time.Millisecond)) {
 			t.Fatal("the link did not lead to /to")
 		}
 		time.Sleep(25 * time.Millisecond)

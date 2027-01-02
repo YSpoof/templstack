@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/yspoof/templstack/internal/chrometest"
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // cdp is a page of headless Chrome, attached over the DevTools Protocol
@@ -27,10 +28,13 @@ func (c *cdp) call(method string, params map[string]any) jsontext.Value {
 	return c.pipe.Call(c.t, c.session, method, params)
 }
 
+// pipeError is what broke the pipe: no later question gets an answer.
+type pipeError struct{ error }
+
 // try runs expression in the page, awaiting a promise, and decodes its
 // value into v. It returns what went wrong: a thrown expression, or a
 // document that went away while it ran (a navigation that loaded a
-// document).
+// document), or a pipeError.
 func (c *cdp) try(expression string, v any) error {
 	c.t.Helper()
 	raw, err := c.pipe.Ask(c.session, "Runtime.evaluate", map[string]any{"expression": expression, "awaitPromise": true, "returnByValue": true})
@@ -39,7 +43,7 @@ func (c *cdp) try(expression string, v any) error {
 	case errors.As(err, &refused):
 		return fmt.Errorf("evaluate %.120s: %s", expression, refused)
 	case err != nil:
-		return err
+		return pipeError{err}
 	}
 	var result struct {
 		Result struct {
@@ -65,21 +69,28 @@ func (c *cdp) try(expression string, v any) error {
 // readyWait is how long open waits for a page's runtime: a fresh server and
 // Chrome's first load of it took more than 20 seconds once on a machine
 // under sixteen other runs, and the wait costs nothing where the page comes.
-const readyWait = time.Minute
+// testscale lengthens it.
+var readyWait = testscale.Limit(time.Minute)
 
 // serverLife is how long the server of one run lives at most: the run may
 // wait readyWait for its first page and then makes three navigations.
-const serverLife = 3 * time.Minute
+// testscale lengthens it.
+var serverLife = testscale.Limit(3 * time.Minute)
 
 // open loads url in the page and waits until the runtime is ready; false
-// after readyWait.
+// after readyWait. A broken pipe fails the test, with how Chrome ended.
 func (c *cdp) open(url string) bool {
 	c.t.Helper()
 	c.call("Page.navigate", map[string]any{"url": url})
 	check := `location.href === ` + strconv.Quote(url) + ` && document.documentElement?.dataset.templstack === "ready"`
 	for start := time.Now(); time.Since(start) < readyWait; time.Sleep(25 * time.Millisecond) {
 		ready := false
-		if c.try(check, &ready) == nil && ready {
+		err := c.try(check, &ready)
+		var broken pipeError
+		switch {
+		case errors.As(err, &broken):
+			c.t.Fatalf("open %s: %v", url, broken)
+		case err == nil && ready:
 			return true
 		}
 	}

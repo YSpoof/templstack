@@ -15,13 +15,16 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // buildTimeout bounds one go build in the tests. Two builds run on a cold
 // build cache (the helper, and the application of the real loop test), and
 // scripts/test.sh caps the whole test binary at 180 seconds, so each gets
-// well under half of that; with a warm cache they take a second.
-const buildTimeout = 80 * time.Second
+// well under half of that; with a warm cache they take a second. testscale
+// lengthens it, which a run with a factor matches with a higher CAP_TIMEOUT.
+var buildTimeout = testscale.Limit(80 * time.Second)
 
 // goBuild builds the package at src into bin.
 func goBuild(src, bin string) error {

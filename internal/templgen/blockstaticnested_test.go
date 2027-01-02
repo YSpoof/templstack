@@ -133,7 +133,7 @@ func TestStaticMarkInBlockOfView(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			src := staticHead + "//templstack:page\ntempl Page() {\n\t{{ n := rx.State(ctx, 1) }}\n\t<b>{ n.Get() }</b>\n\t" + c.body + "}\n" + c.more
 			dir, _, _ := generateSource(t, "static.templ", src)
-			g := NewRun()
+			g := sharedRun()
 			g.CollectStops()
 			files, warnings, err := g.Package(dir)
 			if err != nil {

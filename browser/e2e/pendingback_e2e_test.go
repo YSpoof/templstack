@@ -123,7 +123,7 @@ func TestLinkDuringPendingBackInTheBrowser(t *testing.T) {
 				t.Errorf("saw %v, want %v", seen, want)
 			}
 			if held.missed.Load() {
-				t.Error("the back's request was held 10 seconds: the driver did not release it")
+				t.Errorf("the back's request was held %v: the driver did not release it", gateLimit)
 			}
 			mu.Lock()
 			defer mu.Unlock()

@@ -16,7 +16,7 @@ func TestCustomPropertyNameRefused(t *testing.T) {
 				"page/page.templ": "package page\n\nimport . \"github.com/yspoof/templstack/rx\"\n\n" +
 					"templ Page() {\n\t{{ on := State(ctx, true) }}\n\t<p { Style(\"\", " + strconv.Quote(name) + ", If(on.Get(), \"red\", \"\"))... }></p>\n}\n",
 			})
-			_, _, err := NewRun().Package(dir + "/page")
+			_, _, err := sharedRun().Package(dir + "/page")
 			if err == nil {
 				t.Fatal("generated, want an error")
 			}

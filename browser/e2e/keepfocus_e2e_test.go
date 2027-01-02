@@ -11,6 +11,7 @@ import (
 
 	"github.com/yspoof/templstack/browser/e2e/uncaught"
 	"github.com/yspoof/templstack/internal/chrometest"
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui/gen"
 )
 
@@ -68,9 +69,10 @@ func openPageFor(t *testing.T, url string, limit time.Duration) (c *cdp, stop fu
 	// the drivers' e2eReady, polled from here in real time: the page may
 	// still be about:blank. A timeout reports both sides of every request
 	// (notReady).
+	wait := testscale.Limit(20 * time.Second)
 	for start := time.Now(); !c.ready(); {
-		if time.Since(start) > 20*time.Second {
-			t.Fatalf("the runtime was not ready after 20 seconds: %s", c.notReady())
+		if time.Since(start) > wait {
+			t.Fatalf("the runtime was not ready after %v: %s", wait, c.notReady())
 		}
 		time.Sleep(25 * time.Millisecond)
 	}

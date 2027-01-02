@@ -99,7 +99,7 @@ func TestTargetConstantReactive(t *testing.T) {
 		`<div { Class("box", "win", open.Get() && label.Get() == "" && runtime.GOOS == "windows")... }></div>`,
 		`<div>@Text(runtime.GOOS + label.Get())</div><p hidden?={ open.Get() }></p>`,
 	} {
-		dir, err := os.MkdirTemp("testdata", "blocksource")
+		dir, err := os.MkdirTemp("testdata", "tmpblocksource")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -109,7 +109,7 @@ func TestTargetConstantReactive(t *testing.T) {
 			t.Fatal(err)
 		}
 		abs, _ := filepath.Abs(dir)
-		if _, _, err := New().Package(abs); err == nil || !strings.Contains(err.Error(), targetMessage) {
+		if _, _, err := sharedNew().Package(abs); err == nil || !strings.Contains(err.Error(), targetMessage) {
 			t.Errorf("%s: error %v, want %q", element, err, targetMessage)
 		}
 	}

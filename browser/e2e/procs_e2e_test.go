@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/gen"
 )
@@ -91,7 +92,7 @@ var (
 		select {
 		case <-cx.Context().Done():
 			limitCancelled.Store(true)
-		case <-time.After(5 * time.Second):
+		case <-time.After(testscale.Limit(5 * time.Second)):
 		}
 		return 1
 	}, ui.TimeLimit(300*time.Millisecond))

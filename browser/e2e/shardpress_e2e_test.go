@@ -19,6 +19,7 @@ import (
 	"github.com/a-h/templ"
 
 	"github.com/yspoof/templstack/internal/render"
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/gen"
 )
@@ -173,9 +174,10 @@ func (c *cdp) pressSeen() pressSeen {
 // until waits for check to be true in the page.
 func (c *cdp) until(what, check string) {
 	c.t.Helper()
+	limit := testscale.Limit(10 * time.Second)
 	for start := time.Now(); c.evaluate(check) != "true"; time.Sleep(10 * time.Millisecond) {
-		if time.Since(start) > 10*time.Second {
-			c.t.Fatalf("%s: not within 10 seconds; seen %+v, errors %s", what, c.pressSeen(), c.evaluate(`[...e2eErrors, ...e2eUncaught]`))
+		if time.Since(start) > limit {
+			c.t.Fatalf("%s: not within %v; seen %+v, errors %s", what, limit, c.pressSeen(), c.evaluate(`[...e2eErrors, ...e2eUncaught]`))
 		}
 	}
 }
@@ -409,7 +411,7 @@ func TestTouchTapOverALiveFrameInTheBrowser(t *testing.T) {
 	}
 	invalidate()
 	for start := time.Now(); requests.Load() == 0; time.Sleep(5 * time.Millisecond) {
-		if time.Since(start) > 10*time.Second {
+		if time.Since(start) > testscale.Limit(10*time.Second) {
 			t.Fatal("no request for the frame")
 		}
 	}

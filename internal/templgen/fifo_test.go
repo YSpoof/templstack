@@ -19,7 +19,7 @@ func tempModule(t *testing.T, files map[string]string) string {
 		t.Fatal(err)
 	}
 	repo, _ := filepath.Abs("../..")
-	dir, err := os.MkdirTemp("testdata", "tempmod")
+	dir, err := os.MkdirTemp("testdata", "tmptempmod")
 	if err != nil {
 		t.Fatal(err)
 	}

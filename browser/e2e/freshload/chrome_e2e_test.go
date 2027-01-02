@@ -12,6 +12,7 @@ import (
 
 	"github.com/yspoof/templstack/browser/e2e/uncaught"
 	"github.com/yspoof/templstack/internal/chrometest"
+	"github.com/yspoof/templstack/internal/testscale"
 )
 
 // browser is headless Chrome driven over the DevTools Protocol
@@ -109,20 +110,21 @@ func (c *tab) evaluate(t *testing.T, expression string, v any) error {
 }
 
 // load loads base+address in the tab and waits until the runtime is ready
-// on that address, 20 seconds at most.
+// on that address, 20 seconds (testscale) at most.
 func (c *tab) load(t *testing.T, base, address string) {
 	t.Helper()
 	c.b.Call(t, c.session, "Page.navigate", map[string]any{"url": base + address})
 	ready := `document.documentElement?.dataset.templstack === "ready" && location.pathname + location.search === ` + strconv.Quote(address)
+	limit := testscale.Limit(20 * time.Second)
 	for start := time.Now(); ; time.Sleep(25 * time.Millisecond) {
 		var done bool
 		if err := c.evaluate(t, ready, &done); err == nil && done {
 			return
 		}
-		if time.Since(start) > 20*time.Second {
+		if time.Since(start) > limit {
 			var where any
 			c.evaluate(t, `[location.href, document.readyState, document.documentElement?.dataset.templstack]`, &where)
-			t.Fatalf("%s: the runtime was not ready after 20 seconds: %v", address, where)
+			t.Fatalf("%s: the runtime was not ready after %v: %v", address, limit, where)
 		}
 	}
 }

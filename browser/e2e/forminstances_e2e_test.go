@@ -21,6 +21,7 @@ import (
 
 	"github.com/a-h/templ"
 
+	"github.com/yspoof/templstack/internal/testscale"
 	"github.com/yspoof/templstack/rx/ref"
 	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/gen"
@@ -45,7 +46,7 @@ type formInstancesInput struct{ Title string }
 var (
 	// formInstancesGate holds each answer until the driver posts
 	// /e2e/release, which opens it and sets a new one; formInstancesHeld
-	// tells whether an answer gave up after 10 seconds instead.
+	// tells whether an answer gave up after 10 seconds (testscale) instead.
 	formInstancesGate atomic.Pointer[chan struct{}]
 	formInstancesHeld atomic.Bool
 	// formInstancesKeys are the keys of the submissions, in order.
@@ -59,7 +60,7 @@ var (
 		formInstancesKeys.Unlock()
 		select {
 		case <-*formInstancesGate.Load():
-		case <-time.After(10 * time.Second):
+		case <-time.After(testscale.Limit(10 * time.Second)):
 			formInstancesHeld.Store(true)
 		}
 		if in.Title == "" {
@@ -118,7 +119,7 @@ func TestFormInstancesInTheBrowser(t *testing.T) {
 	// the driver says it sent (after), so none waits on the next gate.
 	mux.HandleFunc("POST /e2e/release", func(w http.ResponseWriter, r *http.Request) {
 		after, _ := strconv.Atoi(r.URL.Query().Get("after"))
-		for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		for deadline := time.Now().Add(testscale.Limit(5 * time.Second)); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 			formInstancesKeys.Lock()
 			arrived := len(formInstancesKeys.seen)
 			formInstancesKeys.Unlock()
@@ -147,7 +148,7 @@ func TestFormInstancesInTheBrowser(t *testing.T) {
 		t.Errorf("saw %v\nwant %v", seen, want)
 	}
 	if formInstancesHeld.Load() {
-		t.Error("an answer waited 10 seconds for the driver")
+		t.Errorf("an answer waited %v for the driver", testscale.Limit(10*time.Second))
 	}
 	formInstancesKeys.Lock()
 	keys := slices.Clone(formInstancesKeys.seen)

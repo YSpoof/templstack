@@ -308,7 +308,7 @@ templ Page(xs []string) {
 		})
 	}
 	t.Run("a page", func(t *testing.T) {
-		dir, err := os.MkdirTemp("testdata", "hiddenpage")
+		dir, err := os.MkdirTemp("testdata", "tmphiddenpage")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -327,7 +327,7 @@ templ Rows() {
 		if err := os.WriteFile(filepath.Join(dir, "slots.templ"), []byte(parts+page), 0o666); err != nil {
 			t.Fatal(err)
 		}
-		g := New()
+		g := sharedNew()
 		_, warnings, err := g.Package(dir)
 		if err != nil || len(warnings) > 0 {
 			t.Fatal(err, warnings)
@@ -548,7 +548,7 @@ templ counter() {
 // generated files are stale raises that error, as outside a shard: whether
 // the value holds a State is unknown then, and is no stop.
 func TestHiddenStateOfStalePackage(t *testing.T) {
-	dir, err := os.MkdirTemp("testdata", "stalehidden")
+	dir, err := os.MkdirTemp("testdata", "tmpstalehidden")
 	if err != nil {
 		t.Fatal(err)
 	}

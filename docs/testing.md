@@ -440,6 +440,38 @@ with `render`, that the browser run was rendered by the server. The page fails
 when it differs in anything else, and fails once it is equal: the fix removes
 its entry.
 
+## The repository's own tests on a slow machine
+
+This section is about the framework's tests, not an application's. They bound
+what they wait for outside themselves (Chrome, Node, a child process, a build,
+a page becoming ready) by fixed wall-clock limits. `TEMPLSTACK_TEST_SCALE`, an
+integer factor from 1 to 1000, 1 when unset, multiplies those limits, for a
+saturated machine:
+
+```sh
+CAP_TIMEOUT=14400 TEMPLSTACK_TEST_SCALE=4 scripts/gate.sh
+```
+
+It lengthens limits only, so a passing run takes no longer; any other value
+panics. The factor is for the tests' own limits. The time of a whole command
+follows `CAP_TIMEOUT` (default 3600 s in `scripts/gate.sh`), and the limit of
+each package is a part of it in that script and in `scripts/test.sh`, so a
+slow machine raises both. `scripts/e2e.sh` run by itself needs its own
+`-timeout`. Not multiplied:
+
+- the waits inside the pages' JavaScript drivers, but for the two navigation
+  waits of `browser/e2e/freshload`, and those of the Node suite
+  (`browser/test`);
+- the waits of the examples' own tests under `examples/`, and their Chrome's
+  limit; only their differential tests (`internal/differ`) are multiplied;
+- a wait that a passing run may sit out, such as the differential test's wait
+  for the development check (`checkWait`), and one that asserts that something
+  does not happen in time.
+
+A test that has to tell a release from the runtime's own limit, such as the
+5 seconds a held shard update waits at most, raises that limit in the page it
+serves, or reads from the page how long the answer waited.
+
 ## Event handlers
 
 What a handler names, the ref it passes to `ui.CopyTextOf` or the procedure
